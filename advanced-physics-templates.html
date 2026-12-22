@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>24 Advanced physics templates - ORION User Guide</title>
+<meta name="description" content="Ready-made check cases for wind over ground, porous zones, conjugate heat transfer, acoustic pulses, cavitation, pipe flow and droplet tracking: what theory predicts, how to write and run each case, and how far each was checked on OpenFOAM v2406.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="24 Advanced physics templates - ORION User Guide">
+<meta property="og:description" content="Ready-made check cases for wind over ground, porous zones, conjugate heat transfer, acoustic pulses, cavitation, pipe flow and droplet tracking: what theory predicts, how to write and run each case, and how far each was checked on OpenFOAM v2406.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/advanced-physics-templates.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html" aria-current="page"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+  <ul class="nav-sections">
+<li><a href="#advanced-physics-templates-how-the-templates-work">How the templates work</a></li><li><a href="#sec:adv-abl">Wind over flat ground (ABL inlet)</a></li><li><a href="#sec:adv-porous">Porous zone or screen</a></li><li><a href="#sec:adv-cht">Heated plate with a solid region (CHT)</a></li><li><a href="#sec:adv-pulse">Pressure pulse through an outlet</a></li><li><a href="#sec:adv-venturi">Cavitating venturi</a></li><li><a href="#sec:adv-gas">Gas properties of hot air</a></li><li><a href="#sec:adv-compressible">Compressible boundaries, low Mach and blunt bodies</a></li><li><a href="#sec:adv-pipe">Pipe flow</a></li><li><a href="#sec:adv-droplets">Droplet tracking, particles and rime ice</a></li><li><a href="#advanced-physics-templates-summary-of-checks">Summary of checks</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part III</span><span class="sep" aria-hidden="true">/</span><span>Chapter 24</span><span class="status-tag" data-status="DRAFT">DRAFT</span></p>
+    <h1 id="advanced-physics-templates">Advanced physics templates</h1>
+<p class="lede">Ready-made check cases for wind over ground, porous zones, conjugate heat transfer, acoustic pulses, cavitation, pipe flow and droplet tracking: what theory predicts, how to write and run each case, and how far each was checked on OpenFOAM v2406.</p>  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#advanced-physics-templates-how-the-templates-work">How the templates work</a></li><li class="toc-l2"><a href="#sec:adv-abl">Wind over flat ground (ABL inlet)</a></li><li class="toc-l2"><a href="#sec:adv-porous">Porous zone or screen</a></li><li class="toc-l2"><a href="#sec:adv-cht">Heated plate with a solid region (CHT)</a></li><li class="toc-l2"><a href="#sec:adv-pulse">Pressure pulse through an outlet</a></li><li class="toc-l2"><a href="#sec:adv-venturi">Cavitating venturi</a></li><li class="toc-l2"><a href="#sec:adv-gas">Gas properties of hot air</a></li><li class="toc-l2"><a href="#sec:adv-compressible">Compressible boundaries, low Mach and blunt bodies</a></li><li class="toc-l2"><a href="#sec:adv-pipe">Pipe flow</a></li><li class="toc-l2"><a href="#sec:adv-droplets">Droplet tracking, particles and rime ice</a></li><li class="toc-l2"><a href="#advanced-physics-templates-summary-of-checks">Summary of checks</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p>Each template here writes a small, complete OpenFOAM case for a physics model where a published or hand-calculable answer exists. You see that answer before anything is written, run the case in OpenFOAM, and compare. They are meant for two jobs: learning what a model does, and checking that your setup of the same model behaves the way theory says.</p>
+<p>Most templates live in the <strong>Study</strong> panel, in the <strong>Advanced physics templates</strong> section and the <strong>Pipe flow</strong> and <strong>Droplet tracking</strong> sections. Every one also has a command (<code>orion &lt;name&gt; ...</code>), and the command is the only route for a few of them (see each section).</p>
+<h2 data-number="24.1" id="advanced-physics-templates-how-the-templates-work"><span class="header-section-number">24.1</span> How the templates work<a aria-label="Link to this section" class="headerlink" href="#advanced-physics-templates-how-the-templates-work">#</a></h2>
+<ul>
+<li><strong>A template never touches your project’s case.</strong> The folder you choose must be new, empty, or an earlier case of the same template (ORION leaves a marker file <code>orion-template.txt</code>, or <code>pipe-template.json</code> for pipes). Choosing the project’s own case gives: “That is the project’s own case. Writing a template there would replace its files. Choose a new or empty folder.” A folder holding other files is refused too.</li>
+<li><strong>The prediction comes first.</strong> Under the inputs, the heading <strong>What theory predicts</strong> (<strong>What the Moody chart predicts</strong> for pipes) shows the numbers. If an input is invalid it shows the problem in red instead, and <strong>Write template case</strong> writes nothing.</li>
+<li><strong>You run OpenFOAM yourself.</strong> The note after the write names the commands to run in the folder (for example <code>blockMesh, then simpleFoam</code>). Run them in WSL2 or from a terminal in that folder.</li>
+<li><strong>Read the result.</strong> <strong>Read result</strong> reads the solved folder with the same reader as the command’s <code>--report</code> and prints the measured value next to the prediction.</li>
+</ul>
+<p>To use the Study panel route: open <strong>Study</strong>, expand <strong>Advanced physics templates</strong>, pick a <strong>Template</strong>, set the inputs, click <strong>Choose template folder…</strong> (or type the path into <strong>Template folder</strong>), then click <strong>Write template case</strong>.</p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>These cases check a model on a simple geometry. A match tells you the model, the dictionaries ORION writes and OpenFOAM v2406 agree for that case. It does not validate your own geometry, mesh or solver settings. Each section ends with what was and was not checked.</p>
+</div>
+<h2 data-number="24.2" id="sec:adv-abl"><span class="header-section-number">24.2</span> Wind over flat ground (ABL inlet)<a aria-label="Link to this section" class="headerlink" href="#sec:adv-abl">#</a></h2>
+<p><strong>For.</strong> An atmospheric boundary layer inflow, a log-law profile (Richards and Hoxey 1993), over rough flat terrain. Template label: <strong>Wind over flat ground (ABL inlet)</strong>; command <code>orion abl-case</code>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr class="header">
+<th scope="col">Input (label)</th>
+<th scope="col">Default</th>
+<th scope="col">Command flag</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Reference speed (m/s)</strong></td>
+<td>10</td>
+<td><code>--u-ref</code></td>
+</tr>
+<tr class="even">
+<td><strong>at height (m)</strong></td>
+<td>20</td>
+<td><code>--z-ref</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Roughness length z0 (m)</strong></td>
+<td>0.1</td>
+<td><code>--z0</code></td>
+</tr>
+<tr class="even">
+<td>Displacement height (command only)</td>
+<td>0</td>
+<td><code>--displacement</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Theory shown.</strong> The friction velocity and turbulent kinetic energy, then the speed at 2, 10, 50, 100 and 250 m: <code>u* = kappa Uref / ln((Zref + z0) / z0)</code> and <code>U(z) = (u*/kappa) ln((z - d + z0)/z0)</code>.</p>
+<p><strong>What is written.</strong> A 2 km by 500 m 2D case, 100 x 50 cells graded toward the ground, slip top, <code>simpleFoam</code> with k-epsilon, 300 iterations. The inlet uses <code>atmBoundaryLayerInletVelocity</code>, <code>...InletK</code> and <code>...InletEpsilon</code>; the ground uses <code>atmNutkWallFunction</code> with the same z0. Run <code>blockMesh</code>, then <code>simpleFoam</code>.</p>
+<p><strong>Reading it.</strong> There is no <strong>Read result</strong> for this template. Open the solved case in post-processing and compare the profile on a vertical line with the printed speeds. The inlet reproduces the log law exactly; downstream it drifts a little (see below), which is normal for a rough wall with wall functions.</p>
+<p><strong>Checked on v2406.</strong> The inlet speed at 10 heights equals the log law to 0.0000 percent. Halfway down the domain after 300 iterations the profile is within 1.4 percent of it. Not checked: stable or unstable stratification, a shear-driven top, real terrain.</p>
+<h2 data-number="24.3" id="sec:adv-porous"><span class="header-section-number">24.3</span> Porous zone or screen<a aria-label="Link to this section" class="headerlink" href="#sec:adv-porous">#</a></h2>
+<p><strong>For.</strong> A Darcy-Forchheimer porous zone (filter, honeycomb) or a thin screen (wire mesh, perforated plate) of known loss coefficient, in a 1 m laminar air channel with probes before and after. Command <code>orion porous-case</code>.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Input (label)</th>
+<th scope="col">Default</th>
+<th scope="col">Command flag</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Darcy d (1/m2)</strong></td>
+<td>1e6</td>
+<td><code>--darcy</code></td>
+</tr>
+<tr class="even">
+<td><strong>Forchheimer f (1/m)</strong></td>
+<td>100</td>
+<td><code>--forchheimer</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Thin screen (loss coefficient only)</strong> checkbox, then <strong>Loss coefficient K</strong></td>
+<td>off, 2</td>
+<td><code>--screen-k</code></td>
+</tr>
+<tr class="even">
+<td><strong>Zone length (m)</strong></td>
+<td>0.2</td>
+<td><code>--zone-length</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Velocity (m/s)</strong></td>
+<td>1</td>
+<td><code>--velocity</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Theory shown.</strong> The pressure drop across the zone: <code>dp = (mu d + rho |U| f / 2) U L</code>. For a screen, <code>dp = K rho U^2 / 2</code>, modelled as a zone with <code>f = K / thickness</code>.</p>
+<p><strong>What is written.</strong> A <code>simpleFoam</code> laminar case with an <code>explicitPorositySource</code> (Darcy-Forchheimer) in a cell zone. Run <code>blockMesh</code>, then <code>simpleFoam</code>.</p>
+<p><strong>Reading it.</strong> <strong>Read result</strong> prints “Measured pressure drop … Pa, Darcy-Forchheimer … Pa” with the difference in percent.</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>The zone must span at least 3 cells along the flow. The writer refuses thinner zones, because a 1-cell screen read 36 percent low.</p>
+</div>
+<p><strong>Checked on v2406.</strong> A 0.2 m zone (d 1e6, f 100, 1 m/s): 15.539 Pa against 15.600 Pa, -0.39 percent. A 15 mm screen of K 2 at 3 m/s: -2.3 percent. Not checked: <code>porousBafflePressure</code>, anisotropic or multi-dimensional zones.</p>
+<h2 data-number="24.4" id="sec:adv-cht"><span class="header-section-number">24.4</span> Heated plate with a solid region (CHT)<a aria-label="Link to this section" class="headerlink" href="#sec:adv-cht">#</a></h2>
+<p><strong>For.</strong> Conjugate heat transfer: a solid plate under a layer of still air, two regions coupled through <code>turbulentTemperatureCoupledBaffleMixed</code>, solved by <code>chtMultiRegionSimpleFoam</code>. Command <code>orion heated-plate</code>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr class="header">
+<th scope="col">Input (label)</th>
+<th scope="col">Default</th>
+<th scope="col">Command flag</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Plate thickness (m)</strong></td>
+<td>0.01</td>
+<td><code>--solid-thickness</code></td>
+</tr>
+<tr class="even">
+<td><strong>Plate conductivity (W/m K)</strong></td>
+<td>1</td>
+<td><code>--solid-conductivity</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Air gap (m)</strong></td>
+<td>0.002</td>
+<td><code>--fluid-thickness</code></td>
+</tr>
+<tr class="even">
+<td><strong>Heat flux (W/m2)</strong></td>
+<td>1000</td>
+<td><code>--heat-flux</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Cold temperature (K)</strong></td>
+<td>300</td>
+<td>(panel only; the command’s default)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Theory shown.</strong> With no flow, heat crosses both layers by conduction: plate surface <code>Tc + q tf / kf</code>, heated face <code>T_surface + q ts / ks</code>. The panel prints both temperatures.</p>
+<p><strong>Run.</strong> <code>blockMesh</code>, <code>splitMeshRegions -cellZones -overwrite</code>, then <code>chtMultiRegionSimpleFoam</code>.</p>
+<p><strong>Reading it.</strong> <strong>Read result</strong> prints the solved plate surface and heated-face temperatures with the error as a percentage of the temperature rise.</p>
+<p><strong>Checked on v2406.</strong> 1000 W/m2, 10 mm plate of 1 W/(m K), 2 mm of air: surface 375.851 K against 376.046 K, -0.26 percent of the rise. Not checked: a plate cooled by moving air (a Nusselt comparison), radiation, transient heating, more than one solid.</p>
+<h2 data-number="24.5" id="sec:adv-pulse"><span class="header-section-number">24.5</span> Pressure pulse through an outlet<a aria-label="Link to this section" class="headerlink" href="#sec:adv-pulse">#</a></h2>
+<p><strong>For.</strong> Seeing how a compressible outlet treats a wave. A 100 Pa Gaussian pulse travels down a 1 m tube of still air toward the outlet; a probe at 0.8 m records it and anything reflected. Template label <strong>Pressure pulse through an outlet</strong>; command <code>orion pulse-case</code>.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Input (label)</th>
+<th scope="col">Default</th>
+<th scope="col">Command flag</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Outlet</strong></td>
+<td>Non-reflecting (waveTransmissive)</td>
+<td><code>--outlet non-reflecting</code>, <code>fixed-pressure</code>, <code>supersonic</code></td>
+</tr>
+<tr class="even">
+<td><strong>Relaxation length (m)</strong> (non-reflecting only)</td>
+<td>1</td>
+<td><code>--relaxation-length</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Amplitude (Pa)</strong></td>
+<td>100</td>
+<td>(panel only)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Theory shown.</strong> The speed of sound, the time the pulse reaches the probe, the time a reflection would, and the run end time.</p>
+<p><strong>The three outlets.</strong></p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Outlet</th>
+<th scope="col">p, U, T</th>
+<th scope="col">Use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Non-reflecting</td>
+<td><code>waveTransmissive</code> on all three</td>
+<td>Waves must leave; subsonic outflow</td>
+</tr>
+<tr class="even">
+<td>Fixed pressure</td>
+<td>p fixed, U zero gradient, T <code>inletOutlet</code></td>
+<td>You know the back pressure; expect reflections</td>
+</tr>
+<tr class="odd">
+<td>Supersonic</td>
+<td>all zero gradient</td>
+<td>Every characteristic leaves</td>
+</tr>
+</tbody>
+</table></div>
+<p>Velocity and temperature must be wave-transmissive too: with it on pressure alone, <code>rhoCentralFoam</code> reflected 39 percent of a pulse.</p>
+<p><strong>Run.</strong> <code>blockMesh</code>, then <code>rhoCentralFoam</code> (inviscid, <code>maxCo</code> 0.1).</p>
+<p><strong>Reading it.</strong> <strong>Read result</strong> prints the outgoing amplitude, the reflected amplitude and the reflection percentage. A non-reflecting outlet should stay below 5 percent.</p>
+<p><strong>Checked on v2406.</strong> Non-reflecting: outgoing 100.03 Pa, reflected 0.104 Pa (0.10 percent). Fixed pressure: 102 percent reflected, as theory says for a closed-pressure end. At <code>maxCo</code> 0.2 this smooth pulse grew by 28 percent; 0.1 keeps it within 0.1 percent. Not checked: oblique waves (the outlet is one-dimensional).</p>
+<h2 data-number="24.6" id="sec:adv-venturi"><span class="header-section-number">24.6</span> Cavitating venturi<a aria-label="Link to this section" class="headerlink" href="#sec:adv-venturi">#</a></h2>
+<p><strong>For.</strong> Phase change by cavitation with <code>interPhaseChangeFoam</code> (Schnerr-Sauer, water at 20 degC): the pressure at a venturi throat falls below vapour pressure and vapour forms. Command <code>orion venturi-case</code>.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Input (label)</th>
+<th scope="col">Default</th>
+<th scope="col">Command flag</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Inlet diameter (m)</strong></td>
+<td>0.05</td>
+<td><code>--inlet-diameter</code></td>
+</tr>
+<tr class="even">
+<td><strong>Throat diameter (m)</strong></td>
+<td>0.025</td>
+<td><code>--throat-diameter</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Inlet velocity (m/s)</strong></td>
+<td>4.5</td>
+<td><code>--inlet-velocity</code></td>
+</tr>
+<tr class="even">
+<td><strong>Outlet pressure (Pa)</strong></td>
+<td>100000</td>
+<td><code>--outlet-pressure</code></td>
+</tr>
+<tr class="odd">
+<td>Section lengths (command only)</td>
+<td>0.1 m each</td>
+<td><code>--converging-length</code>, <code>--diverging-length</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Theory shown.</strong> Throat velocity, the Bernoulli throat pressure <code>p_out + rho (U1^2 - U2^2)/2</code>, the cavitation number, whether vapour is expected, and the cell count (2420 by default). A negative Bernoulli pressure means vapour is expected.</p>
+<p><strong>Run.</strong> <code>blockMesh</code>, then <code>interPhaseChangeFoam</code>. The case is axisymmetric (5 degree wedge) and laminar.</p>
+<p><strong>Reading it.</strong> <strong>Read result</strong> prints the time read, how many cells carry vapour, the lowest pressure, and how many cells fall below the vapour pressure with no vapour in them (which should be 0).</p>
+<p><strong>Checked on v2406.</strong> At 4.5 m/s (Bernoulli -51 602 Pa): 45 of 2420 cells carry vapour and the lowest pressure is 2323 Pa, just under the 2339 Pa vapour pressure. At 1.5 m/s (83 155 Pa): no vapour. The vapour sits behind the throat corner, not at the throat, because the laminar flow separates there. Checked at the final written time only. Not checked: turbulence, mesh convergence, other phase-change models.</p>
+<h2 data-number="24.7" id="sec:adv-gas"><span class="header-section-number">24.7</span> Gas properties of hot air<a aria-label="Link to this section" class="headerlink" href="#sec:adv-gas">#</a></h2>
+<p><strong>For.</strong> The <code>constant/thermophysicalProperties</code> for a compressible case at high temperature, with viscosity and conductivity that follow the gas, and a table of what they are at the temperatures you list. Command <code>orion gas-properties</code>.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Input (label)</th>
+<th scope="col">Default</th>
+<th scope="col">Command flag</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Gas model</strong></td>
+<td>Air, polynomial fit (200-2000 K)</td>
+<td><code>--model air-polynomial</code>, <code>air-sutherland-fitted</code>, <code>air-sutherland</code>, <code>air-constant</code></td>
+</tr>
+<tr class="even">
+<td><strong>Internal energy (rhoCentralFoam) instead of enthalpy</strong></td>
+<td>off</td>
+<td><code>--energy enthalpy</code> or <code>internal</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Temperatures (K)</strong></td>
+<td>300, 1000</td>
+<td><code>--temperature</code> (repeat)</td>
+</tr>
+<tr class="even">
+<td>Write the file (command only)</td>
+<td></td>
+<td><code>--write CASE</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Theory shown.</strong> For each temperature: viscosity, conductivity and Cp, with the difference from published air data (Lemmon and Jacobsen 2004) in percent. A temperature outside 200-2000 K carries the warning that the value is extrapolated.</p>
+<p><strong>What is written.</strong> Only <code>constant/thermophysicalProperties</code>. Copy it into your compressible case. There is nothing to run and no <strong>Read result</strong>. The polynomial model works only with sensible enthalpy, and ORION refuses other combinations with the fix.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Model</th>
+<th scope="col">Difference from published air</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Polynomial</td>
+<td>within 0.2 percent, 200 to 2000 K</td>
+</tr>
+<tr class="even">
+<td>Sutherland fitted</td>
+<td>within 0.47 percent, 300 to 1000 K</td>
+</tr>
+<tr class="odd">
+<td>Sutherland (OpenFOAM constants)</td>
+<td>-0.46 percent at 300 K, -4.1 percent at 1000 K</td>
+</tr>
+<tr class="even">
+<td>Constant</td>
+<td>not compared</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Checked on v2406.</strong> Each model written into a still box at 300 K and 1000 K and run for 2 steps with <code>rhoCentralFoam</code>: the solver’s viscosity equals ORION’s to 0.0000 percent. Not checked: other gases, JANAF Cp. The forward-step case and Case Setup’s compressible families write their thermophysical files through the same code.</p>
+<h2 data-number="24.8" id="sec:adv-compressible"><span class="header-section-number">24.8</span> Compressible boundaries, low Mach and blunt bodies<a aria-label="Link to this section" class="headerlink" href="#sec:adv-compressible">#</a></h2>
+<p><strong>Boundary kinds.</strong> ORION writes these combinations (pulse section above has the outlet check):</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Kind</th>
+<th scope="col">p</th>
+<th scope="col">U</th>
+<th scope="col">T</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Supersonic inlet</td>
+<td>fixedValue</td>
+<td>fixedValue</td>
+<td>fixedValue</td>
+</tr>
+<tr class="even">
+<td>Subsonic inlet</td>
+<td>totalPressure</td>
+<td>pressureInletOutletVelocity</td>
+<td>totalTemperature</td>
+</tr>
+<tr class="odd">
+<td>Supersonic outlet</td>
+<td>zeroGradient</td>
+<td>zeroGradient</td>
+<td>zeroGradient</td>
+</tr>
+<tr class="even">
+<td>Fixed-pressure outlet</td>
+<td>fixedValue</td>
+<td>zeroGradient</td>
+<td>inletOutlet</td>
+</tr>
+<tr class="odd">
+<td>Non-reflecting outlet</td>
+<td>waveTransmissive</td>
+<td>waveTransmissive</td>
+<td>waveTransmissive</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Forward-facing step (command line only).</strong> <code>orion forward-step-case CASE</code> writes the classic Mach 3 step for <code>rhoCentralFoam</code>. Inputs include <code>--mach</code>, <code>--pressure</code>, <code>--temperature</code>, <code>--step-height</code>, <code>--cells-per-step</code>, <code>--flux kurganov|tadmor</code>, <code>--limiter van-leer|van-albada|minmod</code>, <code>--gas</code>, <code>--outlet auto|supersonic|non-reflecting|fixed-pressure</code>, <code>--end-time</code>, <code>--max-co</code> and <code>--time-scheme euler|backward</code>. It prints the freestream speed and the first time step. Below Mach 1 it uses the total-pressure inlet, because fixing p, U and T there trapped upstream waves on v2406. On v2406 the Mach 3 air case (16 128 cells) runs to the end with no step above the Courant limit and a pressure peak of 13.3 times the freestream pressure at the step. <code>rhoCentralFoam</code> sets each time step from the previous one, so ORION writes <code>maxCo</code> as 90 percent of your limit.</p>
+<p><strong>Shock mesh check (command line only).</strong> After a compressible blunt-body run, <code>orion shock-check CASE --mach M --nose-radius R [--body cylinder|sphere]</code> compares the cell spacing across the shock with one tenth of Billig’s standoff distance and prints a warning and the fix if the mesh is too coarse. Checked on v2406: a Mach 6 cylinder on a coarse grid gives the warning; refined to 16 000 cells it clears.</p>
+<p><strong>Low Mach guidance.</strong> On the Boundary Conditions step of Case Setup, a compressible family (<code>rhoSimpleFoam</code>, <code>rhoPimpleFoam</code>) set up below Mach 0.3 shows a warning with the button <strong>Use simpleFoam instead</strong> (or the transient equivalent), which switches the family and the Physics answer; your patch conditions stay. Below Mach 0.3 density changes by under 5 percent, so an incompressible solver gives the same flow faster. Keep the compressible family for heat transfer or large temperature changes. <code>rhoCentralFoam</code> is density-based and has no low-Mach preconditioning: use it for transonic and faster flow only.</p>
+<h2 data-number="24.9" id="sec:adv-pipe"><span class="header-section-number">24.9</span> Pipe flow<a aria-label="Link to this section" class="headerlink" href="#sec:adv-pipe">#</a></h2>
+<p><strong>For.</strong> A straight pipe or a 90 degree bend at a stated flow, checked against the Moody chart or a handbook loss coefficient. Find it in the <strong>Study</strong> panel under <strong>Pipe flow</strong>; commands <code>orion pipe-case</code>, <code>bend-case</code>, <code>flow-balance</code>, <code>scalar-balance</code>.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Input (label)</th>
+<th scope="col">Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Shape</strong></td>
+<td><strong>Straight pipe</strong> or <strong>90 degree bend</strong></td>
+</tr>
+<tr class="even">
+<td><strong>Fluid</strong></td>
+<td><strong>Water at 20 degC</strong>, <strong>Air at 15 degC, sea level</strong>, <strong>Own density and viscosity</strong>, <strong>Power-law fluid</strong> (density, consistency and <strong>Flow behaviour index n</strong>)</td>
+</tr>
+<tr class="odd">
+<td><strong>Diameter (m)</strong>, <strong>Roughness (m)</strong></td>
+<td>Roughness 0 is smooth</td>
+</tr>
+<tr class="even">
+<td><strong>Length (m)</strong> (straight) or <strong>Inlet length (m)</strong> and <strong>Outlet length (m)</strong> (bend)</td>
+<td>A bend also has <strong>Bend centre-line radius (m)</strong> (default 0.075)</td>
+</tr>
+<tr class="odd">
+<td><strong>Flow is set by</strong></td>
+<td><strong>Flow rate (m3/s)</strong> or <strong>Pressure drop (Pa)</strong>, with <strong>Value</strong>; a bend needs a flow rate and turbulent flow</td>
+</tr>
+<tr class="even">
+<td><strong>Fully developed inlet</strong> (straight)</td>
+<td>A mapped inlet that copies the profile 90 percent along the pipe; needs at least 4 diameters of length</td>
+</tr>
+<tr class="odd">
+<td><strong>Add a passive scalar…</strong> (straight), <strong>Fraction of the radius</strong></td>
+<td>Releases a scalar on the inner part of the inlet</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Theory shown.</strong> Reynolds number, regime, mean velocity, Darcy friction factor (<code>64/Re</code> below 2300, Colebrook-White above) and the pressure drop. Between Re 2300 and 4000 the flow is transitional and a warning says no steady calculation predicts it. The turbulent case is standard k-epsilon with wall functions and warns when y+ falls below 30 (Re below about 30 000 in small pipes). A power-law fluid is laminar only; if the generalised Reynolds number is 2300 or more, ORION says so and writes nothing.</p>
+<p><strong>Write and run.</strong> <strong>Write pipe case</strong> into a new, empty or earlier pipe folder. Run <code>blockMesh</code> and <code>simpleFoam</code> there. A uniform inlet means the solved pressure drop includes the entrance length; the <strong>Fully developed inlet</strong> box removes it.</p>
+<p><strong>Read it.</strong> In <strong>Flow balance of a solved pipe case</strong>, choose the solved folder and click <strong>Read flow balance</strong>. It gives the mass flow of each open patch, the balance error, and the static and total pressure drop and loss coefficient K between inlet and outlet. A wedge case reports its 5 degree sector. <code>orion scalar-balance CASE</code> checks that the scalar leaving equals the scalar entering.</p>
+<p><strong>Checked on v2406 (water, 50 mm pipe).</strong></p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Check</th>
+<th scope="col">Result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Friction factor, Re 1000</td>
+<td>0.14 percent from Moody</td>
+</tr>
+<tr class="even">
+<td>Friction factor, Re 50 000 and 500 000</td>
+<td>3.2 and 2.3 percent below Moody</td>
+</tr>
+<tr class="odd">
+<td>Power-law profile (n 0.6 and 1.4)</td>
+<td>within 0.18 percent of the centreline velocity</td>
+</tr>
+<tr class="even">
+<td>Mass balance</td>
+<td>0.000 percent</td>
+</tr>
+<tr class="odd">
+<td>Fully developed inlet, exit versus inlet profile</td>
+<td>0.001 percent (Re 1000), 0.000 percent (Re 50 000)</td>
+</tr>
+<tr class="even">
+<td>Passive scalar balance</td>
+<td>0.0004 and 0.0000 percent</td>
+</tr>
+<tr class="odd">
+<td>90 degree bend, r/D 1.5, Re 100 000</td>
+<td>K 0.237 with bend friction, against handbooks 0.225 to 0.245 (within 10 percent)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The turbulent friction factor is 2 to 3 percent low for every mesh tried; other turbulence models were worse. Not checked: rough walls, pipes shorter than the entrance length, Re below 30 000, the transitional range, other bend radii, compressible flow, Herschel-Bulkley or Carreau fluids.</p>
+<h2 data-number="24.10" id="sec:adv-droplets"><span class="header-section-number">24.10</span> Droplet tracking, particles and rime ice<a aria-label="Link to this section" class="headerlink" href="#sec:adv-droplets">#</a></h2>
+<p><strong>For.</strong> Tracking supercooled droplets (or dust, sand, spray) through a flow you have already solved, and turning the droplets that hit a wall into a rime-ice shape. In the <strong>Study</strong> panel, section <strong>Droplet tracking</strong>; commands <code>orion droplet-case</code> and <code>orion ice-shape</code>.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Input (label)</th>
+<th scope="col">Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Icing envelope (list)</td>
+<td>Appendix C continuous or intermittent maximum, Appendix O, or outside the envelopes</td>
+</tr>
+<tr class="even">
+<td><strong>Liquid water content (g/m3)</strong>, <strong>Median volume diameter (um)</strong>, <strong>Temperature (degC)</strong>, <strong>Exposure time (s)</strong></td>
+<td>Defaults 0.5, 20, -10, 60</td>
+</tr>
+<tr class="odd">
+<td><strong>Free-stream speed (m/s)</strong>, <strong>Flow direction</strong></td>
+<td>Defaults 50, <code>1 0 0</code></td>
+</tr>
+<tr class="even">
+<td>Release window: origin, <strong>First side (m)</strong>, <strong>Droplets along it</strong>, second side (3D), <strong>Case depth (m, 2D)</strong></td>
+<td>The plane upstream of the body</td>
+</tr>
+<tr class="odd">
+<td><strong>Time step (s)</strong>, <strong>End time (s)</strong>, <strong>Gravity (m/s2)</strong></td>
+<td>1e-4, 0.1, <code>0 0 0</code></td>
+</tr>
+<tr class="even">
+<td>Droplet density, release velocity</td>
+<td>Empty release velocity starts droplets at the free-stream speed; sand: density about 2650, release at rest</td>
+</tr>
+<tr class="odd">
+<td><strong>Ice-shape wall patches</strong>, <strong>Ice density (kg/m3)</strong></td>
+<td>Patch names from the mesh; 880</td>
+</tr>
+<tr class="even">
+<td><strong>Case folder</strong></td>
+<td>A copy of the solved flow case</td>
+</tr>
+</tbody>
+</table></div>
+<p>The panel lists the <strong>Icing condition record</strong> (the five condition fields) and the mark every ice shape carries: “Analytical ice shape: needs validation before it is used for compliance.”</p>
+<p><strong>Write and run.</strong> <strong>Choose case folder…</strong> names a copy of the solved case. A folder without <code>constant/polyMesh</code> is refused, and so is the project’s own case, because the files replace the case’s turbulence settings. <strong>Write droplet files</strong> adds the cloud files and <code>icing-condition.json</code>. Run <code>uncoupledKinematicParcelFoam</code> in the copy. The solver log’s “Parcel fate … stick” line gives the parcels and the water mass that reached the wall. The command refuses a window whose parcels would each hold less than one droplet.</p>
+<p><strong>Ice shape.</strong> After the solver has run, <strong>Export ice shape</strong> (or <code>orion ice-shape CASE --patch NAME --out DIR</code>) writes <code>ice-shape.csv</code>, <code>ice-shape.stl</code> and <code>ice-shape.json</code>, into <code>ice-shape/&lt;patch&gt;/</code> of the case folder. The model is rime ice: all water that reaches a face freezes there, so thickness is <code>water / (ice density x face area)</code> along the normal. There is no runback, splash, bounce or heat balance, and no second flow solution on the iced surface.</p>
+<p><strong>Checked on v2406.</strong> A circular cylinder in inviscid flow gave collection efficiencies 0.284, 0.584 and 0.784 at Stokes numbers 0.7, 2 and 5, against 0.279, 0.560 and 0.761 published (errors 1.7, 4.3 and 3.0 percent), at droplet Reynolds number 0.05 (Stokes drag). The 292 parcels the solver reports stuck equal the 292 hits read back, and the ice holds all their water. A particle released at rest relaxes to within 2.1 percent of the Stokes relaxation time. Not checked: real icing Reynolds numbers (10 to 100), glaze ice, tunnel or flight comparison, sand settling, wall rebound, two-way coupling, turbulent dispersion.</p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>The ice shape is analytical and not validated against a tunnel or flight test. Do not use it for certification compliance without separate validation.</p>
+</div>
+<h2 data-number="24.11" id="advanced-physics-templates-summary-of-checks"><span class="header-section-number">24.11</span> Summary of checks<a aria-label="Link to this section" class="headerlink" href="#advanced-physics-templates-summary-of-checks">#</a></h2>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Template</th>
+<th scope="col">Real-solver agreement with theory</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Wind over flat ground</td>
+<td>inlet exact; domain within 1.4 percent</td>
+</tr>
+<tr class="even">
+<td>Porous zone or screen</td>
+<td>-0.39 and -2.3 percent</td>
+</tr>
+<tr class="odd">
+<td>Heated plate</td>
+<td>-0.26 percent of the rise</td>
+</tr>
+<tr class="even">
+<td>Pressure pulse</td>
+<td>0.10 percent reflection (non-reflecting)</td>
+</tr>
+<tr class="odd">
+<td>Cavitating venturi</td>
+<td>vapour where Bernoulli predicts it, none where it does not</td>
+</tr>
+<tr class="even">
+<td>Gas properties</td>
+<td>solver equals ORION; models within 0.2 to 0.5 percent of published air (Sutherland constants, 4.1 percent at 1000 K)</td>
+</tr>
+<tr class="odd">
+<td>Pipe flow</td>
+<td>laminar 0.14 percent; turbulent 2 to 3 percent low; bend within 10 percent of handbooks</td>
+</tr>
+<tr class="even">
+<td>Droplets</td>
+<td>collection efficiency within 4.3 percent of published</td>
+</tr>
+</tbody>
+</table></div>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/41-advanced-physics-templates.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="studies-and-optimization.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 23: Studies and Optimization</span></a><a class="pager-next" rel="next" href="standards-and-credibility.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 25: Standards, Credibility and Evidence</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#advanced-physics-templates-how-the-templates-work">How the templates work</a></li><li class="toc-l2"><a href="#sec:adv-abl">Wind over flat ground (ABL inlet)</a></li><li class="toc-l2"><a href="#sec:adv-porous">Porous zone or screen</a></li><li class="toc-l2"><a href="#sec:adv-cht">Heated plate with a solid region (CHT)</a></li><li class="toc-l2"><a href="#sec:adv-pulse">Pressure pulse through an outlet</a></li><li class="toc-l2"><a href="#sec:adv-venturi">Cavitating venturi</a></li><li class="toc-l2"><a href="#sec:adv-gas">Gas properties of hot air</a></li><li class="toc-l2"><a href="#sec:adv-compressible">Compressible boundaries, low Mach and blunt bodies</a></li><li class="toc-l2"><a href="#sec:adv-pipe">Pipe flow</a></li><li class="toc-l2"><a href="#sec:adv-droplets">Droplet tracking, particles and rime ice</a></li><li class="toc-l2"><a href="#advanced-physics-templates-summary-of-checks">Summary of checks</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

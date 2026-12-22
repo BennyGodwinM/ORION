@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2 Installation - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="2 Installation - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/installation.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html" aria-current="page"><span class="num">2</span><span class="label">Installation</span></a>
+  <ul class="nav-sections">
+<li><a href="#installation-what-you-need">What you need</a></li><li><a href="#installation-step-1-install-wsl2-and-a-distribution">Step 1: Install WSL2 and a distribution</a></li><li><a href="#installation-step-2-install-openfoam-in-the-distribution">Step 2: Install OpenFOAM in the distribution</a></li><li><a href="#installation-step-3-install-orion">Step 3: Install ORION</a></li><li><a href="#installation-step-4-start-orion">Step 4: Start ORION</a></li><li><a href="#installation-step-5-the-first-run-check">Step 5: The first-run check</a></li><li><a href="#installation-choosing-between-two-installations">Choosing between two installations</a></li><li><a href="#installation-working-offline">Working offline</a></li><li><a href="#installation-where-orion-keeps-its-own-files">Where ORION keeps its own files</a></li><li><a href="#installation-uninstalling">Uninstalling</a></li><li><a href="#installation-checking-the-version">Checking the version</a></li><li><a href="#installation-if-something-does-not-work">If something does not work</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part I</span><span class="sep" aria-hidden="true">/</span><span>Chapter 2</span></p>
+    <h1 id="installation">Installation</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#installation-what-you-need">What you need</a></li><li class="toc-l2"><a href="#installation-step-1-install-wsl2-and-a-distribution">Step 1: Install WSL2 and a distribution</a></li><li class="toc-l2"><a href="#installation-step-2-install-openfoam-in-the-distribution">Step 2: Install OpenFOAM in the distribution</a></li><li class="toc-l2"><a href="#installation-step-3-install-orion">Step 3: Install ORION</a></li><li class="toc-l2"><a href="#installation-step-4-start-orion">Step 4: Start ORION</a></li><li class="toc-l2"><a href="#installation-step-5-the-first-run-check">Step 5: The first-run check</a></li><li class="toc-l2"><a href="#installation-choosing-between-two-installations">Choosing between two installations</a></li><li class="toc-l2"><a href="#installation-working-offline">Working offline</a></li><li class="toc-l2"><a href="#installation-where-orion-keeps-its-own-files">Where ORION keeps its own files</a></li><li class="toc-l2"><a href="#installation-uninstalling">Uninstalling</a></li><li class="toc-l2"><a href="#installation-checking-the-version">Checking the version</a></li><li class="toc-l2"><a href="#installation-if-something-does-not-work">If something does not work</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p>ORION needs three things on the same computer: Windows, a WSL2 distribution, and an OpenFOAM installation inside that distribution. This chapter takes you from a clean Windows machine to the point where ORION shows your OpenFOAM installation in <strong>Settings &gt; OpenFOAM</strong>.</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>ORION ships as a per-user Windows installer, <code>orion-&lt;version&gt;-setup.exe</code>. The installer is not code-signed yet, so Windows SmartScreen may warn when you run it. OpenFOAM and WSL2 are not part of the installer: you install them yourself (steps 1 and 2).</p>
+</div>
+<h2 data-number="2.1" id="installation-what-you-need"><span class="header-section-number">2.1</span> What you need<a aria-label="Link to this section" class="headerlink" href="#installation-what-you-need">#</a></h2>
+<div class="table-wrap"><table data-num="2.1" id="tbl:02-1-what-you-need">
+<caption><span class="caption-label">TBL 2.1</span> What you need.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Requirement</th>
+<th scope="col">Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Operating system</td>
+<td>Windows 10 version 2004 (build 19041) or later, or Windows 11, 64-bit, with WSL2 available. The installer refuses older builds.</td>
+</tr>
+<tr class="even">
+<td>Display</td>
+<td>At least 1024 by 768 pixels. The window refuses to shrink below this size. A GPU with DirectX 12 or Vulkan support draws the 3D view.</td>
+</tr>
+<tr class="odd">
+<td>WSL2 distribution</td>
+<td>A WSL2 distribution such as Ubuntu. WSL version 1 distributions are not supported; ORION lists WSL2 distributions only.</td>
+</tr>
+<tr class="even">
+<td>OpenFOAM</td>
+<td>OpenFOAM v2406 or OpenFOAM 11, installed inside the distribution. Other releases are detected but rejected with the message <code>That folder holds &lt;version&gt;, which ORION does not drive. Choose an OpenFOAM v2406 or OpenFOAM 11 installation.</code></td>
+</tr>
+<tr class="odd">
+<td>MPI</td>
+<td>An MPI runtime (<code>mpirun</code>) in the distribution, if you want to mesh or solve on more than one core. OpenFOAM packages normally pull it in.</td>
+</tr>
+<tr class="even">
+<td>Disk space</td>
+<td>A few gigabytes for OpenFOAM, and room for cases. Meshes of tens of millions of cells need many gigabytes per run.</td>
+</tr>
+<tr class="odd">
+<td>Network</td>
+<td>Needed only to download Windows features, the distribution and OpenFOAM. ORION itself never uses the network.</td>
+</tr>
+<tr class="even">
+<td>Administrator rights</td>
+<td>None for ORION. The installer installs for the current user. Installing WSL2 itself may need them once.</td>
+</tr>
+</tbody>
+</table></div>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>The WSL2 and OpenFOAM steps below follow Microsoft’s standard WSL procedure and the OpenFOAM projects’ package instructions as of this writing. If a vendor page differs from this chapter, follow the vendor page.</p>
+</div>
+<h2 data-number="2.2" id="installation-step-1-install-wsl2-and-a-distribution"><span class="header-section-number">2.2</span> Step 1: Install WSL2 and a distribution<a aria-label="Link to this section" class="headerlink" href="#installation-step-1-install-wsl2-and-a-distribution">#</a></h2>
+<ol type="1">
+<li><p>Open <strong>Windows Terminal</strong> or <strong>Command Prompt</strong> as a normal user.</p></li>
+<li><p>Install WSL with Ubuntu:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Code</span></div><pre><code>wsl --install -d Ubuntu</code></pre></div></li>
+<li><p>Restart Windows if the installer asks you to.</p></li>
+<li><p>Start <strong>Ubuntu</strong> from the Start menu once. It asks for a Linux user name and password. Choose any; they are only used inside the distribution.</p></li>
+<li><p>Confirm that the distribution runs as WSL version 2:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Code</span></div><pre><code>wsl --list --verbose</code></pre></div>
+<p>The <code>VERSION</code> column must show <code>2</code> for the distribution.</p></li>
+</ol>
+<p>If the column shows <code>1</code>, convert it with <code>wsl --set-version Ubuntu 2</code>.</p>
+<p><strong>How you know it worked.</strong> <code>wsl --list --verbose</code> lists your distribution with version 2. If WSL is not installed at all, ORION later reports <code>WSL is not installed on this computer, so no OpenFOAM installation can be found...</code> and the headless command prints a similar line.</p>
+<h2 data-number="2.3" id="installation-step-2-install-openfoam-in-the-distribution"><span class="header-section-number">2.3</span> Step 2: Install OpenFOAM in the distribution<a aria-label="Link to this section" class="headerlink" href="#installation-step-2-install-openfoam-in-the-distribution">#</a></h2>
+<p>Install the OpenFOAM release you want inside Ubuntu (not in Windows). You may install both releases side by side; ORION lets you choose between them.</p>
+<p>Open the Ubuntu terminal and follow the instructions of the OpenFOAM project that publishes the release:</p>
+<ul>
+<li><strong>OpenFOAM v2406</strong> (ESI/OpenCFD): use the apt repository described at <code>openfoam.com</code> and install the package <code>openfoam2406-default</code>. The usual result is a folder <code>/usr/lib/openfoam/openfoam2406</code>.</li>
+<li><strong>OpenFOAM 11</strong> (OpenFOAM Foundation): use the apt repository described at <code>openfoam.org</code> and install the package <code>openfoam11</code>. The usual result is a folder <code>/opt/openfoam11</code>.</li>
+</ul>
+<p>ORION searches exactly these places inside every WSL2 distribution:</p>
+<ul>
+<li><code>/usr/lib/openfoam/openfoam*</code></li>
+<li><code>/opt/openfoam*</code></li>
+</ul>
+<p>In each folder it reads <code>etc/bashrc</code> and asks OpenFOAM for its <code>WM_PROJECT_VERSION</code>. Only the versions <code>v2406</code> and <code>11</code> are accepted. If you installed OpenFOAM somewhere else, for example in your home folder, use <strong>Browse…</strong> in Settings &gt; OpenFOAM (<a class="xref xref-sec" href="settings.html#sec:settings-openfoam">Section 20.1</a>).</p>
+<p><strong>How you know it worked.</strong> In the Ubuntu terminal, source the environment file and run a solver with <code>-help</code>:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Code</span></div><pre><code>source /usr/lib/openfoam/openfoam2406/etc/bashrc
+simpleFoam -help</code></pre></div>
+<p>For OpenFOAM 11 use <code>source /opt/openfoam11/etc/bashrc</code> and <code>foamRun -help</code>. Both print usage text and return to the prompt.</p>
+<div aria-label="Tip" class="admonition tip" role="note">
+<p class="admonition-title">Tip</p>
+<p>You do not need to source <code>etc/bashrc</code> yourself for ORION. The application sources it for every program it starts. The commands above are only a check.</p>
+</div>
+<h2 data-number="2.4" id="installation-step-3-install-orion"><span class="header-section-number">2.4</span> Step 3: Install ORION<a aria-label="Link to this section" class="headerlink" href="#installation-step-3-install-orion">#</a></h2>
+<p>Run <code>orion-&lt;version&gt;-setup.exe</code>. The wizard has these pages:</p>
+<ol type="1">
+<li><strong>Install mode.</strong> The first dialog asks for whom to install. Choose the current-user option: it installs into <code>%LOCALAPPDATA%\Programs\ORION</code> and needs no administrator rights. The all-users option asks for administrator rights.</li>
+<li><strong>Destination.</strong> The folder to install into. Keep the default unless you have a reason.</li>
+<li><strong>Information.</strong> The OpenFOAM licence and non-endorsement notice is shown before anything is copied. It is the same text as in <strong>Help &gt; About ORION</strong>.</li>
+<li><strong>Tasks.</strong> One optional task: a desktop shortcut (off by default). A Start menu shortcut is always made.</li>
+<li><strong>Finish.</strong> A check box starts ORION.</li>
+</ol>
+<p>The installer copies these files and nothing else:</p>
+<div class="table-wrap"><table data-num="2.2" id="tbl:02-3-installer-files">
+<caption><span class="caption-label">TBL 2.2</span> What the installer installs.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">File</th>
+<th scope="col">What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>orion.exe</code></td>
+<td>The application. Every resource, help page and icon is inside it.</td>
+</tr>
+<tr class="even">
+<td><code>orion-step.exe</code></td>
+<td>The STEP reader (OpenCASCADE), a separate program that <code>orion.exe</code> starts when you import a STEP file. A crash on a bad STEP file cannot take the window down.</td>
+</tr>
+<tr class="odd">
+<td><code>OPENFOAM-NOTICE.txt</code></td>
+<td>The OpenFOAM notice.</td>
+</tr>
+<tr class="even">
+<td><code>THIRD-PARTY-LICENCES.txt</code></td>
+<td>The licence list that the About window shows.</td>
+</tr>
+<tr class="odd">
+<td><code>RELEASE-NOTES.md</code></td>
+<td>The changelog.</td>
+</tr>
+<tr class="even">
+<td><code>unins000.exe</code>, <code>unins000.dat</code></td>
+<td>The uninstaller.</td>
+</tr>
+</tbody>
+</table></div>
+<p>There is no Python, .NET, Java or Electron runtime to install.</p>
+<p>For a managed deployment, the installer takes the standard Inno Setup switches. For example, <code>orion-0.1.0-setup.exe /CURRENTUSER /VERYSILENT /NORESTART</code> installs for the current user with no pages.</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>Building from source is for developers: <code>cargo build --release</code> produces <code>target\release\orion.exe</code>. A STEP import needs <code>orion-step.exe</code> beside it, built with <code>cargo build --release -p step-import --features occt --bin orion-step</code>. That compiles OpenCASCADE and takes 30 to 60 minutes the first time.</p>
+</div>
+<h2 data-number="2.5" id="installation-step-4-start-orion"><span class="header-section-number">2.5</span> Step 4: Start ORION<a aria-label="Link to this section" class="headerlink" href="#installation-step-4-start-orion">#</a></h2>
+<p>Start ORION from the Start menu (or the desktop shortcut).</p>
+<p>On the first start:</p>
+<ol type="1">
+<li>A window titled <code>ORION — Geometry Workspace</code> opens on the <strong>Geometry</strong> tab, and a five-card tour (<strong>Tour: step 1 of 5</strong>) walks through the six steps. <strong>Next</strong> and <strong>Back</strong> move through it, <strong>Skip tour</strong> or Escape ends it, and it never shows again once it has ended.</li>
+<li>In the background, ORION looks for OpenFOAM installations in every WSL2 distribution. This takes a few seconds. While it runs, <strong>Settings &gt; OpenFOAM</strong> shows <code>Looking for WSL2 distributions and OpenFOAM installations…</code>.</li>
+<li>If exactly one installation is found, ORION chooses it for you. If several are found, you choose one yourself (below).</li>
+<li>If none is found, a dialog <strong>Set up OpenFOAM</strong> opens (below).</li>
+</ol>
+<p>Only one ORION window can run at a time. Starting it a second time brings the existing window to the front and restores it. If the existing window is frozen, the second start reports <code>ORION is already running, but its window did not respond.</code> and tells you to close the first copy (end it in Task Manager if no window is open) and start again.</p>
+<h2 data-number="2.6" id="installation-step-5-the-first-run-check"><span class="header-section-number">2.6</span> Step 5: The first-run check<a aria-label="Link to this section" class="headerlink" href="#installation-step-5-the-first-run-check">#</a></h2>
+<p>ORION checks the prerequisites by itself. When the search at start-up finishes with no OpenFOAM installation, the dialog <strong>Set up OpenFOAM</strong> opens over the window. It says what is missing (WSL2 or a distribution; or OpenFOAM v2406 or OpenFOAM 11 in the distributions), lists the steps to fix it, and has three buttons:</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Button</th>
+<th scope="col">What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Check again</strong></td>
+<td>Runs the search again. The dialog closes by itself once an installation is found.</td>
+</tr>
+<tr class="even">
+<td><strong>Choose a folder in Settings</strong></td>
+<td>Opens <strong>Settings &gt; OpenFOAM</strong>, where <strong>Browse…</strong> adds an installation in another folder.</td>
+</tr>
+<tr class="odd">
+<td><strong>Not now</strong></td>
+<td>Closes the dialog. This is the safe default and Escape does the same.</td>
+</tr>
+</tbody>
+</table></div>
+<figure data-num="2.1" id="fig:first-run-check">
+<a class="figure-link" data-themed-link="1" href="img/screens/first-run-check-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/first-run-check-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/first-run-check-light.png"/><img alt="The OpenFOAM check on first run, showing the installations that were found." decoding="async" height="1000" loading="lazy" src="img/screens/first-run-check-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 2.1</span> The OpenFOAM check on first run, showing the installations that were found.</figcaption>
+</figure>
+<p>ORION installs nothing and downloads nothing for you: the dialog names the commands and the official pages, and you run them.</p>
+<p>You can also run the check at any time:</p>
+<ol type="1">
+<li>Choose <strong>File &gt; Settings…</strong>.</li>
+<li>Wait for the list to finish loading.</li>
+<li>Read the result.</li>
+</ol>
+<div class="table-wrap"><table data-num="2.3" id="tbl:02-2-step-4-the-first-run-check">
+<caption><span class="caption-label">TBL 2.3</span> Step 5: The first-run check.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">What the dialog shows</th>
+<th scope="col">Meaning</th>
+<th scope="col">What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A row such as <code>OpenFOAM v2406   /usr/lib/openfoam/openfoam2406   (chosen)</code> under your distribution</td>
+<td>The installation was found and chosen.</td>
+<td>Click <strong>Close</strong>. You are ready.</td>
+</tr>
+<tr class="even">
+<td>Rows without <code>(chosen)</code></td>
+<td>Found, but not chosen because there is more than one.</td>
+<td>Select the one you want and click <strong>Save</strong>.</td>
+</tr>
+<tr class="odd">
+<td><code>No WSL2 distribution was found. Install a WSL2 distribution such as Ubuntu and OpenFOAM in it, then choose Refresh.</code></td>
+<td>WSL has no distribution.</td>
+<td>Do Step 1, then click <strong>Refresh</strong>.</td>
+</tr>
+<tr class="even">
+<td><code>No OpenFOAM installation was found in WSL2 distribution '&lt;d&gt;'. Install OpenFOAM v2406 or OpenFOAM 11 in it, then choose Refresh.</code></td>
+<td>The distribution exists but has no OpenFOAM in a standard place.</td>
+<td>Do Step 2, or use <strong>Browse…</strong>, then click <strong>Refresh</strong>.</td>
+</tr>
+<tr class="odd">
+<td><code>WSL is not installed on this computer, so no OpenFOAM installation can be found...</code></td>
+<td><code>wsl.exe</code> is missing.</td>
+<td>Install WSL (Step 1).</td>
+</tr>
+</tbody>
+</table></div>
+<p>If you try to mesh or run before an installation is chosen, the screen shows a banner with an <strong>Open Settings</strong> button instead. The four banners are:</p>
+<ul>
+<li><code>No OpenFOAM installation is chosen.</code> / <code>Open Settings &gt; OpenFOAM to choose one.</code></li>
+<li><code>No OpenFOAM installation was found in WSL2.</code> / <code>Open Settings &gt; OpenFOAM to add one.</code></li>
+<li><code>The chosen OpenFOAM installation '&lt;key&gt;' is missing.</code> / <code>Open Settings &gt; OpenFOAM to choose another.</code></li>
+<li><code>ORION is still looking for OpenFOAM installations in WSL2.</code> / <code>Try again in a moment, or open Settings &gt; OpenFOAM to choose one.</code></li>
+</ul>
+<p>The banner disappears by itself once a usable installation is chosen. You do not need to restart.</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>The check proves that OpenFOAM is installed and can be found. It does not run a test simulation. The 15-minute run in Chapter 3 is the practical end-to-end test.</p>
+</div>
+<h2 data-number="2.7" id="installation-choosing-between-two-installations"><span class="header-section-number">2.7</span> Choosing between two installations<a aria-label="Link to this section" class="headerlink" href="#installation-choosing-between-two-installations">#</a></h2>
+<p>If both OpenFOAM v2406 and OpenFOAM 11 are installed, both appear in the list. Each installation has a key of the form <code>&lt;distribution&gt;:&lt;version&gt;</code>, for example <code>Ubuntu:v2406</code> or <code>Ubuntu:11</code>. The choice is stored in the application state file and used by:</p>
+<ul>
+<li>meshing,</li>
+<li>solver runs,</li>
+<li>the mesh-convergence study,</li>
+<li>headless runs (unless you override it with <code>--openfoam</code>, <a class="xref xref-sec" href="projects-files.html#sec:headless">Section 19.6</a>).</li>
+</ul>
+<p>The two releases are driven differently. The reconstruct step after meshing is <code>reconstructParMesh -constant</code> on v2406 and <code>reconstructPar -constant</code> on OpenFOAM 11. The case files are written in each release’s own layout (for example <code>transportProperties</code> for v2406 and <code>physicalProperties</code> for OpenFOAM 11). You do not have to know this, but it explains why a case written for one release does not run unchanged on the other. Re-run <strong>Solve</strong> after changing the chosen installation.</p>
+<h2 data-number="2.8" id="installation-working-offline"><span class="header-section-number">2.8</span> Working offline<a aria-label="Link to this section" class="headerlink" href="#installation-working-offline">#</a></h2>
+<p>After installation, ORION works with the network disconnected. It has no update check, no licence check and no telemetry. The only external processes it starts are <code>wsl.exe</code>, programs inside your WSL2 distribution, <code>orion-step.exe</code> (for a STEP import), and Notepad (to show a log file when you click <strong>View log</strong>). A second launch talks to the first window over a loopback socket on your own machine, and to nothing else.</p>
+<p>Everything it writes goes to files on your own disk (<a class="xref xref-ch" href="projects-files.html">Chapter 19</a>).</p>
+<h2 data-number="2.9" id="installation-where-orion-keeps-its-own-files"><span class="header-section-number">2.9</span> Where ORION keeps its own files<a aria-label="Link to this section" class="headerlink" href="#installation-where-orion-keeps-its-own-files">#</a></h2>
+<p>Everything ORION keeps for itself is in your user profile:</p>
+<div class="table-wrap"><table data-num="2.4" id="tbl:02-4-where-orion-writes">
+<caption><span class="caption-label">TBL 2.4</span> Where ORION writes.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Location</th>
+<th scope="col">What</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>%APPDATA%\ORION\app-state.json</code> (and <code>.bak</code>)</td>
+<td>Window position and size, docking layout, your OpenFOAM choice, <strong>Settings &gt; General</strong> values, recent projects, saved layouts, and whether the first-start tour is done.</td>
+</tr>
+<tr class="even">
+<td><code>%APPDATA%\ORION\settings.txt</code>, <code>theme.txt</code>, <code>shortcuts.txt</code></td>
+<td>The text files behind <strong>Settings &gt; All settings</strong>, <strong>Settings &gt; Theme</strong> and <strong>Settings &gt; Shortcuts</strong> (Chapter 27). They exist once you save one of those pages.</td>
+</tr>
+<tr class="odd">
+<td><code>%APPDATA%\ORION\logs\orion.log</code></td>
+<td>The diagnostics log, rotated, at most 100 MB in total.</td>
+</tr>
+<tr class="even">
+<td>Your project folders (default: <code>Documents</code>)</td>
+<td>Projects and their OpenFOAM cases (Chapter 26).</td>
+</tr>
+<tr class="odd">
+<td><code>%TEMP%</code></td>
+<td>The single-instance lock and the scratch case of a project that is not saved yet.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Your projects are not stored in <code>%APPDATA%\ORION</code>. Deleting <code>app-state.json</code> resets the window and the settings to defaults and does not delete any project. ORION also reads, once, the state folder of its earlier name (<code>%APPDATA%\StokesFOAM</code>) so that an old window layout carries over.</p>
+<h2 data-number="2.10" id="installation-uninstalling"><span class="header-section-number">2.10</span> Uninstalling<a aria-label="Link to this section" class="headerlink" href="#installation-uninstalling">#</a></h2>
+<p>Use <strong>Settings &gt; Apps &gt; Installed apps</strong> (<strong>Apps &amp; features</strong> on Windows 10), choose <strong>ORION v<version></version></strong> and uninstall, or run <code>unins000.exe</code> in the install folder. The uninstaller removes exactly the files the installer wrote, the Start menu entry and the desktop shortcut. It does not touch your projects, your cases or <code>%APPDATA%\ORION</code>: delete those yourself if you want them gone.</p>
+<p>Removing ORION does not remove WSL2 or OpenFOAM. To remove them, use <code>wsl --unregister &lt;distribution&gt;</code> (this deletes the whole distribution and everything in it) or remove the OpenFOAM packages inside the distribution.</p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p><code>wsl --unregister</code> deletes the distribution’s entire file system, including any OpenFOAM cases you stored inside it. Back up what you need first.</p>
+</div>
+<h2 data-number="2.11" id="installation-checking-the-version"><span class="header-section-number">2.11</span> Checking the version<a aria-label="Link to this section" class="headerlink" href="#installation-checking-the-version">#</a></h2>
+<p>From a command prompt:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Code</span></div><pre><code>orion --version</code></pre></div>
+<p>prints <code>orion v0.1.0</code> and exits with code 0. The same version appears on the <strong>ORION v0.1.0</strong> button at the right end of the workflow bar. Clicking it opens <strong>About ORION</strong>, which shows the version, the current theme, the OpenFOAM licence notice, the OpenCASCADE notice and the list of open-source libraries with their licences. Press Escape or click <strong>Close</strong> to leave it. The first line ORION writes to its log is <code>ORION v0.1.0 starting</code>.</p>
+<h2 data-number="2.12" id="installation-if-something-does-not-work"><span class="header-section-number">2.12</span> If something does not work<a aria-label="Link to this section" class="headerlink" href="#installation-if-something-does-not-work">#</a></h2>
+<p>Chapter 50 lists the messages you may see, with a cause and a fix for each. The most common installation problems are:</p>
+<ul>
+<li>OpenFOAM installed in Windows rather than in WSL2: ORION cannot use it.</li>
+<li>OpenFOAM installed in a non-standard folder: use <strong>Browse…</strong>.</li>
+<li>A WSL1 distribution: convert it with <code>wsl --set-version</code>.</li>
+<li>WSL not started: run any <code>wsl</code> command once, or open the Ubuntu app, and click <strong>Refresh</strong>.</li>
+<li>Windows SmartScreen warns about the installer: it is not code-signed yet. Check the file’s SHA-256 against <code>SHA256SUMS.txt</code> that comes with the release, then choose <strong>More info</strong> and <strong>Run anyway</strong>.</li>
+</ul>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/02-installation.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="introduction.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 1: Introduction</span></a><a class="pager-next" rel="next" href="quickstart.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 3: Quick start - from an STL file to a residual plot</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#installation-what-you-need">What you need</a></li><li class="toc-l2"><a href="#installation-step-1-install-wsl2-and-a-distribution">Step 1: Install WSL2 and a distribution</a></li><li class="toc-l2"><a href="#installation-step-2-install-openfoam-in-the-distribution">Step 2: Install OpenFOAM in the distribution</a></li><li class="toc-l2"><a href="#installation-step-3-install-orion">Step 3: Install ORION</a></li><li class="toc-l2"><a href="#installation-step-4-start-orion">Step 4: Start ORION</a></li><li class="toc-l2"><a href="#installation-step-5-the-first-run-check">Step 5: The first-run check</a></li><li class="toc-l2"><a href="#installation-choosing-between-two-installations">Choosing between two installations</a></li><li class="toc-l2"><a href="#installation-working-offline">Working offline</a></li><li class="toc-l2"><a href="#installation-where-orion-keeps-its-own-files">Where ORION keeps its own files</a></li><li class="toc-l2"><a href="#installation-uninstalling">Uninstalling</a></li><li class="toc-l2"><a href="#installation-checking-the-version">Checking the version</a></li><li class="toc-l2"><a href="#installation-if-something-does-not-work">If something does not work</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

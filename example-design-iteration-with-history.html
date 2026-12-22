@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>33 Example 5: Design Iteration with Change History, Suppression and Rollback - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="33 Example 5: Design Iteration with Change History, Suppression and Rollback - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/example-design-iteration-with-history.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html" aria-current="page"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+  <ul class="nav-sections">
+<li><a href="#example-design-iteration-with-history-objectives">Objectives</a></li><li><a href="#example-design-iteration-with-history-prerequisites">Prerequisites</a></li><li><a href="#example-design-iteration-with-history-1-how-the-record-works">1. How the record works</a></li><li><a href="#example-design-iteration-with-history-2-reading-the-table">2. Reading the table</a></li><li><a href="#example-design-iteration-with-history-3-suppress-an-edit">3. Suppress an edit</a></li><li><a href="#example-design-iteration-with-history-4-a-dependency-conflict">4. A dependency conflict</a></li><li><a href="#example-design-iteration-with-history-5-suppress-a-geometry-domain-or-mesh-edit-available">5. Suppress a geometry, domain or mesh edit AVAILABLE</a></li><li><a href="#example-design-iteration-with-history-6-roll-back-to-change-n-available">6. Roll back to change #N AVAILABLE</a></li><li><a href="#example-design-iteration-with-history-7-operations-the-application-refuses-available">7. Operations the application refuses AVAILABLE</a></li><li><a href="#example-design-iteration-with-history-8-credibility-record-at-the-end-of-the-session-available">8. Credibility record at the end of the session AVAILABLE</a></li><li><a href="#example-design-iteration-with-history-9-what-if-it-goes-wrong">9. What if it goes wrong</a></li><li><a href="#example-design-iteration-with-history-10-variations-and-exercises">10. Variations and exercises</a></li><li><a href="#example-design-iteration-with-history-summary">Summary</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part IV</span><span class="sep" aria-hidden="true">/</span><span>Chapter 33</span></p>
+    <h1 id="example-design-iteration-with-history">Example 5: Design Iteration with Change History, Suppression and Rollback</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#example-design-iteration-with-history-objectives">Objectives</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-prerequisites">Prerequisites</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-1-how-the-record-works">1. How the record works</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-1-1-the-story-ledger">1.1 The story ledger</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-2-reading-the-table">2. Reading the table</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-3-suppress-an-edit">3. Suppress an edit</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-3-1-steps-available">3.1 Steps AVAILABLE</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-3-2-why-it-works">3.2 Why it works</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-3-3-restore">3.3 Restore</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-4-a-dependency-conflict">4. A dependency conflict</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-4-1-steps-available">4.1 Steps AVAILABLE</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-4-2-why-it-works">4.2 Why it works</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-5-suppress-a-geometry-domain-or-mesh-edit-available">5. Suppress a geometry, domain or mesh edit AVAILABLE</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-5-1-dependencies-of-geometry-and-boxes-available">5.1 Dependencies of geometry and boxes AVAILABLE</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-5-2-why-the-mesh-is-marked">5.2 Why the mesh is marked</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-6-roll-back-to-change-n-available">6. Roll back to change #N AVAILABLE</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-6-1-steps">6.1 Steps</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-6-2-why-rolled-back-changes-cannot-be-re-applied-one-at-a-time">6.2 Why rolled-back changes cannot be re-applied one at a time</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-6-3-undo-rollback">6.3 Undo rollback</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-6-4-how-the-application-can-promise-exact-state">6.4 How the application can promise exact state</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-7-operations-the-application-refuses-available">7. Operations the application refuses AVAILABLE</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-8-credibility-record-at-the-end-of-the-session-available">8. Credibility record at the end of the session AVAILABLE</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-8-1-project-versions-are-separate-from-the-change-history">8.1 Project versions are separate from the change history</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-9-what-if-it-goes-wrong">9. What if it goes wrong</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-10-variations-and-exercises">10. Variations and exercises</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-summary">Summary</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p><code>HISTORY &amp; TRUST · AUDIT TRAIL · REVERSIBLE EDITS</code></p>
+<p>Design work is a sequence of edits, most of which turn out to be wrong, and the cost of a wrong edit is the time it takes to find and undo it. History &amp; Trust records every edit in order and lets you remove one, or return the whole case to the state after any earlier one. This chapter follows one iteration session on a small case and shows each operation as it is used.</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p><strong>Status tags.</strong> <code>AVAILABLE</code> marks a step that works in the application as built (roll-back and the suppression of every kind of change are in History &amp; Trust). The <code>TOR-06-…</code> ids name the requirement scenarios in <code>docs/requirements/06-change-history.feature.md</code> that each step meets.</p>
+</div>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p><strong>Status tags for numbers.</strong> <code>VERIFIED</code>: from a repository verification document or test. <code>ARITHMETIC</code>: computed here with the steps shown. <code>ILLUSTRATIVE</code>: a value invented for the story, shown only to make a ledger readable. Units: SI, with US customary in parentheses for key quantities.</p>
+</div>
+<h2 data-number="33.1" id="example-design-iteration-with-history-objectives"><span class="header-section-number">33.1</span> Objectives<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-objectives">#</a></h2>
+<ul>
+<li>Read the Change History table and know what each row records.</li>
+<li>Suppress a Case Setup edit, read the diff of the rebuilt case, and restore it.</li>
+<li>Resolve a dependency conflict, and know what the dependency rule protects.</li>
+<li>Understand what rolling back to change #N does, and how it differs from suppression.</li>
+<li>Know when the mesh becomes out of date and what the application refuses to do until you re-mesh.</li>
+<li>Use the credibility record to say what you have not yet shown.</li>
+</ul>
+<h2 data-number="33.2" id="example-design-iteration-with-history-prerequisites"><span class="header-section-number">33.2</span> Prerequisites<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-prerequisites">#</a></h2>
+<ul>
+<li>Familiarity with the workflow bar and with Case Setup. <a href="example-airfoil-2d-naca0012.html">Example 2: NACA 0012 Wing</a> shows a comparable setup.</li>
+<li>A project with a meshed and solved case. The story uses the “wing box” reference case of the requirements, a closed box from (0, 0, 0) to (1000, 100, 200) mm with 12 triangles, a patch <code>wing</code>, 10 chords upstream and 20 downstream.</li>
+</ul>
+<h2 data-number="33.3" id="example-design-iteration-with-history-1-how-the-record-works"><span class="header-section-number">33.3</span> 1. How the record works<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-1-how-the-record-works">#</a></h2>
+<p>Every edit that changes the case adds a row. A row has a number, the field, the old and new value, and the time in UTC (columns <code>#</code>, <code>Field</code>, <code>Old → New</code>, <code>Time (UTC)</code>, <code>Status</code> and <code>Actions</code>). The numbering never changes and nothing is deleted: the record is append-only. An operation that removes the effect of an edit, such as a suppression, is itself recorded as a new row.</p>
+<p>The case on disk is a function of the record. To suppress change #N the application rebuilds the case by replaying every change except #N, then shows what differs (TOR-06-iTPXv3J). So suppression is not editing a file: it is replaying a smaller history.</p>
+<h3 data-number="33.3.1" id="example-design-iteration-with-history-1-1-the-story-ledger"><span class="header-section-number">33.3.1</span> 1.1 The story ledger<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-1-1-the-story-ledger">#</a></h3>
+<p>The session below has 12 changes. The values are invented for the story (<code>ILLUSTRATIVE</code>), apart from the wing-box dimensions and the cell counts, which come from the repository (<code>VERIFIED</code>).</p>
+<div class="table-wrap"><table data-num="33.1" id="tbl:hist-ledger">
+<caption><span class="caption-label">TBL 33.1</span> The change ledger of the story</caption>
+<thead>
+<tr class="header">
+<th scope="col">#</th>
+<th scope="col">Field</th>
+<th scope="col">Old → New</th>
+<th scope="col">Kind</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>Geometry</td>
+<td>(none) → wing-box.stl, 12 triangles</td>
+<td>geometry</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Patch created</td>
+<td>(none) → <code>wing</code>, 12 faces</td>
+<td>patch</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Domain, Downstream (chords)</td>
+<td>10 → 20</td>
+<td>domain</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Mesh resolution, base cell size (mm)</td>
+<td>500 → 250</td>
+<td>mesh setting</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>Patch role (domain)</td>
+<td>Unassigned → Freestream</td>
+<td>Case Setup</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>Patch role (wing)</td>
+<td>Unassigned → Wall</td>
+<td>Case Setup</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>Inlet velocity (m/s)</td>
+<td>(empty) → 20</td>
+<td>Case Setup</td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td>Turbulence model</td>
+<td>kEpsilon → kOmegaSST</td>
+<td>Case Setup</td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td>Mesh resolution, Max level (wing)</td>
+<td>5 → 6</td>
+<td>mesh setting</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td>Inlet velocity (m/s)</td>
+<td>20 → 35</td>
+<td>Case Setup</td>
+</tr>
+<tr class="odd">
+<td>11</td>
+<td>Monitor forces and moments</td>
+<td>off → on</td>
+<td>Case Setup</td>
+</tr>
+<tr class="even">
+<td>12</td>
+<td>Turbulence intensity (%)</td>
+<td>1 → 5</td>
+<td>Case Setup</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: ledger invented for this chapter; row formats follow the Change History table. Geometry, domain, patch and wing-box facts: <code>docs/requirements/fixtures/wing-box.md</code> (<code>VERIFIED</code>). The mesh run records its own entry, “Mesh run resolution: …”, with the base cell size and the levels, each marked as the geometry-derived default or your value, and “Refinement shells: off” when shells are off; those entries are omitted here for brevity.</em></p>
+<p>Two numbers show what the mesh edits cost. With base cell size 250 mm the background mesh of the wing box is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>124</mn><mo>×</mo><mn>81</mn><mo>×</mo><mn>81</mn></mrow><annotation encoding="application/x-tex">124\times81\times81</annotation></semantics></math> cells; at 500 mm it is fewer.</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 36.1</strong> · Background cells of the wing box at base 250 mm <code>VERIFIED</code></p>
+<p>Cells per axis (domain length over base size, rounded up), domain 31,000 × 20,100 × 20,200 mm:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">n</mi><mi class="v">x</mi></msub><mo>=</mo><mo form="prefix" stretchy="false">⌈</mo><mn>31000</mn><mi>/</mi><mn>250</mn><mo form="postfix" stretchy="false">⌉</mo><mo>=</mo><mn>124</mn><mo>,</mo><mspace width="1.0em"></mspace><msub><mi class="v">n</mi><mi class="v">y</mi></msub><mo>=</mo><mo form="prefix" stretchy="false">⌈</mo><mn>20100</mn><mi>/</mi><mn>250</mn><mo form="postfix" stretchy="false">⌉</mo><mo>=</mo><mn>81</mn><mo>,</mo><mspace width="1.0em"></mspace><msub><mi class="v">n</mi><mi class="v">z</mi></msub><mo>=</mo><mo form="prefix" stretchy="false">⌈</mo><mn>20200</mn><mi>/</mi><mn>250</mn><mo form="postfix" stretchy="false">⌉</mo><mo>=</mo><mn>81</mn></mrow><annotation encoding="application/x-tex">
+n_x = \lceil 31000/250 \rceil = 124,\quad n_y = \lceil 20100/250 \rceil = 81,\quad n_z = \lceil 20200/250 \rceil = 81
+</annotation></semantics></math></p>
+<p>Total:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>124</mn><mo>×</mo><mn>81</mn><mo>×</mo><mn>81</mn><mo>=</mo><mn>813</mn><mspace width="0.167em"></mspace><mn>564</mn></mrow><annotation encoding="application/x-tex">
+124\times81\times81 = 813\,564
+</annotation></semantics></math></p>
+<p><em>Source: <code>docs/requirements/fixtures/wing-box.md</code>; the repository’s real-solver gate records 813,564 background and 872,818 castellated cells at level 5 on the <code>wing</code> patch.</em></p>
+</div>
+<p>At base 500 mm:</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 36.2</strong> · Background cells of the wing box at base 500 mm <code>ARITHMETIC</code></p>
+<p>Cells per axis:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">n</mi><mi class="v">x</mi></msub><mo>=</mo><mo form="prefix" stretchy="false">⌈</mo><mn>31000</mn><mi>/</mi><mn>500</mn><mo form="postfix" stretchy="false">⌉</mo><mo>=</mo><mn>62</mn><mo>,</mo><mspace width="1.0em"></mspace><msub><mi class="v">n</mi><mi class="v">y</mi></msub><mo>=</mo><mo form="prefix" stretchy="false">⌈</mo><mn>20100</mn><mi>/</mi><mn>500</mn><mo form="postfix" stretchy="false">⌉</mo><mo>=</mo><mn>41</mn><mo>,</mo><mspace width="1.0em"></mspace><msub><mi class="v">n</mi><mi class="v">z</mi></msub><mo>=</mo><mo form="prefix" stretchy="false">⌈</mo><mn>20200</mn><mi>/</mi><mn>500</mn><mo form="postfix" stretchy="false">⌉</mo><mo>=</mo><mn>41</mn></mrow><annotation encoding="application/x-tex">
+n_x = \lceil 31000/500 \rceil = 62,\quad n_y = \lceil 20100/500 \rceil = 41,\quad n_z = \lceil 20200/500 \rceil = 41
+</annotation></semantics></math></p>
+<p>Total:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>62</mn><mo>×</mo><mn>41</mn><mo>×</mo><mn>41</mn><mo>=</mo><mn>104</mn><mspace width="0.167em"></mspace><mn>222</mn></mrow><annotation encoding="application/x-tex">
+62\times41\times41 = 104\,222
+</annotation></semantics></math></p>
+<p><em>Same rule as CALC 36.1.</em></p>
+</div>
+<p>So change #4 multiplies the background cell count by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>813</mn><mo>,</mo><mn>564</mn><mi>/</mi><mn>104</mn><mo>,</mo><mn>222</mn><mo>=</mo><mn>7.8</mn></mrow><annotation encoding="application/x-tex">813{,}564/104{,}222 = 7.8</annotation></semantics></math> (the ratio is near 8 because three axes halve, with round-up effects). Remember it for section 5: undoing change #4 changes the mesh.</p>
+<h2 data-number="33.4" id="example-design-iteration-with-history-2-reading-the-table"><span class="header-section-number">33.4</span> 2. Reading the table<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-2-reading-the-table">#</a></h2>
+<p>Open <strong>History &amp; Trust</strong>. The Change History table lists the rows of the ledger.</p>
+<figure data-num="33.1" id="fig:hist-main">
+<a class="figure-link" data-themed-link="1" href="img/screens/s06-history-populated-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s06-history-populated-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s06-history-populated-light.png"/><img alt="History &amp; Trust with the Change History table, the Mesh Convergence / GCI Study region and the Credibility Record card." decoding="async" height="1000" loading="lazy" src="img/screens/s06-history-populated-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 33.1</span> History &amp; Trust with the Change History table, the Mesh Convergence / GCI Study region and the Credibility Record card.</figcaption>
+</figure>
+<p>With a case that has no recorded edits, the table reads “No changes recorded yet for this case.” <code>AVAILABLE</code>.</p>
+<p>Read the Status column of <a class="xref xref-fig" href="example-design-iteration-with-history.html#fig:hist-main">Figure 33.1</a> <code>AVAILABLE</code> (TOR-06-cBTXGNl). Every row states in text whether it can be suppressed: “Can be suppressed”, or “Cannot be suppressed: <reason>”, for example “Cannot be suppressed: change #7 depends on it” or “Cannot be suppressed: it records a decision, not a value that can be rebuilt” on a mesh-run row. The Actions column holds <strong>Suppress this change</strong> and <strong>Roll back to here</strong>.</reason></p>
+<h2 data-number="33.5" id="example-design-iteration-with-history-3-suppress-an-edit"><span class="header-section-number">33.5</span> 3. Suppress an edit<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-3-suppress-an-edit">#</a></h2>
+<p><strong>Situation.</strong> Change #12 raised the turbulence intensity from 1 % to 5 %. After a solve the drag moved by more than the tolerance and you suspect the new intensity. You want the case without it.</p>
+<h3 data-number="33.5.1" id="example-design-iteration-with-history-3-1-steps-available"><span class="header-section-number">33.5.1</span> 3.1 Steps <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-3-1-steps-available">#</a></h3>
+<ol type="1">
+<li>On the row for change #12, click <strong>Suppress this change</strong>.</li>
+<li>A confirmation dialog titled “Suppress change #12?” opens. Cancel has focus and Escape cancels. Read the description of the change, then confirm.</li>
+<li>The row now reads “Suppressed” and offers <strong>Restore this change</strong>. A new row records the suppression itself (append-only).</li>
+<li>Below the table a region reports “Change #12 suppressed — case rebuilt” and “Fields changed as a result:” with a table of Field and Before → After. Expect one line: Turbulence intensity (%), 5 → 1.</li>
+</ol>
+<p>Check: the Review step of Case Setup shows intensity 1 %, and nothing else in the written case has moved. The diff region is the proof: a suppression that changes more than the fields you expect is a signal that something depended on the suppressed value.</p>
+<h3 data-number="33.5.2" id="example-design-iteration-with-history-3-2-why-it-works"><span class="header-section-number">33.5.2</span> 3.2 Why it works<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-3-2-why-it-works">#</a></h3>
+<p>The rebuilt case is the replay of every change but #12 (TOR-06-iTPXv3J). The diff is the difference between the case before and after the replay. A suppression does not touch the log’s old entries; it adds an entry, so the audit trail keeps “5 % was tried”.</p>
+<h3 data-number="33.5.3" id="example-design-iteration-with-history-3-3-restore"><span class="header-section-number">33.5.3</span> 3.3 Restore<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-3-3-restore">#</a></h3>
+<p>Click <strong>Restore this change</strong> on the row. The case is rebuilt with #12 applied again, and the restoration is a new row. The sequence suppress, restore leaves the case equal to what it was before, with two extra rows in the record.</p>
+<h2 data-number="33.6" id="example-design-iteration-with-history-4-a-dependency-conflict"><span class="header-section-number">33.6</span> 4. A dependency conflict<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-4-a-dependency-conflict">#</a></h2>
+<p><strong>Situation.</strong> You want to suppress change #5, the role of the patch <code>domain</code> (Freestream).</p>
+<h3 data-number="33.6.1" id="example-design-iteration-with-history-4-1-steps-available"><span class="header-section-number">33.6.1</span> 4.1 Steps <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-4-1-steps-available">#</a></h3>
+<ol type="1">
+<li>Click <strong>Suppress this change</strong> on #5 and confirm.</li>
+<li>Instead of proceeding, a dialog opens. In the story it reads:</li>
+</ol>
+<blockquote>
+<p>Change #7 depends on change #5</p>
+<p>Change #7 (Inlet velocity (m/s): (empty) → 20) applies to patch “domain”, whose role was set by change #5 (Patch role (domain): Unassigned → Freestream).</p>
+<p>“Resolve and Suppress” clears that dependency on change #5, then suppresses it. Resolve this before suppressing.</p>
+</blockquote>
+<p>(The structure and wording are those of the application’s test of this dialog, with the change numbers of the story: there the entries were #41 and #37. A velocity edit on a patch whose role you are removing is the case the test covers.)</p>
+<ol start="3" type="1">
+<li>Click <strong>Cancel</strong> to leave the case untouched, or <strong>Resolve and Suppress</strong> to clear the dependent edit’s reference to the patch and then suppress #5.</li>
+</ol>
+<p>Check: after Resolve and Suppress, read the “Fields changed as a result:” table. It must account for every value that changed.</p>
+<h3 data-number="33.6.2" id="example-design-iteration-with-history-4-2-why-it-works"><span class="header-section-number">33.6.2</span> 4.2 Why it works<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-4-2-why-it-works">#</a></h3>
+<p>A velocity on a patch means nothing if the patch has no role. Replaying the log without #5 would produce a case in which #7 refers to a role that does not exist. The application refuses to do this silently (TOR-06-XJQfbcf) and applies the suppression only once you resolve the named conflict (TOR-06-yOALijI).</p>
+<h2 data-number="33.7" id="example-design-iteration-with-history-5-suppress-a-geometry-domain-or-mesh-edit-available"><span class="header-section-number">33.7</span> 5. Suppress a geometry, domain or mesh edit <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-5-suppress-a-geometry-domain-or-mesh-edit-available">#</a></h2>
+<p><strong>Situation.</strong> Change #9 raised the surface level on <code>wing</code> from 5 to 6, and the mesh is now far larger than you can afford. You want the case as it was before #9, without throwing away #10, #11 and #12.</p>
+<ol type="1">
+<li>The row for #9 states “Can be suppressed” (TOR-06-cBTXGNl). Click <strong>Suppress this change</strong> and confirm “Suppress change #9?”.</li>
+<li>The case is rebuilt without #9 (TOR-06-feyOd4Z). The report reads “Suppressed change #9.” and lists Max level (wing), 6 → 5.</li>
+<li><strong>The mesh is marked out of date.</strong> The Mesh Workspace (S-02), Run &amp; Monitor (S-04) and Post-Processing (S-05) each show “Mesh out of date” and “The mesh is out of date: change #9 (…) was suppressed. Next: click”Mesh” on the Mesh Workspace (S-02).” (TOR-06-7j3FtMm). The credibility record carries “Built on an out-of-date mesh: …”.</li>
+<li>Click <strong>Run</strong> on Run &amp; Monitor: nothing starts. The message reads “Cannot run the solver: the mesh is out of date, because change #9 (…) was suppressed.” and “Next: click”Mesh” on the Mesh Workspace (S-02), then click Run again.” (TOR-06-CGM1u0g).</li>
+<li>Click <strong>Mesh</strong> and wait for the new mesh. The mark clears. Without a re-mesh it clears only when a state comparison finds the case equal to the state the mesh was built from (TOR-06-EA4pCRv), for example after you restore #9.</li>
+</ol>
+<p>The same pattern covers geometry import or replacement (TOR-06-sbcGu8z), patch creation, rename or deletion (TOR-06-tMERj3f), and domain, refinement box and material point changes (TOR-06-iTokSQT).</p>
+<h3 data-number="33.7.1" id="example-design-iteration-with-history-5-1-dependencies-of-geometry-and-boxes-available"><span class="header-section-number">33.7.1</span> 5.1 Dependencies of geometry and boxes <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-5-1-dependencies-of-geometry-and-boxes-available">#</a></h3>
+<p>Suppressing change #1 (the geometry import) names every later change that depends on it before anything is dropped (TOR-06-kfpL0JN): in the ledger, #2 (the patch is made from the geometry’s faces) and all that follow from the patch. The dialog is titled, for example, “Changes #2 and #9 depend on change #1” and offers <strong>Suppress them all</strong> or <strong>Cancel</strong>. Suppressing a refinement box names every mesh-setting change that depends on it (TOR-06-saEGFwr). The rule is the same as in section 4: a change that would be dropped is named first, and nothing is dropped without a message.</p>
+<h3 data-number="33.7.2" id="example-design-iteration-with-history-5-2-why-the-mesh-is-marked"><span class="header-section-number">33.7.2</span> 5.2 Why the mesh is marked<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-5-2-why-the-mesh-is-marked">#</a></h3>
+<p>A mesh is a product of the geometry, the patches, the domain, the refinement boxes, the material point and the mesh settings. Changing any of them without re-meshing leaves a mesh that does not match the case, and a solve on it would give an answer to a question nobody asked. The refusal prevents that.</p>
+<h2 data-number="33.8" id="example-design-iteration-with-history-6-roll-back-to-change-n-available"><span class="header-section-number">33.8</span> 6. Roll back to change #N <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-6-roll-back-to-change-n-available">#</a></h2>
+<p>Suppression removes one change. A rollback returns the whole case to the state right after change #N (TOR-06-emazp5M).</p>
+<p><strong>Situation.</strong> Changes #5 to #12 were a mistake from start to end: you changed the model, the speed and the monitoring at once and cannot say which broke the result. You want the case as it was after #4.</p>
+<h3 data-number="33.8.1" id="example-design-iteration-with-history-6-1-steps"><span class="header-section-number">33.8.1</span> 6.1 Steps<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-6-1-steps">#</a></h3>
+<ol type="1">
+<li>On the row for change #4 click <strong>Roll back to here</strong>. The dialog “Roll back to change #4?” names the change and says “Changes #5 to #12 stay listed, marked”Rolled back” and not applied.”</li>
+<li>Click <strong>Roll back</strong>. The case equals the state it had after change #4; the requirement is that a state comparison finds 0 differences.</li>
+<li>Changes #5 to #12 stay in the table, each marked “Rolled back” and not applied. A new row reads “Rolled back to change #4” with the time (TOR-06-nwapp4B).</li>
+<li>Make a new edit, for example set Inlet velocity to 25. It is recorded after the rollback row (TOR-06-9hxOvqI). The “Rolled back” rows stay for audit, and none of them offers a control to apply it by itself.</li>
+</ol>
+<h3 data-number="33.8.2" id="example-design-iteration-with-history-6-2-why-rolled-back-changes-cannot-be-re-applied-one-at-a-time"><span class="header-section-number">33.8.2</span> 6.2 Why rolled-back changes cannot be re-applied one at a time<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-6-2-why-rolled-back-changes-cannot-be-re-applied-one-at-a-time">#</a></h3>
+<p>Change #10 (velocity 20 → 35) depends on #7 (velocity 20). After a rollback to #4, “#10 alone” is not a change of anything. Allowing it would produce cases that no sequence of recorded edits reached. The record keeps them as history, and the way back is Undo rollback.</p>
+<h3 data-number="33.8.3" id="example-design-iteration-with-history-6-3-undo-rollback"><span class="header-section-number">33.8.3</span> 6.3 Undo rollback<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-6-3-undo-rollback">#</a></h3>
+<p>Click <strong>Undo rollback</strong> on the row “Rolled back to change #4”. It is offered only until the next edit, so do this before step 4 of section 6.1. The case returns to the exact state from before the rollback, a state comparison again finding 0 differences. Changes #5 to #12 are no longer marked “Rolled back”, and a new row records the undo (TOR-06-q2GCtyK).</p>
+<h3 data-number="33.8.4" id="example-design-iteration-with-history-6-4-how-the-application-can-promise-exact-state"><span class="header-section-number">33.8.4</span> 6.4 How the application can promise exact state<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-6-4-how-the-application-can-promise-exact-state">#</a></h3>
+<p>After every recorded change the application keeps a plain-text snapshot of the case inside the project, with no absolute path in it (TOR-06-xNpQNiR). A large geometry file is stored once however many snapshots include it (TOR-06-rQSTdKm). The snapshots survive a restart and a force-stop (TOR-06-0qWIpUu). History &amp; Trust shows the size of the snapshot store in MB (TOR-06-qWNiC3n); for the wing box this is small, and the geometry file dominates for real bodies.</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 36.3</strong> · Snapshot store size, order of magnitude <code>ILLUSTRATIVE</code></p>
+<p>One geometry stored once, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">G</mi><annotation encoding="application/x-tex">G</annotation></semantics></math> MB. A case text snapshot of about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">s</mi><annotation encoding="application/x-tex">s</annotation></semantics></math> MB. After <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math> changes:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">store</mtext><mo>≈</mo><mi class="v">G</mi><mo>+</mo><mi class="v">n</mi><mspace width="0.167em"></mspace><mi class="v">s</mi></mrow><annotation encoding="application/x-tex">
+\text{store} \approx G + n\,s
+</annotation></semantics></math></p>
+<p>For a 50 MB STL, 12 changes and 0.2 MB of case text per snapshot:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>50</mn><mo>+</mo><mn>12</mn><mo>×</mo><mn>0.2</mn><mo>=</mo><mn>52.4</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">MB</mtext></mrow><annotation encoding="application/x-tex">
+50 + 12\times0.2 = 52.4\ \text{MB}
+</annotation></semantics></math></p>
+<p><em>Assumption: the sizes are invented; read the application’s figure. Without single storage of the geometry the store would be <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>12</mn><mo>×</mo><mn>50</mn><mo>=</mo><mn>600</mn></mrow><annotation encoding="application/x-tex">12\times50 = 600</annotation></semantics></math> MB.</em></p>
+</div>
+<h2 data-number="33.9" id="example-design-iteration-with-history-7-operations-the-application-refuses-available"><span class="header-section-number">33.9</span> 7. Operations the application refuses <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-7-operations-the-application-refuses-available">#</a></h2>
+<ul>
+<li><strong>While a job runs</strong> (TOR-06-xudsVCW): during a mesh or solver run, “Roll back to here”, “Suppress this change”, “Restore this change” and “Undo rollback” are disabled and the case stays unchanged. A notice at the top reads “Suppressing and rolling back are unavailable while a job runs” and “The solver run is running. Stop it on Run &amp; Monitor (S-04) — or wait for it to finish — then try again.”</li>
+<li><strong>After a crash during a rollback</strong> (TOR-06-1nZkFiD): on relaunch the case equals the state before the rollback began, with 0 differences, and no change of the interrupted rollback is partly applied. A banner says “The last session stopped in the middle of a roll-back or suppression. …”. The rollback is all-or-nothing.</li>
+<li><strong>A solve on an out-of-date mesh</strong> (section 5).</li>
+</ul>
+<h2 data-number="33.10" id="example-design-iteration-with-history-8-credibility-record-at-the-end-of-the-session-available"><span class="header-section-number">33.10</span> 8. Credibility record at the end of the session <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-8-credibility-record-at-the-end-of-the-session-available">#</a></h2>
+<p>After the session you have a case, a run, and a history. Open <strong>View Credibility Record</strong> (the button then reads “Hide Credibility Record”). The record lists four items, each “Done” or “Not Done” with a reason:</p>
+<div class="table-wrap"><table data-num="33.2" id="tbl:hist-cred">
+<caption><span class="caption-label">TBL 33.2</span> Credibility record of the story</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Item</th>
+<th scope="col">State in the story</th>
+<th scope="col">Reason it reads this way</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Mesh convergence (GCI)</td>
+<td>Not Done</td>
+<td>No convergence study has been run on this case</td>
+</tr>
+<tr class="even">
+<td>Iterative convergence</td>
+<td>Done</td>
+<td>The selected run reads Converged</td>
+</tr>
+<tr class="odd">
+<td>Code verification basis</td>
+<td>None</td>
+<td>No reference library entry has been chosen</td>
+</tr>
+<tr class="even">
+<td>Validation basis</td>
+<td>None</td>
+<td>The wing box has no validation data</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: items and states as the Credibility Record card defines them. The states in this table are those a case in the story’s position would show.</em></p>
+<p>The record is for the reader of the report, who was not at your desk. It states what you have shown and, with equal weight, what you have not. The reference library offers entries with stated tolerances (for example the Roache grid convergence data set, tolerance 1 % on the GCI and the observed order); choosing one is a claim, and the tolerance is displayed beside it.</p>
+<p>Click <strong>Attach to Report</strong>. The toast “Credibility record attached to the report.” appears, and the record shows in the Report Preview of Post-Processing. A record for results built before a suppression or a rollback that changed the mesh inputs marks them as built on an out-of-date mesh (TOR-06-7j3FtMm).</p>
+<h3 data-number="33.10.1" id="example-design-iteration-with-history-8-1-project-versions-are-separate-from-the-change-history"><span class="header-section-number">33.10.1</span> 8.1 Project versions are separate from the change history<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-8-1-project-versions-are-separate-from-the-change-history">#</a></h3>
+<p>The change history records edits to the case. Separately, the project keeps recoverable copies of the whole project: the last 10 autosaves and the last 5 explicit saves (<strong>File &gt; Save</strong>, Ctrl+S) can be restored if a session goes wrong. A rollback is the tool for a bad edit; a project version is the tool for a damaged or lost project.</p>
+<h2 data-number="33.11" id="example-design-iteration-with-history-9-what-if-it-goes-wrong"><span class="header-section-number">33.11</span> 9. What if it goes wrong<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-9-what-if-it-goes-wrong">#</a></h2>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p><strong>“Cannot be suppressed: …” on a row you need to remove.</strong> Read the reason. A mesh run or gate override is a decision and cannot be suppressed; a project edit recorded before snapshots existed cannot be rebuilt. Edit the value back instead: the edit is recorded as a new row, and the record keeps both.</p>
+<p><strong>A dependency dialog on a change you thought was independent.</strong> Read the named dependents. If you proceed with <strong>Suppress them all</strong> or <strong>Resolve and Suppress</strong>, the report lists every value that changed. If the list is longer than you expected, Cancel and take the dependents out in the order the dialog shows.</p>
+<p><strong>The case after a suppression differs from the case you expected.</strong> The diff region is the evidence. If a field you did not expect changed, restore the change with <strong>Restore this change</strong> and look for the dependency.</p>
+<p><strong>You cannot find a rolled-back change’s control to apply it.</strong> There is none. Section 6.2.</p>
+<p><strong>A run refuses to start after a rollback or suppression.</strong> The mesh is out of date. Click Mesh (section 5).</p>
+<p><strong>The recorded history is not what you remember.</strong> The record shows what the application saw. Edits made to the files of the case by another program are not recorded.</p>
+</div>
+<h2 data-number="33.12" id="example-design-iteration-with-history-10-variations-and-exercises"><span class="header-section-number">33.12</span> 10. Variations and exercises<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-10-variations-and-exercises">#</a></h2>
+<ol type="1">
+<li><strong>Order of suppression.</strong> Suppress #12, then #10, then restore #12. Write the diff you expect at each step before you read it.</li>
+<li><strong>A dependency in the other direction.</strong> Suppress #6 (wing Wall role). Which later changes, if any, apply to the patch <code>wing</code>? Does the dialog name #11?</li>
+<li><strong>Pick a rollback target.</strong> In the ledger, which change would you roll back to if #9 through #12 were all wrong? What are the cell counts before and after, from CALC 36.1 and the level change?</li>
+<li><strong>The audit trail.</strong> After exercise 1, count the rows in the table. Which are suppressions, which are restorations? Why is the number of rows always at least the number of operations you made?</li>
+<li><strong>Snapshot cost.</strong> Compute the store size for your own geometry with CALC 36.3.</li>
+</ol>
+<h2 data-number="33.13" id="example-design-iteration-with-history-summary"><span class="header-section-number">33.13</span> Summary<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-summary">#</a></h2>
+<ul>
+<li>Every edit is a numbered row with old and new value and time; nothing is deleted; suppression and restoration are rows of their own.</li>
+<li>Suppression rebuilds the case without one change and shows a diff; named dependents are suppressed with it or resolved first. It works for Case Setup and project edits.</li>
+<li>Rollback to change #N keeps later changes for audit; Undo rollback reverses it until the next edit.</li>
+<li>A suppression or rollback that changes mesh inputs marks the mesh out of date, and the solver refuses to run until you re-mesh.</li>
+<li>A credibility record that says “Not Done” is the honest output; the work that turns it to “Done” is mesh convergence, a verification basis and a validation basis.</li>
+</ul>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/36-example-design-iteration-with-history.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="example-motorbike-style-external.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 32: Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a><a class="pager-next" rel="next" href="example-reproducible-study-headless.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 34: Example 6: A Reproducible Study Run Headless</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#example-design-iteration-with-history-objectives">Objectives</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-prerequisites">Prerequisites</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-1-how-the-record-works">1. How the record works</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-1-1-the-story-ledger">1.1 The story ledger</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-2-reading-the-table">2. Reading the table</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-3-suppress-an-edit">3. Suppress an edit</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-3-1-steps-available">3.1 Steps AVAILABLE</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-3-2-why-it-works">3.2 Why it works</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-3-3-restore">3.3 Restore</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-4-a-dependency-conflict">4. A dependency conflict</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-4-1-steps-available">4.1 Steps AVAILABLE</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-4-2-why-it-works">4.2 Why it works</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-5-suppress-a-geometry-domain-or-mesh-edit-available">5. Suppress a geometry, domain or mesh edit AVAILABLE</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-5-1-dependencies-of-geometry-and-boxes-available">5.1 Dependencies of geometry and boxes AVAILABLE</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-5-2-why-the-mesh-is-marked">5.2 Why the mesh is marked</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-6-roll-back-to-change-n-available">6. Roll back to change #N AVAILABLE</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-6-1-steps">6.1 Steps</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-6-2-why-rolled-back-changes-cannot-be-re-applied-one-at-a-time">6.2 Why rolled-back changes cannot be re-applied one at a time</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-6-3-undo-rollback">6.3 Undo rollback</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-6-4-how-the-application-can-promise-exact-state">6.4 How the application can promise exact state</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-7-operations-the-application-refuses-available">7. Operations the application refuses AVAILABLE</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-8-credibility-record-at-the-end-of-the-session-available">8. Credibility record at the end of the session AVAILABLE</a></li><li class="toc-l3"><a href="#example-design-iteration-with-history-8-1-project-versions-are-separate-from-the-change-history">8.1 Project versions are separate from the change history</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-9-what-if-it-goes-wrong">9. What if it goes wrong</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-10-variations-and-exercises">10. Variations and exercises</a></li><li class="toc-l2"><a href="#example-design-iteration-with-history-summary">Summary</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

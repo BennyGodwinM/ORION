@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>28 Short Recipes - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="28 Short Recipes - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/short-recipes.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html" aria-current="page"><span class="num">28</span><span class="label">Short Recipes</span></a>
+  <ul class="nav-sections">
+<li><a href="#short-recipes-geometry">Geometry</a></li><li><a href="#short-recipes-mesh-quality">Mesh quality</a></li><li><a href="#short-recipes-case-setup">Case Setup</a></li><li><a href="#short-recipes-running">Running</a></li><li><a href="#short-recipes-history-and-trust">History and trust</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part IV</span><span class="sep" aria-hidden="true">/</span><span>Chapter 28</span></p>
+    <h1 id="short-recipes">Short Recipes</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#short-recipes-geometry">Geometry</a></li><li class="toc-l3"><a href="#short-recipes-recipe-1-import-an-stl-or-step-file-set-its-unit-scale-and-move-it-available">Recipe 1: Import an STL or STEP file, set its unit, scale and move it AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-2-close-open-edges-available">Recipe 2: Close open edges AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-3-name-a-patch-available">Recipe 3: Name a patch AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-4-set-the-domain-from-chord-multiples-available">Recipe 4: Set the domain from chord multiples AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-5-add-a-refinement-box-sphere-or-cylinder-available">Recipe 5: Add a refinement box, sphere or cylinder AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-6-add-distance-shells-around-a-surface-available">Recipe 6: Add distance shells around a surface AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-7-add-boundary-layers-available">Recipe 7: Add boundary layers AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-8-change-the-base-cell-size-and-read-the-cell-estimate-available">Recipe 8: Change the base cell size and read the cell estimate AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-9-plan-the-first-layer-from-a-target-y-plus-available">Recipe 9: Plan the first layer from a target y-plus AVAILABLE</a></li><li class="toc-l2"><a href="#short-recipes-mesh-quality">Mesh quality</a></li><li class="toc-l3"><a href="#short-recipes-recipe-10-read-the-mesh-quality-table-available">Recipe 10: Read the mesh-quality table AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-11-fix-a-skewness-failure-available">Recipe 11: Fix a skewness failure AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-12-override-the-quality-gate-with-a-justification-available">Recipe 12: Override the quality gate with a justification AVAILABLE</a></li><li class="toc-l2"><a href="#short-recipes-case-setup">Case Setup</a></li><li class="toc-l3"><a href="#short-recipes-recipe-13-set-the-inlet-from-a-reynolds-or-mach-number-available">Recipe 13: Set the inlet from a Reynolds or Mach number AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-14-set-the-turbulence-at-the-inlet-available">Recipe 14: Set the turbulence at the inlet AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-15-set-an-angle-of-attack-and-sideslip-available">Recipe 15: Set an angle of attack and sideslip AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-16-add-force-and-moment-monitors-available">Recipe 16: Add force and moment monitors AVAILABLE</a></li><li class="toc-l2"><a href="#short-recipes-running">Running</a></li><li class="toc-l3"><a href="#short-recipes-recipe-17-run-on-n-cores-available">Recipe 17: Run on N cores AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-18-stop-a-run-gracefully-and-resume-available">Recipe 18: Stop a run gracefully and resume AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-19-export-a-case-and-run-it-from-a-wsl-terminal-available">Recipe 19: Export a case and run it from a WSL terminal AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-20-run-a-headless-sweep-available">Recipe 20: Run a headless sweep AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-21-sweep-over-angle-of-attack-and-export-a-polar-available">Recipe 21: Sweep over angle of attack and export a polar AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-21a-compare-two-runs-or-branch-a-case-available-command-line">Recipe 21a: Compare two runs or branch a case AVAILABLE (command line)</a></li><li class="toc-l3"><a href="#short-recipes-recipe-21b-average-a-transient-run-and-find-its-dominant-frequency-available">Recipe 21b: Average a transient run and find its dominant frequency AVAILABLE</a></li><li class="toc-l2"><a href="#short-recipes-history-and-trust">History and trust</a></li><li class="toc-l3"><a href="#short-recipes-recipe-22-suppress-a-change-available">Recipe 22: Suppress a change AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-23-roll-back-to-change-n-and-undo-available">Recipe 23: Roll back to change #N and undo AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-24-attach-the-credibility-record-to-a-report-available">Recipe 24: Attach the credibility record to a report AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-25-recover-after-a-crash-available">Recipe 25: Recover after a crash AVAILABLE</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p><code>PART IV · RECIPES</code></p>
+<p>Each recipe is one task in four parts: <strong>Goal</strong>, <strong>Steps</strong>, <strong>Check</strong> and <strong>Why it works</strong>. Labels in bold are the labels on the screen. Status tags are explained in the <a href="recipes-index.html">Recipes: Index</a>. Where a task is done from the command line rather than a screen, the recipe says so.</p>
+<h2 data-number="28.1" id="short-recipes-geometry"><span class="header-section-number">28.1</span> Geometry<a aria-label="Link to this section" class="headerlink" href="#short-recipes-geometry">#</a></h2>
+<h3 data-number="28.1.1" id="short-recipes-recipe-1-import-an-stl-or-step-file-set-its-unit-scale-and-move-it-available"><span class="header-section-number">28.1.1</span> Recipe 1: Import an STL or STEP file, set its unit, scale and move it <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-1-import-an-stl-or-step-file-set-its-unit-scale-and-move-it-available">#</a></h3>
+<p><strong>Goal.</strong> Bring a surface into a project at the right size.</p>
+<p><strong>Steps.</strong></p>
+<ol type="1">
+<li><strong>New Project</strong>: enter “Project name”, choose “Units” (mm, m or in), click <strong>Create</strong>. A blank name keeps the dialog open with “Enter a project name.”</li>
+<li>Click <strong>Import Geometry…</strong> and choose the <code>.stl</code> or <code>.step</code>/<code>.stp</code> file. A file of another type is refused with “Could not import this file: unsupported format. Choose an STL or STEP file.” and a <strong>Retry</strong> button. A STEP file is converted to a surface by the <code>orion-step</code> helper; its “STEP tolerance” (default 0.1 mm) sets how finely curved faces are cut into triangles.</li>
+<li>Under “File unit” leave “Automatic (file, else project)” or choose the unit the file was written in; the geometry is converted to the project unit on import.</li>
+<li>Read the tree: “<code>file</code> · N triangles”, “Watertight check: N open-edge loops”.</li>
+<li>To rescale, move, rotate or mirror the imported surface, open <strong>Transform geometry</strong>, choose Scale, Move, Rotate or Mirror, enter the values and click <strong>Apply</strong>. <strong>Undo</strong> reverts the last transform.</li>
+</ol>
+<p><strong>Check.</strong> Compare the extents of the body, shown in the tree and in the domain line, with the size you know. A wing meant to be 1 m that reads 1000 has been read in the wrong unit, or the file is in millimetres and the project in metres.</p>
+<p><strong>Why it works.</strong> An STL has no unit, so the application needs one: the “File unit” you choose (or, on Automatic, the unit the file states, else the project’s unit). A wrong unit is a scale factor, and <strong>Transform geometry</strong> &gt; Scale corrects it after the fact. The default for new projects is set in Settings &gt; General (“Default unit for new projects”).</p>
+<h3 data-number="28.1.2" id="short-recipes-recipe-2-close-open-edges-available"><span class="header-section-number">28.1.2</span> Recipe 2: Close open edges <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-2-close-open-edges-available">#</a></h3>
+<p><strong>Goal.</strong> Make a surface watertight so a mesh can be built.</p>
+<p><strong>Steps.</strong></p>
+<ol type="1">
+<li>If the tree reads “Watertight check: N open-edge loops” with N above zero, click <strong>Repair</strong>.</li>
+<li>In the dialog “Repair this mesh?” read the text, then confirm (Cancel is the default).</li>
+<li>Read “Repaired: N loop(s) closed · volume change X%”.</li>
+<li>For a surface with many gaps or internal parts, use <strong>Wrap Surface</strong> instead: enter “Wrap resolution (mm)” (a value of 0 or less is refused: “Enter a wrap resolution greater than 0 mm.”), then <strong>Confirm</strong> or <strong>Cancel wrap</strong>. The screen lists two deviations of the wrapped surface from the original; read them first.</li>
+</ol>
+<p><strong>Check.</strong> The open-edge count is 0, and the volume change is small. A large volume change means the loops were large holes filled by new triangles, not small gaps.</p>
+<p><strong>Why it works.</strong> Repair fills each loop with triangles and so changes the geometry only at the loop; Wrap builds a new closed surface at the chosen resolution and loses detail below it.</p>
+<h3 data-number="28.1.3" id="short-recipes-recipe-3-name-a-patch-available"><span class="header-section-number">28.1.3</span> Recipe 3: Name a patch <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-3-name-a-patch-available">#</a></h3>
+<p><strong>Goal.</strong> Give a part of the surface a name that Case Setup and the force breakdown can use.</p>
+<p><strong>Steps.</strong></p>
+<ol type="1">
+<li>Select faces: in the 2D top-down preview drag a box around them, or in the 3D view use a pick mode (Point, Edge, Face, Cell, Part or Box region); the picks feed the same face selection, which the face list of the Patches section shows.</li>
+<li>Right-click the selection in the preview and choose <strong>Name as patch…</strong>, or click <strong>Name selection as patch…</strong> in the Patches section.</li>
+<li>In “Name as patch”, type the “Patch name” and click <strong>Create</strong>.</li>
+</ol>
+<p><strong>Check.</strong> The tree gains “Patch NAME — N faces”, with N the number of faces you intended.</p>
+<p><strong>Why it works.</strong> A patch is a named set of faces. The 2D box selects faces whose projection falls inside the box, so a part hidden behind another in the top-down view cannot be separated that way; use the 3D pick modes (Part picks a connected part, Box region a 3D box), or give the whole body one patch (as in <a href="example-airfoil-2d-naca0012.html">Example 2</a>). The feature-edge angle is a Mesh setting that controls where snappyHexMesh keeps sharp edges; it does not name patches.</p>
+<h3 data-number="28.1.4" id="short-recipes-recipe-4-set-the-domain-from-chord-multiples-available"><span class="header-section-number">28.1.4</span> Recipe 4: Set the domain from chord multiples <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-4-set-the-domain-from-chord-multiples-available">#</a></h3>
+<p><strong>Goal.</strong> Size the air box around the body.</p>
+<p><strong>Steps.</strong></p>
+<ol type="1">
+<li>Under <strong>Domain &amp; Refinement</strong> set “Upstream (chords)” and “Downstream (chords)”.</li>
+<li>Read the line “Domain: X mm upstream · Y mm downstream”.</li>
+<li>Enter the “Material point (checked before meshing)”: X, Y, Z in the project unit, inside the domain and outside the body.</li>
+</ol>
+<p><strong>Check.</strong> Compute the domain extents by hand and compare with the shown lines.</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 31.1</strong> · Domain extents from chords <code>ARITHMETIC</code></p>
+<p>Chord, the X extent of the geometry, for a body from <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">x</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">x = 0</annotation></semantics></math> to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">x</mi><mo>=</mo><mi class="v">c</mi></mrow><annotation encoding="application/x-tex">x = c</annotation></semantics></math>. Upstream margin <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">m</mi><mi class="v">u</mi></msub><annotation encoding="application/x-tex">m_u</annotation></semantics></math> chords, downstream <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">m</mi><mi class="v">d</mi></msub><annotation encoding="application/x-tex">m_d</annotation></semantics></math> chords:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">x</mi><mtext mathvariant="normal">min</mtext></msub><mo>=</mo><mo>−</mo><msub><mi class="v">m</mi><mi class="v">u</mi></msub><mspace width="0.167em"></mspace><mi class="v">c</mi><mo>,</mo><mspace width="2.0em"></mspace><msub><mi class="v">x</mi><mtext mathvariant="normal">max</mtext></msub><mo>=</mo><mi class="v">c</mi><mo>+</mo><msub><mi class="v">m</mi><mi class="v">d</mi></msub><mspace width="0.167em"></mspace><mi class="v">c</mi></mrow><annotation encoding="application/x-tex">
+x_\text{min} = -m_u\,c,\qquad x_\text{max} = c + m_d\,c
+</annotation></semantics></math></p>
+<p>For <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">c</mi><mo>=</mo><mn>1000</mn></mrow><annotation encoding="application/x-tex">c = 1000</annotation></semantics></math> mm, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">m</mi><mi class="v">u</mi></msub><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">m_u = 10</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">m</mi><mi class="v">d</mi></msub><mo>=</mo><mn>20</mn></mrow><annotation encoding="application/x-tex">m_d = 20</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">x</mi><mo>∈</mo><mrow><mo form="prefix" stretchy="true">[</mo><mo>−</mo><mn>10000</mn><mo>,</mo><mspace width="0.222em"></mspace><mn>21000</mn><mo form="postfix" stretchy="true">]</mo></mrow><mspace width="0.222em"></mspace><mtext mathvariant="normal">mm</mtext></mrow><annotation encoding="application/x-tex">
+x\in[-10000,\ 21000]\ \text{mm}
+</annotation></semantics></math></p>
+<p>The upstream margin applies at the sides (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>±</mo><mi class="v">Y</mi></mrow><annotation encoding="application/x-tex">\pm Y</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>±</mo><mi class="v">Z</mi></mrow><annotation encoding="application/x-tex">\pm Z</annotation></semantics></math>) too.</p>
+</div>
+<p><strong>Why it works.</strong> The chord is the bounding-box X extent; the flow is along +X unless you set an angle of attack (recipe 15). A body whose longest dimension is not along X gives a “chord” that is not its length, so rotate it with <strong>Transform geometry</strong> before meshing. A material point inside the body or outside the domain, or a domain that does not enclose a patch, is refused before any mesh run, with the field named.</p>
+<h3 data-number="28.1.5" id="short-recipes-recipe-5-add-a-refinement-box-sphere-or-cylinder-available"><span class="header-section-number">28.1.5</span> Recipe 5: Add a refinement box, sphere or cylinder <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-5-add-a-refinement-box-sphere-or-cylinder-available">#</a></h3>
+<p><strong>Goal.</strong> Refine a region without refining the surface.</p>
+<p><strong>Steps.</strong></p>
+<ol type="1">
+<li>For a box around the body: on the Geometry Workspace click <strong>Add Refinement Box</strong>. It spans the body plus 0.5 chords upstream and at the sides and 1.5 chords in the wake, clipped to the domain.</li>
+<li>For any region: on the Mesh screen, under <strong>Refinement zones</strong>, click <strong>Add Zone</strong> and choose Box, Sphere, Cylinder or Closed surface; set the extents and “Level”.</li>
+<li>Remove a zone with <strong>Remove</strong> and confirm with <strong>Remove zone</strong>.</li>
+</ol>
+<p><strong>Check.</strong> The cell count change is the zone volume over the cube of the cell edge at its level.</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 31.2</strong> · Cells in a zone <code>ARITHMETIC</code></p>
+<p>Cell edge at level <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math> from base size <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">Δ</mi><mn>0</mn></msub><annotation encoding="application/x-tex">\Delta_0</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">Δ</mi><mi class="v">L</mi></msub><mo>=</mo><msub><mi class="v">Δ</mi><mn>0</mn></msub><mi>/</mi><msup><mn>2</mn><mi class="v">L</mi></msup></mrow><annotation encoding="application/x-tex">
+\Delta_L = \Delta_0/2^L
+</annotation></semantics></math></p>
+<p>Cells in a zone of volume <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">V</mi><annotation encoding="application/x-tex">V</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">N</mi><mo>=</mo><mi class="v">V</mi><mi>/</mi><msubsup><mi class="v">Δ</mi><mi class="v">L</mi><mn>3</mn></msubsup></mrow><annotation encoding="application/x-tex">
+N = V/\Delta_L^3
+</annotation></semantics></math></p>
+<p>For <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">V</mi><mo>=</mo><mn>8.4</mn><mo>×</mo><msup><mn>10</mn><mn>8</mn></msup></mrow><annotation encoding="application/x-tex">V = 8.4\times10^8</annotation></semantics></math> mm³, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">Δ</mi><mn>0</mn></msub><mo>=</mo><mn>200</mn></mrow><annotation encoding="application/x-tex">\Delta_0 = 200</annotation></semantics></math> mm, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">L</mi><mo>=</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">L = 4</annotation></semantics></math> (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">Δ</mi><mn>4</mn></msub><mo>=</mo><mn>12.5</mn></mrow><annotation encoding="application/x-tex">\Delta_4 = 12.5</annotation></semantics></math> mm): <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">N</mi><mo>=</mo><mn>430</mn><mspace width="0.167em"></mspace><mn>080</mn></mrow><annotation encoding="application/x-tex">N = 430\,080</annotation></semantics></math>.</p>
+</div>
+<p><strong>Why it works.</strong> Every level halves the edge and multiplies the cell count in the region by 8. A zone one level too fine can add more cells than the body’s surface. The default level of a geometry box on the Mesh screen is 2.</p>
+<h3 data-number="28.1.6" id="short-recipes-recipe-6-add-distance-shells-around-a-surface-available"><span class="header-section-number">28.1.6</span> Recipe 6: Add distance shells around a surface <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-6-add-distance-shells-around-a-surface-available">#</a></h3>
+<p><strong>Goal.</strong> Refine in bands that get coarser with distance from the surface.</p>
+<p><strong>Steps.</strong></p>
+<ol type="1">
+<li>On the Mesh screen tick <strong>Use refinement shells</strong>.</li>
+<li>Set “Shell inner distance (mm)”, “Growth ratio” (greater than 1) and “Shell count” (1 to 5).</li>
+<li>Read the rows: “Shell k: within d mm (x chord), level L”.</li>
+</ol>
+<p><strong>Check.</strong> Shell <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math> reaches <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">d</mi><mn>1</mn></msub><msup><mi class="v">r</mi><mrow><mi class="v">k</mi><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">d_1 r^{k-1}</annotation></semantics></math> from the surface at level Max − <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>, where <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math> is the growth ratio. A shell count that would drive the level below 0 is refused; so is an estimate above 50,000,000 cells.</p>
+<p><strong>Why it works.</strong> Levels step down by one per shell, so the transition from the surface level to the base mesh is gradual. The row “Near-surface refinement (added automatically so the surface levels are reached)” is read-only. With shells off the screen reads “Refinement shells: off”.</p>
+<h3 data-number="28.1.7" id="short-recipes-recipe-7-add-boundary-layers-available"><span class="header-section-number">28.1.7</span> Recipe 7: Add boundary layers <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-7-add-boundary-layers-available">#</a></h3>
+<p><strong>Goal.</strong> Put prism layers on every wall.</p>
+<p><strong>Steps.</strong> On the Mesh screen, <strong>Boundary layers (every wall patch)</strong>: “Layers per wall patch” (default 3), “Expansion ratio” (1.2), “Final layer thickness (relative to cell)” (0.3), “Minimum thickness (relative to cell)” (0.1). Click <strong>Mesh</strong> or <strong>Re-mesh</strong>.</p>
+<p><strong>Check.</strong> The <strong>Layer Coverage</strong> table: Patch, Faces, Average layers, Layer thickness (% of requested). Less than the requested number is normal at sharp edges: the repository’s wing-box run gave 2.61 average layers and 85.6 % of the requested thickness on v2406, and 2.92 and 97 % on OpenFOAM 11 (<code>VERIFIED</code>).</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 31.3</strong> · First layer and stack from the defaults <code>ARITHMETIC</code></p>
+<p>Thicknesses are relative to the local cell <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">Δ</mi><annotation encoding="application/x-tex">\Delta</annotation></semantics></math>. First layer, three layers, ratio 1.2, final layer 0.3:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">t</mi><mn>1</mn></msub><mo>=</mo><mfrac><mn>0.3</mn><msup><mn>1.2</mn><mn>2</mn></msup></mfrac><mi class="v">Δ</mi><mo>=</mo><mn>0.2083</mn><mspace width="0.167em"></mspace><mi class="v">Δ</mi></mrow><annotation encoding="application/x-tex">
+t_1 = \frac{0.3}{1.2^2}\Delta = 0.2083\,\Delta
+</annotation></semantics></math></p>
+<p>Stack:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">t</mi><mo>=</mo><mn>0.3</mn><mspace width="0.167em"></mspace><mi class="v">Δ</mi><mspace width="0.167em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mn>1</mn><mo>+</mo><mn>1</mn><mi>/</mi><mn>1.2</mn><mo>+</mo><mn>1</mn><mi>/</mi><mn>1.44</mn><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mn>0.758</mn><mspace width="0.167em"></mspace><mi class="v">Δ</mi></mrow><annotation encoding="application/x-tex">
+t = 0.3\,\Delta\,(1 + 1/1.2 + 1/1.44) = 0.758\,\Delta
+</annotation></semantics></math></p>
+</div>
+<p><strong>Why it works.</strong> Layer sizes follow the cell they are on, so a finer surface level gives thinner layers; <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> is a result of the level (recipe 9).</p>
+<h3 data-number="28.1.8" id="short-recipes-recipe-8-change-the-base-cell-size-and-read-the-cell-estimate-available"><span class="header-section-number">28.1.8</span> Recipe 8: Change the base cell size and read the cell estimate <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-8-change-the-base-cell-size-and-read-the-cell-estimate-available">#</a></h3>
+<p><strong>Goal.</strong> Choose a base size and know the background cell count before meshing.</p>
+<p><strong>Steps.</strong></p>
+<ol type="1">
+<li>Mesh screen, “Mesh resolution”: edit “Base cell size (mm)”. The default is the largest extent divided by 2, labelled “Derived from the geometry (default)”.</li>
+<li>Read “Achieved background cell size: x mm along X, …” and the line “Estimated mesh: about N cells before layers, about X GB of memory to mesh”.</li>
+<li>Optionally compute the background count by hand.</li>
+</ol>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 31.4</strong> · Background cells and achieved size <code>ARITHMETIC</code></p>
+<p>Cells per axis, domain length <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">D</mi><mi class="v">i</mi></msub><annotation encoding="application/x-tex">D_i</annotation></semantics></math>, base size <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">Δ</mi><mn>0</mn></msub><annotation encoding="application/x-tex">\Delta_0</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">n</mi><mi class="v">i</mi></msub><mo>=</mo><mo form="prefix" stretchy="false">⌈</mo><msub><mi class="v">D</mi><mi class="v">i</mi></msub><mi>/</mi><msub><mi class="v">Δ</mi><mn>0</mn></msub><mo form="postfix" stretchy="false">⌉</mo><mo>,</mo><mspace width="2.0em"></mspace><msub><mi class="v">Δ</mi><mi class="v">i</mi></msub><mo>=</mo><msub><mi class="v">D</mi><mi class="v">i</mi></msub><mi>/</mi><msub><mi class="v">n</mi><mi class="v">i</mi></msub></mrow><annotation encoding="application/x-tex">
+n_i = \lceil D_i/\Delta_0\rceil,\qquad \Delta_i = D_i/n_i
+</annotation></semantics></math></p>
+<p>Wing-box case, 250 mm: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">n</mi><mo>=</mo><mrow><mo form="prefix" stretchy="true">(</mo><mn>124</mn><mo>,</mo><mn>81</mn><mo>,</mo><mn>81</mn><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">n = (124, 81, 81)</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">Δ</mi><mo>=</mo><mrow><mo form="prefix" stretchy="true">(</mo><mn>250.000</mn><mo>,</mo><mn>248.148</mn><mo>,</mo><mn>249.383</mn><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\Delta = (250.000, 248.148, 249.383)</annotation></semantics></math> mm, so <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>124</mn><mo>×</mo><mn>81</mn><mo>×</mo><mn>81</mn><mo>=</mo><mn>813</mn><mspace width="0.167em"></mspace><mn>564</mn></mrow><annotation encoding="application/x-tex">124\times81\times81 = 813\,564</annotation></semantics></math> cells (<code>VERIFIED</code>, <code>docs/requirements/fixtures/wing-box.md</code>).</p>
+</div>
+<p><strong>Check.</strong> The achieved sizes match your arithmetic. The estimate was within 25 % of the real count on every recorded check (cube +3.7 %, sphere +6.4 %, cylinder +19.1 %, NACA 0012 wing +6.2 %, elongated body +6.9 %, OpenFOAM v2406, <code>VERIFIED</code>); read the real count from the log (<strong>View log</strong>, <code>mesh-run.log</code>) after the run.</p>
+<p><strong>Why it works.</strong> The mesh is built from whole cells, so the achieved size differs from the request on any axis whose length is not a multiple of it. Surface refinement adds about 5.72 cells per surface face in the wing-box case (59,254 added for 10,352 faces, <code>VERIFIED</code> for that case); apply it as an order of magnitude only.</p>
+<h3 data-number="28.1.9" id="short-recipes-recipe-9-plan-the-first-layer-from-a-target-y-plus-available"><span class="header-section-number">28.1.9</span> Recipe 9: Plan the first layer from a target y-plus <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-9-plan-the-first-layer-from-a-target-y-plus-available">#</a></h3>
+<p><strong>Goal.</strong> Choose the surface level that puts the first cell centre in the wall-function range.</p>
+<p><strong>Steps.</strong></p>
+<ol type="1">
+<li>Mesh screen, <strong>y-plus calculator</strong>: enter “Freestream speed (m/s)”, “Reference length (m)”, “Density (kg/m^3)”, “Kinematic viscosity (m^2/s)”, “Target y-plus”; click <strong>Calculate</strong>.</li>
+<li>Read “First-layer thickness: X m”.</li>
+<li>Compare with the first layer that each surface level gives (recipe 7), <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.2083</mn><mspace width="0.167em"></mspace><mi class="v">Δ</mi></mrow><annotation encoding="application/x-tex">0.2083\,\Delta</annotation></semantics></math>.</li>
+</ol>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 31.5</strong> · y-plus calculator by hand <code>VERIFIED</code> against the screen’s recorded values</p>
+<p>Reynolds number, skin friction <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">f</mi></msub><mo>=</mo><mn>0.026</mn><mspace width="0.167em"></mspace><mi class="v">R</mi><msup><mi class="v">e</mi><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>7</mn></mrow></msup></mrow><annotation encoding="application/x-tex">C_f = 0.026\,Re^{-1/7}</annotation></semantics></math>, friction velocity, distance:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><mi class="v">e</mi><mo>=</mo><mi class="v">U</mi><mi class="v">L</mi><mi>/</mi><mi class="v">ν</mi><mo>,</mo><mspace width="1.0em"></mspace><msub><mi class="v">u</mi><mi class="v">τ</mi></msub><mo>=</mo><mi class="v">U</mi><msqrt><mrow><msub><mi class="v">C</mi><mi class="v">f</mi></msub><mi>/</mi><mn>2</mn></mrow></msqrt><mo>,</mo><mspace width="1.0em"></mspace><mi class="v">y</mi><mo>=</mo><msup><mi class="v">y</mi><mo>+</mo></msup><mi class="v">ν</mi><mi>/</mi><msub><mi class="v">u</mi><mi class="v">τ</mi></msub></mrow><annotation encoding="application/x-tex">
+Re = UL/\nu,\quad u_\tau = U\sqrt{C_f/2},\quad y = y^+\nu/u_\tau
+</annotation></semantics></math></p>
+<p>For 50 m/s, 1 m, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 1.5\times10^{-5}</annotation></semantics></math> m²/s, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">y^+ = 1</annotation></semantics></math>: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><mi class="v">e</mi><mo>=</mo><mn>3.33</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">Re = 3.33\times10^6</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">f</mi></msub><mo>=</mo><mn>0.00304</mn></mrow><annotation encoding="application/x-tex">C_f = 0.00304</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">u</mi><mi class="v">τ</mi></msub><mo>=</mo><mn>1.95</mn></mrow><annotation encoding="application/x-tex">u_\tau = 1.95</annotation></semantics></math> m/s, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>=</mo><mn>7.693</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow><annotation encoding="application/x-tex">y = 7.693\times10^{-6}</annotation></semantics></math> m (the GUI pass of 2026-11-18, <code>docs/verification/gui-pass-2026-11-18.md</code>).</p>
+</div>
+<p><strong>Check.</strong> The wizard writes wall functions, so aim for a first-cell centre at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>30</mn><mo>≤</mo><msup><mi class="v">y</mi><mo>+</mo></msup><mo>≤</mo><mn>300</mn></mrow><annotation encoding="application/x-tex">30\le y^+\le 300</annotation></semantics></math>, and verify with the <strong>y+</strong> field in Post-Processing.</p>
+<p><strong>Why it works.</strong> The calculator’s <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math> is a distance from the wall. Treat it as the first cell <em>centre</em>; a prism layer of thickness <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">t</mi><mn>1</mn></msub><annotation encoding="application/x-tex">t_1</annotation></semantics></math> has its centre at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">t</mi><mn>1</mn></msub><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">t_1/2</annotation></semantics></math>.</p>
+<h2 data-number="28.2" id="short-recipes-mesh-quality"><span class="header-section-number">28.2</span> Mesh quality<a aria-label="Link to this section" class="headerlink" href="#short-recipes-mesh-quality">#</a></h2>
+<h3 data-number="28.2.1" id="short-recipes-recipe-10-read-the-mesh-quality-table-available"><span class="header-section-number">28.2.1</span> Recipe 10: Read the mesh-quality table <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-10-read-the-mesh-quality-table-available">#</a></h3>
+<p><strong>Goal.</strong> Tell whether a mesh may be solved.</p>
+<p><strong>Steps.</strong> After <strong>Mesh</strong>, read the table, columns Check, Value, Limit and Status:</p>
+<div class="table-wrap"><table data-num="28.1" id="tbl:rec-gate">
+<caption><span class="caption-label">TBL 28.1</span> Gate checks and limits</caption>
+<thead>
+<tr class="header">
+<th scope="col">Check</th>
+<th scope="col">Limit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Non-orthogonality</td>
+<td>max 70</td>
+</tr>
+<tr class="even">
+<td>Skewness</td>
+<td>max 4</td>
+</tr>
+<tr class="odd">
+<td>Aspect ratio</td>
+<td>max 1000</td>
+</tr>
+<tr class="even">
+<td>Min volume</td>
+<td>&gt; 0</td>
+</tr>
+<tr class="odd">
+<td>Volume ratio</td>
+<td>min 0.01</td>
+</tr>
+<tr class="even">
+<td>Named patches</td>
+<td>0 failed</td>
+</tr>
+<tr class="odd">
+<td>Other checkMesh checks</td>
+<td>0 failed</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: Mesh Workspace requirements and screen source. Advisory rows (Face tets, Cell determinant, Concave cells, Interpolation weight) read “Pass (advisory)” and never fail the gate.</em></p>
+<p><strong>Check.</strong> The status of every gate row reads Pass. The repository’s real sheared v2406 mesh gave non-orthogonality 80.5 and maximum skewness 6, both failing (<code>VERIFIED</code> for that mesh).</p>
+<p><strong>Why it works.</strong> Click a failed row: the viewport reads “Highlighting N failed cells in the viewport.” so you can see where. If Named patches fails, Case Setup stays locked (“Case Setup stays locked until every named patch has faces in the mesh.”) and there is no override.</p>
+<h3 data-number="28.2.2" id="short-recipes-recipe-11-fix-a-skewness-failure-available"><span class="header-section-number">28.2.2</span> Recipe 11: Fix a skewness failure <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-11-fix-a-skewness-failure-available">#</a></h3>
+<p><strong>Goal.</strong> Bring a failed skewness or non-orthogonality value under its limit.</p>
+<p><strong>Steps.</strong></p>
+<ol type="1">
+<li>Click the failed row and look at where the highlighted cells are.</li>
+<li>If the card <strong>Suggested Fix</strong> appears (“Non-orthogonal cells are at a sharp feature: add a refinement level at sharp features (level a → b).”), click <strong>Apply and Re-mesh</strong>.</li>
+<li>For skewness, which has no suggested fix, take one of these in order: raise the surface level around the highlighted cells; remove thin features of the surface with <strong>Wrap Surface</strong> at a coarser resolution; correct the STL (sliver triangles) outside the application and re-import.</li>
+<li>Re-mesh and re-read the table.</li>
+</ol>
+<p><strong>Check.</strong> The value falls below the limit. Record the sequence in the project: the mesh run is written to the change history (“Mesh run resolution: …”).</p>
+<p><strong>Why it works.</strong> Skewed cells arise where the snapped surface cuts a cell at a shallow angle; a smaller cell there, or a smoother surface, reduces it. If two attempts fail, override (recipe 12) with an honest justification rather than a third unrecorded attempt.</p>
+<h3 data-number="28.2.3" id="short-recipes-recipe-12-override-the-quality-gate-with-a-justification-available"><span class="header-section-number">28.2.3</span> Recipe 12: Override the quality gate with a justification <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-12-override-the-quality-gate-with-a-justification-available">#</a></h3>
+<p><strong>Goal.</strong> Solve on a mesh that fails a gate check, with the decision on record.</p>
+<p><strong>Steps.</strong></p>
+<ol type="1">
+<li>Click <strong>Override…</strong> (not offered when Named patches fails).</li>
+<li>In “Override mesh-quality gate?” type a “Justification”. An empty one is refused: “Enter a one-line justification before overriding.”</li>
+<li>Click <strong>Override and Solve</strong>, or <strong>Cancel</strong>.</li>
+</ol>
+<p><strong>Check.</strong> The screen reads “Case Setup is unlocked.” History &amp; Trust has a new entry of kind <code>mesh_quality_override</code> with your text.</p>
+<p><strong>Why it works.</strong> The gate exists to stop a solve that will probably diverge or mislead. The override is allowed because a reviewer may accept a marginal cell far from the region of interest, and the justification is what the reviewer reads.</p>
+<h2 data-number="28.3" id="short-recipes-case-setup"><span class="header-section-number">28.3</span> Case Setup<a aria-label="Link to this section" class="headerlink" href="#short-recipes-case-setup">#</a></h2>
+<h3 data-number="28.3.1" id="short-recipes-recipe-13-set-the-inlet-from-a-reynolds-or-mach-number-available"><span class="header-section-number">28.3.1</span> Recipe 13: Set the inlet from a Reynolds or Mach number <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-13-set-the-inlet-from-a-reynolds-or-mach-number-available">#</a></h3>
+<p><strong>Goal.</strong> Turn a target nondimensional number into “Inlet velocity (m/s)”.</p>
+<p><strong>Steps.</strong> Compute <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math> (or use the flow condition calculator), enter it in Case Setup step 2, <strong>Boundary Conditions</strong>.</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 31.6</strong> · Speed from <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><mi class="v">e</mi></mrow><annotation encoding="application/x-tex">Re</annotation></semantics></math> and from <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">M</mi><annotation encoding="application/x-tex">M</annotation></semantics></math> <code>ARITHMETIC</code></p>
+<p>From the Reynolds number on length <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mfrac><mrow><mi class="v">R</mi><mi class="v">e</mi><mspace width="0.167em"></mspace><mi class="v">ν</mi></mrow><mi class="v">L</mi></mfrac></mrow><annotation encoding="application/x-tex">
+U = \frac{Re\,\nu}{L}
+</annotation></semantics></math></p>
+<p>For <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><mi class="v">e</mi><mo>=</mo><mn>3</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">Re = 3\times10^6</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 1.5\times10^{-5}</annotation></semantics></math> m²/s, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">L</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">L = 1</annotation></semantics></math> m: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>45</mn></mrow><annotation encoding="application/x-tex">U = 45</annotation></semantics></math> m/s (148 ft/s).</p>
+<p>From the Mach number <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">M</mi><annotation encoding="application/x-tex">M</annotation></semantics></math> and the speed of sound <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">a</mi><annotation encoding="application/x-tex">a</annotation></semantics></math> (340 m/s, assumed):</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mi class="v">M</mi><mspace width="0.167em"></mspace><mi class="v">a</mi></mrow><annotation encoding="application/x-tex">
+U = M\,a
+</annotation></semantics></math></p>
+<p>For <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">M</mi><mo>=</mo><mn>0.15</mn></mrow><annotation encoding="application/x-tex">M = 0.15</annotation></semantics></math>: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>51</mn></mrow><annotation encoding="application/x-tex">U = 51</annotation></semantics></math> m/s (167 ft/s).</p>
+</div>
+<p><strong>Check.</strong> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">M</mi><annotation encoding="application/x-tex">M</annotation></semantics></math> should be below about 0.3 for the incompressible solver to be appropriate (a convention, not a limit the application enforces).</p>
+<p><strong>Why it works.</strong> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><mi class="v">e</mi></mrow><annotation encoding="application/x-tex">Re</annotation></semantics></math> is set by the speed and the viscosity together. At Case Setup’s start, <strong>Physics</strong> and <strong>Solver family</strong> choose between steady and transient incompressible RANS, steady and transient compressible RANS and transient incompressible laminar; use a compressible family when <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">M</mi><annotation encoding="application/x-tex">M</annotation></semantics></math> exceeds about 0.3. Under <strong>Flow condition calculator</strong> you can give altitude and “Speed given as” Velocity, Mach number or Reynolds number instead of computing <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math> by hand. The inlet direction follows the angle of attack and sideslip (recipe 15).</p>
+<h3 data-number="28.3.2" id="short-recipes-recipe-14-set-the-turbulence-at-the-inlet-available"><span class="header-section-number">28.3.2</span> Recipe 14: Set the turbulence at the inlet <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-14-set-the-turbulence-at-the-inlet-available">#</a></h3>
+<p><strong>Goal.</strong> Write inflow turbulence from an intensity and a length scale.</p>
+<p><strong>Steps.</strong> In step 2, set “Turbulence intensity (%)” and “Turbulence length scale (m)” (default <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.07</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">0.07\times</annotation></semantics></math> chord, shown as “Default: 0.07 × chord (… m)”), “Kinematic viscosity (m^2/s)” (default 1.5e-5, “Default: air at 20 °C”) and the “Turbulence model” (kEpsilon or kOmegaSST).</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 31.7</strong> · Inlet <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ε</mi><annotation encoding="application/x-tex">\varepsilon</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ω</mi><annotation encoding="application/x-tex">\omega</annotation></semantics></math> and viscosity ratio <code>ARITHMETIC</code></p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">k</mi><mo>=</mo><mfrac displaystyle="false"><mn>3</mn><mn>2</mn></mfrac><msup><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">U</mi><mi class="v">I</mi><mo form="postfix" stretchy="true">)</mo></mrow><mn>2</mn></msup><mo>,</mo><mspace width="1.0em"></mspace><mi class="v">ε</mi><mo>=</mo><mfrac><mrow><msubsup><mi class="v">C</mi><mi class="v">μ</mi><mrow><mn>3</mn><mi>/</mi><mn>4</mn></mrow></msubsup><msup><mi class="v">k</mi><mrow><mn>3</mn><mi>/</mi><mn>2</mn></mrow></msup></mrow><mo>ℓ</mo></mfrac><mo>,</mo><mspace width="1.0em"></mspace><mi class="v">ω</mi><mo>=</mo><mfrac><msqrt><mi class="v">k</mi></msqrt><mrow><msubsup><mi class="v">C</mi><mi class="v">μ</mi><mrow><mn>1</mn><mi>/</mi><mn>4</mn></mrow></msubsup><mo>ℓ</mo></mrow></mfrac><mo>,</mo><mspace width="1.0em"></mspace><mfrac><msub><mi class="v">ν</mi><mi class="v">t</mi></msub><mi class="v">ν</mi></mfrac><mo>=</mo><mfrac><mi class="v">k</mi><mrow><mi class="v">ω</mi><mi class="v">ν</mi></mrow></mfrac><mo>,</mo><mspace width="1.0em"></mspace><msub><mi class="v">C</mi><mi class="v">μ</mi></msub><mo>=</mo><mn>0.09</mn></mrow><annotation encoding="application/x-tex">
+k = \tfrac32 (U I)^2,\quad
+\varepsilon = \frac{C_\mu^{3/4}k^{3/2}}{\ell},\quad
+\omega = \frac{\sqrt{k}}{C_\mu^{1/4}\ell},\quad
+\frac{\nu_t}{\nu} = \frac{k}{\omega\nu},\quad C_\mu = 0.09
+</annotation></semantics></math></p>
+<p>For <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>45</mn></mrow><annotation encoding="application/x-tex">U = 45</annotation></semantics></math> m/s, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">I</mi><mo>=</mo><mn>0.5</mn><mspace width="0.167em"></mspace><mi>%</mi></mrow><annotation encoding="application/x-tex">I = 0.5\,\%</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>ℓ</mo><mo>=</mo><mn>0.001</mn></mrow><annotation encoding="application/x-tex">\ell = 0.001</annotation></semantics></math> m: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">k</mi><mo>=</mo><mn>0.0759</mn></mrow><annotation encoding="application/x-tex">k = 0.0759</annotation></semantics></math> m²/s², <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ω</mi><mo>=</mo><mn>503</mn><mspace width="0.222em"></mspace><msup><mtext mathvariant="normal">s</mtext><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\omega = 503\ \text{s}^{-1}</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ν</mi><mi class="v">t</mi></msub><mi>/</mi><mi class="v">ν</mi><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">\nu_t/\nu = 10</annotation></semantics></math>.</p>
+</div>
+<p><strong>Check.</strong> Compute <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ν</mi><mi class="v">t</mi></msub><mi>/</mi><mi class="v">ν</mi></mrow><annotation encoding="application/x-tex">\nu_t/\nu</annotation></semantics></math>. The default length scale on a 1 m chord with 1 % intensity gives about 1,400, which is far above clean-flow values (<a href="example-airfoil-2d-naca0012.html">Example 2</a>).</p>
+<p><strong>Why it works.</strong> The wizard writes <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ε</mi><annotation encoding="application/x-tex">\varepsilon</annotation></semantics></math> or <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ω</mi><annotation encoding="application/x-tex">\omega</annotation></semantics></math> from these formulas, so the three numbers are fixed by two inputs.</p>
+<h3 data-number="28.3.3" id="short-recipes-recipe-15-set-an-angle-of-attack-and-sideslip-available"><span class="header-section-number">28.3.3</span> Recipe 15: Set an angle of attack and sideslip <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-15-set-an-angle-of-attack-and-sideslip-available">#</a></h3>
+<p><strong>Goal.</strong> Flow at angle <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math> (and sideslip <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math>) to the body.</p>
+<p><strong>Steps.</strong></p>
+<ol type="1">
+<li>Case Setup step 2, <strong>Boundary Conditions</strong>: enter “Angle of attack (deg)” and “Sideslip angle (deg)”. The inlet velocity is shown as the vector <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mrow><mo form="prefix" stretchy="true">(</mo><mo>cos</mo><mi class="v">α</mi><mo>cos</mo><mi class="v">β</mi><mo>,</mo><mspace width="0.222em"></mspace><mo>sin</mo><mi class="v">β</mi><mo>,</mo><mspace width="0.222em"></mspace><mo>sin</mo><mi class="v">α</mi><mo>cos</mo><mi class="v">β</mi><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">U(\cos\alpha\cos\beta,\ \sin\beta,\ \sin\alpha\cos\beta)</annotation></semantics></math>.</li>
+<li>In <strong>Monitor forces and moments</strong> leave “Force axes follow the inflow (alpha, beta)” ticked (the default): drag is along the flow, lift is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo form="prefix" stretchy="true">(</mo><mo>−</mo><mo>sin</mo><mi class="v">α</mi><mo>,</mo><mn>0</mn><mo>,</mo><mo>cos</mo><mi class="v">α</mi><mo form="postfix" stretchy="true">)</mo></mrow><annotation encoding="application/x-tex">(-\sin\alpha, 0, \cos\alpha)</annotation></semantics></math> and “Pitch axis (lift x drag)” is derived. Untick it to type “Drag direction (x, y, z)” and “Lift direction (x, y, z)” yourself.</li>
+</ol>
+<p><strong>Check.</strong> A symmetric body at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">α</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\alpha = 0</annotation></semantics></math> gives zero lift. At <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">α</mi><mo>=</mo><msup><mn>4</mn><mo>∘</mo></msup></mrow><annotation encoding="application/x-tex">\alpha = 4^\circ</annotation></semantics></math> and 10 m/s the inlet vector reads (9.976, 0, 0.698).</p>
+<p><strong>Why it works.</strong> The convention is x downstream, y span, z up: positive <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math> turns the flow from +x toward +z, so lift is +z; positive <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math> turns it toward +y. The body is not rotated, so one mesh serves every angle. The vector above is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>10</mn><mrow><mo form="prefix" stretchy="true">(</mo><mo>cos</mo><msup><mn>4</mn><mo>∘</mo></msup><mo>,</mo><mn>0</mn><mo>,</mo><mo>sin</mo><msup><mn>4</mn><mo>∘</mo></msup><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">10(\cos 4^\circ, 0, \sin 4^\circ)</annotation></semantics></math>, ARITHMETIC.</p>
+<h3 data-number="28.3.4" id="short-recipes-recipe-16-add-force-and-moment-monitors-available"><span class="header-section-number">28.3.4</span> Recipe 16: Add force and moment monitors <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-16-add-force-and-moment-monitors-available">#</a></h3>
+<p><strong>Goal.</strong> Get <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">L</mi></msub><annotation encoding="application/x-tex">C_L</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">m</mi></msub><annotation encoding="application/x-tex">C_m</annotation></semantics></math> and their histories.</p>
+<p><strong>Steps.</strong></p>
+<ol type="1">
+<li>Case Setup step 2: tick <strong>Monitor forces and moments</strong> (off by default).</li>
+<li>Fill “Moment centre X/Y/Z” (project unit), “Freestream density (kg/m^3)”, “Reference length” (unit) and “Reference area” (unit^2). The drag and lift directions follow the inflow when “Force axes follow the inflow (alpha, beta)” is ticked (recipe 15); untick it to enter them.</li>
+<li>On Run &amp; Monitor, read the “Force coefficients” plot (Cl, Cd, Cm). For an automatic stop, tick <strong>Stop on monitored quantity</strong>, choose “Quantity” (Cl, Cd or Cm), set “Tolerance (%)” and “Window (iterations)”, click <strong>Apply</strong>.</li>
+</ol>
+<p><strong>Check.</strong> One unit of coefficient equals <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mspace width="0.167em"></mspace><msub><mi class="v">A</mi><mtext mathvariant="normal">ref</mtext></msub></mrow><annotation encoding="application/x-tex">q\,A_\text{ref}</annotation></semantics></math> in force (<a href="example-airfoil-2d-naca0012.html">Example 2</a>: about 6,202 N for a 5 m² wing at 45 m/s, <code>ARITHMETIC</code>). A value a million times too large is an area entered in the wrong unit.</p>
+<p><strong>Why it works.</strong> The monitors are written into the case (force coefficients with <code>magUInf</code> equal to the inlet speed). The stop rule ends the run when the coefficient changes by less than the tolerance over the window; it judges one number, not the residuals. With monitoring off, Post-Processing says “Force and moment monitoring was off for this run. Turn it on in Case Setup and solve again.”</p>
+<h2 data-number="28.4" id="short-recipes-running"><span class="header-section-number">28.4</span> Running<a aria-label="Link to this section" class="headerlink" href="#short-recipes-running">#</a></h2>
+<h3 data-number="28.4.1" id="short-recipes-recipe-17-run-on-n-cores-available"><span class="header-section-number">28.4.1</span> Recipe 17: Run on N cores <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-17-run-on-n-cores-available">#</a></h3>
+<p><strong>Goal.</strong> Use more than one core.</p>
+<p><strong>Steps.</strong> Mesh screen, “Parallel core count” (default physical cores − 1; 1 is serial). Run &amp; Monitor, <strong>Run settings</strong>, “Core count” (1 to 256, same default). Click <strong>Mesh</strong> or <strong>Run</strong> (F5).</p>
+<p><strong>Check.</strong> The mesh status passes through “Running decomposePar” and “Running reconstructParMesh”; the solver status shows “Decomposing the case…” and “Reconstructing the final time…”.</p>
+<p><strong>Why it works.</strong> The case is decomposed, solved in parallel and reconstructed automatically. A count above the physical cores slows the run. The repository’s 4-core full pipeline on the wing box matches plain <code>checkMesh</code> on both OpenFOAM lines (<code>VERIFIED</code>).</p>
+<h3 data-number="28.4.2" id="short-recipes-recipe-18-stop-a-run-gracefully-and-resume-available"><span class="header-section-number">28.4.2</span> Recipe 18: Stop a run gracefully and resume <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-18-stop-a-run-gracefully-and-resume-available">#</a></h3>
+<p><strong>Goal.</strong> Pause without losing the run.</p>
+<p><strong>Steps.</strong></p>
+<ol type="1">
+<li>Click <strong>Stop</strong> (Shift+F5). The status reads “Status: Stopping the solver…”, then “Status: Stopped (resumable)”.</li>
+<li>Click <strong>Resume</strong> to continue from the latest written time, or <strong>Kill now</strong> to end the processes immediately.</li>
+</ol>
+<p><strong>Check.</strong> The Run History row reads Stopped. After Resume the iteration count continues from where it stopped.</p>
+<p><strong>Why it works.</strong> The written case starts from the latest time and writes every iteration, so no work is lost. Kill now can leave a partly written last time; Stop is the clean path.</p>
+<h3 data-number="28.4.3" id="short-recipes-recipe-19-export-a-case-and-run-it-from-a-wsl-terminal-available"><span class="header-section-number">28.4.3</span> Recipe 19: Export a case and run it from a WSL terminal <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-19-export-a-case-and-run-it-from-a-wsl-terminal-available">#</a></h3>
+<p><strong>Goal.</strong> Run the case outside the application, for a comparison or on another machine.</p>
+<p><strong>Steps.</strong></p>
+<ol type="1">
+<li>Choose <strong>File &gt; Export Case…</strong> and pick a folder (the suggested name is <code>&lt;project name&gt;-case</code>). The export holds the inputs and mesh, no run results, plus an <code>Allrun</code> script and a <code>README.txt</code>. Without a case on disk the menu item reports “Nothing to export yet: this project has no case.” The same export is available as <code>orion export-case &lt;CASE&gt; &lt;DEST&gt;</code>.</li>
+<li>Copy the folder into the Linux file system of the distribution for speed (for example <code>cp -r /mnt/c/Users/&lt;you&gt;/Documents/MyCase-case ~/case</code>).</li>
+<li>In the WSL terminal source the installation’s environment (<code>source &lt;install&gt;/etc/bashrc</code>; Settings &gt; OpenFOAM shows the installation) and run <code>./Allrun</code> (or <code>sh Allrun</code>). It works with OpenFOAM v2406 and OpenFOAM 11.</li>
+</ol>
+<p><strong>Check.</strong> The last row of <code>postProcessing/…/coefficient.dat</code> (OpenFOAM 11: <code>forceCoeffs.dat</code>) agrees with the application’s figure to the last digits of a converged run.</p>
+<p><strong>Why it works.</strong> The export is a complete OpenFOAM case; the application adds nothing hidden. The project’s own case folder is <code>&lt;project name&gt;.case</code> next to the project file, and the application reuses it when you mesh or solve again, so export before you change the project if you want to keep a state.</p>
+<h3 data-number="28.4.4" id="short-recipes-recipe-20-run-a-headless-sweep-available"><span class="header-section-number">28.4.4</span> Recipe 20: Run a headless sweep <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-20-run-a-headless-sweep-available">#</a></h3>
+<p><strong>Goal.</strong> Run several variants unattended.</p>
+<p><strong>Steps.</strong> Write a sweep file (<code>project</code>, <code>base_case</code>, <code>concurrency</code>, optional <code>case_timeout_minutes</code>, <code>cores_per_case</code> and <code>memory_cap_gb</code>, one <code>[[combinations]]</code> row per case), then:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion run-script sweep.toml --headless --openfoam Ubuntu:v2406</code></pre></div>
+<p><strong>Check.</strong> stdout has one <code>case-000N: completed|failed</code> line per case; exit code 0 means every case completed (converged or not), 1 any failure, 2 an invalid file.</p>
+<p><strong>Why it works.</strong> Each row is applied to a copy of the base case. The sweepable parameters are <code>end_time</code>, <code>delta_t</code>, <code>write_interval</code>, <code>kinematic_viscosity</code>, <code>alpha_deg</code>, <code>beta_deg</code> and <code>inlet_speed</code>. <a href="example-reproducible-study-headless.html">Example 6</a> is the reference.</p>
+<h3 data-number="28.4.5" id="short-recipes-recipe-21-sweep-over-angle-of-attack-and-export-a-polar-available"><span class="header-section-number">28.4.5</span> Recipe 21: Sweep over angle of attack and export a polar <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-21-sweep-over-angle-of-attack-and-export-a-polar-available">#</a></h3>
+<p><strong>Goal.</strong> A polar: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">L</mi></msub><annotation encoding="application/x-tex">C_L</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math> against <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math>.</p>
+<p><strong>Steps.</strong></p>
+<ol type="1">
+<li>In the GUI: on the Case Setup tab open the Parameters section, add a parameter of type “Angle of attack (alpha)”, then in the Study matrix add a factor with values such as <code>0, 4, 8</code> (or <code>start:stop:count</code>) and click <strong>Run study</strong>. The study needs a written case and a mesh; it copies the case to <code>&lt;project&gt;.study\case-NNN</code>, sharing one mesh, and queues the cases in the Run queue of Run &amp; Monitor. <strong>Study results</strong> collects the outcome and <strong>Export results (CSV)…</strong> saves it.</li>
+<li>From the command line: write a sweep file with one row per angle (<code>alpha_deg = 0</code>, <code>alpha_deg = 4</code>, …), run it (recipe 20), then run <code>orion export-polar --out &lt;folder&gt; &lt;variants folder&gt;</code>. It writes <code>polar.csv</code>, <code>polar.json</code> and <code>aero_cfd.toml</code> using the mean of the last 50 force-coefficient samples of each case.</li>
+</ol>
+<p><strong>Check.</strong> Each variant folder has its own <code>sweep_params.json</code>, and the angle recorded in <code>polar.csv</code> matches the angle in <code>0/U</code> of that case.</p>
+<p><strong>Why it works.</strong> The flow angle is written into the inflow and the force axes, so one mesh serves the whole polar. <a href="example-airfoil-2d-naca0012.html">Example 2</a> walks through both routes.</p>
+<h3 data-number="28.4.6" id="short-recipes-recipe-21a-compare-two-runs-or-branch-a-case-available-command-line"><span class="header-section-number">28.4.6</span> Recipe 21a: Compare two runs or branch a case <code>AVAILABLE</code> (command line)<a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-21a-compare-two-runs-or-branch-a-case-available-command-line">#</a></h3>
+<p><strong>Goal.</strong> Say how two cases differ, or start a variant of a case without touching the original.</p>
+<p><strong>Steps.</strong> <code>orion compare &lt;case1&gt; &lt;case2&gt; --out diff.vtu</code> prints <code>&lt;field&gt; max_abs &lt;m&gt; rms &lt;r&gt;</code> for each field and writes the difference for ParaView; in Post-Processing the <strong>Compare with another run</strong> control shows two runs together. <code>orion branch-case &lt;case&gt; --out &lt;dir&gt; --set speed=20</code> copies a case and changes named values (speed, alpha, beta, end_time, delta_t, write_interval, kinematic_viscosity).</p>
+<p><strong>Check.</strong> Comparing a case with itself prints zeros.</p>
+<p><strong>Why it works.</strong> Both commands read and write plain OpenFOAM files, so a branch is an ordinary case you can open or solve with any tool.</p>
+<h3 data-number="28.4.7" id="short-recipes-recipe-21b-average-a-transient-run-and-find-its-dominant-frequency-available"><span class="header-section-number">28.4.7</span> Recipe 21b: Average a transient run and find its dominant frequency <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-21b-average-a-transient-run-and-find-its-dominant-frequency-available">#</a></h3>
+<p><strong>Goal.</strong> Mean and shedding frequency of an unsteady case.</p>
+<p><strong>Steps.</strong> Choose a transient solver family in Case Setup and run. On Run &amp; Monitor, set “Averaging start (transient run)” (“Average from (s)”) after the start-up transient, and read “CL spectrum: peak at X Hz (amplitude Y)”. From the command line, <code>orion average &lt;case&gt; --from &lt;T&gt; --field U --probe 0 --component x</code> prints the mean and RMS, and <code>orion spectrum &lt;case&gt; --field p --probe 0 --out spectrum.csv</code> prints <code>peak_hz</code> and <code>peak_amplitude</code>.</p>
+<p><strong>Check.</strong> The mean does not move when you move the start time later.</p>
+<p><strong>Why it works.</strong> Start-up transients bias a mean; dropping them leaves the statistically steady part. See <a href="example-bluff-body-3d.html">Example 3</a>.</p>
+<h2 data-number="28.5" id="short-recipes-history-and-trust"><span class="header-section-number">28.5</span> History and trust<a aria-label="Link to this section" class="headerlink" href="#short-recipes-history-and-trust">#</a></h2>
+<h3 data-number="28.5.1" id="short-recipes-recipe-22-suppress-a-change-available"><span class="header-section-number">28.5.1</span> Recipe 22: Suppress a change <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-22-suppress-a-change-available">#</a></h3>
+<p><strong>Goal.</strong> Remove the effect of one earlier edit.</p>
+<p><strong>Steps.</strong> On History &amp; Trust, click <strong>Suppress this change</strong> on the row; confirm “Suppress change #N?” (Cancel is the default). If a dialog names dependent changes, read it, then <strong>Suppress them all</strong> (or, for a Case Setup edit, <strong>Resolve and Suppress</strong>) or <strong>Cancel</strong>. To undo, click <strong>Restore this change</strong>.</p>
+<p><strong>Check.</strong> The report above the table (“Change #N suppressed — case rebuilt” or “Suppressed change #N.”) lists “Fields changed as a result:” as Field and Before → After. It should account for every change.</p>
+<p><strong>Why it works.</strong> The case is rebuilt by replaying every recorded change except #N. The suppression is a new row; nothing is deleted. Rows that cannot be suppressed say why in the Status column. Suppressing a geometry, patch, domain or mesh-setting edit marks the mesh out of date.</p>
+<h3 data-number="28.5.2" id="short-recipes-recipe-23-roll-back-to-change-n-and-undo-available"><span class="header-section-number">28.5.2</span> Recipe 23: Roll back to change #N and undo <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-23-roll-back-to-change-n-and-undo-available">#</a></h3>
+<p><strong>Goal.</strong> Return the whole case to the state after an earlier change.</p>
+<p><strong>Steps.</strong> Click <strong>Roll back to here</strong> on change #N and confirm with <strong>Roll back</strong> (Cancel is the default). The later changes stay listed, marked “Rolled back”, and a new row reads “Rolled back to change #N”. Click <strong>Undo rollback</strong> on that row to return to the state before the rollback; it is offered until you make the next edit.</p>
+<p><strong>Check.</strong> A state comparison finds 0 differences from the target state (TOR-06-emazp5M, TOR-06-q2GCtyK).</p>
+<p><strong>Why it works.</strong> A snapshot of the case is kept after each recorded change, and the roll-back restores it. The mesh is marked out of date if the rollback changes anything it was built from, and the solver refuses to run until you click <strong>Mesh</strong> (TOR-06-CGM1u0g).</p>
+<h3 data-number="28.5.3" id="short-recipes-recipe-24-attach-the-credibility-record-to-a-report-available"><span class="header-section-number">28.5.3</span> Recipe 24: Attach the credibility record to a report <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-24-attach-the-credibility-record-to-a-report-available">#</a></h3>
+<p><strong>Goal.</strong> State in the report what has and has not been shown.</p>
+<p><strong>Steps.</strong> History &amp; Trust: select the run, click <strong>View Credibility Record</strong>, read the four items (Mesh convergence (GCI), Iterative convergence, Code verification basis, Validation basis), choose a basis from the library only if it is true for the case, click <strong>Attach to Report</strong>. The toast reads “Credibility record attached to the report.” Before attaching, you can record the “Intended use and acceptability criteria” and list assumptions with <strong>Add assumption</strong>. In Post-Processing, check the Report Preview, then <strong>Export Report…</strong> (Ctrl+E). From History &amp; Trust, <strong>Export V&amp;V report…</strong>, <strong>Export validation and analysis report…</strong> and <strong>Export evidence package…</strong> write the supporting files; <code>orion import-evidence</code> checks and re-opens a package.</p>
+<p><strong>Check.</strong> An item that has not been done reads “Not Done” with a reason. With no run the card reads “No runs yet — run the solver to create a credibility record.”</p>
+<p><strong>Why it works.</strong> The record is computed from what exists; it never fills an item for you. Library entries carry tolerances (for example, the Roache grid convergence data set: 1 % on the GCI and observed order).</p>
+<h3 data-number="28.5.4" id="short-recipes-recipe-25-recover-after-a-crash-available"><span class="header-section-number">28.5.4</span> Recipe 25: Recover after a crash <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-25-recover-after-a-crash-available">#</a></h3>
+<p><strong>Goal.</strong> Resume work after the application or machine stopped unexpectedly.</p>
+<p><strong>Steps.</strong> Launch ORION. A dialog “Recover Project?” offers <strong>Recover</strong> (the default) and <strong>Discard</strong>. A banner lists anything that could not be recovered.</p>
+<p><strong>Check.</strong> The geometry, patches, domain and Case Setup values are as at the last autosave. The autosave interval is in Settings &gt; General, “Autosave interval (seconds)”, from 1 to 60, default 60. You can also restore one of the last 10 autosaves or 5 explicit saves; save explicitly with <strong>File &gt; Save</strong> (Ctrl+S).</p>
+<p><strong>Why it works.</strong> The project autosaves in segments. A crash costs at most the interval.</p>
+<p><strong>Settings recipe, for completeness.</strong> Choose the OpenFOAM installation in Settings &gt; OpenFOAM: pick the distribution and version, <strong>Browse…</strong> for a path, <strong>Refresh</strong>, <strong>Save</strong>. A single detected installation is chosen automatically. If none is chosen, the application says “No OpenFOAM installation is chosen. Open Settings &gt; OpenFOAM to choose one.”</p>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/31-short-recipes.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="recipes-index.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 27: Recipes: Index</span></a><a class="pager-next" rel="next" href="example-backward-facing-step.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 29: Example 1: Backward-Facing Step (pitzDaily class)</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#short-recipes-geometry">Geometry</a></li><li class="toc-l3"><a href="#short-recipes-recipe-1-import-an-stl-or-step-file-set-its-unit-scale-and-move-it-available">Recipe 1: Import an STL or STEP file, set its unit, scale and move it AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-2-close-open-edges-available">Recipe 2: Close open edges AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-3-name-a-patch-available">Recipe 3: Name a patch AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-4-set-the-domain-from-chord-multiples-available">Recipe 4: Set the domain from chord multiples AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-5-add-a-refinement-box-sphere-or-cylinder-available">Recipe 5: Add a refinement box, sphere or cylinder AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-6-add-distance-shells-around-a-surface-available">Recipe 6: Add distance shells around a surface AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-7-add-boundary-layers-available">Recipe 7: Add boundary layers AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-8-change-the-base-cell-size-and-read-the-cell-estimate-available">Recipe 8: Change the base cell size and read the cell estimate AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-9-plan-the-first-layer-from-a-target-y-plus-available">Recipe 9: Plan the first layer from a target y-plus AVAILABLE</a></li><li class="toc-l2"><a href="#short-recipes-mesh-quality">Mesh quality</a></li><li class="toc-l3"><a href="#short-recipes-recipe-10-read-the-mesh-quality-table-available">Recipe 10: Read the mesh-quality table AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-11-fix-a-skewness-failure-available">Recipe 11: Fix a skewness failure AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-12-override-the-quality-gate-with-a-justification-available">Recipe 12: Override the quality gate with a justification AVAILABLE</a></li><li class="toc-l2"><a href="#short-recipes-case-setup">Case Setup</a></li><li class="toc-l3"><a href="#short-recipes-recipe-13-set-the-inlet-from-a-reynolds-or-mach-number-available">Recipe 13: Set the inlet from a Reynolds or Mach number AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-14-set-the-turbulence-at-the-inlet-available">Recipe 14: Set the turbulence at the inlet AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-15-set-an-angle-of-attack-and-sideslip-available">Recipe 15: Set an angle of attack and sideslip AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-16-add-force-and-moment-monitors-available">Recipe 16: Add force and moment monitors AVAILABLE</a></li><li class="toc-l2"><a href="#short-recipes-running">Running</a></li><li class="toc-l3"><a href="#short-recipes-recipe-17-run-on-n-cores-available">Recipe 17: Run on N cores AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-18-stop-a-run-gracefully-and-resume-available">Recipe 18: Stop a run gracefully and resume AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-19-export-a-case-and-run-it-from-a-wsl-terminal-available">Recipe 19: Export a case and run it from a WSL terminal AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-20-run-a-headless-sweep-available">Recipe 20: Run a headless sweep AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-21-sweep-over-angle-of-attack-and-export-a-polar-available">Recipe 21: Sweep over angle of attack and export a polar AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-21a-compare-two-runs-or-branch-a-case-available-command-line">Recipe 21a: Compare two runs or branch a case AVAILABLE (command line)</a></li><li class="toc-l3"><a href="#short-recipes-recipe-21b-average-a-transient-run-and-find-its-dominant-frequency-available">Recipe 21b: Average a transient run and find its dominant frequency AVAILABLE</a></li><li class="toc-l2"><a href="#short-recipes-history-and-trust">History and trust</a></li><li class="toc-l3"><a href="#short-recipes-recipe-22-suppress-a-change-available">Recipe 22: Suppress a change AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-23-roll-back-to-change-n-and-undo-available">Recipe 23: Roll back to change #N and undo AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-24-attach-the-credibility-record-to-a-report-available">Recipe 24: Attach the credibility record to a report AVAILABLE</a></li><li class="toc-l3"><a href="#short-recipes-recipe-25-recover-after-a-crash-available">Recipe 25: Recover after a crash AVAILABLE</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

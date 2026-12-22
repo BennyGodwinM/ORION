@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>25 Standards, Credibility and Evidence - ORION User Guide</title>
+<meta name="description" content="How ORION records the evidence behind a result: credibility record, acceptability criteria, assumptions, handling marking, V&amp;V and validation reports, evidence packages, version descriptions and the compliance aids around them.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="25 Standards, Credibility and Evidence - ORION User Guide">
+<meta property="og:description" content="How ORION records the evidence behind a result: credibility record, acceptability criteria, assumptions, handling marking, V&amp;V and validation reports, evidence packages, version descriptions and the compliance aids around them.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/standards-and-credibility.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html" aria-current="page"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+  <ul class="nav-sections">
+<li><a href="#standards-and-credibility-the-credibility-record">The credibility record</a></li><li><a href="#standards-and-credibility-intended-use-and-acceptability-criteria">Intended use and acceptability criteria</a></li><li><a href="#standards-and-credibility-assumptions-and-limitations-register">Assumptions and limitations register</a></li><li><a href="#standards-and-credibility-compliance-claim">Compliance claim</a></li><li><a href="#standards-and-credibility-handling-marking">Handling marking</a></li><li><a href="#standards-and-credibility-reports">Reports</a></li><li><a href="#standards-and-credibility-evidence-package">Evidence package</a></li><li><a href="#standards-and-credibility-version-description-release-notes-and-known-problems">Version description, release notes and known problems</a></li><li><a href="#standards-and-credibility-configuration-identity-on-exports">Configuration identity on exports</a></li><li><a href="#standards-and-credibility-tool-qualification-kit">Tool qualification kit</a></li><li><a href="#standards-and-credibility-hazard-log">Hazard log</a></li><li><a href="#standards-and-credibility-measured-data-pedigree">Measured-data pedigree</a></li><li><a href="#standards-and-credibility-mil-hdbk-310-atmospheres">MIL-HDBK-310 atmospheres</a></li><li><a href="#standards-and-credibility-flight-envelope-and-load-cases">Flight envelope and load cases</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part III</span><span class="sep" aria-hidden="true">/</span><span>Chapter 25</span><span class="status-tag" data-status="DRAFT">DRAFT</span></p>
+    <h1 id="standards-and-credibility">Standards, Credibility and Evidence</h1>
+<p class="lede">How ORION records the evidence behind a result: credibility record, acceptability criteria, assumptions, handling marking, V&amp;V and validation reports, evidence packages, version descriptions and the compliance aids around them.</p>  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#standards-and-credibility-the-credibility-record">The credibility record</a></li><li class="toc-l2"><a href="#standards-and-credibility-intended-use-and-acceptability-criteria">Intended use and acceptability criteria</a></li><li class="toc-l2"><a href="#standards-and-credibility-assumptions-and-limitations-register">Assumptions and limitations register</a></li><li class="toc-l2"><a href="#standards-and-credibility-compliance-claim">Compliance claim</a></li><li class="toc-l2"><a href="#standards-and-credibility-handling-marking">Handling marking</a></li><li class="toc-l2"><a href="#standards-and-credibility-reports">Reports</a></li><li class="toc-l2"><a href="#standards-and-credibility-evidence-package">Evidence package</a></li><li class="toc-l2"><a href="#standards-and-credibility-version-description-release-notes-and-known-problems">Version description, release notes and known problems</a></li><li class="toc-l2"><a href="#standards-and-credibility-configuration-identity-on-exports">Configuration identity on exports</a></li><li class="toc-l2"><a href="#standards-and-credibility-tool-qualification-kit">Tool qualification kit</a></li><li class="toc-l2"><a href="#standards-and-credibility-hazard-log">Hazard log</a></li><li class="toc-l2"><a href="#standards-and-credibility-measured-data-pedigree">Measured-data pedigree</a></li><li class="toc-l2"><a href="#standards-and-credibility-mil-hdbk-310-atmospheres">MIL-HDBK-310 atmospheres</a></li><li class="toc-l2"><a href="#standards-and-credibility-flight-envelope-and-load-cases">Flight envelope and load cases</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p>This chapter covers the parts of ORION that help you show <em>why a result can be trusted</em> and <em>who may see it</em>. They support the paperwork of defence and certification work: a record of what was done, a set of reports in standard layouts, a package someone else can check and rerun, and a few aids for the load cases and atmospheres those programs use.</p>
+<div aria-label="Important" class="admonition important" role="note">
+<p class="admonition-title">Important</p>
+<p><strong>ORION supports these workflows. It does not certify anything.</strong> It does not choose a means of compliance, does not qualify itself for any program, and does not decide that a result is acceptable. Every report names the standard whose layout it follows; following a layout is not the same as meeting the standard. The hazard log is preliminary and has not been reviewed by a system safety engineer. You, your quality organisation and your authority decide what the evidence is worth.</p>
+</div>
+<p>Most of this chapter lives on the <strong>History &amp; Trust</strong> tab (<a href="s06-history-trust.html">S-06</a>), in the <strong>Credibility Record</strong> card and the folded <strong>Handling marking</strong> section. Press <strong>View Credibility Record</strong> to open the card. The numerical methods behind the mesh and iteration items are in <a href="numerical-trust.html">Numerical Trust</a>.</p>
+<h2 data-number="25.1" id="standards-and-credibility-the-credibility-record"><span class="header-section-number">25.1</span> The credibility record<a aria-label="Link to this section" class="headerlink" href="#standards-and-credibility-the-credibility-record">#</a></h2>
+<p>The credibility record is a short table for one run, chosen from the run list at the top of the card. By default ORION selects the latest converged run. The table has four items, each either done (with a one-line detail) or marked <strong>Not Done</strong> with the reason:</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Item</th>
+<th scope="col">Done when</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Mesh convergence (GCI)</td>
+<td>A completed convergence study covers this case.</td>
+</tr>
+<tr class="even">
+<td>Iterative convergence</td>
+<td>The run met its convergence criteria.</td>
+</tr>
+<tr class="odd">
+<td>Code verification basis</td>
+<td>You chose a reference from the library in the <strong>Code verification basis</strong> list.</td>
+</tr>
+<tr class="even">
+<td>Validation basis</td>
+<td>You chose a reference from the <strong>Validation basis</strong> list.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The two basis lists name entries of the built-in reference library; the record cites the entry you pick. If the mesh has changed since the study, the record carries a text warning that it was built on an out-of-date mesh, and the same line goes into the report.</p>
+<p><strong>Attach to Report</strong> adds the record’s lines to the report on the Post-Processing tab. The card also shows the other sections described below.</p>
+<h2 data-number="25.2" id="standards-and-credibility-intended-use-and-acceptability-criteria"><span class="header-section-number">25.2</span> Intended use and acceptability criteria<a aria-label="Link to this section" class="headerlink" href="#standards-and-credibility-intended-use-and-acceptability-criteria">#</a></h2>
+<p>A result is only acceptable <em>for something</em>. Under <strong>Intended use and acceptability criteria</strong>:</p>
+<ol type="1">
+<li>Type the <strong>Intended use</strong> (for example “cruise drag of the baseline wing for trade studies”). It is saved when the field loses focus.</li>
+<li>Add one or more criteria. Choose the <strong>Quantity</strong> (CL, CD or Cm), type the <strong>Reference value</strong> and the <strong>Tolerance</strong>, choose the <strong>Tolerance unit</strong> (<code>% of reference</code> or <code>absolute</code>) and click <strong>Add criterion</strong>.</li>
+<li>Each criterion is judged against the run’s settled force coefficients and shown as <code>PASS — ...</code> or <code>FAIL — ...</code> with the measured value, for example <code>FAIL — CD within 2 % of 0.03: measured 0.0312</code>. <strong>Remove</strong> deletes a criterion.</li>
+</ol>
+<p>A missing or non-numeric reference or tolerance gets a message beside that field and focus moves to the first bad field. The criteria are stored with the project, not with the run, so they apply to every run you select.</p>
+<h2 data-number="25.3" id="standards-and-credibility-assumptions-and-limitations-register"><span class="header-section-number">25.3</span> Assumptions and limitations register<a aria-label="Link to this section" class="headerlink" href="#standards-and-credibility-assumptions-and-limitations-register">#</a></h2>
+<p>The <strong>Assumptions and limitations</strong> register lists what the result depends on. ORION fills it from Case Setup and the mesh: steady or transient flow, incompressible or compressible, the RANS model and whether wall functions are used, and each symmetry plane. These entries change when the setup changes. If Case Setup is not finished, the register says so.</p>
+<p>Add your own with the <strong>Add assumption</strong> field (for example “Landing gear and antennas are not modelled”). Your entries are tagged as added by you and follow the automatic ones. An empty entry or a duplicate is refused with a message. Each entry has a remove control.</p>
+<h2 data-number="25.4" id="standards-and-credibility-compliance-claim"><span class="header-section-number">25.4</span> Compliance claim<a aria-label="Link to this section" class="headerlink" href="#standards-and-credibility-compliance-claim">#</a></h2>
+<p>The <strong>Compliance claim</strong> form links a run to a claim in a certification plan. It has four labelled fields: <strong>14 CFR section and paragraph</strong>, <strong>Means of compliance</strong>, <strong>Plan or checklist item</strong> and <strong>Statement</strong>. Click <strong>Link run to claim</strong> to save it for the selected run, <strong>Remove claim</strong> to clear it. The section, plan item and statement are required. The claim appears in the V&amp;V report, the validation and analysis report and the evidence package. ORION does not check that the paragraph or the means are the right ones for your program.</p>
+<h2 data-number="25.5" id="standards-and-credibility-handling-marking"><span class="header-section-number">25.5</span> Handling marking<a aria-label="Link to this section" class="headerlink" href="#standards-and-credibility-handling-marking">#</a></h2>
+<p>Open the folded <strong>Handling marking</strong> section on History &amp; Trust. Its heading shows the saved banner (or <code>none</code>). The marking has three independent parts:</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Part</th>
+<th scope="col">What it adds</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Distribution statement</strong></td>
+<td><code>None</code>, or Statement A to F. The full statement text is built for you.</td>
+</tr>
+<tr class="even">
+<td><strong>Export-controlled (DoDD 5230.25 warning)</strong></td>
+<td>The export-control warning paragraph.</td>
+</tr>
+<tr class="odd">
+<td><strong>Controlled unclassified information (CUI banner)</strong></td>
+<td>A <code>CUI</code> banner at the top and bottom.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Statement A needs nothing more. Statements B to E need a <strong>Reason</strong> (for example “Critical Technology”), a <strong>Date of determination</strong> and a <strong>Controlling office</strong>. Statement F needs the date and the office. <strong>Save marking</strong> refuses an incomplete statement, names the missing field with the fix, and moves focus to the first one.</p>
+<p>Once saved, the marking is stored beside the project (<code>&lt;project&gt;.marking.json</code>) and:</p>
+<ul>
+<li>shows as a one-line banner above every tab (for example <code>CUI · DISTRIBUTION STATEMENT D · EXPORT CONTROLLED</code>);</li>
+<li>is put on exported reports and on a clean case export. In a case export every text file starts with the marking as comment lines, an <code>Allrun</code> has it after its <code>#!</code> line, and <code>MARKING.txt</code> holds the full text. Binary and surface files cannot hold a marking inside them; the export’s message counts them, so keep them with <code>MARKING.txt</code>. The evidence package’s <code>README.txt</code> and the case inside it carry it too;</li>
+<li>is put on the command-line <code>export-case</code> copy and on the <code>export-polar</code> files when the cases belong to a project that has a marking. If you export a polar from cases whose markings differ, the command refuses and says why. The <code>export-loads</code> and <code>export-alder</code> files carry the configuration identity (next section) but not the marking, so mark them yourself if your data needs it.</li>
+</ul>
+<p>With no marking set, no marking text appears anywhere. ORION does not decide which statement or restriction applies to your data, and it does not check that a marking is correct. Choose it yourself, with your security office.</p>
+<h2 data-number="25.6" id="standards-and-credibility-reports"><span class="header-section-number">25.6</span> Reports<a aria-label="Link to this section" class="headerlink" href="#standards-and-credibility-reports">#</a></h2>
+<p>All report buttons are in the Compliance claim area of the Credibility Record card. Type your name in <strong>Author (for the V&amp;V report)</strong> first; it is saved when the field loses focus. Each export needs a run with a record, otherwise the card says to run the solver first.</p>
+<p><strong>Export V&amp;V report…</strong> writes a Markdown file in the layout of MIL-STD-3022 with Change 1 (DID DI-MSSM-81752). It has eight parts: date and author of each activity; application and model versions; intended use; acceptability criteria; activities done; data sources with their dates; results; and limitations, risks and assumptions. A part with nothing to report reads <code>Not provided.</code>; ORION does not invent content.</p>
+<p><strong>Export validation and analysis report…</strong> writes a Markdown report in the pattern of AC 20-146A with Change 1 (certification by analysis), made from the same data: the model, the validation tests and results against the acceptance criteria, the limits of the model, and the analysis results with their numerical uncertainty. With no validation basis the report says that no validation comparison was done.</p>
+<h2 data-number="25.7" id="standards-and-credibility-evidence-package"><span class="header-section-number">25.7</span> Evidence package<a aria-label="Link to this section" class="headerlink" href="#standards-and-credibility-evidence-package">#</a></h2>
+<p><strong>Export evidence package…</strong> asks for a new, empty folder outside the case and writes a package that can be read with a text editor:</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Path in the package</th>
+<th scope="col">Content</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>case/</code></td>
+<td>The case files and mesh inputs, as in a clean case export, with an <code>Allrun</code>.</td>
+</tr>
+<tr class="even">
+<td><code>change-history/</code></td>
+<td>The project’s change history.</td>
+</tr>
+<tr class="odd">
+<td><code>logs/</code></td>
+<td>The case’s solver logs and the run’s recorded log.</td>
+</tr>
+<tr class="even">
+<td><code>credibility/</code></td>
+<td>The credibility record, the V&amp;V report and the validation and analysis report.</td>
+</tr>
+<tr class="odd">
+<td><code>manifest.json</code></td>
+<td>The run, the ORION version, and the SHA-256 and size of every other file.</td>
+</tr>
+<tr class="even">
+<td><code>README.txt</code></td>
+<td>A short description. It carries the marking, if one is set.</td>
+</tr>
+</tbody>
+</table></div>
+<p>To check a package and rerun it, use the command <code>orion import-evidence &lt;package&gt; &lt;dest&gt;</code> (<a href="command-line.html">Command Line</a>). It compares the SHA-256 of every file with the manifest. A changed, missing or unlisted file stops the import, names the file, and writes nothing. When all hashes match, the case is written to <code>&lt;dest&gt;</code> and <code>./Allrun</code> runs it again. The check shows the package is intact; it does not show the results are right.</p>
+<h2 data-number="25.8" id="standards-and-credibility-version-description-release-notes-and-known-problems"><span class="header-section-number">25.8</span> Version description, release notes and known problems<a aria-label="Link to this section" class="headerlink" href="#standards-and-credibility-version-description-release-notes-and-known-problems">#</a></h2>
+<p><code>orion version-description &lt;files&gt; --out &lt;file&gt;</code> writes a Markdown <strong>software version description</strong> of the build: the version and build identifier, the delivered files with their sizes, this version’s section of the release notes, the known problems, the build environment and the SHA-256 of each delivered file. The build identifier comes from <code>ORION_BUILD_ID</code> at build time; a build without it says so.</p>
+<p><strong>Release-notes classification.</strong> Every version section of the release notes has a <em>Result-affecting changes</em> section. A change is result-affecting if it can change a computed result without an error: the case files written for the solver, a force or moment coefficient, the convergence report, a mesh-convergence or uncertainty value, or the validation comparison. Each entry names the functions it touches, so you can judge whether earlier results, or a tool qualification, need repeating. A release with no such change says so.</p>
+<p><strong>Result-affecting problems.</strong> ORION ships a list of known defects that can change a result with no message. When you open a project, ORION reads the ORION version recorded with each run and, for any run made by an affected version, shows a banner naming the problem, the affected functions and a workaround. Runs made before the version was recorded are not judged. The list works with the network off. As of this guide, the list is empty: no result-affecting problem is known for any released version. If the list in your build cannot be read, ORION says so and asks you to reinstall; it does not show “no problems”.</p>
+<h2 data-number="25.9" id="standards-and-credibility-configuration-identity-on-exports"><span class="header-section-number">25.9</span> Configuration identity on exports<a aria-label="Link to this section" class="headerlink" href="#standards-and-credibility-configuration-identity-on-exports">#</a></h2>
+<p>Every export of the command line (<code>export-polar</code>, <code>export-loads</code>, <code>export-alder</code>) carries the same provenance: the ORION version, the OpenFOAM flavour and version that made the results (read from the solver log), whether ORION judged the run converged, and the SHA-256 of each source file the export read. The evidence package’s manifest also holds <code>case_inputs_sha256</code>, the hash of the original case’s input files, so a rerun can be compared with the case the results came from.</p>
+<h2 data-number="25.10" id="standards-and-credibility-tool-qualification-kit"><span class="header-section-number">25.10</span> Tool qualification kit<a aria-label="Link to this section" class="headerlink" href="#standards-and-credibility-tool-qualification-kit">#</a></h2>
+<p>For compliance work, an applicant can show what the tool is required to do and what its tests found. The kit covers four functions: force and moment integration, the convergence report, the mesh convergence study and the validation comparison. For each, it lists the requirement text, its status in the traceability table, the test cases and the result of each from a test run.</p>
+<p>The kit is made by the project’s developers with a test run and the <code>spec-check</code> tool in the source repository (<code>docs/tool-qualification.md</code> has the two commands). It is not a feature of the installed application. It fails when a function names a requirement with no test or no result, and tests that need the real solver count as <em>not run</em> unless you run them.</p>
+<p>The kit is modelled on the tool qualification data of RTCA DO-330. ORION is a ground analysis tool, not airborne software. The kit does not choose a tool qualification level and does not qualify the tool for any program; agree that with your certification authority. The release notes’ result-affecting sections tell you whether a qualification needs repeating after an upgrade.</p>
+<h2 data-number="25.11" id="standards-and-credibility-hazard-log"><span class="header-section-number">25.11</span> Hazard log<a aria-label="Link to this section" class="headerlink" href="#standards-and-credibility-hazard-log">#</a></h2>
+<p><code>docs/hazard-log.md</code> lists 15 <em>result-integrity hazards</em>: ways ORION could give a wrong result that looks credible, such as millimetres read as metres, a wrong reference area, a wrong flow direction, a diverged run shown as usable, or a coefficient quoted with no discretisation error. It follows the method of MIL-STD-882E (software control category 4) and names the requirements that mitigate each hazard. The ratings are the project’s engineering judgement, <strong>preliminary</strong>, and not reviewed by a system safety engineer. Review them against your own system, and add a row when you find a new way to get a wrong result.</p>
+<h2 data-number="25.12" id="standards-and-credibility-measured-data-pedigree"><span class="header-section-number">25.12</span> Measured-data pedigree<a aria-label="Link to this section" class="headerlink" href="#standards-and-credibility-measured-data-pedigree">#</a></h2>
+<p>When you compare a study with measured data (Study results, a CSV file of wind-tunnel or flight data), the file can describe itself in <code>#</code> comment lines:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code># source: NASA Langley 14x22 ft tunnel
+# citation: ...
+# date: 2019-05
+# uncertainty: CL +/- 0.01
+# conditions: M 0.15, Re 3e6, tunnel-wall corrected
+# distribution: Distribution A
+alpha,CL
+0,0.02</code></pre></div>
+<p>The names <code>source</code>, <code>citation</code>, <code>date</code>, <code>uncertainty</code> (or <code>measurement uncertainty</code>), <code>conditions</code> (or <code>test conditions</code>) and <code>distribution</code> (or <code>distribution statement</code>) are read. Any item that is missing or empty is listed in the mark <code>Missing pedigree: &lt;items&gt;</code>, which appears on the plot, in the on-screen note and in the exported difference table. ORION shows the pedigree you give; it cannot verify it.</p>
+<h2 data-number="25.13" id="standards-and-credibility-mil-hdbk-310-atmospheres"><span class="header-section-number">25.13</span> MIL-HDBK-310 atmospheres<a aria-label="Link to this section" class="headerlink" href="#standards-and-credibility-mil-hdbk-310-atmospheres">#</a></h2>
+<p>In Case Setup, the flow calculator has an <strong>Atmosphere model</strong> selector. Its choices are the 1976 US Standard Atmosphere and two non-standard days from MIL-HDBK-310: the 1-percent <strong>hot</strong> and 1-percent <strong>cold</strong> temperature profiles, in geometric altitude from 0 to 80 km. Temperature is interpolated linearly between the handbook’s rows. Pressure follows from the hydrostatic equation starting at standard sea-level pressure, because the handbook gives none for these days, and density from the ideal-gas law. Only the hot and cold 1-percent values are offered; the handbook’s other atmospheres are not. The calculator names the model it used, so the name goes into the records.</p>
+<h2 data-number="25.14" id="standards-and-credibility-flight-envelope-and-load-cases"><span class="header-section-number">25.14</span> Flight envelope and load cases<a aria-label="Link to this section" class="headerlink" href="#standards-and-credibility-flight-envelope-and-load-cases">#</a></h2>
+<p>On the Study tab, the Study matrix has a section <strong>Envelope load cases</strong>. Enter the design speeds <strong>V_A</strong>, <strong>V_C</strong> and <strong>V_D</strong> as equivalent airspeed in m/s, the <strong>Positive load factor</strong> and <strong>Negative load factor</strong>, optional <strong>Gust points</strong> and the <strong>Altitudes</strong> in metres. The wing loading, lift slope and zero-lift angle are optional; with them each case also gets the lift coefficient and the angle of attack its load factor needs, from a linear lift curve.</p>
+<p>Click <strong>Make load cases</strong>. ORION replaces the study’s case list with the corner points of the manoeuvre and gust envelopes at each altitude, each with its speed, Mach number, dynamic pressure and a label such as <code>Gust B+</code>. Check the cases, then run the study as usual. The corner points follow the usual layout of a V-n diagram. Whether they are the points your certification basis names is for you to check.</p>
+<p>For structural handoff, <code>orion export-loads</code> and <code>orion export-alder</code> write the surface and sectional pressure loads of a finished case, headed by the load-case label and flight condition (<a href="command-line.html">Command Line</a>).</p>
+<p>Every report, package and export is a file you write and move yourself; ORION sends nothing anywhere.</p>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/42-standards-and-credibility.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="advanced-physics-templates.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 24: Advanced physics templates</span></a><a class="pager-next" rel="next" href="command-line.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 26: Command Line Reference</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#standards-and-credibility-the-credibility-record">The credibility record</a></li><li class="toc-l2"><a href="#standards-and-credibility-intended-use-and-acceptability-criteria">Intended use and acceptability criteria</a></li><li class="toc-l2"><a href="#standards-and-credibility-assumptions-and-limitations-register">Assumptions and limitations register</a></li><li class="toc-l2"><a href="#standards-and-credibility-compliance-claim">Compliance claim</a></li><li class="toc-l2"><a href="#standards-and-credibility-handling-marking">Handling marking</a></li><li class="toc-l2"><a href="#standards-and-credibility-reports">Reports</a></li><li class="toc-l2"><a href="#standards-and-credibility-evidence-package">Evidence package</a></li><li class="toc-l2"><a href="#standards-and-credibility-version-description-release-notes-and-known-problems">Version description, release notes and known problems</a></li><li class="toc-l2"><a href="#standards-and-credibility-configuration-identity-on-exports">Configuration identity on exports</a></li><li class="toc-l2"><a href="#standards-and-credibility-tool-qualification-kit">Tool qualification kit</a></li><li class="toc-l2"><a href="#standards-and-credibility-hazard-log">Hazard log</a></li><li class="toc-l2"><a href="#standards-and-credibility-measured-data-pedigree">Measured-data pedigree</a></li><li class="toc-l2"><a href="#standards-and-credibility-mil-hdbk-310-atmospheres">MIL-HDBK-310 atmospheres</a></li><li class="toc-l2"><a href="#standards-and-credibility-flight-envelope-and-load-cases">Flight envelope and load cases</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5 CFD Fundamentals - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="5 CFD Fundamentals - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/cfd-fundamentals.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html" aria-current="page"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+  <ul class="nav-sections">
+<li><a href="#cfd-fundamentals-what-you-will-learn">What you will learn</a></li><li><a href="#cfd-fundamentals-fluids-as-a-continuum">Fluids as a continuum</a></li><li><a href="#cfd-fundamentals-conservation-of-mass-and-momentum">Conservation of mass and momentum</a></li><li><a href="#cfd-fundamentals-the-stokes-flow-limit">The Stokes-flow limit</a></li><li><a href="#cfd-fundamentals-reynolds-number-and-flow-regimes">Reynolds number and flow regimes</a></li><li><a href="#cfd-fundamentals-incompressible-versus-compressible">Incompressible versus compressible</a></li><li><a href="#cfd-fundamentals-boundary-conditions">Boundary conditions</a></li><li><a href="#cfd-fundamentals-dimensional-analysis-and-similarity">Dimensional analysis and similarity</a></li><li><a href="#cfd-fundamentals-units-in-orion">Units in ORION</a></li><li><a href="#cfd-fundamentals-key-points">Key points</a></li><li><a href="#cfd-fundamentals-check-your-understanding">Check your understanding</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part II</span><span class="sep" aria-hidden="true">/</span><span>Chapter 5</span></p>
+    <h1 id="cfd-fundamentals">CFD Fundamentals</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#cfd-fundamentals-what-you-will-learn">What you will learn</a></li><li class="toc-l2"><a href="#cfd-fundamentals-fluids-as-a-continuum">Fluids as a continuum</a></li><li class="toc-l2"><a href="#cfd-fundamentals-conservation-of-mass-and-momentum">Conservation of mass and momentum</a></li><li class="toc-l3"><a href="#cfd-fundamentals-mass">Mass</a></li><li class="toc-l3"><a href="#cfd-fundamentals-momentum">Momentum</a></li><li class="toc-l3"><a href="#cfd-fundamentals-incompressible-form">Incompressible form</a></li><li class="toc-l3"><a href="#cfd-fundamentals-steady-state">Steady state</a></li><li class="toc-l2"><a href="#cfd-fundamentals-the-stokes-flow-limit">The Stokes-flow limit</a></li><li class="toc-l2"><a href="#cfd-fundamentals-reynolds-number-and-flow-regimes">Reynolds number and flow regimes</a></li><li class="toc-l2"><a href="#cfd-fundamentals-incompressible-versus-compressible">Incompressible versus compressible</a></li><li class="toc-l2"><a href="#cfd-fundamentals-boundary-conditions">Boundary conditions</a></li><li class="toc-l3"><a href="#cfd-fundamentals-what-the-application-writes">What the application writes</a></li><li class="toc-l2"><a href="#cfd-fundamentals-dimensional-analysis-and-similarity">Dimensional analysis and similarity</a></li><li class="toc-l3"><a href="#cfd-fundamentals-similarity">Similarity</a></li><li class="toc-l2"><a href="#cfd-fundamentals-units-in-orion">Units in ORION</a></li><li class="toc-l3"><a href="#cfd-fundamentals-mixing-units-safely">Mixing units safely</a></li><li class="toc-l2"><a href="#cfd-fundamentals-key-points">Key points</a></li><li class="toc-l2"><a href="#cfd-fundamentals-check-your-understanding">Check your understanding</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<h2 data-number="5.1" id="cfd-fundamentals-what-you-will-learn"><span class="header-section-number">5.1</span> What you will learn<a aria-label="Link to this section" class="headerlink" href="#cfd-fundamentals-what-you-will-learn">#</a></h2>
+<ul>
+<li>How a fluid is treated as a <span class="idx" data-term="continuum" id="idx-cfd-fundamentals-3">continuum</span>, and which properties ORION asks you for.</li>
+<li>The conservation laws behind every case you will run: mass, momentum, and the <span class="idx" data-term="Navier–Stokes" id="idx-cfd-fundamentals-4">Navier–Stokes</span> equations.</li>
+<li>What the Stokes-flow limit is, why it is a useful analytic check, and what the application actually solves.</li>
+<li>How the <span class="idx" data-term="Reynolds number" id="idx-cfd-fundamentals-5">Reynolds number</span> sorts flows into regimes, and where steady RANS is appropriate.</li>
+<li>What incompressible means, and when that assumption stops being safe.</li>
+<li>What each boundary-condition type means physically and which ones the application writes for each patch role.</li>
+<li>How dimensional analysis lets you compare a model with a full-size body, and how the application handles units.</li>
+</ul>
+<p>This chapter is the physical background for the rest of the guide. It contains no menu instructions. When a later chapter says that a case “needs a pressure outlet” or “has a Reynolds number of 4 × 10<sup>5</sup>”, this chapter explains what that means.</p>
+<h2 data-number="5.2" id="cfd-fundamentals-fluids-as-a-continuum"><span class="header-section-number">5.2</span> Fluids as a continuum<a aria-label="Link to this section" class="headerlink" href="#cfd-fundamentals-fluids-as-a-continuum">#</a></h2>
+<p>A real fluid is a crowd of molecules. CFD does not follow them. It treats the fluid as a continuum: a medium in which density, velocity, pressure and temperature have well-defined values at every point and vary smoothly from point to point <span class="citation" data-cites="batchelor1967">(<a href="bibliography.html#ref-batchelor1967" role="doc-biblioref">Batchelor 1967</a>)</span>. The assumption holds when the length scale of the flow is much larger than the mean free path of the molecules. For air at sea level the mean free path is about 70 nanometres, so a boundary layer 1 mm thick is far inside the continuum regime. Rarefied gas flow, such as a spacecraft in the upper atmosphere, is outside it, and ORION does not address it.</p>
+<p>Three properties describe the fluid in the cases this guide covers.</p>
+<p><strong>Density</strong>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ρ</mi><annotation encoding="application/x-tex">\rho</annotation></semantics></math> [kg/m<sup>3</sup>], is mass per unit volume. Air at 20 °C and sea-level pressure is 1.204 kg/m<sup>3</sup> (0.0752 lb/ft<sup>3</sup>). The guide’s examples use 1.225 kg/m<sup>3</sup> (0.0765 lb/ft<sup>3</sup>), the standard-atmosphere value at 15 °C. Water is 998 kg/m<sup>3</sup> (62.3 lb/ft<sup>3</sup>).</p>
+<p><strong>Dynamic viscosity</strong>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">μ</mi><annotation encoding="application/x-tex">\mu</annotation></semantics></math> [Pa·s], measures how strongly a fluid resists being sheared. For a Newtonian fluid the shear stress is proportional to the velocity gradient:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">τ</mi><mo>=</mo><mi class="v">μ</mi><mfrac><mrow><mi>∂</mi><mi class="v">u</mi></mrow><mrow><mi>∂</mi><mi class="v">y</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+\tau = \mu \frac{\partial u}{\partial y}
+</annotation></semantics></math></p>
+<p>Air is about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.8</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">1.8\times10^{-5}</annotation></semantics></math> Pa·s; water about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.0</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup></mrow><annotation encoding="application/x-tex">1.0\times10^{-3}</annotation></semantics></math> Pa·s (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.1</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">2.1\times10^{-5}</annotation></semantics></math> lbf·s/ft<sup>2</sup>). Honey and engine oil are orders of magnitude higher. Viscosity is the reason a fluid sticks to a wall (the <span class="idx" data-term="no-slip" id="idx-cfd-fundamentals-6">no-slip</span> condition) and the reason boundary layers exist at all.</p>
+<p><strong>Kinematic viscosity</strong>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mi class="v">μ</mi><mi>/</mi><mi class="v">ρ</mi></mrow><annotation encoding="application/x-tex">\nu = \mu/\rho</annotation></semantics></math> [m<sup>2</sup>/s], is the ratio that actually appears in the equations of an incompressible flow. Air at 20 °C has <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>≈</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu \approx 1.5\times10^{-5}</annotation></semantics></math> m<sup>2</sup>/s (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.6</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup></mrow><annotation encoding="application/x-tex">1.6\times10^{-4}</annotation></semantics></math> ft<sup>2</sup>/s). That is the default the case wizard offers, taken from the property table in Çengel and Cimbala <span class="citation" data-cites="cengel2018">(<a href="bibliography.html#ref-cengel2018" role="doc-biblioref">Çengel and Cimbala 2018</a>)</span>. Water at 20 °C is about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.0</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow><annotation encoding="application/x-tex">1.0\times10^{-6}</annotation></semantics></math> m<sup>2</sup>/s, fifteen times smaller than air, even though water is 55 times more viscous in the dynamic sense. The difference matters: at the same speed and size, a water flow has a Reynolds number fifteen times larger.</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>ORION asks for kinematic viscosity, not dynamic viscosity. If a datasheet gives you <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">μ</mi><annotation encoding="application/x-tex">\mu</annotation></semantics></math>, divide by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ρ</mi><annotation encoding="application/x-tex">\rho</annotation></semantics></math> first. The <span class="idx" data-term="kinematic viscosity" id="idx-cfd-fundamentals-7">kinematic viscosity</span> field takes SI units, m<sup>2</sup>/s.</p>
+</div>
+<p>A fluid is <strong>Newtonian</strong> when <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">μ</mi><annotation encoding="application/x-tex">\mu</annotation></semantics></math> does not depend on the rate of shear. Air, water and most gases and thin liquids are Newtonian. Polymer melts, blood in small vessels and slurries are not. The application writes a constant-viscosity Newtonian model only.</p>
+<h2 data-number="5.3" id="cfd-fundamentals-conservation-of-mass-and-momentum"><span class="header-section-number">5.3</span> Conservation of mass and momentum<a aria-label="Link to this section" class="headerlink" href="#cfd-fundamentals-conservation-of-mass-and-momentum">#</a></h2>
+<p>Every CFD code solves statements of conservation. Pick a fixed region of space, the <strong><span class="idx" data-term="control volume" id="idx-cfd-fundamentals-8">control volume</span></strong> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">V</mi><annotation encoding="application/x-tex">V</annotation></semantics></math>, bounded by a closed surface <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math> (<a class="xref xref-fig" href="cfd-fundamentals.html#fig:control-volume">Figure 5.1</a>). Whatever happens to mass, momentum or energy inside <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">V</mi><annotation encoding="application/x-tex">V</annotation></semantics></math> must be explained by what crosses <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math> and by what acts on the fluid inside.</p>
+<figure class="svg-figure" data-num="5.1" id="fig:control-volume">
+<svg aria-label="A control volume V bounded by surface S. Mass crosses the surface where the velocity has a component along the outward normal n." class="figure-svg" focusable="false" role="img" style="width:80.0%" viewbox="0 0 720 330" xmlns="http://www.w3.org/2000/svg">
+
+<desc id="fig-control-volume-d">A fixed region V bounded by surface S sits in a flow. Mass enters through the left side and leaves through the right side. A surface element dA with outward unit normal n and local velocity u is marked on the lower boundary.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="fig-control-volume-ar" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M0 0L10 5L0 10z" fill="currentColor"></path></marker>
+<marker id="fig-control-volume-aa" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path class="accf" d="M0 0L10 5L0 10z"></path></marker>
+</defs>
+<path class="thin" d="M30 70 C 200 100 420 30 690 60" marker-end="url(#fig-control-volume-ar)"></path>
+<path class="thin" d="M30 120 C 200 100 420 150 690 130" marker-end="url(#fig-control-volume-ar)"></path>
+<path class="thin" d="M30 180 C 200 205 420 145 690 170" marker-end="url(#fig-control-volume-ar)"></path>
+<path class="thin" d="M30 235 C 200 210 420 270 690 245" marker-end="url(#fig-control-volume-ar)"></path>
+<rect class="tint" height="196" rx="3" width="280" x="210" y="62"></rect>
+<rect class="acc dash" height="196" rx="3" width="280" x="210" y="62"></rect>
+<text class="b a" text-anchor="start" x="222" y="84">control volume V</text>
+<text class="s" text-anchor="start" x="222" y="102">surface S, fixed in space</text>
+<line class="acc" marker-end="url(#fig-control-volume-aa)" x1="150" x2="208" y1="160" y2="160"></line>
+<text class="s" text-anchor="middle" x="150" y="148">mass in</text>
+<line class="acc" marker-end="url(#fig-control-volume-aa)" x1="492" x2="560" y1="160" y2="160"></line>
+<text class="s" text-anchor="middle" x="528" y="148">mass out</text>
+<rect fill="currentColor" height="5" width="40" x="352" y="256"></rect>
+<line class="ln" marker-end="url(#fig-control-volume-ar)" x1="372" x2="372" y1="261" y2="308"></line>
+<text class="b" text-anchor="start" x="380" y="306">n</text>
+<text class="s" text-anchor="end" x="332" y="270">dA</text>
+<line class="acc" marker-end="url(#fig-control-volume-aa)" x1="372" x2="430" y1="258" y2="290"></line>
+<text class="a b" text-anchor="start" x="438" y="298">u</text>
+<text class="s" text-anchor="middle" x="300" y="160">∫ ρ dV  changes only if</text>
+<text class="s" text-anchor="middle" x="350" y="178">more mass enters than leaves</text>
+<text class="b" text-anchor="start" x="30" y="40">Flow passes through a fixed region</text>
+</svg>
+<figcaption><span class="caption-label">FIG 5.1</span> A control volume V bounded by surface S. Mass crosses the surface where the velocity has a component along the outward normal n.<a class="footnote-ref" href="#fn1" id="fnref1" role="doc-noteref"><sup>1</sup></a></figcaption>
+</figure>
+<h3 data-number="5.3.1" id="cfd-fundamentals-mass"><span class="header-section-number">5.3.1</span> Mass<a aria-label="Link to this section" class="headerlink" href="#cfd-fundamentals-mass">#</a></h3>
+<p>The mass inside <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">V</mi><annotation encoding="application/x-tex">V</annotation></semantics></math> changes only by flow across <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mi class="v">d</mi><mrow><mi class="v">d</mi><mi class="v">t</mi></mrow></mfrac><msub><mo>∫</mo><mi class="v">V</mi></msub><mi class="v">ρ</mi><mspace width="0.167em"></mspace><mi class="v">d</mi><mi class="v">V</mi><mo>+</mo><msub><mo>∮</mo><mi class="v">S</mi></msub><mi class="v">ρ</mi><mspace width="0.167em"></mspace><mi class="v">𝐮</mi><mo>⋅</mo><mi class="v">𝐧</mi><mspace width="0.167em"></mspace><mi class="v">d</mi><mi class="v">A</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">
+\frac{d}{dt}\int_V \rho \, dV + \oint_S \rho\, \mathbf{u}\cdot\mathbf{n}\, dA = 0
+</annotation></semantics></math></p>
+<p>Here <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝐮</mi><annotation encoding="application/x-tex">\mathbf{u}</annotation></semantics></math> is the velocity and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝐧</mi><annotation encoding="application/x-tex">\mathbf{n}</annotation></semantics></math> the outward unit normal. Applying the divergence theorem and shrinking the volume to a point gives the differential form, the <strong>continuity equation</strong> <span class="citation" data-cites="white2011">(<a href="bibliography.html#ref-white2011" role="doc-biblioref">White 2011</a>)</span>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mi>∂</mi><mi class="v">ρ</mi></mrow><mrow><mi>∂</mi><mi class="v">t</mi></mrow></mfrac><mo>+</mo><mi>∇</mi><mo>⋅</mo><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">ρ</mi><mspace width="0.167em"></mspace><mi class="v">𝐮</mi><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">
+\frac{\partial \rho}{\partial t} + \nabla\cdot(\rho\,\mathbf{u}) = 0
+</annotation></semantics></math></p>
+<h3 data-number="5.3.2" id="cfd-fundamentals-momentum"><span class="header-section-number">5.3.2</span> Momentum<a aria-label="Link to this section" class="headerlink" href="#cfd-fundamentals-momentum">#</a></h3>
+<p>Newton’s second law applied to the fluid in <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">V</mi><annotation encoding="application/x-tex">V</annotation></semantics></math>: the rate of change of momentum equals the force on it. The forces are pressure acting on the surface, viscous stress acting on the surface, and body forces such as gravity. In differential form, for a Newtonian fluid,</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mi>∂</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">ρ</mi><mi class="v">𝐮</mi><mo form="postfix" stretchy="true">)</mo></mrow></mrow><mrow><mi>∂</mi><mi class="v">t</mi></mrow></mfrac><mo>+</mo><mi>∇</mi><mo>⋅</mo><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">ρ</mi><mspace width="0.167em"></mspace><mi class="v">𝐮</mi><mo>⊗</mo><mi class="v">𝐮</mi><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mo>−</mo><mi>∇</mi><mi class="v">p</mi><mo>+</mo><mi>∇</mi><mo>⋅</mo><mi class="v">𝛕</mi><mo>+</mo><mi class="v">ρ</mi><mspace width="0.167em"></mspace><mi class="v">𝐠</mi></mrow><annotation encoding="application/x-tex">
+\frac{\partial (\rho\mathbf{u})}{\partial t} + \nabla\cdot(\rho\,\mathbf{u}\otimes\mathbf{u})
+= -\nabla p + \nabla\cdot\boldsymbol{\tau} + \rho\,\mathbf{g}
+</annotation></semantics></math></p>
+<p>with the viscous stress tensor</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">𝛕</mi><mo>=</mo><mi class="v">μ</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi>∇</mi><mi class="v">𝐮</mi><mo>+</mo><msup><mrow><mo form="prefix" stretchy="true">(</mo><mi>∇</mi><mi class="v">𝐮</mi><mo form="postfix" stretchy="true">)</mo></mrow><mi class="v">T</mi></msup><mo form="postfix" stretchy="true">)</mo></mrow><mo>−</mo><mfrac displaystyle="false"><mn>2</mn><mn>3</mn></mfrac><mi class="v">μ</mi><mspace width="0.167em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mi>∇</mi><mo>⋅</mo><mi class="v">𝐮</mi><mo form="postfix" stretchy="true">)</mo></mrow><mspace width="0.167em"></mspace><mi class="v">𝐈</mi></mrow><annotation encoding="application/x-tex">
+\boldsymbol{\tau} = \mu\left(\nabla\mathbf{u} + (\nabla\mathbf{u})^{T}\right) - \tfrac{2}{3}\mu\,(\nabla\cdot\mathbf{u})\,\mathbf{I}
+</annotation></semantics></math></p>
+<p>This is the <strong>Navier–Stokes</strong> momentum equation, named for Claude-Louis Navier, who derived it in 1822 on molecular grounds, and for George Gabriel Stokes, who obtained it in its present continuum form <span class="citation" data-cites="stokes1851">(<a href="bibliography.html#ref-stokes1851" role="doc-biblioref">Stokes 1851</a>)</span>. Together with continuity it is a closed set for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝐮</mi><annotation encoding="application/x-tex">\mathbf{u}</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math> when density and viscosity are known constants. The term on the left, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∇</mi><mo>⋅</mo><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">ρ</mi><mi class="v">𝐮</mi><mo>⊗</mo><mi class="v">𝐮</mi><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\nabla\cdot(\rho\mathbf{u}\otimes\mathbf{u})</annotation></semantics></math>, is <strong>convection</strong>: momentum carried along by the flow. It is nonlinear in <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝐮</mi><annotation encoding="application/x-tex">\mathbf{u}</annotation></semantics></math> and is the source of nearly all the difficulty in fluid mechanics, from turbulence to the iteration needed to solve the discretised system.</p>
+<p>For compressible flow the energy equation and an equation of state are added. ORION does not solve those in its current solver family, so this guide does not derive them.</p>
+<h3 data-number="5.3.3" id="cfd-fundamentals-incompressible-form"><span class="header-section-number">5.3.3</span> Incompressible form<a aria-label="Link to this section" class="headerlink" href="#cfd-fundamentals-incompressible-form">#</a></h3>
+<p>When density is uniform and constant, continuity reduces to a constraint on the velocity field alone:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∇</mi><mo>⋅</mo><mi class="v">𝐮</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">
+\nabla\cdot\mathbf{u} = 0
+</annotation></semantics></math></p>
+<p>and the momentum equation divided by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ρ</mi><annotation encoding="application/x-tex">\rho</annotation></semantics></math> becomes</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mi>∂</mi><mi class="v">𝐮</mi></mrow><mrow><mi>∂</mi><mi class="v">t</mi></mrow></mfrac><mo>+</mo><mi>∇</mi><mo>⋅</mo><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">𝐮</mi><mo>⊗</mo><mi class="v">𝐮</mi><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mo>−</mo><mi>∇</mi><mspace width="-0.167em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mfrac><mi class="v">p</mi><mi class="v">ρ</mi></mfrac><mo form="postfix" stretchy="true">)</mo></mrow><mo>+</mo><mi class="v">ν</mi><mspace width="0.167em"></mspace><msup><mi>∇</mi><mn>2</mn></msup><mi class="v">𝐮</mi></mrow><annotation encoding="application/x-tex">
+\frac{\partial \mathbf{u}}{\partial t} + \nabla\cdot(\mathbf{u}\otimes\mathbf{u})
+= -\nabla\!\left(\frac{p}{\rho}\right) + \nu\,\nabla^{2}\mathbf{u}
+</annotation></semantics></math></p>
+<p>Two simplifications are folded into this. The viscous term collapsed to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><msup><mi>∇</mi><mn>2</mn></msup><mi class="v">𝐮</mi></mrow><annotation encoding="application/x-tex">\nu\nabla^2\mathbf{u}</annotation></semantics></math> because <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∇</mi><mo>⋅</mo><mi class="v">𝐮</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\nabla\cdot\mathbf{u}=0</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ν</mi><annotation encoding="application/x-tex">\nu</annotation></semantics></math> is constant. And gravity was dropped. In a constant-density fluid gravity is the gradient of a potential, so it can be absorbed into the pressure: the velocity field is unchanged and only the pressure field is shifted by the hydrostatic part. For external aerodynamics in air this is the standard treatment, and the pressure you read is the pressure relative to the undisturbed surroundings.</p>
+<p>Notice what has happened to pressure. In the compressible equations pressure is a thermodynamic variable tied to density. Here it has no thermodynamic meaning; it is whatever field makes the velocity divergence-free. That is why incompressible solvers have a pressure equation derived from continuity (Chapter 13), and why OpenFOAM’s incompressible solvers carry the <strong><span class="idx" data-term="kinematic pressure" id="idx-cfd-fundamentals-9">kinematic pressure</span></strong> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">p</mi><mi>/</mi><mi class="v">ρ</mi></mrow><annotation encoding="application/x-tex">p/\rho</annotation></semantics></math> in units of m<sup>2</sup>/s<sup>2</sup>. The application’s Case Setup and its post-processing both use kinematic pressure. To get pascals, multiply by the density.</p>
+<h3 data-number="5.3.4" id="cfd-fundamentals-steady-state"><span class="header-section-number">5.3.4</span> Steady state<a aria-label="Link to this section" class="headerlink" href="#cfd-fundamentals-steady-state">#</a></h3>
+<p>All the cases in the current application are <strong>steady</strong>: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∂</mi><mi>/</mi><mi>∂</mi><mi class="v">t</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\partial/\partial t = 0</annotation></semantics></math>. The solver iterates toward a state that no longer changes, and it reports that state as the answer. A steady formulation is a modelling decision, not a property of nature. A flow past a bluff body may be physically unsteady, shedding vortices, and a steady solution then represents a time average or a poorly converged compromise. Chapter 11 returns to this point.</p>
+<h2 data-number="5.4" id="cfd-fundamentals-the-stokes-flow-limit"><span class="header-section-number">5.4</span> The Stokes-flow limit<a aria-label="Link to this section" class="headerlink" href="#cfd-fundamentals-the-stokes-flow-limit">#</a></h2>
+<p>Scale the incompressible equations with a length <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math> and a speed <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math>. Writing dimensionless variables <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">𝐮</mi><mo>*</mo></msup><mo>=</mo><mi class="v">𝐮</mi><mi>/</mi><mi class="v">U</mi></mrow><annotation encoding="application/x-tex">\mathbf{u}^* = \mathbf{u}/U</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">𝐱</mi><mo>*</mo></msup><mo>=</mo><mi class="v">𝐱</mi><mi>/</mi><mi class="v">L</mi></mrow><annotation encoding="application/x-tex">\mathbf{x}^*=\mathbf{x}/L</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">p</mi><mo>*</mo></msup><mo>=</mo><mi class="v">p</mi><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">ρ</mi><msup><mi class="v">U</mi><mn>2</mn></msup><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">p^* = p/(\rho U^2)</annotation></semantics></math>, the momentum equation becomes</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mi>∂</mi><msup><mi class="v">𝐮</mi><mo>*</mo></msup></mrow><mrow><mi>∂</mi><msup><mi class="v">t</mi><mo>*</mo></msup></mrow></mfrac><mo>+</mo><msup><mi>∇</mi><mo>*</mo></msup><mspace width="-0.167em"></mspace><mo>⋅</mo><mrow><mo form="prefix" stretchy="true">(</mo><msup><mi class="v">𝐮</mi><mo>*</mo></msup><mo>⊗</mo><msup><mi class="v">𝐮</mi><mo>*</mo></msup><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mo>−</mo><msup><mi>∇</mi><mo>*</mo></msup><msup><mi class="v">p</mi><mo>*</mo></msup><mo>+</mo><mfrac><mn>1</mn><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow></mfrac><mspace width="0.167em"></mspace><msup><mi>∇</mi><mrow><mo>*</mo><mn>2</mn></mrow></msup><msup><mi class="v">𝐮</mi><mo>*</mo></msup><mo>,</mo><mspace width="2.0em"></mspace><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mo>=</mo><mfrac><mrow><mi class="v">U</mi><mi class="v">L</mi></mrow><mi class="v">ν</mi></mfrac></mrow><annotation encoding="application/x-tex">
+\frac{\partial \mathbf{u}^*}{\partial t^*} + \nabla^*\!\cdot(\mathbf{u}^*\otimes\mathbf{u}^*)
+= -\nabla^* p^* + \frac{1}{\mathrm{Re}}\,\nabla^{*2}\mathbf{u}^*,
+\qquad \mathrm{Re} = \frac{U L}{\nu}
+</annotation></semantics></math></p>
+<p>All of the physics of the flow lives in one number, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><annotation encoding="application/x-tex">\mathrm{Re}</annotation></semantics></math>, the Reynolds number <span class="citation" data-cites="reynolds1895">(<a href="bibliography.html#ref-reynolds1895" role="doc-biblioref">Reynolds 1895</a>)</span>. It is the ratio of inertial forces (convection) to viscous forces (diffusion).</p>
+<p>When <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mo>≪</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\mathrm{Re}\ll 1</annotation></semantics></math> the convective term is negligible. Scaling the pressure on viscous stress instead of dynamic pressure, the equations become linear:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∇</mi><mi class="v">p</mi><mo>=</mo><mi class="v">μ</mi><mspace width="0.167em"></mspace><msup><mi>∇</mi><mn>2</mn></msup><mi class="v">𝐮</mi><mo>,</mo><mspace width="2.0em"></mspace><mi>∇</mi><mo>⋅</mo><mi class="v">𝐮</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">
+\nabla p = \mu\,\nabla^{2}\mathbf{u}, \qquad \nabla\cdot\mathbf{u}=0
+</annotation></semantics></math></p>
+<p>These are the <strong><span class="idx" data-term="Stokes equations" id="idx-cfd-fundamentals-10">Stokes equations</span></strong>, and flows that obey them are <strong>Stokes flow</strong> or creeping flow <span class="citation" data-cites="happel1965">(<a href="bibliography.html#ref-happel1965" role="doc-biblioref">Happel and Brenner 1965</a>)</span>. They describe bacteria swimming, sediment settling in oil, and flow in microchannels. They have remarkable properties. They are linear, so solutions superpose. They are reversible: reverse the boundary motion and every fluid particle retraces its path exactly. And there is no wake. Flow past a sphere is fore-aft symmetric.</p>
+<p>The best-known result is Stokes’s drag on a sphere of radius <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">a</mi><annotation encoding="application/x-tex">a</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">F</mi><mo>=</mo><mn>6</mn><mi class="v">π</mi><mi class="v">μ</mi><mi class="v">a</mi><mi class="v">U</mi><mspace width="1.0em"></mspace><mo>⇔</mo><mspace width="1.0em"></mspace><msub><mi class="v">C</mi><mi class="v">D</mi></msub><mo>=</mo><mfrac><mi class="v">F</mi><mrow><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mi class="v">ρ</mi><msup><mi class="v">U</mi><mn>2</mn></msup><mspace width="0.167em"></mspace><mi class="v">π</mi><msup><mi class="v">a</mi><mn>2</mn></msup></mrow></mfrac><mo>=</mo><mfrac><mn>24</mn><msub><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mi class="v">d</mi></msub></mfrac><mo>,</mo><mspace width="2.0em"></mspace><msub><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mi class="v">d</mi></msub><mo>=</mo><mfrac><mrow><mi class="v">U</mi><mspace width="0.167em"></mspace><mn>2</mn><mi class="v">a</mi></mrow><mi class="v">ν</mi></mfrac></mrow><annotation encoding="application/x-tex">
+F = 6\pi\mu a U
+\quad\Longleftrightarrow\quad
+C_D = \frac{F}{\tfrac12\rho U^2\,\pi a^2} = \frac{24}{\mathrm{Re}_d},
+\qquad \mathrm{Re}_d = \frac{U\,2a}{\nu}
+</annotation></semantics></math></p>
+<p>The algebra is short. Divide <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6</mn><mi class="v">π</mi><mi class="v">μ</mi><mi class="v">a</mi><mi class="v">U</mi></mrow><annotation encoding="application/x-tex">6\pi\mu aU</annotation></semantics></math> by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mi class="v">ρ</mi><msup><mi class="v">U</mi><mn>2</mn></msup><mi class="v">π</mi><msup><mi class="v">a</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">\tfrac12\rho U^2\pi a^2</annotation></semantics></math> to get <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>12</mn><mi class="v">μ</mi><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">ρ</mi><mi class="v">U</mi><mi class="v">a</mi><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">12\mu/(\rho U a)</annotation></semantics></math>, which equals <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>24</mn><mi class="v">ν</mi><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">U</mi><mspace width="0.167em"></mspace><mn>2</mn><mi class="v">a</mi><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mn>24</mn><mi>/</mi><msub><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mi class="v">d</mi></msub></mrow><annotation encoding="application/x-tex">24\nu/(U\,2a)=24/\mathrm{Re}_d</annotation></semantics></math>. The formula is accurate to a few percent up to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mi class="v">d</mi></msub><mo>≈</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\mathrm{Re}_d\approx 1</annotation></semantics></math> and then underpredicts drag increasingly.</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p><strong>What the application solves.</strong> ORION does not solve the Stokes equations. It drives OpenFOAM on Reynolds-averaged Navier–Stokes cases, typically at Reynolds numbers from tens of thousands to tens of millions, where inertia dominates and the Stokes limit is far away. The Stokes limit is useful to you as an analytic check. A solver that cannot reproduce <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">D</mi></msub><mo>=</mo><mn>24</mn><mi>/</mi><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow></mrow><annotation encoding="application/x-tex">C_D = 24/\mathrm{Re}</annotation></semantics></math> for a sphere at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mo>=</mo><mn>0.1</mn></mrow><annotation encoding="application/x-tex">\mathrm{Re}=0.1</annotation></semantics></math> has a bug.</p>
+</div>
+<h2 data-number="5.5" id="cfd-fundamentals-reynolds-number-and-flow-regimes"><span class="header-section-number">5.5</span> Reynolds number and flow regimes<a aria-label="Link to this section" class="headerlink" href="#cfd-fundamentals-reynolds-number-and-flow-regimes">#</a></h2>
+<p>The Reynolds number decides what a flow looks like. As <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><annotation encoding="application/x-tex">\mathrm{Re}</annotation></semantics></math> grows, a flow passes through qualitatively different states. Flow past a circular cylinder is the standard illustration (<a class="xref xref-fig" href="cfd-fundamentals.html#fig:reynolds-regimes">Figure 5.2</a>). The boundaries below are approximate and depend on freestream turbulence, surface roughness and end effects <span class="citation" data-cites="lienhard1966">(<a href="bibliography.html#ref-lienhard1966" role="doc-biblioref">Lienhard 1966</a>)</span>.</p>
+<figure class="svg-figure" data-num="5.2" id="fig:reynolds-regimes">
+<svg aria-label="Regimes of flow past a circular cylinder on a logarithmic Reynolds axis. Steady RANS is used at the turbulent end." class="figure-svg" focusable="false" role="img" style="width:80.0%" viewbox="0 0 760 250" xmlns="http://www.w3.org/2000/svg">
+
+<desc id="fig-reynolds-regimes-d">A horizontal bar divided into regimes for flow past a circular cylinder: creeping Stokes flow below Re of about 1, steady attached eddies up to about 40, laminar vortex shedding up to about 200, subcritical turbulent-wake flow up to about 300 thousand, the critical drag-crisis range to about 3.5 million and supercritical flow above. A line above the bar marks the turbulent end, where steady RANS is used.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="fig-reynolds-regimes-ar" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M0 0L10 5L0 10z" fill="currentColor"></path></marker>
+<marker id="fig-reynolds-regimes-aa" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path class="accf" d="M0 0L10 5L0 10z"></path></marker>
+</defs>
+<text class="b" text-anchor="start" x="40" y="24">Flow past a circular cylinder</text>
+<rect class="tint" height="54" width="136.0" x="40.0" y="92"></rect>
+<rect class="box" height="54" width="136.0" x="40.0" y="92"></rect>
+<rect class="grey" height="54" width="108.9" x="176.0" y="92"></rect>
+<rect class="box" height="54" width="108.9" x="176.0" y="92"></rect>
+<rect class="grey" height="54" width="47.5" x="284.9" y="92"></rect>
+<rect class="box" height="54" width="47.5" x="284.9" y="92"></rect>
+<rect class="grey" height="54" width="216.0" x="332.5" y="92"></rect>
+<rect class="box" height="54" width="216.0" x="332.5" y="92"></rect>
+<rect class="grey" height="54" width="72.6" x="548.4" y="92"></rect>
+<rect class="box" height="54" width="72.6" x="548.4" y="92"></rect>
+<rect class="grey" height="54" width="99.0" x="621.0" y="92"></rect>
+<rect class="box" height="54" width="99.0" x="621.0" y="92"></rect>
+<text class="b" text-anchor="middle" x="108.0" y="114">creeping</text>
+<text class="s" text-anchor="middle" x="108.0" y="132">(Stokes) flow</text>
+<text class="b" text-anchor="middle" x="230.35515736284356" y="114">steady</text>
+<text class="s" text-anchor="middle" x="230.35515736284356" y="132">twin eddies</text>
+<text class="b" text-anchor="middle" x="459.9742056157864" y="114">subcritical</text>
+<text class="s" text-anchor="middle" x="459.9742056157864" y="132">turbulent wake</text>
+<text class="b" text-anchor="middle" x="584.0" y="114">critical</text>
+<text class="s" text-anchor="middle" x="584.0" y="132">drag crisis</text>
+<text class="b" text-anchor="middle" x="657.3843247312385" y="114">supercritical</text>
+<text class="s" text-anchor="middle" x="657.3843247312385" y="132">turbulent BL</text>
+<line class="thin" x1="308.9" x2="308.9" y1="92" y2="84"></line>
+<text class="s" text-anchor="middle" x="308.88849064187406" y="80">laminar shedding</text>
+<line class="ln" x1="40" x2="720" y1="172" y2="172"></line>
+<line class="ln" x1="40.0" x2="40.0" y1="168" y2="176"></line>
+<text class="s" text-anchor="middle" x="40.0" y="192">10<tspan baseline-shift="super" font-size="9">-2</tspan></text>
+<line class="ln" x1="108.0" x2="108.0" y1="168" y2="176"></line>
+<text class="s" text-anchor="middle" x="108.0" y="192">10<tspan baseline-shift="super" font-size="9">-1</tspan></text>
+<line class="ln" x1="176.0" x2="176.0" y1="168" y2="176"></line>
+<text class="s" text-anchor="middle" x="176.0" y="192">10<tspan baseline-shift="super" font-size="9">0</tspan></text>
+<line class="ln" x1="244.0" x2="244.0" y1="168" y2="176"></line>
+<text class="s" text-anchor="middle" x="244.0" y="192">10<tspan baseline-shift="super" font-size="9">1</tspan></text>
+<line class="ln" x1="312.0" x2="312.0" y1="168" y2="176"></line>
+<text class="s" text-anchor="middle" x="312.0" y="192">10<tspan baseline-shift="super" font-size="9">2</tspan></text>
+<line class="ln" x1="380.0" x2="380.0" y1="168" y2="176"></line>
+<text class="s" text-anchor="middle" x="380.0" y="192">10<tspan baseline-shift="super" font-size="9">3</tspan></text>
+<line class="ln" x1="448.0" x2="448.0" y1="168" y2="176"></line>
+<text class="s" text-anchor="middle" x="448.0" y="192">10<tspan baseline-shift="super" font-size="9">4</tspan></text>
+<line class="ln" x1="516.0" x2="516.0" y1="168" y2="176"></line>
+<text class="s" text-anchor="middle" x="516.0" y="192">10<tspan baseline-shift="super" font-size="9">5</tspan></text>
+<line class="ln" x1="584.0" x2="584.0" y1="168" y2="176"></line>
+<text class="s" text-anchor="middle" x="584.0" y="192">10<tspan baseline-shift="super" font-size="9">6</tspan></text>
+<line class="ln" x1="652.0" x2="652.0" y1="168" y2="176"></line>
+<text class="s" text-anchor="middle" x="652.0" y="192">10<tspan baseline-shift="super" font-size="9">7</tspan></text>
+<line class="ln" x1="720.0" x2="720.0" y1="168" y2="176"></line>
+<text class="s" text-anchor="middle" x="720.0" y="192">10<tspan baseline-shift="super" font-size="9">8</tspan></text>
+<text text-anchor="middle" x="380.0" y="216">Reynolds number Re = U D / ν (log scale)</text>
+<line class="acc" marker-end="url(#fig-reynolds-regimes-aa)" x1="380.0" x2="720.0" y1="52" y2="52"></line>
+<text class="s" text-anchor="end" x="720.0" y="46">steady RANS (simpleFoam) is aimed at this turbulent end</text>
+</svg>
+<figcaption><span class="caption-label">FIG 5.2</span> Regimes of flow past a circular cylinder on a logarithmic Reynolds axis. Steady RANS is used at the turbulent end.<a class="footnote-ref" href="#fn2" id="fnref2" role="doc-noteref"><sup>2</sup></a></figcaption>
+</figure>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Reynolds number <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mi class="v">d</mi></msub><annotation encoding="application/x-tex">\mathrm{Re}_d</annotation></semantics></math></th>
+<th scope="col">What the flow does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>below about 1</td>
+<td>Creeping flow. No separation. Fore-aft symmetric.</td>
+</tr>
+<tr class="even">
+<td>1 to about 40</td>
+<td>Attached flow gives way to a pair of steady, closed eddies behind the body.</td>
+</tr>
+<tr class="odd">
+<td>about 40 to 200</td>
+<td>The wake becomes unsteady and sheds a regular vortex street. Still laminar.</td>
+</tr>
+<tr class="even">
+<td>about 200 to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mo>×</mo><msup><mn>10</mn><mn>5</mn></msup></mrow><annotation encoding="application/x-tex">3\times10^5</annotation></semantics></math></td>
+<td>Subcritical. The boundary layer on the body is laminar and separates early; the wake is turbulent. Drag coefficient near 1.2.</td>
+</tr>
+<tr class="odd">
+<td>about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mo>×</mo><msup><mn>10</mn><mn>5</mn></msup></mrow><annotation encoding="application/x-tex">3\times10^5</annotation></semantics></math> to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.5</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">3.5\times10^6</annotation></semantics></math></td>
+<td>Critical, the drag crisis. The boundary layer turns turbulent before separating, the separation point moves aft and the drag coefficient falls sharply.</td>
+</tr>
+<tr class="even">
+<td>above <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.5</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">3.5\times10^6</annotation></semantics></math></td>
+<td>Supercritical. Turbulent boundary layer, narrow wake.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Three practical consequences follow.</p>
+<ol type="1">
+<li><p><strong>Steady versus unsteady.</strong> A laminar flow past a bluff body above <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mo>≈</mo><mn>40</mn></mrow><annotation encoding="application/x-tex">\mathrm{Re}\approx 40</annotation></semantics></math> is physically unsteady, so a steady solver will not converge to a physical answer. If you set up a low-speed, small-body case and the residuals oscillate forever, the flow may be telling you something.</p></li>
+<li><p><strong>Turbulence.</strong> Above the transition Reynolds number the flow is turbulent. On a flat plate, transition begins near <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mi class="v">x</mi></msub><mo>≈</mo><mn>5</mn><mo>×</mo><msup><mn>10</mn><mn>5</mn></msup></mrow><annotation encoding="application/x-tex">\mathrm{Re}_x\approx 5\times10^5</annotation></semantics></math> with a smooth surface and a quiet freestream <span class="citation" data-cites="schlichting2017">(<a href="bibliography.html#ref-schlichting2017" role="doc-biblioref">Schlichting and Gersten 2017</a>)</span>. In a pipe it begins near <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mi class="v">D</mi></msub><mo>≈</mo><mn>2300</mn></mrow><annotation encoding="application/x-tex">\mathrm{Re}_D \approx 2300</annotation></semantics></math>. The case wizard’s two turbulence models both assume a fully turbulent flow.</p></li>
+<li><p><strong>Scale.</strong> A wing chord <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">L</mi><mo>=</mo><mn>0.2</mn></mrow><annotation encoding="application/x-tex">L=0.2</annotation></semantics></math> m (7.9 in) at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>30</mn></mrow><annotation encoding="application/x-tex">U=30</annotation></semantics></math> m/s (67 mph) in air, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu=1.5\times10^{-5}</annotation></semantics></math> m<sup>2</sup>/s:</p>
+<p>Definition: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mo>=</mo><mfrac><mrow><mi class="v">U</mi><mi class="v">L</mi></mrow><mi class="v">ν</mi></mfrac></mrow><annotation encoding="application/x-tex">\mathrm{Re} = \frac{UL}{\nu}</annotation></semantics></math> Substitute: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mo>=</mo><mfrac><mrow><mn>30</mn><mo>×</mo><mn>0.2</mn></mrow><mrow><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow></mfrac></mrow><annotation encoding="application/x-tex">\mathrm{Re} = \frac{30\times 0.2}{1.5\times10^{-5}}</annotation></semantics></math> Evaluate: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mo>=</mo><mn>4.0</mn><mo>×</mo><msup><mn>10</mn><mn>5</mn></msup></mrow><annotation encoding="application/x-tex">\mathrm{Re} = 4.0\times10^{5}</annotation></semantics></math></p></li>
+</ol>
+<p>A car at 30 m/s with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">L</mi><mo>=</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">L=4</annotation></semantics></math> m has <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mo>=</mo><mn>8</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">\mathrm{Re}=8\times10^{6}</annotation></semantics></math>. An airliner wing at cruise is above <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mn>7</mn></msup><annotation encoding="application/x-tex">10^{7}</annotation></semantics></math>. These are the numbers that drive the mesh requirements in Chapter 12.</p>
+<h2 data-number="5.6" id="cfd-fundamentals-incompressible-versus-compressible"><span class="header-section-number">5.6</span> Incompressible versus compressible<a aria-label="Link to this section" class="headerlink" href="#cfd-fundamentals-incompressible-versus-compressible">#</a></h2>
+<p>Density changes in a moving gas are governed by the <span class="idx" data-term="Mach number" id="idx-cfd-fundamentals-11">Mach number</span>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">a</mi></mrow><mo>=</mo><mi class="v">U</mi><mi>/</mi><mi class="v">c</mi></mrow><annotation encoding="application/x-tex">\mathrm{Ma}=U/c</annotation></semantics></math>, where <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math> is the speed of sound (about 343 m/s in air at 20 °C). Pressure changes in a flow scale as <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ρ</mi><msup><mi class="v">U</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">\rho U^2</annotation></semantics></math>, and the fractional density change as roughly <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">a</mi></mrow><mn>2</mn></msup><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">\mathrm{Ma}^2/2</annotation></semantics></math> <span class="citation" data-cites="anderson2016">(<a href="bibliography.html#ref-anderson2016" role="doc-biblioref">Anderson 2016</a>)</span>. At <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">a</mi></mrow><mo>=</mo><mn>0.3</mn></mrow><annotation encoding="application/x-tex">\mathrm{Ma}=0.3</annotation></semantics></math> that is 4.5 %; at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">a</mi></mrow><mo>=</mo><mn>0.1</mn></mrow><annotation encoding="application/x-tex">\mathrm{Ma}=0.1</annotation></semantics></math> it is 0.5 %. The conventional rule is that a gas flow can be treated as incompressible below <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">a</mi></mrow><mo>≈</mo><mn>0.3</mn></mrow><annotation encoding="application/x-tex">\mathrm{Ma}\approx0.3</annotation></semantics></math>, which in air at sea level is about 100 m/s (225 mph).</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Medium</th>
+<th scope="col">Typical limit for incompressible treatment</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Air, external aerodynamics</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">a</mi></mrow><mo>&lt;</mo><mn>0.3</mn></mrow><annotation encoding="application/x-tex">\mathrm{Ma} &lt; 0.3</annotation></semantics></math>, speed below about 100 m/s</td>
+</tr>
+<tr class="even">
+<td>Water (a liquid)</td>
+<td>Almost always incompressible unless acoustics or cavitation matter</td>
+</tr>
+<tr class="odd">
+<td>Low-speed gas in a duct or room</td>
+<td>Incompressible unless large temperature differences drive density change</td>
+</tr>
+</tbody>
+</table></div>
+<p>The default solver family is “Steady incompressible RANS (simpleFoam)”, which has no energy equation and no heat transfer. Case Setup also offers a transient incompressible family (pimpleFoam) and compressible families (rhoSimpleFoam, rhoPimpleFoam) that add the energy equation; choose a compressible family when your case exceeds <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">a</mi></mrow><mo>≈</mo><mn>0.3</mn></mrow><annotation encoding="application/x-tex">\mathrm{Ma}\approx 0.3</annotation></semantics></math>. With an incompressible family above that Mach number the results are not wrong in a way you can see in the residuals: the equations omit physics that matters, such as shock waves and the density change across a boundary layer.</p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>Check the Mach number before you trust a result. At 80 m/s (179 mph) in air, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">a</mi></mrow><mo>=</mo><mn>0.23</mn></mrow><annotation encoding="application/x-tex">\mathrm{Ma}=0.23</annotation></semantics></math> and the incompressible assumption holds. At 150 m/s (336 mph), <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">a</mi></mrow><mo>=</mo><mn>0.44</mn></mrow><annotation encoding="application/x-tex">\mathrm{Ma}=0.44</annotation></semantics></math> and it does not.</p>
+</div>
+<h2 data-number="5.7" id="cfd-fundamentals-boundary-conditions"><span class="header-section-number">5.7</span> Boundary conditions<a aria-label="Link to this section" class="headerlink" href="#cfd-fundamentals-boundary-conditions">#</a></h2>
+<p>The Navier–Stokes equations describe how the flow behaves inside the domain. To select one solution from the infinite family the equations admit, you must say what happens at its edges. A <strong><span class="idx" data-term="boundary condition" id="idx-cfd-fundamentals-12">boundary condition</span></strong> is that statement. The mathematics offers two basic forms, and a mixture of the two:</p>
+<ul>
+<li><strong><span class="idx" data-term="Dirichlet" id="idx-cfd-fundamentals-13">Dirichlet</span></strong> (fixed value): the field takes a given value on the boundary. Example: velocity zero on a wall.</li>
+<li><strong><span class="idx" data-term="Neumann" id="idx-cfd-fundamentals-14">Neumann</span></strong> (fixed gradient): the normal derivative of the field takes a given value, usually zero. Example: velocity does not change in the direction normal to an outlet. OpenFOAM calls the zero-gradient case <code>zeroGradient</code>.</li>
+<li><strong>Mixed</strong> conditions blend the two, for example according to whether flow is entering or leaving.</li>
+</ul>
+<p>Physically the conditions fall into four groups.</p>
+<p><strong>Inlet.</strong> Fluid enters. You know, or can estimate, the velocity and the turbulence level. Velocity is fixed. Pressure is left free (zero gradient), because pressure at an inlet is part of the answer.</p>
+<p><strong>Outlet.</strong> Fluid leaves. You usually know the pressure, often the ambient pressure, which can be set to zero as a reference. Pressure is fixed. Velocity is left free: zero gradient, so the flow leaves without being forced.</p>
+<p><strong>Wall.</strong> A solid surface. For a viscous fluid the fluid sticks to the wall, so <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">𝐮</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\mathbf{u}=0</annotation></semantics></math> relative to the wall. This is the <strong>no-slip</strong> condition. Pressure has zero normal gradient there, an approximation that follows from the momentum equation in the thin boundary layer.</p>
+<p><strong>Far field.</strong> A boundary far enough from the body that the flow there is the undisturbed freestream, but where the flow direction may not be known in advance, or which is neither clearly inlet nor clearly outlet. OpenFOAM’s <code>freestreamVelocity</code> and <code>freestreamPressure</code> conditions behave like a fixed value where flow enters the domain and like a zero-gradient condition where it leaves, switching with the local flow direction.</p>
+<p>Why does the pressure outlet need to fix pressure? In an incompressible flow only pressure differences appear in the momentum equation. If every boundary has a zero-gradient pressure, the solution is determined up to an arbitrary constant, and the linear system for pressure is singular. One boundary, or one reference cell, must pin the level. The case writer does it with the outlet, and also writes <code>pRefCell 0; pRefValue 0;</code> in <code>fvSolution</code> for the case in which no patch fixes pressure.</p>
+<h3 data-number="5.7.1" id="cfd-fundamentals-what-the-application-writes"><span class="header-section-number">5.7.1</span> What the application writes<a aria-label="Link to this section" class="headerlink" href="#cfd-fundamentals-what-the-application-writes">#</a></h3>
+<p>Each patch gets a role: Inlet, Outlet, Wall or Freestream. Patches of constraint type (<code>empty</code>, <code>symmetry</code>, <code>symmetryPlane</code>, <code>wedge</code>, <code>cyclic</code>, <code>cyclicAMI</code>) need no role. They are geometric statements, not physical ones. An <code>empty</code> patch, for example, marks the direction in which a two-dimensional case has a single cell. The single outer patch that <code>blockMesh</code> creates, named <code>domain</code>, takes the Freestream role.</p>
+<figure class="svg-figure" data-num="5.3" id="fig:patch-roles">
+<svg aria-label="The four patch roles and the boundary conditions the case writer sets on velocity, pressure and turbulence fields for each." class="figure-svg" focusable="false" role="img" style="width:80.0%" viewbox="0 0 960 325" xmlns="http://www.w3.org/2000/svg">
+
+<desc id="fig-patch-roles-d">A rectangular fluid domain with a body inside. The outer boundary is highlighted and the body surface is the wall. A list to the right gives the velocity, pressure and turbulence boundary condition types the case writer uses for Inlet, Outlet, Wall and Freestream roles.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="fig-patch-roles-ar" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M0 0L10 5L0 10z" fill="currentColor"></path></marker>
+<marker id="fig-patch-roles-aa" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path class="accf" d="M0 0L10 5L0 10z"></path></marker>
+</defs>
+<rect class="box dash" height="220" width="420" x="60" y="50"></rect>
+<line class="acc acc3" x1="60" x2="480" y1="50" y2="50"></line>
+<line class="acc acc3" x1="60" x2="480" y1="270" y2="270"></line>
+<line class="acc acc3" x1="60" x2="60" y1="50" y2="270"></line>
+<line class="acc acc3" x1="480" x2="480" y1="50" y2="270"></line>
+<path class="body" d="M190 160 C 215 128, 300 126, 380 156 C 300 176, 215 190, 190 160 Z"></path>
+<line class="ln" marker-end="url(#fig-patch-roles-ar)" x1="8" x2="54" y1="95" y2="95"></line>
+<line class="ln" marker-end="url(#fig-patch-roles-ar)" x1="8" x2="54" y1="160" y2="160"></line>
+<line class="ln" marker-end="url(#fig-patch-roles-ar)" x1="8" x2="54" y1="225" y2="225"></line>
+<line class="ln" marker-end="url(#fig-patch-roles-ar)" x1="486" x2="532" y1="95" y2="95"></line>
+<line class="ln" marker-end="url(#fig-patch-roles-ar)" x1="486" x2="532" y1="160" y2="160"></line>
+<line class="ln" marker-end="url(#fig-patch-roles-ar)" x1="486" x2="532" y1="225" y2="225"></line>
+<text class="s" text-anchor="start" x="60" y="38">Inlet side (flow in)</text>
+<text class="s" text-anchor="end" x="480" y="38">Outlet side</text>
+<text class="b" text-anchor="middle" x="285" y="112">Wall: the body surface</text>
+<text class="s" text-anchor="middle" x="285" y="210">Fluid cells fill the space between</text>
+<text class="s" text-anchor="middle" x="285" y="226">the body and the outer boundary</text>
+<text class="s" text-anchor="start" x="60" y="296">Outer boundary in the accent colour: one Freestream patch,</text>
+<text class="s" text-anchor="start" x="60" y="311">or Inlet / Outlet / symmetry patches when the mesh has them.</text>
+<text class="b" text-anchor="start" x="560" y="56">Boundary conditions written (steady RANS)</text>
+<text class="b a" text-anchor="start" x="560" y="84">Inlet</text>
+<text class="s" text-anchor="start" x="560" y="100">U fixedValue   p zeroGradient</text>
+<text class="s" text-anchor="start" x="560" y="115">k, ε or ω fixedValue</text>
+<text class="b a" text-anchor="start" x="560" y="142">Outlet</text>
+<text class="s" text-anchor="start" x="560" y="158">U zeroGradient   p fixedValue 0</text>
+<text class="s" text-anchor="start" x="560" y="173">k, ε or ω inletOutlet</text>
+<text class="b a" text-anchor="start" x="560" y="200">Wall</text>
+<text class="s" text-anchor="start" x="560" y="216">U noSlip   p zeroGradient</text>
+<text class="s" text-anchor="start" x="560" y="231">wall functions on k, ε/ω, νt</text>
+<text class="b a" text-anchor="start" x="560" y="258">Freestream</text>
+<text class="s" text-anchor="start" x="560" y="274">freestreamVelocity / freestreamPressure</text>
+<text class="s" text-anchor="start" x="560" y="289">k, ε or ω inletOutlet</text>
+</svg>
+<figcaption><span class="caption-label">FIG 5.3</span> The four patch roles and the boundary conditions the case writer sets on velocity, pressure and turbulence fields for each.<a class="footnote-ref" href="#fn3" id="fnref3" role="doc-noteref"><sup>3</sup></a></figcaption>
+</figure>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Role</th>
+<th scope="col">Velocity <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝐔</mi><annotation encoding="application/x-tex">\mathbf{U}</annotation></semantics></math></th>
+<th scope="col">Pressure <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math></th>
+<th scope="col">Turbulence fields (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ε</mi><annotation encoding="application/x-tex">\varepsilon</annotation></semantics></math> or <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ω</mi><annotation encoding="application/x-tex">\omega</annotation></semantics></math>)</th>
+<th scope="col"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ν</mi><mi class="v">t</mi></msub><annotation encoding="application/x-tex">\nu_t</annotation></semantics></math></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Inlet</td>
+<td><code>fixedValue</code>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo form="prefix" stretchy="true">(</mo><msub><mi class="v">U</mi><mi class="v">x</mi></msub><mo>,</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo form="postfix" stretchy="true">)</mo></mrow><annotation encoding="application/x-tex">(U_x, 0, 0)</annotation></semantics></math></td>
+<td><code>zeroGradient</code></td>
+<td><code>fixedValue</code> from intensity and length scale</td>
+<td><code>calculated</code></td>
+</tr>
+<tr class="even">
+<td>Outlet</td>
+<td><code>zeroGradient</code></td>
+<td><code>fixedValue</code> 0</td>
+<td><code>inletOutlet</code></td>
+<td><code>calculated</code></td>
+</tr>
+<tr class="odd">
+<td>Wall</td>
+<td><code>noSlip</code></td>
+<td><code>zeroGradient</code></td>
+<td>wall function</td>
+<td><code>nutkWallFunction</code></td>
+</tr>
+<tr class="even">
+<td>Freestream</td>
+<td><code>freestreamVelocity</code></td>
+<td><code>freestreamPressure</code></td>
+<td><code>inletOutlet</code></td>
+<td><code>calculated</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Several details deserve comment.</p>
+<ul>
+<li>The inlet velocity points along <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>+</mo><mi class="v">x</mi></mrow><annotation encoding="application/x-tex">+x</annotation></semantics></math>. The wizard takes a speed, not a vector. If your flow must come from another direction, rotate the geometry, not the flow.</li>
+<li><code>inletOutlet</code> on turbulence quantities at an outlet means: if flow leaves, behave as zero gradient; if backflow enters, impose the freestream value. This avoids feeding zero turbulence back into the domain through an outlet in a recirculating flow.</li>
+<li>Pressure here is kinematic (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi mathvariant="normal">m</mi><mn mathvariant="normal">2</mn></msup><mi mathvariant="normal">/</mi><msup><mi mathvariant="normal">s</mi><mn mathvariant="normal">2</mn></msup></mrow><annotation encoding="application/x-tex">\mathrm{m^2/s^2}</annotation></semantics></math>). An outlet value of 0 means “gauge pressure zero”: results are pressures relative to ambient.</li>
+<li>The wall function names refer to Chapter 11. They exist so that the same wall treatment is used at either of two mesh resolutions.</li>
+</ul>
+<div aria-label="Tip" class="admonition tip" role="note">
+<p class="admonition-title">Tip</p>
+<p>An airfoil in open air, a car in a virtual tunnel and a pipe with an inlet and outlet are all handled by the same four roles. Use Freestream for the outer box in external aerodynamics, where you do not want the box walls to behave like tunnel walls. Use Inlet and Outlet for internal flows and for external flows in a deliberately confined domain.</p>
+</div>
+<h2 data-number="5.8" id="cfd-fundamentals-dimensional-analysis-and-similarity"><span class="header-section-number">5.8</span> Dimensional analysis and similarity<a aria-label="Link to this section" class="headerlink" href="#cfd-fundamentals-dimensional-analysis-and-similarity">#</a></h2>
+<p>Dimensional analysis answers the question “which combinations of parameters matter?” without solving anything. The <span class="idx" data-term="Buckingham" id="idx-cfd-fundamentals-15">Buckingham</span> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">Π</mi><annotation encoding="application/x-tex">\Pi</annotation></semantics></math> theorem states that a physical relation among <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math> dimensional variables with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math> independent fundamental dimensions can be rewritten as a relation among <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">n</mi><mo>−</mo><mi class="v">k</mi></mrow><annotation encoding="application/x-tex">n-k</annotation></semantics></math> dimensionless groups <span class="citation" data-cites="white2011">(<a href="bibliography.html#ref-white2011" role="doc-biblioref">White 2011</a>)</span>.</p>
+<p>Take a body in a steady incompressible flow. The drag force depends on speed <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math>, a size <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>, fluid density <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ρ</mi><annotation encoding="application/x-tex">\rho</annotation></semantics></math> and viscosity <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">μ</mi><annotation encoding="application/x-tex">\mu</annotation></semantics></math>. That is five variables (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">F</mi><annotation encoding="application/x-tex">F</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ρ</mi><annotation encoding="application/x-tex">\rho</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">μ</mi><annotation encoding="application/x-tex">\mu</annotation></semantics></math>) and three dimensions (mass, length, time), leaving two groups:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">D</mi></msub><mo>=</mo><mfrac><mi class="v">F</mi><mrow><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mi class="v">ρ</mi><msup><mi class="v">U</mi><mn>2</mn></msup><msup><mi class="v">L</mi><mn>2</mn></msup></mrow></mfrac><mo>=</mo><mi class="v">f</mi><mrow><mo form="prefix" stretchy="true">(</mo><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+C_D = \frac{F}{\tfrac12\rho U^2 L^2} = f(\mathrm{Re})
+</annotation></semantics></math></p>
+<p>Add roughness, Mach number, or the shape’s angle of attack and more groups appear, but the principle is the same: a dimensionless drag coefficient depends on a small number of dimensionless parameters, not on speed, size and viscosity separately. Table <a class="xref xref-tbl" href="cfd-fundamentals.html#tbl:groups">Table 5.1</a> lists the groups you will meet.</p>
+<div class="table-wrap"><table data-num="5.1" id="tbl:groups">
+<caption><span class="caption-label">TBL 5.1</span> Dimensionless groups used in this guide.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Group</th>
+<th scope="col">Definition</th>
+<th scope="col">Compares</th>
+<th scope="col">Where it appears</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Reynolds</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mi class="v">L</mi><mi>/</mi><mi class="v">ν</mi></mrow><annotation encoding="application/x-tex">UL/\nu</annotation></semantics></math></td>
+<td>inertia and viscous force</td>
+<td>all cases</td>
+</tr>
+<tr class="even">
+<td>Mach</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mi>/</mi><mi class="v">c</mi></mrow><annotation encoding="application/x-tex">U/c</annotation></semantics></math></td>
+<td>speed and speed of sound</td>
+<td>limits incompressible assumption</td>
+</tr>
+<tr class="odd">
+<td>Pressure coefficient</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">p</mi><mo>−</mo><msub><mi class="v">p</mi><mi>∞</mi></msub><mo form="postfix" stretchy="true">)</mo></mrow><mi>/</mi><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mi class="v">ρ</mi><msubsup><mi class="v">U</mi><mi>∞</mi><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">(p-p_\infty)/\tfrac12\rho U_\infty^2</annotation></semantics></math></td>
+<td>local pressure and dynamic pressure</td>
+<td>surface pressure plots</td>
+</tr>
+<tr class="even">
+<td>Force coefficients</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">F</mi><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">q</mi><msub><mi class="v">A</mi><mrow><mi class="v">r</mi><mi class="v">e</mi><mi class="v">f</mi></mrow></msub><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">F/(q A_{ref})</annotation></semantics></math></td>
+<td>force and dynamic pressure times area</td>
+<td>Chapter 14</td>
+</tr>
+<tr class="odd">
+<td>Turbulence intensity</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">u</mi><mi>′</mi><mi>/</mi><mi class="v">U</mi></mrow><annotation encoding="application/x-tex">u'/U</annotation></semantics></math></td>
+<td>fluctuation and mean speed</td>
+<td>inflow (Chapter 11)</td>
+</tr>
+<tr class="even">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><msub><mi class="v">u</mi><mi class="v">τ</mi></msub><mi>/</mi><mi class="v">ν</mi></mrow><annotation encoding="application/x-tex">y u_\tau/\nu</annotation></semantics></math></td>
+<td>wall distance and viscous length</td>
+<td>near-wall mesh (Chapter 11)</td>
+</tr>
+</tbody>
+</table></div>
+<h3 data-number="5.8.1" id="cfd-fundamentals-similarity"><span class="header-section-number">5.8.1</span> Similarity<a aria-label="Link to this section" class="headerlink" href="#cfd-fundamentals-similarity">#</a></h3>
+<p>Two flows are <strong><span class="idx" data-term="dynamically similar" id="idx-cfd-fundamentals-16">dynamically similar</span></strong> if their geometry is similar and their dimensionless groups match. Then their coefficients are equal, and one can stand in for the other. This is the principle behind wind tunnel and towing tank testing, and behind model-scale CFD validation.</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>Scaling a model.</strong> A wing of chord 0.2 m flies at 30 m/s in air, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu=1.5\times10^{-5}</annotation></semantics></math> m<sup>2</sup>/s, so <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mo>=</mo><mn>4</mn><mo>×</mo><msup><mn>10</mn><mn>5</mn></msup></mrow><annotation encoding="application/x-tex">\mathrm{Re}=4\times10^5</annotation></semantics></math>. A half-scale model has chord <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">L</mi><mi class="v">m</mi></msub><mo>=</mo><mn>0.1</mn></mrow><annotation encoding="application/x-tex">L_m=0.1</annotation></semantics></math> m. Find the model speed <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">U</mi><mi class="v">m</mi></msub><annotation encoding="application/x-tex">U_m</annotation></semantics></math> that keeps Re.</p>
+<p>Set Re equal: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">U</mi><mi class="v">m</mi></msub><msub><mi class="v">L</mi><mi class="v">m</mi></msub><mi>/</mi><mi class="v">ν</mi><mo>=</mo><mn>4</mn><mo>×</mo><msup><mn>10</mn><mn>5</mn></msup></mrow><annotation encoding="application/x-tex">U_m L_m/\nu = 4\times10^{5}</annotation></semantics></math> Solve for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">U</mi><mi class="v">m</mi></msub><annotation encoding="application/x-tex">U_m</annotation></semantics></math>: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">U</mi><mi class="v">m</mi></msub><mo>=</mo><mfrac><mrow><mn>4</mn><mo>×</mo><msup><mn>10</mn><mn>5</mn></msup><mspace width="0.167em"></mspace><mi class="v">ν</mi></mrow><msub><mi class="v">L</mi><mi class="v">m</mi></msub></mfrac></mrow><annotation encoding="application/x-tex">U_m = \frac{4\times10^{5}\,\nu}{L_m}</annotation></semantics></math> Substitute: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">U</mi><mi class="v">m</mi></msub><mo>=</mo><mfrac><mrow><mn>4</mn><mo>×</mo><msup><mn>10</mn><mn>5</mn></msup><mo>×</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><mn>0.1</mn></mfrac></mrow><annotation encoding="application/x-tex">U_m = \frac{4\times10^{5}\times1.5\times10^{-5}}{0.1}</annotation></semantics></math> Evaluate: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">U</mi><mi class="v">m</mi></msub><mo>=</mo><mn>60</mn><mspace width="0.222em"></mspace><mrow><mi mathvariant="normal">m</mi><mi mathvariant="normal">/</mi><mi mathvariant="normal">s</mi></mrow><mspace width="0.222em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mn>134</mn><mspace width="0.222em"></mspace><mrow><mi mathvariant="normal">m</mi><mi mathvariant="normal">p</mi><mi mathvariant="normal">h</mi></mrow><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">U_m = 60\ \mathrm{m/s}\ (134\ \mathrm{mph})</annotation></semantics></math> Check the Mach number, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">c</mi><mo>=</mo><mn>343</mn></mrow><annotation encoding="application/x-tex">c=343</annotation></semantics></math> m/s: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">a</mi></mrow><mo>=</mo><mn>60</mn><mi>/</mi><mn>343</mn><mo>=</mo><mn>0.17</mn></mrow><annotation encoding="application/x-tex">\mathrm{Ma} = 60/343 = 0.17</annotation></semantics></math></p>
+<p>This is incompressible. A quarter-scale model needs 120 m/s, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">a</mi></mrow><mo>=</mo><mn>0.35</mn></mrow><annotation encoding="application/x-tex">\mathrm{Ma}=0.35</annotation></semantics></math>, which breaks the incompressible assumption. Wind tunnels are pressurised or cooled to raise Re without raising Ma.</p>
+</div>
+<p>The same logic applies to your CFD cases. A simulation at a smaller scale and a different fluid is valid for the full-size problem if Re, and any other relevant group, match. In practice, compute at the real conditions: the mesh does not care about the size of the tunnel.</p>
+<h2 data-number="5.9" id="cfd-fundamentals-units-in-orion"><span class="header-section-number">5.9</span> Units in ORION<a aria-label="Link to this section" class="headerlink" href="#cfd-fundamentals-units-in-orion">#</a></h2>
+<p>OpenFOAM works in SI units and has no unit conversion layer: whatever you write in the case files is interpreted as metres, kilograms and seconds. The application adds a unit choice on top, but a narrow one.</p>
+<p><strong>Geometry</strong> is where units enter. CAD files carry no unit information that can be trusted; a mesh of coordinates 0 to 1000 might be millimetres or metres. Each project therefore has a length unit, chosen when the project is created, with three options:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr class="header">
+<th scope="col">Length unit</th>
+<th scope="col">Metres per unit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>mm</td>
+<td>0.001</td>
+</tr>
+<tr class="even">
+<td>m</td>
+<td>1</td>
+</tr>
+<tr class="odd">
+<td>in</td>
+<td>0.0254</td>
+</tr>
+</tbody>
+</table></div>
+<p>The application converts every dimension to metres when it writes the case, so a 1000 mm wing box reaches OpenFOAM as 1.0 m. The inch is defined as exactly 0.0254 m, so no rounding enters the conversion beyond ordinary floating-point precision.</p>
+<p><strong>Everything else</strong> is entered in SI units, whatever the project length unit: speed in m/s, turbulence intensity in percent, kinematic viscosity in m<sup>2</sup>/s, density in kg/m<sup>3</sup>, reference area in m<sup>2</sup>, reference length and moment centre in metres.</p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>The length unit applies to geometry and sizes in the Geometry and Mesh workspaces. It does not change the units of the Case Setup fields. A reference area of 200 cm<sup>2</sup> must be entered as 0.02 m<sup>2</sup>, not 200, regardless of whether the project uses millimetres. The specification for the application anticipates a fuller SI/Imperial switch for physical quantities; it is not part of the current build.</p>
+</div>
+<h3 data-number="5.9.1" id="cfd-fundamentals-mixing-units-safely"><span class="header-section-number">5.9.1</span> Mixing units safely<a aria-label="Link to this section" class="headerlink" href="#cfd-fundamentals-mixing-units-safely">#</a></h3>
+<p>Most unit errors in CFD arise at the edges of a workflow, not in the solver. Four habits catch most of them.</p>
+<ol type="1">
+<li>Check the size of what you imported. If a car appears 4 000 units long, you chose the wrong unit when you created the project.</li>
+<li>Compute the Reynolds number by hand before you mesh. If the value is a factor of 1000 off from what you expect, a unit has slipped.</li>
+<li>Read the reference area and length back after you type them, in SI.</li>
+<li>Look at the force output. The post-processing force breakdown shows newtons and newton-metres when you have entered a density, and kinematic values (m<sup>4</sup>/s<sup>2</sup>, m<sup>5</sup>/s<sup>2</sup>) when not, for example when you open an older case written with per-unit-density forces. Numbers that are a factor of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ρ</mi><annotation encoding="application/x-tex">\rho</annotation></semantics></math> off are the usual symptom.</li>
+</ol>
+<h2 data-number="5.10" id="cfd-fundamentals-key-points"><span class="header-section-number">5.10</span> Key points<a aria-label="Link to this section" class="headerlink" href="#cfd-fundamentals-key-points">#</a></h2>
+<ul>
+<li>A continuum model describes the fluid by density, viscosity and fields of velocity and pressure. The application takes kinematic viscosity in m<sup>2</sup>/s.</li>
+<li>Conservation of mass and momentum gives the Navier–Stokes equations. For constant density they reduce to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∇</mi><mo>⋅</mo><mi class="v">𝐮</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\nabla\cdot\mathbf{u}=0</annotation></semantics></math> and a momentum balance with kinematic pressure.</li>
+<li>The Stokes-flow limit (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mo>≪</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\mathrm{Re}\ll1</annotation></semantics></math>) is linear and gives <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">D</mi></msub><mo>=</mo><mn>24</mn><mi>/</mi><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow></mrow><annotation encoding="application/x-tex">C_D = 24/\mathrm{Re}</annotation></semantics></math> for a sphere. The application does not solve it. It targets turbulent flows at high Reynolds number.</li>
+<li>Reynolds number <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mi class="v">L</mi><mi>/</mi><mi class="v">ν</mi></mrow><annotation encoding="application/x-tex">UL/\nu</annotation></semantics></math> determines the regime. Steady RANS is a suitable model at high Re and for flows without strong unsteady shedding.</li>
+<li>Treat a gas as incompressible only below about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">a</mi></mrow><mo>=</mo><mn>0.3</mn></mrow><annotation encoding="application/x-tex">\mathrm{Ma}=0.3</annotation></semantics></math>.</li>
+<li>Inlet fixes velocity, outlet fixes pressure, wall enforces no-slip, and freestream switches by local flow direction. Pressure is kinematic.</li>
+<li>Dynamically similar flows have equal dimensionless groups. Matching Re is usually the one that matters.</li>
+<li>Project length units are mm, m or in, all converted to metres on writing. Other inputs are SI only.</li>
+</ul>
+<h2 data-number="5.11" id="cfd-fundamentals-check-your-understanding"><span class="header-section-number">5.11</span> Check your understanding<a aria-label="Link to this section" class="headerlink" href="#cfd-fundamentals-check-your-understanding">#</a></h2>
+<ol type="1">
+<li>A water flow (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>1.0</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 1.0\times10^{-6}</annotation></semantics></math> m<sup>2</sup>/s) past a 0.05 m cylinder runs at 0.5 m/s. What is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mi class="v">d</mi></msub><annotation encoding="application/x-tex">\mathrm{Re}_d</annotation></semantics></math>, and is steady RANS appropriate?</li>
+<li>Why does an incompressible case need either a fixed-pressure boundary or a reference pressure cell?</li>
+<li>A case written by the application has <code>freestreamPressure</code> on its outer patch. What does the patch do where flow leaves the domain?</li>
+<li>A colleague enters a reference area of 200 in a project whose length unit is mm. The body’s frontal area is 200 cm<sup>2</sup>. What value should be entered, and in which unit?</li>
+<li>At what speed in air at 20 °C does <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">a</mi></mrow><mo>=</mo><mn>0.3</mn></mrow><annotation encoding="application/x-tex">\mathrm{Ma}=0.3</annotation></semantics></math>, taking the speed of sound as 343 m/s?</li>
+</ol>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p><strong>Answers.</strong></p>
+<ol type="1">
+<li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mi class="v">d</mi></msub><mo>=</mo><mn>0.5</mn><mo>×</mo><mn>0.05</mn><mi>/</mi><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup><mo>=</mo><mn>2.5</mn><mo>×</mo><msup><mn>10</mn><mn>4</mn></msup></mrow><annotation encoding="application/x-tex">\mathrm{Re}_d = 0.5\times0.05/10^{-6} = 2.5\times10^{4}</annotation></semantics></math>. This is subcritical for a cylinder: laminar boundary layer, turbulent wake, unsteady shedding. A steady RANS answer represents a mean flow with a modelled wake and carries more uncertainty than a result at the same Re on a streamlined body.</li>
+<li>Only pressure gradients appear in the incompressible momentum equation, so adding a constant to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math> changes nothing. With no fixed-value boundary the pressure equation is singular. The outlet fixes the level, or <code>pRefCell</code>/<code>pRefValue</code> fix it in one cell.</li>
+<li>It does not impose a single behaviour. <code>freestreamPressure</code> is a mixed condition that changes between fixed-value and zero-gradient behaviour with the local flow direction relative to the freestream value. The details of the blending are in the OpenFOAM documentation for your version.</li>
+<li>0.02, in m<sup>2</sup>: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>200</mn><mspace width="0.222em"></mspace><mrow><mi mathvariant="normal">c</mi><msup><mi mathvariant="normal">m</mi><mn mathvariant="normal">2</mn></msup></mrow><mo>=</mo><mn>200</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup><mspace width="0.222em"></mspace><msup><mi mathvariant="normal">m</mi><mn mathvariant="normal">2</mn></msup></mrow><annotation encoding="application/x-tex">200\ \mathrm{cm^2} = 200\times10^{-4}\ \mathrm{m^2}</annotation></semantics></math>. Case Setup fields are SI whatever the project length unit.</li>
+<li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.3</mn><mo>×</mo><mn>343</mn><mo>=</mo><mn>102.9</mn></mrow><annotation encoding="application/x-tex">0.3\times343 = 102.9</annotation></semantics></math> m/s, about 370 km/h.</li>
+</ol>
+</div>
+<aside class="footnotes footnotes-end-of-document" id="footnotes" role="doc-endnotes">
+<hr/>
+<ol>
+<li id="fn1"><p>Schematic. Symbols as defined in the equations below: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">V</mi><annotation encoding="application/x-tex">V</annotation></semantics></math> volume, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math> surface, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝐧</mi><annotation encoding="application/x-tex">\mathbf{n}</annotation></semantics></math> outward unit normal, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝐮</mi><annotation encoding="application/x-tex">\mathbf{u}</annotation></semantics></math> velocity.<a class="footnote-back" href="#fnref1" role="doc-backlink">↩︎</a></p></li>
+<li id="fn2"><p>Boundaries are approximate for a smooth, infinite circular cylinder in a quiet stream <span class="citation" data-cites="lienhard1966">(<a href="bibliography.html#ref-lienhard1966" role="doc-biblioref">Lienhard 1966</a>)</span>. Roughness, freestream turbulence and end effects shift them.<a class="footnote-back" href="#fnref2" role="doc-backlink">↩︎</a></p></li>
+<li id="fn3"><p>Source: boundary conditions written by the case-writer crate for the steady incompressible solver family. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math> is kinematic pressure.<a class="footnote-back" href="#fnref3" role="doc-backlink">↩︎</a></p></li>
+</ol>
+</aside>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/10-cfd-fundamentals.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="interface-tour.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 4: Interface tour</span></a><a class="pager-next" rel="next" href="turbulence-and-rans.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 6: Turbulence and RANS</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#cfd-fundamentals-what-you-will-learn">What you will learn</a></li><li class="toc-l2"><a href="#cfd-fundamentals-fluids-as-a-continuum">Fluids as a continuum</a></li><li class="toc-l2"><a href="#cfd-fundamentals-conservation-of-mass-and-momentum">Conservation of mass and momentum</a></li><li class="toc-l3"><a href="#cfd-fundamentals-mass">Mass</a></li><li class="toc-l3"><a href="#cfd-fundamentals-momentum">Momentum</a></li><li class="toc-l3"><a href="#cfd-fundamentals-incompressible-form">Incompressible form</a></li><li class="toc-l3"><a href="#cfd-fundamentals-steady-state">Steady state</a></li><li class="toc-l2"><a href="#cfd-fundamentals-the-stokes-flow-limit">The Stokes-flow limit</a></li><li class="toc-l2"><a href="#cfd-fundamentals-reynolds-number-and-flow-regimes">Reynolds number and flow regimes</a></li><li class="toc-l2"><a href="#cfd-fundamentals-incompressible-versus-compressible">Incompressible versus compressible</a></li><li class="toc-l2"><a href="#cfd-fundamentals-boundary-conditions">Boundary conditions</a></li><li class="toc-l3"><a href="#cfd-fundamentals-what-the-application-writes">What the application writes</a></li><li class="toc-l2"><a href="#cfd-fundamentals-dimensional-analysis-and-similarity">Dimensional analysis and similarity</a></li><li class="toc-l3"><a href="#cfd-fundamentals-similarity">Similarity</a></li><li class="toc-l2"><a href="#cfd-fundamentals-units-in-orion">Units in ORION</a></li><li class="toc-l3"><a href="#cfd-fundamentals-mixing-units-safely">Mixing units safely</a></li><li class="toc-l2"><a href="#cfd-fundamentals-key-points">Key points</a></li><li class="toc-l2"><a href="#cfd-fundamentals-check-your-understanding">Check your understanding</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

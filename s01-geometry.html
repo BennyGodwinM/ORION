@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 S-01 Geometry - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="13 S-01 Geometry - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/s01-geometry.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html" aria-current="page"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+  <ul class="nav-sections">
+<li><a href="#s01-geometry-purpose">Purpose</a></li><li><a href="#s01-geometry-before-you-start">Before you start</a></li><li><a href="#s01-geometry-anatomy">Anatomy</a></li><li><a href="#s01-geometry-the-four-states">The four states</a></li><li><a href="#s01-geometry-procedure-create-a-project">Procedure: create a project</a></li><li><a href="#s01-geometry-procedure-import-a-surface">Procedure: import a surface</a></li><li><a href="#s01-geometry-the-watertight-check-and-repair">The watertight check and Repair</a></li><li><a href="#s01-geometry-wrap-surface">Wrap Surface</a></li><li><a href="#s01-geometry-transform">Transform</a></li><li><a href="#s01-geometry-naming-patches">Naming patches</a></li><li><a href="#s01-geometry-domain-and-refinement">Domain and refinement</a></li><li><a href="#s01-geometry-messages-and-what-to-do">Messages and what to do</a></li><li><a href="#s01-geometry-tips">Tips</a></li><li><a href="#s01-geometry-common-mistakes">Common mistakes</a></li><li><a href="#s01-geometry-what-is-saved-and-what-is-recorded">What is saved and what is recorded</a></li><li><a href="#s01-geometry-reference-all-fields-on-this-screen">Reference: all fields on this screen</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part III</span><span class="sep" aria-hidden="true">/</span><span>Chapter 13</span></p>
+    <h1 id="s01-geometry">S-01 Geometry</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#s01-geometry-purpose">Purpose</a></li><li class="toc-l2"><a href="#s01-geometry-before-you-start">Before you start</a></li><li class="toc-l2"><a href="#s01-geometry-anatomy">Anatomy</a></li><li class="toc-l2"><a href="#s01-geometry-the-four-states">The four states</a></li><li class="toc-l2"><a href="#s01-geometry-procedure-create-a-project">Procedure: create a project</a></li><li class="toc-l3"><a href="#s01-geometry-project-name-rules">Project name rules</a></li><li class="toc-l2"><a href="#s01-geometry-procedure-import-a-surface">Procedure: import a surface</a></li><li class="toc-l3"><a href="#s01-geometry-step-files">STEP files</a></li><li class="toc-l3"><a href="#s01-geometry-design-point-file">Design-point file</a></li><li class="toc-l3"><a href="#s01-geometry-import-messages">Import messages</a></li><li class="toc-l2"><a href="#s01-geometry-the-watertight-check-and-repair">The watertight check and Repair</a></li><li class="toc-l3"><a href="#s01-geometry-procedure-repair-open-edges">Procedure: repair open edges</a></li><li class="toc-l2"><a href="#s01-geometry-wrap-surface">Wrap Surface</a></li><li class="toc-l3"><a href="#s01-geometry-procedure-wrap-the-surface">Procedure: wrap the surface</a></li><li class="toc-l3"><a href="#s01-geometry-wrap-messages">Wrap messages</a></li><li class="toc-l2"><a href="#s01-geometry-transform">Transform</a></li><li class="toc-l2"><a href="#s01-geometry-naming-patches">Naming patches</a></li><li class="toc-l3"><a href="#s01-geometry-selecting-faces">Selecting faces</a></li><li class="toc-l3"><a href="#s01-geometry-procedure-name-a-patch">Procedure: name a patch</a></li><li class="toc-l2"><a href="#s01-geometry-domain-and-refinement">Domain and refinement</a></li><li class="toc-l3"><a href="#s01-geometry-the-domain">The domain</a></li><li class="toc-l3"><a href="#s01-geometry-refinement-boxes">Refinement boxes</a></li><li class="toc-l3"><a href="#s01-geometry-the-material-point">The material point</a></li><li class="toc-l2"><a href="#s01-geometry-messages-and-what-to-do">Messages and what to do</a></li><li class="toc-l2"><a href="#s01-geometry-tips">Tips</a></li><li class="toc-l2"><a href="#s01-geometry-common-mistakes">Common mistakes</a></li><li class="toc-l2"><a href="#s01-geometry-what-is-saved-and-what-is-recorded">What is saved and what is recorded</a></li><li class="toc-l2"><a href="#s01-geometry-reference-all-fields-on-this-screen">Reference: all fields on this screen</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p>The <strong>Geometry</strong> tab (page heading <code>Geometry Workspace</code>) is where a project begins. You create the project, import one STL or STEP surface, check that it is closed, move it into place, give its faces names, and describe the box of air around it. Everything on this screen feeds the <strong>Mesh</strong> screen.</p>
+<h2 data-number="13.1" id="s01-geometry-purpose"><span class="header-section-number">13.1</span> Purpose<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-purpose">#</a></h2>
+<ul>
+<li>Create or open a project.</li>
+<li>Import one surface from an STL file (ASCII or binary) or a STEP file, in the unit it was written in.</li>
+<li>Check the surface for open edges, non-manifold edges and self-intersections, and repair or wrap it if needed.</li>
+<li>Scale, move, rotate or mirror it.</li>
+<li>Name groups of faces as <strong>patches</strong> and give each a type (wall, inlet, outlet, symmetry). A named patch becomes a boundary in the OpenFOAM mesh, and it is the thing you assign a role to on Case Setup.</li>
+<li>Define the size of the computational domain in chords.</li>
+<li>Add refinement boxes.</li>
+<li>Set the material point, a point that is in the fluid.</li>
+<li>Pick points, faces, parts and regions in the 3D view.</li>
+</ul>
+<h2 data-number="13.2" id="s01-geometry-before-you-start"><span class="header-section-number">13.2</span> Before you start<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-before-you-start">#</a></h2>
+<ul>
+<li>Orient the geometry so the flow direction is +X. ORION always sends the free stream along +X and always places the “downstream” end of the domain at +X. If the file has a design-point file next to it (see below) that states its axes, ORION turns the geometry to ORION’s axes for you. Otherwise check that x points downstream, y along the span and z up, and use <strong>Transform</strong> if not.</li>
+<li>Know the unit of the coordinates in your file. An STL file has no unit field, and a few exporters write one into the header text (<code>UNITS=mm</code>). ORION uses, in order: the unit you pick under <strong>File unit</strong>, the unit the file declares, the project’s unit. A geometry in another unit than the project’s is scaled into the project unit on import, and the screen says so (<code>Read in &lt;unit&gt; (as chosen) and converted to the project's &lt;unit&gt; (× &lt;factor&gt;).</code>). A STEP file carries its own unit and is converted automatically.</li>
+<li>If a part’s largest side is over 1 km or under 1 micrometre in the project unit, a warning names the unit that would make it plausible. Import the file again with the right <strong>File unit</strong>.</li>
+<li>The surface should be a single closed shell. The checks below tell you whether it is.</li>
+</ul>
+<h2 data-number="13.3" id="s01-geometry-anatomy"><span class="header-section-number">13.3</span> Anatomy<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-anatomy">#</a></h2>
+<p>The Geometry tab is built from four docking panels (<a class="xref xref-fig" href="s01-geometry.html#fig:s01-populated">Figure 13.1</a>). Almost all controls are in the <strong>3D Viewport</strong> panel.</p>
+<figure data-num="13.1" id="fig:s01-populated">
+<a class="figure-link" data-themed-link="1" href="img/screens/s01-geometry-populated-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s01-geometry-populated-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s01-geometry-populated-light.png"/><img alt="The Geometry screen with an imported and named surface." decoding="async" height="1000" loading="lazy" src="img/screens/s01-geometry-populated-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 13.1</span> The Geometry screen with an imported and named surface.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<div class="table-wrap"><table data-num="13.1" id="tbl:20-1-anatomy">
+<caption><span class="caption-label">TBL 13.1</span> Anatomy.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Region</th>
+<th scope="col">What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>3D Viewport</strong> panel</td>
+<td>In the empty state: <code>No geometry imported yet.</code>, <strong>Import Geometry…</strong>, the <strong>File unit</strong> and <strong>STEP tolerance</strong> fields and the list of recent projects. In the populated state: a search box (<code>Search Geometry options</code>) and the <strong>Show advanced options</strong> switch, the summary lines, <strong>Repair</strong> (only when needed), and the collapsible sections <strong>Wrap surface</strong>, <strong>Transform</strong>, <strong>Patches</strong>, <strong>Patch types</strong>, <strong>Domain &amp; Refinement</strong> and <strong>Material point</strong>, with the 3D view and a top-down preview between them. At the bottom of the panel: <strong>New Project</strong>, <strong>Open Project…</strong>, <strong>Save</strong> and <strong>Save As…</strong>. A <strong>?</strong> button beside an option opens its help.</td>
+</tr>
+<tr class="even">
+<td><strong>Model Tree</strong> panel</td>
+<td>A text outline of the geometry: file name and triangle count, the watertight check, one line per patch, one line per refinement box.</td>
+</tr>
+<tr class="odd">
+<td><strong>Properties</strong> panel</td>
+<td><code>No selection.</code> It holds nothing else on this screen.</td>
+</tr>
+<tr class="even">
+<td><strong>Log</strong> panel</td>
+<td>The application log, newest line last.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The panels can be rearranged, resized and detached into their own windows. <strong>View &gt; Workspace &gt; Geometry</strong> and <strong>View &gt; Reset Layout</strong> restore the default arrangement (<a class="xref xref-sec" href="interface-tour.html#sec:tour-workspace">Section 4.5</a>).</p>
+<h2 data-number="13.4" id="s01-geometry-the-four-states"><span class="header-section-number">13.4</span> The four states<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-the-four-states">#</a></h2>
+<p>The 3D Viewport panel shows one of four states.</p>
+<div class="table-wrap"><table data-num="13.2" id="tbl:20-2-the-four-states">
+<caption><span class="caption-label">TBL 13.2</span> The four states.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">State</th>
+<th scope="col">What you see</th>
+<th scope="col">How you get there</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Empty</strong></td>
+<td><code>No geometry imported yet.</code>, the button <strong>Import Geometry…</strong>, <strong>File unit</strong> (<code>Automatic (file, else project)</code> or a unit) and <strong>STEP tolerance</strong> (default 0.1 mm), then the recent-projects list.</td>
+<td>A new project, or a project with no surface.</td>
+</tr>
+<tr class="even">
+<td><strong>Loading</strong></td>
+<td><code>Importing geometry…</code>. A spinner appears after one second and a <strong>Cancel</strong> button after ten seconds.</td>
+<td>After you pick a file.</td>
+</tr>
+<tr class="odd">
+<td><strong>Error</strong></td>
+<td>A banner with a problem line, a fix line and the button <strong>Retry</strong>. <strong>Retry</strong> reopens the file dialog.</td>
+<td>A failed import or repair.</td>
+</tr>
+<tr class="even">
+<td><strong>Populated</strong></td>
+<td>The summary and all the controls described below.</td>
+<td>A successful import.</td>
+</tr>
+</tbody>
+</table></div>
+<figure data-num="13.2" id="fig:s01-empty">
+<a class="figure-link" data-themed-link="1" href="img/screens/s01-geometry-empty-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s01-geometry-empty-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s01-geometry-empty-light.png"/><img alt="The Geometry screen before any import: the 3D Viewport panel says No geometry imported yet, with the Import Geometry button and, below it, New Project and Open Project." decoding="async" height="1000" loading="lazy" src="img/screens/s01-geometry-empty-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 13.2</span> The Empty state of a new project, with Import Geometry, New Project and Open Project.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<figure data-num="13.3" id="fig:s01-loading">
+<a class="figure-link" data-themed-link="1" href="img/screens/s01-geometry-loading-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s01-geometry-loading-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s01-geometry-loading-light.png"/><img alt="The 3D Viewport panel during an import: the line Importing geometry, a progress bar and a Cancel button." decoding="async" height="1000" loading="lazy" src="img/screens/s01-geometry-loading-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 13.3</span> The Loading state of a long import, with its progress bar and the Cancel button.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<figure data-num="13.4" id="fig:s01-error">
+<a class="figure-link" data-themed-link="1" href="img/screens/s01-geometry-error-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s01-geometry-error-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s01-geometry-error-light.png"/><img alt="A red banner in the 3D Viewport panel: Could not import this file, the STL data is unreadable, then Choose a valid STL file and the Retry button. The Log panel shows the same error." decoding="async" height="1000" loading="lazy" src="img/screens/s01-geometry-error-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 13.4</span> The Error state after a failed import, with the problem, the fix and Retry.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p><strong>Import Geometry…</strong> appears only in the Empty state. Once a surface is imported, there is no button to import a different one into the same project. To work on another surface, create a new project with <strong>New Project</strong> (it switches to the new project), or open a different project. If the file was in the wrong unit, a warning offers <strong>File unit</strong> and <strong>STEP tolerance</strong> again so you can import it anew.</p>
+</div>
+<h2 data-number="13.5" id="s01-geometry-procedure-create-a-project"><span class="header-section-number">13.5</span> Procedure: create a project<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-procedure-create-a-project">#</a></h2>
+<ol type="1">
+<li>Click <strong>New Project</strong>.</li>
+<li>In the <strong>New Project</strong> dialog, type a <strong>Project name</strong>.</li>
+<li>Choose <strong>Units</strong>: <code>mm</code>, <code>cm</code>, <code>m</code>, <code>in</code> or <code>ft</code>. The default comes from <strong>Settings &gt; General</strong>.</li>
+<li>Click <strong>Create</strong>.</li>
+</ol>
+<p><strong>Expected result.</strong> The dialog closes and the project exists. ORION writes <code>&lt;name&gt;.orion.json</code> into your Documents folder (the Windows Documents folder of your account; if that cannot be found, the Windows temporary folder). The dialog does not ask for a folder. <strong>Save As…</strong> writes a copy under a new name.</p>
+<p>If a project was already open, ORION switches to the new one the same way it does when you open a project: the old one is flushed and released first.</p>
+<h3 data-number="13.5.1" id="s01-geometry-project-name-rules"><span class="header-section-number">13.5.1</span> Project name rules<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-project-name-rules">#</a></h3>
+<div class="table-wrap"><table data-num="13.3" id="tbl:20-3-project-name-rules">
+<caption><span class="caption-label">TBL 13.3</span> Project name rules.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">You see</th>
+<th scope="col">Cause</th>
+<th scope="col">Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Enter a project name.</code></td>
+<td>The name is empty or only blanks.</td>
+<td>Type a name.</td>
+</tr>
+<tr class="even">
+<td><code>Project names cannot contain \ / : * ? " &lt; &gt; \| or end with a period. Remove those characters.</code></td>
+<td>The name will become a file name, and Windows rejects those characters.</td>
+<td>Remove them.</td>
+</tr>
+<tr class="odd">
+<td><code>A project named '&lt;n&gt;' already exists. Choose a different name, or open it with Open Project….</code></td>
+<td>A project file of that name exists in the folder. Nothing is overwritten.</td>
+<td>Choose another name or open the existing project.</td>
+</tr>
+<tr class="even">
+<td><code>Could not create the project file (&lt;error&gt;). Choose a different name.</code></td>
+<td>Windows refused to create the file (for example a read-only Documents folder).</td>
+<td>Check the folder is writable.</td>
+</tr>
+<tr class="odd">
+<td>The dialog also shows a <strong>Clear leftovers…</strong> button</td>
+<td>Companion files of an earlier project with the same name remain (recovery copies, histories, studies, credibility record).</td>
+<td>Click it only if you want to delete them. See the warning below.</td>
+</tr>
+</tbody>
+</table></div>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p><strong>Clear leftovers…</strong> opens a <strong>Clear leftover files?</strong> dialog that lists the files. Confirming with <strong>Clear leftovers</strong> deletes them for good: recovery copies, change history, run history, convergence studies and the credibility record belonging to that name. <strong>Cancel</strong> is the default button. If you might want any of those files, choose another project name instead.</p>
+</div>
+<h2 data-number="13.6" id="s01-geometry-procedure-import-a-surface"><span class="header-section-number">13.6</span> Procedure: import a surface<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-procedure-import-a-surface">#</a></h2>
+<ol type="1">
+<li>Optional: choose <strong>File unit</strong> if you know the file’s unit and it declares none.</li>
+<li>Click <strong>Import Geometry…</strong>. A Windows file dialog opens with the filter <strong>Geometry</strong>.</li>
+<li>Choose an <code>.stl</code>, <code>.step</code> or <code>.stp</code> file.</li>
+</ol>
+<p><strong>Expected result.</strong> After the Loading state, the 3D Viewport panel shows:</p>
+<ul>
+<li><code>&lt;file name&gt; · N triangles</code></li>
+<li><code>Watertight check: N open-edge loops</code></li>
+<li>a line with the count of non-manifold edges and self-intersecting triangle pairs</li>
+<li>the unit conversion note, if the file’s unit differs from the project’s</li>
+</ul>
+<p>The same lines appear in the <strong>Model Tree</strong> panel.</p>
+<p>Both ASCII and binary STL files import. The importer welds vertices that have the same position, so that shared edges can be found by the watertight check.</p>
+<h3 data-number="13.6.1" id="s01-geometry-step-files"><span class="header-section-number">13.6.1</span> STEP files<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-step-files">#</a></h3>
+<p>STEP files (AP203, AP214 and AP242) are read through OpenCASCADE, which runs in a separate helper program, <code>orion-step</code>, so a bad file cannot take the application down. <strong>STEP tolerance</strong> is how far the triangles may stray from the CAD surface, in millimetres (default 0.1). Smaller is more accurate but makes more triangles. After the import the screen reports <code>STEP &lt;schema&gt; · N CAD faces · N solids · tessellated at &lt;tol&gt; mm: largest deviation &lt;d&gt; mm (within tolerance)</code>; if the deviation is above the tolerance, the line is highlighted and tells you to import again with a smaller tolerance, and faces that could not be tessellated are counted. When a STEP file holds several solids, each solid becomes a wall patch named after the body. Cancel stops the helper at once. If the helper cannot be run, the import fails with <code>Could not import this STEP file: &lt;problem&gt;.</code></p>
+<h3 data-number="13.6.2" id="s01-geometry-design-point-file"><span class="header-section-number">13.6.2</span> Design-point file<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-design-point-file">#</a></h3>
+<p>If <code>model.design-point.json</code> (format <code>orion-design-point/1</code>, JSON) sits next to <code>model.stl</code>, ORION reads it on import. Its length unit becomes the file unit (unless you picked one under <strong>File unit</strong>) and its axes turn the geometry into ORION’s axes. The screen says what it did. Without the file it says the file states no axes and asks you to check them. Case Setup can then fill the reference values from the same file (Chapter 22).</p>
+<h3 data-number="13.6.3" id="s01-geometry-import-messages"><span class="header-section-number">13.6.3</span> Import messages<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-import-messages">#</a></h3>
+<div class="table-wrap"><table data-num="13.4" id="tbl:20-4-import-messages">
+<caption><span class="caption-label">TBL 13.4</span> Import messages.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">Cause</th>
+<th scope="col">What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Could not import this file: unsupported format.</code> / <code>Choose an STL or STEP file.</code></td>
+<td>The extension is not <code>.stl</code>, <code>.step</code> or <code>.stp</code> (case does not matter).</td>
+<td>Convert the file to STL or STEP in your CAD or mesh tool.</td>
+</tr>
+<tr class="even">
+<td><code>Could not import this file: the STL data is unreadable (&lt;detail&gt;).</code> / <code>Choose a valid STL file.</code></td>
+<td>The file is truncated, corrupt, or not STL inside.</td>
+<td>Re-export the file; open it in another viewer to check it.</td>
+</tr>
+<tr class="odd">
+<td><code>Could not import this STEP file: &lt;problem&gt;.</code></td>
+<td>The STEP reader could not read or tessellate the file.</td>
+<td>Re-export the file, or try a larger <strong>STEP tolerance</strong>.</td>
+</tr>
+<tr class="even">
+<td><code>Could not import this file: the import stopped unexpectedly.</code> / <code>Try the import again.</code></td>
+<td>The background import ended without a result.</td>
+<td>Click <strong>Retry</strong>. If it repeats, check available memory.</td>
+</tr>
+<tr class="odd">
+<td>Loading state lasts a long time</td>
+<td>A very large file.</td>
+<td>Click <strong>Cancel</strong> (shown after 10 seconds).</td>
+</tr>
+</tbody>
+</table></div>
+<h2 data-number="13.7" id="s01-geometry-the-watertight-check-and-repair"><span class="header-section-number">13.7</span> The watertight check and Repair<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-the-watertight-check-and-repair">#</a></h2>
+<p><code>Watertight check: N open-edge loops</code> counts the closed loops of edges that belong to only one triangle. A closed surface has <code>0 open-edge loops</code>. Each loop is a hole in the surface. The line under it counts non-manifold edges (edges shared by more than two triangles) and self-intersecting triangle pairs; ORION reports them but does not fix them.</p>
+<p>If N is greater than 0, a <strong>Repair</strong> button appears.</p>
+<h3 data-number="13.7.1" id="s01-geometry-procedure-repair-open-edges"><span class="header-section-number">13.7.1</span> Procedure: repair open edges<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-procedure-repair-open-edges">#</a></h3>
+<ol type="1">
+<li>Click <strong>Repair</strong>.</li>
+<li>In the <strong>Repair this mesh?</strong> dialog, read the text: <code>Repair closes every open-edge loop by filling it with new triangles. This changes the mesh; Edit &gt; Undo (Ctrl+Z) restores the unrepaired surface.</code></li>
+<li>Click <strong>Repair</strong> to continue, or <strong>Cancel</strong> (the default; Escape also cancels).</li>
+</ol>
+<p><strong>Expected result.</strong> <code>Repairing geometry…</code> appears (with a spinner, and <strong>Cancel repair</strong> after 10 seconds), then the line <code>Repaired: N loops closed · volume change X%</code> and an updated watertight line, normally <code>0 open-edge loops</code>.</p>
+<p>Read the volume change. Filling a hole in a thin shell changes the volume very little. A large change means the hole was large, and the filling may not be what you intended.</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>A repair is one change in the project: <strong>Edit &gt; Undo</strong> (Ctrl+Z) restores the unrepaired surface. Keep your original file anyway.</p>
+</div>
+<p>If you cancel, the screen says <code>Repair cancelled — the geometry is unchanged. Click Repair to try again.</code> If the repair thread dies, the screen shows <code>Could not repair this mesh: the repair stopped unexpectedly.</code> with <code>Re-import the file and try repairing again.</code> and <strong>Retry</strong>.</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>ORION does not block meshing when the watertight check reports open-edge loops. A surface with holes can make snappyHexMesh produce a mesh that leaks into the body, or fail. Repair or wrap the surface first.</p>
+</div>
+<h2 data-number="13.8" id="s01-geometry-wrap-surface"><span class="header-section-number">13.8</span> Wrap Surface<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-wrap-surface">#</a></h2>
+<p><strong>Wrap Surface</strong> replaces the imported surface with a new, watertight surface that follows it at a resolution you choose. It is for surfaces with many small gaps, overlapping parts or internal clutter that <strong>Repair</strong> cannot sort out.</p>
+<h3 data-number="13.8.1" id="s01-geometry-procedure-wrap-the-surface"><span class="header-section-number">13.8.1</span> Procedure: wrap the surface<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-procedure-wrap-the-surface">#</a></h3>
+<ol type="1">
+<li>Open the <strong>Wrap surface</strong> section and click <strong>Wrap Surface</strong>. A field labelled <strong>Wrap resolution (mm)</strong> appears.</li>
+<li>Type a size in millimetres. The field is always in millimetres, whatever the project unit is.</li>
+<li>Click <strong>Confirm</strong> (or <strong>Cancel</strong> to leave).</li>
+</ol>
+<p><strong>Expected result.</strong> <code>Wrapping surface… N%</code> with a spinner, and a <strong>Cancel wrap</strong> button. When it finishes, two report lines appear:</p>
+<ul>
+<li><code>Wrapped surface: 0 open-edge loops · largest deviation of the wrapped surface from the original X mm</code></li>
+<li><code>Largest deviation of the original surface from the wrapped surface: X mm</code>, followed by a hint that this second number is reported, not bounded by the wrap resolution.</li>
+</ul>
+<h3 data-number="13.8.2" id="s01-geometry-wrap-messages"><span class="header-section-number">13.8.2</span> Wrap messages<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-wrap-messages">#</a></h3>
+<div class="table-wrap"><table data-num="13.5" id="tbl:20-5-wrap-messages">
+<caption><span class="caption-label">TBL 13.5</span> Wrap messages.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">Cause</th>
+<th scope="col">What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Enter a wrap resolution greater than 0 mm.</code></td>
+<td>The field is empty, zero, negative or not a number.</td>
+<td>Enter a positive number.</td>
+</tr>
+<tr class="even">
+<td><code>Cannot wrap: &lt;reason&gt;. Enter a coarser wrap resolution and confirm again.</code></td>
+<td>The resolution is so fine that the wrap would be too large.</td>
+<td>Use a larger number.</td>
+</tr>
+<tr class="odd">
+<td><code>Cannot wrap: the geometry has no triangles. Import an STL file first.</code></td>
+<td>Nothing is imported.</td>
+<td>Import first.</td>
+</tr>
+<tr class="even">
+<td><code>Cannot wrap: the project has no length unit yet, so a resolution in mm cannot be applied to the geometry. Create a project (File &gt; New Project) first.</code></td>
+<td>No project exists.</td>
+<td>Click <strong>New Project</strong>.</td>
+</tr>
+<tr class="odd">
+<td><code>Wrap cancelled — the geometry is unchanged. Click Wrap Surface to try again.</code></td>
+<td>You clicked <strong>Cancel wrap</strong>.</td>
+<td>Nothing.</td>
+</tr>
+<tr class="even">
+<td><code>Wrapping replaced the surface, so its patch names were cleared. Name the patches again before meshing (Edit &gt; Undo restores the unwrapped surface and its patches).</code></td>
+<td>The wrapped surface has new triangles, so old patch names no longer apply.</td>
+<td>Name the patches again, or press Ctrl+Z to restore the old surface and its patches.</td>
+</tr>
+</tbody>
+</table></div>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>A wrap deletes your patch names on that surface. Wrap first, name patches afterwards.</p>
+</div>
+<h2 data-number="13.9" id="s01-geometry-transform"><span class="header-section-number">13.9</span> Transform<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-transform">#</a></h2>
+<p>The <strong>Transform</strong> section scales, moves, rotates or mirrors the imported geometry by typed numbers. Choose <strong>Scale</strong>, <strong>Move</strong>, <strong>Rotate</strong> or <strong>Mirror</strong>, fill in the fields, and click <strong>Apply <kind></kind></strong>:</p>
+<div class="table-wrap"><table data-num="13.6" id="tbl:s01-transform">
+<caption><span class="caption-label">TBL 13.6</span> Transform fields.</caption>
+<thead>
+<tr class="header">
+<th scope="col">Kind</th>
+<th scope="col">Fields</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Scale</strong></td>
+<td><strong>Factor</strong> (x, y, z) and <strong>About point</strong></td>
+</tr>
+<tr class="even">
+<td><strong>Move</strong></td>
+<td><strong>Move by</strong> (x, y, z)</td>
+</tr>
+<tr class="odd">
+<td><strong>Rotate</strong></td>
+<td><strong>Axis</strong>, <strong>Angle (degrees)</strong> and <strong>About point</strong></td>
+</tr>
+<tr class="even">
+<td><strong>Mirror</strong></td>
+<td><strong>Plane normal</strong> (an axis) and <strong>Plane at <axis> =</axis></strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>A bad entry shows <code>Enter a number for &lt;field&gt;.</code> next to the field. The pivot and the mirror plane can be set with a <strong>Pick</strong> button on the surface. A transform also moves the material point and the refinement boxes with the geometry. Each applied transform is listed under the fields (<code>1. &lt;description&gt;</code>), recorded in the change history in plain words, and taken back by Ctrl+Z.</p>
+<h2 data-number="13.10" id="s01-geometry-naming-patches"><span class="header-section-number">13.10</span> Naming patches<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-naming-patches">#</a></h2>
+<p>A patch is a named set of triangles. You name patches by selecting faces and clicking <strong>Name selection as patch…</strong>.</p>
+<h3 data-number="13.10.1" id="s01-geometry-selecting-faces"><span class="header-section-number">13.10.1</span> Selecting faces<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-selecting-faces">#</a></h3>
+<p>There are three ways to select faces, and they share one selection.</p>
+<p><strong>3D view.</strong> Above the view the toolbar <code>Pick:</code> offers <strong>Off</strong>, <strong>Point</strong>, <strong>Edge</strong>, <strong>Face</strong>, <strong>Cell</strong>, <strong>Part</strong> and <strong>Box region</strong>. With <strong>Off</strong>, clicking only moves the camera. For naming patches use:</p>
+<div class="table-wrap"><table data-num="13.7" id="tbl:s01-selection">
+<caption><span class="caption-label">TBL 13.7</span> Picking in the 3D view.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Mode</th>
+<th scope="col">What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Face</strong></td>
+<td><code>Click a face to pick it.</code> Selects that triangle.</td>
+</tr>
+<tr class="even">
+<td><strong>Part</strong></td>
+<td><code>Click a part to pick all of it.</code> Selects every triangle of the part: a named patch is a part, and unnamed triangles are grouped by connectivity into <code>Surface 1</code>, <code>Surface 2</code>, and so on.</td>
+</tr>
+<tr class="odd">
+<td><strong>Box region</strong></td>
+<td><code>Drag a rectangle to pick everything inside it. Right-drag turns the view.</code> Selects the triangles whose centres show inside the rectangle.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Point</strong> and <strong>Edge</strong> pick a point on the surface or an edge (a feature edge where the face has one). They fill an armed input rather than selecting faces: see <strong>Pick</strong> buttons below. The line under the view shows <code>Selected: &lt;what was picked&gt;</code>, or why nothing was picked. Right-click in the view for a menu with <strong>Zoom to selection</strong>, <strong>Copy coordinates</strong>, <strong>Clear selection</strong>, <strong>Zoom to fit</strong> and <strong>Reset view</strong>. Right-drag orbits, middle-drag pans, the wheel zooms.</p>
+<p><strong>Top-down preview.</strong> Under the 3D view, drag a rectangle in the flat preview to select every face whose centre falls inside it. Right-click in the preview and choose <strong>Name as patch…</strong>. For surfaces over 20,000 triangles the preview draws sampled points.</p>
+<p><strong>Face list.</strong> The list under <strong>Patches</strong> has one row per triangle (<code>face 0</code>, <code>face 1</code>, and so on). Click a row to select that face alone; Ctrl-click a row to add it.</p>
+<p>The line <code>N face(s) selected</code> shows the count.</p>
+<p><strong>Pick buttons.</strong> The material point, each refinement box and the transform pivot and mirror plane have a <strong>Pick</strong> button. Click it, then click in the 3D view: the point fills the material point (move it into the fluid afterwards), a box region sets the box’s centre and half-size, a point sets the pivot. The note <code>Picking &lt;input&gt;: &lt;hint&gt;</code> shows while it is armed.</p>
+<h3 data-number="13.10.2" id="s01-geometry-procedure-name-a-patch"><span class="header-section-number">13.10.2</span> Procedure: name a patch<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-procedure-name-a-patch">#</a></h3>
+<ol type="1">
+<li>Select faces.</li>
+<li>Click <strong>Name selection as patch…</strong> (greyed out until something is selected), or right-click the view or a face row and choose <strong>Name as patch…</strong> (the first item of the view’s context menu).</li>
+<li>In the <strong>Name as patch</strong> dialog, type a <strong>Patch name</strong>. The dialog repeats the face count.</li>
+<li>Click <strong>Create</strong> (or <strong>Cancel</strong>; Escape also cancels).</li>
+</ol>
+<p><strong>Expected result.</strong> The selection clears, the patch appears in the list as <code>&lt;name&gt; — N face(s)</code>, and the Model Tree shows <code>Patch &lt;name&gt; — N faces</code>.</p>
+<p>Notes on names:</p>
+<ul>
+<li>Leave the name field blank and <strong>Create</strong> does nothing.</li>
+<li>Each named patch is listed in <strong>Patch types</strong> as <code>&lt;name&gt; — N face(s)</code> with a <strong>Patch type</strong> list: <strong>Wall</strong>, <strong>Inlet</strong>, <strong>Outlet</strong> or <strong>Symmetry</strong>. The type is written into <code>snappyHexMeshDict</code> and is the starting role in Case Setup. The default is <strong>Wall</strong>.</li>
+<li>A patch name becomes an OpenFOAM patch name, so use letters, digits and underscores, and begin with a letter.</li>
+<li>Triangles you never name are meshed too, as one region called the unnamed region. Naming every triangle you care about is the safest route; the walls of the body should carry a name so that Case Setup can give them the Wall role.</li>
+<li>The quickstart box uses a single patch called <code>wing</code>.</li>
+</ul>
+<div aria-label="Tip" class="admonition tip" role="note">
+<p class="admonition-title">Tip</p>
+<p>For a simple external-flow body, name the whole body as one patch. If you name the wrong faces, press Ctrl+Z.</p>
+</div>
+<h2 data-number="13.11" id="s01-geometry-domain-and-refinement"><span class="header-section-number">13.11</span> Domain and refinement<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-domain-and-refinement">#</a></h2>
+<p>The section <strong>Domain &amp; Refinement</strong> defines the box of air around the body.</p>
+<h3 data-number="13.11.1" id="s01-geometry-the-domain"><span class="header-section-number">13.11.1</span> The domain<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-the-domain">#</a></h3>
+<div class="table-wrap"><table data-num="13.8" id="tbl:20-6-the-domain">
+<caption><span class="caption-label">TBL 13.8</span> The domain.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Default</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Upstream (chords)</strong></td>
+<td>10</td>
+<td>How far the domain extends in front of the body, and on all other sides: below, above, and to both lateral sides.</td>
+</tr>
+<tr class="even">
+<td><strong>Downstream (chords)</strong></td>
+<td>20</td>
+<td>How far the domain extends behind the body (in +X).</td>
+</tr>
+</tbody>
+</table></div>
+<p>The chord is the X extent of the surface’s bounding box. The line below the fields gives the result in the project unit, for example <code>Domain: 10000.00 mm upstream · 20000.00 mm downstream</code>. Hover the line for a reminder that STL has no unit.</p>
+<p>The domain box therefore runs, in X, from the body’s minimum X minus the upstream distance to its maximum X plus the downstream distance, and in Y and Z from the body’s bounds minus and plus the upstream distance. Both fields must be numbers of 0 or more; otherwise you see:</p>
+<p><code>Upstream (chords) must be a number of 0 or more. Enter 0 or a positive number of chords.</code> (or the same for Downstream).</p>
+<p>The two fields are drag values: click and type, or drag sideways to change them.</p>
+<h3 data-number="13.11.2" id="s01-geometry-refinement-boxes"><span class="header-section-number">13.11.2</span> Refinement boxes<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-refinement-boxes">#</a></h3>
+<p><strong>Add Refinement Box</strong> adds a box that covers the body plus a margin of 0.5 chord upstream and on each side, and 1.5 chords downstream for the wake. The box is clipped to the domain, so it always contains air. The note under the button says this, and that downstream is always +X.</p>
+<p>Each box has editable <strong>Box N centre X/Y/Z</strong> and <strong>Box N half-size X/Y/Z</strong> fields (drag values), a <strong>Pick</strong> button that sets it from a box region in the 3D view, and a line <code>From (x, y, z) to (x, y, z) mm</code> showing its corners to four significant figures.</p>
+<div class="table-wrap"><table data-num="13.9" id="tbl:20-7-refinement-boxes">
+<caption><span class="caption-label">TBL 13.9</span> Refinement boxes.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">Cause</th>
+<th scope="col">Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>No box was added. &lt;problem&gt;</code></td>
+<td>A domain value is invalid.</td>
+<td>Fix the domain fields.</td>
+</tr>
+<tr class="even">
+<td><code>No box was added: the domain leaves no room around the body. Increase Upstream or Downstream (chords), then try again.</code></td>
+<td>The clipped box would be empty.</td>
+<td>Increase the domain.</td>
+</tr>
+<tr class="odd">
+<td><code>Box N extends outside the domain; the part outside refines nothing. Move it or shrink its half-size to keep it inside.</code></td>
+<td>A yellow warning: you moved the box partly out of the domain.</td>
+<td>Adjust centre or half-size.</td>
+</tr>
+<tr class="even">
+<td>A half-size that is zero or negative, or a non-finite value</td>
+<td>The box would be empty or inverted.</td>
+<td>Enter a positive half-size. Values are not clamped.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The refinement level of each box is set on the Mesh screen (<strong>Refinement zones</strong>, row <code>Geometry box N (Box)</code>), where its default is 2.</p>
+<h3 data-number="13.11.3" id="s01-geometry-the-material-point"><span class="header-section-number">13.11.3</span> The material point<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-the-material-point">#</a></h3>
+<p><strong>Material point (checked before meshing)</strong> holds three drag values, <strong>X</strong>, <strong>Y</strong> and <strong>Z</strong>, in the project unit, and a <strong>Pick</strong> button. The default is <code>0, 0, 0</code>. The mesher keeps the region that contains this point and discards the rest.</p>
+<p>Rules the Mesh screen enforces before starting any program:</p>
+<div class="table-wrap"><table data-num="13.10" id="tbl:20-8-the-material-point">
+<caption><span class="caption-label">TBL 13.10</span> The material point.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message on the Mesh screen</th>
+<th scope="col">Cause</th>
+<th scope="col">Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Cannot mesh: the material point is inside the geometry, so the wrong region would be meshed.</code> / <code>Move the material point into the fluid region on the Geometry Workspace (S-01).</code></td>
+<td>The point is in the solid body.</td>
+<td>Move it into the air.</td>
+</tr>
+<tr class="even">
+<td><code>Cannot mesh: the material point is outside the domain.</code> / <code>Move the material point inside the domain box on the Geometry Workspace (S-01).</code></td>
+<td>The point is beyond the domain.</td>
+<td>Move it inside.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A good choice is a point upstream of the body, on the mid-height line, well inside the domain: for a body spanning 0 to 1000 mm in X, a point at X = -5000 mm works for the default domain.</p>
+<h2 data-number="13.12" id="s01-geometry-messages-and-what-to-do"><span class="header-section-number">13.12</span> Messages and what to do<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-messages-and-what-to-do">#</a></h2>
+<div class="table-wrap"><table data-num="13.11" id="tbl:20-9-messages-and-what-to-do">
+<caption><span class="caption-label">TBL 13.11</span> Messages and what to do.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Where</th>
+<th scope="col">Message</th>
+<th scope="col">Action</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Import</td>
+<td>See “Import messages” above.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>Wrap</td>
+<td>See “Wrap messages” above.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>Mesh screen</td>
+<td><code>Cannot mesh: &lt;field problem&gt;</code> / <code>Correct it under Domain &amp; Refinement on the Geometry Workspace (S-01); the field is selected there. Then click Mesh.</code></td>
+<td>Fix the highlighted field, then mesh. The banner clears itself once every Geometry value is valid again.</td>
+</tr>
+<tr class="even">
+<td>Mesh screen</td>
+<td><code>Cannot mesh: patch '&lt;p&gt;' lies on or outside the domain boundary...</code></td>
+<td>The domain does not enclose the patch. Enlarge <strong>Upstream</strong> or <strong>Downstream</strong> (chords).</td>
+</tr>
+<tr class="odd">
+<td>Mesh screen</td>
+<td><code>Cannot mesh: the project has no folder...</code> or <code>...no length unit...</code></td>
+<td>Create or open a project.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 data-number="13.13" id="s01-geometry-tips"><span class="header-section-number">13.13</span> Tips<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-tips">#</a></h2>
+<ul>
+<li>Work in the unit your model was authored in, to avoid scale mistakes. Check the first line <code>&lt;file&gt; · N triangles</code> and the domain line <code>Domain: ... mm</code> against what you expect.</li>
+<li>Choose the flow direction before importing. If your body is oriented along another axis, rotate it in your CAD tool.</li>
+<li>Keep the chord realistic. The domain scales with the X extent. A long thin body along Y has a very small chord and a very small domain.</li>
+<li>Check the first and last lines of the Log panel after an import: they report any problem in plain text.</li>
+</ul>
+<h2 data-number="13.14" id="s01-geometry-common-mistakes"><span class="header-section-number">13.14</span> Common mistakes<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-common-mistakes">#</a></h2>
+<ul>
+<li><strong>Leaving the material point at 0, 0, 0</strong> when the body is at the origin.</li>
+<li><strong>Forgetting to name the surface.</strong> An unnamed body meshes, but it has no named patch, so the Named patches check does not protect you and the wall may not get the right role.</li>
+<li><strong>Importing a file in the wrong unit.</strong> The domain line gives it away.</li>
+<li><strong>Wrapping after naming patches.</strong> The names are lost (Ctrl+Z restores them).</li>
+<li><strong>Expecting a second import.</strong> There is no re-import; start a new project.</li>
+<li><strong>Importing a STEP file with a loose tolerance.</strong> Check the deviation line after the import; if it says ABOVE tolerance, import again with a smaller <strong>STEP tolerance</strong>.</li>
+</ul>
+<h2 data-number="13.15" id="s01-geometry-what-is-saved-and-what-is-recorded"><span class="header-section-number">13.15</span> What is saved and what is recorded<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-what-is-saved-and-what-is-recorded">#</a></h2>
+<p>Every edit on this screen is saved to the project file at once. Changes to the geometry, patches, domain, refinement boxes, material point and mesh settings are recorded in the change history as project edits (Chapter 25). They can be suppressed or rolled back there; either marks the mesh out of date. Undo and redo (Ctrl+Z, Ctrl+Y) cover this screen.</p>
+<h2 data-number="13.16" id="s01-geometry-reference-all-fields-on-this-screen"><span class="header-section-number">13.16</span> Reference: all fields on this screen<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-reference-all-fields-on-this-screen">#</a></h2>
+<div class="table-wrap"><table data-num="13.12" id="tbl:20-10-reference-all-fields-on-this-s">
+<caption><span class="caption-label">TBL 13.12</span> Reference: all fields on this screen.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Control</th>
+<th scope="col">Type</th>
+<th scope="col">Default</th>
+<th scope="col">Range</th>
+<th scope="col">Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Project name</td>
+<td>text</td>
+<td>none</td>
+<td>not empty; no <code>\ / : * ? " &lt; &gt; \|</code>; no trailing period</td>
+<td>Names the project file</td>
+</tr>
+<tr class="even">
+<td>Units</td>
+<td>mm / cm / m / in / ft</td>
+<td>from Settings &gt; General (<code>mm</code>)</td>
+<td>five choices</td>
+<td>Length unit for the whole project</td>
+</tr>
+<tr class="odd">
+<td>File unit</td>
+<td>list</td>
+<td>Automatic</td>
+<td>Automatic or one of the five units</td>
+<td>The unit the next imported file is in</td>
+</tr>
+<tr class="even">
+<td>STEP tolerance</td>
+<td>number (mm)</td>
+<td>0.1</td>
+<td>greater than 0 up to 100</td>
+<td>Maximum deviation of a STEP surface’s triangles</td>
+</tr>
+<tr class="odd">
+<td>Transform fields</td>
+<td>numbers</td>
+<td>blank</td>
+<td>finite numbers</td>
+<td>Scale, move, rotate or mirror</td>
+</tr>
+<tr class="even">
+<td>Patch type</td>
+<td>list</td>
+<td>Wall</td>
+<td>Wall / Inlet / Outlet / Symmetry</td>
+<td>Starting role of the patch</td>
+</tr>
+<tr class="odd">
+<td>Wrap resolution (mm)</td>
+<td>number</td>
+<td>blank</td>
+<td>greater than 0</td>
+<td>Size of the wrap</td>
+</tr>
+<tr class="even">
+<td>Patch name</td>
+<td>text</td>
+<td>blank</td>
+<td>not empty</td>
+<td>Names the selected faces</td>
+</tr>
+<tr class="odd">
+<td>Upstream (chords)</td>
+<td>number</td>
+<td>10</td>
+<td>0 or more</td>
+<td>Domain extent in front, below, above and beside the body</td>
+</tr>
+<tr class="even">
+<td>Downstream (chords)</td>
+<td>number</td>
+<td>20</td>
+<td>0 or more</td>
+<td>Domain extent behind the body</td>
+</tr>
+<tr class="odd">
+<td>Box N centre X/Y/Z</td>
+<td>number</td>
+<td>from the body</td>
+<td>any finite</td>
+<td>Centre of the box</td>
+</tr>
+<tr class="even">
+<td>Box N half-size X/Y/Z</td>
+<td>number</td>
+<td>from the body</td>
+<td>greater than 0</td>
+<td>Half-width on each axis</td>
+</tr>
+<tr class="odd">
+<td>Material point X/Y/Z</td>
+<td>number</td>
+<td>0, 0, 0</td>
+<td>inside the domain, outside the body</td>
+<td>The fluid region to keep</td>
+</tr>
+</tbody>
+</table></div>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/20-s01-geometry.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="glossary.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 12: Glossary</span></a><a class="pager-next" rel="next" href="s02-mesh.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 14: S-02 Mesh</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#s01-geometry-purpose">Purpose</a></li><li class="toc-l2"><a href="#s01-geometry-before-you-start">Before you start</a></li><li class="toc-l2"><a href="#s01-geometry-anatomy">Anatomy</a></li><li class="toc-l2"><a href="#s01-geometry-the-four-states">The four states</a></li><li class="toc-l2"><a href="#s01-geometry-procedure-create-a-project">Procedure: create a project</a></li><li class="toc-l3"><a href="#s01-geometry-project-name-rules">Project name rules</a></li><li class="toc-l2"><a href="#s01-geometry-procedure-import-a-surface">Procedure: import a surface</a></li><li class="toc-l3"><a href="#s01-geometry-step-files">STEP files</a></li><li class="toc-l3"><a href="#s01-geometry-design-point-file">Design-point file</a></li><li class="toc-l3"><a href="#s01-geometry-import-messages">Import messages</a></li><li class="toc-l2"><a href="#s01-geometry-the-watertight-check-and-repair">The watertight check and Repair</a></li><li class="toc-l3"><a href="#s01-geometry-procedure-repair-open-edges">Procedure: repair open edges</a></li><li class="toc-l2"><a href="#s01-geometry-wrap-surface">Wrap Surface</a></li><li class="toc-l3"><a href="#s01-geometry-procedure-wrap-the-surface">Procedure: wrap the surface</a></li><li class="toc-l3"><a href="#s01-geometry-wrap-messages">Wrap messages</a></li><li class="toc-l2"><a href="#s01-geometry-transform">Transform</a></li><li class="toc-l2"><a href="#s01-geometry-naming-patches">Naming patches</a></li><li class="toc-l3"><a href="#s01-geometry-selecting-faces">Selecting faces</a></li><li class="toc-l3"><a href="#s01-geometry-procedure-name-a-patch">Procedure: name a patch</a></li><li class="toc-l2"><a href="#s01-geometry-domain-and-refinement">Domain and refinement</a></li><li class="toc-l3"><a href="#s01-geometry-the-domain">The domain</a></li><li class="toc-l3"><a href="#s01-geometry-refinement-boxes">Refinement boxes</a></li><li class="toc-l3"><a href="#s01-geometry-the-material-point">The material point</a></li><li class="toc-l2"><a href="#s01-geometry-messages-and-what-to-do">Messages and what to do</a></li><li class="toc-l2"><a href="#s01-geometry-tips">Tips</a></li><li class="toc-l2"><a href="#s01-geometry-common-mistakes">Common mistakes</a></li><li class="toc-l2"><a href="#s01-geometry-what-is-saved-and-what-is-recorded">What is saved and what is recorded</a></li><li class="toc-l2"><a href="#s01-geometry-reference-all-fields-on-this-screen">Reference: all fields on this screen</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1 Introduction - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="1 Introduction - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/introduction.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html" aria-current="page"><span class="num">1</span><span class="label">Introduction</span></a>
+  <ul class="nav-sections">
+<li><a href="#introduction-what-orion-is">What ORION is</a></li><li><a href="#introduction-who-it-is-for">Who it is for</a></li><li><a href="#introduction-what-it-can-do-today">What it can do today</a></li><li><a href="#introduction-what-it-is-not">What it is not</a></li><li><a href="#introduction-how-the-pieces-fit">How the pieces fit</a></li><li><a href="#introduction-the-six-screens">The six screens</a></li><li><a href="#introduction-one-page-workflow-map">One-page workflow map</a></li><li><a href="#introduction-conventions-used-in-this-guide">Conventions used in this guide</a></li><li><a href="#introduction-how-this-guide-is-organised">How this guide is organised</a></li><li><a href="#introduction-licensing-and-trademarks">Licensing and trademarks</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part I</span><span class="sep" aria-hidden="true">/</span><span>Chapter 1</span></p>
+    <h1 id="introduction">Introduction</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#introduction-what-orion-is">What ORION is</a></li><li class="toc-l2"><a href="#introduction-who-it-is-for">Who it is for</a></li><li class="toc-l2"><a href="#introduction-what-it-can-do-today">What it can do today</a></li><li class="toc-l2"><a href="#introduction-what-it-is-not">What it is not</a></li><li class="toc-l2"><a href="#introduction-how-the-pieces-fit">How the pieces fit</a></li><li class="toc-l2"><a href="#introduction-the-six-screens">The six screens</a></li><li class="toc-l2"><a href="#introduction-one-page-workflow-map">One-page workflow map</a></li><li class="toc-l2"><a href="#introduction-conventions-used-in-this-guide">Conventions used in this guide</a></li><li class="toc-l2"><a href="#introduction-how-this-guide-is-organised">How this guide is organised</a></li><li class="toc-l2"><a href="#introduction-licensing-and-trademarks">Licensing and trademarks</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p>This guide describes ORION version 0.1.0 as it is built today. Version 0.1.0 is still in development. Where a feature exists only on the command line, or only partly, the text says so. Features that are not built are listed in one place, <a class="xref xref-ch" href="limitations-and-roadmap.html">Chapter 40</a>, and never appear inside a step-by-step procedure.</p>
+<h2 data-number="1.1" id="introduction-what-orion-is"><span class="header-section-number">1.1</span> What ORION is<a aria-label="Link to this section" class="headerlink" href="#introduction-what-orion-is">#</a></h2>
+<p>ORION is a Windows desktop application that takes an <span class="idx" data-term="OpenFOAM" id="idx-introduction-1">OpenFOAM</span> simulation from a geometry file to a checked result without hand-edited dictionaries. You import a surface, mesh it, describe the flow, run the solver, inspect the result, and keep a record of every change and of how far the result can be trusted. Every step is a screen in the application, and the application writes the OpenFOAM case files for you.</p>
+<p>ORION does not contain a solver. It drives an OpenFOAM installation that you install separately inside <span class="idx" data-term="WSL2" id="idx-introduction-2">WSL2</span> (Windows Subsystem for Linux, version 2). Two OpenFOAM releases are supported:</p>
+<ul>
+<li>OpenFOAM v2406 (the ESI/OpenCFD release), driven through programs such as <code>simpleFoam</code> and <code>pimpleFoam</code>.</li>
+<li>OpenFOAM 11 (the OpenFOAM Foundation release), driven through <code>foamRun -solver ...</code>.</li>
+</ul>
+<p>The application is a native Windows program written in Rust. It runs the meshing and solver programs inside your WSL2 distribution and reads their output back. It does not send data over the network, it has no telemetry and it makes no update check. You can use it with the network disconnected once OpenFOAM is installed.</p>
+<h2 data-number="1.2" id="introduction-who-it-is-for"><span class="header-section-number">1.2</span> Who it is for<a aria-label="Link to this section" class="headerlink" href="#introduction-who-it-is-for">#</a></h2>
+<p>This guide is written for engineers and students who understand the physical problem they want to simulate but do not want to learn the OpenFOAM file layout first. You should be comfortable with:</p>
+<ul>
+<li>the idea of a computational mesh, and of cell quality measures such as non-orthogonality and skewness;</li>
+<li>basic flow quantities: freestream velocity, kinematic viscosity, turbulence intensity, lift and drag coefficients;</li>
+<li>installing software on Windows and using a command prompt for a few one-line commands.</li>
+</ul>
+<p>You do not need to know Linux, the OpenFOAM dictionary syntax, or <code>snappyHexMesh</code> settings.</p>
+<h2 data-number="1.3" id="introduction-what-it-can-do-today"><span class="header-section-number">1.3</span> What it can do today<a aria-label="Link to this section" class="headerlink" href="#introduction-what-it-can-do-today">#</a></h2>
+<ul>
+<li><strong>Geometry.</strong> Import ASCII and binary STL, and STEP files (AP203, AP214, AP242), with a unit choice. Check that the surface is watertight, repair or wrap it, transform it, detect feature edges, and name patches (wall, inlet, outlet, symmetry).</li>
+<li><strong>Meshing.</strong> A <code>blockMesh</code> background mesh and <code>snappyHexMesh</code> with surface refinement, refinement zones, distance shells, boundary layers and an optional polyhedral conversion. Structured O-grid, airfoil and axisymmetric pipe meshes from the command line. Gmsh and Fluent <code>.msh</code> meshes can be imported. A mesh quality gate runs <code>checkMesh</code>, lists each failed check with its values and blocks the solve until you fix the mesh or record a justified override.</li>
+<li><strong>Case setup.</strong> A four-step wizard writes a complete case for five solver families: steady and transient incompressible RANS, steady and transient compressible RANS, and transient incompressible laminar flow. Turbulence models are <code>kEpsilon</code>, <code>kOmegaSST</code> and <code>SpalartAllmaras</code>. A Physics section maps other combinations of physics, time treatment and turbulence approach to the right OpenFOAM solver and says whether ORION writes that case yet.</li>
+<li><strong>Studies and templates.</strong> Parametric studies on the Case Setup tab, and application templates (pipe flow, gas properties, acoustic pulse, atmospheric boundary layer, heated plate, porous media, venturi cavitation, droplet tracking).</li>
+<li><strong>Run control.</strong> Start, pause, stop, resume and queue runs, in parallel if you ask for it, with live residuals, force coefficients and probes, divergence and resource guards, and run notifications.</li>
+<li><strong>Post-processing.</strong> Cut planes, vectors, contours, iso-surfaces, streamlines, force breakdown, y+ checks, time stepping, and exports to VTK, CSV, PNG and PDF.</li>
+<li><strong>History and trust.</strong> Every change is logged and can be suppressed or rolled back. Mesh-convergence studies give a Grid Convergence Index, and each run has a credibility record.</li>
+<li><strong>Automation.</strong> A headless mode runs sweeps from a script, and a set of <code>orion</code> subcommands writes cases, exports and reports (<a class="xref xref-sec" href="projects-files.html#sec:headless">Section 19.6</a>).</li>
+</ul>
+<h2 data-number="1.4" id="introduction-what-it-is-not"><span class="header-section-number">1.4</span> What it is not<a aria-label="Link to this section" class="headerlink" href="#introduction-what-it-is-not">#</a></h2>
+<p>Read this list before you invest time in a project.</p>
+<ul>
+<li><strong>It is not a general-purpose OpenFOAM front end yet.</strong> Case Setup writes RANS and laminar cases. LES, DES, multiphase and reacting setups, rotor performance outputs and hypersonic real-gas models are not built (<a class="xref xref-ch" href="limitations-and-roadmap.html">Chapter 40</a>).</li>
+<li><strong>It reads STL, STEP and Gmsh or Fluent meshes only.</strong> IGES, OBJ and PLY are not supported, and there is no link back to the CAD file.</li>
+<li><strong>The zero-angle flow direction is +X.</strong> The free stream enters through the domain face at the minimum X and leaves through the face at the maximum X. Orient the geometry so that its flow direction is +X, then turn the flow with the angle of attack and sideslip on Case Setup.</li>
+<li><strong>It does not replace engineering judgement.</strong> The mesh-quality gate, the convergence study and the credibility record help you document how far to trust a result. They do not prove that a result is right.</li>
+<li><strong>It is not code-signed yet.</strong> There is a per-user Windows installer, but it is unsigned, so Windows SmartScreen may warn (<a class="xref xref-ch" href="installation.html">Chapter 2</a>).</li>
+</ul>
+<h2 data-number="1.5" id="introduction-how-the-pieces-fit"><span class="header-section-number">1.5</span> How the pieces fit<a aria-label="Link to this section" class="headerlink" href="#introduction-how-the-pieces-fit">#</a></h2>
+<p>Three layers cooperate.</p>
+<ol type="1">
+<li><strong>The ORION window.</strong> A Windows program with a workflow bar of six screens. It holds your project, validates your input, and writes the OpenFOAM case.</li>
+<li><strong>WSL2 and OpenFOAM.</strong> <code>blockMesh</code>, <code>snappyHexMesh</code>, <code>checkMesh</code>, <code>decomposePar</code>, the solver and the reconstruct tools run in a WSL2 distribution (for example Ubuntu). ORION starts them through <code>wsl.exe</code> with argument lists, never through a shell string, and follows their log output.</li>
+<li><strong>Files on disk.</strong> Your project is a small JSON file with companion files beside it (<a class="xref xref-ch" href="projects-files.html">Chapter 19</a>). The OpenFOAM case itself is a normal OpenFOAM case folder next to it, <code>&lt;project&gt;.case</code>, so you can open it in any other OpenFOAM tool.</li>
+</ol>
+<p>Because the case is a normal OpenFOAM case, nothing the application does is hidden from you. The application only automates the writing and the launching.</p>
+<h2 data-number="1.6" id="introduction-the-six-screens"><span class="header-section-number">1.6</span> The six screens<a aria-label="Link to this section" class="headerlink" href="#introduction-the-six-screens">#</a></h2>
+<p>The workflow bar at the top of the window has six tabs. They are meant to be used from left to right, and the application locks later steps until the earlier ones are done. Ctrl+1 to Ctrl+6 open them.</p>
+<div class="table-wrap"><table data-num="1.1" id="tbl:01-1-the-six-screens">
+<caption><span class="caption-label">TBL 1.1</span> The six screens.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Tab on the bar</th>
+<th scope="col">Screen</th>
+<th scope="col">What you do there</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Geometry</td>
+<td>S-01</td>
+<td>Import an STL or STEP surface, check it is watertight, name the patches, define the flow domain and refinement boxes.</td>
+</tr>
+<tr class="even">
+<td>Mesh</td>
+<td>S-02</td>
+<td>Set mesh resolution and boundary layers, generate the mesh, read the quality check.</td>
+</tr>
+<tr class="odd">
+<td>Case Setup</td>
+<td>S-03</td>
+<td>Choose physics and solver family, assign patch roles, set flow conditions and turbulence model, choose numerical schemes, click Solve to write the case. Studies and templates live here too.</td>
+</tr>
+<tr class="even">
+<td>Run &amp; Monitor</td>
+<td>S-04</td>
+<td>Start, pause, stop, resume and re-run the solver; watch residuals and force coefficients; manage run history and the run queue.</td>
+</tr>
+<tr class="odd">
+<td>Post-Processing</td>
+<td>S-05</td>
+<td>Inspect fields on cut planes, probe values, read force breakdowns, export results and a report.</td>
+</tr>
+<tr class="even">
+<td>History &amp; Trust</td>
+<td>S-06</td>
+<td>Review every recorded change, suppress or roll back edits, run a mesh-convergence study, view the credibility record.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The “S-nn” numbers come from the product’s screen inventory and are used in some on-screen messages. They are not shown on the tabs themselves. Under the tabs, one line states each step in words: <code>Geometry: complete  ·  Mesh: in progress  ·  ...</code>.</p>
+<h2 data-number="1.7" id="introduction-one-page-workflow-map"><span class="header-section-number">1.7</span> One-page workflow map<a aria-label="Link to this section" class="headerlink" href="#introduction-one-page-workflow-map">#</a></h2>
+<figure data-num="1.1" id="fig:main-window">
+<a class="figure-link" data-themed-link="1" href="img/screens/main-window-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/main-window-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/main-window-light.png"/><img alt="The main window with the workflow bar. The six tabs run left to right." decoding="async" height="1000" loading="lazy" src="img/screens/main-window-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 1.1</span> The main window with the workflow bar. The six tabs run left to right.</figcaption>
+</figure>
+<p><a class="xref xref-fig" href="introduction.html#fig:main-window">Figure 1.1</a> shows the workflow bar. The numbered path below is the shortest route from nothing to a result. Chapter 3 walks through it click by click.</p>
+<ol type="1">
+<li><strong>Start a project.</strong> Click <strong>New Project</strong> on the Geometry tab (or press Ctrl+N), give it a name and a unit.</li>
+<li><strong>Choose OpenFOAM.</strong> On the first start ORION looks for OpenFOAM in WSL2 and, if there is exactly one installation, chooses it. Otherwise open <strong>File &gt; Settings…</strong> and pick one.</li>
+<li><strong>Import geometry.</strong> Click <strong>Import Geometry…</strong> and choose a closed STL or STEP file. Fix open edges with <strong>Repair</strong> if the application reports loops.</li>
+<li><strong>Name the surface.</strong> Select faces and use <strong>Name selection as patch…</strong>. Every surface you want to treat as a wall, or to refine, needs a patch name.</li>
+<li><strong>Define the domain.</strong> Accept the default domain (10 chords upstream, 20 downstream) or change it. Check that the <strong>Material point</strong> is in the air, not inside the body.</li>
+<li><strong>Mesh.</strong> On the Mesh tab, click <strong>Mesh</strong>. Read the Mesh Check table. If a check fails, use <strong>Apply and Re-mesh</strong> or <strong>Override…</strong> with a justification.</li>
+<li><strong>Set up the case.</strong> On Case Setup, choose a solver family, walk through the four steps and click <strong>Solve</strong>. This writes the case files.</li>
+<li><strong>Run.</strong> On Run &amp; Monitor, click <strong>Run</strong>. Watch the residual plot. When the run converges, Post-Processing opens.</li>
+<li><strong>Inspect.</strong> Add a cut plane, pick values, read the force breakdown, and click <strong>Export Report…</strong>.</li>
+<li><strong>Record trust.</strong> On History &amp; Trust, review the change history. Optionally run a mesh-convergence study and attach the credibility record to the report.</li>
+</ol>
+<h2 data-number="1.8" id="introduction-conventions-used-in-this-guide"><span class="header-section-number">1.8</span> Conventions used in this guide<a aria-label="Link to this section" class="headerlink" href="#introduction-conventions-used-in-this-guide">#</a></h2>
+<ul>
+<li>Names of buttons, tabs, menu items and fields appear in <strong>bold</strong> exactly as they appear on screen, including the trailing ellipsis (<strong>Import Geometry…</strong>). Messages shown by the application are quoted in full in <code>code font</code>.</li>
+<li>Keyboard shortcuts are written as Ctrl+O, Shift+F5.</li>
+<li><code>Code font</code> is used for file names, folder names, OpenFOAM keywords and command lines.</li>
+<li>Callout boxes:</li>
+</ul>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>A note adds a fact you may need.</p>
+</div>
+<div aria-label="Tip" class="admonition tip" role="note">
+<p class="admonition-title">Tip</p>
+<p>A tip saves time or avoids a common mistake.</p>
+</div>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>A warning marks an action that can lose data or produce a misleading result.</p>
+</div>
+<ul>
+<li>Figures are screenshots. The application has a dark and a light theme (<strong>Settings &gt; General</strong>); screens look the same apart from colour.</li>
+</ul>
+<h2 data-number="1.9" id="introduction-how-this-guide-is-organised"><span class="header-section-number">1.9</span> How this guide is organised<a aria-label="Link to this section" class="headerlink" href="#introduction-how-this-guide-is-organised">#</a></h2>
+<p>Part 1, Getting started, covers installation, a 15-minute guided run and a tour of the window. Part 2 explains the concepts behind the settings. Part 3 has one chapter for each of the six screens, followed by chapters on projects and files, settings, keyboard use and accessibility, and ParaView. Part 4 has worked examples. Part 5 is reference: troubleshooting entries built from the program’s real messages, frequently asked questions, a settings reference, file format descriptions, and a chapter on what is still open.</p>
+<p>If you only have time for one chapter, read Chapter 3 and then keep Chapter 50 (Troubleshooting) open while you work.</p>
+<h2 data-number="1.10" id="introduction-licensing-and-trademarks"><span class="header-section-number">1.10</span> Licensing and trademarks<a aria-label="Link to this section" class="headerlink" href="#introduction-licensing-and-trademarks">#</a></h2>
+<p>ORION is released under the MIT licence. OpenFOAM is licensed under the GNU General Public License, version 3 or later. ORION runs OpenFOAM as a separate program and does not link to it. This offering is not approved or endorsed by OpenCFD Ltd, the producer of the OpenFOAM software and owner of the OpenFOAM trademark, or by the OpenFOAM Foundation. OpenFOAM is a registered trademark of OpenCFD Ltd. The same notice appears in the <strong>About ORION</strong> dialog and in the installer.</p>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/01-introduction.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="preface.html"><span class="pager-dir">Previous</span><span class="pager-title">Preface</span></a><a class="pager-next" rel="next" href="installation.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 2: Installation</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#introduction-what-orion-is">What ORION is</a></li><li class="toc-l2"><a href="#introduction-who-it-is-for">Who it is for</a></li><li class="toc-l2"><a href="#introduction-what-it-can-do-today">What it can do today</a></li><li class="toc-l2"><a href="#introduction-what-it-is-not">What it is not</a></li><li class="toc-l2"><a href="#introduction-how-the-pieces-fit">How the pieces fit</a></li><li class="toc-l2"><a href="#introduction-the-six-screens">The six screens</a></li><li class="toc-l2"><a href="#introduction-one-page-workflow-map">One-page workflow map</a></li><li class="toc-l2"><a href="#introduction-conventions-used-in-this-guide">Conventions used in this guide</a></li><li class="toc-l2"><a href="#introduction-how-this-guide-is-organised">How this guide is organised</a></li><li class="toc-l2"><a href="#introduction-licensing-and-trademarks">Licensing and trademarks</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>34 Example 6: A Reproducible Study Run Headless - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="34 Example 6: A Reproducible Study Run Headless - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/example-reproducible-study-headless.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html" aria-current="page"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+  <ul class="nav-sections">
+<li><a href="#example-reproducible-study-headless-objectives">Objectives</a></li><li><a href="#example-reproducible-study-headless-prerequisites">Prerequisites</a></li><li><a href="#example-reproducible-study-headless-1-the-command">1. The command</a></li><li><a href="#example-reproducible-study-headless-2-the-sweep-file">2. The sweep file</a></li><li><a href="#example-reproducible-study-headless-3-what-the-command-does">3. What the command does</a></li><li><a href="#example-reproducible-study-headless-4-a-reynolds-number-study-of-the-step-flow">4. A Reynolds-number study of the step flow</a></li><li><a href="#example-reproducible-study-headless-5-a-wrapper-that-fails-properly">5. A wrapper that fails properly</a></li><li><a href="#example-reproducible-study-headless-6-reproducing-a-study-later">6. Reproducing a study later</a></li><li><a href="#example-reproducible-study-headless-7-what-if-it-goes-wrong">7. What if it goes wrong</a></li><li><a href="#example-reproducible-study-headless-8-variations-and-exercises">8. Variations and exercises</a></li><li><a href="#example-reproducible-study-headless-summary">Summary</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part IV</span><span class="sep" aria-hidden="true">/</span><span>Chapter 34</span></p>
+    <h1 id="example-reproducible-study-headless">Example 6: A Reproducible Study Run Headless</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#example-reproducible-study-headless-objectives">Objectives</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-prerequisites">Prerequisites</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-1-the-command">1. The command</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-1-1-choosing-the-installation">1.1 Choosing the installation</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-1-2-exit-codes">1.2 Exit codes</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-2-the-sweep-file">2. The sweep file</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-2-1-the-sweepable-parameters">2.1 The sweepable parameters</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-2-2-what-kinematic-viscosity-does-not-change">2.2 What kinematic_viscosity does not change</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-3-what-the-command-does">3. What the command does</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-3-1-cores">3.1 Cores</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-4-a-reynolds-number-study-of-the-step-flow">4. A Reynolds-number study of the step flow</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-4-1-the-plan">4.1 The plan</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-4-2-the-mesh-and-y-drift">4.2 The mesh and y + y^+ drift</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-4-3-run-it">4.3 Run it</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-4-4-the-results">4.4 The results</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-5-a-wrapper-that-fails-properly">5. A wrapper that fails properly</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-5-1-in-ci">5.1 In CI</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-5-2-interruption">5.2 Interruption</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-6-reproducing-a-study-later">6. Reproducing a study later</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-7-what-if-it-goes-wrong">7. What if it goes wrong</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-8-variations-and-exercises">8. Variations and exercises</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-summary">Summary</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p><code>HEADLESS · SWEEP FILE · EXIT CODES · CI</code></p>
+<p>The graphical application is the right tool for building a case. It is the wrong tool for running thirty variants of one overnight, or for a check that must run on every commit. For that, ORION has a command: <code>orion run-script &lt;sweep file&gt; --headless</code>. It reads a short TOML file, makes one copy of a base case per combination of parameters, meshes and solves each, records each run in the project’s Run History and reports through its exit code.</p>
+<p>This chapter documents the command and the sweep file from the source, builds a viscosity (Reynolds-number) study on the pitzDaily tutorial from <a href="example-backward-facing-step.html">Example 1</a>, and wraps it in a script that a CI system can use.</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p><strong>Status tags.</strong> <code>VERIFIED</code>: from a repository verification document or test. <code>ARITHMETIC</code>: computed here with steps shown. <code>ILLUSTRATIVE</code>: a value chosen for the example. The text quotes messages from the source as the application prints them. Units: SI, US customary in parentheses for key quantities.</p>
+</div>
+<h2 data-number="34.1" id="example-reproducible-study-headless-objectives"><span class="header-section-number">34.1</span> Objectives<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-objectives">#</a></h2>
+<ul>
+<li>Write a sweep file and know every key it accepts.</li>
+<li>Name the parameters a sweep can vary (four numeric ones and three flow-direction and speed ones), and what each rewrites.</li>
+<li>Predict the output: stdout, stderr, exit code, folders.</li>
+<li>Run a study over Reynolds number and find the runs in Run History.</li>
+<li>Write a wrapper that fails on a failed case, keeps logs and can be repeated.</li>
+<li>Record enough to reproduce the study later.</li>
+</ul>
+<h2 data-number="34.2" id="example-reproducible-study-headless-prerequisites"><span class="header-section-number">34.2</span> Prerequisites<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-prerequisites">#</a></h2>
+<ul>
+<li><a href="example-backward-facing-step.html">Example 1</a> (the pitzDaily tutorial copied into a case folder and a project <code>PitzDaily</code> created).</li>
+<li>OpenFOAM v2406 or OpenFOAM 11 installed in WSL2.</li>
+<li>A terminal: PowerShell 5.1 or later.</li>
+</ul>
+<h2 data-number="34.3" id="example-reproducible-study-headless-1-the-command"><span class="header-section-number">34.3</span> 1. The command<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-1-the-command">#</a></h2>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion run-script &lt;sweep.toml&gt; --headless [--openfoam &lt;distribution&gt;:&lt;version&gt;]
+orion --version</code></pre></div>
+<p><code>--headless</code> can also be written before the script (<code>--headless &lt;script&gt;</code>). <code>orion --version</code> prints <code>orion v&lt;version&gt;</code> (for example <code>orion v0.1.0</code> in the first build) on stdout and exits 0. <code>orion --help</code> lists every subcommand.</p>
+<h3 data-number="34.3.1" id="example-reproducible-study-headless-1-1-choosing-the-installation"><span class="header-section-number">34.3.1</span> 1.1 Choosing the installation<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-1-1-choosing-the-installation">#</a></h3>
+<p><code>--openfoam</code> takes a WSL2 distribution name and an OpenFOAM version, as in <code>Ubuntu:v2406</code> (OpenFOAM v2406) or <code>Ubuntu:11</code> (OpenFOAM 11). Without it, the command uses the installation chosen in Settings &gt; OpenFOAM (a single detected installation is chosen automatically). The command reports the one it uses on stderr, as <code>Using … in WSL2 distribution 'Ubuntu'.</code></p>
+<p>If the installation cannot be settled, the command stops before any case runs. The messages are:</p>
+<div class="table-wrap"><table data-num="34.1" id="tbl:hl-install">
+<caption><span class="caption-label">TBL 34.1</span> Installation refusals</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Condition</th>
+<th scope="col">Message</th>
+<th scope="col">Exit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Named installation absent</td>
+<td><code>Error: OpenFOAM installation 'Ubuntu:12' was not found. Use one of: Ubuntu:v2406, Ubuntu:11.</code></td>
+<td>2</td>
+</tr>
+<tr class="even">
+<td>Nothing chosen, none given</td>
+<td><code>Error: no OpenFOAM installation is chosen. Pass --openfoam &lt;distribution&gt;:&lt;version&gt;, or choose one in Settings &gt; OpenFOAM.</code></td>
+<td>1</td>
+</tr>
+<tr class="odd">
+<td>None installed</td>
+<td><code>Error: no OpenFOAM installation was found in any WSL2 distribution. Install OpenFOAM v2406 or OpenFOAM 11 in WSL2, then run again.</code></td>
+<td>1</td>
+</tr>
+<tr class="even">
+<td>Chosen one vanished</td>
+<td><code>Error: the chosen OpenFOAM installation 'Ubuntu:11' at /opt/openfoam11 no longer exists. Choose another in Settings &gt; OpenFOAM, or pass --openfoam &lt;distribution&gt;:&lt;version&gt;.</code></td>
+<td>1</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: <code>crates/app/src/cli.rs</code> and its tests (<code>VERIFIED</code>). Names such as <code>Ubuntu:12</code> are the examples of the test.</em></p>
+<h3 data-number="34.3.2" id="example-reproducible-study-headless-1-2-exit-codes"><span class="header-section-number">34.3.2</span> 1.2 Exit codes<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-1-2-exit-codes">#</a></h3>
+<div class="table-wrap"><table data-num="34.2" id="tbl:hl-exit">
+<caption><span class="caption-label">TBL 34.2</span> Exit codes</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Code</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0</td>
+<td>Every case ran to completion, whether it converged or not</td>
+</tr>
+<tr class="even">
+<td>1</td>
+<td>Any case failed, timed out or was cancelled; or the setup failed; or an installation refusal of the table above</td>
+</tr>
+<tr class="odd">
+<td>2</td>
+<td>Invalid invocation or sweep file (missing, malformed, unknown parameter)</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: <code>crates/app/src/cli.rs</code>; <code>crates/app/tests/real_headless_exit_codes.rs</code> (<code>VERIFIED</code>).</em></p>
+<p>The distinction between “completed” and “converged” matters for a study. Exit 0 means the solver ran to its end; a case that reached <code>endTime</code> without meeting its residual criteria is “completed (not converged)” and does not fail the sweep. Your wrapper must read the progress lines to tell the two apart (section 5).</p>
+<p>An invalid invocation prints <code>Error: …</code> then <code>Try 'orion --help' for usage.</code> and exits 2.</p>
+<h2 data-number="34.4" id="example-reproducible-study-headless-2-the-sweep-file"><span class="header-section-number">34.4</span> 2. The sweep file<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-2-the-sweep-file">#</a></h2>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">TOML</span></div><div class="sourceCode" id="cb2"><pre class="sourceCode toml"><code class="sourceCode toml"><span id="cb2-1"><a aria-hidden="true" href="#cb2-1" tabindex="-1"></a><span class="dt">project</span>              <span class="op">=</span> <span class="st">'</span><span class="vs">C:\Users\you\Documents\PitzDaily.orion.json</span><span class="st">'</span></span>
+<span id="cb2-2"><a aria-hidden="true" href="#cb2-2" tabindex="-1"></a><span class="dt">base_case</span>            <span class="op">=</span> <span class="st">"pitzDaily"</span></span>
+<span id="cb2-3"><a aria-hidden="true" href="#cb2-3" tabindex="-1"></a><span class="dt">concurrency</span>          <span class="op">=</span> <span class="dv">2</span></span>
+<span id="cb2-4"><a aria-hidden="true" href="#cb2-4" tabindex="-1"></a><span class="dt">case_timeout_minutes</span> <span class="op">=</span> <span class="dv">60</span></span>
+<span id="cb2-5"><a aria-hidden="true" href="#cb2-5" tabindex="-1"></a></span>
+<span id="cb2-6"><a aria-hidden="true" href="#cb2-6" tabindex="-1"></a><span class="kw">[[combinations]]</span></span>
+<span id="cb2-7"><a aria-hidden="true" href="#cb2-7" tabindex="-1"></a><span class="dt">kinematic_viscosity</span> <span class="op">=</span> <span class="fl">2e-5</span></span>
+<span id="cb2-8"><a aria-hidden="true" href="#cb2-8" tabindex="-1"></a></span>
+<span id="cb2-9"><a aria-hidden="true" href="#cb2-9" tabindex="-1"></a><span class="kw">[[combinations]]</span></span>
+<span id="cb2-10"><a aria-hidden="true" href="#cb2-10" tabindex="-1"></a><span class="dt">kinematic_viscosity</span> <span class="op">=</span> <span class="fl">1e-5</span></span>
+<span id="cb2-11"><a aria-hidden="true" href="#cb2-11" tabindex="-1"></a></span>
+<span id="cb2-12"><a aria-hidden="true" href="#cb2-12" tabindex="-1"></a><span class="kw">[[combinations]]</span></span>
+<span id="cb2-13"><a aria-hidden="true" href="#cb2-13" tabindex="-1"></a><span class="dt">kinematic_viscosity</span> <span class="op">=</span> <span class="fl">5e-6</span></span></code></pre></div></div>
+<div class="table-wrap"><table data-num="34.3" id="tbl:hl-keys">
+<caption><span class="caption-label">TBL 34.3</span> Sweep file keys</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Key</th>
+<th scope="col">Type</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>project</code></td>
+<td>path</td>
+<td>The project file, ending <code>.orion.json</code>. Its folder must exist. Relative paths are resolved against the sweep file’s folder</td>
+</tr>
+<tr class="even">
+<td><code>base_case</code></td>
+<td>path</td>
+<td>The case folder copied once per combination. Same resolution rule</td>
+</tr>
+<tr class="odd">
+<td><code>concurrency</code></td>
+<td>integer ≥ 1</td>
+<td>The number of cases in flight at once</td>
+</tr>
+<tr class="even">
+<td><code>case_timeout_minutes</code></td>
+<td>number &gt; 0, optional</td>
+<td>One time budget per case, for meshing and solving together. Absent means no limit</td>
+</tr>
+<tr class="odd">
+<td><code>cores_per_case</code></td>
+<td>whole number ≥ 1, optional</td>
+<td>Runs each case’s solver decomposed over this many cores (<code>decomposePar</code>, <code>mpirun</code>, <code>reconstructPar</code>). Default 1 (single process)</td>
+</tr>
+<tr class="even">
+<td><code>memory_cap_gb</code></td>
+<td>number ≥ 0.1, optional</td>
+<td>A case whose solver uses more memory than this stops with a final write</td>
+</tr>
+<tr class="odd">
+<td><code>[[combinations]]</code></td>
+<td>table rows</td>
+<td>One row is one case. Rows are listed explicitly; there is no cartesian product</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: <code>crates/run-control/src/sweep.rs</code> (<code>parse_sweep_file</code>).</em></p>
+<p>Write Windows paths as TOML literal strings, in single quotes: backslashes then need no escaping. A path in double quotes needs doubled backslashes.</p>
+<p>A row may be empty, as in <a href="example-backward-facing-step.html">Example 1</a>, to run the base case unchanged.</p>
+<h3 data-number="34.4.1" id="example-reproducible-study-headless-2-1-the-sweepable-parameters"><span class="header-section-number">34.4.1</span> 2.1 The sweepable parameters<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-2-1-the-sweepable-parameters">#</a></h3>
+<div class="table-wrap"><table data-num="34.4" id="tbl:hl-params">
+<caption><span class="caption-label">TBL 34.4</span> Sweepable parameters</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Parameter</th>
+<th scope="col">Rewrites</th>
+<th scope="col">In</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>end_time</code></td>
+<td><code>endTime</code></td>
+<td><code>system/controlDict</code></td>
+</tr>
+<tr class="even">
+<td><code>delta_t</code></td>
+<td><code>deltaT</code></td>
+<td><code>system/controlDict</code></td>
+</tr>
+<tr class="odd">
+<td><code>write_interval</code></td>
+<td><code>writeInterval</code></td>
+<td><code>system/controlDict</code></td>
+</tr>
+<tr class="even">
+<td><code>kinematic_viscosity</code></td>
+<td><code>nu</code></td>
+<td><code>constant/transportProperties</code> and <code>constant/physicalProperties</code> (whichever exists)</td>
+</tr>
+<tr class="odd">
+<td><code>alpha_deg</code></td>
+<td>angle of attack, degrees (absolute value below 90; may be negative or 0)</td>
+<td><code>0/U</code> inflow, and the <code>forceCoeffs</code> lift, drag and pitch axes</td>
+</tr>
+<tr class="even">
+<td><code>beta_deg</code></td>
+<td>sideslip angle, degrees (absolute value below 90)</td>
+<td>same</td>
+</tr>
+<tr class="odd">
+<td><code>inlet_speed</code></td>
+<td>inflow speed, m/s (&gt; 0)</td>
+<td><code>0/U</code> inflow and <code>magUInf</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: <code>SWEEP_PARAMETERS</code> and <code>FLOW_PARAMETERS</code> in <code>crates/run-control/src/sweep.rs</code>.</em></p>
+<p>The flow parameters write the inflow as speed × (cos α cos β, sin β, sin α cos β) into <code>0/U</code> and rewrite the force axes to match, using the application’s axes convention (x downstream, y span, z up; α turns the flow from +x toward +z). A base case made by ORION’s Case Setup works unchanged; a hand-made case needs a <code>forceCoeffs</code> entry and a uniform inlet in <code>0/U</code>.</p>
+<p>Every value must be a number greater than 0 (the two angles must be numbers with an absolute value below 90). Anything else is a sweep-file error and the command exits 2 before any case starts. The messages name the cause and the action:</p>
+<ul>
+<li><code>sweep file is invalid: combination 2 sets unknown parameter 'angle_of_attack'. Use only end_time, delta_t, write_interval, kinematic_viscosity, alpha_deg, beta_deg, inlet_speed, then try again.</code></li>
+<li><code>sweep file is invalid: it lists no [[combinations]]. Add at least one combination and try again.</code></li>
+<li><code>sweep file is invalid: concurrency must be at least 1. Set concurrency to 1 or more and try again.</code></li>
+<li><code>sweep file not found. Check the path and try again.</code></li>
+</ul>
+<p>The base case must already contain the entry to rewrite. A base case that has no <code>endTime</code> produces: the base case’s <code>system/controlDict</code> has no ‘endTime’ entry. Boundary-condition values other than the inflow, schemes, turbulence model and geometry are not sweep parameters. To vary one of those, make several base cases and several sweep files, or use <code>orion compare-study</code> for schemes and turbulence models. For a polar, sweep <code>alpha_deg</code> and then run <code>orion export-polar</code> on the variants folder, as in <a href="example-airfoil-2d-naca0012.html">Example 2</a>.</p>
+<h3 data-number="34.4.2" id="example-reproducible-study-headless-2-2-what-kinematic-viscosity-does-not-change"><span class="header-section-number">34.4.2</span> 2.2 What <code>kinematic_viscosity</code> does not change<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-2-2-what-kinematic-viscosity-does-not-change">#</a></h3>
+<p>It rewrites the viscosity in the dictionary. It does not change anything derived from it: the inlet turbulence of the base case stays as written, and the first-cell <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> of the mesh changes in proportion to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ν</mi><annotation encoding="application/x-tex">\nu</annotation></semantics></math>. A Reynolds sweep by viscosity at fixed geometry and speed is valid for the physics, and the mesh is a fixed mesh. Compute the <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> drift before you trust the low-viscosity end (section 4.3).</p>
+<h2 data-number="34.5" id="example-reproducible-study-headless-3-what-the-command-does"><span class="header-section-number">34.5</span> 3. What the command does<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-3-what-the-command-does">#</a></h2>
+<p>For each combination:</p>
+<ol type="1">
+<li>Copies <code>base_case</code> to <code>&lt;sweep folder&gt;\&lt;sweep stem&gt;-variants\case-0001</code>, <code>case-0002</code>, … The output folder must <strong>not exist</strong> when the sweep starts. A leftover one is refused: <code>the case variants folder '&lt;sweep stem&gt;-variants' already exists from an earlier sweep. Move or delete it, then run the sweep again.</code> This is deliberate: a leftover variant would resume from the earlier sweep’s results.</li>
+<li>Rewrites the combination’s parameters in the variant and writes <code>sweep_params.json</code> beside them, recording the row.</li>
+<li>If the variant has no mesh but has <code>system/blockMeshDict</code>, meshes it: <code>snappyHexMesh</code> when <code>system/snappyHexMeshDict</code> exists, <code>blockMesh</code> alone otherwise. The mesh must pass <code>checkMesh</code>, or the case fails (<code>the mesh failed the quality check …</code>). A case that has a mesh is not re-meshed. A case that has only decomposed <code>processor*</code> folders fails; meshing deletes <code>constant/polyMesh</code> and <code>processor*</code>.</li>
+<li>Runs the solver. Mesh output goes to <code>mesh.log</code> and solver output to <code>run.log</code> in the variant.</li>
+<li>Appends the run to <code>&lt;project&gt;.runs.json</code>, with Source “Headless” and the sweep’s name as the hover text. The Run History table of Run &amp; Monitor shows these rows, Interactive and Headless alike.</li>
+</ol>
+<h3 data-number="34.5.1" id="example-reproducible-study-headless-3-1-cores"><span class="header-section-number">34.5.1</span> 3.1 Cores<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-3-1-cores">#</a></h3>
+<p>The meshing core count is the default meshing core count divided among the concurrent cases, at least 1. The solver runs on <strong>1 core</strong> unless the sweep sets <code>cores_per_case</code>. With <code>concurrency = 4</code>, each case meshes on the default meshing core count (physical cores minus 1) divided among the concurrent cases, at least 1, and solves on 1. Set <code>cores_per_case = 4</code> to decompose every case over four cores; then size <code>concurrency</code> so that <code>concurrency × cores_per_case</code> fits the machine.</p>
+<h2 data-number="34.6" id="example-reproducible-study-headless-4-a-reynolds-number-study-of-the-step-flow"><span class="header-section-number">34.6</span> 4. A Reynolds-number study of the step flow<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-4-a-reynolds-number-study-of-the-step-flow">#</a></h2>
+<h3 data-number="34.6.1" id="example-reproducible-study-headless-4-1-the-plan"><span class="header-section-number">34.6.1</span> 4.1 The plan<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-4-1-the-plan">#</a></h3>
+<p>The step-height Reynolds number of the pitzDaily tutorial is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">H</mi></msub><mo>=</mo><mi class="v">U</mi><mi class="v">H</mi><mi>/</mi><mi class="v">ν</mi></mrow><annotation encoding="application/x-tex">Re_H = U H/\nu</annotation></semantics></math> with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">U = 10</annotation></semantics></math> m/s and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">H</mi><mo>=</mo><mn>25.4</mn></mrow><annotation encoding="application/x-tex">H = 25.4</annotation></semantics></math> mm:</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 37.1</strong> · Step-height Reynolds number against viscosity <code>ARITHMETIC</code></p>
+<p>Definition, with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mi class="v">H</mi><mo>=</mo><mn>10</mn><mo>×</mo><mn>0.0254</mn><mo>=</mo><mn>0.254</mn></mrow><annotation encoding="application/x-tex">U H = 10\times0.0254 = 0.254</annotation></semantics></math> m²/s:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">H</mi></msub><mo>=</mo><mfrac><mn>0.254</mn><mi class="v">ν</mi></mfrac></mrow><annotation encoding="application/x-tex">
+Re_H = \frac{0.254}{\nu}
+</annotation></semantics></math></p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>2</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 2\times10^{-5}</annotation></semantics></math> m²/s:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">H</mi></msub><mo>=</mo><mn>0.254</mn><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mn>2</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mn>12</mn><mspace width="0.167em"></mspace><mn>700</mn></mrow><annotation encoding="application/x-tex">
+Re_H = 0.254/(2\times10^{-5}) = 12\,700
+</annotation></semantics></math></p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>1</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 1\times10^{-5}</annotation></semantics></math> m²/s (the tutorial value):</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">H</mi></msub><mo>=</mo><mn>0.254</mn><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mn>1</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mn>25</mn><mspace width="0.167em"></mspace><mn>400</mn></mrow><annotation encoding="application/x-tex">
+Re_H = 0.254/(1\times10^{-5}) = 25\,400
+</annotation></semantics></math></p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 5\times10^{-6}</annotation></semantics></math> m²/s:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">H</mi></msub><mo>=</mo><mn>0.254</mn><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mn>5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mn>50</mn><mspace width="0.167em"></mspace><mn>800</mn></mrow><annotation encoding="application/x-tex">
+Re_H = 0.254/(5\times10^{-6}) = 50\,800
+</annotation></semantics></math></p>
+<p><em>Assumption: tutorial <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math> as recalled in Example 1 (<a href="example-backward-facing-step.html">chapter</a>); confirm in your copy.</em></p>
+</div>
+<h3 data-number="34.6.2" id="example-reproducible-study-headless-4-2-the-mesh-and-y-drift"><span class="header-section-number">34.6.2</span> 4.2 The mesh and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> drift<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-4-2-the-mesh-and-y-drift">#</a></h3>
+<p>The tutorial mesh is fixed. The wall-function target moves in proportion to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ν</mi><annotation encoding="application/x-tex">\nu</annotation></semantics></math> (at a given speed and length, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>∝</mo><mn>1</mn><mi>/</mi><mi class="v">ν</mi></mrow><annotation encoding="application/x-tex">y^+\propto 1/\nu</annotation></semantics></math> for the same cell; here the friction velocity also changes through <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">f</mi></msub><annotation encoding="application/x-tex">C_f</annotation></semantics></math>).</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 37.2</strong> · First-cell <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> at fixed wall distance <code>ARITHMETIC</code></p>
+<p>At <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mn>30</mn></mrow><annotation encoding="application/x-tex">y^+ = 30</annotation></semantics></math> for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 10^{-5}</annotation></semantics></math> m²/s the planned wall distance is 0.63 mm (<a href="example-backward-facing-step.html">Example 1</a>, CALC 32.4). Hold that distance fixed, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>=</mo><mn>0.63</mn></mrow><annotation encoding="application/x-tex">y = 0.63</annotation></semantics></math> mm, and change <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ν</mi><annotation encoding="application/x-tex">\nu</annotation></semantics></math> with the friction velocity from the correlation <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">f</mi></msub><mo>=</mo><mn>0.026</mn><mspace width="0.167em"></mspace><mi class="v">R</mi><msubsup><mi class="v">e</mi><mi class="v">L</mi><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>7</mn></mrow></msubsup></mrow><annotation encoding="application/x-tex">C_f = 0.026\,Re_L^{-1/7}</annotation></semantics></math> at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">L</mi><mo>=</mo><mn>0.2</mn></mrow><annotation encoding="application/x-tex">L = 0.2</annotation></semantics></math> m.</p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>2</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 2\times10^{-5}</annotation></semantics></math>: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">L</mi></msub><mo>=</mo><mn>10</mn><mo>×</mo><mn>0.2</mn><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mn>2</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mn>1.0</mn><mo>×</mo><msup><mn>10</mn><mn>5</mn></msup></mrow><annotation encoding="application/x-tex">Re_L = 10\times0.2/(2\times10^{-5}) = 1.0\times10^{5}</annotation></semantics></math>,</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">f</mi></msub><mo>=</mo><mn>0.026</mn><mo>×</mo><msup><mrow><mo form="prefix" stretchy="true">(</mo><msup><mn>10</mn><mn>5</mn></msup><mo form="postfix" stretchy="true">)</mo></mrow><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>7</mn></mrow></msup><mo>=</mo><mn>0.005020</mn><mo>,</mo><mspace width="1.0em"></mspace><msub><mi class="v">u</mi><mi class="v">τ</mi></msub><mo>=</mo><mn>10</mn><msqrt><mrow><mn>0.005020</mn><mi>/</mi><mn>2</mn></mrow></msqrt><mo>=</mo><mn>0.5010</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">m/s</mtext><mo>,</mo><mspace width="1.0em"></mspace><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mfrac><mrow><mn>0.5010</mn><mo>×</mo><mn>0.00063</mn></mrow><mrow><mn>2</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow></mfrac><mo>=</mo><mn>15.8</mn></mrow><annotation encoding="application/x-tex">
+C_f = 0.026\times(10^5)^{-1/7} = 0.005020,\quad u_\tau = 10\sqrt{0.005020/2} = 0.5010\ \text{m/s},\quad
+y^+ = \frac{0.5010\times0.00063}{2\times10^{-5}} = 15.8
+</annotation></semantics></math></p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 5\times10^{-6}</annotation></semantics></math>: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">L</mi></msub><mo>=</mo><mn>4.0</mn><mo>×</mo><msup><mn>10</mn><mn>5</mn></msup></mrow><annotation encoding="application/x-tex">Re_L = 4.0\times10^{5}</annotation></semantics></math>,</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">f</mi></msub><mo>=</mo><mn>0.026</mn><mo>×</mo><msup><mrow><mo form="prefix" stretchy="true">(</mo><mn>4</mn><mo>×</mo><msup><mn>10</mn><mn>5</mn></msup><mo form="postfix" stretchy="true">)</mo></mrow><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>7</mn></mrow></msup><mo>=</mo><mn>0.004118</mn><mo>,</mo><mspace width="1.0em"></mspace><msub><mi class="v">u</mi><mi class="v">τ</mi></msub><mo>=</mo><mn>0.4538</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">m/s</mtext><mo>,</mo><mspace width="1.0em"></mspace><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mfrac><mrow><mn>0.4538</mn><mo>×</mo><mn>0.00063</mn></mrow><mrow><mn>5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow></mfrac><mo>=</mo><mn>57.2</mn></mrow><annotation encoding="application/x-tex">
+C_f = 0.026\times(4\times10^5)^{-1/7} = 0.004118,\quad u_\tau = 0.4538\ \text{m/s},\quad
+y^+ = \frac{0.4538\times0.00063}{5\times10^{-6}} = 57.2
+</annotation></semantics></math></p>
+<p><em>Assumption: flat-plate correlation, development length 0.2 m, first-cell distance 0.63 mm. For planning only; read the real field in Post-Processing.</em></p>
+</div>
+<p>Over a factor of four in Reynolds number the <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> of a fixed mesh moves from about 16 to about 57. The study spans the range in which wall functions are well used (30 to 300) and the range below. Report that with the results.</p>
+<h3 data-number="34.6.3" id="example-reproducible-study-headless-4-3-run-it"><span class="header-section-number">34.6.3</span> 4.3 Run it<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-4-3-run-it">#</a></h3>
+<p>Create the sweep file of section 2 (with a <code>base_case</code> of <code>pitzDaily</code>, the folder of <a href="example-backward-facing-step.html">Example 1</a>) in <code>C:\cfd\bfs-re\</code>, and copy the base case into that folder. Then:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>cd C:\cfd\bfs-re
+orion run-script sweep.toml --headless --openfoam Ubuntu:v2406
+echo $LASTEXITCODE</code></pre></div>
+<p>Expected output, from the format in <code>crates/app/src/cli.rs</code>:</p>
+<p>stdout, three lines, one per case (the line is <code>case-000N: completed</code> or <code>case-000N: failed</code>):</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>case-0001: completed
+case-0002: completed
+case-0003: completed</code></pre></div>
+<p>stderr, in order: the installation line, <code>Starting sweep: 3 case(s), concurrency 2.</code>, a <code>case-000N: started</code> line per case, a <code>case-000N: completed (converged)</code>, <code>completed (not converged)</code> or <code>failed (&lt;reason&gt;)</code> line per case as each ends, and <code>Sweep finished: 3 completed, X converged, Y failed, of 3 total.</code> With any failure, one further line, <code>Error: the sweep did not run every case to completion: …</code>, then exit code 1.</p>
+<p>The Example 1 run on the unchanged tutorial is recorded in the repository: 12,225 cells and convergence by <code>residualControl</code> at iteration 281 on OpenFOAM v2406, and a headless run whose pressure and velocity fields agree with a hand run to within 1e-6 relative L2 norm on both OpenFOAM lines, with a log ending <code>End</code> (<code>VERIFIED</code>). The results at the three viscosities are not recorded anywhere, and the guide gives none. Read the final iteration counts and the reattachment length from your own runs.</p>
+<h3 data-number="34.6.4" id="example-reproducible-study-headless-4-4-the-results"><span class="header-section-number">34.6.4</span> 4.4 The results<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-4-4-the-results">#</a></h3>
+<ul>
+<li>Open the project in ORION and click <strong>Run &amp; Monitor</strong>. The Run History table lists the three runs with Source “Headless”; hover the Source for the sweep’s name. Click a run’s ID to open its log.</li>
+<li>The variant folders hold the fields. Post-Processing reads the open project’s own case folder (<code>&lt;project name&gt;.case</code> next to the project file). To view a variant in the application, copy it over that case folder in a scratch project, or compare two variants without the GUI: <code>orion compare &lt;case1&gt; &lt;case2&gt; --out diff.vtu</code> prints the maximum and RMS difference of each field and writes a file for ParaView.</li>
+<li>Each variant’s <code>sweep_params.json</code> records the viscosity of that case.</li>
+</ul>
+<h2 data-number="34.7" id="example-reproducible-study-headless-5-a-wrapper-that-fails-properly"><span class="header-section-number">34.7</span> 5. A wrapper that fails properly<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-5-a-wrapper-that-fails-properly">#</a></h2>
+<p>The exit code tells you whether the sweep ran. It does not say how many cases converged. A wrapper:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">PowerShell</span></div><div class="sourceCode" id="cb5"><pre class="sourceCode powershell"><code class="sourceCode powershell"><span id="cb5-1"><a aria-hidden="true" href="#cb5-1" tabindex="-1"></a><span class="co"># run-study.ps1  (PowerShell 5.1+)</span></span>
+<span id="cb5-2"><a aria-hidden="true" href="#cb5-2" tabindex="-1"></a><span class="kw">param</span><span class="op">(</span></span>
+<span id="cb5-3"><a aria-hidden="true" href="#cb5-3" tabindex="-1"></a>  <span class="op">[</span><span class="dt">string</span><span class="op">]</span><span class="va">$Sweep</span> <span class="op">=</span> <span class="st">"sweep.toml"</span><span class="op">,</span></span>
+<span id="cb5-4"><a aria-hidden="true" href="#cb5-4" tabindex="-1"></a>  <span class="op">[</span><span class="dt">string</span><span class="op">]</span><span class="va">$OpenFoam</span> <span class="op">=</span> <span class="st">"Ubuntu:v2406"</span></span>
+<span id="cb5-5"><a aria-hidden="true" href="#cb5-5" tabindex="-1"></a><span class="op">)</span></span>
+<span id="cb5-6"><a aria-hidden="true" href="#cb5-6" tabindex="-1"></a><span class="va">$ErrorActionPreference</span> <span class="op">=</span> <span class="st">"Stop"</span></span>
+<span id="cb5-7"><a aria-hidden="true" href="#cb5-7" tabindex="-1"></a><span class="va">$stem</span>    <span class="op">=</span> <span class="op">[</span>IO<span class="op">.</span><span class="fu">Path</span><span class="op">]::</span>GetFileNameWithoutExtension<span class="op">(</span><span class="va">$Sweep</span><span class="op">)</span></span>
+<span id="cb5-8"><a aria-hidden="true" href="#cb5-8" tabindex="-1"></a><span class="va">$variants</span> <span class="op">=</span> <span class="st">"$stem-variants"</span></span>
+<span id="cb5-9"><a aria-hidden="true" href="#cb5-9" tabindex="-1"></a><span class="kw">if</span> <span class="op">(</span><span class="fu">Test-Path</span> <span class="va">$variants</span><span class="op">)</span> <span class="op">{</span> <span class="kw">throw</span> <span class="st">"Remove $variants first (the sweep refuses to reuse it)."</span> <span class="op">}</span></span>
+<span id="cb5-10"><a aria-hidden="true" href="#cb5-10" tabindex="-1"></a></span>
+<span id="cb5-11"><a aria-hidden="true" href="#cb5-11" tabindex="-1"></a><span class="va">$null</span> <span class="op">=</span> <span class="fu">New-Item</span> <span class="op">-</span>ItemType Directory <span class="op">-</span>Force logs</span>
+<span id="cb5-12"><a aria-hidden="true" href="#cb5-12" tabindex="-1"></a><span class="va">$stamp</span> <span class="op">=</span> <span class="fu">Get-Date</span> <span class="op">-</span>Format <span class="st">"yyyyMMdd-HHmmss"</span></span>
+<span id="cb5-13"><a aria-hidden="true" href="#cb5-13" tabindex="-1"></a><span class="va">$err</span>   <span class="op">=</span> <span class="st">"logs\$stamp-stderr.txt"</span></span>
+<span id="cb5-14"><a aria-hidden="true" href="#cb5-14" tabindex="-1"></a></span>
+<span id="cb5-15"><a aria-hidden="true" href="#cb5-15" tabindex="-1"></a><span class="op">&amp;</span> orion <span class="op">--</span>version            <span class="op">|</span> <span class="fu">Out-File</span> <span class="st">"logs\$stamp-version.txt"</span></span>
+<span id="cb5-16"><a aria-hidden="true" href="#cb5-16" tabindex="-1"></a>Get<span class="op">-</span>FileHash <span class="va">$Sweep</span> <span class="op">-</span>Algorithm SHA256 <span class="op">|</span> <span class="fu">Out-File</span> <span class="st">"logs\$stamp-sweep-hash.txt"</span></span>
+<span id="cb5-17"><a aria-hidden="true" href="#cb5-17" tabindex="-1"></a></span>
+<span id="cb5-18"><a aria-hidden="true" href="#cb5-18" tabindex="-1"></a>orion run<span class="op">-</span>script <span class="va">$Sweep</span> <span class="op">--</span>headless <span class="op">--</span>openfoam <span class="va">$OpenFoam</span> 2<span class="op">&gt;</span> <span class="va">$err</span> <span class="op">|</span> <span class="fu">Tee-Object</span> <span class="st">"logs\$stamp-stdout.txt"</span></span>
+<span id="cb5-19"><a aria-hidden="true" href="#cb5-19" tabindex="-1"></a><span class="va">$code</span> <span class="op">=</span> <span class="va">$LASTEXITCODE</span></span>
+<span id="cb5-20"><a aria-hidden="true" href="#cb5-20" tabindex="-1"></a></span>
+<span id="cb5-21"><a aria-hidden="true" href="#cb5-21" tabindex="-1"></a><span class="va">$finished</span> <span class="op">=</span> <span class="fu">Select-String</span> <span class="op">-</span>Path <span class="va">$err</span> <span class="op">-</span>Pattern <span class="st">"^Sweep finished:"</span> <span class="op">|</span> <span class="fu">Select-Object</span> <span class="op">-</span>Last 1</span>
+<span id="cb5-22"><a aria-hidden="true" href="#cb5-22" tabindex="-1"></a><span class="va">$notConv</span>  <span class="op">=</span> <span class="op">(</span><span class="fu">Select-String</span> <span class="op">-</span>Path <span class="va">$err</span> <span class="op">-</span>Pattern <span class="st">"completed \(not converged\)"</span><span class="op">).</span><span class="fu">Count</span></span>
+<span id="cb5-23"><a aria-hidden="true" href="#cb5-23" tabindex="-1"></a><span class="fu">Write-Host</span> <span class="va">$finished</span><span class="op">.</span><span class="fu">Line</span></span>
+<span id="cb5-24"><a aria-hidden="true" href="#cb5-24" tabindex="-1"></a><span class="kw">if</span> <span class="op">(</span><span class="va">$notConv</span> <span class="op">-</span>gt 0<span class="op">)</span> <span class="op">{</span> <span class="fu">Write-Warning</span> <span class="st">"$notConv case(s) completed without converging."</span> <span class="op">}</span></span>
+<span id="cb5-25"><a aria-hidden="true" href="#cb5-25" tabindex="-1"></a></span>
+<span id="cb5-26"><a aria-hidden="true" href="#cb5-26" tabindex="-1"></a><span class="kw">exit</span> <span class="va">$code</span></span></code></pre></div></div>
+<p>Three decisions are in it. It refuses to start if the variants folder exists, with a message in your words rather than the application’s. It saves the version, a hash of the sweep file and the full stderr next to the results. And it separates two outcomes that exit 0 hides: a case that did not converge produces a warning, and whether that fails the study is your policy. A study in which a non-converged case is a defect should <code>exit 3</code> there.</p>
+<h3 data-number="34.7.1" id="example-reproducible-study-headless-5-1-in-ci"><span class="header-section-number">34.7.1</span> 5.1 In CI<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-5-1-in-ci">#</a></h3>
+<p>On a self-hosted Windows runner with WSL2 and OpenFOAM installed, call the script as a step; the step fails on any non-zero code. A hosted runner without WSL2 cannot run OpenFOAM, and the command exits 1 with the installation message of table <a class="xref xref-tbl" href="example-reproducible-study-headless.html#tbl:hl-install">Table 34.1</a>.</p>
+<h3 data-number="34.7.2" id="example-reproducible-study-headless-5-2-interruption"><span class="header-section-number">34.7.2</span> 5.2 Interruption<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-5-2-interruption">#</a></h3>
+<p>Press Ctrl+C once: running cases are stopped, the command exits 1, and each stopped case is reported as <code>cancelled by Ctrl+C … and was stopped; run the sweep again to finish it</code>, or <code>not started: the sweep was cancelled by Ctrl+C; …</code>. Press it a second time and the command quits without waiting, with a warning that processes may remain in the WSL2 distribution; <code>wsl --shutdown</code> ends them. A timeout is reported as <code>timed out after 60 minutes … and was stopped; check the case, or raise case_timeout_minutes in the sweep file, then run it again</code>.</p>
+<p>After an interruption, delete the variants folder before running the sweep again: it exists.</p>
+<h2 data-number="34.8" id="example-reproducible-study-headless-6-reproducing-a-study-later"><span class="header-section-number">34.8</span> 6. Reproducing a study later<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-6-reproducing-a-study-later">#</a></h2>
+<p>A headless study is reproducible when you can state what produced it. Keep:</p>
+<div class="table-wrap"><table data-num="34.5" id="tbl:hl-keep">
+<caption><span class="caption-label">TBL 34.5</span> What to keep</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Item</th>
+<th scope="col">Where</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Sweep file</td>
+<td>in version control with the base case</td>
+</tr>
+<tr class="even">
+<td>Base case folder</td>
+<td>in version control, or a hash of it</td>
+</tr>
+<tr class="odd">
+<td>ORION version</td>
+<td><code>orion --version</code> output</td>
+</tr>
+<tr class="even">
+<td>OpenFOAM installation</td>
+<td>the <code>Using …</code> stderr line, and the <code>Build:</code>/<code>Version:</code> header of <code>run.log</code></td>
+</tr>
+<tr class="odd">
+<td>Distribution and version flags</td>
+<td>the command line</td>
+</tr>
+<tr class="even">
+<td>Per-run record</td>
+<td><code>sweep_params.json</code>, <code>mesh.log</code>, <code>run.log</code> in each variant</td>
+</tr>
+<tr class="odd">
+<td>The runs</td>
+<td><code>&lt;project&gt;.runs.json</code> (Run History)</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: file names from <code>crates/run-control/src/sweep.rs</code> and the run history writer.</em></p>
+<p>The evidence for reproducibility in the repository is the pitzDaily gate: the headless fields agree with a hand run to 1e-6 relative L2 norm on both OpenFOAM lines (<code>VERIFIED</code>). It does not follow that a different core count or a different installation gives identical numbers; compare to a tolerance and say which.</p>
+<h2 data-number="34.9" id="example-reproducible-study-headless-7-what-if-it-goes-wrong"><span class="header-section-number">34.9</span> 7. What if it goes wrong<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-7-what-if-it-goes-wrong">#</a></h2>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p><strong>Exit 2 and a message beginning <code>sweep file is invalid:</code>.</strong> The text names the key and the fix. Check that every parameter is one of the seven listed in section 2.1 and every value a positive number (angles: below 90 in magnitude).</p>
+<p><strong><code>the case variants folder … already exists from an earlier sweep.</code></strong> Delete or move <code>&lt;stem&gt;-variants</code>. Each rerun needs a fresh folder.</p>
+<p><strong><code>the base case folder '…' does not exist.</code></strong> A relative <code>base_case</code> is resolved against the sweep file’s folder, not the working directory.</p>
+<p><strong>Exit 1 with <code>the mesh failed the quality check</code>.</strong> The case’s mesh fails <code>checkMesh</code>. Read <code>mesh.log</code>. A viscosity or end-time sweep does not change the mesh, so a mesh failure is in the base case.</p>
+<p><strong>A case fails with a solver floating-point error.</strong> Read <code>run.log</code>. The repository’s exit-code test uses <code>kinematic_viscosity = 1e300</code> to cause one: an absurd value fails the case and the sweep exits 1 (<code>VERIFIED</code>).</p>
+<p><strong>All cases <code>completed (not converged)</code>.</strong> <code>endTime</code> is too small for the case. Add an <code>end_time</code> row, or raise it in the base case.</p>
+<p><strong>A case has only <code>processor*</code> folders.</strong> It fails; reconstruct the case first.</p>
+<p><strong>The sweep hangs on the first case.</strong> The WSL2 distribution is stopped or unreachable: <code>WSL2 distribution '…' could not be reached</code>. Start it with <code>wsl -d &lt;name&gt;</code>.</p>
+</div>
+<h2 data-number="34.10" id="example-reproducible-study-headless-8-variations-and-exercises"><span class="header-section-number">34.10</span> 8. Variations and exercises<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-8-variations-and-exercises">#</a></h2>
+<ol type="1">
+<li><strong>Time budget.</strong> Set <code>case_timeout_minutes = 1</code> on a case that needs longer. Read the failure line, the exit code and the state of the variant folder.</li>
+<li><strong>End-time study.</strong> Run <code>end_time</code> = 100, 200, 400 on the same case. How does the residual at the end change? At what row does the status turn from “not converged” to converged?</li>
+<li><strong>Concurrency.</strong> Run six cases with <code>concurrency</code> 1, 2 and 6. Time each. Compare against the core division of section 3.1.</li>
+<li><strong>Exit codes.</strong> Run a sweep with a misspelled parameter, a sweep with a missing file, and a sweep with <code>--openfoam Ubuntu:12</code>. Tabulate the exit codes against table <a class="xref xref-tbl" href="example-reproducible-study-headless.html#tbl:hl-exit">Table 34.2</a> before you run.</li>
+<li><strong>Your wrapper.</strong> Extend the script of section 5 to write a CSV with one line per case: the case number, the viscosity from <code>sweep_params.json</code>, the status from stderr and the iteration count from the last <code>Time =</code> line of <code>run.log</code>.</li>
+</ol>
+<h2 data-number="34.11" id="example-reproducible-study-headless-summary"><span class="header-section-number">34.11</span> Summary<a aria-label="Link to this section" class="headerlink" href="#example-reproducible-study-headless-summary">#</a></h2>
+<ul>
+<li><code>orion run-script &lt;sweep.toml&gt; --headless</code> runs a set of case variants from one base case, one row per case.</li>
+<li>A sweep can vary seven numbers: <code>end_time</code>, <code>delta_t</code>, <code>write_interval</code>, <code>kinematic_viscosity</code>, <code>alpha_deg</code>, <code>beta_deg</code> and <code>inlet_speed</code>. For schemes or turbulence models use <code>orion compare-study</code>; all else is a different base case.</li>
+<li>Exit 0 means completion, not convergence; read stderr for the difference. Exit 1 is a failure; exit 2 is an invalid sweep file or invocation.</li>
+<li>The variants folder must be new, the solver uses one core unless <code>cores_per_case</code> says otherwise, and the meshing cores are divided between concurrent cases.</li>
+<li>The runs appear in Run History as Headless rows; Post-Processing reads the open project’s own case folder.</li>
+<li>Keep the sweep file, the base case, the version and the logs with the results.</li>
+</ul>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/37-example-reproducible-study-headless.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="example-design-iteration-with-history.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 33: Example 5: Design Iteration with Change History, Suppression and Rollback</span></a><a class="pager-next" rel="next" href="downloads-and-videos.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 35: Downloadable examples and video tutorials</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#example-reproducible-study-headless-objectives">Objectives</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-prerequisites">Prerequisites</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-1-the-command">1. The command</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-1-1-choosing-the-installation">1.1 Choosing the installation</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-1-2-exit-codes">1.2 Exit codes</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-2-the-sweep-file">2. The sweep file</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-2-1-the-sweepable-parameters">2.1 The sweepable parameters</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-2-2-what-kinematic-viscosity-does-not-change">2.2 What kinematic_viscosity does not change</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-3-what-the-command-does">3. What the command does</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-3-1-cores">3.1 Cores</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-4-a-reynolds-number-study-of-the-step-flow">4. A Reynolds-number study of the step flow</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-4-1-the-plan">4.1 The plan</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-4-2-the-mesh-and-y-drift">4.2 The mesh and y + y^+ drift</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-4-3-run-it">4.3 Run it</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-4-4-the-results">4.4 The results</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-5-a-wrapper-that-fails-properly">5. A wrapper that fails properly</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-5-1-in-ci">5.1 In CI</a></li><li class="toc-l3"><a href="#example-reproducible-study-headless-5-2-interruption">5.2 Interruption</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-6-reproducing-a-study-later">6. Reproducing a study later</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-7-what-if-it-goes-wrong">7. What if it goes wrong</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-8-variations-and-exercises">8. Variations and exercises</a></li><li class="toc-l2"><a href="#example-reproducible-study-headless-summary">Summary</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16 S-04 Run &amp; Monitor - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="16 S-04 Run &amp; Monitor - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/s04-run-monitoring.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html" aria-current="page"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+  <ul class="nav-sections">
+<li><a href="#s04-run-monitoring-purpose">Purpose</a></li><li><a href="#s04-run-monitoring-when-the-tab-is-available">When the tab is available</a></li><li><a href="#s04-run-monitoring-anatomy">Anatomy</a></li><li><a href="#s04-run-monitoring-the-four-states">The four states</a></li><li><a href="#s04-run-monitoring-procedure-start-a-run">Procedure: start a run</a></li><li><a href="#s04-run-monitoring-status-lines">Status lines</a></li><li><a href="#s04-run-monitoring-convergence-two-rules">Convergence: two rules</a></li><li><a href="#s04-run-monitoring-pausing-stopping-and-resuming">Pausing, stopping and resuming</a></li><li><a href="#s04-run-monitoring-the-plots">The plots</a></li><li><a href="#s04-run-monitoring-guards-limits-and-warnings">Guards, limits and warnings</a></li><li><a href="#s04-run-monitoring-the-finished-run">The finished run</a></li><li><a href="#s04-run-monitoring-messages-and-what-to-do">Messages and what to do</a></li><li><a href="#s04-run-monitoring-run-history">Run History</a></li><li><a href="#s04-run-monitoring-run-queue">Run queue</a></li><li><a href="#s04-run-monitoring-tips">Tips</a></li><li><a href="#s04-run-monitoring-common-mistakes">Common mistakes</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part III</span><span class="sep" aria-hidden="true">/</span><span>Chapter 16</span></p>
+    <h1 id="s04-run-monitoring">S-04 Run & Monitor</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#s04-run-monitoring-purpose">Purpose</a></li><li class="toc-l2"><a href="#s04-run-monitoring-when-the-tab-is-available">When the tab is available</a></li><li class="toc-l2"><a href="#s04-run-monitoring-anatomy">Anatomy</a></li><li class="toc-l2"><a href="#s04-run-monitoring-the-four-states">The four states</a></li><li class="toc-l2"><a href="#s04-run-monitoring-procedure-start-a-run">Procedure: start a run</a></li><li class="toc-l3"><a href="#s04-run-monitoring-what-runs">What runs</a></li><li class="toc-l2"><a href="#s04-run-monitoring-status-lines">Status lines</a></li><li class="toc-l2"><a href="#s04-run-monitoring-convergence-two-rules">Convergence: two rules</a></li><li class="toc-l2"><a href="#s04-run-monitoring-pausing-stopping-and-resuming">Pausing, stopping and resuming</a></li><li class="toc-l3"><a href="#s04-run-monitoring-pause-and-continue">Pause and Continue</a></li><li class="toc-l3"><a href="#s04-run-monitoring-stop">Stop</a></li><li class="toc-l3"><a href="#s04-run-monitoring-stop-now">Stop now</a></li><li class="toc-l3"><a href="#s04-run-monitoring-resume">Resume</a></li><li class="toc-l3"><a href="#s04-run-monitoring-closing-the-application-during-a-run">Closing the application during a run</a></li><li class="toc-l3"><a href="#s04-run-monitoring-notifications">Notifications</a></li><li class="toc-l3"><a href="#s04-run-monitoring-when-the-process-cannot-be-confirmed-gone">When the process cannot be confirmed gone</a></li><li class="toc-l2"><a href="#s04-run-monitoring-the-plots">The plots</a></li><li class="toc-l2"><a href="#s04-run-monitoring-guards-limits-and-warnings">Guards, limits and warnings</a></li><li class="toc-l2"><a href="#s04-run-monitoring-the-finished-run">The finished run</a></li><li class="toc-l2"><a href="#s04-run-monitoring-messages-and-what-to-do">Messages and what to do</a></li><li class="toc-l2"><a href="#s04-run-monitoring-run-history">Run History</a></li><li class="toc-l2"><a href="#s04-run-monitoring-run-queue">Run queue</a></li><li class="toc-l2"><a href="#s04-run-monitoring-tips">Tips</a></li><li class="toc-l2"><a href="#s04-run-monitoring-common-mistakes">Common mistakes</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p>The <strong>Run &amp; Monitor</strong> tab (page heading <code>Run &amp; Monitor</code>) starts the OpenFOAM solver on the case that Case Setup wrote, shows the residuals and force coefficients as the solver produces them, stops and resumes it, and keeps a list of every run.</p>
+<h2 data-number="16.1" id="s04-run-monitoring-purpose"><span class="header-section-number">16.1</span> Purpose<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-purpose">#</a></h2>
+<ul>
+<li>Start the solver, on one core or several.</li>
+<li>Watch the residual of every solved field and, when force monitoring is on, the lift, drag and moment coefficients, with each value marked converged, not converged or diverging.</li>
+<li>Decide when a run counts as converged, by residuals or by a monitored quantity.</li>
+<li>Pause and continue a run, stop it cleanly, resume it later, or end it at once.</li>
+<li>Guard a run against divergence, long wall time and memory use, and keep the stored results within a size limit.</li>
+<li>Queue several cases and run them one after another or several at once.</li>
+<li>Read the convergence report, time averages and time-step check of a finished run.</li>
+<li>Lock, re-run, inspect the inputs of and delete entries of the Run History.</li>
+</ul>
+<h2 data-number="16.2" id="s04-run-monitoring-when-the-tab-is-available"><span class="header-section-number">16.2</span> When the tab is available<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-when-the-tab-is-available">#</a></h2>
+<p>The tab is greyed out until you click <strong>Solve</strong> on Case Setup. After a re-mesh it is greyed out again until the next <strong>Solve</strong>.</p>
+<p>If no OpenFOAM installation is chosen, <strong>Run</strong> is refused with a banner that has an <strong>Open Settings</strong> button (Chapter 21 lists the four banners). Choosing an installation clears the banner.</p>
+<h2 data-number="16.3" id="s04-run-monitoring-anatomy"><span class="header-section-number">16.3</span> Anatomy<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-anatomy">#</a></h2>
+<figure data-num="16.1" id="fig:s04-running">
+<a class="figure-link" data-themed-link="1" href="img/screens/s04-run-running-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s04-run-running-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s04-run-running-light.png"/><img alt="The Run &amp; Monitor screen with a running solver." decoding="async" height="1000" loading="lazy" src="img/screens/s04-run-running-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 16.1</span> The Run &amp; Monitor screen with a running solver.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<div class="table-wrap"><table data-num="16.1" id="tbl:23-1-anatomy">
+<caption><span class="caption-label">TBL 16.1</span> Anatomy.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Region</th>
+<th scope="col">Content</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Banners</td>
+<td>A refusal or failure banner (with <strong>Retry</strong>, <strong>Open Settings</strong> or <strong>Dismiss</strong>); the unconfirmed-process warning with <strong>Solver is gone</strong>; notes about the residuals or an archived decomposition.</td>
+</tr>
+<tr class="even">
+<td>Status line</td>
+<td><code>Iteration N · Status: Running</code>, or the other statuses below. A spinner appears during parallel decompose, reconstruct and stop stages.</td>
+</tr>
+<tr class="odd">
+<td>Run controls</td>
+<td><strong>Run</strong> (or <strong>Stop</strong>, <strong>Pause</strong> or <strong>Continue</strong> and <strong>Stop now</strong> while running, or <strong>Resume</strong> after a stop). After a run ends, the restart options and the <strong>Convergence report</strong>.</td>
+</tr>
+<tr class="even">
+<td><strong>Residual</strong> plot</td>
+<td>One curve per solved field, residual against iteration, with <strong>Show residuals</strong> checkboxes, <strong>Residual shown</strong> (initial or final) and <strong>Reset view</strong>.</td>
+</tr>
+<tr class="odd">
+<td><strong>Convergence state</strong></td>
+<td>A fold listing each plotted value with its latest value, its criterion and its state.</td>
+</tr>
+<tr class="even">
+<td><strong>Force coefficients</strong> plot</td>
+<td>Cl, Cd and Cm against iteration.</td>
+</tr>
+<tr class="odd">
+<td>Further plots</td>
+<td>Continuity errors, time-step continuity error, field minimum and maximum, probes and surface averages, when the solver wrote them.</td>
+</tr>
+<tr class="even">
+<td><strong>Monitoring layouts</strong></td>
+<td>Save and delete named arrangements of the plots.</td>
+</tr>
+<tr class="odd">
+<td><strong>Live field view</strong></td>
+<td>A fold with the fields of the latest time, following the solver.</td>
+</tr>
+<tr class="even">
+<td><strong>Solver log</strong></td>
+<td>The log as the solver writes it.</td>
+</tr>
+<tr class="odd">
+<td><strong>Run settings</strong> (Empty and Error states)</td>
+<td>Sections <strong>Parallel run</strong>, <strong>Guards and warnings</strong>, <strong>Run limits</strong> and <strong>Convergence</strong>, under a search box.</td>
+</tr>
+<tr class="even">
+<td><strong>Run History</strong></td>
+<td>The table of all runs of this project.</td>
+</tr>
+<tr class="odd">
+<td><strong>Queued runs</strong></td>
+<td>The run queue.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 data-number="16.4" id="s04-run-monitoring-the-four-states"><span class="header-section-number">16.4</span> The four states<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-the-four-states">#</a></h2>
+<div class="table-wrap"><table data-num="16.2" id="tbl:23-2-the-four-states">
+<caption><span class="caption-label">TBL 16.2</span> The four states.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">State</th>
+<th scope="col">What you see</th>
+<th scope="col">How you get there</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Empty</strong></td>
+<td><code>No run started yet.</code> and <strong>Run</strong>; <strong>Run settings</strong>; <strong>Run History</strong>.</td>
+<td>The first visit, before any run in this session.</td>
+</tr>
+<tr class="even">
+<td><strong>Loading</strong></td>
+<td><code>Starting solver…</code> with a spinner. After 10 seconds a <strong>Cancel</strong> button appears.</td>
+<td>Right after <strong>Run</strong>, until the first residual sample arrives.</td>
+</tr>
+<tr class="odd">
+<td><strong>Populated</strong></td>
+<td>Status line, controls, the two plots, the Run History.</td>
+<td>While a run is going, and after it ends.</td>
+</tr>
+<tr class="even">
+<td><strong>Error</strong></td>
+<td>A banner describing the failure, with <strong>Retry</strong> or <strong>Open Settings</strong>; then Run settings and Run History.</td>
+<td>A run that cannot start or ends abnormally.</td>
+</tr>
+</tbody>
+</table></div>
+<figure data-num="16.2" id="fig:s04-converged">
+<a class="figure-link" data-themed-link="1" href="img/screens/s04-run-converged-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s04-run-converged-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s04-run-converged-light.png"/><img alt="A run that has converged." decoding="async" height="1000" loading="lazy" src="img/screens/s04-run-converged-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 16.2</span> A run that has converged.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<figure data-num="16.3" id="fig:s04-failed">
+<a class="figure-link" data-themed-link="1" href="img/screens/s04-run-failed-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s04-run-failed-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s04-run-failed-light.png"/><img alt="A run that failed." decoding="async" height="1000" loading="lazy" src="img/screens/s04-run-failed-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 16.3</span> A run that failed.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<figure data-num="16.4" id="fig:s04-idle">
+<a class="figure-link" data-themed-link="1" href="img/screens/s04-run-idle-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s04-run-idle-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s04-run-idle-light.png"/><img alt="The Empty state with Run settings and an empty history." decoding="async" height="1000" loading="lazy" src="img/screens/s04-run-idle-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 16.4</span> The Empty state with Run settings and an empty history.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<h2 data-number="16.5" id="s04-run-monitoring-procedure-start-a-run"><span class="header-section-number">16.5</span> Procedure: start a run<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-procedure-start-a-run">#</a></h2>
+<ol type="1">
+<li>Open <strong>Run &amp; Monitor</strong>.</li>
+<li>In <strong>Run settings &gt; Parallel run</strong>, check <strong>Core count</strong>. It is the same number as <strong>Parallel core count</strong> on the Mesh screen; changing one changes the other. The default is your physical cores minus one. For a core count above 1, choose the <strong>Decomposition method</strong>.</li>
+<li>Optionally set guards, limits and a stopping rule (below).</li>
+<li>Click <strong>Run</strong> (or press F5).</li>
+</ol>
+<p><strong>Expected result.</strong> <code>Starting solver…</code>, then <code>Iteration N · Status: Running</code> and the plots start to fill. The tab you are on does not matter: ORION polls the run on every frame, so you may go to another tab and come back.</p>
+<p><strong>How you know it worked.</strong> The iteration number rises and the <strong>Residual</strong> plot grows. Every solver-start failure shows one of the banners in “Messages” below.</p>
+<h3 data-number="16.5.1" id="s04-run-monitoring-what-runs"><span class="header-section-number">16.5.1</span> What runs<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-what-runs">#</a></h3>
+<div class="table-wrap"><table data-num="16.3" id="tbl:23-3-what-runs">
+<caption><span class="caption-label">TBL 16.3</span> What runs.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Core count</th>
+<th scope="col">Programs</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>The solver alone: the application of the case’s solver family (<code>simpleFoam</code>, <code>pimpleFoam</code>, <code>rhoSimpleFoam</code>, <code>rhoPimpleFoam</code> or <code>icoFoam</code> on v2406; <code>foamRun -solver &lt;module&gt;</code> on OpenFOAM 11).</td>
+</tr>
+<tr class="even">
+<td>2 to 256</td>
+<td><code>decomposePar</code>, then <code>mpirun</code> with the solver in parallel, then the reconstruct step for the final time. The status line names the stage: <code>Decomposing the case</code>, <code>Reconstructing the final time</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>For a parallel run, ORION writes <code>system/decomposeParDict</code> for you. If the case folder already has <code>processor&lt;N&gt;</code> folders from an earlier run or from meshing, they are moved to a folder <code>.orion-decompositions</code> inside the case, and the screen shows <code>Earlier parallel results kept in .orion-decompositions/&lt;id&gt;; reconstruct them from there if needed. Archives are never deleted automatically and take disk space: remove old ones yourself when they are no longer needed.</code></p>
+<p><strong>Restart from.</strong> When a run has ended or been stopped, the control offers <strong>Latest time</strong> (carry on from the last written time), <strong>Selected time</strong> (choose a written time under <strong>Restart time</strong>) or <strong>Start</strong> (begin again from the initial fields). <strong>Clear results written after the restart time</strong> deletes later times so old and new results do not mix; it asks first in <strong>Clear later results?</strong> with the safe option default. A run that already reached its end time has nothing left to compute: choose <strong>Start</strong>, or change the end time in Case Setup.</p>
+<p>The first run starts at time 0. Before every run the preflight check of Chapter 22 runs on the case files.</p>
+<h2 data-number="16.6" id="s04-run-monitoring-status-lines"><span class="header-section-number">16.6</span> Status lines<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-status-lines">#</a></h2>
+<div class="table-wrap"><table data-num="16.4" id="tbl:23-4-status-lines">
+<caption><span class="caption-label">TBL 16.4</span> Status lines.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Text</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Starting solver…</code></td>
+<td>The solver process has been launched; no residual yet.</td>
+</tr>
+<tr class="even">
+<td><code>Iteration N · Status: Running</code></td>
+<td>Iterating.</td>
+</tr>
+<tr class="odd">
+<td><code>Iteration N · Status: Decomposing the case…</code> and similar</td>
+<td>A parallel stage is running.</td>
+</tr>
+<tr class="even">
+<td><code>Iteration N · Status: Paused</code></td>
+<td>You pressed <strong>Pause</strong>.</td>
+</tr>
+<tr class="odd">
+<td><code>Status: &lt;quantity&gt; converged — writing the final time step</code></td>
+<td>A monitored quantity met its criterion; the solver was asked to write once more and stop.</td>
+</tr>
+<tr class="even">
+<td><code>Iteration N · Status: Stopping the solver…</code></td>
+<td>You pressed <strong>Stop</strong>; the solver is ending.</td>
+</tr>
+<tr class="odd">
+<td><code>Status: Converged</code></td>
+<td>The run met the residual criteria at the end.</td>
+</tr>
+<tr class="even">
+<td><code>Status: Converged — Cd</code></td>
+<td>The monitored quantity (Cd, Cl or Cm) met its criterion.</td>
+</tr>
+<tr class="odd">
+<td><code>Status: Finished (not converged)</code></td>
+<td>The solver ended normally but did not meet the criteria.</td>
+</tr>
+<tr class="even">
+<td><code>Iteration N · Status: Stopped (resumable)</code></td>
+<td>You stopped it; the written times are kept.</td>
+</tr>
+<tr class="odd">
+<td><code>Status: Failed</code></td>
+<td>The solver or a stage ended abnormally.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 data-number="16.7" id="s04-run-monitoring-convergence-two-rules"><span class="header-section-number">16.7</span> Convergence: two rules<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-convergence-two-rules">#</a></h2>
+<p><strong>Residual convergence.</strong> When the solver ends normally (exit code 0), the run is <code>Converged</code> if the last residual sample is below the residual targets of the case: the velocity components that were solved, <code>p</code> and the turbulence fields must each be under their target. The targets are the ones written into <code>residualControl</code> in <code>system/fvSolution</code> from Case Setup’s <strong>Residual target</strong> fields (defaults <code>p</code> 1e-4, <code>U</code> 1e-5, turbulence 1e-5). Otherwise the run is <code>Finished (not converged)</code>. OpenFOAM also stops on its own at those targets, or at the end of the run. If the residuals cannot be read from the solver’s output, convergence on residuals cannot be detected, and the screen says so: <code>Residuals could not be read from this solver's output (unrecognised time format '&lt;value&gt;'), so convergence on residuals cannot be detected.</code></p>
+<p><strong>Convergence state.</strong> The fold <code>Convergence state: N converged, N not converged, N diverging</code> lists each plotted value (residuals, force coefficients and others) with <strong>Latest</strong>, <strong>Criterion</strong> and <strong>State</strong>. A residual is judged against its target; a coefficient against a tolerance in percent over a window (<code>Tolerance of &lt;value&gt; in percent over the window</code>). You can edit a value’s criterion there.</p>
+<p><strong>Monitored quantity.</strong> This rule can end a run early. In <strong>Run settings &gt; Convergence</strong>, tick <strong>Stop on monitored quantity</strong> and fill in:</p>
+<div class="table-wrap"><table data-num="16.5" id="tbl:23-5-convergence-two-rules">
+<caption><span class="caption-label">TBL 16.5</span> Convergence: two rules.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Default</th>
+<th scope="col">Range</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Quantity</strong></td>
+<td><code>Cl</code></td>
+<td><code>Cl</code>, <code>Cd</code>, <code>Cm</code></td>
+<td>The coefficient to watch. Force monitoring must be on in Case Setup.</td>
+</tr>
+<tr class="even">
+<td><strong>Tolerance (%)</strong></td>
+<td>0.1</td>
+<td>greater than 0</td>
+<td>The allowed spread.</td>
+</tr>
+<tr class="odd">
+<td><strong>Window (iterations)</strong></td>
+<td>100</td>
+<td>whole number greater than 0</td>
+<td>How many of the latest samples to look at.</td>
+</tr>
+<tr class="even">
+<td><strong>Apply</strong></td>
+<td></td>
+<td></td>
+<td>Validates and stores the rule.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The run counts as converged when, over the last <code>Window</code> samples,</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mo>max</mo><mo>−</mo><mo>min</mo></mrow><mrow><mo>max</mo><mrow><mo form="prefix" stretchy="true">(</mo><mrow><mo form="prefix" stretchy="true">|</mo><mtext mathvariant="normal">mean</mtext><mo form="postfix" stretchy="true">|</mo></mrow><mo>,</mo><mspace width="0.278em"></mspace><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup><mo form="postfix" stretchy="true">)</mo></mrow></mrow></mfrac><mo>×</mo><mn>100</mn><mo>&lt;</mo><mtext mathvariant="normal">Tolerance</mtext><mi>.</mi></mrow><annotation encoding="application/x-tex">\frac{\max - \min}{\max(|\text{mean}|,\; 10^{-6})} \times 100 &lt; \text{Tolerance}.</annotation></semantics></math></p>
+<p>The floor of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup><annotation encoding="application/x-tex">10^{-6}</annotation></semantics></math> on the denominator lets a quantity that oscillates around zero (typical for Cm) be judged on its absolute spread. When the rule fires, ORION asks the solver to write once more (<code>stopAt writeNow</code>), waits up to 120 seconds for it to finish, then marks the run <code>Converged — &lt;quantity&gt;</code>. If the final write cannot be requested or times out, the solver is stopped instead, a note says so (for example <code>The solver did not finish its final write within 120 s, so it was stopped; it resumes from its last written time directory.</code>), and the run still ends as converged.</p>
+<div class="table-wrap"><table data-num="16.6" id="tbl:23-6-convergence-two-rules">
+<caption><span class="caption-label">TBL 16.6</span> Convergence: two rules.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message next to Apply</th>
+<th scope="col">Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Enter a valid tolerance percentage (a number such as 0.1).</code></td>
+<td>Not a number.</td>
+</tr>
+<tr class="even">
+<td><code>Enter a tolerance percentage greater than 0.</code></td>
+<td>Zero or negative.</td>
+</tr>
+<tr class="odd">
+<td><code>Enter a valid iteration window (a whole number such as 100).</code></td>
+<td>Not a whole number.</td>
+</tr>
+<tr class="even">
+<td><code>Enter an iteration window greater than 0.</code></td>
+<td>Zero.</td>
+</tr>
+</tbody>
+</table></div>
+<p>When any run converges, ORION switches to the <strong>Post-Processing</strong> tab by itself and loads the fields.</p>
+<h2 data-number="16.8" id="s04-run-monitoring-pausing-stopping-and-resuming"><span class="header-section-number">16.8</span> Pausing, stopping and resuming<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-pausing-stopping-and-resuming">#</a></h2>
+<h3 data-number="16.8.1" id="s04-run-monitoring-pause-and-continue"><span class="header-section-number">16.8.1</span> Pause and Continue<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-pause-and-continue">#</a></h3>
+<p>While a run is going, <strong>Pause</strong> freezes the solver where it is without stopping it (<code>Status: Paused</code>), and <strong>Continue</strong> lets it go on from where it stopped.</p>
+<h3 data-number="16.8.2" id="s04-run-monitoring-stop"><span class="header-section-number">16.8.2</span> Stop<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-stop">#</a></h3>
+<p>Click <strong>Stop</strong> (or press Shift+F5). The solver is asked to write its final results and end; the status shows <code>Status: Stopping the solver…</code> and <strong>Stop</strong> is greyed out so it cannot be pressed twice. The solver gets 30 seconds to end its current step and, for a parallel run, for <code>mpirun</code> to end its ranks. After that it is killed. When the process has really ended, the status becomes <code>Stopped (resumable)</code>, and <strong>Resume</strong> appears. The times already written are kept; an incomplete, half-written reconstructed time is removed.</p>
+<p>If the stop was not clean, a banner explains, for example <code>The run was stopped, but not cleanly: &lt;note&gt;</code> with <code>Click Resume to continue from the last written time.</code> or <code>The run is stopping, but &lt;problem&gt;</code> with <code>Fix that, then click Resume.</code></p>
+<h3 data-number="16.8.3" id="s04-run-monitoring-stop-now"><span class="header-section-number">16.8.3</span> Stop now<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-stop-now">#</a></h3>
+<p>While the run is running or stopping, <strong>Stop now</strong> ends the solver and every process it started at once, without a final write and without waiting out the 30 seconds.</p>
+<h3 data-number="16.8.4" id="s04-run-monitoring-resume"><span class="header-section-number">16.8.4</span> Resume<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-resume">#</a></h3>
+<p><strong>Resume</strong> starts the solver again from the restart time you chose (the latest written time by default). Parallel runs restart on the same core count. The Solver log continues the earlier log below a line that says the stopped run’s log ends there.</p>
+<h3 data-number="16.8.5" id="s04-run-monitoring-closing-the-application-during-a-run"><span class="header-section-number">16.8.5</span> Closing the application during a run<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-closing-the-application-during-a-run">#</a></h3>
+<p>Closing the window while a solve runs opens <strong>A solve is still running</strong> with <strong>Keep running and close</strong>, <strong>Stop and close</strong> and <strong>Stop now and close</strong>.</p>
+<h3 data-number="16.8.6" id="s04-run-monitoring-notifications"><span class="header-section-number">16.8.6</span> Notifications<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-notifications">#</a></h3>
+<p>When a run finishes, fails or converges, ORION raises a Windows notification (<code>ORION: run converged</code>, <code>ORION: run finished</code> or <code>ORION: run failed</code>) that names the project and the next action. A sound can be turned on in Settings &gt; General.</p>
+<h3 data-number="16.8.7" id="s04-run-monitoring-when-the-process-cannot-be-confirmed-gone"><span class="header-section-number">16.8.7</span> When the process cannot be confirmed gone<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-when-the-process-cannot-be-confirmed-gone">#</a></h3>
+<p>If a stopped or killed process cannot be confirmed ended, ORION writes a marker file <code>.orion-unconfirmed-process</code> into the case folder and refuses every run, resume and mesh in it. A warning is shown on both the Mesh and Run screens:</p>
+<p><code>A solver or mesher that was stopped in this case could not be confirmed ended, so running, resuming and meshing are off. End it with 'wsl --shutdown' in a terminal first: clicking 'Solver is gone' while it is still alive can corrupt the case.</code></p>
+<p>The button <strong>Solver is gone</strong> removes the marker. Use it only after you have ended the process, for example with <code>wsl --shutdown</code> in a Windows terminal. The marker survives a restart of ORION, because it is a file.</p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>Clicking <strong>Solver is gone</strong> while a solver is still writing to the case can corrupt the case. <code>wsl --shutdown</code> ends every WSL2 distribution, including other things you may be running in them.</p>
+</div>
+<h2 data-number="16.9" id="s04-run-monitoring-the-plots"><span class="header-section-number">16.9</span> The plots<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-the-plots">#</a></h2>
+<p>The <strong>Residual</strong> plot shows the residual of each solved field against iteration, with one line per field; for a transient run it takes one sample per time step. <strong>Residual shown</strong> switches between the initial residual (before each solve) and the final one (after it). The checkboxes under <strong>Show residuals</strong> hide or show a field’s line at once. The plots are interactive: drag to pan, scroll to zoom, hover a line to read the exact stored value, and <strong>Reset view</strong> (or a double click) fits the plot to all values again. They update as new samples arrive, from files read without disturbing the solver that is still writing them.</p>
+<p>The plots export from the buttons under each: <strong>Export residuals (CSV)…</strong> and <strong>Export residual plot (PNG)…</strong>, and the same for force coefficients, continuity errors and field minimum and maximum.</p>
+<p>Further plots appear when the solver wrote the data: <strong>Continuity errors</strong> and <strong>Time step continuity error</strong>, <strong>Field minimum and maximum</strong> (switched on by the function object in Case Setup), <strong>Probes</strong> and <strong>Surface averages</strong>.</p>
+<p><strong>Probes.</strong> Under <strong>Probes</strong>, <strong>Add probe at x y z (metres)</strong> adds a probe during a run; probes can be removed again. The probed values are plotted per probe.</p>
+<p><strong>Monitoring layouts.</strong> Type a <strong>Layout name</strong> and click <strong>Save layout</strong> to keep the current arrangement of plots (which are shown, residual kind). Saving over an existing name asks <strong>Replace layout</strong> or <strong>Keep existing layout</strong>. <strong>Delete layout</strong> asks before deleting (<strong>Keep layout</strong> is the safe choice).</p>
+<p><strong>Live field view.</strong> The folded <strong>Live field view</strong> shows the fields of the latest time directory, following the solver while it runs and showing the final time after it ends. Large cases use a low-quality live view to stay responsive.</p>
+<p>The <strong>Force coefficients</strong> plot shows Cl, Cd and Cm as the solver writes them. Before there are samples it reads <code>No force-coefficient data yet — Cl, Cd and Cm are plotted as the solver writes them.</code> If you left <strong>Monitor forces and moments</strong> off in Case Setup, there is nothing to plot, and the Monitored quantity rule cannot work.</p>
+<h2 data-number="16.10" id="s04-run-monitoring-guards-limits-and-warnings"><span class="header-section-number">16.10</span> Guards, limits and warnings<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-guards-limits-and-warnings">#</a></h2>
+<p>Under <strong>Run settings</strong>, the sections <strong>Guards and warnings</strong> and <strong>Run limits</strong> protect a run. All are off or empty by default.</p>
+<div class="table-wrap"><table data-num="16.7" id="tbl:s04-guards">
+<caption><span class="caption-label">TBL 16.7</span> Guards and limits.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Setting</th>
+<th scope="col">Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Stop if the run diverges</strong> with <strong>Residual limit</strong></td>
+<td>Stops the solver, without a write, when an initial residual passes the limit or is not a number, and keeps the last good time.</td>
+</tr>
+<tr class="even">
+<td><strong>Warn above Courant number</strong></td>
+<td>The monitoring view warns when the maximum Courant number passes the value.</td>
+</tr>
+<tr class="odd">
+<td><strong>Wall-time limit (minutes)</strong></td>
+<td>The run stops with a final write once the solver has run this long.</td>
+</tr>
+<tr class="even">
+<td><strong>Memory cap (GB)</strong></td>
+<td>The run stops with a final write once the solver, all its processes together, uses this much memory.</td>
+</tr>
+<tr class="odd">
+<td><strong>Results storage limit (GB)</strong></td>
+<td>Warns when the stored time folders grow past the limit and offers <strong>Remove older times…</strong>, which asks in <strong>Remove older times?</strong> and never removes the latest valid time.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Run warnings.</strong> The heading <strong>Run warnings</strong> collects what the run shows: residual growth, a high Courant number and negative values in fields that must be positive; it reads <code>No warnings.</code> when there are none. Queued runs and headless sweeps get the same guards and record their inputs.</p>
+<p><strong>Change run parameters.</strong> While a transient run is going, the fold <strong>Change run parameters</strong> lets you edit run parameters and click <strong>Apply to running solver</strong>; the solver reads the new values at its next time step and the change is recorded.</p>
+<h2 data-number="16.11" id="s04-run-monitoring-the-finished-run"><span class="header-section-number">16.11</span> The finished run<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-the-finished-run">#</a></h2>
+<p>When a run has ended, three folds appear under the controls.</p>
+<ul>
+<li><strong>Convergence report: PASS</strong> or <strong>FAIL</strong>: each field’s final residual against its target, each force coefficient’s change over the last 10 % of iterations against your tolerance, an estimate of each coefficient’s remaining iterative error, and one verdict. A transient run adds the suggested time to start averaging.</li>
+<li>A time-step check headed by the largest and mean Courant number, with warnings when the Courant number is above its limit or the time step is too large for the case’s physical time scale.</li>
+<li><strong>Time averages and spectrum (transient run)</strong>: type <strong>Average from (s)</strong> (or take the suggested start) to see the time average and RMS of the force coefficients and the lift coefficient’s peak frequency. The same numbers come from <code>orion average</code> and <code>orion spectrum</code> (Chapter 26).</li>
+</ul>
+<p>A note under the plots shows <code>Time remaining:</code> with the estimated time left and its accuracy while a run goes.</p>
+<h2 data-number="16.12" id="s04-run-monitoring-messages-and-what-to-do"><span class="header-section-number">16.12</span> Messages and what to do<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-messages-and-what-to-do">#</a></h2>
+<div class="table-wrap"><table data-num="16.8" id="tbl:23-7-messages-and-what-to-do">
+<caption><span class="caption-label">TBL 16.8</span> Messages and what to do.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">Cause</th>
+<th scope="col">What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Could not start the solver: WSL2 distribution '&lt;d&gt;' was not found.</code> / <code>Open Settings &gt; OpenFOAM to choose a distribution, then click Retry.</code></td>
+<td>The chosen distribution no longer exists or was renamed.</td>
+<td>Choose another in Settings, then <strong>Retry</strong>.</td>
+</tr>
+<tr class="even">
+<td><code>Could not start the solver: &lt;message&gt;</code> / <code>Click Retry once that is fixed.</code></td>
+<td>The process could not be created.</td>
+<td>Read the message; <strong>Retry</strong>.</td>
+</tr>
+<tr class="odd">
+<td><code>Could not start the solver: the run settings have no core count.</code> / <code>Enter a core count from 1 to 256 in "Core count", then click Retry.</code></td>
+<td>The core-count field is empty or invalid.</td>
+<td>Enter a whole number from 1 to 256.</td>
+</tr>
+<tr class="even">
+<td><code>Could not start the solver: the chosen OpenFOAM installation is missing from WSL2 distribution '&lt;d&gt;' (no &lt;bashrc&gt;).</code></td>
+<td>The installation was removed.</td>
+<td>Choose another in Settings.</td>
+</tr>
+<tr class="odd">
+<td><code>The case cannot run yet: &lt;problem&gt;</code> / <code>Fix it, then click Run again.</code></td>
+<td>The preflight check found a missing field, a patch without a boundary condition or an incomplete <code>fvSchemes</code>.</td>
+<td>Fix what it names, usually in Case Setup.</td>
+</tr>
+<tr class="even">
+<td><code>Could not start the solver: &lt;program&gt; was not found in the OpenFOAM installation in WSL2 distribution '&lt;d&gt;'.</code></td>
+<td>An incomplete installation.</td>
+<td>Reinstall it, or choose another.</td>
+</tr>
+<tr class="odd">
+<td><code>The solver process stopped unexpectedly: WSL2 distribution became unreachable.</code> / <code>Open Settings &gt; OpenFOAM to check the distribution.</code></td>
+<td>WSL was shut down or crashed.</td>
+<td>Check WSL, then <strong>Retry</strong>.</td>
+</tr>
+<tr class="even">
+<td><code>The solver process stopped unexpectedly: &lt;program&gt; exited with code &lt;n&gt;.</code> / <code>Click this run's row in Run History to open its solver log and see why, then click Retry.</code></td>
+<td>The solver crashed or diverged, or a dictionary was wrong.</td>
+<td>Open the log (below), find the first <code>FOAM FATAL</code> message, fix the cause.</td>
+</tr>
+<tr class="odd">
+<td><code>The solver process stopped unexpectedly: the next stage could not start (&lt;message&gt;)</code> / <code>Click Retry to run the case again.</code></td>
+<td>A later stage of a parallel run could not start.</td>
+<td>Read the message; <strong>Retry</strong>.</td>
+</tr>
+<tr class="even">
+<td><code>A run is already in progress.</code> / <code>Stop the current run, then click Re-run.</code></td>
+<td>You clicked <strong>Re-run</strong> on a history row while a run was going.</td>
+<td>Stop it first.</td>
+</tr>
+<tr class="odd">
+<td><code>The solver log could not be written (&lt;error&gt;).</code></td>
+<td>The case folder is not writable.</td>
+<td>Fix the folder.</td>
+</tr>
+<tr class="even">
+<td><code>The run history could not be saved: &lt;error&gt;.</code></td>
+<td>The <code>&lt;name&gt;.runs.json</code> file is not writable.</td>
+<td>Check the project folder.</td>
+</tr>
+<tr class="odd">
+<td><code>The Run History could not be read: &lt;problem&gt;.</code></td>
+<td>The file is damaged.</td>
+<td>Close other programs using the project folder, open the tab again.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Clicking <strong>Retry</strong> clears the banner and starts the case again. On refusals that offer <strong>Open Settings</strong> nothing starts.</p>
+<h2 data-number="16.13" id="s04-run-monitoring-run-history"><span class="header-section-number">16.13</span> Run History<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-run-history">#</a></h2>
+<p>At the bottom of the screen the <strong>Run History</strong> table lists every run of the project, from interactive runs and from headless sweeps.</p>
+<div class="table-wrap"><table data-num="16.9" id="tbl:23-8-run-history">
+<caption><span class="caption-label">TBL 16.9</span> Run History.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Column</th>
+<th scope="col">Content</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Run ID</strong></td>
+<td>A name such as <code>run-1-12345</code>. Click it to open that run’s solver log in the Windows text viewer.</td>
+</tr>
+<tr class="even">
+<td><strong>Started</strong></td>
+<td>UTC start time.</td>
+</tr>
+<tr class="odd">
+<td><strong>Status</strong></td>
+<td><code>Running</code>, <code>Converged</code>, <code>Finished (not converged)</code>, <code>Failed</code> or <code>Stopped</code>.</td>
+</tr>
+<tr class="even">
+<td><strong>Source</strong></td>
+<td><code>Interactive</code>, or <code>Headless</code> (hover shows <code>Sweep: &lt;script name&gt;</code>).</td>
+</tr>
+<tr class="odd">
+<td>(button)</td>
+<td><strong>Lock</strong> or <strong>Unlock</strong>.</td>
+</tr>
+<tr class="even">
+<td>(button)</td>
+<td><strong>Re-run</strong>.</td>
+</tr>
+<tr class="odd">
+<td>(button)</td>
+<td><strong>Inputs…</strong>, which rebuilds the exact inputs the run used (Chapter 25).</td>
+</tr>
+<tr class="even">
+<td>(button)</td>
+<td><strong>Delete</strong>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>With no runs the table reads <code>No runs recorded yet.</code> Every run is linked to the exact case inputs that made it (a hash of the inputs is shown), so they can be rebuilt later.</p>
+<ul>
+<li><strong>Lock</strong> protects a run. A locked run refuses <strong>Re-run</strong> and <strong>Delete</strong> with <code>this run is locked</code> and <code>Click Unlock on &lt;id&gt;'s row to re-run it.</code> (or <code>delete</code>). <strong>Unlock</strong> removes the protection.</li>
+<li><strong>Re-run</strong> starts a new run of the case that is in the case folder now. It does not restore the settings of the old row. It is refused while a run is in progress.</li>
+<li><strong>Delete</strong> opens <strong>Delete run?</strong> with <code>Delete &lt;id&gt; from the Run History? This cannot be undone.</code> and <strong>Cancel</strong> (the default) and <strong>Delete run</strong>. It removes the row from the history. It does not delete the case files or the log.</li>
+</ul>
+<p>The run records are stored in <code>&lt;project&gt;.runs.json</code> in the project folder. Runs started from a headless script (Chapter 26) appear after you reopen the tab.</p>
+<h2 data-number="16.14" id="s04-run-monitoring-run-queue"><span class="header-section-number">16.14</span> Run queue<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-run-queue">#</a></h2>
+<p>Under <strong>Queued runs</strong>, <strong>Add case folder…</strong> adds a case folder (it must contain <code>system/controlDict</code>) and <strong>Run queue</strong> runs the cases. Each row has a priority and <strong>Move up</strong>, <strong>Move down</strong> and <strong>Cancel</strong>; stopping a running case asks <code>Stop this running case?</code> with <strong>Keep running</strong> and <strong>Stop it</strong>. <strong>Cases at once</strong> (1 to 64) sets how many cases run at the same time. With no queue the panel says <code>No cases queued. Add a case folder to run it after the others, one at a time.</code> Cases from <strong>Run study</strong> on Case Setup are queued here, and each entry shows the hash of its inputs.</p>
+<p><strong>Refine from result</strong> refines the mesh from the case’s latest result: <strong>Cells to refine (percent)</strong> (above 0, at most 100, for example 20) refines that share of cells where the velocity changes most, and the next run uses the refined mesh.</p>
+<h2 data-number="16.15" id="s04-run-monitoring-tips"><span class="header-section-number">16.15</span> Tips<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-tips">#</a></h2>
+<ul>
+<li>Turn on <strong>Monitor forces and moments</strong> when you want the run to stop by itself. Without force data the monitored-quantity rule cannot work.</li>
+<li>Use a window of 50 to 100 iterations for a first guess, and a tolerance of 0.1 to 1 percent.</li>
+<li>A rising residual is not always failure. Look at the whole curve and at the force plot.</li>
+<li>If the residual plot stays empty while the status says <code>Running</code>, read the notice above it. It states when the solver’s output could not be read.</li>
+<li>Parallel runs: more cores help only above a few tens of thousands of cells per core.</li>
+<li>Click a Run ID to read the log. It is the first thing to read after a failure.</li>
+</ul>
+<h2 data-number="16.16" id="s04-run-monitoring-common-mistakes"><span class="header-section-number">16.16</span> Common mistakes<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-common-mistakes">#</a></h2>
+<ul>
+<li>Pressing <strong>Run</strong> twice. The second press does nothing while a run is going.</li>
+<li>Expecting <strong>Re-run</strong> to repeat an old configuration.</li>
+<li>Clicking <strong>Solver is gone</strong> without checking.</li>
+<li>Deleting a run and expecting its case files to disappear.</li>
+</ul>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/23-s04-run-monitoring.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="s03-case-setup.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 15: S-03 Case Setup</span></a><a class="pager-next" rel="next" href="s05-post-processing.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 17: S-05 Post-Processing</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#s04-run-monitoring-purpose">Purpose</a></li><li class="toc-l2"><a href="#s04-run-monitoring-when-the-tab-is-available">When the tab is available</a></li><li class="toc-l2"><a href="#s04-run-monitoring-anatomy">Anatomy</a></li><li class="toc-l2"><a href="#s04-run-monitoring-the-four-states">The four states</a></li><li class="toc-l2"><a href="#s04-run-monitoring-procedure-start-a-run">Procedure: start a run</a></li><li class="toc-l3"><a href="#s04-run-monitoring-what-runs">What runs</a></li><li class="toc-l2"><a href="#s04-run-monitoring-status-lines">Status lines</a></li><li class="toc-l2"><a href="#s04-run-monitoring-convergence-two-rules">Convergence: two rules</a></li><li class="toc-l2"><a href="#s04-run-monitoring-pausing-stopping-and-resuming">Pausing, stopping and resuming</a></li><li class="toc-l3"><a href="#s04-run-monitoring-pause-and-continue">Pause and Continue</a></li><li class="toc-l3"><a href="#s04-run-monitoring-stop">Stop</a></li><li class="toc-l3"><a href="#s04-run-monitoring-stop-now">Stop now</a></li><li class="toc-l3"><a href="#s04-run-monitoring-resume">Resume</a></li><li class="toc-l3"><a href="#s04-run-monitoring-closing-the-application-during-a-run">Closing the application during a run</a></li><li class="toc-l3"><a href="#s04-run-monitoring-notifications">Notifications</a></li><li class="toc-l3"><a href="#s04-run-monitoring-when-the-process-cannot-be-confirmed-gone">When the process cannot be confirmed gone</a></li><li class="toc-l2"><a href="#s04-run-monitoring-the-plots">The plots</a></li><li class="toc-l2"><a href="#s04-run-monitoring-guards-limits-and-warnings">Guards, limits and warnings</a></li><li class="toc-l2"><a href="#s04-run-monitoring-the-finished-run">The finished run</a></li><li class="toc-l2"><a href="#s04-run-monitoring-messages-and-what-to-do">Messages and what to do</a></li><li class="toc-l2"><a href="#s04-run-monitoring-run-history">Run History</a></li><li class="toc-l2"><a href="#s04-run-monitoring-run-queue">Run queue</a></li><li class="toc-l2"><a href="#s04-run-monitoring-tips">Tips</a></li><li class="toc-l2"><a href="#s04-run-monitoring-common-mistakes">Common mistakes</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

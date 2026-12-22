@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>31 Example 3: Finite Circular Cylinder in Cross Flow - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="31 Example 3: Finite Circular Cylinder in Cross Flow - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/example-bluff-body-3d.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html" aria-current="page"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+  <ul class="nav-sections">
+<li><a href="#example-bluff-body-3d-objectives">Objectives</a></li><li><a href="#example-bluff-body-3d-prerequisites">Prerequisites</a></li><li><a href="#example-bluff-body-3d-1-problem-statement-and-physical-expectation">1. Problem statement and physical expectation</a></li><li><a href="#example-bluff-body-3d-2-geometry">2. Geometry</a></li><li><a href="#example-bluff-body-3d-3-mesh-planning">3. Mesh planning</a></li><li><a href="#example-bluff-body-3d-4-meshing-and-case-setup">4. Meshing and Case Setup</a></li><li><a href="#example-bluff-body-3d-5-run-and-read">5. Run and read</a></li><li><a href="#example-bluff-body-3d-6-what-if-it-goes-wrong">6. What if it goes wrong</a></li><li><a href="#example-bluff-body-3d-7-interpreting-the-result">7. Interpreting the result</a></li><li><a href="#example-bluff-body-3d-8-the-transient-cylinder">8. The transient cylinder</a></li><li><a href="#example-bluff-body-3d-9-variations-and-exercises">9. Variations and exercises</a></li><li><a href="#example-bluff-body-3d-summary">Summary</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part IV</span><span class="sep" aria-hidden="true">/</span><span>Chapter 31</span></p>
+    <h1 id="example-bluff-body-3d">Example 3: Finite Circular Cylinder in Cross Flow</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#example-bluff-body-3d-objectives">Objectives</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-prerequisites">Prerequisites</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-1-problem-statement-and-physical-expectation">1. Problem statement and physical expectation</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-2-geometry">2. Geometry</a></li><li class="toc-l3"><a href="#example-bluff-body-3d-2-1-generate-the-stl">2.1 Generate the STL</a></li><li class="toc-l3"><a href="#example-bluff-body-3d-2-2-project-import-patch">2.2 Project, import, patch</a></li><li class="toc-l3"><a href="#example-bluff-body-3d-2-3-domain">2.3 Domain</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-3-mesh-planning">3. Mesh planning</a></li><li class="toc-l3"><a href="#example-bluff-body-3d-3-1-background-and-surface-level">3.1 Background and surface level</a></li><li class="toc-l3"><a href="#example-bluff-body-3d-3-2-wake-zone-and-cell-budget">3.2 Wake zone and cell budget</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-4-meshing-and-case-setup">4. Meshing and Case Setup</a></li><li class="toc-l3"><a href="#example-bluff-body-3d-4-1-mesh">4.1 Mesh</a></li><li class="toc-l3"><a href="#example-bluff-body-3d-4-2-case-setup">4.2 Case Setup</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-5-run-and-read">5. Run and read</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-6-what-if-it-goes-wrong">6. What if it goes wrong</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-7-interpreting-the-result">7. Interpreting the result</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-8-the-transient-cylinder">8. The transient cylinder</a></li><li class="toc-l3"><a href="#example-bluff-body-3d-8-1-set-it-up">8.1 Set it up</a></li><li class="toc-l3"><a href="#example-bluff-body-3d-8-2-read-the-run">8.2 Read the run</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-9-variations-and-exercises">9. Variations and exercises</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-summary">Summary</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p><code>BLUFF BODY · STEADY RANS · TRANSIENT RANS</code></p>
+<p>A circular cylinder in cross flow is the standard bluff body. Its flow separates from a smooth surface at a position that depends on the boundary layer, sheds vortices periodically, and produces a drag that is dominated by pressure. This chapter builds a finite cylinder in free air, solves it first with steady RANS, states plainly what the steady solution can and cannot say about a flow that is unsteady in reality, and then sets up the transient RANS family to get a force history, a time average and a shedding frequency.</p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p><strong>Scope.</strong> The steady family of Case Setup (kEpsilon or kOmegaSST) gives one converged field, not a shedding wake. The transient RANS family (“Transient incompressible RANS (pimpleFoam)”) marches in time and writes force histories, a time average from a start time you choose, and the peak frequency of the lift coefficient (section 8). No run of this cylinder is recorded in the repository, so this chapter prints no drag value and no Strouhal number from ORION; the arithmetic of the chapter gives the magnitudes to expect. The classic benchmark of Schäfer and Turek <span class="citation" data-cites="schafer1996">(<a href="bibliography.html#ref-schafer1996" role="doc-biblioref">Schäfer and Turek 1996</a>)</span> is a confined two-dimensional channel case; this chapter does not reproduce it.</p>
+</div>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p><strong>Status tags.</strong> <code>VERIFIED</code>: a number from a repository verification document or test. <code>ARITHMETIC</code>: computed here from stated inputs with every step shown. <code>ILLUSTRATIVE</code>: a value chosen for the example, or a typical value not recorded by ORION. Units: SI, with US customary in parentheses for key quantities.</p>
+</div>
+<h2 data-number="31.1" id="example-bluff-body-3d-objectives"><span class="header-section-number">31.1</span> Objectives<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-objectives">#</a></h2>
+<ul>
+<li>Build a closed STL of a finite cylinder and import it at the correct unit.</li>
+<li>Size the domain in “chords” when the body has no chord, and understand what the application measures.</li>
+<li>Plan a bluff-body mesh: base size, surface level, a wake refinement zone, and the cell budget.</li>
+<li>Set up force monitoring with reference area equal to projected area.</li>
+<li>Read a steady-RANS result of an unsteady flow without over-claiming.</li>
+<li>Set up the transient family with a time step from the shedding period, and read the averaged force coefficients and the peak lift frequency.</li>
+</ul>
+<h2 data-number="31.2" id="example-bluff-body-3d-prerequisites"><span class="header-section-number">31.2</span> Prerequisites<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-prerequisites">#</a></h2>
+<ul>
+<li>Examples 1 and 2 of this part, or equivalent familiarity with the six workflow screens.</li>
+<li>OpenFOAM v2406 or OpenFOAM 11 selected under Settings &gt; OpenFOAM.</li>
+<li>Python 3 for the STL script.</li>
+<li>A machine with 8 or more physical cores. The mesh in this chapter is of the order of 0.7 million cells.</li>
+</ul>
+<h2 data-number="31.3" id="example-bluff-body-3d-1-problem-statement-and-physical-expectation"><span class="header-section-number">31.3</span> 1. Problem statement and physical expectation<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-1-problem-statement-and-physical-expectation">#</a></h2>
+<p>A smooth cylinder of diameter <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">D</mi><mo>=</mo><mn>100</mn></mrow><annotation encoding="application/x-tex">D = 100</annotation></semantics></math> mm (3.94 in) and length <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">L</mi><mo>=</mo><mn>1000</mn></mrow><annotation encoding="application/x-tex">L = 1000</annotation></semantics></math> mm (39.4 in) stands with its axis along <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>, in a uniform stream of air along <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>+</mo><mi class="v">X</mi></mrow><annotation encoding="application/x-tex">+X</annotation></semantics></math> at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">U = 10</annotation></semantics></math> m/s (32.8 ft/s), <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 1.5\times10^{-5}</annotation></semantics></math> m²/s. Both ends are free, so the flow goes around the ends as well as the sides. The aspect ratio is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">L</mi><mi>/</mi><mi class="v">D</mi><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">L/D = 10</annotation></semantics></math>.</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 34.1</strong> · Reynolds number <code>ARITHMETIC</code></p>
+<p>Definition, diameter as length scale:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">D</mi></msub><mo>=</mo><mfrac><mrow><mi class="v">U</mi><mi class="v">D</mi></mrow><mi class="v">ν</mi></mfrac></mrow><annotation encoding="application/x-tex">
+Re_D = \frac{U D}{\nu}
+</annotation></semantics></math></p>
+<p>Substitute <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">U = 10</annotation></semantics></math> m/s, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">D</mi><mo>=</mo><mn>0.1</mn></mrow><annotation encoding="application/x-tex">D = 0.1</annotation></semantics></math> m, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 1.5\times10^{-5}</annotation></semantics></math> m²/s:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">D</mi></msub><mo>=</mo><mfrac><mrow><mn>10</mn><mo>×</mo><mn>0.1</mn></mrow><mrow><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+Re_D = \frac{10\times0.1}{1.5\times10^{-5}}
+</annotation></semantics></math></p>
+<p>Result:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">D</mi></msub><mo>=</mo><mn>66</mn><mspace width="0.167em"></mspace><mn>667</mn></mrow><annotation encoding="application/x-tex">
+Re_D = 66\,667
+</annotation></semantics></math></p>
+<p><em>Assumption: air at 20 °C, wizard default <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ν</mi><annotation encoding="application/x-tex">\nu</annotation></semantics></math>.</em></p>
+</div>
+<p>At this Reynolds number the boundary layer on the cylinder is laminar up to separation, and the wake is turbulent: the subcritical regime. A RANS model with wall functions does not model laminar separation; it treats the boundary layer as turbulent from the stagnation point. The separation point and therefore the drag from a RANS model are model results, not predictions of the experiment. That is a limit of the model, and you should carry it into the interpretation (section 7).</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 34.2</strong> · Dynamic pressure and force per unit coefficient <code>ARITHMETIC</code></p>
+<p>Dynamic pressure, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ρ</mi><mo>=</mo><mn>1.225</mn></mrow><annotation encoding="application/x-tex">\rho = 1.225</annotation></semantics></math> kg/m³:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mo>=</mo><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mi class="v">ρ</mi><msup><mi class="v">U</mi><mn>2</mn></msup><mo>=</mo><mn>0.5</mn><mo>×</mo><mn>1.225</mn><mo>×</mo><msup><mn>10</mn><mn>2</mn></msup><mo>=</mo><mn>61.25</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">Pa</mtext><mspace width="0.222em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mn>1.28</mn><mspace width="0.222em"></mspace><msup><mtext mathvariant="normal">lbf/ft</mtext><mn>2</mn></msup><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+q = \tfrac12\rho U^2 = 0.5\times1.225\times10^2 = 61.25\ \text{Pa}\ (1.28\ \text{lbf/ft}^2)
+</annotation></semantics></math></p>
+<p>Reference area is the projected area, diameter times length:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">A</mi><mtext mathvariant="normal">ref</mtext></msub><mo>=</mo><mi class="v">D</mi><mspace width="0.167em"></mspace><mi class="v">L</mi><mo>=</mo><mn>0.1</mn><mo>×</mo><mn>1.0</mn><mo>=</mo><mn>0.1</mn><mspace width="0.222em"></mspace><msup><mtext mathvariant="normal">m</mtext><mn>2</mn></msup><mspace width="0.222em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mn>1.08</mn><mspace width="0.222em"></mspace><msup><mtext mathvariant="normal">ft</mtext><mn>2</mn></msup><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+A_\text{ref} = D\,L = 0.1\times1.0 = 0.1\ \text{m}^2\ (1.08\ \text{ft}^2)
+</annotation></semantics></math></p>
+<p>Force for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">D</mi></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">C_D = 1</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mspace width="0.167em"></mspace><msub><mi class="v">A</mi><mtext mathvariant="normal">ref</mtext></msub><mo>=</mo><mn>61.25</mn><mo>×</mo><mn>0.1</mn><mo>=</mo><mn>6.125</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">N</mtext><mspace width="0.222em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mn>1.38</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">lbf</mtext><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+q\,A_\text{ref} = 61.25\times0.1 = 6.125\ \text{N}\ (1.38\ \text{lbf})
+</annotation></semantics></math></p>
+<p><em>Assumption: sea-level standard density.</em></p>
+</div>
+<p>Drag is of the order of one coefficient unit for a long cylinder in the subcritical range, so the force is a few newtons. This is a typical textbook magnitude, not a ORION result <span class="citation" data-cites="schlichting2017">(<a href="bibliography.html#ref-schlichting2017" role="doc-biblioref">Schlichting and Gersten 2017</a>)</span>. A finite cylinder with free ends has a lower mean drag than an infinitely long one, because the ends relieve the pressure; by how much depends on the aspect ratio and the end conditions, so the guide gives no number. A result that is a factor of ten off <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><msub><mi class="v">A</mi><mtext mathvariant="normal">ref</mtext></msub></mrow><annotation encoding="application/x-tex">q A_\text{ref}</annotation></semantics></math> is a setup error (reference area units are the usual cause).</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 34.3</strong> · Shedding frequency and period <code>ARITHMETIC</code>, Strouhal number <code>ILLUSTRATIVE</code></p>
+<p>Strouhal number, a value of about 0.2 is typical of the subcritical range <span class="citation" data-cites="roshko1954">(<a href="bibliography.html#ref-roshko1954" role="doc-biblioref">Roshko 1954</a>)</span>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">S</mi><mi class="v">t</mi><mo>=</mo><mfrac><mrow><mi class="v">f</mi><mi class="v">D</mi></mrow><mi class="v">U</mi></mfrac><mo>=</mo><mn>0.2</mn></mrow><annotation encoding="application/x-tex">
+St = \frac{f D}{U} = 0.2
+</annotation></semantics></math></p>
+<p>Solve for frequency:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">f</mi><mo>=</mo><mfrac><mrow><mi class="v">S</mi><mi class="v">t</mi><mspace width="0.167em"></mspace><mi class="v">U</mi></mrow><mi class="v">D</mi></mfrac><mo>=</mo><mfrac><mrow><mn>0.2</mn><mo>×</mo><mn>10</mn></mrow><mn>0.1</mn></mfrac><mo>=</mo><mn>20</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">Hz</mtext></mrow><annotation encoding="application/x-tex">
+f = \frac{St\,U}{D} = \frac{0.2\times10}{0.1} = 20\ \text{Hz}
+</annotation></semantics></math></p>
+<p>Period:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">T</mi><mo>=</mo><mfrac><mn>1</mn><mi class="v">f</mi></mfrac><mo>=</mo><mn>0.05</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">s</mtext></mrow><annotation encoding="application/x-tex">
+T = \frac{1}{f} = 0.05\ \text{s}
+</annotation></semantics></math></p>
+<p><em>Assumption: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">S</mi><mi class="v">t</mi><mo>=</mo><mn>0.2</mn></mrow><annotation encoding="application/x-tex">St = 0.2</annotation></semantics></math> from the literature, not from a ORION run. The steady solver does not produce this frequency.</em></p>
+</div>
+<h2 data-number="31.4" id="example-bluff-body-3d-2-geometry"><span class="header-section-number">31.4</span> 2. Geometry<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-2-geometry">#</a></h2>
+<h3 data-number="31.4.1" id="example-bluff-body-3d-2-1-generate-the-stl"><span class="header-section-number">31.4.1</span> 2.1 Generate the STL<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-2-1-generate-the-stl">#</a></h3>
+<p>The script below writes a closed cylinder with 96 side segments, axis along <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>, centred at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">x</mi><mo>=</mo><mn>50</mn></mrow><annotation encoding="application/x-tex">x = 50</annotation></semantics></math> mm, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">y = 0</annotation></semantics></math>, units mm. It was run for this chapter. The model has 384 triangles, every edge is shared by exactly two triangles with opposite directions, the enclosed volume is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>7.848</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">7.848\times10^6</annotation></semantics></math> mm³ (the cylinder’s exact volume is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>7.854</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">7.854\times10^6</annotation></semantics></math> mm³, so the 96-gon is 0.07 % small) and the surface area is 329,800 mm².</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Python</span></div><div class="sourceCode" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a aria-hidden="true" href="#cb1-1" tabindex="-1"></a><span class="im">import</span> math</span>
+<span id="cb1-2"><a aria-hidden="true" href="#cb1-2" tabindex="-1"></a>D, Lz, n <span class="op">=</span> <span class="fl">100.0</span>, <span class="fl">1000.0</span>, <span class="dv">96</span></span>
+<span id="cb1-3"><a aria-hidden="true" href="#cb1-3" tabindex="-1"></a>R <span class="op">=</span> D <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb1-4"><a aria-hidden="true" href="#cb1-4" tabindex="-1"></a>ring <span class="op">=</span> [(R <span class="op">+</span> R<span class="op">*</span>math.cos(<span class="dv">2</span><span class="op">*</span>math.pi<span class="op">*</span>i<span class="op">/</span>n), R<span class="op">*</span>math.sin(<span class="dv">2</span><span class="op">*</span>math.pi<span class="op">*</span>i<span class="op">/</span>n)) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(n)]</span>
+<span id="cb1-5"><a aria-hidden="true" href="#cb1-5" tabindex="-1"></a>tris <span class="op">=</span> []</span>
+<span id="cb1-6"><a aria-hidden="true" href="#cb1-6" tabindex="-1"></a><span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(n):</span>
+<span id="cb1-7"><a aria-hidden="true" href="#cb1-7" tabindex="-1"></a>    j <span class="op">=</span> (i <span class="op">+</span> <span class="dv">1</span>) <span class="op">%</span> n</span>
+<span id="cb1-8"><a aria-hidden="true" href="#cb1-8" tabindex="-1"></a>    a0, a1 <span class="op">=</span> (<span class="op">*</span>ring[i], <span class="fl">0.0</span>), (<span class="op">*</span>ring[j], <span class="fl">0.0</span>)</span>
+<span id="cb1-9"><a aria-hidden="true" href="#cb1-9" tabindex="-1"></a>    b0, b1 <span class="op">=</span> (<span class="op">*</span>ring[i], Lz),  (<span class="op">*</span>ring[j], Lz)</span>
+<span id="cb1-10"><a aria-hidden="true" href="#cb1-10" tabindex="-1"></a>    tris <span class="op">+=</span> [(a0, a1, b1), (a0, b1, b0)]</span>
+<span id="cb1-11"><a aria-hidden="true" href="#cb1-11" tabindex="-1"></a>    tris.append(((R, <span class="fl">0.0</span>, <span class="fl">0.0</span>), (<span class="op">*</span>ring[j], <span class="fl">0.0</span>), (<span class="op">*</span>ring[i], <span class="fl">0.0</span>)))</span>
+<span id="cb1-12"><a aria-hidden="true" href="#cb1-12" tabindex="-1"></a>    tris.append(((R, <span class="fl">0.0</span>, Lz), (<span class="op">*</span>ring[i], Lz), (<span class="op">*</span>ring[j], Lz)))</span>
+<span id="cb1-13"><a aria-hidden="true" href="#cb1-13" tabindex="-1"></a><span class="cf">with</span> <span class="bu">open</span>(<span class="st">"cylinder.stl"</span>, <span class="st">"w"</span>) <span class="im">as</span> f:</span>
+<span id="cb1-14"><a aria-hidden="true" href="#cb1-14" tabindex="-1"></a>    f.write(<span class="st">"solid cylinder</span><span class="ch">\n</span><span class="st">"</span>)</span>
+<span id="cb1-15"><a aria-hidden="true" href="#cb1-15" tabindex="-1"></a>    <span class="cf">for</span> a, b, c <span class="kw">in</span> tris:</span>
+<span id="cb1-16"><a aria-hidden="true" href="#cb1-16" tabindex="-1"></a>        u <span class="op">=</span> [b[k]<span class="op">-</span>a[k] <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>)]<span class="op">;</span> v <span class="op">=</span> [c[k]<span class="op">-</span>a[k] <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>)]</span>
+<span id="cb1-17"><a aria-hidden="true" href="#cb1-17" tabindex="-1"></a>        m <span class="op">=</span> (u[<span class="dv">1</span>]<span class="op">*</span>v[<span class="dv">2</span>]<span class="op">-</span>u[<span class="dv">2</span>]<span class="op">*</span>v[<span class="dv">1</span>], u[<span class="dv">2</span>]<span class="op">*</span>v[<span class="dv">0</span>]<span class="op">-</span>u[<span class="dv">0</span>]<span class="op">*</span>v[<span class="dv">2</span>], u[<span class="dv">0</span>]<span class="op">*</span>v[<span class="dv">1</span>]<span class="op">-</span>u[<span class="dv">1</span>]<span class="op">*</span>v[<span class="dv">0</span>])</span>
+<span id="cb1-18"><a aria-hidden="true" href="#cb1-18" tabindex="-1"></a>        s <span class="op">=</span> math.sqrt(<span class="bu">sum</span>(t<span class="op">*</span>t <span class="cf">for</span> t <span class="kw">in</span> m)) <span class="kw">or</span> <span class="fl">1.0</span></span>
+<span id="cb1-19"><a aria-hidden="true" href="#cb1-19" tabindex="-1"></a>        f.write(<span class="st">"facet normal </span><span class="sc">%g</span><span class="st"> </span><span class="sc">%g</span><span class="st"> </span><span class="sc">%g</span><span class="ch">\n</span><span class="st">outer loop</span><span class="ch">\n</span><span class="st">"</span> <span class="op">%</span> <span class="bu">tuple</span>(t<span class="op">/</span>s <span class="cf">for</span> t <span class="kw">in</span> m))</span>
+<span id="cb1-20"><a aria-hidden="true" href="#cb1-20" tabindex="-1"></a>        <span class="cf">for</span> p <span class="kw">in</span> (a, b, c):</span>
+<span id="cb1-21"><a aria-hidden="true" href="#cb1-21" tabindex="-1"></a>            f.write(<span class="st">"vertex </span><span class="sc">%.6f</span><span class="st"> </span><span class="sc">%.6f</span><span class="st"> </span><span class="sc">%.6f</span><span class="ch">\n</span><span class="st">"</span> <span class="op">%</span> p)</span>
+<span id="cb1-22"><a aria-hidden="true" href="#cb1-22" tabindex="-1"></a>        f.write(<span class="st">"endloop</span><span class="ch">\n</span><span class="st">endfacet</span><span class="ch">\n</span><span class="st">"</span>)</span>
+<span id="cb1-23"><a aria-hidden="true" href="#cb1-23" tabindex="-1"></a>    f.write(<span class="st">"endsolid cylinder</span><span class="ch">\n</span><span class="st">"</span>)</span></code></pre></div></div>
+<p>A 96-sided polygon is a geometry approximation of the circle. The mesh will resolve about 50 faces around the circumference at the surface level chosen below (section 3), so the polygon is finer than the mesh and does not limit it.</p>
+<h3 data-number="31.4.2" id="example-bluff-body-3d-2-2-project-import-patch"><span class="header-section-number">31.4.2</span> 2.2 Project, import, patch<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-2-2-project-import-patch">#</a></h3>
+<ol type="1">
+<li><strong>New Project</strong>: name <code>CylinderCrossFlow</code>, units <code>mm</code>, <strong>Create</strong>. The STL has no unit field; leave “File unit” at “Automatic (file, else project)” so the numbers are read in the project unit (or choose mm explicitly; a file in another unit than the project’s is scaled on import).</li>
+<li><strong>Import Geometry…</strong>, choose <code>cylinder.stl</code>. The tree should read 384 triangles and a watertight check of 0 open-edge loops.</li>
+<li>In the 2D top-down preview drag a box around the outline, right-click, <strong>Name as patch…</strong>, “Patch name” <code>cylinder</code>, <strong>Create</strong>. The tree reads “Patch cylinder — 384 faces”.</li>
+</ol>
+<p>Splitting the end caps into their own patches would give force contributions of the sides and ends separately in the Force Breakdown table. Select the cap faces from the face list (Ctrl-click adds a face), click <strong>Name selection as patch…</strong> and name them, then name the rest of the surface as another patch.</p>
+<h3 data-number="31.4.3" id="example-bluff-body-3d-2-3-domain"><span class="header-section-number">31.4.3</span> 2.3 Domain<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-2-3-domain">#</a></h3>
+<p>The application measures a chord as the X extent of the geometry. For a cylinder that is the diameter, 100 mm. Set “Upstream (chords)” to 50 and “Downstream (chords)” to 100. The upstream margin applies on the sides too.</p>
+<div class="table-wrap"><table data-num="31.1" id="tbl:cyl-domain">
+<caption><span class="caption-label">TBL 31.1</span> Domain extents for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">D</mi><mo>=</mo><mn>100</mn></mrow><annotation encoding="application/x-tex">D = 100</annotation></semantics></math> mm with 50 chords upstream and at the sides and 100 downstream</caption>
+<thead>
+<tr class="header">
+<th scope="col">Axis</th>
+<th scope="col">From (mm)</th>
+<th scope="col">To (mm)</th>
+<th scope="col">Length (mm)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>X</td>
+<td>−5,000</td>
+<td>10,100</td>
+<td>15,100</td>
+</tr>
+<tr class="even">
+<td>Y</td>
+<td>−5,050</td>
+<td>5,050</td>
+<td>10,100</td>
+</tr>
+<tr class="odd">
+<td>Z</td>
+<td>−5,000</td>
+<td>6,000</td>
+<td>11,000</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: Domain &amp; Refinement rules of the Geometry Workspace; body at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">x</mi><mo>∈</mo><mrow><mo form="prefix" stretchy="true">[</mo><mn>0</mn><mo>,</mo><mn>100</mn><mo form="postfix" stretchy="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">x\in[0,100]</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>∈</mo><mrow><mo form="prefix" stretchy="true">[</mo><mo>−</mo><mn>50</mn><mo>,</mo><mn>50</mn><mo form="postfix" stretchy="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">y\in[-50,50]</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">z</mi><mo>∈</mo><mrow><mo form="prefix" stretchy="true">[</mo><mn>0</mn><mo>,</mo><mn>1000</mn><mo form="postfix" stretchy="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">z\in[0,1000]</annotation></semantics></math>. Status: <code>ARITHMETIC</code>.</em></p>
+<p>The blockage of the body (frontal area over domain cross-section) is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.1</mn><mo>×</mo><mn>1.0</mn><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mn>10.1</mn><mo>×</mo><mn>11.0</mn><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mn>0.0009</mn></mrow><annotation encoding="application/x-tex">0.1\times1.0/(10.1\times11.0) = 0.0009</annotation></semantics></math>, so under 0.1 %, and the far field is 500 diameters away. These margins are generous for the case and cost only a handful of coarse cells. For a cylinder, margins measured in diameters are what matters, which is why the chord (the X extent) is a sensible length here.</p>
+<p>Enter a material point of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo form="prefix" stretchy="true">(</mo><mo>−</mo><mn>2500</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>500</mn><mo form="postfix" stretchy="true">)</mo></mrow><annotation encoding="application/x-tex">(−2500, 0, 500)</annotation></semantics></math> mm: inside the domain, outside the cylinder.</p>
+<h2 data-number="31.5" id="example-bluff-body-3d-3-mesh-planning"><span class="header-section-number">31.5</span> 3. Mesh planning<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-3-mesh-planning">#</a></h2>
+<h3 data-number="31.5.1" id="example-bluff-body-3d-3-1-background-and-surface-level"><span class="header-section-number">31.5.1</span> 3.1 Background and surface level<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-3-1-background-and-surface-level">#</a></h3>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 34.4</strong> · Background mesh at base cell size 200 mm <code>ARITHMETIC</code></p>
+<p>Cells per axis, domain length over base size, rounded up:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">n</mi><mi class="v">x</mi></msub><mo>=</mo><mo form="prefix" stretchy="false">⌈</mo><mn>15100</mn><mi>/</mi><mn>200</mn><mo form="postfix" stretchy="false">⌉</mo><mo>=</mo><mn>76</mn><mo>,</mo><mspace width="1.0em"></mspace><msub><mi class="v">n</mi><mi class="v">y</mi></msub><mo>=</mo><mo form="prefix" stretchy="false">⌈</mo><mn>10100</mn><mi>/</mi><mn>200</mn><mo form="postfix" stretchy="false">⌉</mo><mo>=</mo><mn>51</mn><mo>,</mo><mspace width="1.0em"></mspace><msub><mi class="v">n</mi><mi class="v">z</mi></msub><mo>=</mo><mo form="prefix" stretchy="false">⌈</mo><mn>11000</mn><mi>/</mi><mn>200</mn><mo form="postfix" stretchy="false">⌉</mo><mo>=</mo><mn>55</mn></mrow><annotation encoding="application/x-tex">
+n_x = \lceil 15100/200 \rceil = 76,\quad
+n_y = \lceil 10100/200 \rceil = 51,\quad
+n_z = \lceil 11000/200 \rceil = 55
+</annotation></semantics></math></p>
+<p>Total:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>76</mn><mo>×</mo><mn>51</mn><mo>×</mo><mn>55</mn><mo>=</mo><mn>213</mn><mspace width="0.167em"></mspace><mn>180</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">cells</mtext></mrow><annotation encoding="application/x-tex">
+76\times51\times55 = 213\,180\ \text{cells}
+</annotation></semantics></math></p>
+<p>Achieved sizes (domain length over cell count):</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>15100</mn><mi>/</mi><mn>76</mn><mo>=</mo><mn>198.68</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">mm</mtext><mo>,</mo><mspace width="1.0em"></mspace><mn>10100</mn><mi>/</mi><mn>51</mn><mo>=</mo><mn>198.04</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">mm</mtext><mo>,</mo><mspace width="1.0em"></mspace><mn>11000</mn><mi>/</mi><mn>55</mn><mo>=</mo><mn>200.00</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">mm</mtext></mrow><annotation encoding="application/x-tex">
+15100/76 = 198.68\ \text{mm},\quad 10100/51 = 198.04\ \text{mm},\quad 11000/55 = 200.00\ \text{mm}
+</annotation></semantics></math></p>
+<p><em>Source: the Mesh screen shows these as “Achieved background cell size”. Status: <code>ARITHMETIC</code>.</em></p>
+</div>
+<p>Surface level <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math> gives a cell edge of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>200</mn><mi>/</mi><msup><mn>2</mn><mi class="v">L</mi></msup></mrow><annotation encoding="application/x-tex">200/2^L</annotation></semantics></math> mm. The first boundary layer follows the relative sizes of the Mesh screen (3 layers, expansion ratio 1.2, final layer 0.3, so first layer <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><mn>0.3</mn><mi>/</mi><msup><mn>1.2</mn><mn>2</mn></msup><mspace width="0.167em"></mspace><mi class="v">Δ</mi><mo>=</mo><mn>0.2083</mn><mspace width="0.167em"></mspace><mi class="v">Δ</mi></mrow><annotation encoding="application/x-tex">= 0.3/1.2^2\,\Delta = 0.2083\,\Delta</annotation></semantics></math>).</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 34.5</strong> · Wall distance for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> targets <code>ARITHMETIC</code></p>
+<p>Reynolds number on the diameter:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><mi class="v">e</mi><mo>=</mo><mn>66</mn><mspace width="0.167em"></mspace><mn>667</mn></mrow><annotation encoding="application/x-tex">
+Re = 66\,667
+</annotation></semantics></math></p>
+<p>Skin friction, the correlation of the y-plus calculator:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">f</mi></msub><mo>=</mo><mn>0.026</mn><mspace width="0.167em"></mspace><mi class="v">R</mi><msup><mi class="v">e</mi><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>7</mn></mrow></msup><mo>=</mo><mn>0.005319</mn></mrow><annotation encoding="application/x-tex">
+C_f = 0.026\,Re^{-1/7} = 0.005319
+</annotation></semantics></math></p>
+<p>Friction velocity:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">u</mi><mi class="v">τ</mi></msub><mo>=</mo><mi class="v">U</mi><msqrt><mrow><msub><mi class="v">C</mi><mi class="v">f</mi></msub><mi>/</mi><mn>2</mn></mrow></msqrt><mo>=</mo><mn>10</mn><msqrt><mn>0.0026596</mn></msqrt><mo>=</mo><mn>0.5157</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">m/s</mtext></mrow><annotation encoding="application/x-tex">
+u_\tau = U\sqrt{C_f/2} = 10\sqrt{0.0026596} = 0.5157\ \text{m/s}
+</annotation></semantics></math></p>
+<p>Wall distance, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>=</mo><msup><mi class="v">y</mi><mo>+</mo></msup><mi class="v">ν</mi><mi>/</mi><msub><mi class="v">u</mi><mi class="v">τ</mi></msub></mrow><annotation encoding="application/x-tex">y = y^+\nu/u_\tau</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mn>1</mn><mo>:</mo><mspace width="0.222em"></mspace><mn>0.0291</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">mm</mtext><mo>,</mo><mspace width="1.0em"></mspace><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mn>30</mn><mo>:</mo><mspace width="0.222em"></mspace><mn>0.873</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">mm</mtext><mo>,</mo><mspace width="1.0em"></mspace><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mn>50</mn><mo>:</mo><mspace width="0.222em"></mspace><mn>1.454</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">mm</mtext></mrow><annotation encoding="application/x-tex">
+y^+=1:\ 0.0291\ \text{mm},\quad y^+=30:\ 0.873\ \text{mm},\quad y^+=50:\ 1.454\ \text{mm}
+</annotation></semantics></math></p>
+<p><em>Assumption: a flat-plate correlation applied to a cylinder, for planning only. On a bluff body the boundary layer separates and the skin friction on the lee side is small, so the real <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> varies strongly around the circumference.</em></p>
+</div>
+<div class="table-wrap"><table data-num="31.2" id="tbl:cyl-levels">
+<caption><span class="caption-label">TBL 31.2</span> Surface level against first-cell <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> and circumferential resolution, base 200 mm</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Surface level</th>
+<th scope="col">Cell edge <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">Δ</mi><annotation encoding="application/x-tex">\Delta</annotation></semantics></math> (mm)</th>
+<th scope="col">First layer <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">t</mi><mn>1</mn></msub><annotation encoding="application/x-tex">t_1</annotation></semantics></math> (mm)</th>
+<th scope="col">First-cell-centre <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math></th>
+<th scope="col">Faces around circumference</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>4</td>
+<td>12.5</td>
+<td>2.604</td>
+<td>44.8</td>
+<td>25</td>
+</tr>
+<tr class="even">
+<td>5</td>
+<td>6.25</td>
+<td>1.302</td>
+<td>22.4</td>
+<td>50</td>
+</tr>
+<tr class="odd">
+<td>6</td>
+<td>3.125</td>
+<td>0.651</td>
+<td>11.2</td>
+<td>101</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: CALC 34.5; <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mrow><mo form="prefix" stretchy="true">(</mo><msub><mi class="v">t</mi><mn>1</mn></msub><mi>/</mi><mn>2</mn><mo form="postfix" stretchy="true">)</mo></mrow><mspace width="0.167em"></mspace><msub><mi class="v">u</mi><mi class="v">τ</mi></msub><mi>/</mi><mi class="v">ν</mi></mrow><annotation encoding="application/x-tex">y^+ = (t_1/2)\,u_\tau/\nu</annotation></semantics></math>; faces = <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">π</mi><mi class="v">D</mi><mi>/</mi><mi class="v">Δ</mi></mrow><annotation encoding="application/x-tex">\pi D/\Delta</annotation></semantics></math>. Status: <code>ARITHMETIC</code>.</em></p>
+<p>Level 4 puts the first cell centre in the log layer at the stagnation region but gives only 25 faces around the cylinder; the circle is poorly represented. Level 5 gives 50 faces and a first-cell <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> of 22, slightly below the 30 that wall functions are designed for. A cylinder needs the circumferential resolution more than it needs the <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> to be perfect, because separation happens from the shoulder of the circle. Use <strong>level 5</strong> and accept the lower <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> on the front face; check the field after the run (section 5).</p>
+<h3 data-number="31.5.2" id="example-bluff-body-3d-3-2-wake-zone-and-cell-budget"><span class="header-section-number">31.5.2</span> 3.2 Wake zone and cell budget<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-3-2-wake-zone-and-cell-budget">#</a></h3>
+<p>The wake is where the flow is changing fast and where the force on the body is set (through the base pressure). Add a refinement zone: on the Mesh screen, <strong>Refinement zones</strong>, <strong>Add Zone</strong>, <strong>Box</strong>, with these extents in mm: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math> from 50 to 1050, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math> from −300 to 300, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math> from −200 to 1200, and “Level” 4 (12.5 mm cells). Set “Level” to 4 (the default for a box is 2).</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 34.6</strong> · Cell budget <code>ARITHMETIC</code> with an <code>ILLUSTRATIVE</code> surface factor</p>
+<p>Surface faces at level 5, area 329,800 mm²:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mn>329</mn><mspace width="0.167em"></mspace><mn>800</mn></mrow><msup><mn>6.25</mn><mn>2</mn></msup></mfrac><mo>=</mo><mn>8</mn><mspace width="0.167em"></mspace><mn>445</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">faces</mtext></mrow><annotation encoding="application/x-tex">
+\frac{329\,800}{6.25^2} = 8\,445\ \text{faces}
+</annotation></semantics></math></p>
+<p>Cells added by surface refinement, at the 5.72 cells per face measured in the repository wing-box case (<code>VERIFIED</code> for that case):</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>8</mn><mspace width="0.167em"></mspace><mn>445</mn><mo>×</mo><mn>5.72</mn><mo>=</mo><mn>48</mn><mspace width="0.167em"></mspace><mn>300</mn></mrow><annotation encoding="application/x-tex">
+8\,445\times5.72 = 48\,300
+</annotation></semantics></math></p>
+<p>Layer cells at about 2.6 per face (the wing-box layer coverage, <code>VERIFIED</code> for that case):</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>8</mn><mspace width="0.167em"></mspace><mn>445</mn><mo>×</mo><mn>2.6</mn><mo>=</mo><mn>22</mn><mspace width="0.167em"></mspace><mn>000</mn></mrow><annotation encoding="application/x-tex">
+8\,445\times2.6 = 22\,000
+</annotation></semantics></math></p>
+<p>Wake zone volume and cells at level 4:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">V</mi><mo>=</mo><mn>1000</mn><mo>×</mo><mn>600</mn><mo>×</mo><mn>1400</mn><mo>=</mo><mn>8.4</mn><mo>×</mo><msup><mn>10</mn><mn>8</mn></msup><mspace width="0.222em"></mspace><msup><mtext mathvariant="normal">mm</mtext><mn>3</mn></msup><mo>,</mo><mspace width="1.0em"></mspace><mfrac><mi class="v">V</mi><msup><mn>12.5</mn><mn>3</mn></msup></mfrac><mo>=</mo><mn>430</mn><mspace width="0.167em"></mspace><mn>080</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">cells</mtext></mrow><annotation encoding="application/x-tex">
+V = 1000\times600\times1400 = 8.4\times10^8\ \text{mm}^3,\quad
+\frac{V}{12.5^3} = 430\,080\ \text{cells}
+</annotation></semantics></math></p>
+<p>Total, background plus surface plus layers plus wake:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>213</mn><mspace width="0.167em"></mspace><mn>180</mn><mo>+</mo><mn>48</mn><mspace width="0.167em"></mspace><mn>300</mn><mo>+</mo><mn>22</mn><mspace width="0.167em"></mspace><mn>000</mn><mo>+</mo><mn>430</mn><mspace width="0.167em"></mspace><mn>080</mn><mo>≈</mo><mn>7.1</mn><mo>×</mo><msup><mn>10</mn><mn>5</mn></msup></mrow><annotation encoding="application/x-tex">
+213\,180 + 48\,300 + 22\,000 + 430\,080 \approx 7.1\times10^5
+</annotation></semantics></math></p>
+<p><em>Assumption: factors from a different body apply here to an order of magnitude. Read the real count from the log (View log) after meshing.</em></p>
+</div>
+<p>The wake box dominates. Dropping it to level 3 (25 mm) gives <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>8.4</mn><mo>×</mo><msup><mn>10</mn><mn>8</mn></msup><mi>/</mi><msup><mn>25</mn><mn>3</mn></msup><mo>=</mo><mn>53</mn><mspace width="0.167em"></mspace><mn>760</mn></mrow><annotation encoding="application/x-tex">8.4\times10^8/25^3 = 53\,760</annotation></semantics></math> cells and a total near <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.4</mn><mo>×</mo><msup><mn>10</mn><mn>5</mn></msup></mrow><annotation encoding="application/x-tex">3.4\times10^5</annotation></semantics></math>, which is a reasonable first pass.</p>
+<h2 data-number="31.6" id="example-bluff-body-3d-4-meshing-and-case-setup"><span class="header-section-number">31.6</span> 4. Meshing and Case Setup<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-4-meshing-and-case-setup">#</a></h2>
+<h3 data-number="31.6.1" id="example-bluff-body-3d-4-1-mesh"><span class="header-section-number">31.6.1</span> 4.1 Mesh<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-4-1-mesh">#</a></h3>
+<ol type="1">
+<li><strong>Mesh</strong> tab. “Parallel core count”: default or your choice.</li>
+<li>“Base cell size (mm)”: 200. Confirm the line “Achieved background cell size: 198.68 mm along X, 198.04 mm along Y, 200.00 mm along Z”, and read the line “Estimated mesh: about N cells before layers, about X GB of memory to mesh” against the budget of CALC 34.6.</li>
+<li>“Min level (cylinder)” and “Max level (cylinder)”: 5 and 5.</li>
+<li>Add the wake zone of section 3.2.</li>
+<li>Click <strong>Mesh</strong>. Read the Mesh Check table: Named patches (0 failed), Non-orthogonality (max 70), Skewness (max 4), Aspect ratio (max 1000), Min volume, Volume ratio. Read the Layer Coverage table for the cylinder patch.</li>
+</ol>
+<figure data-num="31.1" id="fig:cyl-mesh">
+<a class="figure-link" data-themed-link="1" href="img/screens/s02-mesh-populated-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s02-mesh-populated-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s02-mesh-populated-light.png"/><img alt="Mesh workspace after a run: the summary strip with the cell count, the checks passed and the gate. The Mesh Check and Layer Coverage tables are further down the screen." decoding="async" height="1000" loading="lazy" src="img/screens/s02-mesh-populated-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 31.1</span> Mesh workspace after a run: the summary strip with the cell count, the checks passed and the gate. The Mesh Check and Layer Coverage tables are further down the screen.</figcaption>
+</figure>
+<p>On a smooth curved surface expect fewer than three layers on some faces and a Layer Coverage percentage below 100 %. This is typical, not recorded for this case. If Named patches fails, <code>cylinder</code> has no faces: lower the base cell size.</p>
+<h3 data-number="31.6.2" id="example-bluff-body-3d-4-2-case-setup"><span class="header-section-number">31.6.2</span> 4.2 Case Setup<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-4-2-case-setup">#</a></h3>
+<div class="table-wrap"><table data-num="31.3" id="tbl:cyl-bc">
+<caption><span class="caption-label">TBL 31.3</span> Boundary conditions for the cylinder</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Value</th>
+<th scope="col">Note</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Patch <code>domain</code></td>
+<td>Freestream</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>Patch <code>cylinder</code></td>
+<td>Wall</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>Inlet velocity (m/s)</td>
+<td>10</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>Turbulence intensity (%)</td>
+<td>1</td>
+<td><code>ILLUSTRATIVE</code></td>
+</tr>
+<tr class="odd">
+<td>Turbulence length scale (m)</td>
+<td>0.007</td>
+<td>default <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.07</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">0.07\times</annotation></semantics></math> chord = 0.07 × 0.1 m</td>
+</tr>
+<tr class="even">
+<td>Kinematic viscosity (m^2/s)</td>
+<td>1.5e-5</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>Turbulence model</td>
+<td>kOmegaSST</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: Case Setup labels; values are choices of this example.</em></p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 34.7</strong> · Freestream turbulence at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">I</mi><mo>=</mo><mn>1</mn><mspace width="0.167em"></mspace><mi>%</mi></mrow><annotation encoding="application/x-tex">I = 1\,\%</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>ℓ</mo><mo>=</mo><mn>0.007</mn></mrow><annotation encoding="application/x-tex">\ell = 0.007</annotation></semantics></math> m <code>ARITHMETIC</code></p>
+<p>Turbulent kinetic energy:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">k</mi><mo>=</mo><mn>1.5</mn><mspace width="0.167em"></mspace><msup><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">U</mi><mi class="v">I</mi><mo form="postfix" stretchy="true">)</mo></mrow><mn>2</mn></msup><mo>=</mo><mn>1.5</mn><mo>×</mo><msup><mrow><mo form="prefix" stretchy="true">(</mo><mn>10</mn><mo>×</mo><mn>0.01</mn><mo form="postfix" stretchy="true">)</mo></mrow><mn>2</mn></msup><mo>=</mo><mn>0.015</mn><mspace width="0.222em"></mspace><msup><mtext mathvariant="normal">m</mtext><mn>2</mn></msup><mi>/</mi><msup><mtext mathvariant="normal">s</mtext><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">
+k = 1.5\,(U I)^2 = 1.5\times(10\times0.01)^2 = 0.015\ \text{m}^2/\text{s}^2
+</annotation></semantics></math></p>
+<p>Specific dissipation, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">μ</mi></msub><mo>=</mo><mn>0.09</mn></mrow><annotation encoding="application/x-tex">C_\mu = 0.09</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ω</mi><mo>=</mo><mfrac><msqrt><mi class="v">k</mi></msqrt><mrow><msubsup><mi class="v">C</mi><mi class="v">μ</mi><mrow><mn>1</mn><mi>/</mi><mn>4</mn></mrow></msubsup><mspace width="0.167em"></mspace><mo>ℓ</mo></mrow></mfrac><mo>=</mo><mfrac><mn>0.1225</mn><mrow><mn>0.5477</mn><mo>×</mo><mn>0.007</mn></mrow></mfrac><mo>=</mo><mn>31.95</mn><mspace width="0.222em"></mspace><msup><mtext mathvariant="normal">s</mtext><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">
+\omega = \frac{\sqrt{k}}{C_\mu^{1/4}\,\ell} = \frac{0.1225}{0.5477\times0.007} = 31.95\ \text{s}^{-1}
+</annotation></semantics></math></p>
+<p>Viscosity ratio:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><msub><mi class="v">ν</mi><mi class="v">t</mi></msub><mi class="v">ν</mi></mfrac><mo>=</mo><mfrac><mi class="v">k</mi><mrow><mi class="v">ω</mi><mspace width="0.167em"></mspace><mi class="v">ν</mi></mrow></mfrac><mo>=</mo><mfrac><mn>0.015</mn><mrow><mn>31.95</mn><mo>×</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow></mfrac><mo>=</mo><mn>31.3</mn></mrow><annotation encoding="application/x-tex">
+\frac{\nu_t}{\nu} = \frac{k}{\omega\,\nu} = \frac{0.015}{31.95\times1.5\times10^{-5}} = 31.3
+</annotation></semantics></math></p>
+<p><em>Source: formulas written by the wizard (design note 60). A ratio of tens is acceptable for a body whose drag does not depend on laminar-turbulent transition.</em></p>
+</div>
+<p>Tick <strong>Monitor forces and moments</strong> and enter, in mm:</p>
+<div class="table-wrap"><table data-num="31.4" id="tbl:cyl-force">
+<caption><span class="caption-label">TBL 31.4</span> Force monitoring fields</caption>
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Moment centre X / Y / Z</td>
+<td>50 / 0 / 500</td>
+</tr>
+<tr class="even">
+<td>Freestream density (kg/m^3)</td>
+<td>1.225</td>
+</tr>
+<tr class="odd">
+<td>Reference length</td>
+<td>100</td>
+</tr>
+<tr class="even">
+<td>Reference area</td>
+<td>100000</td>
+</tr>
+<tr class="odd">
+<td>Force axes follow the inflow (alpha, beta)</td>
+<td>unticked</td>
+</tr>
+<tr class="even">
+<td>Drag direction (x, y, z)</td>
+<td>1, 0, 0</td>
+</tr>
+<tr class="odd">
+<td>Lift direction (x, y, z)</td>
+<td>0, 1, 0</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: reference length is the diameter, reference area is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">D</mi><mspace width="0.167em"></mspace><mi class="v">L</mi><mo>=</mo><mn>100</mn><mo>×</mo><mn>1000</mn></mrow><annotation encoding="application/x-tex">D\,L = 100\times1000</annotation></semantics></math> mm². Moment centre at the cylinder’s mid-length.</em></p>
+<p>By default the force axes follow the inflow: lift is +Z, which for this cylinder is its own axis. The cross-stream force that a cylinder in cross flow shows is along Y, so untick <strong>Force axes follow the inflow (alpha, beta)</strong> and type the Lift direction yourself. The screen then derives “Pitch axis (lift x drag)” as <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo form="prefix" stretchy="true">(</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo form="postfix" stretchy="true">)</mo></mrow><mo>×</mo><mrow><mo form="prefix" stretchy="true">(</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mrow><mo form="prefix" stretchy="true">(</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo>,</mo><mo>−</mo><mn>1</mn><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">(0,1,0)\times(1,0,0) = (0,0,-1)</annotation></semantics></math>.</p>
+<p>The side force along <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math> (“lift”) is zero in the mean for a symmetric body and fluctuates in reality; in a steady solution it should be small compared with drag. A large steady side force tells you the solution has settled in an asymmetric state (section 7).</p>
+<p>Step 3 (Numerics) at defaults and Step 4 (Review) as usual. The written <code>endTime</code> is the “Number of iterations”, 1000 by default.</p>
+<h2 data-number="31.7" id="example-bluff-body-3d-5-run-and-read"><span class="header-section-number">31.7</span> 5. Run and read<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-5-run-and-read">#</a></h2>
+<ol type="1">
+<li><strong>Run &amp; Monitor</strong>, “Core count” as you like, <strong>Run</strong> (F5).</li>
+<li>Watch the residual plot and the “Force coefficients” plot (Cl, Cd, Cm).</li>
+<li>After convergence the application switches to Post-Processing. Open <strong>Force Breakdown</strong>, “Along the case axes”. Compare the drag with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><msub><mi class="v">A</mi><mtext mathvariant="normal">ref</mtext></msub><mspace width="0.167em"></mspace><msub><mi class="v">C</mi><mi class="v">D</mi></msub></mrow><annotation encoding="application/x-tex">q A_\text{ref}\,C_D</annotation></semantics></math> from CALC 34.2: one unit of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math> is 6.125 N.</li>
+</ol>
+<p>Judge the run on the force history, not on the word “Converged”. A steady RANS solution of an unsteady flow often either converges to a symmetric attached recirculation (which has no shedding), or fails to converge and the force coefficients oscillate with an amplitude that does not decay. In the second case the oscillation is a numerical echo of the physical shedding, and neither its period nor its amplitude is a prediction. Typical behaviour; not recorded for this case.</p>
+<p>In Post-Processing open the <strong>Field</strong> selector, choose <strong>y+</strong>, add a cut plane, and read values at a few points with <strong>Pick at Plane Centre</strong>. Expect lower values on the front face and in the lee than the planning figure of 22, because the planning figure assumes a flat plate.</p>
+<h2 data-number="31.8" id="example-bluff-body-3d-6-what-if-it-goes-wrong"><span class="header-section-number">31.8</span> 6. What if it goes wrong<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-6-what-if-it-goes-wrong">#</a></h2>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p><strong>The run converges quickly to a symmetric wake.</strong> That is the steady solution of a flow that does not exist in steady form. Report it as such: a base-pressure-dependent drag from a steady model, not the time-averaged drag.</p>
+<p><strong>Forces oscillate and do not settle.</strong> Expected near the shedding limit. Do not average a window and report it as a mean; the window is not a time average of a physical signal.</p>
+<p><strong>Drag differs from <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><msub><mi class="v">A</mi><mtext mathvariant="normal">ref</mtext></msub></mrow><annotation encoding="application/x-tex">q A_\text{ref}</annotation></semantics></math> by a factor of ten or more.</strong> Reference area. It is entered in the project unit squared: 100000 mm², not 0.1.</p>
+<p><strong>The mesh looks like a polygon.</strong> Level 4 gives 25 faces around the circle. Use level 5 or 6.</p>
+<p><strong>Named patches fails.</strong> The base cell size is so large that no cell was snapped to the cylinder.</p>
+</div>
+<h2 data-number="31.9" id="example-bluff-body-3d-7-interpreting-the-result"><span class="header-section-number">31.9</span> 7. Interpreting the result<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-7-interpreting-the-result">#</a></h2>
+<p>A steady RANS drag of a cylinder at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">D</mi></msub><mo>=</mo><mn>66</mn><mo>,</mo><mn>667</mn></mrow><annotation encoding="application/x-tex">Re_D = 66{,}667</annotation></semantics></math> is a model output with three known sensitivities: the turbulence model (kOmegaSST against kEpsilon changes separation), the inlet turbulence (CALC 34.7), and the wall treatment (the wall functions treat the boundary layer as turbulent; a laminar boundary layer is not modelled). Run the case with both models and with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>ℓ</mo><annotation encoding="application/x-tex">\ell</annotation></semantics></math> changed, and report the spread as the <em>model uncertainty</em> alongside the numerical uncertainty from the mesh study. The spread of drag from these effects can be large for a bluff body; do not hide it behind a single quoted number.</p>
+<p>The GCI study of History &amp; Trust is built for a case like this one (force coefficients): <strong>New Convergence Study…</strong>, Refinement ratio √2 (1.41), Output quantities Cd, GCI tolerance (%) 3. Run the base case on Run &amp; Monitor first, and the project needs a core count. It reports whether the discretization error is under the tolerance for the steady solution. It says nothing about the steady-versus-transient modelling error, which is larger.</p>
+<h2 data-number="31.10" id="example-bluff-body-3d-8-the-transient-cylinder"><span class="header-section-number">31.10</span> 8. The transient cylinder<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-8-the-transient-cylinder">#</a></h2>
+<p>The steady solution of section 5 cannot show shedding. The transient family can try. This section sets the case up with the time step planned from the shedding period, and says how to read what comes out.</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 34.8</strong> · Time step and run length for a shedding simulation <code>ARITHMETIC</code>, shedding period <code>ILLUSTRATIVE</code></p>
+<p>Time step as one hundredth of the shedding period (CALC 34.3):</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">Δ</mi><mi class="v">t</mi><mo>=</mo><mi class="v">T</mi><mi>/</mi><mn>100</mn><mo>=</mo><mn>0.05</mn><mi>/</mi><mn>100</mn><mo>=</mo><mn>5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup><mspace width="0.222em"></mspace><mtext mathvariant="normal">s</mtext></mrow><annotation encoding="application/x-tex">
+\Delta t = T/100 = 0.05/100 = 5\times10^{-4}\ \text{s}
+</annotation></semantics></math></p>
+<p>Courant number at the finest cell, level 5, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">Δ</mi><mo>=</mo><mn>6.25</mn></mrow><annotation encoding="application/x-tex">\Delta = 6.25</annotation></semantics></math> mm:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">C</mi><mi class="v">o</mi><mo>=</mo><mfrac><mrow><mi class="v">U</mi><mspace width="0.167em"></mspace><mi class="v">Δ</mi><mi class="v">t</mi></mrow><mi class="v">Δ</mi></mfrac><mo>=</mo><mfrac><mrow><mn>10</mn><mo>×</mo><mn>5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup></mrow><mrow><mn>6.25</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup></mrow></mfrac><mo>=</mo><mn>0.8</mn></mrow><annotation encoding="application/x-tex">
+Co = \frac{U\,\Delta t}{\Delta} = \frac{10\times5\times10^{-4}}{6.25\times10^{-3}} = 0.8
+</annotation></semantics></math></p>
+<p>Run length for 30 periods:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>30</mn><mspace width="0.167em"></mspace><mi class="v">T</mi><mo>=</mo><mn>1.5</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">s</mtext><mspace width="1.0em"></mspace><mo>⇒</mo><mspace width="1.0em"></mspace><mn>1.5</mn><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mn>5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mn>3000</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">steps</mtext></mrow><annotation encoding="application/x-tex">
+30\,T = 1.5\ \text{s} \quad\Rightarrow\quad 1.5/(5\times10^{-4}) = 3000\ \text{steps}
+</annotation></semantics></math></p>
+<p><em>Assumption: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">S</mi><mi class="v">t</mi><mo>=</mo><mn>0.2</mn></mrow><annotation encoding="application/x-tex">St = 0.2</annotation></semantics></math>. Discard the first several periods before averaging; the statistics of the rest need a stated start time and window.</em></p>
+</div>
+<h3 data-number="31.10.1" id="example-bluff-body-3d-8-1-set-it-up"><span class="header-section-number">31.10.1</span> 8.1 Set it up<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-8-1-set-it-up">#</a></h3>
+<ol type="1">
+<li>In Case Setup, under <strong>Physics</strong> set “Time treatment” to Transient (keep Incompressible and RANS), and choose the solver family “Transient incompressible RANS (pimpleFoam)”. On OpenFOAM 11 it runs <code>foamRun -solver incompressibleFluid</code>.</li>
+<li>Patch roles, inflow, turbulence and force monitoring are as in section 4.2.</li>
+<li>Step 3 (Numerics) now shows the transient controls instead of the iteration count: “End time (s)” 1.5, “Time step (s)” 5e-4, “Maximum Courant number” 1 and “Write interval (s)” (the simulated time between written results, for example 0.01), and the checkbox “Adjust the time step to the maximum Courant number”. The wizard writes <code>maxCo</code> as 80 % of the number you type and, with the adjustable step on, starts <code>deltaT</code> at a fifth of your time step, because the first step from a uniform start overshoots (CHANGELOG, PHY-06.1: on a real OpenFOAM v2406 pitzDaily run the largest Courant number was then 0.81 at a limit of 1). To hold your time step fixed, untick the adjustable step; the Courant number you then get is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mi class="v">Δ</mi><mi class="v">t</mi><mi>/</mi><mi class="v">Δ</mi></mrow><annotation encoding="application/x-tex">U\Delta t/\Delta</annotation></semantics></math> of CALC 34.8, and you check it in the log.</li>
+<li>In the <strong>Function objects</strong> list tick probes (“Probes (p and U at points, every iteration)”) and type a point in the wake, for example 300 0 500 mm: the spectrum below needs one. Field averaging (mean U and p) is in the same list.</li>
+</ol>
+<p>Solve it from Run &amp; Monitor as before. The case is bigger than the steady one in time, not in cells: 3000 steps on a mesh of this size is a long run, so set “Core count” under <strong>Run settings</strong> deliberately.</p>
+<h3 data-number="31.10.2" id="example-bluff-body-3d-8-2-read-the-run"><span class="header-section-number">31.10.2</span> 8.2 Read the run<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-8-2-read-the-run">#</a></h3>
+<p>Run &amp; Monitor plots the force coefficients against time. On a finished transient run the screen has a line “Averaging start (transient run)” with the suggested start time (“From N s (the suggested averaging start; type another start to change it)”). Type your own “Average from (s)” (for this case, a few shedding periods in, for example 0.3 s) and read the mean and RMS of Cd, Cl and Cm about the mean, and the line “CL spectrum: peak at X Hz (amplitude Y)”. The Strouhal number is then <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">S</mi><mi class="v">t</mi><mo>=</mo><mi class="v">f</mi><mi class="v">D</mi><mi>/</mi><mi class="v">U</mi></mrow><annotation encoding="application/x-tex">St = f D/U</annotation></semantics></math> with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">f</mi><annotation encoding="application/x-tex">f</annotation></semantics></math> that peak frequency, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">D</mi><mo>=</mo><mn>0.1</mn></mrow><annotation encoding="application/x-tex">D = 0.1</annotation></semantics></math> m, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">U = 10</annotation></semantics></math> m/s; CALC 34.3 gives 20 Hz for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">S</mi><mi class="v">t</mi><mo>=</mo><mn>0.2</mn></mrow><annotation encoding="application/x-tex">St = 0.2</annotation></semantics></math> as the expectation to compare with, not a target. The same numbers are available from a terminal:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion average CylinderCrossFlow.case --from 0.3
+orion spectrum CylinderCrossFlow.case --field U --probe 0 --component y --from 0.3 --out spectrum.csv</code></pre></div>
+<p><code>orion average</code> prints <code>from &lt;T&gt;</code> and one <code>&lt;name&gt; mean &lt;m&gt; rms &lt;r&gt;</code> line for each of CD, CL and Cm; without <code>--from</code> it starts from the averaging start that the run suggests. <code>orion spectrum</code> reads a probed field (here the Y component of <code>U</code> at probe 0, which needs the probes function object of step 8.1) and writes <code>frequency_hz,amplitude</code> rows plus <code>peak_hz</code> and <code>peak_amplitude</code> on stdout. A time-step study of the transient case (three copies at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">Δ</mi><mi class="v">t</mi></mrow><annotation encoding="application/x-tex">\Delta t</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">r</mi><mi class="v">Δ</mi><mi class="v">t</mi></mrow><annotation encoding="application/x-tex">r\Delta t</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">r</mi><mn>2</mn></msup><mi class="v">Δ</mi><mi class="v">t</mi></mrow><annotation encoding="application/x-tex">r^2\Delta t</annotation></semantics></math>, with the order of convergence, the extrapolated value and the time-step GCI) is <code>orion time-step-study CASE --dt 5e-4 --coefficient cd</code>.</p>
+<p>Whether a steady-solver-derived URANS case sheds at all depends on the model and the mesh: a RANS model can damp the shedding completely and give a steady wake, or give a periodic one. Report what you see, and say which. None of this chapter’s numbers for the transient case comes from a ORION run.</p>
+<p>The Schäfer and Turek 2D benchmark <span class="citation" data-cites="schafer1996">(<a href="bibliography.html#ref-schafer1996" role="doc-biblioref">Schäfer and Turek 1996</a>)</span> gives reference ranges at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><mi class="v">e</mi><mo>=</mo><mn>100</mn></mrow><annotation encoding="application/x-tex">Re = 100</annotation></semantics></math> for the confined case of the maximum drag coefficient, 3.22 to 3.24, and the maximum lift coefficient, 0.99 to 1.01. The repository does not run this benchmark. A two-dimensional cylinder mesh exists (<code>orion o-grid</code>, graded cells and curved edges around a cylinder, one cell thick when <code>--span-cells</code> is 1), but a confined channel with an offset cylinder is a different block structure, so the numbers are context, not a comparison target for this chapter.</p>
+<h2 data-number="31.11" id="example-bluff-body-3d-9-variations-and-exercises"><span class="header-section-number">31.11</span> 9. Variations and exercises<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-9-variations-and-exercises">#</a></h2>
+<ol type="1">
+<li><strong>Model spread.</strong> Run kEpsilon and kOmegaSST at level 5. Tabulate Cd for each and the spread as a percentage.</li>
+<li><strong>Mesh level.</strong> Run levels 4 and 5 with the same wake zone. Compare Cd, the faces around the circle, and the number of iterations to convergence.</li>
+<li><strong>Aspect ratio.</strong> Shorten the cylinder to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">L</mi><mo>=</mo><mn>500</mn></mrow><annotation encoding="application/x-tex">L = 500</annotation></semantics></math> mm (aspect ratio 5; change the script, and Reference area to 50000 mm²). How does the drag per unit projected area change?</li>
+<li><strong>Wake zone.</strong> Reduce the wake zone to level 3. Does Cd change by more than the GCI tolerance?</li>
+<li><strong>Convergence study.</strong> Run the GCI study of section 7 and attach the credibility record (View Credibility Record, <strong>Attach to Report</strong>).</li>
+</ol>
+<h2 data-number="31.12" id="example-bluff-body-3d-summary"><span class="header-section-number">31.12</span> Summary<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-summary">#</a></h2>
+<ul>
+<li>The case is a finite cylinder with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">D</mi></msub><mo>=</mo><mn>66</mn><mo>,</mo><mn>667</mn></mrow><annotation encoding="application/x-tex">Re_D = 66{,}667</annotation></semantics></math>, built from an STL generated by a short script; the chord the application sees is the diameter.</li>
+<li>Mesh: base 200 mm gives 213,180 background cells; level 5 gives 50 faces around the circle; a wake box at level 4 dominates the budget at roughly 430,000 cells; the total is of the order of 0.7 million.</li>
+<li>Reference area is projected area, 100,000 mm²; one unit of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math> is 6.125 N.</li>
+<li>A steady RANS solution of a shedding flow is a model result with a spread; report it as that.</li>
+<li>The transient family (“Transient incompressible RANS (pimpleFoam)”) gives force histories, a time average from a start you choose, and the peak frequency of the lift coefficient; the time step of section 8 is planned from the expected shedding period. No transient cylinder result is recorded in the repository.</li>
+</ul>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/34-example-bluff-body-3d.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="example-airfoil-2d-naca0012.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 30: Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a><a class="pager-next" rel="next" href="example-motorbike-style-external.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 32: Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#example-bluff-body-3d-objectives">Objectives</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-prerequisites">Prerequisites</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-1-problem-statement-and-physical-expectation">1. Problem statement and physical expectation</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-2-geometry">2. Geometry</a></li><li class="toc-l3"><a href="#example-bluff-body-3d-2-1-generate-the-stl">2.1 Generate the STL</a></li><li class="toc-l3"><a href="#example-bluff-body-3d-2-2-project-import-patch">2.2 Project, import, patch</a></li><li class="toc-l3"><a href="#example-bluff-body-3d-2-3-domain">2.3 Domain</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-3-mesh-planning">3. Mesh planning</a></li><li class="toc-l3"><a href="#example-bluff-body-3d-3-1-background-and-surface-level">3.1 Background and surface level</a></li><li class="toc-l3"><a href="#example-bluff-body-3d-3-2-wake-zone-and-cell-budget">3.2 Wake zone and cell budget</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-4-meshing-and-case-setup">4. Meshing and Case Setup</a></li><li class="toc-l3"><a href="#example-bluff-body-3d-4-1-mesh">4.1 Mesh</a></li><li class="toc-l3"><a href="#example-bluff-body-3d-4-2-case-setup">4.2 Case Setup</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-5-run-and-read">5. Run and read</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-6-what-if-it-goes-wrong">6. What if it goes wrong</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-7-interpreting-the-result">7. Interpreting the result</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-8-the-transient-cylinder">8. The transient cylinder</a></li><li class="toc-l3"><a href="#example-bluff-body-3d-8-1-set-it-up">8.1 Set it up</a></li><li class="toc-l3"><a href="#example-bluff-body-3d-8-2-read-the-run">8.2 Read the run</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-9-variations-and-exercises">9. Variations and exercises</a></li><li class="toc-l2"><a href="#example-bluff-body-3d-summary">Summary</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

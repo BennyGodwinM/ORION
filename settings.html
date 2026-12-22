@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>20 Settings - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="20 Settings - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/settings.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html" aria-current="page"><span class="num">20</span><span class="label">Settings</span></a>
+  <ul class="nav-sections">
+<li><a href="#sec:settings-openfoam">Settings &gt; OpenFOAM</a></li><li><a href="#sec:settings-general">Settings &gt; General</a></li><li><a href="#sec:settings-all">Settings &gt; All settings</a></li><li><a href="#sec:settings-shortcuts">Settings &gt; Shortcuts</a></li><li><a href="#sec:settings-theme">Settings &gt; Theme</a></li><li><a href="#settings-about">About</a></li><li><a href="#sec:settings-stored">What is stored where</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part III</span><span class="sep" aria-hidden="true">/</span><span>Chapter 20</span></p>
+    <h1 id="settings">Settings</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#sec:settings-openfoam">Settings &gt; OpenFOAM</a></li><li class="toc-l3"><a href="#settings-states">States</a></li><li class="toc-l3"><a href="#settings-detection">Detection</a></li><li class="toc-l3"><a href="#settings-procedure-choose-an-installation">Procedure: choose an installation</a></li><li class="toc-l3"><a href="#settings-procedure-add-an-installation-in-a-non-standard-folder">Procedure: add an installation in a non-standard folder</a></li><li class="toc-l3"><a href="#settings-messages">Messages</a></li><li class="toc-l2"><a href="#sec:settings-general">Settings &gt; General</a></li><li class="toc-l3"><a href="#settings-procedure-change-the-theme">Procedure: change the theme</a></li><li class="toc-l3"><a href="#settings-procedure-change-the-autosave-interval">Procedure: change the autosave interval</a></li><li class="toc-l3"><a href="#settings-messages-2">Messages</a></li><li class="toc-l2"><a href="#sec:settings-all">Settings &gt; All settings</a></li><li class="toc-l3"><a href="#sec:settings-file">The settings file</a></li><li class="toc-l2"><a href="#sec:settings-shortcuts">Settings &gt; Shortcuts</a></li><li class="toc-l2"><a href="#sec:settings-theme">Settings &gt; Theme</a></li><li class="toc-l3"><a href="#sec:settings-advanced">Option panels and the advanced toggle</a></li><li class="toc-l2"><a href="#settings-about">About</a></li><li class="toc-l2"><a href="#sec:settings-stored">What is stored where</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p>Settings are modal pages. Open the first with <strong>File &gt; Settings…</strong> (or the <strong>Open Settings</strong> action on a banner); it opens on <strong>Settings &gt; OpenFOAM</strong>. Each page links to the others with buttons, and the command palette opens any of them by name:</p>
+<div class="table-wrap"><table data-num="20.1" id="tbl:settings-pages">
+<caption><span class="caption-label">TBL 20.1</span> Settings pages.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Page</th>
+<th scope="col">Opened by</th>
+<th scope="col">What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Settings &gt; OpenFOAM</strong></td>
+<td><strong>File &gt; Settings…</strong></td>
+<td>The OpenFOAM installation to drive.</td>
+</tr>
+<tr class="even">
+<td><strong>Settings &gt; General</strong></td>
+<td><strong>General settings…</strong>, or <strong>General Settings…</strong> in the palette</td>
+<td>Theme, default unit, autosave interval, notification sound.</td>
+</tr>
+<tr class="odd">
+<td><strong>Settings &gt; Shortcuts</strong></td>
+<td><strong>Keyboard shortcuts…</strong></td>
+<td>Every keyboard shortcut, rebindable (<a class="xref xref-sec" href="settings.html#sec:settings-shortcuts">Section 20.4</a>).</td>
+</tr>
+<tr class="even">
+<td><strong>Settings &gt; All settings</strong></td>
+<td><strong>All settings…</strong></td>
+<td>Every application setting in one searchable list (<a class="xref xref-sec" href="settings.html#sec:settings-all">Section 20.3</a>).</td>
+</tr>
+<tr class="odd">
+<td><strong>Settings &gt; Theme</strong></td>
+<td><strong>Theme file…</strong></td>
+<td>The colours of the interface (<a class="xref xref-sec" href="settings.html#sec:settings-theme">Section 20.5</a>).</td>
+</tr>
+</tbody>
+</table></div>
+<p>Escape closes a page, Tab stays inside it, and focus returns to the control that opened it. Choices are kept in plain files in <code>%APPDATA%\ORION</code> (see “What is stored where” at the end of this chapter).</p>
+<p>The application also provides <strong>Help &gt; About ORION</strong>, described at the end of this chapter.</p>
+<h2 data-number="20.1" id="sec:settings-openfoam"><span class="header-section-number">20.1</span> Settings &gt; OpenFOAM<a aria-label="Link to this section" class="headerlink" href="#sec:settings-openfoam">#</a></h2>
+<p>This page chooses the OpenFOAM installation that meshing, solver runs, convergence studies and headless runs use. The choice is kept between sessions.</p>
+<figure data-num="20.1" id="fig:settings-openfoam">
+<a class="figure-link" data-themed-link="1" href="img/screens/settings-openfoam-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/settings-openfoam-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/settings-openfoam-light.png"/><img alt="Settings &gt; OpenFOAM." decoding="async" height="1000" loading="lazy" src="img/screens/settings-openfoam-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 20.1</span> Settings &gt; OpenFOAM.</figcaption>
+</figure>
+<h3 data-number="20.1.1" id="settings-states"><span class="header-section-number">20.1.1</span> States<a aria-label="Link to this section" class="headerlink" href="#settings-states">#</a></h3>
+<div class="table-wrap"><table data-num="20.2" id="tbl:settings-of-states">
+<caption><span class="caption-label">TBL 20.2</span> States of Settings &gt; OpenFOAM.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">State</th>
+<th scope="col">What you see</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Loading</strong></td>
+<td><code>Looking for WSL2 distributions and OpenFOAM installations…</code></td>
+</tr>
+<tr class="even">
+<td><strong>Empty (no distribution)</strong></td>
+<td><code>No WSL2 distribution was found. Install a WSL2 distribution such as Ubuntu and OpenFOAM in it, then choose Refresh.</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Empty (no installation)</strong></td>
+<td><code>No OpenFOAM installation was found in WSL2 distribution '&lt;name&gt;'. Install OpenFOAM v2406 or OpenFOAM 11 in it, then choose Refresh.</code></td>
+</tr>
+<tr class="even">
+<td><strong>Populated</strong></td>
+<td>Each distribution with its installations, and the chosen one marked.</td>
+</tr>
+<tr class="odd">
+<td><strong>Folder check</strong></td>
+<td><code>Checking the folder…</code> while <strong>Browse…</strong> is verified.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 data-number="20.1.2" id="settings-detection"><span class="header-section-number">20.1.2</span> Detection<a aria-label="Link to this section" class="headerlink" href="#settings-detection">#</a></h3>
+<p>On start the app looks inside each WSL2 distribution under <code>/usr/lib/openfoam/openfoam*</code> and <code>/opt/openfoam*</code>. For each <code>etc/bashrc</code> it reads the OpenFOAM version. Each installation is identified by <code>&lt;distribution&gt;:&lt;version&gt;</code>, for example <code>Ubuntu:v2406</code> or <code>Ubuntu:11</code>. Supported versions: OpenFOAM v2406, which runs <code>simpleFoam</code>, and OpenFOAM 11, which runs <code>foamRun -solver incompressibleFluid</code>.</p>
+<h3 data-number="20.1.3" id="settings-procedure-choose-an-installation"><span class="header-section-number">20.1.3</span> Procedure: choose an installation<a aria-label="Link to this section" class="headerlink" href="#settings-procedure-choose-an-installation">#</a></h3>
+<ol type="1">
+<li>Choose <strong>File &gt; Settings…</strong>. The page <strong>Settings &gt; OpenFOAM</strong> opens.</li>
+<li>Select an installation from the list. Click <strong>Refresh</strong> to search again.</li>
+<li>Click <strong>Save</strong>.</li>
+</ol>
+<p><strong>Expected result.</strong> The choice is stored. The next mesh, run or study uses it.</p>
+<h3 data-number="20.1.4" id="settings-procedure-add-an-installation-in-a-non-standard-folder"><span class="header-section-number">20.1.4</span> Procedure: add an installation in a non-standard folder<a aria-label="Link to this section" class="headerlink" href="#settings-procedure-add-an-installation-in-a-non-standard-folder">#</a></h3>
+<ol type="1">
+<li>Click <strong>Browse…</strong> and choose the folder that contains <code>etc/bashrc</code>. Use a path under <code>\\wsl.localhost\&lt;distribution&gt;\</code>.</li>
+<li>Wait for <code>Checking the folder…</code> to finish.</li>
+<li>Click <strong>Save</strong>.</li>
+</ol>
+<p><strong>Expected result.</strong> The installation appears in the list and is chosen. It is kept in the list of added installations.</p>
+<h3 data-number="20.1.5" id="settings-messages"><span class="header-section-number">20.1.5</span> Messages<a aria-label="Link to this section" class="headerlink" href="#settings-messages">#</a></h3>
+<div class="table-wrap"><table data-num="20.3" id="tbl:msg-openfoam">
+<caption><span class="caption-label">TBL 20.3</span> Messages on Settings &gt; OpenFOAM.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>That folder is not an OpenFOAM installation: it has no etc/bashrc. Choose the folder that contains etc/bashrc.</code></td>
+<td>Choose the folder that holds <code>etc/bashrc</code>.</td>
+</tr>
+<tr class="even">
+<td><code>That folder is not inside a WSL2 distribution. Choose a folder under \\wsl.localhost\&lt;distribution&gt;\.</code></td>
+<td>Browse through the <code>\\wsl.localhost</code> path.</td>
+</tr>
+<tr class="odd">
+<td><code>That folder holds &lt;version&gt;, which ORION does not drive. Choose an OpenFOAM v2406 or OpenFOAM 11 installation.</code></td>
+<td>Pick a supported version.</td>
+</tr>
+<tr class="even">
+<td><code>That folder could not be checked in WSL2 distribution '&lt;name&gt;' (&lt;detail&gt;). Make sure the distribution starts with 'wsl -d &lt;name&gt;', then choose Browse… again.</code></td>
+<td>Start the distribution from a terminal and retry.</td>
+</tr>
+<tr class="odd">
+<td><code>The chosen OpenFOAM installation '&lt;key&gt;' at &lt;path&gt; is missing. Choose another installation.</code></td>
+<td>The installation was removed; pick another.</td>
+</tr>
+<tr class="even">
+<td><code>No OpenFOAM installation is chosen.</code> / <code>No OpenFOAM installation was found in WSL2.</code></td>
+<td>Open <strong>Settings &gt; OpenFOAM</strong> from the banner action <strong>Open Settings</strong>.</td>
+</tr>
+<tr class="odd">
+<td><code>ORION is still looking for OpenFOAM installations in WSL2.</code></td>
+<td>Wait, then try again.</td>
+</tr>
+</tbody>
+</table></div>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>On the first start without an installation, the <strong>Set up OpenFOAM</strong> dialog opens instead (Chapter 2). Banners that need an installation carry an <strong>Open Settings</strong> action that opens this page.</p>
+</div>
+<h2 data-number="20.2" id="sec:settings-general"><span class="header-section-number">20.2</span> Settings &gt; General<a aria-label="Link to this section" class="headerlink" href="#sec:settings-general">#</a></h2>
+<p>This page holds the settings most people change. Changes take effect when you click <strong>Save</strong>. <strong>Close</strong> (or Escape) discards unsaved edits.</p>
+<div class="table-wrap"><table data-num="20.4" id="tbl:general-settings">
+<caption><span class="caption-label">TBL 20.4</span> General settings.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Setting</th>
+<th scope="col">Values</th>
+<th scope="col">Default</th>
+<th scope="col">Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Theme</strong></td>
+<td>Dark, Light, Follow system</td>
+<td>Follow system</td>
+<td>Colour theme of the window.</td>
+</tr>
+<tr class="even">
+<td><strong>Default unit for new projects</strong></td>
+<td>mm, cm, m, in, ft</td>
+<td>mm</td>
+<td>Length unit offered when you create a project. Existing projects keep their unit.</td>
+</tr>
+<tr class="odd">
+<td><strong>Autosave interval (seconds)</strong></td>
+<td>Whole number from 1 to 60</td>
+<td>60</td>
+<td>How often a recovery copy is written while the project has unsaved changes.</td>
+</tr>
+<tr class="even">
+<td><strong>Play a sound with run notifications</strong></td>
+<td>On, off</td>
+<td>Off</td>
+<td>A short sound when a run finishes or fails.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 data-number="20.2.1" id="settings-procedure-change-the-theme"><span class="header-section-number">20.2.1</span> Procedure: change the theme<a aria-label="Link to this section" class="headerlink" href="#settings-procedure-change-the-theme">#</a></h3>
+<ol type="1">
+<li>Open <strong>File &gt; Settings…</strong>, then <strong>General settings…</strong>.</li>
+<li>Under <strong>Theme</strong>, choose Dark, Light or Follow system.</li>
+<li>Click <strong>Save</strong>.</li>
+</ol>
+<p><strong>Expected result.</strong> The window switches theme at once. <strong>Follow system</strong> takes the Windows app-mode setting. The theme is stored and restored at the next start. The palette commands <strong>Use Dark Theme</strong>, <strong>Use Light Theme</strong> and <strong>Follow System Theme</strong> do the same in one step.</p>
+<h3 data-number="20.2.2" id="settings-procedure-change-the-autosave-interval"><span class="header-section-number">20.2.2</span> Procedure: change the autosave interval<a aria-label="Link to this section" class="headerlink" href="#settings-procedure-change-the-autosave-interval">#</a></h3>
+<ol type="1">
+<li>Open <strong>Settings &gt; General</strong>.</li>
+<li>Enter a whole number of seconds from 1 to 60 in <strong>Autosave interval (seconds)</strong>.</li>
+<li>Click <strong>Save</strong>.</li>
+</ol>
+<p><strong>Expected result.</strong> The new interval applies to later autosaves. An invalid value shows <code>The autosave interval must be a whole number of seconds from 1 to 60. Enter a number from 1 to 60.</code> next to the field and focus moves to the field.</p>
+<p>The interval bounds the work a crash can lose. A crash costs at most that many seconds of edits, plus the time since the last edit.</p>
+<h3 data-number="20.2.3" id="settings-messages-2"><span class="header-section-number">20.2.3</span> Messages<a aria-label="Link to this section" class="headerlink" href="#settings-messages-2">#</a></h3>
+<div class="table-wrap"><table data-num="20.5" id="tbl:msg-general">
+<caption><span class="caption-label">TBL 20.5</span> Messages on Settings &gt; General.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">Cause</th>
+<th scope="col">What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>The autosave interval must be a whole number of seconds from 1 to 60. Enter a number from 1 to 60.</code></td>
+<td>The field is empty, not a whole number, or out of range.</td>
+<td>Enter 1 to 60.</td>
+</tr>
+<tr class="even">
+<td><code>The autosave could not be written</code></td>
+<td>The recovery file cannot be written.</td>
+<td>Make the project folder writable and free disk space.</td>
+</tr>
+<tr class="odd">
+<td><code>The project could not be saved</code></td>
+<td>The project file cannot be written.</td>
+<td>Same.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 data-number="20.3" id="sec:settings-all"><span class="header-section-number">20.3</span> Settings &gt; All settings<a aria-label="Link to this section" class="headerlink" href="#sec:settings-all">#</a></h2>
+<p>This page lists all 20 application settings, grouped as <strong>General</strong>, <strong>Run &amp; Monitor</strong> and <strong>Post-Processing</strong>, with the same values as the other pages. Use it to reach a setting by name.</p>
+<ol type="1">
+<li>Open <strong>All settings…</strong> from <strong>Settings &gt; General</strong>, or run <strong>All Settings…</strong> from the command palette.</li>
+<li>Type part of a name or a group in <strong>Search settings</strong>. With no match the page says <code>No setting matches that search. Clear the search box to see all.</code></li>
+<li>Edit the value. Each row shows <code>Accepts: …</code> under the field, and a <strong>Reset</strong> button that returns that one setting to its default.</li>
+<li>Click <strong>Save</strong>.</li>
+</ol>
+<p><strong>Expected result.</strong> <code>Settings saved to settings.txt.</code> appears. Save stores every setting or none: if any value is wrong, the row shows <code>'&lt;text&gt;' is not a value for &lt;Name&gt;. Enter &lt;what it accepts&gt;.</code>, focus moves to the first wrong field, and nothing is written. <strong>Reset all</strong> restores every default in the form (click <strong>Save</strong> to keep them) and <strong>Reload from file</strong> re-reads <code>settings.txt</code>.</p>
+<div class="table-wrap"><table data-num="20.6" id="tbl:settings-all">
+<caption><span class="caption-label">TBL 20.6</span> Application settings.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Group</th>
+<th scope="col">Setting</th>
+<th scope="col">Accepts</th>
+<th scope="col">Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>General</td>
+<td><strong>Theme</strong></td>
+<td>Dark, Light, Follow system</td>
+<td>Follow system</td>
+</tr>
+<tr class="even">
+<td>General</td>
+<td><strong>Default unit for new projects</strong></td>
+<td>mm, cm, m, in, ft</td>
+<td>mm</td>
+</tr>
+<tr class="odd">
+<td>General</td>
+<td><strong>Autosave interval (seconds)</strong></td>
+<td>1 to 60</td>
+<td>60</td>
+</tr>
+<tr class="even">
+<td>General</td>
+<td><strong>Play a sound with run notifications</strong></td>
+<td>on, off</td>
+<td>off</td>
+</tr>
+<tr class="odd">
+<td>General</td>
+<td><strong>Compact toolbar</strong></td>
+<td>on, off</td>
+<td>off</td>
+</tr>
+<tr class="even">
+<td>Run &amp; Monitor</td>
+<td><strong>Stop if the run diverges</strong></td>
+<td>on, off</td>
+<td>on</td>
+</tr>
+<tr class="odd">
+<td>Run &amp; Monitor</td>
+<td><strong>Residual limit</strong></td>
+<td>a number above 0</td>
+<td>10</td>
+</tr>
+<tr class="even">
+<td>Run &amp; Monitor</td>
+<td><strong>Warn above Courant number</strong></td>
+<td>a number above 0</td>
+<td>1</td>
+</tr>
+<tr class="odd">
+<td>Run &amp; Monitor</td>
+<td><strong>Wall-time limit (minutes)</strong></td>
+<td>a number above 0, or none</td>
+<td>none</td>
+</tr>
+<tr class="even">
+<td>Run &amp; Monitor</td>
+<td><strong>Memory cap (GB)</strong></td>
+<td>a number above 0, or none</td>
+<td>none</td>
+</tr>
+<tr class="odd">
+<td>Run &amp; Monitor</td>
+<td><strong>Results storage limit (GB)</strong></td>
+<td>a number above 0, or none</td>
+<td>none</td>
+</tr>
+<tr class="even">
+<td>Run &amp; Monitor</td>
+<td><strong>Stop on monitored quantity</strong></td>
+<td>on, off</td>
+<td>off</td>
+</tr>
+<tr class="odd">
+<td>Run &amp; Monitor</td>
+<td><strong>Monitored quantity</strong></td>
+<td>Cl, Cd, Cm</td>
+<td>Cd</td>
+</tr>
+<tr class="even">
+<td>Run &amp; Monitor</td>
+<td><strong>Convergence tolerance (%)</strong></td>
+<td>a number above 0</td>
+<td>0.1</td>
+</tr>
+<tr class="odd">
+<td>Run &amp; Monitor</td>
+<td><strong>Convergence window (iterations)</strong></td>
+<td>1 to 1,000,000</td>
+<td>100</td>
+</tr>
+<tr class="even">
+<td>Run &amp; Monitor</td>
+<td><strong>Residual plot shows</strong></td>
+<td>Initial, Final</td>
+<td>Initial</td>
+</tr>
+<tr class="odd">
+<td>Run &amp; Monitor</td>
+<td><strong>Probe field</strong></td>
+<td>p, U</td>
+<td>p</td>
+</tr>
+<tr class="even">
+<td>Post-Processing</td>
+<td><strong>Colour map</strong></td>
+<td>Viridis, Rainbow, Cool to warm, Grey, Heat</td>
+<td>Viridis</td>
+</tr>
+<tr class="odd">
+<td>Post-Processing</td>
+<td><strong>Colour range</strong></td>
+<td>Latest, Automatic</td>
+<td>Latest</td>
+</tr>
+<tr class="even">
+<td>Post-Processing</td>
+<td><strong>Contour levels</strong></td>
+<td>1 to 50</td>
+<td>10</td>
+</tr>
+</tbody>
+</table></div>
+<p>The settings are stored in <code>settings.txt</code> (<a class="xref xref-sec" href="settings.html#sec:settings-file">Section 20.3.1</a>). A line the program cannot use is ignored and reported on the page as <code>settings.txt, line N: … That line was ignored.</code> The palette command <strong>Reload Settings File</strong> applies edits made in a text editor while ORION is running.</p>
+<h3 data-number="20.3.1" id="sec:settings-file"><span class="header-section-number">20.3.1</span> The settings file<a aria-label="Link to this section" class="headerlink" href="#sec:settings-file">#</a></h3>
+<p><code>%APPDATA%\ORION\settings.txt</code> holds one setting per line as <code>Name = value</code>. Lines that start with <code>#</code> are comments. If a name appears twice, the last line wins. A setting at its default need not appear.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Code</span></div><pre><code>Theme = Dark
+Autosave interval (seconds) = 30
+Wall-time limit (minutes) = 720</code></pre></div>
+<h2 data-number="20.4" id="sec:settings-shortcuts"><span class="header-section-number">20.4</span> Settings &gt; Shortcuts<a aria-label="Link to this section" class="headerlink" href="#sec:settings-shortcuts">#</a></h2>
+<p>This page lists every command with its shortcut so you can change it. Chapter 28 has the default keys.</p>
+<ol type="1">
+<li>Open <strong>Keyboard shortcuts…</strong> from <strong>Settings &gt; General</strong>.</li>
+<li>Type part of a command name in <strong>Search commands</strong> to narrow the list.</li>
+<li>Click the shortcut field of a command and type the new shortcut, for example <code>Ctrl+Shift+K</code> or <code>F7</code>. Type <code>none</code> to remove a shortcut.</li>
+<li>Click <strong>Save</strong>.</li>
+</ol>
+<p><strong>Expected result.</strong> The new keys work at once, and the menus show them. <strong>Reset</strong> on a row restores its default, <strong>Reset all</strong> restores every default, and <strong>Reload from file</strong> re-reads <code>shortcuts.txt</code>.</p>
+<p>Shortcuts are built from Ctrl, Alt and Shift plus a letter, a digit or F1 to F12. A letter or digit alone, with no Ctrl or Alt, is refused, so that typing is never taken as a command. If you type something else, the row says <code>Type a shortcut such as Ctrl+Shift+K or F7, or 'none' for no shortcut.</code> If two commands share a shortcut, the page says <code>&lt;shortcut&gt; is also used by &lt;command&gt;. Change one of them; only the first one in the list will run.</code></p>
+<p>The file <code>%APPDATA%\ORION\shortcuts.txt</code> stores only your differences from the defaults, one <code>Command name = Ctrl+Shift+K</code> per line (<code>= none</code> removes a shortcut). The command palette is stored as <code>Command Palette</code>. While <strong>Redo</strong> has its default, Ctrl+Shift+Z also redoes.</p>
+<h2 data-number="20.5" id="sec:settings-theme"><span class="header-section-number">20.5</span> Settings &gt; Theme<a aria-label="Link to this section" class="headerlink" href="#sec:settings-theme">#</a></h2>
+<p>This page edits the interface colours as text. Every colour is one line of <code>theme.txt</code>, in the form <code>token = #RRGGBB</code>, for example <code>dark.paper = #0C0E12</code> or <code>light.accent = #1F5FBF</code>. Tokens exist for the dark and light themes (<code>dark.…</code>, <code>light.…</code>), for the six series colours of failed metrics (<code>failed_metric.1</code> to <code>failed_metric.6</code>) and for each colour map (<code>map.&lt;name&gt;.&lt;n&gt;</code>). Lines that start with <code>#</code> are comments, and a token you leave out keeps its built-in colour. The page lists every token name under <strong>Token names</strong>.</p>
+<ol type="1">
+<li>Open <strong>Theme file…</strong> from <strong>Settings &gt; General</strong>.</li>
+<li>Edit the text in <strong>Theme file text</strong>.</li>
+<li>Click <strong>Apply</strong>.</li>
+</ol>
+<p><strong>Expected result.</strong> The colours change at once, with no restart. If a line is wrong, the page lists each problem by line and says how to fix it, followed by <code>N problem(s). Nothing was applied…</code>. <strong>Import theme…</strong> loads a theme file, <strong>Export theme…</strong> saves the current one, and <strong>Use built-in colours</strong> drops every override. The palette command <strong>Reload Theme File</strong> re-reads <code>theme.txt</code> after you edit it elsewhere. The text of the interface stays readable only if you keep a contrast ratio of at least 4.5:1 between text and background.</p>
+<h3 data-number="20.5.1" id="sec:settings-advanced"><span class="header-section-number">20.5.1</span> Option panels and the advanced toggle<a aria-label="Link to this section" class="headerlink" href="#sec:settings-advanced">#</a></h3>
+Settings that belong to one screen sit on that screen, not on the pages above. Each long screen has a <strong>Show advanced options</strong> check box that reveals less common options, and a **Search
+<screen>
+<p>options** box (<a class="xref xref-sec" href="interface-tour.html#sec:tour-advanced">Section 4.7.1</a>). The choice is per tab. <strong>Toggle Advanced Options</strong> in the command palette flips it for the open tab.</p>
+<h2 data-number="20.6" id="settings-about"><span class="header-section-number">20.6</span> About<a aria-label="Link to this section" class="headerlink" href="#settings-about">#</a></h2>
+<p><strong>Help &gt; About ORION</strong>, or the version button <code>ORION v0.1.0</code> on the workflow bar, opens the <strong>About ORION</strong> dialog. It shows <code>ORION v0.1.0</code>, the current theme, the OpenFOAM notice, the OpenCASCADE notice and a collapsible list of the open-source libraries ORION contains, with their licences. The OpenFOAM notice states that OpenFOAM is licensed under GPL-3.0-or-later, that it runs as a separate program and is not linked into ORION, that ORION is not approved or endorsed by OpenCFD Ltd or the OpenFOAM Foundation, and that OpenFOAM is a registered trademark of OpenCFD Ltd. The OpenCASCADE notice states that STEP import uses OpenCASCADE, licensed under the LGPL 2.1. Click <strong>Close</strong> or press Escape.</p>
+<figure data-num="20.2" id="fig:about">
+<a class="figure-link" data-themed-link="1" href="img/screens/about-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/about-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/about-light.png"/><img alt="The About dialog." decoding="async" height="1000" loading="lazy" src="img/screens/about-light.png" style="width:60.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 20.2</span> The About dialog.</figcaption>
+</figure>
+<h2 data-number="20.7" id="sec:settings-stored"><span class="header-section-number">20.7</span> What is stored where<a aria-label="Link to this section" class="headerlink" href="#sec:settings-stored">#</a></h2>
+<p>All files are in <code>%APPDATA%\ORION\</code>.</p>
+<div class="table-wrap"><table data-num="20.7" id="tbl:app-state">
+<caption><span class="caption-label">TBL 20.7</span> Application state.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Item</th>
+<th scope="col">Stored in</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Theme, default unit, autosave interval, notification sound</td>
+<td><code>app-state.json</code>, key <code>general</code></td>
+</tr>
+<tr class="even">
+<td>OpenFOAM choice and added installations</td>
+<td><code>app-state.json</code>, key <code>openfoam</code></td>
+</tr>
+<tr class="odd">
+<td>Window position, size, maximised state</td>
+<td><code>app-state.json</code>, key <code>window</code></td>
+</tr>
+<tr class="even">
+<td>Dock layout of the Geometry tab and your named layouts</td>
+<td><code>app-state.json</code>, keys <code>layout</code> and <code>named_layouts</code></td>
+</tr>
+<tr class="odd">
+<td>Collapsed groups of the Model Tree</td>
+<td><code>app-state.json</code>, key <code>collapsed_tree_groups</code></td>
+</tr>
+<tr class="even">
+<td>Last tab shown</td>
+<td><code>app-state.json</code>, key <code>active_tab</code></td>
+</tr>
+<tr class="odd">
+<td>Compact toolbar</td>
+<td><code>app-state.json</code>, key <code>compact_toolbar</code></td>
+</tr>
+<tr class="even">
+<td>Whether the first-start tour has been seen</td>
+<td><code>app-state.json</code>, key <code>tour_done</code></td>
+</tr>
+<tr class="odd">
+<td>Recent projects</td>
+<td><code>app-state.json</code>, key <code>recent_projects</code></td>
+</tr>
+<tr class="even">
+<td>Last project</td>
+<td><code>app-state.json</code>, keys <code>last_project_dir</code> and <code>last_project_name</code></td>
+</tr>
+<tr class="odd">
+<td>Hidden residual curves and monitor layouts</td>
+<td><code>app-state.json</code>, keys <code>hidden_residuals</code> and <code>monitor_layouts</code></td>
+</tr>
+<tr class="even">
+<td>Edits that could not be written to a project’s history</td>
+<td><code>app-state.json</code>, key <code>unrecorded_history</code></td>
+</tr>
+<tr class="odd">
+<td>The settings of <strong>Settings &gt; All settings</strong></td>
+<td><code>settings.txt</code></td>
+</tr>
+<tr class="even">
+<td>Interface colours</td>
+<td><code>theme.txt</code></td>
+</tr>
+<tr class="odd">
+<td>Keyboard shortcuts</td>
+<td><code>shortcuts.txt</code></td>
+</tr>
+<tr class="even">
+<td>The application log</td>
+<td><code>logs\orion.log</code>, rotated, at most 100 MB in all</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>app-state.json</code> has a backup copy <code>app-state.json.bak</code> (Chapter 53). To start from defaults, close the application and rename <code>app-state.json</code> and <code>app-state.json.bak</code>. The next start uses defaults. If the folder <code>%APPDATA%\StokesFOAM</code> of an earlier build exists and no <code>app-state.json</code> does, its state is read once.</p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>Renaming the state file also forgets the OpenFOAM choice and the last project. The projects themselves are not touched. <code>settings.txt</code>, <code>theme.txt</code> and <code>shortcuts.txt</code> are separate files and keep your choices.</p>
+</div>
+</screen>
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/27-settings.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="projects-files.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 19: Projects, files and headless runs</span></a><a class="pager-next" rel="next" href="keyboard-shortcuts-accessibility.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 21: Keyboard shortcuts and accessibility</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#sec:settings-openfoam">Settings &gt; OpenFOAM</a></li><li class="toc-l3"><a href="#settings-states">States</a></li><li class="toc-l3"><a href="#settings-detection">Detection</a></li><li class="toc-l3"><a href="#settings-procedure-choose-an-installation">Procedure: choose an installation</a></li><li class="toc-l3"><a href="#settings-procedure-add-an-installation-in-a-non-standard-folder">Procedure: add an installation in a non-standard folder</a></li><li class="toc-l3"><a href="#settings-messages">Messages</a></li><li class="toc-l2"><a href="#sec:settings-general">Settings &gt; General</a></li><li class="toc-l3"><a href="#settings-procedure-change-the-theme">Procedure: change the theme</a></li><li class="toc-l3"><a href="#settings-procedure-change-the-autosave-interval">Procedure: change the autosave interval</a></li><li class="toc-l3"><a href="#settings-messages-2">Messages</a></li><li class="toc-l2"><a href="#sec:settings-all">Settings &gt; All settings</a></li><li class="toc-l3"><a href="#sec:settings-file">The settings file</a></li><li class="toc-l2"><a href="#sec:settings-shortcuts">Settings &gt; Shortcuts</a></li><li class="toc-l2"><a href="#sec:settings-theme">Settings &gt; Theme</a></li><li class="toc-l3"><a href="#sec:settings-advanced">Option panels and the advanced toggle</a></li><li class="toc-l2"><a href="#settings-about">About</a></li><li class="toc-l2"><a href="#sec:settings-stored">What is stored where</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

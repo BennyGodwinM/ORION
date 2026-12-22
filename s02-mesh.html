@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14 S-02 Mesh - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="14 S-02 Mesh - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/s02-mesh.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html" aria-current="page"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+  <ul class="nav-sections">
+<li><a href="#s02-mesh-purpose">Purpose</a></li><li><a href="#s02-mesh-what-happens-when-you-click-mesh">What happens when you click Mesh</a></li><li><a href="#s02-mesh-anatomy">Anatomy</a></li><li><a href="#s02-mesh-the-four-states-and-the-gate-state">The four states (and the gate state)</a></li><li><a href="#s02-mesh-procedure-generate-a-mesh">Procedure: generate a mesh</a></li><li><a href="#s02-mesh-why-mesh-refuses-to-start">Why Mesh refuses to start</a></li><li><a href="#s02-mesh-the-mesh-check-table">The Mesh Check table</a></li><li><a href="#s02-mesh-layer-coverage">Layer Coverage</a></li><li><a href="#s02-mesh-suggested-fix">Suggested Fix</a></li><li><a href="#s02-mesh-gate-override-and-case-setup">Gate, override, and Case Setup</a></li><li><a href="#s02-mesh-settings-sections">Settings sections</a></li><li><a href="#s02-mesh-parallel-core-count">Parallel core count</a></li><li><a href="#s02-mesh-mesh-resolution">Mesh resolution</a></li><li><a href="#s02-mesh-snappyhexmesh-stages-rotating-zones-and-adaptive-refinement">snappyHexMesh stages, rotating zones and adaptive refinement</a></li><li><a href="#s02-mesh-boundary-layers">Boundary layers</a></li><li><a href="#s02-mesh-y-plus-calculator">y-plus calculator</a></li><li><a href="#s02-mesh-meshing-guidance">Meshing guidance</a></li><li><a href="#s02-mesh-meshes-from-the-command-line">Meshes from the command line</a></li><li><a href="#s02-mesh-what-is-recorded">What is recorded</a></li><li><a href="#s02-mesh-tips">Tips</a></li><li><a href="#s02-mesh-common-mistakes">Common mistakes</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part III</span><span class="sep" aria-hidden="true">/</span><span>Chapter 14</span></p>
+    <h1 id="s02-mesh">S-02 Mesh</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#s02-mesh-purpose">Purpose</a></li><li class="toc-l2"><a href="#s02-mesh-what-happens-when-you-click-mesh">What happens when you click Mesh</a></li><li class="toc-l2"><a href="#s02-mesh-anatomy">Anatomy</a></li><li class="toc-l2"><a href="#s02-mesh-the-four-states-and-the-gate-state">The four states (and the gate state)</a></li><li class="toc-l2"><a href="#s02-mesh-procedure-generate-a-mesh">Procedure: generate a mesh</a></li><li class="toc-l3"><a href="#s02-mesh-check-only-interrupted-runs-and-importing-a-mesh">Check only, interrupted runs, and importing a mesh</a></li><li class="toc-l3"><a href="#s02-mesh-cancelling">Cancelling</a></li><li class="toc-l2"><a href="#s02-mesh-why-mesh-refuses-to-start">Why Mesh refuses to start</a></li><li class="toc-l2"><a href="#s02-mesh-the-mesh-check-table">The Mesh Check table</a></li><li class="toc-l3"><a href="#s02-mesh-highlighting-failed-cells">Highlighting failed cells</a></li><li class="toc-l3"><a href="#s02-mesh-mesh-statistics">Mesh statistics</a></li><li class="toc-l3"><a href="#s02-mesh-a-named-patch-with-no-faces">A named patch with no faces</a></li><li class="toc-l2"><a href="#s02-mesh-layer-coverage">Layer Coverage</a></li><li class="toc-l2"><a href="#s02-mesh-suggested-fix">Suggested Fix</a></li><li class="toc-l2"><a href="#s02-mesh-gate-override-and-case-setup">Gate, override, and Case Setup</a></li><li class="toc-l3"><a href="#s02-mesh-procedure-override-the-gate">Procedure: override the gate</a></li><li class="toc-l2"><a href="#s02-mesh-settings-sections">Settings sections</a></li><li class="toc-l2"><a href="#s02-mesh-parallel-core-count">Parallel core count</a></li><li class="toc-l2"><a href="#s02-mesh-mesh-resolution">Mesh resolution</a></li><li class="toc-l3"><a href="#s02-mesh-base-cell-size">Base cell size</a></li><li class="toc-l3"><a href="#s02-mesh-surface-refinement">Surface refinement</a></li><li class="toc-l3"><a href="#s02-mesh-refinement-shells">Refinement shells</a></li><li class="toc-l3"><a href="#s02-mesh-refinement-zones">Refinement zones</a></li><li class="toc-l2"><a href="#s02-mesh-snappyhexmesh-stages-rotating-zones-and-adaptive-refinement">snappyHexMesh stages, rotating zones and adaptive refinement</a></li><li class="toc-l2"><a href="#s02-mesh-boundary-layers">Boundary layers</a></li><li class="toc-l2"><a href="#s02-mesh-y-plus-calculator">y-plus calculator</a></li><li class="toc-l2"><a href="#s02-mesh-meshing-guidance">Meshing guidance</a></li><li class="toc-l2"><a href="#s02-mesh-meshes-from-the-command-line">Meshes from the command line</a></li><li class="toc-l2"><a href="#s02-mesh-what-is-recorded">What is recorded</a></li><li class="toc-l2"><a href="#s02-mesh-tips">Tips</a></li><li class="toc-l2"><a href="#s02-mesh-common-mistakes">Common mistakes</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p>The <strong>Mesh</strong> tab (page heading <code>Mesh</code>) turns the surface and domain from the Geometry screen into a volume mesh with OpenFOAM’s <code>blockMesh</code> and <code>snappyHexMesh</code>, checks the result with <code>checkMesh</code>, and decides whether Case Setup may open.</p>
+<h2 data-number="14.1" id="s02-mesh-purpose"><span class="header-section-number">14.1</span> Purpose<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-purpose">#</a></h2>
+<ul>
+<li>Choose how fine the mesh is: base cell size, surface refinement levels, optional refinement shells and zones.</li>
+<li>Choose which snappyHexMesh stages run, and whether the finished mesh is converted to polyhedral cells.</li>
+<li>Add rotating zones (MRF or AMI) and adaptive refinement for rotor and shock cases.</li>
+<li>Import a Gmsh or Fluent mesh instead of meshing.</li>
+<li>Choose how many cores to mesh on (the same count is used later by the solver).</li>
+<li>Choose the boundary-layer settings for wall patches.</li>
+<li>Run the mesher and see which stage is running.</li>
+<li>Read a quality report: the Mesh Check table, the Layer Coverage table, and a Suggested Fix when one applies.</li>
+<li>Pass the quality gate, or override it with a recorded justification, to unlock <strong>Case Setup</strong>.</li>
+</ul>
+<h2 data-number="14.2" id="s02-mesh-what-happens-when-you-click-mesh"><span class="header-section-number">14.2</span> What happens when you click Mesh<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-what-happens-when-you-click-mesh">#</a></h2>
+<p>ORION writes an OpenFOAM case from your geometry and settings, then runs five stages in your WSL2 distribution and reads the output.</p>
+<div class="table-wrap"><table data-num="14.1" id="tbl:21-1-what-happens-when-you-click-me">
+<caption><span class="caption-label">TBL 14.1</span> What happens when you click Mesh.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Stage</th>
+<th scope="col">Program</th>
+<th scope="col">What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td><code>blockMesh</code></td>
+<td>Builds the background mesh over the domain from the base cell size.</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td><code>decomposePar</code></td>
+<td>Splits the case for parallel meshing (skipped when the core count is 1).</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td><code>snappyHexMesh</code></td>
+<td>Refines around the surface, removes cells inside the body, snaps to the surface, adds boundary layers. In parallel it runs through <code>mpirun</code>.</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>reconstruct</td>
+<td>Merges the per-processor mesh back into one mesh: <code>reconstructParMesh -constant</code> on OpenFOAM v2406, <code>reconstructPar -constant</code> on OpenFOAM 11. Skipped for a core count of 1.</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td><code>checkMesh</code></td>
+<td>Measures the quality (<code>-allGeometry</code>).</td>
+</tr>
+</tbody>
+</table></div>
+<p>A core count of 1 meshes serially: <code>blockMesh</code>, <code>snappyHexMesh</code>, <code>checkMesh</code>.</p>
+<p>The stage switches under <strong>snappyHexMesh stages</strong> change this list: with <strong>Castellated mesh</strong> off only the <code>blockMesh</code> background mesh is made (<strong>Snap to surface</strong> and <strong>Add boundary layers</strong> then turn off too). <strong>Convert to polyhedral cells (polyDualMesh)</strong> runs <code>polyDualMesh</code> after meshing and before <code>checkMesh</code>, which then checks the polyhedra. <strong>Write the mesh for ParaView (foamToVTK)</strong> runs <code>foamToVTK</code> after the quality check.</p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>Meshing deletes the previous mesh first: <code>constant/polyMesh</code> and the <code>processor&lt;N&gt;</code> folders of the case folder are removed before <code>blockMesh</code> runs. Any hand edit of those is lost. The Case Setup files (<code>controlDict</code>, <code>fvSchemes</code>, <code>fvSolution</code> and the fields) are replaced by the meshing versions, which is why Case Setup, and then Run &amp; Monitor, lock again after a re-mesh until you click <strong>Solve</strong> a second time.</p>
+</div>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>The case is written to the folder <code>&lt;project&gt;.case</code> beside the project file, so each project keeps its own mesh, setup and results. Before a project exists, ORION uses a temporary folder named <code>orion-case-&lt;process id&gt;</code>. See Chapter 26.</p>
+</div>
+<h2 data-number="14.3" id="s02-mesh-anatomy"><span class="header-section-number">14.3</span> Anatomy<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-anatomy">#</a></h2>
+<figure data-num="14.1" id="fig:s02-populated">
+<a class="figure-link" data-themed-link="1" href="img/screens/s02-mesh-populated-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s02-mesh-populated-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s02-mesh-populated-light.png"/><img alt="The Mesh screen in the populated state: the summary strip (cells, quality, gate, Re-mesh) above the viewport. The Mesh Check table and the settings are further down the screen." decoding="async" height="1000" loading="lazy" src="img/screens/s02-mesh-populated-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 14.1</span> The Mesh screen in the populated state: the summary strip (cells, quality, gate, Re-mesh) above the viewport. The Mesh Check table and the settings are further down the screen.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<p>From top to bottom, the screen contains:</p>
+<ol type="1">
+<li>A banner, when something stops you from meshing (see “Messages”), and a notice <code>Meshing was interrupted</code> when an earlier run was cut off (below).</li>
+<li>In the <strong>Populated</strong> state, or when refinement shapes or a pick are to be shown: the <strong>Pick</strong> toolbar and the 3D viewport. The viewport draws the typed refinement zones and shells (named in the line <code>Drawn in the viewport: …</code>) and the highlighted failed cells. Pick <strong>Cell</strong> and click the mesh to open a query panel for that cell (ID, coordinates, patch, volume, mesh quality and, when results for this mesh are loaded, field values).</li>
+<li>The state-dependent area: the <strong>Mesh</strong> and <strong>Import mesh…</strong> buttons (Empty), progress (Loading), a banner with <strong>View log</strong> and <strong>Re-mesh</strong> (Error), or the Mesh Check table, Layer Coverage, Suggested Fix and the gate controls (Populated).</li>
+<li><strong>Mesh statistics</strong> (Populated): histograms and percentiles.</li>
+<li>The settings, under a search box (<code>Search Mesh Workspace options</code>) and the <strong>Show advanced options</strong> switch, in collapsible sections: <strong>Parallel run</strong>, <strong>Mesh resolution</strong>, <strong>snappyHexMesh stages</strong>, <strong>Rotor zone</strong>, <strong>Rotating zones (AMI)</strong>, <strong>Adaptive refinement</strong>, <strong>Boundary layers</strong> and <strong>Feature edges</strong>.</li>
+<li><strong>Meshing guidance</strong> (folded).</li>
+<li>The <strong>y-plus calculator</strong>.</li>
+</ol>
+<p>The settings stay visible and editable in every state except Loading. A <strong>?</strong> button beside an option opens its help.</p>
+<h2 data-number="14.4" id="s02-mesh-the-four-states-and-the-gate-state"><span class="header-section-number">14.4</span> The four states (and the gate state)<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-the-four-states-and-the-gate-state">#</a></h2>
+<div class="table-wrap"><table data-num="14.2" id="tbl:21-2-the-four-states-and-the-gate-s">
+<caption><span class="caption-label">TBL 14.2</span> The four states (and the gate state).</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">State</th>
+<th scope="col">What you see</th>
+<th scope="col">Next step</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Empty</strong></td>
+<td><code>No mesh generated yet.</code>, <strong>Mesh</strong> and <strong>Import mesh…</strong>.</td>
+<td>Check the settings, click <strong>Mesh</strong>.</td>
+</tr>
+<tr class="even">
+<td><strong>Loading</strong></td>
+<td><code>Generating mesh…</code> with a spinner and <code>Running &lt;program&gt;</code>. After 10 seconds a <strong>Cancel</strong> button appears.</td>
+<td>Wait, or cancel.</td>
+</tr>
+<tr class="odd">
+<td><strong>Error</strong></td>
+<td>A banner such as <code>Mesh generation failed: snappyHexMesh exited with an error.</code> / <code>See the log for the failing stage.</code> with <strong>View log</strong>, plus a <strong>Re-mesh</strong> button.</td>
+<td>Read the log, fix the cause, click <strong>Re-mesh</strong>.</td>
+</tr>
+<tr class="even">
+<td><strong>Populated</strong></td>
+<td>The viewport, the Mesh Check table, Layer Coverage and the gate. <strong>Re-mesh</strong>, <strong>Check mesh only</strong> and <strong>Import mesh…</strong> sit above the settings.</td>
+<td>Read the table. Pass, override or re-mesh.</td>
+</tr>
+</tbody>
+</table></div>
+<figure data-num="14.2" id="fig:s02-loading">
+<a class="figure-link" data-themed-link="1" href="img/screens/s02-mesh-loading-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s02-mesh-loading-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s02-mesh-loading-light.png"/><img alt="Mesh generation is running." decoding="async" height="1000" loading="lazy" src="img/screens/s02-mesh-loading-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 14.2</span> Mesh generation is running.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<figure data-num="14.3" id="fig:s02-error">
+<a class="figure-link" data-themed-link="1" href="img/screens/s02-mesh-error-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s02-mesh-error-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s02-mesh-error-light.png"/><img alt="A failed mesh run with the View log and Re-mesh actions." decoding="async" height="1000" loading="lazy" src="img/screens/s02-mesh-error-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 14.3</span> A failed mesh run with the View log and Re-mesh actions.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<p>The screenshot <a class="xref xref-fig" href="s02-mesh.html#fig:s02-empty">Figure 14.4</a> shows the Empty state, and <a class="xref xref-fig" href="s02-mesh.html#fig:s02-gate">Figure 14.5</a> shows the Populated state when a check fails.</p>
+<figure data-num="14.4" id="fig:s02-empty">
+<a class="figure-link" data-themed-link="1" href="img/screens/s02-mesh-empty-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s02-mesh-empty-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s02-mesh-empty-light.png"/><img alt="The Empty state, before the first mesh." decoding="async" height="1000" loading="lazy" src="img/screens/s02-mesh-empty-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 14.4</span> The Empty state, before the first mesh.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<figure data-num="14.5" id="fig:s02-gate">
+<a class="figure-link" data-themed-link="1" href="img/screens/s02-mesh-gate-failed-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s02-mesh-gate-failed-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s02-mesh-gate-failed-light.png"/><img alt="A mesh that failed the quality gate and offers Override…." decoding="async" height="1000" loading="lazy" src="img/screens/s02-mesh-gate-failed-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 14.5</span> A mesh that failed the quality gate and offers Override….</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<p>Scroll down to read the Mesh Check table (<a class="xref xref-fig" href="s02-mesh.html#fig:s02-checks">Figure 14.6</a>).</p>
+<figure data-num="14.6" id="fig:s02-checks">
+<a class="figure-link" data-themed-link="1" href="img/screens/s02-mesh-quality-checks-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s02-mesh-quality-checks-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s02-mesh-quality-checks-light.png"/><img alt="The Mesh checks table with columns Check, Value, Limit and Status: Non-orthogonality and Skewness fail, the other checks pass, Cell determinant shows Advisory, not a failure. Below it the advisory note, the line Case Setup is locked: a check failed, the Override… button and the Layer Coverage table." decoding="async" height="1000" loading="lazy" src="img/screens/s02-mesh-quality-checks-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 14.6</span> The same mesh scrolled to its Mesh Check table: two failed checks, the advisory rows, and Override… beside the locked gate.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<h2 data-number="14.5" id="s02-mesh-procedure-generate-a-mesh"><span class="header-section-number">14.5</span> Procedure: generate a mesh<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-procedure-generate-a-mesh">#</a></h2>
+<ol type="1">
+<li>Make sure the Geometry screen has an imported surface, at least one named patch, a valid domain and a material point in the air (Chapter 20).</li>
+<li>Make sure an OpenFOAM installation is chosen (Chapter 2).</li>
+<li>Open the <strong>Mesh</strong> tab and read the settings. Change what you need (see the field reference below). Every value shown with <code>Derived from the geometry (default)</code> was computed from your geometry; it is used as shown.</li>
+<li>Click <strong>Mesh</strong> (or <strong>Re-mesh</strong>).</li>
+</ol>
+<p><strong>Expected result.</strong> The screen switches to Loading and shows the stages as they run: <code>Running blockMesh</code>, <code>Running decomposePar</code>, <code>Running snappyHexMesh</code>, then the reconstruct stage, then <code>Running checkMesh</code>. When checkMesh ends the screen switches to Populated (or Error if a stage failed). The viewport shows the mesh. The tab list now tells you whether Case Setup is unlocked.</p>
+<p><strong>How you know it worked.</strong> The Mesh Check table is filled in, <strong>Named patches</strong> passes, and the text <code>Case Setup is unlocked.</code> appears below the Suggested Fix area.</p>
+<h3 data-number="14.5.1" id="s02-mesh-check-only-interrupted-runs-and-importing-a-mesh"><span class="header-section-number">14.5.1</span> Check only, interrupted runs, and importing a mesh<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-check-only-interrupted-runs-and-importing-a-mesh">#</a></h3>
+<ul>
+<li><strong>Check mesh only</strong> runs the mesh checks on the existing mesh without meshing again.</li>
+<li>If ORION is closed while meshing runs, the next time the screen opens it shows <code>Meshing was interrupted</code> with the stage it had reached. <strong>Re-run with the same dictionaries</strong> runs meshing again with the dictionaries the cut-off run used; <strong>Dismiss</strong> hides the notice and changes no file.</li>
+<li><strong>Import mesh…</strong> opens a file dialog titled <code>Import a Gmsh or Fluent mesh</code> (filter <code>.msh</code>). The file’s first bytes tell Gmsh and Fluent apart. ORION converts it with <code>gmshToFoam</code> or <code>fluentMeshToFoam</code> and then runs <code>checkMesh -allGeometry</code> alone (no <code>blockMesh</code> or <code>snappyHexMesh</code>). The result goes through the same Mesh Check table and quality gate as any mesh.</li>
+</ul>
+<h3 data-number="14.5.2" id="s02-mesh-cancelling"><span class="header-section-number">14.5.2</span> Cancelling<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-cancelling">#</a></h3>
+<p>After ten seconds a <strong>Cancel</strong> button appears. Clicking it asks the mesher to stop; the screen shows <code>Stopping the mesher…</code> with a spinner and a <strong>Kill now</strong> button that ends the mesher and everything it started at once. A cancelled run returns to the Empty state and records no mesh.</p>
+<h2 data-number="14.6" id="s02-mesh-why-mesh-refuses-to-start"><span class="header-section-number">14.6</span> Why Mesh refuses to start<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-why-mesh-refuses-to-start">#</a></h2>
+<p>Before any program starts, ORION checks the input. Each refusal is shown as a banner in the screen’s Error state, with an <strong>OK</strong> or <strong>Open Settings</strong> button. Nothing has been started or deleted. Clicking <strong>OK</strong> returns to the Empty state; a refusal about OpenFOAM clears itself once a usable installation is chosen.</p>
+<div class="table-wrap"><table data-num="14.3" id="tbl:21-3-why-mesh-refuses-to-start">
+<caption><span class="caption-label">TBL 14.3</span> Why Mesh refuses to start.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">Cause</th>
+<th scope="col">Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>No OpenFOAM installation is chosen.</code> / <code>Open Settings &gt; OpenFOAM to choose one.</code></td>
+<td>No installation chosen.</td>
+<td><strong>Open Settings</strong>.</td>
+</tr>
+<tr class="even">
+<td><code>No OpenFOAM installation was found in WSL2.</code> / <code>Open Settings &gt; OpenFOAM to add one.</code></td>
+<td>None found.</td>
+<td>Install OpenFOAM or use <strong>Browse…</strong>.</td>
+</tr>
+<tr class="odd">
+<td>The chosen installation is missing</td>
+<td>The chosen folder was deleted.</td>
+<td>Choose another.</td>
+</tr>
+<tr class="even">
+<td><code>ORION is still looking for OpenFOAM installations in WSL2.</code></td>
+<td>The startup search has not finished.</td>
+<td>Wait a moment and click <strong>Mesh</strong> again.</td>
+</tr>
+<tr class="odd">
+<td><code>Cannot mesh: the material point is inside the geometry, so the wrong region would be meshed.</code></td>
+<td>See Chapter 20.</td>
+<td>Move the material point.</td>
+</tr>
+<tr class="even">
+<td><code>Cannot mesh: the material point is outside the domain.</code></td>
+<td>See Chapter 20.</td>
+<td>Move the material point.</td>
+</tr>
+<tr class="odd">
+<td><code>Cannot mesh: &lt;field problem&gt;</code> / <code>Correct it under Domain &amp; Refinement on the Geometry Workspace (S-01); the field is selected there. Then click Mesh.</code></td>
+<td>A domain or refinement-box value is invalid. ORION switches to the Geometry tab and selects the field.</td>
+<td>Fix it there. The banner on the Mesh screen clears itself once every Geometry value is valid.</td>
+</tr>
+<tr class="even">
+<td><code>Cannot mesh: patch '&lt;p&gt;' lies on or outside the domain boundary, so the mesh would ...</code></td>
+<td>The domain does not enclose the patch.</td>
+<td>Enlarge <strong>Upstream</strong> or <strong>Downstream (chords)</strong>.</td>
+</tr>
+<tr class="odd">
+<td><code>Cannot mesh: the project has no folder, so the run could not be recorded in its ...</code></td>
+<td>No project is open.</td>
+<td>Create or open a project.</td>
+</tr>
+<tr class="even">
+<td><code>Cannot mesh: the project has no length unit...</code></td>
+<td>No project is open.</td>
+<td>Create or open a project.</td>
+</tr>
+<tr class="odd">
+<td><code>Cannot mesh: the project has no core count.</code></td>
+<td>The core count field is empty or invalid.</td>
+<td>Enter a core count.</td>
+</tr>
+<tr class="even">
+<td><code>Cannot mesh: the refinement shells would make about N cells, above this case's limit of 50000000 cells. Use fewer or thinner shells, or a coarser base cell size.</code></td>
+<td>The shell settings would generate too many cells.</td>
+<td>Reduce shells or enlarge the base cell.</td>
+</tr>
+<tr class="odd">
+<td>A field message under a setting (see the tables below)</td>
+<td>A value is invalid.</td>
+<td>Correct it.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 data-number="14.7" id="s02-mesh-the-mesh-check-table"><span class="header-section-number">14.7</span> The Mesh Check table<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-the-mesh-check-table">#</a></h2>
+<p>After checkMesh, the table lists one row per check with four columns: <strong>Check</strong>, <strong>Value</strong>, <strong>Limit</strong>, <strong>Status</strong>. The value is shown exactly as checkMesh printed it.</p>
+<div class="table-wrap"><table data-num="14.4" id="tbl:21-4-the-mesh-check-table">
+<caption><span class="caption-label">TBL 14.4</span> The Mesh Check table.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Check</th>
+<th scope="col">Limit</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Non-orthogonality</strong></td>
+<td>max 70</td>
+<td>Maximum angle in degrees between the line joining two cell centres and the face normal. High values hurt the accuracy of diffusion terms.</td>
+</tr>
+<tr class="even">
+<td><strong>Skewness</strong></td>
+<td>max 4</td>
+<td>How far the line between cell centres misses the face centre.</td>
+</tr>
+<tr class="odd">
+<td><strong>Aspect ratio</strong></td>
+<td>max 1000</td>
+<td>Ratio of the longest to the shortest cell dimension.</td>
+</tr>
+<tr class="even">
+<td><strong>Volume ratio</strong></td>
+<td>min 0.01</td>
+<td>Smallest ratio of neighbouring cell volumes.</td>
+</tr>
+<tr class="odd">
+<td><strong>Min volume</strong></td>
+<td>&gt; 0</td>
+<td>Smallest cell volume. Zero or negative means a broken cell.</td>
+</tr>
+<tr class="even">
+<td><strong>Other checkMesh checks</strong></td>
+<td>0 failed</td>
+<td>The count of the other <code>checkMesh</code> failures (for example topological problems).</td>
+</tr>
+<tr class="odd">
+<td><strong>Named patches</strong></td>
+<td>every named patch has faces</td>
+<td>ORION’s own check: each patch you named on the Geometry screen has at least one face in the mesh.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Four more rows appear when <code>checkMesh -allGeometry</code> reports them. They are advisory:</p>
+<div class="table-wrap"><table data-num="14.5" id="tbl:21-5-the-mesh-check-table">
+<caption><span class="caption-label">TBL 14.5</span> The Mesh Check table.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Advisory row</th>
+<th scope="col">Threshold</th>
+<th scope="col">Status text</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Face tets</strong></td>
+<td>none</td>
+<td><code>Advisory, not a failure</code> or <code>Pass (advisory)</code></td>
+</tr>
+<tr class="even">
+<td><strong>Cell determinant</strong></td>
+<td>min 0.001</td>
+<td>same</td>
+</tr>
+<tr class="odd">
+<td><strong>Concave cells</strong></td>
+<td>none</td>
+<td>same</td>
+</tr>
+<tr class="even">
+<td><strong>Interpolation weight</strong></td>
+<td>min 0.05</td>
+<td>same</td>
+</tr>
+</tbody>
+</table></div>
+<p>A note under the table explains: <code>Advisory rows (Face tets, Cell determinant, Concave cells, Interpolation weight) come from checkMesh -allGeometry checks that plain checkMesh does not run. They never fail the mesh; snappyHexMesh's refinement transitions always show concave cells. A low cell determinant or bad face tets can still slow or destabilise the solver.</code></p>
+<p>The quality gate passes when every non-advisory row passes. Advisory rows never block it.</p>
+<h3 data-number="14.7.1" id="s02-mesh-highlighting-failed-cells"><span class="header-section-number">14.7.1</span> Highlighting failed cells<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-highlighting-failed-cells">#</a></h3>
+<p>Click a row in the table to highlight its failed cells in the viewport above. The line <code>Highlighting N failed cells in the viewport.</code> confirms it. Click the row again to remove the highlight. If the cells cannot be located, a message under the table says why.</p>
+<p><strong>Colour failed cells by check</strong> colours every failed cell by the first check it failed, with a legend of swatch, check and cell count (a cell that failed several checks shows the first one’s colour). <strong>Cell set</strong> shows any cell or face set found under <code>constant/polyMesh/sets/</code> (<code>None</code> by default).</p>
+<h3 data-number="14.7.2" id="s02-mesh-mesh-statistics"><span class="header-section-number">14.7.2</span> Mesh statistics<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-mesh-statistics">#</a></h3>
+<p>Under the table, <strong>Mesh statistics</strong> has <strong>Compute statistics</strong>. It analyses every cell (with a spinner, in the background) and shows histograms and percentile tables of non-orthogonality, skewness, aspect ratio and volume ratio. A new mesh clears the result. A 2D mesh leaves out its empty direction.</p>
+<h3 data-number="14.7.3" id="s02-mesh-a-named-patch-with-no-faces"><span class="header-section-number">14.7.3</span> A named patch with no faces<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-a-named-patch-with-no-faces">#</a></h3>
+<p>If the mesh does not resolve a surface you named, the <strong>Named patches</strong> row fails with the message <code>Patch '&lt;p&gt;' has 0 faces: the mesh does not resolve this surface. Reduce the base cell size or raise the refinement level for '&lt;p&gt;' on the Mesh Workspace (S-02), then mesh again.</code></p>
+<p>For this failure there is no override. The screen says <code>Case Setup stays locked until every named patch has faces in the mesh.</code> Lower <strong>Base cell size</strong> or raise the <strong>Max level</strong> of the patch, and click <strong>Re-mesh</strong>.</p>
+<h2 data-number="14.8" id="s02-mesh-layer-coverage"><span class="header-section-number">14.8</span> Layer Coverage<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-layer-coverage">#</a></h2>
+<p>Below the checks, <strong>Layer Coverage</strong> shows what <code>snappyHexMesh</code> reported for the boundary layers, one row per wall patch.</p>
+<div class="table-wrap"><table data-num="14.6" id="tbl:21-6-layer-coverage">
+<caption><span class="caption-label">TBL 14.6</span> Layer Coverage.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Column</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Patch</strong></td>
+<td>The wall patch.</td>
+</tr>
+<tr class="even">
+<td><strong>Faces</strong></td>
+<td>Number of boundary faces on that patch.</td>
+</tr>
+<tr class="odd">
+<td><strong>Average layers</strong></td>
+<td>The average number of layers actually added.</td>
+</tr>
+<tr class="even">
+<td><strong>Layer thickness (% of requested)</strong></td>
+<td>The share of the requested layer thickness that was achieved, exactly as the log prints it.</td>
+</tr>
+</tbody>
+</table></div>
+<p>If the log has no layer summary, the section reads <code>No layer-addition summary in the snappyHexMesh log — no boundary layers were reported.</code> A line <code>snappyHexMesh log: nProcs N</code> shows how many processes the run used.</p>
+<p>Average layers below your request (for example 2.64 for a request of 3) are normal, especially near sharp edges. The percentage tells you how much of the requested thickness survived.</p>
+<h2 data-number="14.9" id="s02-mesh-suggested-fix"><span class="header-section-number">14.9</span> Suggested Fix<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-suggested-fix">#</a></h2>
+<p>When a mesh fails in one of five documented patterns, a <strong>Suggested Fix</strong> card names the remedy. The patterns are tried in this order and the first match is shown:</p>
+<div class="table-wrap"><table data-num="14.7" id="tbl:s02-fixes">
+<caption><span class="caption-label">TBL 14.7</span> Suggested Fix patterns.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Pattern</th>
+<th scope="col">Remedy applied</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Non-orthogonality</strong> failed and at least half of the failing cells lie within one cell size of a sharp feature edge (normals differ by more than 30 degrees, or an open edge).</td>
+<td>Raise the Max level of every surface region still below the new level by one (<code>level N → N+1</code>).</td>
+</tr>
+<tr class="even">
+<td><strong>Skewness</strong> failed and at least half of the failing cells lie within one cell size of the surface.</td>
+<td>More patch smoothing before snapping (<code>nSmoothPatch</code> + 3, at most 12).</td>
+</tr>
+<tr class="odd">
+<td>snappyHexMesh warned <code>Did not successfully snap mesh.</code></td>
+<td>More snap iterations (each of <code>nSolveIter</code>, <code>nRelaxIter</code> and <code>nFeatureSnapIter</code> doubled, up to 300, 20 and 40).</td>
+</tr>
+<tr class="even">
+<td>Fewer than 95 % of wall faces got layers and the layer quality check removed them.</td>
+<td>Relaxed quality controls for layers.</td>
+</tr>
+<tr class="odd">
+<td>Fewer than 95 % of wall faces got layers because layers were left out at corners.</td>
+<td>Layer relaxation (<code>featureAngle</code> 60 → 130 → 180 and more relaxation iterations).</td>
+</tr>
+</tbody>
+</table></div>
+<p>Click <strong>Apply and Re-mesh</strong> to apply the remedy and start a new mesh run. If no card is shown, the failure does not match a pattern, and you need to change the settings yourself. If the card shows only a message, it says why no fix could be offered.</p>
+<h2 data-number="14.10" id="s02-mesh-gate-override-and-case-setup"><span class="header-section-number">14.10</span> Gate, override, and Case Setup<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-gate-override-and-case-setup">#</a></h2>
+<p>Case Setup unlocks when:</p>
+<ul>
+<li>the latest run passes the gate, or</li>
+<li>you have recorded an override, and</li>
+<li>no named patch has 0 faces.</li>
+</ul>
+<p>When the gate fails and an override is allowed, the button <strong>Override…</strong> appears.</p>
+<h3 data-number="14.10.1" id="s02-mesh-procedure-override-the-gate"><span class="header-section-number">14.10.1</span> Procedure: override the gate<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-procedure-override-the-gate">#</a></h3>
+<ol type="1">
+<li>Click <strong>Override…</strong>.</li>
+<li>In the dialog <strong>Override mesh-quality gate?</strong> read: <code>Solving on a mesh that failed checks may give an unreliable result. This override is recorded in the change history.</code></li>
+<li>Type a one-line reason in <strong>Justification</strong>.</li>
+<li>Click <strong>Override and Solve</strong>, or <strong>Cancel</strong> (the default button; Escape also cancels).</li>
+</ol>
+<p><strong>Expected result.</strong> The dialog closes and the screen reads <code>Case Setup is unlocked.</code> The reason is recorded in the change history (Chapter 25) as the entry <code>Mesh quality gate overridden</code>, with your text as its justification.</p>
+<div class="table-wrap"><table data-num="14.8" id="tbl:21-7-procedure-override-the-gate">
+<caption><span class="caption-label">TBL 14.8</span> Procedure: override the gate.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">Cause</th>
+<th scope="col">Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Enter a one-line justification before overriding.</code></td>
+<td>The field is empty.</td>
+<td>Type a reason.</td>
+</tr>
+<tr class="even">
+<td><code>Could not record the override in the change history: &lt;reason&gt;.</code> / <code>Check the project folder is writable, then click Override and Solve again.</code></td>
+<td>The history file could not be written.</td>
+<td>Fix the folder, then try again.</td>
+</tr>
+<tr class="odd">
+<td><code>A named patch has 0 faces, so this mesh cannot be overridden. Re-mesh with a finer resolution.</code></td>
+<td>An override was attempted on an unresolved patch.</td>
+<td>Re-mesh at a finer resolution.</td>
+</tr>
+</tbody>
+</table></div>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>An override does not improve the mesh. It records that you chose to continue. Results on a mesh that failed non-orthogonality, skewness or volume checks can be wrong or the solver can diverge.</p>
+</div>
+<h2 data-number="14.11" id="s02-mesh-settings-sections"><span class="header-section-number">14.11</span> Settings sections<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-settings-sections">#</a></h2>
+<p>The settings sit in collapsible sections. The search box finds an option by name (<code>Found: …</code>, or <code>No option is named like '…'.</code>), and <strong>Show advanced options</strong> shows the less common ones; turning it off hides them again and keeps their values.</p>
+<h2 data-number="14.12" id="s02-mesh-parallel-core-count"><span class="header-section-number">14.12</span> Parallel core count<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-parallel-core-count">#</a></h2>
+<div class="table-wrap"><table data-num="14.9" id="tbl:21-8-parallel-core-count">
+<caption><span class="caption-label">TBL 14.9</span> Parallel core count.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Default</th>
+<th scope="col">Range</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Parallel core count</strong></td>
+<td>your machine’s physical cores minus one (at least 1)</td>
+<td>whole numbers from 1 to 256</td>
+</tr>
+</tbody>
+</table></div>
+<p>The count is shared by meshing and by the solver (it is the project’s core count). If the machine’s core count cannot be detected, the field is empty and shows <code>Could not detect this computer's physical core count (&lt;error&gt;). Enter a core count from 1 to 256.</code> A typed value that is not a whole number from 1 to 256 shows <code>Enter a whole number of cores from 1 to 256.</code> Mesh and Run are refused until the field holds a valid count.</p>
+<h2 data-number="14.13" id="s02-mesh-mesh-resolution"><span class="header-section-number">14.13</span> Mesh resolution<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-mesh-resolution">#</a></h2>
+<h3 data-number="14.13.1" id="s02-mesh-base-cell-size"><span class="header-section-number">14.13.1</span> Base cell size<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-base-cell-size">#</a></h3>
+<div class="table-wrap"><table data-num="14.10" id="tbl:21-9-base-cell-size">
+<caption><span class="caption-label">TBL 14.10</span> Base cell size.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Default</th>
+<th scope="col">Range</th>
+<th scope="col">Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Base cell size (<unit>)</unit></strong></td>
+<td>the largest extent of the geometry’s bounding box divided by 2</td>
+<td>greater than 0</td>
+<td>The edge of a background cell. Smaller means more cells everywhere.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Preview the base grid in the view</strong> draws the background grid at the typed base cell size in the 3D view (outline <code>Base grid</code>) before you mesh, with the surface cell size each level gives.</p>
+<p>The line <code>Achieved background cell size: X &lt;unit&gt; along X, Y &lt;unit&gt; along Y, Z &lt;unit&gt; along Z</code> shows the actual cell size. The number of background cells on each axis is the domain length divided by the base size, rounded up, so the achieved size is a little different on each axis. A base cell size so small that one axis needs more than 5000 cells is refused.</p>
+<div class="table-wrap"><table data-num="14.11" id="tbl:21-10-base-cell-size">
+<caption><span class="caption-label">TBL 14.11</span> Base cell size.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">Cause</th>
+<th scope="col">Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Base cell size must be greater than 0. Enter a positive size.</code></td>
+<td>Empty, zero, negative or not a number.</td>
+<td>Enter a positive size.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 data-number="14.13.2" id="s02-mesh-surface-refinement"><span class="header-section-number">14.13.2</span> Surface refinement<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-surface-refinement">#</a></h3>
+<p>One row per surface region (each named patch with faces, plus the unnamed region if some faces were never named), with two fields, <strong>Min level (<patch>)</patch></strong> and <strong>Max level (<patch>)</patch></strong>. Each level halves the cell size on the surface (cell size = base ÷ 2^level).</p>
+<p>The defaults aim for surface cells of about one tenth of the smallest extent of the region. The derived Max level is the smallest level at which base cell size ÷ 2^level is no larger than that target. <strong>Min</strong> is set equal to <strong>Max</strong>, because <code>snappyHexMesh</code> uses the Max level only at sharp features: a lower Min would leave flat faces coarser than the target. For the 1000 by 100 by 200 mm box in the quickstart, the defaults are a 500 mm base cell and levels 6 and 6, so surface cells are 7.8 mm.</p>
+<div class="table-wrap"><table data-num="14.12" id="tbl:21-11-surface-refinement">
+<caption><span class="caption-label">TBL 14.12</span> Surface refinement.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">Cause</th>
+<th scope="col">Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Refinement level for '&lt;patch&gt;' must be from 0 to 10. Enter a level from 0 to 10.</code></td>
+<td>The level is out of range.</td>
+<td>Use 0 to 10.</td>
+</tr>
+<tr class="even">
+<td><code>Min level for '&lt;patch&gt;' is above its Max level. Set a Min level of at most &lt;max&gt;.</code></td>
+<td>Min is greater than Max.</td>
+<td>Lower Min or raise Max.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each level multiplies the number of surface cells by four and the volume cells near the surface by up to eight, so raise levels in steps.</p>
+<p><strong>Apply blade preset</strong> sets finer surface levels on every surface whose name contains blade, rotor, propeller, fan, impeller or turbine (<code>tip</code> gets finer levels still). If no surface is named like that, the screen says so and changes nothing.</p>
+<p>The line <strong>Near-surface refinement (added automatically so the surface levels are reached)</strong> lists extra distance refinement that ORION adds so that the surface levels are actually reached, for example <code>level 5 within 15.625 mm</code>. It is shown, not hidden, and it is recorded in the change history.</p>
+<h3 data-number="14.13.3" id="s02-mesh-refinement-shells"><span class="header-section-number">14.13.3</span> Refinement shells<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-refinement-shells">#</a></h3>
+<p>Shells are optional layers of graded refinement around the surface.</p>
+<div class="table-wrap"><table data-num="14.13" id="tbl:21-12-refinement-shells">
+<caption><span class="caption-label">TBL 14.13</span> Refinement shells.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Default</th>
+<th scope="col">Range</th>
+<th scope="col">Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Use refinement shells</strong></td>
+<td>off</td>
+<td>on/off</td>
+<td>Turns shells on. The text <code>Refinement shells: off</code> shows when they are off.</td>
+</tr>
+<tr class="even">
+<td><strong>Shell inner distance (<unit>)</unit></strong></td>
+<td>none</td>
+<td>greater than 0</td>
+<td>Distance from the surface to the first shell.</td>
+</tr>
+<tr class="odd">
+<td><strong>Growth ratio</strong></td>
+<td>none</td>
+<td>greater than 1</td>
+<td>Ratio between successive shell distances.</td>
+</tr>
+<tr class="even">
+<td><strong>Shell count</strong></td>
+<td>none</td>
+<td>1 to 5</td>
+<td>Number of shells. Each shell is one refinement level lower than the one inside it.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A line per shell reads like <code>Shell 1: within 100 mm (0.1 chord), level 4</code>. The chord shown is the geometry’s X extent.</p>
+<div class="table-wrap"><table data-num="14.14" id="tbl:21-13-refinement-shells">
+<caption><span class="caption-label">TBL 14.14</span> Refinement shells.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Shell inner distance is empty. Enter a distance greater than 0.</code></td>
+<td>The field is empty.</td>
+</tr>
+<tr class="even">
+<td><code>Shell inner distance must be greater than 0. Enter a positive distance.</code></td>
+<td>Zero, negative or not a number.</td>
+</tr>
+<tr class="odd">
+<td><code>Growth ratio is empty. Enter a ratio above 1.</code> and <code>Growth ratio must be greater than 1. Enter a ratio above 1.</code></td>
+<td>Missing, or 1 or less.</td>
+</tr>
+<tr class="even">
+<td><code>Shell count is empty. Enter a count from 1 to 5.</code> and <code>Shell count must be from 1 to 5. Enter a count from 1 to 5.</code></td>
+<td>Missing, or out of range.</td>
+</tr>
+<tr class="odd">
+<td><code>Shell count N needs '&lt;patch&gt;' at a Max level of at least N, because each shell is one level lower. ...</code></td>
+<td>Not enough surface levels for that many shells. Lower the count or raise the Max level.</td>
+</tr>
+<tr class="even">
+<td><code>Cannot mesh: the refinement shells would make about N cells, above this case's limit of 50000000 cells...</code></td>
+<td>Too many cells (limit 50,000,000).</td>
+</tr>
+</tbody>
+</table></div>
+<h3 data-number="14.13.4" id="s02-mesh-refinement-zones"><span class="header-section-number">14.13.4</span> Refinement zones<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-refinement-zones">#</a></h3>
+<p>The list <strong>Refinement zones</strong> holds two kinds of rows.</p>
+<ul>
+<li><strong>Geometry box N (Box)</strong> rows come from the Geometry screen’s refinement boxes. Each shows its bounds and a <strong>Level</strong> field with default 2 (<code>Default: 2</code>).</li>
+<li>Zones you add. Click <strong>Add Zone</strong> and choose <strong>Box</strong>, <strong>Sphere</strong>, <strong>Cylinder</strong> or <strong>Closed surface</strong>. Each zone has rows of coordinates (<strong>Min corner</strong> and <strong>Max corner</strong> for a box, <strong>Centre</strong> for a sphere, <strong>Axis start</strong> and <strong>Axis end</strong> for a cylinder), each with <strong>X</strong>, <strong>Y</strong> and <strong>Z</strong> fields; the project unit is shown in a column to the right of the fields. Each zone also has a <strong>Level</strong> field and a <strong>Remove</strong> button. Spheres and cylinders also have a <strong>Radius</strong>. A closed surface has a <strong>Browse…</strong> button that opens a file dialog titled <code>Choose a closed surface for the refinement zone</code> (STL only) and shows the chosen file name or <code>No file chosen</code>.</li>
+</ul>
+<p><strong>Remove</strong> asks for confirmation inline: <code>Remove &lt;name&gt;? Its settings will be discarded.</code> with <strong>Cancel</strong> (the default) and <strong>Remove zone</strong>.</p>
+<p>The empty list shows <code>No refinement zones. Click Add Zone to refine a box, sphere, cylinder, or closed surface.</code></p>
+<div class="table-wrap"><table data-num="14.15" id="tbl:21-14-refinement-zones">
+<caption><span class="caption-label">TBL 14.15</span> Refinement zones.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Refinement level for zone '&lt;name&gt;' must be from 0 to 10. Enter a level from 0 to 10.</code></td>
+<td>Level out of range.</td>
+</tr>
+<tr class="even">
+<td><code>Coordinates of zone '&lt;name&gt;' must be numbers. Enter each coordinate as a number.</code></td>
+<td>A coordinate is not a number.</td>
+</tr>
+<tr class="odd">
+<td><code>Sphere radius must be greater than 0. Enter a positive radius.</code> and the same for the cylinder</td>
+<td>Bad radius.</td>
+</tr>
+<tr class="even">
+<td><code>Could not read the refinement zone surface: &lt;error&gt;. Choose a readable STL file.</code></td>
+<td>The closed-surface file is not readable.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 data-number="14.14" id="s02-mesh-snappyhexmesh-stages-rotating-zones-and-adaptive-refinement"><span class="header-section-number">14.14</span> snappyHexMesh stages, rotating zones and adaptive refinement<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-snappyhexmesh-stages-rotating-zones-and-adaptive-refinement">#</a></h2>
+<p><strong>snappyHexMesh stages.</strong> Three switches: <strong>Castellated mesh</strong>, <strong>Snap to surface</strong> and <strong>Add boundary layers</strong>. Snapping and layers act on the castellated mesh, so turning castellation off turns them off, and turning either of them on turns castellation back on. With castellation off, <code>Only the blockMesh background mesh is made.</code> Below them are <strong>Convert to polyhedral cells (polyDualMesh)</strong> (<code>After meshing, polyDualMesh replaces the cells with polyhedra; checkMesh then checks them.</code>) and <strong>Write the mesh for ParaView (foamToVTK)</strong>.</p>
+<p><strong>Rotor zone (MRF).</strong> <strong>Add a rotating zone</strong> adds a single rotating cell zone for a multiple-reference-frame solution. Fields: <strong>Rotor zone name</strong>, <strong>Origin x/y/z</strong>, <strong>Axis x/y/z</strong>, <strong>Zone radius</strong>, <strong>Zone extent along the axis</strong>, <strong>Rotation rate</strong> (in <code>rpm</code> or <code>rad/s</code>) and <strong>Non-rotating patches (comma-separated)</strong>. A bad value shows its problem beside the field.</p>
+<p><strong>Rotating zones (AMI).</strong> <strong>Add a rotating zone (AMI)</strong> adds a zone for a transient sliding-mesh solution (up to 8 zones). Each has the same fields without the non-rotating patches, plus <strong>Interface refinement level</strong> (default 2, at most 6).</p>
+<p><strong>Adaptive refinement.</strong> <strong>Refine the mesh while the solver runs</strong> refines the mesh during the run where the solution needs it. Fields: <strong>Refinement field</strong> (default <code>p</code>), <strong>Lower refine level</strong>, <strong>Upper refine level</strong>, <strong>Refine interval (steps)</strong>, <strong>Maximum cell count</strong> (default 200,000), <strong>Buffer layers</strong>, <strong>Most refinement levels</strong>, and <strong>Unrefine where the field is smooth</strong> with <strong>Unrefine below</strong>. OpenFOAM can split every cell in one step, so ORION writes <code>maxCells</code> as one eighth of the maximum cell count; the mesh then never has more cells than the maximum. It is not used together with rotating AMI zones.</p>
+<p><strong>Feature edges.</strong> <strong>Feature edge angle (deg)</strong> (1 to 179) is the angle between two faces above which snappyHexMesh treats their shared edge as a feature to follow. Until you change it the screen shows its default.</p>
+<h2 data-number="14.15" id="s02-mesh-boundary-layers"><span class="header-section-number">14.15</span> Boundary layers<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-boundary-layers">#</a></h2>
+<p>The section <strong>Boundary layers (every wall patch)</strong> applies to every wall patch and shows only while <strong>Add boundary layers</strong> is on.</p>
+<div class="table-wrap"><table data-num="14.16" id="tbl:21-15-boundary-layers">
+<caption><span class="caption-label">TBL 14.16</span> Boundary layers.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Default</th>
+<th scope="col">Range</th>
+<th scope="col">Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Layers per wall patch</strong></td>
+<td>3</td>
+<td>1 to 50</td>
+<td>Number of prism layers requested.</td>
+</tr>
+<tr class="even">
+<td><strong>Expansion ratio</strong></td>
+<td>1.2</td>
+<td>1 to 3</td>
+<td>Growth of each layer relative to the one below.</td>
+</tr>
+<tr class="odd">
+<td><strong>Final layer thickness (relative to cell)</strong></td>
+<td>0.3</td>
+<td>0.01 to 1</td>
+<td>Thickness of the outermost layer as a fraction of the adjacent cell.</td>
+</tr>
+<tr class="even">
+<td><strong>Minimum thickness (relative to cell)</strong></td>
+<td>0.1</td>
+<td>0.001 up to the final thickness</td>
+<td>The smallest layer snappyHexMesh may keep.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The note under the fields says <code>Default: 3 layers, expansion 1.2, final layer 0.3, minimum 0.1 (OpenFOAM motorBike tutorial values).</code> The fields are drag values and limit their range as you type.</p>
+<p>The layer settings are relative to the cell size unless you size the first layer from the y-plus calculator below. Then a line shows the absolute first-layer thickness, and <strong>Size layers relative to the cell</strong> goes back to the relative settings.</p>
+<h2 data-number="14.16" id="s02-mesh-y-plus-calculator"><span class="header-section-number">14.16</span> y-plus calculator<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-y-plus-calculator">#</a></h2>
+<p>The <strong>y-plus calculator</strong> estimates the first-layer thickness for a target y-plus. Its target field follows the wall treatment you chose in Case Setup (50 for wall functions, 1 for a resolved wall) until you type your own.</p>
+<div class="table-wrap"><table data-num="14.17" id="tbl:21-16-y-plus-calculator">
+<caption><span class="caption-label">TBL 14.17</span> y-plus calculator.</caption>
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Unit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Freestream speed (m/s)</strong></td>
+<td>m/s</td>
+</tr>
+<tr class="even">
+<td><strong>Reference length (m)</strong></td>
+<td>m</td>
+</tr>
+<tr class="odd">
+<td><strong>Density (kg/m^3)</strong></td>
+<td>kg/m^3</td>
+</tr>
+<tr class="even">
+<td><strong>Kinematic viscosity (m^2/s)</strong></td>
+<td>m^2/s</td>
+</tr>
+<tr class="odd">
+<td><strong>Target y-plus</strong></td>
+<td>dimensionless</td>
+</tr>
+</tbody>
+</table></div>
+<p>Click <strong>Calculate</strong>. The result is <code>First-layer thickness: X m</code>. The statement under the button gives the method: <code>Uses the flat-plate skin-friction estimate Cf = 0.026 Re^(-1/7).</code> The target is the y-plus at the outer face of the first layer; OpenFOAM’s <code>yPlus</code> is read at the cell centre and shows half of it. For example, 50 m/s, 1 m, density 1.225, viscosity 1.5e-5 and a target of 1 give 7.693e-6 m. <strong>Use as first layer thickness</strong> copies the result into the boundary-layer settings and turns <strong>Add boundary layers</strong> on. An invalid field shows an error next to it, naming the field and unit, and takes focus.</p>
+<p>This is a flat-plate estimate. On bodies with strong pressure gradients or separated flow the real y-plus differs. Check y-plus after the run, using the derived field <strong>y+</strong> on the Post-Processing screen.</p>
+<h2 data-number="14.17" id="s02-mesh-meshing-guidance"><span class="header-section-number">14.17</span> Meshing guidance<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-meshing-guidance">#</a></h2>
+<p>The folded <strong>Meshing guidance</strong> section follows your Case Setup answers. For RANS it gives the first-cell y+ target for the chosen wall treatment. For LES and DES, type the <strong>Integral length scale L11</strong> to get the cell size that resolves 80 % of the turbulent kinetic energy. For other solver families it adds family guidance, such as the interface band thickness and the fluid and solid cell sizes at an interface, and the leading-edge cell size from the <strong>Chord length</strong>. Until you answer the Physics questions on Case Setup, it says so.</p>
+<h2 data-number="14.18" id="s02-mesh-meshes-from-the-command-line"><span class="header-section-number">14.18</span> Meshes from the command line<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-meshes-from-the-command-line">#</a></h2>
+<p>Three structured meshes are written as <code>system/blockMeshDict</code> by commands, and then built with <code>blockMesh</code> in the case folder. Each refuses to replace an existing <code>blockMeshDict</code> unless you add <code>--overwrite</code>, prints the file and <code>blocks &lt;n&gt; cells &lt;m&gt;</code>, and exits 0 when written, 1 for an out-of-range input, 2 for an invalid invocation.</p>
+<div class="table-wrap"><table data-num="14.18" id="tbl:s02-cli-meshes">
+<caption><span class="caption-label">TBL 14.18</span> Command-line meshes.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Command</th>
+<th scope="col">Mesh</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>orion o-grid &lt;case&gt; --radius R --outer-radius R2</code></td>
+<td>A multi-block O-grid around a cylinder on the z axis: graded hex blocks around the ring (<code>--sectors</code>, default 4), curved edges, patches <code>cylinder</code>, <code>farfield</code>, <code>front</code> and <code>back</code> (empty when <code>--span-cells</code> is 1, so the mesh is 2D).</td>
+</tr>
+<tr class="even">
+<td><code>orion airfoil-grid &lt;case&gt;</code></td>
+<td>A 2D O-grid around a symmetric NACA 4-digit airfoil (<code>--chord</code>, <code>--thickness</code>, default 0.12), four blocks one cell thick, patches <code>airfoil</code>, <code>farfield</code>, <code>front</code> and <code>back</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>orion wedge-pipe &lt;case&gt; --radius R --length L</code></td>
+<td>An axisymmetric wedge mesh of a pipe along x (<code>--angle</code> under 5 degrees), patches <code>front</code> and <code>back</code> (wedge), <code>wall</code>, <code>inlet</code> and <code>outlet</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>orion shock-check &lt;case&gt; --mach M --nose-radius R</code> checks the shock zone of a solved compressible blunt-body case against the recommended cell size (the bow-shock standoff distance over 10) and prints the warning and the fix when the shock is too coarsely resolved.</p>
+<h2 data-number="14.19" id="s02-mesh-what-is-recorded"><span class="header-section-number">14.19</span> What is recorded<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-what-is-recorded">#</a></h2>
+<p>A mesh run records the resolution it used (base cell size, levels, near-surface refinement and shells) in the change history with a note on whether each value is a user value or a geometry-derived default. An override is recorded with its justification. Changes to the mesh settings and the core count are recorded as project edits.</p>
+<h2 data-number="14.20" id="s02-mesh-tips"><span class="header-section-number">14.20</span> Tips<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-tips">#</a></h2>
+<ul>
+<li>Mesh coarse first. A mesh at levels 3 or 4 meshes in a minute or two and shows whether the geometry, patches and material point are right. Refine afterwards.</li>
+<li>Watch the stage label. If <code>Running snappyHexMesh</code> lasts a long time, the case is large; the cell count grows quickly with each level.</li>
+<li>Click <strong>View log</strong> on any failure before changing anything. The log shows the failing stage.</li>
+<li>Keep <strong>Min level</strong> equal to <strong>Max level</strong> unless you know why you want them different.</li>
+<li>Use the <strong>Named patches</strong> row as the first sign of a resolution problem. A body thinner than the base cell can disappear.</li>
+</ul>
+<h2 data-number="14.21" id="s02-mesh-common-mistakes"><span class="header-section-number">14.21</span> Common mistakes<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-common-mistakes">#</a></h2>
+<ul>
+<li>Treating <strong>Override…</strong> as a fix. It only records a decision.</li>
+<li>Raising levels to 8 or 9 on a large body. The mesh needs tens of millions of cells; the limit on shells is 50,000,000 cells.</li>
+<li>Forgetting that re-meshing locks Case Setup. After re-meshing you must click <strong>Solve</strong> again.</li>
+<li>Leaving the default material point inside or on the body.</li>
+<li>Forgetting that <strong>Use as first layer thickness</strong> is a choice: until you click it, the calculator changes nothing.</li>
+</ul>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/21-s02-mesh.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="s01-geometry.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 13: S-01 Geometry</span></a><a class="pager-next" rel="next" href="s03-case-setup.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 15: S-03 Case Setup</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#s02-mesh-purpose">Purpose</a></li><li class="toc-l2"><a href="#s02-mesh-what-happens-when-you-click-mesh">What happens when you click Mesh</a></li><li class="toc-l2"><a href="#s02-mesh-anatomy">Anatomy</a></li><li class="toc-l2"><a href="#s02-mesh-the-four-states-and-the-gate-state">The four states (and the gate state)</a></li><li class="toc-l2"><a href="#s02-mesh-procedure-generate-a-mesh">Procedure: generate a mesh</a></li><li class="toc-l3"><a href="#s02-mesh-check-only-interrupted-runs-and-importing-a-mesh">Check only, interrupted runs, and importing a mesh</a></li><li class="toc-l3"><a href="#s02-mesh-cancelling">Cancelling</a></li><li class="toc-l2"><a href="#s02-mesh-why-mesh-refuses-to-start">Why Mesh refuses to start</a></li><li class="toc-l2"><a href="#s02-mesh-the-mesh-check-table">The Mesh Check table</a></li><li class="toc-l3"><a href="#s02-mesh-highlighting-failed-cells">Highlighting failed cells</a></li><li class="toc-l3"><a href="#s02-mesh-mesh-statistics">Mesh statistics</a></li><li class="toc-l3"><a href="#s02-mesh-a-named-patch-with-no-faces">A named patch with no faces</a></li><li class="toc-l2"><a href="#s02-mesh-layer-coverage">Layer Coverage</a></li><li class="toc-l2"><a href="#s02-mesh-suggested-fix">Suggested Fix</a></li><li class="toc-l2"><a href="#s02-mesh-gate-override-and-case-setup">Gate, override, and Case Setup</a></li><li class="toc-l3"><a href="#s02-mesh-procedure-override-the-gate">Procedure: override the gate</a></li><li class="toc-l2"><a href="#s02-mesh-settings-sections">Settings sections</a></li><li class="toc-l2"><a href="#s02-mesh-parallel-core-count">Parallel core count</a></li><li class="toc-l2"><a href="#s02-mesh-mesh-resolution">Mesh resolution</a></li><li class="toc-l3"><a href="#s02-mesh-base-cell-size">Base cell size</a></li><li class="toc-l3"><a href="#s02-mesh-surface-refinement">Surface refinement</a></li><li class="toc-l3"><a href="#s02-mesh-refinement-shells">Refinement shells</a></li><li class="toc-l3"><a href="#s02-mesh-refinement-zones">Refinement zones</a></li><li class="toc-l2"><a href="#s02-mesh-snappyhexmesh-stages-rotating-zones-and-adaptive-refinement">snappyHexMesh stages, rotating zones and adaptive refinement</a></li><li class="toc-l2"><a href="#s02-mesh-boundary-layers">Boundary layers</a></li><li class="toc-l2"><a href="#s02-mesh-y-plus-calculator">y-plus calculator</a></li><li class="toc-l2"><a href="#s02-mesh-meshing-guidance">Meshing guidance</a></li><li class="toc-l2"><a href="#s02-mesh-meshes-from-the-command-line">Meshes from the command line</a></li><li class="toc-l2"><a href="#s02-mesh-what-is-recorded">What is recorded</a></li><li class="toc-l2"><a href="#s02-mesh-tips">Tips</a></li><li class="toc-l2"><a href="#s02-mesh-common-mistakes">Common mistakes</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

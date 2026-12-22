@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>38 Reference: settings and fields - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="38 Reference: settings and fields - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/reference-settings.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html" aria-current="page"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+  <ul class="nav-sections">
+<li><a href="#reference-settings-application-settings">Application settings</a></li><li><a href="#reference-settings-geometry-and-domain">Geometry and domain</a></li><li><a href="#reference-settings-mesh">Mesh</a></li><li><a href="#reference-settings-case-setup">Case Setup</a></li><li><a href="#reference-settings-run-and-convergence">Run and convergence</a></li><li><a href="#reference-settings-convergence-study">Convergence study</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part V</span><span class="sep" aria-hidden="true">/</span><span>Chapter 38</span></p>
+    <h1 id="reference-settings">Reference: settings and fields</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#reference-settings-application-settings">Application settings</a></li><li class="toc-l2"><a href="#reference-settings-geometry-and-domain">Geometry and domain</a></li><li class="toc-l2"><a href="#reference-settings-mesh">Mesh</a></li><li class="toc-l2"><a href="#reference-settings-case-setup">Case Setup</a></li><li class="toc-l2"><a href="#reference-settings-run-and-convergence">Run and convergence</a></li><li class="toc-l2"><a href="#reference-settings-convergence-study">Convergence study</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p>Units are SI; US customary values follow for key quantities.</p>
+<h2 data-number="38.1" id="reference-settings-application-settings"><span class="header-section-number">38.1</span> Application settings<a aria-label="Link to this section" class="headerlink" href="#reference-settings-application-settings">#</a></h2>
+<p>The settings of <strong>Settings &gt; All settings</strong> (<a class="xref xref-sec" href="settings.html#sec:settings-all">Section 20.3</a>). Names are exactly as shown there.</p>
+<div class="table-wrap"><table data-num="38.1" id="tbl:ref-app">
+<caption><span class="caption-label">TBL 38.1</span> Application settings.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Name</th>
+<th scope="col">Unit</th>
+<th scope="col">Default</th>
+<th scope="col">Range</th>
+<th scope="col">Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Theme</td>
+<td></td>
+<td>Follow system</td>
+<td>Dark, Light, Follow system</td>
+<td>Window colours.</td>
+</tr>
+<tr class="even">
+<td>Default unit for new projects</td>
+<td></td>
+<td>mm</td>
+<td>mm, cm, m, in, ft</td>
+<td>Length unit of new projects.</td>
+</tr>
+<tr class="odd">
+<td>Autosave interval (seconds)</td>
+<td>s</td>
+<td>60</td>
+<td>1 to 60</td>
+<td>Period of recovery copies.</td>
+</tr>
+<tr class="even">
+<td>Play a sound with run notifications</td>
+<td></td>
+<td>off</td>
+<td>on, off</td>
+<td>Sound when a run ends.</td>
+</tr>
+<tr class="odd">
+<td>Compact toolbar</td>
+<td></td>
+<td>off</td>
+<td>on, off</td>
+<td>Workflow bar shows icons only.</td>
+</tr>
+<tr class="even">
+<td>Stop if the run diverges</td>
+<td></td>
+<td>on</td>
+<td>on, off</td>
+<td>Stops a run whose residuals pass the residual limit.</td>
+</tr>
+<tr class="odd">
+<td>Residual limit</td>
+<td></td>
+<td>10</td>
+<td>above 0</td>
+<td>Residual above which a run counts as diverged.</td>
+</tr>
+<tr class="even">
+<td>Warn above Courant number</td>
+<td></td>
+<td>1</td>
+<td>above 0</td>
+<td>Courant number that raises a warning.</td>
+</tr>
+<tr class="odd">
+<td>Wall-time limit (minutes)</td>
+<td>min</td>
+<td>none</td>
+<td>above 0, or none</td>
+<td>Stops a run that takes longer.</td>
+</tr>
+<tr class="even">
+<td>Memory cap (GB)</td>
+<td>GB</td>
+<td>none</td>
+<td>above 0, or none</td>
+<td>Stops a run that uses more.</td>
+</tr>
+<tr class="odd">
+<td>Results storage limit (GB)</td>
+<td>GB</td>
+<td>none</td>
+<td>above 0, or none</td>
+<td>Warns when results grow past it.</td>
+</tr>
+<tr class="even">
+<td>Stop on monitored quantity</td>
+<td></td>
+<td>off</td>
+<td>on, off</td>
+<td>Stops when the monitored quantity has converged.</td>
+</tr>
+<tr class="odd">
+<td>Monitored quantity</td>
+<td></td>
+<td>Cd</td>
+<td>Cl, Cd, Cm</td>
+<td>Quantity watched for convergence.</td>
+</tr>
+<tr class="even">
+<td>Convergence tolerance (%)</td>
+<td>%</td>
+<td>0.1</td>
+<td>above 0</td>
+<td>Allowed spread over the window.</td>
+</tr>
+<tr class="odd">
+<td>Convergence window (iterations)</td>
+<td>iterations</td>
+<td>100</td>
+<td>1 to 1,000,000</td>
+<td>Length of the window.</td>
+</tr>
+<tr class="even">
+<td>Residual plot shows</td>
+<td></td>
+<td>Initial</td>
+<td>Initial, Final</td>
+<td>Which residual the plot draws.</td>
+</tr>
+<tr class="odd">
+<td>Probe field</td>
+<td></td>
+<td>p</td>
+<td>p, U</td>
+<td>Field a new probe records.</td>
+</tr>
+<tr class="even">
+<td>Colour map</td>
+<td></td>
+<td>Viridis</td>
+<td>Viridis, Rainbow, Cool to warm, Grey, Heat</td>
+<td>Default map of contours.</td>
+</tr>
+<tr class="odd">
+<td>Colour range</td>
+<td></td>
+<td>Latest</td>
+<td>Latest, Automatic</td>
+<td>How the colour range is set.</td>
+</tr>
+<tr class="even">
+<td>Contour levels</td>
+<td></td>
+<td>10</td>
+<td>1 to 50</td>
+<td>Number of contour levels.</td>
+</tr>
+<tr class="odd">
+<td>OpenFOAM installation</td>
+<td></td>
+<td>none</td>
+<td><code>&lt;distribution&gt;:&lt;version&gt;</code></td>
+<td>Used for mesh, run, study (Settings &gt; OpenFOAM).</td>
+</tr>
+</tbody>
+</table></div>
+<h2 data-number="38.2" id="reference-settings-geometry-and-domain"><span class="header-section-number">38.2</span> Geometry and domain<a aria-label="Link to this section" class="headerlink" href="#reference-settings-geometry-and-domain">#</a></h2>
+<div class="table-wrap"><table data-num="38.2" id="tbl:ref-geom">
+<caption><span class="caption-label">TBL 38.2</span> Geometry fields.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Name</th>
+<th scope="col">Unit</th>
+<th scope="col">Default</th>
+<th scope="col">Range</th>
+<th scope="col">Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Upstream</td>
+<td>chords</td>
+<td>10</td>
+<td>greater than 0</td>
+<td>Domain from bbox min in X; y and z margins.</td>
+</tr>
+<tr class="even">
+<td>Downstream</td>
+<td>chords</td>
+<td>20</td>
+<td>greater than 0</td>
+<td>Domain beyond bbox max in X.</td>
+</tr>
+<tr class="odd">
+<td>Refinement box margin</td>
+<td>chords</td>
+<td>0.5</td>
+<td>fixed</td>
+<td>Box around the body.</td>
+</tr>
+<tr class="even">
+<td>Refinement box wake</td>
+<td>chords</td>
+<td>1.5</td>
+<td>fixed</td>
+<td>Box length downstream.</td>
+</tr>
+<tr class="odd">
+<td>Material point</td>
+<td>model unit</td>
+<td>0, 0, 0</td>
+<td>inside the fluid, inside the domain</td>
+<td>Seed of the fluid region.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 data-number="38.3" id="reference-settings-mesh"><span class="header-section-number">38.3</span> Mesh<a aria-label="Link to this section" class="headerlink" href="#reference-settings-mesh">#</a></h2>
+<div class="table-wrap"><table data-num="38.3" id="tbl:ref-mesh">
+<caption><span class="caption-label">TBL 38.3</span> Mesh fields.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Name</th>
+<th scope="col">Unit</th>
+<th scope="col">Default</th>
+<th scope="col">Range</th>
+<th scope="col">Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Base cell size</td>
+<td>mm</td>
+<td>largest extent / 2</td>
+<td>up to 5000 cells per axis</td>
+<td>Background mesh.</td>
+</tr>
+<tr class="even">
+<td>Min and Max surface level</td>
+<td></td>
+<td>derived (cell about smallest extent / 10)</td>
+<td>0 to 10</td>
+<td>Surface refinement.</td>
+</tr>
+<tr class="odd">
+<td>Geometry box level</td>
+<td></td>
+<td>2</td>
+<td>0 to 10</td>
+<td>Refinement box level.</td>
+</tr>
+<tr class="even">
+<td>Core count</td>
+<td></td>
+<td>none</td>
+<td>1 or more</td>
+<td>Parallel ranks; 1 meshes serially.</td>
+</tr>
+<tr class="odd">
+<td>Layers</td>
+<td></td>
+<td></td>
+<td>1 to 50</td>
+<td>Boundary layers.</td>
+</tr>
+<tr class="even">
+<td>Expansion ratio</td>
+<td></td>
+<td></td>
+<td>1 to 3</td>
+<td>Layer growth.</td>
+</tr>
+<tr class="odd">
+<td>Refinement shells</td>
+<td></td>
+<td></td>
+<td>up to 5</td>
+<td>Distance shells.</td>
+</tr>
+<tr class="even">
+<td>Global cells</td>
+<td></td>
+<td></td>
+<td>up to 50,000,000</td>
+<td>Refused above.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Quality limits written to <code>meshQualityControls</code>: non-orthogonality 70, internal skewness 4, boundary skewness 20, concavity 80, volume ratio 0.01.</p>
+<h2 data-number="38.4" id="reference-settings-case-setup"><span class="header-section-number">38.4</span> Case Setup<a aria-label="Link to this section" class="headerlink" href="#reference-settings-case-setup">#</a></h2>
+<div class="table-wrap"><table data-num="38.4" id="tbl:ref-case">
+<caption><span class="caption-label">TBL 38.4</span> Case Setup fields.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Name</th>
+<th scope="col">Unit</th>
+<th scope="col">Default</th>
+<th scope="col">Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Patch role</td>
+<td></td>
+<td>unassigned</td>
+<td>Boundary condition type.</td>
+</tr>
+<tr class="even">
+<td>Inlet velocity</td>
+<td>m/s (1 m/s = 2.237 mph)</td>
+<td>none, required</td>
+<td>Inlet value.</td>
+</tr>
+<tr class="odd">
+<td>Turbulence intensity</td>
+<td>%</td>
+<td>none, required</td>
+<td>Inlet turbulence.</td>
+</tr>
+<tr class="even">
+<td>Kinematic viscosity</td>
+<td>m2/s</td>
+<td>1.5e-5</td>
+<td>Fluid property.</td>
+</tr>
+<tr class="odd">
+<td>Length scale</td>
+<td>m</td>
+<td>0.07 × chord</td>
+<td>Turbulence length scale.</td>
+</tr>
+<tr class="even">
+<td>Convection scheme</td>
+<td></td>
+<td><code>bounded Gauss upwind</code></td>
+<td><code>fvSchemes</code>.</td>
+</tr>
+<tr class="odd">
+<td>Gradient scheme</td>
+<td></td>
+<td><code>Gauss linear</code></td>
+<td><code>fvSchemes</code>.</td>
+</tr>
+<tr class="even">
+<td>Laplacian scheme</td>
+<td></td>
+<td><code>Gauss linear corrected</code></td>
+<td><code>fvSchemes</code>.</td>
+</tr>
+<tr class="odd">
+<td>Residual control</td>
+<td></td>
+<td>p 1e-4, U 1e-5, k and epsilon 1e-5</td>
+<td><code>fvSolution</code>.</td>
+</tr>
+<tr class="even">
+<td>Relaxation</td>
+<td></td>
+<td>p 0.3, equations 0.7</td>
+<td><code>fvSolution</code>.</td>
+</tr>
+<tr class="odd">
+<td>endTime</td>
+<td>iterations</td>
+<td>1000</td>
+<td><code>controlDict</code>.</td>
+</tr>
+<tr class="even">
+<td>deltaT</td>
+<td></td>
+<td>1</td>
+<td><code>controlDict</code>.</td>
+</tr>
+<tr class="odd">
+<td>writeInterval</td>
+<td>iterations</td>
+<td>1</td>
+<td><code>controlDict</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 data-number="38.5" id="reference-settings-run-and-convergence"><span class="header-section-number">38.5</span> Run and convergence<a aria-label="Link to this section" class="headerlink" href="#reference-settings-run-and-convergence">#</a></h2>
+<div class="table-wrap"><table data-num="38.5" id="tbl:ref-run">
+<caption><span class="caption-label">TBL 38.5</span> Run settings.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Name</th>
+<th scope="col">Default</th>
+<th scope="col">Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Residual criterion</td>
+<td>Ux, Uy, Uz below 1e-4; p below 1e-3</td>
+<td>Converged at solver exit (final residual).</td>
+</tr>
+<tr class="even">
+<td>Monitored-quantity tolerance</td>
+<td>user set</td>
+<td>Stop when spread over the window / max(abs(mean), 1e-6) × 100 is below the tolerance.</td>
+</tr>
+<tr class="odd">
+<td>Final write after stop rule</td>
+<td>up to 120 s</td>
+<td><code>stopAt writeNow</code>.</td>
+</tr>
+<tr class="even">
+<td>Stop timeout</td>
+<td>30 s</td>
+<td>Then the process is killed.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 data-number="38.6" id="reference-settings-convergence-study"><span class="header-section-number">38.6</span> Convergence study<a aria-label="Link to this section" class="headerlink" href="#reference-settings-convergence-study">#</a></h2>
+<div class="table-wrap"><table data-num="38.6" id="tbl:ref-study">
+<caption><span class="caption-label">TBL 38.6</span> Study settings.</caption>
+<thead>
+<tr class="header">
+<th scope="col">Name</th>
+<th scope="col">Default</th>
+<th scope="col">Range</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Refinement ratio</td>
+<td>√2</td>
+<td>√2 or 2</td>
+</tr>
+<tr class="even">
+<td>Output quantities</td>
+<td>Cd</td>
+<td>Cd, Cl, Cm</td>
+</tr>
+<tr class="odd">
+<td>GCI tolerance</td>
+<td>3 %</td>
+<td>above 0, at most 100</td>
+</tr>
+<tr class="even">
+<td>Safety factor Fs</td>
+<td>1.25</td>
+<td>fixed</td>
+</tr>
+<tr class="odd">
+<td>Asymptotic band</td>
+<td>±0.10</td>
+<td>fixed</td>
+</tr>
+</tbody>
+</table></div>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/52-reference-settings.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="faq.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 37: FAQ</span></a><a class="pager-next" rel="next" href="file-formats.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 39: File formats</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#reference-settings-application-settings">Application settings</a></li><li class="toc-l2"><a href="#reference-settings-geometry-and-domain">Geometry and domain</a></li><li class="toc-l2"><a href="#reference-settings-mesh">Mesh</a></li><li class="toc-l2"><a href="#reference-settings-case-setup">Case Setup</a></li><li class="toc-l2"><a href="#reference-settings-run-and-convergence">Run and convergence</a></li><li class="toc-l2"><a href="#reference-settings-convergence-study">Convergence study</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

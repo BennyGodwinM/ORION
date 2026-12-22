@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>30 Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="30 Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/example-airfoil-2d-naca0012.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html" aria-current="page"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+  <ul class="nav-sections">
+<li><a href="#example-airfoil-2d-naca0012-objectives">Objectives</a></li><li><a href="#example-airfoil-2d-naca0012-prerequisites">Prerequisites</a></li><li><a href="#example-airfoil-2d-naca0012-1-problem-statement-and-physical-expectation">1. Problem statement and physical expectation</a></li><li><a href="#example-airfoil-2d-naca0012-2-the-geometry">2. The geometry</a></li><li><a href="#example-airfoil-2d-naca0012-3-planning-the-near-wall-mesh">3. Planning the near-wall mesh</a></li><li><a href="#example-airfoil-2d-naca0012-4-meshing-step-by-step">4. Meshing step by step</a></li><li><a href="#example-airfoil-2d-naca0012-5-case-setup">5. Case setup</a></li><li><a href="#example-airfoil-2d-naca0012-6-run-and-judge">6. Run and judge</a></li><li><a href="#example-airfoil-2d-naca0012-7-the-polar">7. The polar</a></li><li><a href="#example-airfoil-2d-naca0012-8-comparing-with-published-data">8. Comparing with published data</a></li><li><a href="#example-airfoil-2d-naca0012-9-what-if-it-goes-wrong">9. What if it goes wrong</a></li><li><a href="#example-airfoil-2d-naca0012-10-variations-and-exercises">10. Variations and exercises</a></li><li><a href="#example-airfoil-2d-naca0012-summary">Summary</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part IV</span><span class="sep" aria-hidden="true">/</span><span>Chapter 30</span></p>
+    <h1 id="example-airfoil-2d-naca0012">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-objectives">Objectives</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-prerequisites">Prerequisites</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-1-problem-statement-and-physical-expectation">1. Problem statement and physical expectation</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-1-1-the-flow">1.1 The flow</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-1-2-lift-expectation-by-hand">1.2 Lift expectation, by hand</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-1-3-drag-expectation-by-hand">1.3 Drag expectation, by hand</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-2-the-geometry">2. The geometry</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-2-1-generate-the-stl">2.1 Generate the STL</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-2-2-create-the-project-and-import">2.2 Create the project and import</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-2-3-name-the-wing-patch">2.3 Name the wing patch</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-2-4-size-the-domain-in-chords">2.4 Size the domain in chords</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-3-planning-the-near-wall-mesh">3. Planning the near-wall mesh</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-3-1-the-target">3.1 The target</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-3-2-the-y-plus-calculator">3.2 The y-plus calculator</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-3-3-what-the-layer-settings-give">3.3 What the layer settings give</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-3-4-mesh-cost-by-hand">3.4 Mesh cost, by hand</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-4-meshing-step-by-step">4. Meshing step by step</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-5-case-setup">5. Case setup</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-6-run-and-judge">6. Run and judge</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-6-1-one-interactive-run-at-4-to-learn-the-case">6.1 One interactive run at 4° to learn the case</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-6-2-what-a-healthy-run-looks-like">6.2 What a healthy run looks like</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-6-3-read-the-force-numbers">6.3 Read the force numbers</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-6-4-check-y">6.4 Check y + y^+</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-7-the-polar">7. The polar</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-7-1-one-mesh-one-case-per-angle-the-study-panel">7.1 One mesh, one case per angle: the Study panel</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-7-3-what-the-repository-has-recorded">7.3 What the repository has recorded</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-7-4-collect-the-polar">7.4 Collect the polar</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-8-comparing-with-published-data">8. Comparing with published data</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-8-1-what-the-data-are">8.1 What the data are</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-8-2-compare-like-with-like">8.2 Compare like with like</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-8-3-stall">8.3 Stall</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-9-what-if-it-goes-wrong">9. What if it goes wrong</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-10-variations-and-exercises">10. Variations and exercises</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-summary">Summary</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p>External aerodynamics is the case ORION was designed for: an STL body in a large air box, a wall-function boundary layer, forces and moments with the right reference values, and a number you can compare with a book. This chapter builds the classic version, the NACA 0012 section, and takes it through domain sizing, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> planning, a lift polar over angle of attack made with the Study panel, and an honest comparison with published section data.</p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p><strong>Scope: this is a wing, not a true two-dimensional airfoil.</strong> The Geometry-to-Mesh pipeline of ORION meshes an STL body in a three-dimensional box with snappyHexMesh. So the model here is a <em>rectangular wing of aspect ratio 5</em> with a closed flat tip, a chord of 1 m (3.28 ft) and a span of 5 m (16.4 ft). The aspect-ratio effect is a known amount that this chapter calculates by hand, and the chapter then shows how to remove it to compare with 2D section data.</p>
+<p>A true one-cell-thick section exists as a separate route: <code>orion airfoil-grid CASE</code> writes a 2D O-grid <code>system/blockMeshDict</code> around a NACA four-digit airfoil (patches <code>airfoil</code>, <code>farfield</code>, and <code>front</code> and <code>back</code> of type <code>empty</code>), and you run <code>blockMesh</code> on it. Section 7.3 says what the repository has recorded for it. The step-by-step path of this chapter does not use it.</p>
+<p><strong>Angle of attack is an input.</strong> Case Setup has an “Angle of attack (deg)” and a “Sideslip angle (deg)” field. The inflow turns in the x-z plane, with positive angle of attack giving lift along +Z, and the force axes follow it. So one STL, drawn at zero angle, serves every point of the polar.</p>
+</div>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p><strong>Status tags.</strong> <code>VERIFIED</code> marks a number taken from a repository verification document or test. <code>ARITHMETIC</code> marks a number computed in this chapter from stated inputs, with every step shown. <code>ILLUSTRATIVE</code> marks a value chosen for the example. Units are SI, with US customary in parentheses for key quantities.</p>
+</div>
+<h2 data-number="30.1" id="example-airfoil-2d-naca0012-objectives"><span class="header-section-number">30.1</span> Objectives<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-objectives">#</a></h2>
+<ul>
+<li>Size a flow domain in chords and read the numbers ORION shows.</li>
+<li>Plan the near-wall mesh from a target <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> with the y-plus calculator and the boundary-layer settings, and know what first-cell <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> you will actually get.</li>
+<li>Set the reference values of the force coefficients correctly (reference length, reference area, moment centre, force directions).</li>
+<li>Run a polar from one mesh with the Study panel: one case per angle, queued and collected in a table.</li>
+<li>Convert 3D-wing results to 2D-section equivalents with a lifting-line correction, and compare with published section data without over-claiming.</li>
+<li>Name the usual pitfalls of steady RANS near stall.</li>
+</ul>
+<h2 data-number="30.2" id="example-airfoil-2d-naca0012-prerequisites"><span class="header-section-number">30.2</span> Prerequisites<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-prerequisites">#</a></h2>
+<ul>
+<li>The earlier chapters of this guide on the workflow bar (Geometry, Mesh, Case Setup, Run &amp; Monitor, Post-Processing, History &amp; Trust), and Example 1 for the headless run mechanics.</li>
+<li>OpenFOAM v2406 or OpenFOAM 11 chosen in Settings &gt; OpenFOAM.</li>
+<li>Python 3 (any recent version) to generate the STL files. No packages are needed.</li>
+<li>A machine with at least 8 physical cores and 16 GB of RAM for the 1.5-million-cell mesh of section 4. The first-pass mesh of section 4.1 is about a third of that.</li>
+</ul>
+<h2 data-number="30.3" id="example-airfoil-2d-naca0012-1-problem-statement-and-physical-expectation"><span class="header-section-number">30.3</span> 1. Problem statement and physical expectation<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-1-problem-statement-and-physical-expectation">#</a></h2>
+<h3 data-number="30.3.1" id="example-airfoil-2d-naca0012-1-1-the-flow"><span class="header-section-number">30.3.1</span> 1.1 The flow<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-1-1-the-flow">#</a></h3>
+<p>Air at 20 °C, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 1.5\times10^{-5}</annotation></semantics></math> m²/s, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ρ</mi><mo>=</mo><mn>1.225</mn></mrow><annotation encoding="application/x-tex">\rho = 1.225</annotation></semantics></math> kg/m³. The section is a NACA 0012, a symmetric 12 %-thick section. The wing chord is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">c</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">c = 1</annotation></semantics></math> m. The chord Reynolds number is chosen at the <em>lower</em> end of the range of the NASA Langley low-turbulence-tunnel data for this section, which covers Mach numbers 0.05 to 0.36 and Reynolds numbers 3 to 12 million <span class="citation" data-cites="ladson1988">(<a href="bibliography.html#ref-ladson1988" role="doc-biblioref">Ladson 1988</a>)</span>:</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 33.1</strong> · Chord speed from Reynolds number <code>ARITHMETIC</code></p>
+<p>Definition, solved for speed:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mfrac><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">c</mi></msub><mspace width="0.167em"></mspace><mi class="v">ν</mi></mrow><mi class="v">c</mi></mfrac></mrow><annotation encoding="application/x-tex">
+U = \frac{Re_c\,\nu}{c}
+</annotation></semantics></math></p>
+<p>Substitute <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">c</mi></msub><mo>=</mo><mn>3</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">Re_c = 3\times10^{6}</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 1.5\times10^{-5}</annotation></semantics></math> m²/s, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">c</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">c = 1</annotation></semantics></math> m:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mfrac><mrow><mn>3</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup><mo>×</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><mn>1</mn></mfrac></mrow><annotation encoding="application/x-tex">
+U = \frac{3\times10^{6}\times1.5\times10^{-5}}{1}
+</annotation></semantics></math></p>
+<p>Result:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>45</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">m/s</mtext><mspace width="0.222em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mn>148</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">ft/s</mtext><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+U = 45\ \text{m/s}\ (148\ \text{ft/s})
+</annotation></semantics></math></p>
+<p><em>Source: choice of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">c</mi></msub></mrow><annotation encoding="application/x-tex">Re_c</annotation></semantics></math> at the lower end of the range of <span class="citation" data-cites="ladson1988">(<a href="bibliography.html#ref-ladson1988" role="doc-biblioref">Ladson 1988</a>)</span>. Assumption: air at 20 °C, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ν</mi><annotation encoding="application/x-tex">\nu</annotation></semantics></math> is the wizard default.</em></p>
+</div>
+<p>With a speed of sound near 340 m/s, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">M</mi><mo>=</mo><mn>45</mn><mi>/</mi><mn>340</mn><mo>=</mo><mn>0.13</mn></mrow><annotation encoding="application/x-tex">M = 45/340 = 0.13</annotation></semantics></math>. The flow is incompressible for engineering purposes (the compressibility correction to lift is below 1 %), which is what the steady incompressible RANS family assumes. Dynamic pressure:</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 33.2</strong> · Dynamic pressure <code>ARITHMETIC</code></p>
+<p>Definition:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mo>=</mo><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mi class="v">ρ</mi><msup><mi class="v">U</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">
+q = \tfrac12\rho U^2
+</annotation></semantics></math></p>
+<p>Substitute <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ρ</mi><mo>=</mo><mn>1.225</mn></mrow><annotation encoding="application/x-tex">\rho = 1.225</annotation></semantics></math> kg/m³, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>45</mn></mrow><annotation encoding="application/x-tex">U = 45</annotation></semantics></math> m/s:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mo>=</mo><mn>0.5</mn><mo>×</mo><mn>1.225</mn><mo>×</mo><msup><mn>45</mn><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">
+q = 0.5\times1.225\times45^2
+</annotation></semantics></math></p>
+<p>Result:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mo>=</mo><mn>1240</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">Pa</mtext><mspace width="0.222em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mn>25.9</mn><mspace width="0.222em"></mspace><msup><mtext mathvariant="normal">lbf/ft</mtext><mn>2</mn></msup><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+q = 1240\ \text{Pa}\ (25.9\ \text{lbf/ft}^2)
+</annotation></semantics></math></p>
+<p><em>Assumption: sea-level standard density.</em></p>
+</div>
+<p>With the reference area <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">S</mi><mo>=</mo><mi class="v">c</mi><mo>×</mo><mi class="v">b</mi><mo>=</mo><mn>1</mn><mo>×</mo><mn>5</mn><mo>=</mo><mn>5</mn></mrow><annotation encoding="application/x-tex">S = c\times b = 1\times5 = 5</annotation></semantics></math> m², one unit of lift coefficient is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mi class="v">S</mi><mo>=</mo><mn>6</mn><mo>,</mo><mn>202</mn></mrow><annotation encoding="application/x-tex">q S = 6{,}202</annotation></semantics></math> N (1,394 lbf), and a drag coefficient of 0.01 is 62 N (13.9 lbf). Keep these two numbers; they let you sanity-check the force plot without a calculator.</p>
+<h3 data-number="30.3.2" id="example-airfoil-2d-naca0012-1-2-lift-expectation-by-hand"><span class="header-section-number">30.3.2</span> 1.2 Lift expectation, by hand<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-1-2-lift-expectation-by-hand">#</a></h3>
+<p>A 2D symmetric section at small angles has lift-curve slope <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">a</mi><mn>0</mn></msub><mo>≈</mo><mn>2</mn><mi class="v">π</mi></mrow><annotation encoding="application/x-tex">a_0 \approx 2\pi</annotation></semantics></math> per radian, thin-airfoil theory <span class="citation" data-cites="anderson2017 abbott1959">(<a href="bibliography.html#ref-anderson2017" role="doc-biblioref">Anderson 2017</a>; <a href="bibliography.html#ref-abbott1959" role="doc-biblioref">Abbott and Doenhoff 1959</a>)</span>. That is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi class="v">π</mi><mo>×</mo><mi class="v">π</mi><mi>/</mi><mn>180</mn><mo>=</mo><mn>0.1097</mn></mrow><annotation encoding="application/x-tex">2\pi\times\pi/180 = 0.1097</annotation></semantics></math> per degree. Real NACA 0012 data run a little below this in the linear range; this is why the section values in section 8 are compared with a <em>range</em>, not with this number.</p>
+<p>A finite wing has a lower slope. For an elliptic lift distribution, lifting-line theory gives</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 33.3</strong> · Aspect ratio and finite-wing lift slope <code>ARITHMETIC</code></p>
+<p>Aspect ratio from span <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">b</mi><mo>=</mo><mn>5</mn></mrow><annotation encoding="application/x-tex">b = 5</annotation></semantics></math> m and area <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">S</mi><mo>=</mo><mn>5</mn></mrow><annotation encoding="application/x-tex">S = 5</annotation></semantics></math> m²:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">A</mi><mi class="v">R</mi><mo>=</mo><mfrac><msup><mi class="v">b</mi><mn>2</mn></msup><mi class="v">S</mi></mfrac><mo>=</mo><mfrac><msup><mn>5</mn><mn>2</mn></msup><mn>5</mn></mfrac><mo>=</mo><mn>5</mn></mrow><annotation encoding="application/x-tex">
+AR = \frac{b^2}{S} = \frac{5^2}{5} = 5
+</annotation></semantics></math></p>
+<p>Lifting-line slope, elliptic loading:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">a</mi><mo>=</mo><mfrac><msub><mi class="v">a</mi><mn>0</mn></msub><mrow><mn>1</mn><mo>+</mo><msub><mi class="v">a</mi><mn>0</mn></msub><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">π</mi><mspace width="0.167em"></mspace><mi class="v">A</mi><mi class="v">R</mi><mo form="postfix" stretchy="true">)</mo></mrow></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+a = \frac{a_0}{1 + a_0/(\pi\,AR)}
+</annotation></semantics></math></p>
+<p><em>Source: <span class="citation" data-cites="anderson2017">(<a href="bibliography.html#ref-anderson2017" role="doc-biblioref">Anderson 2017</a>)</span>. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">a</mi><mn>0</mn></msub><annotation encoding="application/x-tex">a_0</annotation></semantics></math> is the 2D slope, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">a</mi><annotation encoding="application/x-tex">a</annotation></semantics></math> the 3D slope, both per radian.</em></p>
+</div>
+<p>With <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">a</mi><mn>0</mn></msub><mo>=</mo><mn>2</mn><mi class="v">π</mi></mrow><annotation encoding="application/x-tex">a_0 = 2\pi</annotation></semantics></math>:</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 33.4</strong> · Elliptic-loading slope for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">a</mi><mn>0</mn></msub><mo>=</mo><mn>2</mn><mi class="v">π</mi></mrow><annotation encoding="application/x-tex">a_0 = 2\pi</annotation></semantics></math> <code>ARITHMETIC</code></p>
+<p>Substitute <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">a</mi><mn>0</mn></msub><mo>=</mo><mn>6.283</mn></mrow><annotation encoding="application/x-tex">a_0 = 6.283</annotation></semantics></math> per radian:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">a</mi><mo>=</mo><mfrac><mn>6.283</mn><mrow><mn>1</mn><mo>+</mo><mn>6.283</mn><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">π</mi><mo>×</mo><mn>5</mn><mo form="postfix" stretchy="true">)</mo></mrow></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+a = \frac{6.283}{1 + 6.283/(\pi\times5)}
+</annotation></semantics></math></p>
+<p>Evaluate the denominator:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">a</mi><mo>=</mo><mfrac><mn>6.283</mn><mrow><mn>1</mn><mo>+</mo><mn>0.4</mn></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+a = \frac{6.283}{1 + 0.4}
+</annotation></semantics></math></p>
+<p>Result, per radian and per degree:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">a</mi><mo>=</mo><mn>4.488</mn><mspace width="0.222em"></mspace><msup><mtext mathvariant="normal">rad</mtext><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>=</mo><mn>0.0783</mn><mspace width="0.222em"></mspace><msup><mtext mathvariant="normal">deg</mtext><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">
+a = 4.488\ \text{rad}^{-1} = 0.0783\ \text{deg}^{-1}
+</annotation></semantics></math></p>
+<p><em>Assumption: thin-airfoil <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">a</mi><mn>0</mn></msub><annotation encoding="application/x-tex">a_0</annotation></semantics></math> <span class="citation" data-cites="anderson2017">(<a href="bibliography.html#ref-anderson2017" role="doc-biblioref">Anderson 2017</a>)</span>; elliptic loading gives the upper bound for a rectangular wing.</em></p>
+</div>
+<p>A rectangular wing is less efficient than an elliptic one. Anderson’s form, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">a</mi><mo>=</mo><msub><mi class="v">a</mi><mn>0</mn></msub><mi>/</mi><mrow><mo form="prefix" stretchy="true">[</mo><mn>1</mn><mo>+</mo><mrow><mo form="prefix" stretchy="true">(</mo><msub><mi class="v">a</mi><mn>0</mn></msub><mi>/</mi><mi class="v">π</mi><mi class="v">A</mi><mi class="v">R</mi><mo form="postfix" stretchy="true">)</mo></mrow><mrow><mo form="prefix" stretchy="true">(</mo><mn>1</mn><mo>+</mo><mi class="v">τ</mi><mo form="postfix" stretchy="true">)</mo></mrow><mo form="postfix" stretchy="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">a = a_0/[1 + (a_0/\pi AR)(1+\tau)]</annotation></semantics></math>, takes a correction <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">τ</mi><annotation encoding="application/x-tex">\tau</annotation></semantics></math> that is of the order of 0.1 for this aspect ratio; with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">τ</mi><mo>=</mo><mn>0.1</mn></mrow><annotation encoding="application/x-tex">\tau = 0.1</annotation></semantics></math> (an assumed value, to show the sensitivity) the slope is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6.283</mn><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mn>1</mn><mo>+</mo><mn>0.4</mn><mo>×</mo><mn>1.1</mn><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mn>4.363</mn></mrow><annotation encoding="application/x-tex">6.283/(1 + 0.4\times1.1) = 4.363</annotation></semantics></math> per radian or 0.0762 per degree. So expect, for your 3D wing:</p>
+<div class="table-wrap"><table data-num="30.1" id="tbl:wing-cl">
+<caption><span class="caption-label">TBL 30.1</span> Expected lift coefficient and force of the AR 5 wing, arithmetic only</caption>
+
+<thead>
+<tr class="header">
+<th scope="col"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math></th>
+<th scope="col"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">L</mi></msub><annotation encoding="application/x-tex">C_L</annotation></semantics></math> (elliptic, upper bound)</th>
+<th scope="col"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">L</mi></msub><annotation encoding="application/x-tex">C_L</annotation></semantics></math> (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">τ</mi><mo>=</mo><mn>0.1</mn></mrow><annotation encoding="application/x-tex">\tau = 0.1</annotation></semantics></math>)</th>
+<th scope="col">Lift force at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mi class="v">S</mi><mo>=</mo><mn>6</mn><mo>,</mo><mn>202</mn></mrow><annotation encoding="application/x-tex">q S = 6{,}202</annotation></semantics></math> N</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>2°</td>
+<td>0.157</td>
+<td>0.152</td>
+<td>about 945 to 970 N</td>
+</tr>
+<tr class="even">
+<td>4°</td>
+<td>0.313</td>
+<td>0.305</td>
+<td>about 1,890 to 1,940 N</td>
+</tr>
+<tr class="odd">
+<td>6°</td>
+<td>0.470</td>
+<td>0.457</td>
+<td>about 2,830 to 2,910 N</td>
+</tr>
+<tr class="even">
+<td>8°</td>
+<td>0.627</td>
+<td>0.609</td>
+<td>about 3,780 to 3,890 N</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: slope per degree times angle (CALC 33.3, 33.4). Lift force is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">L</mi></msub><mspace width="0.167em"></mspace><mi class="v">q</mi><mi class="v">S</mi></mrow><annotation encoding="application/x-tex">C_L\,qS</annotation></semantics></math> with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mi class="v">S</mi><mo>=</mo><mn>6</mn><mo>,</mo><mn>202</mn></mrow><annotation encoding="application/x-tex">qS = 6{,}202</annotation></semantics></math> N (1,394 lbf). Status: <code>ARITHMETIC</code>, no solver result.</em></p>
+<p>(The table is arithmetic: slope per degree times <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math>. It does not contain any solver result.)</p>
+<h3 data-number="30.3.3" id="example-airfoil-2d-naca0012-1-3-drag-expectation-by-hand"><span class="header-section-number">30.3.3</span> 1.3 Drag expectation, by hand<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-1-3-drag-expectation-by-hand">#</a></h3>
+<p>Induced drag is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mrow><mi class="v">D</mi><mo>,</mo><mi class="v">i</mi></mrow></msub><mo>=</mo><msubsup><mi class="v">C</mi><mi class="v">L</mi><mn>2</mn></msubsup><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">π</mi><mspace width="0.167em"></mspace><mi class="v">A</mi><mi class="v">R</mi><mspace width="0.167em"></mspace><mi class="v">e</mi><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">C_{D,i} = C_L^2/(\pi\,AR\,e)</annotation></semantics></math>. For <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">L</mi></msub><mo>=</mo><mn>0.313</mn></mrow><annotation encoding="application/x-tex">C_L = 0.313</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">e</mi><mo>=</mo><mn>0.9</mn></mrow><annotation encoding="application/x-tex">e = 0.9</annotation></semantics></math> (a typical rectangular-wing value; assumed):</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 33.5</strong> · Induced drag at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">L</mi></msub><mo>=</mo><mn>0.313</mn></mrow><annotation encoding="application/x-tex">C_L = 0.313</annotation></semantics></math> <code>ARITHMETIC</code></p>
+<p>Definition:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mrow><mi class="v">D</mi><mo>,</mo><mi class="v">i</mi></mrow></msub><mo>=</mo><mfrac><msubsup><mi class="v">C</mi><mi class="v">L</mi><mn>2</mn></msubsup><mrow><mi class="v">π</mi><mspace width="0.167em"></mspace><mi class="v">A</mi><mi class="v">R</mi><mspace width="0.167em"></mspace><mi class="v">e</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+C_{D,i} = \frac{C_L^2}{\pi\,AR\,e}
+</annotation></semantics></math></p>
+<p>Substitute <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">e</mi><mo>=</mo><mn>0.9</mn></mrow><annotation encoding="application/x-tex">e = 0.9</annotation></semantics></math> (assumed):</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mrow><mi class="v">D</mi><mo>,</mo><mi class="v">i</mi></mrow></msub><mo>=</mo><mfrac><msup><mn>0.313</mn><mn>2</mn></msup><mrow><mi class="v">π</mi><mo>×</mo><mn>5</mn><mo>×</mo><mn>0.9</mn></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+C_{D,i} = \frac{0.313^2}{\pi\times5\times0.9}
+</annotation></semantics></math></p>
+<p>Evaluate numerator and denominator:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mrow><mi class="v">D</mi><mo>,</mo><mi class="v">i</mi></mrow></msub><mo>=</mo><mfrac><mn>0.0980</mn><mn>14.14</mn></mfrac></mrow><annotation encoding="application/x-tex">
+C_{D,i} = \frac{0.0980}{14.14}
+</annotation></semantics></math></p>
+<p>Result:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mrow><mi class="v">D</mi><mo>,</mo><mi class="v">i</mi></mrow></msub><mo>=</mo><mn>0.0069</mn></mrow><annotation encoding="application/x-tex">
+C_{D,i} = 0.0069
+</annotation></semantics></math></p>
+<p><em>Assumption: span efficiency <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">e</mi><mo>=</mo><mn>0.9</mn></mrow><annotation encoding="application/x-tex">e = 0.9</annotation></semantics></math>, a typical value for a rectangular wing, not computed here.</em></p>
+</div>
+<p>Profile drag by a flat-plate estimate. Turbulent flat-plate skin friction at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><mi class="v">e</mi><mo>=</mo><mn>3</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">Re = 3\times10^6</annotation></semantics></math> with the same correlation the ORION y-plus calculator uses, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">f</mi></msub><mo>=</mo><mn>0.026</mn><mspace width="0.167em"></mspace><mi class="v">R</mi><msup><mi class="v">e</mi><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>7</mn></mrow></msup></mrow><annotation encoding="application/x-tex">C_f = 0.026\,Re^{-1/7}</annotation></semantics></math>, is 0.00309. Two sides and a thickness form factor <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>+</mo><mn>2</mn><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">t</mi><mi>/</mi><mi class="v">c</mi><mo form="postfix" stretchy="true">)</mo></mrow><mo>+</mo><mn>60</mn><msup><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">t</mi><mi>/</mi><mi class="v">c</mi><mo form="postfix" stretchy="true">)</mo></mrow><mn>4</mn></msup><mo>=</mo><mn>1.25</mn></mrow><annotation encoding="application/x-tex">1 + 2(t/c) + 60(t/c)^4 = 1.25</annotation></semantics></math> for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">t</mi><mi>/</mi><mi class="v">c</mi><mo>=</mo><mn>0.12</mn></mrow><annotation encoding="application/x-tex">t/c = 0.12</annotation></semantics></math> (a Hoerner-type formula; an assumed engineering estimate) give</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 33.6</strong> · Profile drag, flat-plate estimate <code>ARITHMETIC</code></p>
+<p>Skin friction, same correlation as the y-plus calculator:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">f</mi></msub><mo>=</mo><mn>0.026</mn><mspace width="0.167em"></mspace><mi class="v">R</mi><msup><mi class="v">e</mi><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>7</mn></mrow></msup><mo>=</mo><mn>0.00309</mn></mrow><annotation encoding="application/x-tex">
+C_f = 0.026\,Re^{-1/7} = 0.00309
+</annotation></semantics></math></p>
+<p>Form factor for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">t</mi><mi>/</mi><mi class="v">c</mi><mo>=</mo><mn>0.12</mn></mrow><annotation encoding="application/x-tex">t/c = 0.12</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">F</mi><mi class="v">F</mi><mo>=</mo><mn>1</mn><mo>+</mo><mn>2</mn><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">t</mi><mi>/</mi><mi class="v">c</mi><mo form="postfix" stretchy="true">)</mo></mrow><mo>+</mo><mn>60</mn><msup><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">t</mi><mi>/</mi><mi class="v">c</mi><mo form="postfix" stretchy="true">)</mo></mrow><mn>4</mn></msup><mo>=</mo><mn>1.25</mn></mrow><annotation encoding="application/x-tex">
+FF = 1 + 2(t/c) + 60(t/c)^4 = 1.25
+</annotation></semantics></math></p>
+<p>Two sides:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mrow><mi class="v">D</mi><mo>,</mo><mn>0</mn></mrow></msub><mo>≈</mo><mn>2</mn><mo>×</mo><mn>0.00309</mn><mo>×</mo><mn>1.25</mn><mo>=</mo><mn>0.0077</mn></mrow><annotation encoding="application/x-tex">
+C_{D,0} \approx 2\times0.00309\times1.25 = 0.0077
+</annotation></semantics></math></p>
+<p><em>Assumption: Hoerner-type form factor, an engineering estimate not cited in the bibliography.</em></p>
+</div>
+<p>So the total at 4° is of the order of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.0069</mn><mo>+</mo><mn>0.0077</mn><mo>=</mo><mn>0.015</mn></mrow><annotation encoding="application/x-tex">0.0069 + 0.0077 = 0.015</annotation></semantics></math>, about 93 N. A converged RANS result within a factor of 1.5 of this is plausible. A result of 0.1 or 0.001 is a setup error.</p>
+<p>The pitching moment about the quarter-chord of a symmetric section is close to zero at small angles. A moment coefficient that is not close to zero when you put the moment centre at 25 % chord is a sign that the moment centre is in the wrong place (units!) or the pitch axis has the sign you did not expect.</p>
+<h2 data-number="30.4" id="example-airfoil-2d-naca0012-2-the-geometry"><span class="header-section-number">30.4</span> 2. The geometry<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-2-the-geometry">#</a></h2>
+<h3 data-number="30.4.1" id="example-airfoil-2d-naca0012-2-1-generate-the-stl"><span class="header-section-number">30.4.1</span> 2.1 Generate the STL<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-2-1-generate-the-stl">#</a></h3>
+<p>ORION imports STL, and STEP through the <code>orion-step.exe</code> helper. This chapter uses STL so that nothing but Python is needed. The script below writes a closed rectangular wing with the 4-digit thickness distribution of Abbott and von Doenhoff <span class="citation" data-cites="abbott1959">(<a href="bibliography.html#ref-abbott1959" role="doc-biblioref">Abbott and Doenhoff 1959</a>)</span>, with the trailing-edge coefficient <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>0.1036</mn></mrow><annotation encoding="application/x-tex">-0.1036</annotation></semantics></math> that closes the trailing edge to a sharp point:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">y</mi><mi class="v">t</mi></msub><mo>=</mo><mn>5</mn><mi class="v">t</mi><mspace width="0.167em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mn>0.2969</mn><msqrt><mi class="v">x</mi></msqrt><mo>−</mo><mn>0.1260</mn><mi class="v">x</mi><mo>−</mo><mn>0.3516</mn><msup><mi class="v">x</mi><mn>2</mn></msup><mo>+</mo><mn>0.2843</mn><msup><mi class="v">x</mi><mn>3</mn></msup><mo>−</mo><mn>0.1036</mn><msup><mi class="v">x</mi><mn>4</mn></msup><mo form="postfix" stretchy="true">)</mo></mrow><mo>,</mo><mspace width="1.0em"></mspace><mi class="v">t</mi><mo>=</mo><mn>0.12</mn><mo>,</mo></mrow><annotation encoding="application/x-tex">
+y_t = 5t\,(0.2969\sqrt{x} - 0.1260x - 0.3516x^2 + 0.2843x^3 - 0.1036x^4),\quad t = 0.12,
+</annotation></semantics></math></p>
+<p>with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">y</mi><mi class="v">t</mi></msub><annotation encoding="application/x-tex">y_t</annotation></semantics></math> in chords. The chord runs along X, the thickness along Z and the span along +Y, which is the layout Case Setup’s wind axes expect (lift along +Z). Save it as <code>naca_wing.py</code>:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Python</span></div><div class="sourceCode" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a aria-hidden="true" href="#cb1-1" tabindex="-1"></a><span class="im">import</span> math, sys</span>
+<span id="cb1-2"><a aria-hidden="true" href="#cb1-2" tabindex="-1"></a></span>
+<span id="cb1-3"><a aria-hidden="true" href="#cb1-3" tabindex="-1"></a><span class="kw">def</span> loop(chord<span class="op">=</span><span class="fl">1000.0</span>, n<span class="op">=</span><span class="dv">60</span>):</span>
+<span id="cb1-4"><a aria-hidden="true" href="#cb1-4" tabindex="-1"></a>    xs <span class="op">=</span> [<span class="fl">0.5</span> <span class="op">*</span> (<span class="fl">1.0</span> <span class="op">-</span> math.cos(math.pi <span class="op">*</span> i <span class="op">/</span> n)) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(n <span class="op">+</span> <span class="dv">1</span>)]</span>
+<span id="cb1-5"><a aria-hidden="true" href="#cb1-5" tabindex="-1"></a>    yt <span class="op">=</span> <span class="kw">lambda</span> x: <span class="fl">0.6</span> <span class="op">*</span> (<span class="fl">0.2969</span><span class="op">*</span>math.sqrt(x) <span class="op">-</span> <span class="fl">0.1260</span><span class="op">*</span>x <span class="op">-</span> <span class="fl">0.3516</span><span class="op">*</span>x<span class="op">**</span><span class="dv">2</span></span>
+<span id="cb1-6"><a aria-hidden="true" href="#cb1-6" tabindex="-1"></a>                          <span class="op">+</span> <span class="fl">0.2843</span><span class="op">*</span>x<span class="op">**</span><span class="dv">3</span> <span class="op">-</span> <span class="fl">0.1036</span><span class="op">*</span>x<span class="op">**</span><span class="dv">4</span>)</span>
+<span id="cb1-7"><a aria-hidden="true" href="#cb1-7" tabindex="-1"></a>    up <span class="op">=</span> [(x<span class="op">*</span>chord,  yt(x)<span class="op">*</span>chord) <span class="cf">for</span> x <span class="kw">in</span> xs]                 <span class="co"># LE -&gt; TE</span></span>
+<span id="cb1-8"><a aria-hidden="true" href="#cb1-8" tabindex="-1"></a>    lo <span class="op">=</span> [(x<span class="op">*</span>chord, <span class="op">-</span>yt(x)<span class="op">*</span>chord) <span class="cf">for</span> x <span class="kw">in</span> <span class="bu">reversed</span>(xs)]       <span class="co"># TE -&gt; LE</span></span>
+<span id="cb1-9"><a aria-hidden="true" href="#cb1-9" tabindex="-1"></a>    <span class="cf">return</span> up <span class="op">+</span> lo[<span class="dv">1</span>:<span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb1-10"><a aria-hidden="true" href="#cb1-10" tabindex="-1"></a></span>
+<span id="cb1-11"><a aria-hidden="true" href="#cb1-11" tabindex="-1"></a><span class="kw">def</span> wing(span<span class="op">=</span><span class="fl">5000.0</span>, chord<span class="op">=</span><span class="fl">1000.0</span>, n<span class="op">=</span><span class="dv">60</span>):</span>
+<span id="cb1-12"><a aria-hidden="true" href="#cb1-12" tabindex="-1"></a>    <span class="co"># Section in the x-z plane (x along the chord, z up), span along +y,</span></span>
+<span id="cb1-13"><a aria-hidden="true" href="#cb1-13" tabindex="-1"></a>    <span class="co"># so that lift is along +z, as Case Setup's wind axes expect.</span></span>
+<span id="cb1-14"><a aria-hidden="true" href="#cb1-14" tabindex="-1"></a>    pts <span class="op">=</span> loop(chord, n)</span>
+<span id="cb1-15"><a aria-hidden="true" href="#cb1-15" tabindex="-1"></a>    m, t <span class="op">=</span> <span class="bu">len</span>(pts), []</span>
+<span id="cb1-16"><a aria-hidden="true" href="#cb1-16" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(m):</span>
+<span id="cb1-17"><a aria-hidden="true" href="#cb1-17" tabindex="-1"></a>        j <span class="op">=</span> (i <span class="op">+</span> <span class="dv">1</span>) <span class="op">%</span> m</span>
+<span id="cb1-18"><a aria-hidden="true" href="#cb1-18" tabindex="-1"></a>        p0, p1 <span class="op">=</span> (pts[i][<span class="dv">0</span>], <span class="fl">0.0</span>, pts[i][<span class="dv">1</span>]), (pts[j][<span class="dv">0</span>], <span class="fl">0.0</span>, pts[j][<span class="dv">1</span>])</span>
+<span id="cb1-19"><a aria-hidden="true" href="#cb1-19" tabindex="-1"></a>        q0, q1 <span class="op">=</span> (pts[i][<span class="dv">0</span>], span, pts[i][<span class="dv">1</span>]), (pts[j][<span class="dv">0</span>], span, pts[j][<span class="dv">1</span>])</span>
+<span id="cb1-20"><a aria-hidden="true" href="#cb1-20" tabindex="-1"></a>        t <span class="op">+=</span> [(p0, p1, q1), (p0, q1, q0)]                       <span class="co"># side</span></span>
+<span id="cb1-21"><a aria-hidden="true" href="#cb1-21" tabindex="-1"></a>    c <span class="op">=</span> (<span class="fl">0.30</span> <span class="op">*</span> chord, <span class="fl">0.0</span>)                                     <span class="co"># interior fan centre</span></span>
+<span id="cb1-22"><a aria-hidden="true" href="#cb1-22" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(m):</span>
+<span id="cb1-23"><a aria-hidden="true" href="#cb1-23" tabindex="-1"></a>        j <span class="op">=</span> (i <span class="op">+</span> <span class="dv">1</span>) <span class="op">%</span> m</span>
+<span id="cb1-24"><a aria-hidden="true" href="#cb1-24" tabindex="-1"></a>        a, b <span class="op">=</span> pts[i], pts[j]</span>
+<span id="cb1-25"><a aria-hidden="true" href="#cb1-25" tabindex="-1"></a>        t.append(((c[<span class="dv">0</span>], <span class="fl">0.0</span>, c[<span class="dv">1</span>]), (b[<span class="dv">0</span>], <span class="fl">0.0</span>, b[<span class="dv">1</span>]), (a[<span class="dv">0</span>], <span class="fl">0.0</span>, a[<span class="dv">1</span>])))       <span class="co"># root cap</span></span>
+<span id="cb1-26"><a aria-hidden="true" href="#cb1-26" tabindex="-1"></a>        t.append(((c[<span class="dv">0</span>], span, c[<span class="dv">1</span>]), (a[<span class="dv">0</span>], span, a[<span class="dv">1</span>]), (b[<span class="dv">0</span>], span, b[<span class="dv">1</span>])))     <span class="co"># tip cap</span></span>
+<span id="cb1-27"><a aria-hidden="true" href="#cb1-27" tabindex="-1"></a>    <span class="cf">return</span> t</span>
+<span id="cb1-28"><a aria-hidden="true" href="#cb1-28" tabindex="-1"></a></span>
+<span id="cb1-29"><a aria-hidden="true" href="#cb1-29" tabindex="-1"></a><span class="kw">def</span> write(path, tris):</span>
+<span id="cb1-30"><a aria-hidden="true" href="#cb1-30" tabindex="-1"></a>    <span class="cf">with</span> <span class="bu">open</span>(path, <span class="st">"w"</span>) <span class="im">as</span> f:</span>
+<span id="cb1-31"><a aria-hidden="true" href="#cb1-31" tabindex="-1"></a>        f.write(<span class="st">"solid wing</span><span class="ch">\n</span><span class="st">"</span>)</span>
+<span id="cb1-32"><a aria-hidden="true" href="#cb1-32" tabindex="-1"></a>        <span class="cf">for</span> a, b, c <span class="kw">in</span> tris:</span>
+<span id="cb1-33"><a aria-hidden="true" href="#cb1-33" tabindex="-1"></a>            u <span class="op">=</span> [b[k]<span class="op">-</span>a[k] <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>)]<span class="op">;</span> v <span class="op">=</span> [c[k]<span class="op">-</span>a[k] <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>)]</span>
+<span id="cb1-34"><a aria-hidden="true" href="#cb1-34" tabindex="-1"></a>            n <span class="op">=</span> (u[<span class="dv">1</span>]<span class="op">*</span>v[<span class="dv">2</span>]<span class="op">-</span>u[<span class="dv">2</span>]<span class="op">*</span>v[<span class="dv">1</span>], u[<span class="dv">2</span>]<span class="op">*</span>v[<span class="dv">0</span>]<span class="op">-</span>u[<span class="dv">0</span>]<span class="op">*</span>v[<span class="dv">2</span>], u[<span class="dv">0</span>]<span class="op">*</span>v[<span class="dv">1</span>]<span class="op">-</span>u[<span class="dv">1</span>]<span class="op">*</span>v[<span class="dv">0</span>])</span>
+<span id="cb1-35"><a aria-hidden="true" href="#cb1-35" tabindex="-1"></a>            L <span class="op">=</span> math.sqrt(<span class="bu">sum</span>(s<span class="op">*</span>s <span class="cf">for</span> s <span class="kw">in</span> n)) <span class="kw">or</span> <span class="fl">1.0</span></span>
+<span id="cb1-36"><a aria-hidden="true" href="#cb1-36" tabindex="-1"></a>            f.write(<span class="st">"facet normal </span><span class="sc">%g</span><span class="st"> </span><span class="sc">%g</span><span class="st"> </span><span class="sc">%g</span><span class="ch">\n</span><span class="st">outer loop</span><span class="ch">\n</span><span class="st">"</span> <span class="op">%</span> <span class="bu">tuple</span>(s<span class="op">/</span>L <span class="cf">for</span> s <span class="kw">in</span> n))</span>
+<span id="cb1-37"><a aria-hidden="true" href="#cb1-37" tabindex="-1"></a>            <span class="cf">for</span> p <span class="kw">in</span> (a, b, c):</span>
+<span id="cb1-38"><a aria-hidden="true" href="#cb1-38" tabindex="-1"></a>                f.write(<span class="st">"vertex </span><span class="sc">%.6f</span><span class="st"> </span><span class="sc">%.6f</span><span class="st"> </span><span class="sc">%.6f</span><span class="ch">\n</span><span class="st">"</span> <span class="op">%</span> p)</span>
+<span id="cb1-39"><a aria-hidden="true" href="#cb1-39" tabindex="-1"></a>            f.write(<span class="st">"endloop</span><span class="ch">\n</span><span class="st">endfacet</span><span class="ch">\n</span><span class="st">"</span>)</span>
+<span id="cb1-40"><a aria-hidden="true" href="#cb1-40" tabindex="-1"></a>        f.write(<span class="st">"endsolid wing</span><span class="ch">\n</span><span class="st">"</span>)</span>
+<span id="cb1-41"><a aria-hidden="true" href="#cb1-41" tabindex="-1"></a></span>
+<span id="cb1-42"><a aria-hidden="true" href="#cb1-42" tabindex="-1"></a>write(<span class="st">"naca0012.stl"</span>, wing())</span></code></pre></div></div>
+<p>Run <code>python naca_wing.py</code>. You get one file, <code>naca0012.stl</code>. The section is at zero angle of attack; the angle is set in Case Setup (section 5), so no rotated copies are needed. The unit is millimetres: the STL has no unit field of its own, so the project’s unit (or the “File unit” you pick at import) decides the scale.</p>
+<p>The script was run for this chapter and its output tested for watertightness (every edge shared by exactly two triangles with opposite directions), positive enclosed volume (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4.083</mn><mo>×</mo><msup><mn>10</mn><mn>8</mn></msup></mrow><annotation encoding="application/x-tex">4.083\times10^8</annotation></semantics></math> mm³, that is 0.408 m³, a section area of about 0.0817 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">c</mi><mn>2</mn></msup><annotation encoding="application/x-tex">c^2</annotation></semantics></math>) and surface area (10.36 m²). The bounding box is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">x</mi><mo>∈</mo><mrow><mo form="prefix" stretchy="true">[</mo><mn>0</mn><mo>,</mo><mn>1000</mn><mo form="postfix" stretchy="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">x\in[0, 1000]</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>∈</mo><mrow><mo form="prefix" stretchy="true">[</mo><mn>0</mn><mo>,</mo><mn>5000</mn><mo form="postfix" stretchy="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">y\in[0, 5000]</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">z</mi><mo>∈</mo><mrow><mo form="prefix" stretchy="true">[</mo><mo>−</mo><mn>60.005</mn><mo>,</mo><mn>60.005</mn><mo form="postfix" stretchy="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">z\in[-60.005, 60.005]</annotation></semantics></math> mm. In ORION the Geometry Workspace should report <strong>480 triangles</strong> and <strong>Watertight check: 0 open-edge loops</strong>.</p>
+<p>Because the wing is never rotated, the chord ORION measures (the X extent of the bounding box) is 1000 mm at every angle, and so are the domain and the default turbulence length scale. <strong>The reference length and area in the force coefficients are yours to enter</strong>, not taken from the bounding box: use 1000 mm and 5,000,000 mm².</p>
+<h3 data-number="30.4.2" id="example-airfoil-2d-naca0012-2-2-create-the-project-and-import"><span class="header-section-number">30.4.2</span> 2.2 Create the project and import<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-2-2-create-the-project-and-import">#</a></h3>
+<ol type="1">
+<li><strong>New Project</strong>: name <code>Naca0012Wing</code>, units <code>mm</code>, <strong>Create</strong>.</li>
+<li>Click <strong>Import Geometry…</strong> and choose <code>naca0012.stl</code>. Leave “File unit” at “Automatic (file, else project)” (the STL declares no unit, so the project’s mm is used). The geometry tree shows the file with 480 triangles and the watertight check line. If it reports open-edge loops, your STL was damaged in transit; regenerate it. (The <strong>Repair</strong> button closes loops; with this model you should not need it.)</li>
+<li>Check the geometry in the viewport. The wing is 5 m long along Y with its chord along X.</li>
+</ol>
+<h3 data-number="30.4.3" id="example-airfoil-2d-naca0012-2-3-name-the-wing-patch"><span class="header-section-number">30.4.3</span> 2.3 Name the wing patch<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-2-3-name-the-wing-patch">#</a></h3>
+<ol type="1">
+<li>In the 2D top-down preview, drag a box around the whole wing outline (or select the faces in the face list and click <strong>Name selection as patch…</strong>).</li>
+<li>Right-click the selection and choose <strong>Name as patch…</strong>. In the “Name as patch” dialog type <code>wing</code> in “Patch name” and click <strong>Create</strong>.</li>
+</ol>
+<p>The tree now reads “Patch wing — 480 faces”. The patch is the whole wing surface and is the only wall. In Case Setup it will have the Wall role. Splitting the tip cap or the root cap into their own patches would give you a force breakdown per patch; select those faces separately from the face list and name them the same way.</p>
+<h3 data-number="30.4.4" id="example-airfoil-2d-naca0012-2-4-size-the-domain-in-chords"><span class="header-section-number">30.4.4</span> 2.4 Size the domain in chords<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-2-4-size-the-domain-in-chords">#</a></h3>
+<p>In <strong>Domain &amp; Refinement</strong> set “Upstream (chords)” to 10 and “Downstream (chords)” to 20. The application measures the chord as the X extent of the geometry (1000 mm here) and shows the result, “Domain: 10000.00 mm upstream · 20000.00 mm downstream”. The upstream margin also applies at the sides (±Y and ±Z); the downstream margin applies in +X only. So the domain is:</p>
+<div class="table-wrap"><table data-num="30.2" id="tbl:wing-domain">
+<caption><span class="caption-label">TBL 30.2</span> Domain extents, 10 chords upstream and sides, 20 downstream</caption>
+<thead>
+<tr class="header">
+<th scope="col">Axis</th>
+<th scope="col">From</th>
+<th scope="col">To</th>
+<th scope="col">Length (mm)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>X</td>
+<td>−10,000</td>
+<td>21,000</td>
+<td>31,000</td>
+</tr>
+<tr class="even">
+<td>Y</td>
+<td>−10,000</td>
+<td>15,000</td>
+<td>25,000</td>
+</tr>
+<tr class="odd">
+<td>Z</td>
+<td>−10,060</td>
+<td>10,060</td>
+<td>20,120</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: Domain &amp; Refinement rules of the Geometry Workspace; chord 1000 mm (39.4 in) = X extent. Status: <code>ARITHMETIC</code>.</em></p>
+<p>(The wing occupies <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">x</mi><mo>∈</mo><mrow><mo form="prefix" stretchy="true">[</mo><mn>0</mn><mo>,</mo><mn>1000</mn><mo form="postfix" stretchy="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">x \in [0, 1000]</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>∈</mo><mrow><mo form="prefix" stretchy="true">[</mo><mn>0</mn><mo>,</mo><mn>5000</mn><mo form="postfix" stretchy="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">y \in [0, 5000]</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">z</mi><mo>∈</mo><mrow><mo form="prefix" stretchy="true">[</mo><mo>−</mo><mn>60</mn><mo>,</mo><mn>60</mn><mo form="postfix" stretchy="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">z \in [-60, 60]</annotation></semantics></math>.)</p>
+<p>These are standard choices for a subsonic airfoil: 10 chords upstream and to the sides keeps the far-field boundary from interfering with the induced flow (the lift of a wing induces an upwash that decays as the inverse of distance); 20 downstream lets the wake leave the domain cleanly. The numbers are conventions, not derivations; the convergence study (exercise 5) is how you check them.</p>
+<p>The material point is checked before meshing: it must be inside the flow domain and outside the wing. Enter (−5000, 2500, 0) mm. A point inside the geometry or outside the domain is refused before any mesh run, with a message that names the field.</p>
+<p>Add a refinement box with <strong>Add Refinement Box</strong>. It is sized from the body: the body bounds plus 0.5 chords of margin upstream and at the sides and 1.5 chords in the wake, clipped to the domain. For this wing that is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">x</mi><mo>∈</mo><mrow><mo form="prefix" stretchy="true">[</mo><mo>−</mo><mn>500</mn><mo>,</mo><mn>2500</mn><mo form="postfix" stretchy="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">x \in [-500, 2500]</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>∈</mo><mrow><mo form="prefix" stretchy="true">[</mo><mo>−</mo><mn>500</mn><mo>,</mo><mn>5500</mn><mo form="postfix" stretchy="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">y \in [-500, 5500]</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">z</mi><mo>∈</mo><mrow><mo form="prefix" stretchy="true">[</mo><mo>−</mo><mn>560</mn><mo>,</mo><mn>560</mn><mo form="postfix" stretchy="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">z \in [-560, 560]</annotation></semantics></math> mm, a volume of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3000</mn><mo>×</mo><mn>6000</mn><mo>×</mo><mn>1120</mn><mo>=</mo><mn>2.016</mn><mo>×</mo><msup><mn>10</mn><mn>10</mn></msup></mrow><annotation encoding="application/x-tex">3000\times6000\times1120 = 2.016\times10^{10}</annotation></semantics></math> mm³. The box’s refinement level is set on the Mesh screen.</p>
+<figure data-num="30.1" id="fig:wing-geometry">
+<a class="figure-link" data-themed-link="1" href="img/screens/s01-geometry-populated-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s01-geometry-populated-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s01-geometry-populated-light.png"/><img alt="Geometry workspace with the wing imported, the wing patch named and the domain shown." decoding="async" height="1000" loading="lazy" src="img/screens/s01-geometry-populated-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 30.1</span> Geometry workspace with the wing imported, the wing patch named and the domain shown.</figcaption>
+</figure>
+<p>At the end of this section the screen should show the elements of <a class="xref xref-fig" href="example-airfoil-2d-naca0012.html#fig:wing-geometry">Figure 30.1</a>: the geometry tree, the patch row and the “Domain &amp; Refinement” section.</p>
+<h2 data-number="30.5" id="example-airfoil-2d-naca0012-3-planning-the-near-wall-mesh"><span class="header-section-number">30.5</span> 3. Planning the near-wall mesh<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-3-planning-the-near-wall-mesh">#</a></h2>
+<h3 data-number="30.5.1" id="example-airfoil-2d-naca0012-3-1-the-target"><span class="header-section-number">30.5.1</span> 3.1 The target<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-3-1-the-target">#</a></h3>
+<p>The wizard writes <strong>wall functions</strong> on every wall patch (<code>kqRWallFunction</code>, <code>epsilonWallFunction</code> or <code>omegaWallFunction</code>, <code>nutkWallFunction</code>). A wall function is meant to be used with the first cell centre in the logarithmic layer, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>30</mn><mo>≲</mo><msup><mi class="v">y</mi><mo>+</mo></msup><mo>≲</mo><mn>300</mn></mrow><annotation encoding="application/x-tex">30 \lesssim y^+ \lesssim 300</annotation></semantics></math>. A first-cell <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> near 1 is wall-resolved practice and is not what these boundary conditions are for; and a <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> between about 5 and 30 is a poor zone for any wall treatment. Plan for a <strong>first-cell-centre <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> of 30 to 100</strong>.</p>
+<h3 data-number="30.5.2" id="example-airfoil-2d-naca0012-3-2-the-y-plus-calculator"><span class="header-section-number">30.5.2</span> 3.2 The y-plus calculator<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-3-2-the-y-plus-calculator">#</a></h3>
+<p>On the Mesh screen, <strong>Mesh resolution</strong> contains the y-plus calculator. The inputs and the arithmetic for this case are:</p>
+<div class="table-wrap"><table data-num="30.3" id="tbl:wing-yplus-in">
+<caption><span class="caption-label">TBL 30.3</span> y-plus calculator inputs</caption>
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Freestream speed (m/s)</td>
+<td>45</td>
+</tr>
+<tr class="even">
+<td>Reference length (m)</td>
+<td>1</td>
+</tr>
+<tr class="odd">
+<td>Density (kg/m^3)</td>
+<td>1.225</td>
+</tr>
+<tr class="even">
+<td>Kinematic viscosity (m^2/s)</td>
+<td>1.5e-5</td>
+</tr>
+<tr class="odd">
+<td>Target y-plus</td>
+<td>30, 50, 100</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: CALC 33.1, 33.2 and the case air properties.</em></p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 33.7</strong> · Wall distance for a target <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> <code>ARITHMETIC</code></p>
+<p>Reynolds number:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><mi class="v">e</mi><mo>=</mo><mn>3.0</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">
+Re = 3.0\times10^{6}
+</annotation></semantics></math></p>
+<p>Flat-plate skin friction:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">f</mi></msub><mo>=</mo><mn>0.026</mn><mspace width="0.167em"></mspace><mi class="v">R</mi><msup><mi class="v">e</mi><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>7</mn></mrow></msup><mo>=</mo><mn>0.003088</mn></mrow><annotation encoding="application/x-tex">
+C_f = 0.026\,Re^{-1/7} = 0.003088
+</annotation></semantics></math></p>
+<p>Friction velocity:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">u</mi><mi class="v">τ</mi></msub><mo>=</mo><mi class="v">U</mi><msqrt><mrow><msub><mi class="v">C</mi><mi class="v">f</mi></msub><mi>/</mi><mn>2</mn></mrow></msqrt><mo>=</mo><mn>45</mn><msqrt><mn>0.001544</mn></msqrt><mo>=</mo><mn>1.768</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">m/s</mtext></mrow><annotation encoding="application/x-tex">
+u_\tau = U\sqrt{C_f/2} = 45\sqrt{0.001544} = 1.768\ \text{m/s}
+</annotation></semantics></math></p>
+<p><em>Source: the correlation of the Mesh screen y-plus calculator. Compare with the calculator output.</em></p>
+</div>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 33.8</strong> · Wall distance by target <code>ARITHMETIC</code></p>
+<p>Definition:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>=</mo><mfrac><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mspace width="0.167em"></mspace><mi class="v">ν</mi></mrow><msub><mi class="v">u</mi><mi class="v">τ</mi></msub></mfrac></mrow><annotation encoding="application/x-tex">
+y = \frac{y^+\,\nu}{u_\tau}
+</annotation></semantics></math></p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">y^+ = 1</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>=</mo><mn>0.0085</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">mm</mtext></mrow><annotation encoding="application/x-tex">
+y = 0.0085\ \text{mm}
+</annotation></semantics></math></p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mn>30</mn></mrow><annotation encoding="application/x-tex">y^+ = 30</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>=</mo><mn>0.254</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">mm</mtext><mspace width="0.222em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mn>0.010</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">in</mtext><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+y = 0.254\ \text{mm}\ (0.010\ \text{in})
+</annotation></semantics></math></p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mn>50</mn></mrow><annotation encoding="application/x-tex">y^+ = 50</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>=</mo><mn>0.424</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">mm</mtext></mrow><annotation encoding="application/x-tex">
+y = 0.424\ \text{mm}
+</annotation></semantics></math></p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mn>100</mn></mrow><annotation encoding="application/x-tex">y^+ = 100</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>=</mo><mn>0.848</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">mm</mtext></mrow><annotation encoding="application/x-tex">
+y = 0.848\ \text{mm}
+</annotation></semantics></math></p>
+<p><em>Assumption: result is the distance of the first cell centre.</em></p>
+</div>
+<p>(Press <strong>Calculate</strong> and compare with these. It is a good habit to confirm the calculator against hand arithmetic once.) The result is a <em>distance</em>. The formula <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>=</mo><msup><mi class="v">y</mi><mo>+</mo></msup><mi class="v">ν</mi><mi>/</mi><msub><mi class="v">u</mi><mi class="v">τ</mi></msub></mrow><annotation encoding="application/x-tex">y = y^+\nu/u_\tau</annotation></semantics></math> is the distance from the wall at which that <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> occurs, so treat it as the target for the <strong>first cell centre</strong>. If your first layer is a prism of thickness <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">t</mi><mn>1</mn></msub><annotation encoding="application/x-tex">t_1</annotation></semantics></math>, its centre is at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">t</mi><mn>1</mn></msub><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">t_1/2</annotation></semantics></math>, and the layer thickness you request is twice the calculator’s answer.</p>
+<h3 data-number="30.5.3" id="example-airfoil-2d-naca0012-3-3-what-the-layer-settings-give"><span class="header-section-number">30.5.3</span> 3.3 What the layer settings give<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-3-3-what-the-layer-settings-give">#</a></h3>
+<p>The boundary-layer settings of <strong>Boundary layers (every wall patch)</strong> are relative to the local cell size (the defaults are 3 layers, expansion ratio 1.2, final layer thickness 0.3 and minimum thickness 0.1, all relative to the cell). With these defaults the first layer is</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 33.9</strong> · First layer thickness with relative sizes <code>ARITHMETIC</code></p>
+<p>Final layer 0.3, 3 layers, expansion ratio 1.2:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">t</mi><mn>1</mn></msub><mo>=</mo><mfrac><mn>0.3</mn><msup><mn>1.2</mn><mn>2</mn></msup></mfrac><mspace width="0.167em"></mspace><mi class="v">Δ</mi></mrow><annotation encoding="application/x-tex">
+t_1 = \frac{0.3}{1.2^{2}}\,\Delta
+</annotation></semantics></math></p>
+<p>Result, with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">Δ</mi><annotation encoding="application/x-tex">\Delta</annotation></semantics></math> the local surface cell edge:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">t</mi><mn>1</mn></msub><mo>=</mo><mn>0.2083</mn><mspace width="0.167em"></mspace><mi class="v">Δ</mi></mrow><annotation encoding="application/x-tex">
+t_1 = 0.2083\,\Delta
+</annotation></semantics></math></p>
+<p><em>Source: the Mesh screen defaults (Boundary layers (every wall patch)); relative sizes on.</em></p>
+</div>
+<p>where <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">Δ</mi><annotation encoding="application/x-tex">\Delta</annotation></semantics></math> is the surface cell edge, and the whole stack is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.3</mn><mrow><mo form="prefix" stretchy="true">(</mo><mn>1</mn><mo>+</mo><mn>1</mn><mi>/</mi><mn>1.2</mn><mo>+</mo><mn>1</mn><mi>/</mi><mn>1.44</mn><mo form="postfix" stretchy="true">)</mo></mrow><mi class="v">Δ</mi><mo>=</mo><mn>0.758</mn><mspace width="0.167em"></mspace><mi class="v">Δ</mi></mrow><annotation encoding="application/x-tex">0.3(1 + 1/1.2 + 1/1.44)\Delta = 0.758\,\Delta</annotation></semantics></math>. The surface cell edge for level <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math> is the base cell size over <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>2</mn><mi class="v">L</mi></msup><annotation encoding="application/x-tex">2^L</annotation></semantics></math>. So <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> at the first cell centre is a result of the surface refinement level, not a free choice:</p>
+<div class="table-wrap"><table data-num="30.4" id="tbl:wing-levels">
+<caption><span class="caption-label">TBL 30.4</span> Surface level, first layer and first-cell-centre y-plus</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Surface level</th>
+<th scope="col">Cell edge <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">Δ</mi><annotation encoding="application/x-tex">\Delta</annotation></semantics></math> (mm), base 500 mm</th>
+<th scope="col"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">t</mi><mn>1</mn></msub><annotation encoding="application/x-tex">t_1</annotation></semantics></math> (mm)</th>
+<th scope="col">First-cell-centre <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math></th>
+<th scope="col">Layer stack (mm)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>5</td>
+<td>15.625</td>
+<td>3.255</td>
+<td>191.9</td>
+<td>11.85</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>7.8125</td>
+<td>1.628</td>
+<td>95.9</td>
+<td>5.92</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>3.906</td>
+<td>0.814</td>
+<td>48.0</td>
+<td>2.96</td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td>1.953</td>
+<td>0.407</td>
+<td>24.0</td>
+<td>1.48</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: CALC 33.7 and 33.9; base cell size 500 mm. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mrow><mo form="prefix" stretchy="true">(</mo><msub><mi class="v">t</mi><mn>1</mn></msub><mi>/</mi><mn>2</mn><mo form="postfix" stretchy="true">)</mo></mrow><mspace width="0.167em"></mspace><msub><mi class="v">u</mi><mi class="v">τ</mi></msub><mi>/</mi><mi class="v">ν</mi></mrow><annotation encoding="application/x-tex">y^+ = (t_1/2)\,u_\tau/\nu</annotation></semantics></math>. Status: <code>ARITHMETIC</code>.</em></p>
+<p>(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> computed as <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo form="prefix" stretchy="true">(</mo><msub><mi class="v">t</mi><mn>1</mn></msub><mi>/</mi><mn>2</mn><mo form="postfix" stretchy="true">)</mo></mrow><mspace width="0.167em"></mspace><msub><mi class="v">u</mi><mi class="v">τ</mi></msub><mi>/</mi><mi class="v">ν</mi></mrow><annotation encoding="application/x-tex">(t_1/2)\,u_\tau/\nu</annotation></semantics></math> with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">u</mi><mi class="v">τ</mi></msub><mo>=</mo><mn>1.768</mn></mrow><annotation encoding="application/x-tex">u_\tau = 1.768</annotation></semantics></math> m/s and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 1.5\times10^{-5}</annotation></semantics></math> m²/s.) So <strong>levels 6 and 7 hit the 30 to 100 target; level 5 is at the top of the log layer; level 8 is below 30.</strong> The flat-plate <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">f</mi></msub><annotation encoding="application/x-tex">C_f</annotation></semantics></math> is only a planning value; the real <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> varies over the wing (low near the stagnation point, high on the suction peak). You will check the real field in section 6.4.</p>
+<p>A level is also a surface-cell size for the geometry. At 7.8 mm, level 6 has about 15 cells across the 120 mm maximum thickness of the section. That is coarse for the leading-edge radius (about 15.9 mm at the chord of 1 m, from the 4-digit formula <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.1019</mn><mspace width="0.167em"></mspace><msup><mi class="v">t</mi><mn>2</mn></msup><mi class="v">c</mi><mo>=</mo><mn>1.1019</mn><mo>×</mo><mn>0.0144</mn><mo>×</mo><mn>1000</mn></mrow><annotation encoding="application/x-tex">1.1019\,t^2c = 1.1019\times0.0144\times1000</annotation></semantics></math>). Level 7 gives 4 cells across the leading-edge radius; level 8 gives 8. For a first learning pass use level 5 or 6; for numbers to compare, use level 7.</p>
+<h3 data-number="30.5.4" id="example-airfoil-2d-naca0012-3-4-mesh-cost-by-hand"><span class="header-section-number">30.5.4</span> 3.4 Mesh cost, by hand<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-3-4-mesh-cost-by-hand">#</a></h3>
+<p>The Mesh Workspace shows a line “Estimated mesh: about N cells before layers, about X GB of memory to mesh” before you press <strong>Mesh</strong>. The estimate was checked against real snappyHexMesh runs on five reference geometries, and was +6.2 % from the real count on a NACA 0012 wing (<code>VERIFIED</code>, CHANGELOG entry MSH-18, OpenFOAM v2406); the limit was 25 %. The hand arithmetic below shows where such a number comes from, and lets you check the line on the screen. Read the real count from the log afterwards.</p>
+<p><strong>Background mesh.</strong> The “Base cell size (mm)” default is half the largest extent of the geometry (here 2500 mm). Set it to <strong>500 mm</strong>. The number of background cells along each axis is the domain length divided by 500 and rounded up: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>31</mn><mo>,</mo><mn>000</mn><mi>/</mi><mn>500</mn><mo>=</mo><mn>62</mn></mrow><annotation encoding="application/x-tex">31{,}000/500 = 62</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>25</mn><mo>,</mo><mn>000</mn><mi>/</mi><mn>500</mn><mo>=</mo><mn>50</mn></mrow><annotation encoding="application/x-tex">25{,}000/500 = 50</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>20</mn><mo>,</mo><mn>120</mn><mi>/</mi><mn>500</mn><mo>=</mo><mn>40.24</mn><mo>→</mo><mn>41</mn></mrow><annotation encoding="application/x-tex">20{,}120/500 = 40.24 \to 41</annotation></semantics></math>. So <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>62</mn><mo>×</mo><mn>50</mn><mo>×</mo><mn>41</mn><mo>=</mo><mn>127</mn><mo>,</mo><mn>100</mn></mrow><annotation encoding="application/x-tex">62\times50\times41 = 127{,}100</annotation></semantics></math> cells, with an achieved size of 500 mm along X, 500 mm along Y and 490.73 mm along Z (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>20</mn><mo>,</mo><mn>120</mn><mi>/</mi><mn>41</mn></mrow><annotation encoding="application/x-tex">20{,}120/41</annotation></semantics></math>). The screen shows these as “Achieved background cell size: 500.00 mm along X, 500.00 mm along Y, 490.73 mm along Z”.</p>
+<p><strong>Surface cells.</strong> The wing’s area is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>10.36</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">10.36\times10^6</annotation></semantics></math> mm². Count surface faces as area over cell edge squared (the wing-box case in the repository gives 10,352 faces for a <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6.4</mn><mo>×</mo><msup><mn>10</mn><mn>5</mn></msup></mrow><annotation encoding="application/x-tex">6.4\times10^5</annotation></semantics></math> mm² area at an edge of about 7.8 mm, within 2 % of this rule):</p>
+<div class="table-wrap"><table data-num="30.5" id="tbl:wing-faces">
+<caption><span class="caption-label">TBL 30.5</span> Surface face and layer-cell counts</caption>
+<thead>
+<tr class="header">
+<th scope="col">Level</th>
+<th scope="col">Surface faces</th>
+<th scope="col">Layer cells (about 2.6 per face)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>5</td>
+<td>42,400</td>
+<td>110,000</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>169,700</td>
+<td>440,000</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>679,000</td>
+<td>1.77 million</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: area <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>10.36</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">10.36\times10^6</annotation></semantics></math> mm² from the STL script; faces = area/<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">Δ</mi><mn>2</mn></msup><annotation encoding="application/x-tex">\Delta^2</annotation></semantics></math>; 2.6 layer cells per face from the repository wing-box coverage (2.64 average layers, <code>VERIFIED</code>). Status: <code>ARITHMETIC</code>.</em></p>
+<p><strong>Cells added by snappyHexMesh.</strong> The wing-box verification case in the repository went from 813,564 background cells to 872,818 castellated cells at level 5, that is 59,254 added cells for 10,352 faces: <strong>5.72 added cells per surface face</strong>. Apply that factor (it depends on geometry and on the transition-buffer setting, so it is an order-of-magnitude figure) and add the layers:</p>
+<div class="table-wrap"><table data-num="30.6" id="tbl:wing-cells">
+<caption><span class="caption-label">TBL 30.6</span> Order-of-magnitude cell count by surface level</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Level</th>
+<th scope="col">Added by refinement</th>
+<th scope="col">+ layers</th>
+<th scope="col">+ background</th>
+<th scope="col"><strong>Order-of-magnitude total</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>5</td>
+<td>0.24 million</td>
+<td>0.11 million</td>
+<td>0.13 million</td>
+<td>about 0.5 million</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>0.97 million</td>
+<td>0.44 million</td>
+<td>0.13 million</td>
+<td>about 1.5 million</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>3.88 million</td>
+<td>1.77 million</td>
+<td>0.13 million</td>
+<td>about 5.8 million</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: 5.72 added cells per surface face = 59,254/10,352 from the repository wing-box case (<code>VERIFIED</code>); applied to this wing as an assumption. Read the real count from the log.</em></p>
+<p>Refinement boxes and shells add to this. The refinement box above at level 3 (62.5 mm) is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.016</mn><mo>×</mo><msup><mn>10</mn><mn>10</mn></msup><mi>/</mi><msup><mn>62.5</mn><mn>3</mn></msup><mo>=</mo><mn>82</mn><mo>,</mo><mn>600</mn></mrow><annotation encoding="application/x-tex">2.016\times10^{10}/62.5^3 = 82{,}600</annotation></semantics></math> cells; at level 4, 660,000.</p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>These totals are estimates from a scaling rule and one reference case, not predictions; compare them with the “Estimated mesh” line, and read the real count after meshing from the Mesh Check section and from <code>mesh-run.log</code> (<strong>View log</strong>). The application refuses an estimate above 50,000,000 cells for the shell setting, and a mesh of six million cells wants a machine with more memory than a laptop.</p>
+</div>
+<p><strong>Choice for this chapter.</strong> First pass: base 500 mm, wing levels 5/5, no shells, about 0.5 million cells. Production pass: base 500 mm, wing levels 6/6 with refinement shells, about 1.5 million cells plus the shell cells. A mesh-convergence study (exercise 5) will tell you which one you can trust.</p>
+<h2 data-number="30.6" id="example-airfoil-2d-naca0012-4-meshing-step-by-step"><span class="header-section-number">30.6</span> 4. Meshing step by step<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-4-meshing-step-by-step">#</a></h2>
+<ol type="1">
+<li>Click the <strong>Mesh</strong> tab.</li>
+<li><strong>Parallel core count</strong>: leave the default (physical cores minus one), or type a number from 1 to 256.</li>
+<li><strong>Mesh resolution</strong>: set “Base cell size (mm)” to 500. Below it, for the surface <code>wing</code>, “Min level (wing)” and “Max level (wing)” to 5 and 5 (first pass). Confirm “Achieved background cell size: 500.00 mm along X, 500.00 mm along Y, 490.73 mm along Z”.</li>
+<li>Leave the layer settings at their defaults (3 layers, expansion ratio 1.2, final layer 0.3, minimum 0.1).</li>
+<li>Click <strong>Mesh</strong>. The status line moves through “Running blockMesh”, the parallel stages and “Generating mesh…”. If it runs longer than ten seconds a <strong>Cancel</strong> button appears (and <strong>Kill now</strong> after one click).</li>
+<li>When the run ends, the Mesh Check table appears. Look at the columns Check, Value, Limit and Status.</li>
+</ol>
+<figure data-num="30.2" id="fig:wing-mesh">
+<a class="figure-link" data-themed-link="1" href="img/screens/s02-mesh-populated-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s02-mesh-populated-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s02-mesh-populated-light.png"/><img alt="Mesh workspace after a run: the summary strip with the cell count, the checks passed and the gate. The Mesh Check table, with limits and status per check, is further down the screen." decoding="async" height="1000" loading="lazy" src="img/screens/s02-mesh-populated-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 30.2</span> Mesh workspace after a run: the summary strip with the cell count, the checks passed and the gate. The Mesh Check table, with limits and status per check, is further down the screen.</figcaption>
+</figure>
+<p>Compare what you see with <a class="xref xref-fig" href="example-airfoil-2d-naca0012.html#fig:wing-mesh">Figure 30.2</a>. Rows to read in order:</p>
+<ul>
+<li><strong>Named patches</strong>: must show 0 failed. If <code>wing</code> has 0 faces in the mesh (typically because the base cell size is so large that nothing snapped), the check fails and <strong>Case Setup stays locked</strong>. There is no override for this check.</li>
+<li><strong>Non-orthogonality</strong> (limit: max 70), <strong>Skewness</strong> (max 4), <strong>Aspect ratio</strong> (max 1000), <strong>Min volume</strong> (&gt; 0), <strong>Volume ratio</strong> (min 0.01). For a snapped airfoil mesh expect these to pass at level 5, with the trailing edge the place where non-orthogonality and skewness are largest if any fail (typical behaviour, not a recorded result).</li>
+<li><strong>Layer Coverage</strong>: Patch, Faces, Average layers, Layer thickness (% of requested). The defaults request three layers. The repository’s wing-box real-solver runs obtained 2.61 average layers and 85.6 % of requested thickness on v2406 and 2.92 and 97 % on OpenFOAM 11, so <strong>less than the requested 3.0 layers is normal on a sharp-edged body</strong>. Layers thin out or drop at sharp edges, which is why the application reports the coverage per patch rather than assuming it.</li>
+</ul>
+<p>If a quality row fails, click the failed row. The viewport shows “Highlighting N failed cells in the viewport.” and, for non-orthogonality at a sharp feature, the <strong>Suggested Fix</strong> card offers a refinement level at the feature, applied by <strong>Apply and Re-mesh</strong>. If you override the quality gate (<a href="short-recipes.html">Short Recipes</a>, recipe on overriding), the justification you type is written to the change history.</p>
+<h2 data-number="30.7" id="example-airfoil-2d-naca0012-5-case-setup"><span class="header-section-number">30.7</span> 5. Case setup<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-5-case-setup">#</a></h2>
+<p>Click <strong>Case Setup</strong>. Under <strong>Physics</strong> leave “Physics type” at Incompressible, “Time treatment” at Steady and “Turbulence” at RANS (or click <strong>Help Me Choose</strong> to be asked five questions), then open “Solver family” (it reads “Select a solver family”) and choose “Steady incompressible RANS (simpleFoam)”. The header then reads “Step 1 of 4 · Patch Roles · Steady incompressible RANS (simpleFoam)”.</p>
+<p><strong>Step 1, Patch Roles.</strong> <code>domain</code> is the outer boundary. Set it to <strong>Freestream</strong>. Set <code>wing</code> to <strong>Wall</strong>.</p>
+<p><strong>Step 2, Boundary Conditions.</strong></p>
+<div class="table-wrap"><table data-num="30.7" id="tbl:wing-bc">
+<caption><span class="caption-label">TBL 30.7</span> Boundary conditions, Case Setup step 2</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Value</th>
+<th scope="col">Why</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Inlet velocity (m/s)</td>
+<td>45</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">c</mi></msub><mo>=</mo><mn>3</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">Re_c = 3\times10^6</annotation></semantics></math></td>
+</tr>
+<tr class="even">
+<td>Turbulence intensity (%)</td>
+<td>0.5</td>
+<td>wind-tunnel-like freestream; assumed</td>
+</tr>
+<tr class="odd">
+<td>Turbulence length scale (m)</td>
+<td>0.001</td>
+<td>gives a freestream viscosity ratio near 10 (below)</td>
+</tr>
+<tr class="even">
+<td>Kinematic viscosity (m^2/s)</td>
+<td>1.5e-5</td>
+<td>air at 20 °C</td>
+</tr>
+<tr class="odd">
+<td>Turbulence model</td>
+<td>kOmegaSST</td>
+<td>adverse pressure gradients, separation</td>
+</tr>
+<tr class="even">
+<td>Angle of attack (deg)</td>
+<td>4</td>
+<td>the first angle of the polar; 0 for the symmetry check</td>
+</tr>
+<tr class="odd">
+<td>Sideslip angle (deg)</td>
+<td>0</td>
+<td>no yaw</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Assumption: 0.5 % intensity and 1 mm length scale are choices of this example. The angle fields are in degrees and must lie strictly between −90 and 90.</em></p>
+<p>The inflow vector written to <code>0/U</code> is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mrow><mo form="prefix" stretchy="true">(</mo><mo>cos</mo><mi class="v">α</mi><mo>cos</mo><mi class="v">β</mi><mo>,</mo><mspace width="0.222em"></mspace><mo>sin</mo><mi class="v">β</mi><mo>,</mo><mspace width="0.222em"></mspace><mo>sin</mo><mi class="v">α</mi><mo>cos</mo><mi class="v">β</mi><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">U(\cos\alpha\cos\beta,\ \sin\beta,\ \sin\alpha\cos\beta)</annotation></semantics></math>: the angle of attack turns the flow from +X towards +Z, the sideslip from +X towards +Y. At 4° the inlet velocity of 45 m/s therefore has components (44.89, 0, 3.14) m/s.</p>
+<p><strong>The turbulence length scale needs a decision.</strong> The field’s default is 0.07 × chord, shown as “Default: 0.07 × chord (… m)”, that is 0.07 m for the 1 m chord. With the wizard’s formulas the freestream turbulence is</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 33.10</strong> · Freestream turbulence from intensity and length scale <code>ARITHMETIC</code></p>
+<p>Turbulent kinetic energy:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">k</mi><mo>=</mo><mfrac displaystyle="false"><mn>3</mn><mn>2</mn></mfrac><msup><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">U</mi><mi class="v">I</mi><mo form="postfix" stretchy="true">)</mo></mrow><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">
+k = \tfrac32 (U I)^2
+</annotation></semantics></math></p>
+<p>Specific dissipation, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">μ</mi></msub><mo>=</mo><mn>0.09</mn></mrow><annotation encoding="application/x-tex">C_\mu = 0.09</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ω</mi><mo>=</mo><mfrac><msqrt><mi class="v">k</mi></msqrt><mrow><msubsup><mi class="v">C</mi><mi class="v">μ</mi><mrow><mn>1</mn><mi>/</mi><mn>4</mn></mrow></msubsup><mspace width="0.167em"></mspace><mo>ℓ</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+\omega = \frac{\sqrt{k}}{C_\mu^{1/4}\,\ell}
+</annotation></semantics></math></p>
+<p>Viscosity ratio:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><msub><mi class="v">ν</mi><mi class="v">t</mi></msub><mi class="v">ν</mi></mfrac><mo>=</mo><mfrac><mi class="v">k</mi><mrow><mi class="v">ω</mi><mspace width="0.167em"></mspace><mi class="v">ν</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+\frac{\nu_t}{\nu} = \frac{k}{\omega\,\nu}
+</annotation></semantics></math></p>
+<p><em>Source: formulas written by the Case Setup wizard (design note 60).</em></p>
+</div>
+<div class="table-wrap"><table data-num="30.8" id="tbl:wing-visc">
+<caption><span class="caption-label">TBL 30.8</span> Freestream turbulence and viscosity ratio</caption>
+<thead>
+<tr class="header">
+<th scope="col"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">I</mi><annotation encoding="application/x-tex">I</annotation></semantics></math></th>
+<th scope="col"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>ℓ</mo><annotation encoding="application/x-tex">\ell</annotation></semantics></math></th>
+<th scope="col"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math> (m²/s²)</th>
+<th scope="col"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ω</mi><annotation encoding="application/x-tex">\omega</annotation></semantics></math> (1/s)</th>
+<th scope="col"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ν</mi><mi class="v">t</mi></msub><mi>/</mi><mi class="v">ν</mi></mrow><annotation encoding="application/x-tex">\nu_t/\nu</annotation></semantics></math></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1 %</td>
+<td>0.07 m (default)</td>
+<td>0.304</td>
+<td>14.4</td>
+<td>about 1,400</td>
+</tr>
+<tr class="even">
+<td>0.1 %</td>
+<td>0.07 m</td>
+<td>0.00304</td>
+<td>1.44</td>
+<td>about 140</td>
+</tr>
+<tr class="odd">
+<td>0.5 %</td>
+<td>0.001 m</td>
+<td>0.0759</td>
+<td>503</td>
+<td>about 10</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: CALC 33.10 at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>45</mn></mrow><annotation encoding="application/x-tex">U = 45</annotation></semantics></math> m/s, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 1.5\times10^{-5}</annotation></semantics></math> m²/s. Status: <code>ARITHMETIC</code>.</em></p>
+<p>A freestream eddy viscosity of a thousand times the molecular value is far more than a clean wind tunnel (or free air) has, and it thickens the boundary layer from the start. A viscosity ratio of order 10 is the usual external-aerodynamics practice (a convention; not derived here). Choose the intensity and length scale that deliver it. This is the single most common reason a RANS airfoil result is wrong in drag while the lift looks fine.</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>Changing the length scale from its default is recorded in History &amp; Trust as an edit of “Turbulence length scale” like any Case Setup value, and is suppressible there (<a href="example-design-iteration-with-history.html">Example 5</a>).</p>
+</div>
+<p><strong>Monitor forces and moments.</strong> Tick <strong>Monitor forces and moments</strong>. The monitoring fields appear:</p>
+<div class="table-wrap"><table data-num="30.9" id="tbl:wing-force">
+<caption><span class="caption-label">TBL 30.9</span> Force and moment monitoring fields</caption>
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Value (project unit is mm)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Moment centre X / Y / Z</td>
+<td>250 / 2500 / 0 (quarter chord, mid-span)</td>
+</tr>
+<tr class="even">
+<td>Freestream density (kg/m^3)</td>
+<td>1.225</td>
+</tr>
+<tr class="odd">
+<td>Reference length</td>
+<td>1000</td>
+</tr>
+<tr class="even">
+<td>Reference area</td>
+<td>5000000 (mm², chord × span)</td>
+</tr>
+<tr class="odd">
+<td>Force axes follow the inflow (alpha, beta)</td>
+<td>ticked (the default)</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: Case Setup labels; values are choices of this example (quarter chord, mid-span, chord 1000 mm, area 5,000,000 mm²).</em></p>
+<p>With <strong>Force axes follow the inflow (alpha, beta)</strong> ticked, the screen shows the computed “Drag direction” and “Lift direction” as text, and “Pitch axis (lift x drag)”. Drag points along the inflow, lift is perpendicular to it in the x-z plane, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo form="prefix" stretchy="true">(</mo><mo>−</mo><mo>sin</mo><mi class="v">α</mi><mo>,</mo><mspace width="0.222em"></mspace><mn>0</mn><mo>,</mo><mspace width="0.222em"></mspace><mo>cos</mo><mi class="v">α</mi><mo form="postfix" stretchy="true">)</mo></mrow><annotation encoding="application/x-tex">(-\sin\alpha,\ 0,\ \cos\alpha)</annotation></semantics></math>, and the pitch axis is the unit vector along lift × drag. At <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">α</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\alpha = 0</annotation></semantics></math> these are <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo form="prefix" stretchy="true">(</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo form="postfix" stretchy="true">)</mo></mrow><annotation encoding="application/x-tex">(1,0,0)</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo form="prefix" stretchy="true">(</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo form="postfix" stretchy="true">)</mo></mrow><annotation encoding="application/x-tex">(0,0,1)</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo form="prefix" stretchy="true">(</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo form="postfix" stretchy="true">)</mo></mrow><annotation encoding="application/x-tex">(0,1,0)</annotation></semantics></math>: lift is +Z, and a nose-up moment is positive about +Y, so a positive pitching moment coefficient is nose-up, the aeronautical convention. At 4° the drag direction is (0.9976, 0, 0.0698) and the lift direction (−0.0698, 0, 0.9976). Untick the box if you want to type “Drag direction (x, y, z)” and “Lift direction (x, y, z)” yourself, for example for body axes.</p>
+<p>The force coefficients are non-dimensionalised with the freestream speed (the inlet velocity), the density you give, and your reference length and area. Check that the area is in mm² (the unit’s square) before you click Next. A value of 5 where 5,000,000 is meant gives coefficients a million times too large.</p>
+<p><strong>Step 3, Numerics.</strong> The defaults are the <strong>Robust</strong> scheme preset (Gauss upwind for divergence, Gauss linear for gradient, Gauss linear corrected for the Laplacian). First-order upwind is robust and diffusive. It shifts lift slightly and increases drag. For comparison data, a second-order scheme is better: choose the <strong>Balanced</strong> preset (second-order <code>linearUpwind</code> with limited gradients) or <strong>Accurate</strong> (<code>limitedLinear</code>, needs a good mesh) in “Scheme preset”. Treat that as a decision to document (see <a href="example-design-iteration-with-history.html">Example 5</a>) and repeat the case to see its effect. The step also holds the solver controls: “Number of iterations” (default 1000), the residual targets (p 1e-4, U and the turbulence fields 1e-5) and the relaxation factors.</p>
+<p><strong>Step 4, Review.</strong> The review step lists every value, including “Force and moment monitoring: on”. <strong>Solve</strong> is disabled until every field is valid.</p>
+<p>The written case has <code>endTime 1000</code> (“Number of iterations”), a <code>writeInterval</code> of a twentieth of the run (50 for 1000 iterations) and <code>purgeWrite 5</code>, so the disk holds only the five newest written times. The force coefficients are written every iteration. The <code>fvSolution</code> residual controls are <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup><annotation encoding="application/x-tex">10^{-4}</annotation></semantics></math> for p and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup><annotation encoding="application/x-tex">10^{-5}</annotation></semantics></math> for the others. A steady RANS wing at 4° needs several hundred to over a thousand iterations; if the run ends at 1000 “Finished (not converged)”, raise “Number of iterations” in step 3 and solve again, or use the <code>end_time</code> row of a sweep (section 7).</p>
+<h2 data-number="30.8" id="example-airfoil-2d-naca0012-6-run-and-judge"><span class="header-section-number">30.8</span> 6. Run and judge<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-6-run-and-judge">#</a></h2>
+<h3 data-number="30.8.1" id="example-airfoil-2d-naca0012-6-1-one-interactive-run-at-4-to-learn-the-case"><span class="header-section-number">30.8.1</span> 6.1 One interactive run at 4° to learn the case<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-6-1-one-interactive-run-at-4-to-learn-the-case">#</a></h3>
+<p>For the first run use the interactive route (the Run &amp; Monitor screen takes a core count). The case of sections 2 to 5 is already at 4°.</p>
+<ol type="1">
+<li>Click <strong>Run &amp; Monitor</strong>. Under <strong>Run settings</strong> set “Core count” to your physical core count minus one (the default).</li>
+<li>Optionally tick <strong>Stop on monitored quantity</strong>, choose Cl, a “Tolerance (%)” of 0.5 and a “Window (iterations)” of 50, and click <strong>Apply</strong>. The run then stops when Cl changes by less than that tolerance across the window. Use it only after you have seen one run to the end without it, because a lift coefficient that has flattened is not the same as a converged drag or moment.</li>
+<li>Click <strong>Run</strong> (or press F5).</li>
+</ol>
+<figure data-num="30.3" id="fig:wing-run">
+<a class="figure-link" data-themed-link="1" href="img/screens/s04-run-converged-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s04-run-converged-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s04-run-converged-light.png"/><img alt="Run &amp; Monitor while the run converges, showing the residual plot and the force-coefficient plot." decoding="async" height="1000" loading="lazy" src="img/screens/s04-run-converged-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 30.3</span> Run &amp; Monitor while the run converges, showing the residual plot and the force-coefficient plot.</figcaption>
+</figure>
+<p>On <a class="xref xref-fig" href="example-airfoil-2d-naca0012.html#fig:wing-run">Figure 30.3</a> you see two plots. The residual plot (axes Iteration and Residual) shows one line per field. The “Force coefficients” plot shows Cl, Cd and Cm.</p>
+<h3 data-number="30.8.2" id="example-airfoil-2d-naca0012-6-2-what-a-healthy-run-looks-like"><span class="header-section-number">30.8.2</span> 6.2 What a healthy run looks like<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-6-2-what-a-healthy-run-looks-like">#</a></h3>
+<p>The following describes typical steady-RANS behaviour. It is not a recorded ORION result.</p>
+<ul>
+<li>The first tens of iterations are violent: residuals near one and force coefficients swinging by large factors. That is the initial transient from a uniform field and is normal.</li>
+<li>By a few hundred iterations the residuals fall steadily and the force coefficients flatten. A <em>drifting</em> drag coefficient after the lift has flattened is common: drag converges more slowly than lift.</li>
+<li>A run that “Converged” on residuals while Cd is still sloping has stopped early. A run that reaches <code>endTime</code> with a flat Cl and a slightly oscillating Cd is a <strong>separation-driven unsteadiness</strong> that a steady solver cannot settle (section 9).</li>
+</ul>
+<h3 data-number="30.8.3" id="example-airfoil-2d-naca0012-6-3-read-the-force-numbers"><span class="header-section-number">30.8.3</span> 6.3 Read the force numbers<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-6-3-read-the-force-numbers">#</a></h3>
+<p>When the run ends, Run &amp; Monitor switches to Post-Processing on convergence. Open <strong>Force Breakdown</strong>. It shows a table by Patch, Quantity, Part and components x/y/z, and the “Along the case axes” table with Drag, Lift and Pitching moment. The axis system can be Body axes (the case’s own x, y, z), Stability axes or Wind axes. At 4° the force components along the case x and z are <em>not</em> drag and lift; read Drag and Lift in the wind-axes view, or from the force-coefficient history. For the wing at 4°, compare:</p>
+<div class="table-wrap"><table data-num="30.10" id="tbl:wing-expect">
+<caption><span class="caption-label">TBL 30.10</span> Hand estimates to compare with the force breakdown at 4°</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Quantity</th>
+<th scope="col">Hand estimate (section 1)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Lift</td>
+<td>about 1,890 to 1,940 N</td>
+</tr>
+<tr class="even">
+<td>Drag</td>
+<td>about 93 N, plausible range 60 to 140 N</td>
+</tr>
+<tr class="odd">
+<td>Pitching moment about quarter chord</td>
+<td>close to zero relative to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mi class="v">S</mi><mi class="v">c</mi><mo>=</mo><mn>6</mn><mo>,</mo><mn>202</mn></mrow><annotation encoding="application/x-tex">q S c = 6{,}202</annotation></semantics></math> N·m</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: CALC 33.5 and 33.6; <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mi class="v">S</mi><mi class="v">c</mi><mo>=</mo><mn>6</mn><mo>,</mo><mn>202</mn></mrow><annotation encoding="application/x-tex">qSc = 6{,}202</annotation></semantics></math> N·m. Status: <code>ARITHMETIC</code>.</em></p>
+<p>If you have the coefficient history, the last row of <code>coefficient.dat</code> (v2406) or <code>forceCoeffs.dat</code> (OpenFOAM 11) in the case’s <code>postProcessing</code> folder gives Cd, Cl and Cm directly; the header line shows the column order.</p>
+<h3 data-number="30.8.4" id="example-airfoil-2d-naca0012-6-4-check-y"><span class="header-section-number">30.8.4</span> 6.4 Check <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math><a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-6-4-check-y">#</a></h3>
+<p>In Post-Processing open <strong>Colour by</strong>, then the <strong>Field</strong> selector, and choose <strong>y+</strong> (this field needs a valid kinematic viscosity). Click <strong>Add Cut Plane</strong> on the mid-span plane and use <strong>Pick at Plane Centre</strong> or click in the viewport to read the field value on the wing surface at a few chordwise positions. The planning value was 96 at level 6 and 192 at level 5; expect real values to scatter around the plan, lower near the leading edge and higher over the suction peak. If most of the wing is below 30 or above 300, change the surface level and re-mesh.</p>
+<h2 data-number="30.9" id="example-airfoil-2d-naca0012-7-the-polar"><span class="header-section-number">30.9</span> 7. The polar<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-7-the-polar">#</a></h2>
+<h3 data-number="30.9.1" id="example-airfoil-2d-naca0012-7-1-one-mesh-one-case-per-angle-the-study-panel"><span class="header-section-number">30.9.1</span> 7.1 One mesh, one case per angle: the Study panel<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-7-1-one-mesh-one-case-per-angle-the-study-panel">#</a></h3>
+<p>A polar is the same case at several angles. The angle is a Case Setup input, so the mesh does not change from one angle to the next. The Study sections of Case Setup (Parameters, Study matrix, Study results) turn that into one action.</p>
+<ol type="1">
+<li>Finish Case Setup as in section 5 and click <strong>Solve</strong> once, so that the case is written (you can stop that run; the study copies the written case, and it needs the mesh).</li>
+<li>In the <strong>Parameters</strong> section of Case Setup enter “Parameter name” <code>alpha</code>, choose “Parameter type” “Angle of attack (alpha)”, leave “Parameter value” at 0 and click <strong>Add parameter</strong>.</li>
+<li>In <strong>Study matrix</strong> choose “Matrix type” <strong>Full factorial</strong>, click <strong>Add factor</strong>, choose <code>alpha</code> as “Factor 1 parameter” and type the values <code>0, 2, 4, 6, 8, 10</code> (“Factor 1 values”; <code>0:10:6</code> means start:stop:count and gives the same six). The preview lists the six cases.</li>
+<li>Click <strong>Run study</strong>. ORION copies the written case six times into <code>Naca0012Wing.study\case-NNN</code> beside the project file, rewrites each copy’s inflow and force axes for its angle, records the values in each case’s <code>study_case.json</code>, and adds the six cases to the run queue. A study whose cases differ only in the flow shares one mesh, so six copies do not mean six meshes.</li>
+<li>Open <strong>Run &amp; Monitor</strong>. In the <strong>Run queue</strong> panel “Cases at once” (1 to 64) sets how many run together; the queue goes on after a failed case.</li>
+<li>When the cases have finished, return to <strong>Study results</strong> and click <strong>Refresh</strong>. It plots any coefficient against any parameter, lists every case in a table with its parameter values, and writes the table with <strong>Export results (CSV)…</strong>.</li>
+</ol>
+<p>An out-of-date case (its Case Setup changed since it was made) is marked “out of date” in the table, and <strong>Remake out-of-date cases…</strong> offers to delete and remake it, with Cancel as the default.</p>
+<p>The study makes only the cases the matrix asks for: edit the matrix, press <strong>Run study</strong> again, and only new or out-of-date cases are made. ### 7.2 The same polar, unattended</p>
+<p>A sweep file can carry the angle too: <code>alpha_deg</code> (and <code>beta_deg</code>, <code>inlet_speed</code>) are sweep parameters next to the four dictionary ones (<a href="example-reproducible-study-headless.html">Example 6</a>).</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">TOML</span></div><div class="sourceCode" id="cb2"><pre class="sourceCode toml"><code class="sourceCode toml"><span id="cb2-1"><a aria-hidden="true" href="#cb2-1" tabindex="-1"></a><span class="co"># sweep-polar.toml</span></span>
+<span id="cb2-2"><a aria-hidden="true" href="#cb2-2" tabindex="-1"></a><span class="dt">project</span>              <span class="op">=</span> <span class="st">'</span><span class="vs">C:\Users\you\Documents\Naca0012Wing.orion.json</span><span class="st">'</span></span>
+<span id="cb2-3"><a aria-hidden="true" href="#cb2-3" tabindex="-1"></a><span class="dt">base_case</span>            <span class="op">=</span> <span class="st">'</span><span class="vs">C:\Users\you\Documents\Naca0012Wing.case</span><span class="st">'</span></span>
+<span id="cb2-4"><a aria-hidden="true" href="#cb2-4" tabindex="-1"></a><span class="dt">concurrency</span>          <span class="op">=</span> <span class="dv">1</span></span>
+<span id="cb2-5"><a aria-hidden="true" href="#cb2-5" tabindex="-1"></a><span class="dt">cores_per_case</span>       <span class="op">=</span> <span class="dv">4</span></span>
+<span id="cb2-6"><a aria-hidden="true" href="#cb2-6" tabindex="-1"></a><span class="dt">case_timeout_minutes</span> <span class="op">=</span> <span class="dv">600</span></span>
+<span id="cb2-7"><a aria-hidden="true" href="#cb2-7" tabindex="-1"></a></span>
+<span id="cb2-8"><a aria-hidden="true" href="#cb2-8" tabindex="-1"></a><span class="kw">[[combinations]]</span></span>
+<span id="cb2-9"><a aria-hidden="true" href="#cb2-9" tabindex="-1"></a><span class="dt">alpha_deg</span> <span class="op">=</span> <span class="fl">0.0</span></span>
+<span id="cb2-10"><a aria-hidden="true" href="#cb2-10" tabindex="-1"></a></span>
+<span id="cb2-11"><a aria-hidden="true" href="#cb2-11" tabindex="-1"></a><span class="kw">[[combinations]]</span></span>
+<span id="cb2-12"><a aria-hidden="true" href="#cb2-12" tabindex="-1"></a><span class="dt">alpha_deg</span> <span class="op">=</span> <span class="fl">2.0</span></span>
+<span id="cb2-13"><a aria-hidden="true" href="#cb2-13" tabindex="-1"></a></span>
+<span id="cb2-14"><a aria-hidden="true" href="#cb2-14" tabindex="-1"></a><span class="kw">[[combinations]]</span></span>
+<span id="cb2-15"><a aria-hidden="true" href="#cb2-15" tabindex="-1"></a><span class="dt">alpha_deg</span> <span class="op">=</span> <span class="fl">4.0</span></span></code></pre></div></div>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">PowerShell</span></div><div class="sourceCode" id="cb3"><pre class="sourceCode powershell"><code class="sourceCode powershell"><span id="cb3-1"><a aria-hidden="true" href="#cb3-1" tabindex="-1"></a>orion run<span class="op">-</span>script sweep<span class="op">-</span>polar<span class="op">.</span><span class="fu">toml</span> <span class="op">--</span>headless <span class="op">--</span>openfoam Ubuntu<span class="op">:</span>v2406</span></code></pre></div></div>
+<p>Each row is a copy of the base case in <code>sweep-polar-variants\case-000N</code> whose <code>0/U</code> and <code>forceCoeffs</code> axes were rewritten for that angle. Exit code 0 means every case ran to completion, converged or not; 1 means a case failed; 2 means an invalid sweep file or invocation. <code>cores_per_case</code> decomposes each solve over that many cores; without it a headless solve uses one. The base case must already be meshed (a case that has a mesh is not re-meshed).</p>
+<p>Then export the polar:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">PowerShell</span></div><div class="sourceCode" id="cb4"><pre class="sourceCode powershell"><code class="sourceCode powershell"><span id="cb4-1"><a aria-hidden="true" href="#cb4-1" tabindex="-1"></a>orion export<span class="op">-</span>polar sweep<span class="op">-</span>polar<span class="op">-</span>variants <span class="op">--</span>out polar</span></code></pre></div></div>
+<p>It reads each case’s <code>forceCoeffs</code> output at the angle of attack of its freestream, takes the mean wind-axis CL, CD and Cm of the last 50 samples, and writes <code>polar.csv</code>, <code>polar.json</code> and, when a fit with at least two angles is possible, <code>aero_cfd.toml</code> (format: <code>docs/contracts/polar-format.md</code> in the repository). A case with fewer than 50 samples, or whose CL or CD did not settle over them, is reported as unsettled on stderr and in the files; read those warnings before you trust a point.</p>
+<h3 data-number="30.9.2" id="example-airfoil-2d-naca0012-7-3-what-the-repository-has-recorded"><span class="header-section-number">30.9.2</span> 7.3 What the repository has recorded<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-7-3-what-the-repository-has-recorded">#</a></h3>
+<p>No three-dimensional NACA 0012 wing run is recorded in the repository, so the polar sheet below is empty by design.</p>
+<p>For the two-dimensional section the repository does record one run: a turbulent NACA 0012 on an <code>orion airfoil-grid</code> style O-grid (24 × 64 cells, one cell thick), 10 m/s, 300 iterations, solved on OpenFOAM v2406 by the comparison-study test <code>real_compare_study</code>. Its drag coefficient was 0.02927, 0.03826 and 0.02706 for first-order upwind, second-order <code>linearUpwind</code> and limited <code>limitedLinear</code> convection (a spread of 35.5 % of the mean), and 0.02927, 0.02742 and 0.03539 for kEpsilon, kOmegaSST and SpalartAllmaras (a spread of 26.0 %) (<code>VERIFIED</code>, CHANGELOG entries NUM-08 and NUM-10). Those runs are 300 iterations of a coarse grid, a demonstration that the spread between options is large, not a result to compare with section data. The same comparison is available as <code>orion compare-study CASE --setup FILE --vary schemes|turbulence</code>.</p>
+<h3 data-number="30.9.3" id="example-airfoil-2d-naca0012-7-4-collect-the-polar"><span class="header-section-number">30.9.3</span> 7.4 Collect the polar<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-7-4-collect-the-polar">#</a></h3>
+<p>Whichever route you took, fill in a table from your own runs (Study results’ CSV, or <code>polar.csv</code>):</p>
+<div class="table-wrap"><table data-num="30.11" id="tbl:wing-polar" style="width:100%;">
+<caption><span class="caption-label">TBL 30.11</span> Polar result sheet to fill from your own runs</caption>
+
+<thead>
+<tr class="header">
+<th scope="col"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math></th>
+<th scope="col">Cl</th>
+<th scope="col">Cd</th>
+<th scope="col">Cm (quarter chord)</th>
+<th scope="col">Final iteration</th>
+<th scope="col">Converged?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0°</td>
+<td>your result</td>
+<td>your result</td>
+<td>your result</td>
+<td></td>
+<td></td>
+</tr>
+<tr class="even">
+<td>2°</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>4°</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="even">
+<td>6°</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>8°</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="even">
+<td>10°</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Status: empty by design. No NACA 0012 wing run is recorded in the repository.</em></p>
+<p>This chapter does not list expected values for the unfilled cells. The guide does not invent a result. Sections 1.2 and 8 give the ranges your results should fall into.</p>
+<h2 data-number="30.10" id="example-airfoil-2d-naca0012-8-comparing-with-published-data"><span class="header-section-number">30.10</span> 8. Comparing with published data<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-8-comparing-with-published-data">#</a></h2>
+<h3 data-number="30.10.1" id="example-airfoil-2d-naca0012-8-1-what-the-data-are"><span class="header-section-number">30.10.1</span> 8.1 What the data are<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-8-1-what-the-data-are">#</a></h3>
+<p>The standard reference for section data is Abbott and von Doenhoff’s catalogue <span class="citation" data-cites="abbott1959">(<a href="bibliography.html#ref-abbott1959" role="doc-biblioref">Abbott and Doenhoff 1959</a>)</span>. The NASA Langley low-turbulence pressure tunnel gave NACA 0012 data at Reynolds numbers from 3 to 12 million <span class="citation" data-cites="ladson1988">(<a href="bibliography.html#ref-ladson1988" role="doc-biblioref">Ladson 1988</a>)</span>. NASA’s own review found that no single experiment is complete enough to be called the reference <span class="citation" data-cites="mccroskey1987">(<a href="bibliography.html#ref-mccroskey1987" role="doc-biblioref">McCroskey 1987</a>)</span>, which is why published CFD comparisons typically quote a band rather than a point. Do not compare to a single curve and call a 5 % difference an error; the experimental scatter is of that order.</p>
+<h3 data-number="30.10.2" id="example-airfoil-2d-naca0012-8-2-compare-like-with-like"><span class="header-section-number">30.10.2</span> 8.2 Compare like with like<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-8-2-compare-like-with-like">#</a></h3>
+<p>Your results are for an AR 5 wing, and the data are for a 2D section. Three comparisons are meaningful:</p>
+<ol type="1">
+<li><strong>Lift-curve slope, 3D versus the lifting-line estimate.</strong> Fit your <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">L</mi></msub><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">α</mi><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">C_L(\alpha)</annotation></semantics></math> over 0° to 6° to get <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">a</mi><annotation encoding="application/x-tex">a</annotation></semantics></math> per degree. It should be about 0.076 to 0.078 per degree (section 1.2). A slope that is 20 % lower points to a mesh that is too coarse around the leading edge, a poorly resolved tip vortex, or a domain that is too small.</li>
+<li><strong>Section slope recovered from the wing.</strong> Invert the lifting-line relation, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">a</mi><mn>0</mn></msub><mo>=</mo><mi class="v">a</mi><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mn>1</mn><mo>−</mo><mi class="v">a</mi><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">π</mi><mi class="v">A</mi><mi class="v">R</mi><mo form="postfix" stretchy="true">)</mo></mrow><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">a_0 = a/(1 - a/(\pi AR))</annotation></semantics></math>. For <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">a</mi><mo>=</mo><mn>4.488</mn></mrow><annotation encoding="application/x-tex">a = 4.488</annotation></semantics></math>/rad this gives 6.283/rad: it recovers <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi class="v">π</mi></mrow><annotation encoding="application/x-tex">2\pi</annotation></semantics></math> (the check that the inversion is the right algebra). Apply it to your fitted slope and compare with the section data’s slope in the linear range. Because the real slope is below <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi class="v">π</mi></mrow><annotation encoding="application/x-tex">2\pi</annotation></semantics></math>, a recovered slope a few percent below 0.1097 per degree is normal.</li>
+<li><strong>Zero lift and zero moment.</strong> A symmetric section has <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">L</mi></msub><mrow><mo form="prefix" stretchy="true">(</mo><mn>0</mn><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">C_L(0) = 0</annotation></semantics></math> and zero pitching moment about any chordwise point. Your 0° run should return values near zero. A nonzero lift at 0° that is a few hundredths points to the mesh being asymmetric about the chord (the Z extents of the box are symmetric about the chord line here, because the section is symmetric) or to a convergence artifact. Check this first, because it costs a single run.</li>
+</ol>
+<p>A 3D drag cannot be compared with a 2D drag without removing induced drag. The induced contribution you computed in section 1.3 is a correction of the order of 0.007 at 4°; section profile drag is the remainder.</p>
+<h3 data-number="30.10.3" id="example-airfoil-2d-naca0012-8-3-stall"><span class="header-section-number">30.10.3</span> 8.3 Stall<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-8-3-stall">#</a></h3>
+<p>A steady RANS solution tracks the lift curve well into the linear range and then overpredicts lift in the stall region. The section stall angle is in the mid-teens of degrees at these Reynolds numbers (a “typical” range from the published polars; the exact value depends on the data set, <span class="citation" data-cites="ladson1988">(<a href="bibliography.html#ref-ladson1988" role="doc-biblioref">Ladson 1988</a>)</span>). With the wing’s finite span, stall begins at the root and spreads. For this reason the polar of section 7 stops at 10°: beyond that, the steady solution is no longer a trustworthy single answer (section 9).</p>
+<h2 data-number="30.11" id="example-airfoil-2d-naca0012-9-what-if-it-goes-wrong"><span class="header-section-number">30.11</span> 9. What if it goes wrong<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-9-what-if-it-goes-wrong">#</a></h2>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p><strong>Named patches fails and Case Setup is locked.</strong> The patch <code>wing</code> has no faces in the mesh. The usual cause is a base cell size so large that snappyHexMesh did not snap to the surface, or a material point that lies in the wrong place. Lower the base cell size or raise the surface levels, and check the material point (−5000, 2500, 0).</p>
+<p><strong>Mesh refused before it starts.</strong> The material point is inside the geometry or outside the domain; or the domain does not enclose all the patches. Read the message, fix the field it names, click <strong>Mesh</strong> again.</p>
+<p><strong>Lift at 0° is not zero.</strong> Check the symmetry of your STL (regenerate it), that “Angle of attack (deg)” is 0, and that “Force axes follow the inflow (alpha, beta)” is ticked (or that a typed Lift direction is (0, 0, 1)).</p>
+<p><strong>Pitching moment is huge.</strong> The moment centre is in the wrong units. The field is in the project’s unit (mm): 250, 2500, 0, not 0.25, 2.5, 0.</p>
+<p><strong>Coefficients are off by a constant factor.</strong> The reference area or length. They are values you typed, not read from the geometry.</p>
+<p><strong>Drag is much too high.</strong> Freestream viscosity ratio (section 5) and a first-cell <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> in the buffer region (section 6.4) are the two commonest causes.</p>
+<p><strong>The run ends at 1000 iterations as “Finished (not converged)”.</strong> That is the written “Number of iterations”. Raise it in Case Setup step 3 and solve again, use a sweep row with a larger <code>end_time</code> (section 7.2), or click <strong>Resume</strong> if the run was only stopped.</p>
+<p><strong>Residuals plateau at about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup><annotation encoding="application/x-tex">10^{-3}</annotation></semantics></math> and the forces oscillate.</strong> Separation-driven unsteadiness (stall approaching, or a poorly resolved trailing edge). A steady solver cannot represent it. Lower the angle, refine the mesh at the trailing edge, or acknowledge that the case needs a transient solver (the “Transient incompressible RANS (pimpleFoam)” family, <a href="example-bluff-body-3d.html">Example 3</a>).</p>
+<p><strong>Layers fail at the trailing edge.</strong> The Layer Coverage table shows fewer than three average layers or a thickness percentage below 100 %. It is normal at a sharp edge (the repository’s wing-box runs are at 85 to 97 %). It is a problem when the percentage is below about 50 % on the whole wing: reduce the layer count or the expansion ratio.</p>
+</div>
+<h2 data-number="30.12" id="example-airfoil-2d-naca0012-10-variations-and-exercises"><span class="header-section-number">30.12</span> 10. Variations and exercises<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-10-variations-and-exercises">#</a></h2>
+<ol type="1">
+<li><strong>Level study at one angle.</strong> Run 4° at surface levels 5, 6 and 7. Tabulate Cl, Cd, the number of cells (from the log) and the first-cell <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> at three points. Which of the three changes most with level, Cl or Cd?</li>
+<li><strong>Domain size.</strong> Re-run 4° with 5 chords upstream and 10 downstream. The domain becomes <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>16</mn><mo>,</mo><mn>000</mn><mo>×</mo><mn>15</mn><mo>,</mo><mn>000</mn><mo>×</mo><mn>10</mn><mo>,</mo><mn>120</mn></mrow><annotation encoding="application/x-tex">16{,}000\times15{,}000\times10{,}120</annotation></semantics></math> mm, about 16 % of the original volume (arithmetic from the table in section 2.4). Does Cl change by more than the mesh effect?</li>
+<li><strong>Viscosity ratio.</strong> Re-run 4° with the default length scale. How large is the drag change? (You will learn how much of the “drag problem” in section 9 is yours.)</li>
+<li><strong>A Reynolds sweep.</strong> Use the sweep’s <code>kinematic_viscosity</code> parameter to scale the Reynolds number at fixed 4° and fixed mesh: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>7.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 7.5\times10^{-6}</annotation></semantics></math> gives <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">c</mi></msub><mo>=</mo><mn>6</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">Re_c = 6\times10^6</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>3.75</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 3.75\times10^{-6}</annotation></semantics></math> gives <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>12</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">12\times10^6</annotation></semantics></math>. This changes <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><mi class="v">e</mi></mrow><annotation encoding="application/x-tex">Re</annotation></semantics></math> at <em>fixed mesh</em>, so the first-cell <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> changes in proportion: compute it before you run.</li>
+<li><strong>Mesh convergence with the application’s own study.</strong> In <strong>History &amp; Trust</strong>, <strong>New Convergence Study…</strong>, choose a refinement ratio of √2 (1.41), the output quantities Cd and Cl, and a GCI tolerance (%) of 3, then <strong>Start study</strong>. A study needs a converged run of this case and force monitoring on; it makes three meshes of the case in <code>convergence-study-&lt;id&gt;\mesh-0</code> to <code>mesh-2</code> and reports the GCI per quantity with an asymptotic-range check. This is a 3D case, which is the case the study is built for. Budget for three solves.</li>
+<li><strong>Credibility record.</strong> After exercise 5, open <strong>View Credibility Record</strong> and <strong>Attach to Report</strong>. Which of the four items still read “Not Done”? (The Validation basis will, because the library has no entry for an airfoil polar.)</li>
+</ol>
+<h2 data-number="30.13" id="example-airfoil-2d-naca0012-summary"><span class="header-section-number">30.13</span> Summary<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-summary">#</a></h2>
+<ul>
+<li>The NACA 0012 wing is a 3D case with an aspect ratio of 5; a one-cell-thick 2D section needs <code>orion airfoil-grid</code>. The 3D effect is a known correction; calculate it before comparing.</li>
+<li>Domain: 10 chords upstream and at the sides, 20 downstream. The application measures the chord as the geometry’s X extent.</li>
+<li>Wall functions need <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> of 30 to 100 at the first cell centre; at a base size of 500 mm, surface levels 6 and 7 give 96 and 48.</li>
+<li>Set the force reference values (length, area, moment centre) by hand, in the project unit; the force axes follow the angle of attack. Check lift at 0° and the quarter-chord moment first.</li>
+<li>Set the inlet viscosity ratio deliberately. The default length scale gives about 1,400, an order of magnitude more than you want.</li>
+<li>A polar is one geometry, one mesh and one case per angle: the Study panel (Parameters, Study matrix, <strong>Run study</strong>) or a sweep file with <code>alpha_deg</code> rows makes the cases, and <code>orion export-polar</code> collects them.</li>
+<li>No ORION NACA 0012 wing result is recorded in the repository, so none is printed; the only recorded NACA 0012 numbers are the 2D option comparison of section 7.3. The ranges in this chapter are arithmetic from lifting-line theory and cited data.</li>
+</ul>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/33-example-airfoil-2d-naca0012.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="example-backward-facing-step.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 29: Example 1: Backward-Facing Step (pitzDaily class)</span></a><a class="pager-next" rel="next" href="example-bluff-body-3d.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 31: Example 3: Finite Circular Cylinder in Cross Flow</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-objectives">Objectives</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-prerequisites">Prerequisites</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-1-problem-statement-and-physical-expectation">1. Problem statement and physical expectation</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-1-1-the-flow">1.1 The flow</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-1-2-lift-expectation-by-hand">1.2 Lift expectation, by hand</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-1-3-drag-expectation-by-hand">1.3 Drag expectation, by hand</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-2-the-geometry">2. The geometry</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-2-1-generate-the-stl">2.1 Generate the STL</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-2-2-create-the-project-and-import">2.2 Create the project and import</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-2-3-name-the-wing-patch">2.3 Name the wing patch</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-2-4-size-the-domain-in-chords">2.4 Size the domain in chords</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-3-planning-the-near-wall-mesh">3. Planning the near-wall mesh</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-3-1-the-target">3.1 The target</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-3-2-the-y-plus-calculator">3.2 The y-plus calculator</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-3-3-what-the-layer-settings-give">3.3 What the layer settings give</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-3-4-mesh-cost-by-hand">3.4 Mesh cost, by hand</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-4-meshing-step-by-step">4. Meshing step by step</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-5-case-setup">5. Case setup</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-6-run-and-judge">6. Run and judge</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-6-1-one-interactive-run-at-4-to-learn-the-case">6.1 One interactive run at 4° to learn the case</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-6-2-what-a-healthy-run-looks-like">6.2 What a healthy run looks like</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-6-3-read-the-force-numbers">6.3 Read the force numbers</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-6-4-check-y">6.4 Check y + y^+</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-7-the-polar">7. The polar</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-7-1-one-mesh-one-case-per-angle-the-study-panel">7.1 One mesh, one case per angle: the Study panel</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-7-3-what-the-repository-has-recorded">7.3 What the repository has recorded</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-7-4-collect-the-polar">7.4 Collect the polar</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-8-comparing-with-published-data">8. Comparing with published data</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-8-1-what-the-data-are">8.1 What the data are</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-8-2-compare-like-with-like">8.2 Compare like with like</a></li><li class="toc-l3"><a href="#example-airfoil-2d-naca0012-8-3-stall">8.3 Stall</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-9-what-if-it-goes-wrong">9. What if it goes wrong</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-10-variations-and-exercises">10. Variations and exercises</a></li><li class="toc-l2"><a href="#example-airfoil-2d-naca0012-summary">Summary</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>32 Example 4: A Motorbike-Style External Flow with snappyHexMesh - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="32 Example 4: A Motorbike-Style External Flow with snappyHexMesh - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/example-motorbike-style-external.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html" aria-current="page"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+  <ul class="nav-sections">
+<li><a href="#example-motorbike-style-external-objectives">Objectives</a></li><li><a href="#example-motorbike-style-external-prerequisites">Prerequisites</a></li><li><a href="#example-motorbike-style-external-1-problem-statement">1. Problem statement</a></li><li><a href="#example-motorbike-style-external-2-preparing-the-geometry">2. Preparing the geometry</a></li><li><a href="#example-motorbike-style-external-3-domain-and-refinement-planning">3. Domain and refinement planning</a></li><li><a href="#example-motorbike-style-external-4-meshing-in-parallel">4. Meshing in parallel</a></li><li><a href="#example-motorbike-style-external-5-case-setup">5. Case Setup</a></li><li><a href="#example-motorbike-style-external-6-run-in-parallel">6. Run in parallel</a></li><li><a href="#example-motorbike-style-external-7-judging-the-result">7. Judging the result</a></li><li><a href="#example-motorbike-style-external-8-what-if-it-goes-wrong">8. What if it goes wrong</a></li><li><a href="#example-motorbike-style-external-9-variations-and-exercises">9. Variations and exercises</a></li><li><a href="#example-motorbike-style-external-summary">Summary</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part IV</span><span class="sep" aria-hidden="true">/</span><span>Chapter 32</span></p>
+    <h1 id="example-motorbike-style-external">Example 4: A Motorbike-Style External Flow with snappyHexMesh</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#example-motorbike-style-external-objectives">Objectives</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-prerequisites">Prerequisites</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-1-problem-statement">1. Problem statement</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-2-preparing-the-geometry">2. Preparing the geometry</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-2-1-convert-obj-to-stl">2.1 Convert OBJ to STL</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-2-2-import">2.2 Import</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-2-3-patches">2.3 Patches</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-3-domain-and-refinement-planning">3. Domain and refinement planning</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-3-1-domain">3.1 Domain</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-3-2-base-mesh">3.2 Base mesh</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-3-3-surface-level-and-y">3.3 Surface level and y + y^+</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-3-4-zones-and-cell-budget">3.4 Zones and cell budget</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-3-5-what-the-repository-has-recorded-for-the-tutorial-geometry">3.5 What the repository has recorded for the tutorial geometry</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-4-meshing-in-parallel">4. Meshing in parallel</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-4-1-reading-the-quality-table">4.1 Reading the quality table</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-4-2-a-failed-check">4.2 A failed check</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-5-case-setup">5. Case Setup</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-6-run-in-parallel">6. Run in parallel</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-7-judging-the-result">7. Judging the result</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-8-what-if-it-goes-wrong">8. What if it goes wrong</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-9-variations-and-exercises">9. Variations and exercises</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-summary">Summary</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p><code>EXTERNAL AERODYNAMICS · COMPLEX STL · PARALLEL</code></p>
+<p>This is the case the application is built around: a complicated surface that nobody wants to mesh by hand, in a large air domain, with refinement concentrated where it matters, boundary layers on every wall, a parallel mesh and a parallel solve, and force coefficients at the end. It follows the OpenFOAM motorBike tutorial, which is also the reference case for the application’s own Phase 2 acceptance gate (implementation plan, section 7.1: “the motorBike-style case runs from import to results with no manual file edit”).</p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p><strong>What this chapter can and cannot contain.</strong> The motorBike geometry (<code>motorBike.obj.gz</code>, shipped in each OpenFOAM installation under <code>$FOAM_TUTORIALS/resources/geometry</code>) is not in this repository. The repository does record one meshing run of it through ORION’s own pipeline (section 3.5): the cell count, the time and the quality gate. It records no solve of it with ORION. So this chapter gives the <em>procedure and the arithmetic</em>, with the bounding box, reference area and speed stated as <strong>assumptions</strong> (<code>ILLUSTRATIVE</code>), apart from the numbers of section 3.5. Replace the assumptions with the numbers the Geometry Workspace shows for your file and redo the arithmetic with the same steps. No result of the solve is printed.</p>
+<p>What the application does not do: its domain has no ground plane or moving ground (the tutorial has a ground at z = 0, so the comparison of section 3.5 differs by about 160 layer faces and the physics is “body in free air”), and it imports STL and STEP, not OBJ. The case is therefore “motorbike-style”: the body in free air.</p>
+</div>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p><strong>Status tags.</strong> <code>VERIFIED</code>: from a repository verification document or test. <code>ARITHMETIC</code>: computed here from stated inputs. <code>ILLUSTRATIVE</code>: an assumed value. Units: SI, US customary in parentheses for key quantities.</p>
+</div>
+<h2 data-number="32.1" id="example-motorbike-style-external-objectives"><span class="header-section-number">32.1</span> Objectives<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-objectives">#</a></h2>
+<ul>
+<li>Prepare a tutorial geometry (OBJ) for import: convert, check watertightness, choose the project unit.</li>
+<li>Plan a multi-level mesh by hand: base cell size, surface level, a body zone and a wake zone, and the cell budget.</li>
+<li>Run the mesh in parallel, read the Mesh Check and Layer Coverage tables, and respond to a failed check.</li>
+<li>Set up and run the solve in parallel with force coefficients.</li>
+<li>Compare with a manual OpenFOAM run, which is how the acceptance gate judges the application.</li>
+</ul>
+<h2 data-number="32.2" id="example-motorbike-style-external-prerequisites"><span class="header-section-number">32.2</span> Prerequisites<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-prerequisites">#</a></h2>
+<ul>
+<li>Examples 1 to 3, in particular the y-plus and cell-budget arithmetic of Example 2.</li>
+<li>OpenFOAM v2406 or OpenFOAM 11 under Settings &gt; OpenFOAM, and the tutorial resources present (<code>$FOAM_TUTORIALS/resources/geometry/motorBike.obj.gz</code>).</li>
+<li>A machine with 8 or more physical cores and 16 GB of memory or more. The mesh in this chapter is of the order of one million cells.</li>
+</ul>
+<h2 data-number="32.3" id="example-motorbike-style-external-1-problem-statement"><span class="header-section-number">32.3</span> 1. Problem statement<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-1-problem-statement">#</a></h2>
+<p>A motorcycle with rider, 2.2 m (7.2 ft) long, stands in air moving at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>20</mn></mrow><annotation encoding="application/x-tex">U = 20</annotation></semantics></math> m/s (65.6 ft/s), <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 1.5\times10^{-5}</annotation></semantics></math> m²/s. The flow is fully turbulent, steady RANS with kOmegaSST, wall functions on all walls.</p>
+<p><strong>Assumed geometry</strong> (<code>ILLUSTRATIVE</code>; read yours from the Geometry Workspace):</p>
+<div class="table-wrap"><table data-num="32.1" id="tbl:mb-geom">
+<caption><span class="caption-label">TBL 32.1</span> Assumed motorbike dimensions</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Quantity</th>
+<th scope="col">Assumed value</th>
+<th scope="col">Note</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Length <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math> (X extent)</td>
+<td>2.2 m</td>
+<td>the “chord” of the application</td>
+</tr>
+<tr class="even">
+<td>Width (Y extent)</td>
+<td>0.8 m, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>∈</mo><mrow><mo form="prefix" stretchy="true">[</mo><mo>−</mo><mn>0.4</mn><mo>,</mo><mn>0.4</mn><mo form="postfix" stretchy="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">y\in[-0.4,0.4]</annotation></semantics></math></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>Height (Z extent)</td>
+<td>1.5 m, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">z</mi><mo>∈</mo><mrow><mo form="prefix" stretchy="true">[</mo><mn>0</mn><mo>,</mo><mn>1.5</mn><mo form="postfix" stretchy="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">z\in[0,1.5]</annotation></semantics></math></td>
+<td></td>
+</tr>
+<tr class="even">
+<td>Surface area</td>
+<td>6 m²</td>
+<td>total of all faces</td>
+</tr>
+<tr class="odd">
+<td>Frontal area <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">A</mi><mtext mathvariant="normal">ref</mtext></msub><annotation encoding="application/x-tex">A_\text{ref}</annotation></semantics></math></td>
+<td>0.75 m²</td>
+<td>reference area for the coefficients</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: assumptions of this example, chosen to be of the right size for a motorcycle and rider. Not measured from the tutorial file.</em></p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 35.1</strong> · Reynolds number, dynamic pressure, force per unit coefficient <code>ARITHMETIC</code></p>
+<p>Length Reynolds number:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">L</mi></msub><mo>=</mo><mfrac><mrow><mi class="v">U</mi><mi class="v">L</mi></mrow><mi class="v">ν</mi></mfrac><mo>=</mo><mfrac><mrow><mn>20</mn><mo>×</mo><mn>2.2</mn></mrow><mrow><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow></mfrac><mo>=</mo><mn>2.93</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">
+Re_L = \frac{U L}{\nu} = \frac{20\times2.2}{1.5\times10^{-5}} = 2.93\times10^{6}
+</annotation></semantics></math></p>
+<p>Dynamic pressure, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ρ</mi><mo>=</mo><mn>1.225</mn></mrow><annotation encoding="application/x-tex">\rho = 1.225</annotation></semantics></math> kg/m³:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mo>=</mo><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mi class="v">ρ</mi><msup><mi class="v">U</mi><mn>2</mn></msup><mo>=</mo><mn>0.5</mn><mo>×</mo><mn>1.225</mn><mo>×</mo><msup><mn>20</mn><mn>2</mn></msup><mo>=</mo><mn>245</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">Pa</mtext><mspace width="0.222em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mn>5.12</mn><mspace width="0.222em"></mspace><msup><mtext mathvariant="normal">lbf/ft</mtext><mn>2</mn></msup><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+q = \tfrac12\rho U^2 = 0.5\times1.225\times20^2 = 245\ \text{Pa}\ (5.12\ \text{lbf/ft}^2)
+</annotation></semantics></math></p>
+<p>Force for a coefficient of one, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">A</mi><mtext mathvariant="normal">ref</mtext></msub><mo>=</mo><mn>0.75</mn></mrow><annotation encoding="application/x-tex">A_\text{ref} = 0.75</annotation></semantics></math> m² (8.07 ft²):</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mspace width="0.167em"></mspace><msub><mi class="v">A</mi><mtext mathvariant="normal">ref</mtext></msub><mo>=</mo><mn>245</mn><mo>×</mo><mn>0.75</mn><mo>=</mo><mn>183.75</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">N</mtext><mspace width="0.222em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mn>41.3</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">lbf</mtext><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+q\,A_\text{ref} = 245\times0.75 = 183.75\ \text{N}\ (41.3\ \text{lbf})
+</annotation></semantics></math></p>
+<p>Force for a drag coefficient of 0.1:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.1</mn><mo>×</mo><mn>183.75</mn><mo>=</mo><mn>18.4</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">N</mtext><mspace width="0.222em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mn>4.1</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">lbf</mtext><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+0.1\times183.75 = 18.4\ \text{N}\ (4.1\ \text{lbf})
+</annotation></semantics></math></p>
+<p><em>Assumptions: sea-level air, frontal area of table <a class="xref xref-tbl" href="example-motorbike-style-external.html#tbl:mb-geom">Table 32.1</a>.</em></p>
+</div>
+<p>The flow is incompressible (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">M</mi><mo>=</mo><mn>20</mn><mi>/</mi><mn>340</mn><mo>=</mo><mn>0.06</mn></mrow><annotation encoding="application/x-tex">M = 20/340 = 0.06</annotation></semantics></math>). A bluff vehicle shape has a drag coefficient of order one half, with separation from the screen, the rider and the rear. This is a typical magnitude for orientation, not a ORION result. Use <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><msub><mi class="v">A</mi><mtext mathvariant="normal">ref</mtext></msub></mrow><annotation encoding="application/x-tex">q A_\text{ref}</annotation></semantics></math> to turn the coefficient the solver reports into a force you can check against physical sense.</p>
+<h2 data-number="32.4" id="example-motorbike-style-external-2-preparing-the-geometry"><span class="header-section-number">32.4</span> 2. Preparing the geometry<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-2-preparing-the-geometry">#</a></h2>
+<h3 data-number="32.4.1" id="example-motorbike-style-external-2-1-convert-obj-to-stl"><span class="header-section-number">32.4.1</span> 2.1 Convert OBJ to STL<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-2-1-convert-obj-to-stl">#</a></h3>
+<p>The application imports STL and STEP. The tutorial surface is a Wavefront OBJ. Either convert it in the WSL terminal with OpenFOAM’s own <code>surfaceConvert</code> (after <code>gunzip -k motorBike.obj.gz</code>: <code>surfaceConvert motorBike.obj bike.stl</code>; the repository’s real test builds its STL this way), or use the script below, which reads an OBJ (vertices <code>v</code>, faces <code>f</code>, any polygon fan-triangulated) and writes an ASCII STL. The OBJ’s unit is metres.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Python</span></div><div class="sourceCode" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a aria-hidden="true" href="#cb1-1" tabindex="-1"></a><span class="im">import</span> gzip, math, sys</span>
+<span id="cb1-2"><a aria-hidden="true" href="#cb1-2" tabindex="-1"></a>src, dst <span class="op">=</span> sys.argv[<span class="dv">1</span>], sys.argv[<span class="dv">2</span>]</span>
+<span id="cb1-3"><a aria-hidden="true" href="#cb1-3" tabindex="-1"></a>opener <span class="op">=</span> gzip.<span class="bu">open</span> <span class="cf">if</span> src.endswith(<span class="st">".gz"</span>) <span class="cf">else</span> <span class="bu">open</span></span>
+<span id="cb1-4"><a aria-hidden="true" href="#cb1-4" tabindex="-1"></a>verts, tris <span class="op">=</span> [], []</span>
+<span id="cb1-5"><a aria-hidden="true" href="#cb1-5" tabindex="-1"></a><span class="cf">with</span> opener(src, <span class="st">"rt"</span>) <span class="im">as</span> f:</span>
+<span id="cb1-6"><a aria-hidden="true" href="#cb1-6" tabindex="-1"></a>    <span class="cf">for</span> line <span class="kw">in</span> f:</span>
+<span id="cb1-7"><a aria-hidden="true" href="#cb1-7" tabindex="-1"></a>        t <span class="op">=</span> line.split()</span>
+<span id="cb1-8"><a aria-hidden="true" href="#cb1-8" tabindex="-1"></a>        <span class="cf">if</span> <span class="kw">not</span> t: <span class="cf">continue</span></span>
+<span id="cb1-9"><a aria-hidden="true" href="#cb1-9" tabindex="-1"></a>        <span class="cf">if</span> t[<span class="dv">0</span>] <span class="op">==</span> <span class="st">"v"</span>:</span>
+<span id="cb1-10"><a aria-hidden="true" href="#cb1-10" tabindex="-1"></a>            verts.append(<span class="bu">tuple</span>(<span class="bu">float</span>(x) <span class="cf">for</span> x <span class="kw">in</span> t[<span class="dv">1</span>:<span class="dv">4</span>]))</span>
+<span id="cb1-11"><a aria-hidden="true" href="#cb1-11" tabindex="-1"></a>        <span class="cf">elif</span> t[<span class="dv">0</span>] <span class="op">==</span> <span class="st">"f"</span>:</span>
+<span id="cb1-12"><a aria-hidden="true" href="#cb1-12" tabindex="-1"></a>            idx <span class="op">=</span> [<span class="bu">int</span>(w.split(<span class="st">"/"</span>)[<span class="dv">0</span>]) <span class="cf">for</span> w <span class="kw">in</span> t[<span class="dv">1</span>:]]</span>
+<span id="cb1-13"><a aria-hidden="true" href="#cb1-13" tabindex="-1"></a>            idx <span class="op">=</span> [i <span class="op">-</span> <span class="dv">1</span> <span class="cf">if</span> i <span class="op">&gt;</span> <span class="dv">0</span> <span class="cf">else</span> <span class="bu">len</span>(verts) <span class="op">+</span> i <span class="cf">for</span> i <span class="kw">in</span> idx]</span>
+<span id="cb1-14"><a aria-hidden="true" href="#cb1-14" tabindex="-1"></a>            <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="bu">len</span>(idx) <span class="op">-</span> <span class="dv">1</span>):</span>
+<span id="cb1-15"><a aria-hidden="true" href="#cb1-15" tabindex="-1"></a>                tris.append((verts[idx[<span class="dv">0</span>]], verts[idx[k]], verts[idx[k <span class="op">+</span> <span class="dv">1</span>]]))</span>
+<span id="cb1-16"><a aria-hidden="true" href="#cb1-16" tabindex="-1"></a><span class="cf">with</span> <span class="bu">open</span>(dst, <span class="st">"w"</span>) <span class="im">as</span> f:</span>
+<span id="cb1-17"><a aria-hidden="true" href="#cb1-17" tabindex="-1"></a>    f.write(<span class="st">"solid bike</span><span class="ch">\n</span><span class="st">"</span>)</span>
+<span id="cb1-18"><a aria-hidden="true" href="#cb1-18" tabindex="-1"></a>    <span class="cf">for</span> a, b, c <span class="kw">in</span> tris:</span>
+<span id="cb1-19"><a aria-hidden="true" href="#cb1-19" tabindex="-1"></a>        u <span class="op">=</span> [b[i]<span class="op">-</span>a[i] <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>)]<span class="op">;</span> v <span class="op">=</span> [c[i]<span class="op">-</span>a[i] <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>)]</span>
+<span id="cb1-20"><a aria-hidden="true" href="#cb1-20" tabindex="-1"></a>        n <span class="op">=</span> (u[<span class="dv">1</span>]<span class="op">*</span>v[<span class="dv">2</span>]<span class="op">-</span>u[<span class="dv">2</span>]<span class="op">*</span>v[<span class="dv">1</span>], u[<span class="dv">2</span>]<span class="op">*</span>v[<span class="dv">0</span>]<span class="op">-</span>u[<span class="dv">0</span>]<span class="op">*</span>v[<span class="dv">2</span>], u[<span class="dv">0</span>]<span class="op">*</span>v[<span class="dv">1</span>]<span class="op">-</span>u[<span class="dv">1</span>]<span class="op">*</span>v[<span class="dv">0</span>])</span>
+<span id="cb1-21"><a aria-hidden="true" href="#cb1-21" tabindex="-1"></a>        s <span class="op">=</span> math.sqrt(<span class="bu">sum</span>(t<span class="op">*</span>t <span class="cf">for</span> t <span class="kw">in</span> n)) <span class="kw">or</span> <span class="fl">1.0</span></span>
+<span id="cb1-22"><a aria-hidden="true" href="#cb1-22" tabindex="-1"></a>        f.write(<span class="st">"facet normal </span><span class="sc">%g</span><span class="st"> </span><span class="sc">%g</span><span class="st"> </span><span class="sc">%g</span><span class="ch">\n</span><span class="st">outer loop</span><span class="ch">\n</span><span class="st">"</span> <span class="op">%</span> <span class="bu">tuple</span>(t<span class="op">/</span>s <span class="cf">for</span> t <span class="kw">in</span> n))</span>
+<span id="cb1-23"><a aria-hidden="true" href="#cb1-23" tabindex="-1"></a>        <span class="cf">for</span> p <span class="kw">in</span> (a, b, c):</span>
+<span id="cb1-24"><a aria-hidden="true" href="#cb1-24" tabindex="-1"></a>            f.write(<span class="st">"vertex </span><span class="sc">%.6f</span><span class="st"> </span><span class="sc">%.6f</span><span class="st"> </span><span class="sc">%.6f</span><span class="ch">\n</span><span class="st">"</span> <span class="op">%</span> p)</span>
+<span id="cb1-25"><a aria-hidden="true" href="#cb1-25" tabindex="-1"></a>        f.write(<span class="st">"endloop</span><span class="ch">\n</span><span class="st">endfacet</span><span class="ch">\n</span><span class="st">"</span>)</span>
+<span id="cb1-26"><a aria-hidden="true" href="#cb1-26" tabindex="-1"></a>    f.write(<span class="st">"endsolid bike</span><span class="ch">\n</span><span class="st">"</span>)</span></code></pre></div></div>
+<p>Run <code>python obj2stl.py motorBike.obj.gz bike.stl</code>. The script was not run on the tutorial file for this chapter (the file is not in the repository); it was written to the OBJ specification, so prefer <code>surfaceConvert</code> if it is at hand. Check the triangle count the application reports against the face count of the OBJ.</p>
+<h3 data-number="32.4.2" id="example-motorbike-style-external-2-2-import"><span class="header-section-number">32.4.2</span> 2.2 Import<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-2-2-import">#</a></h3>
+<ol type="1">
+<li><strong>New Project</strong>: name <code>MotorbikeStyle</code>, units <strong>m</strong>. The STL has no unit field; its coordinates are read in the unit you choose as “File unit” at import, or, with “Automatic (file, else project)”, in the unit the file’s header declares, else the project’s. The tutorial surface is in metres, so choose m. A file in another unit than the project’s is scaled into the project unit on import, and a part whose size is implausible (over 1 km or under 1 micrometre) gets a warning that names the unit that would make it plausible. If you still import in the wrong unit, <strong>Transform geometry</strong> scales, moves, rotates or mirrors the surface by typed numbers, and Undo (Ctrl+Z) takes the transform back.</li>
+<li><strong>Import Geometry…</strong>, choose <code>bike.stl</code>. The tree shows “bike.stl · N triangles” and “Watertight check: N open-edge loops”.</li>
+</ol>
+<p>A tutorial surface is a collection of parts, not a single closed shell; a nonzero open-edge count is likely. I have not seen the count for this file, so read it off the tree. The application offers two remedies, and they differ:</p>
+<ul>
+<li><strong>Repair</strong> closes each open-edge loop by filling it with new triangles, after a confirmation (dialog “Repair this mesh?”, default Cancel). The result reads “Repaired: N loop(s) closed · volume change X%”. Read the volume change; a large change means the loops were large holes, not small gaps.</li>
+<li><strong>Wrap Surface</strong> builds a new closed surface at a “Wrap resolution (mm)” you choose, with two labelled deviations from the original surface (read them on the screen before you confirm). It is the right tool for a surface with many internal parts and gaps, at the cost of detail below the wrap resolution.</li>
+</ul>
+<p>Which to use is an engineering decision; record why in the project notes. The History &amp; Trust screen keeps a record of what was done.</p>
+<h3 data-number="32.4.3" id="example-motorbike-style-external-2-3-patches"><span class="header-section-number">32.4.3</span> 2.3 Patches<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-2-3-patches">#</a></h3>
+<p>Name the bike surface as one patch, <code>bike</code>, by box-selecting the outline in the 2D top-down preview and <strong>Name as patch…</strong>. Separate patches for wheels, rider and screen would give a force breakdown by part; select each part’s faces (face list, or the 3D view’s Face, Part and Box region pick modes) and name them one by one. A single patch means the force breakdown has one row.</p>
+<h2 data-number="32.5" id="example-motorbike-style-external-3-domain-and-refinement-planning"><span class="header-section-number">32.5</span> 3. Domain and refinement planning<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-3-domain-and-refinement-planning">#</a></h2>
+<h3 data-number="32.5.1" id="example-motorbike-style-external-3-1-domain"><span class="header-section-number">32.5.1</span> 3.1 Domain<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-3-1-domain">#</a></h3>
+<p>Set “Upstream (chords)” to 4 and “Downstream (chords)” to 10. The chord is the X extent, 2.2 m.</p>
+<div class="table-wrap"><table data-num="32.2" id="tbl:mb-domain">
+<caption><span class="caption-label">TBL 32.2</span> Domain extents for the assumed bounding box, 4 chords upstream and at the sides, 10 downstream</caption>
+<thead>
+<tr class="header">
+<th scope="col">Axis</th>
+<th scope="col">From (m)</th>
+<th scope="col">To (m)</th>
+<th scope="col">Length (m)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>X</td>
+<td>−8.8</td>
+<td>24.2</td>
+<td>33.0</td>
+</tr>
+<tr class="even">
+<td>Y</td>
+<td>−9.2</td>
+<td>9.2</td>
+<td>18.4</td>
+</tr>
+<tr class="odd">
+<td>Z</td>
+<td>−8.8</td>
+<td>10.3</td>
+<td>19.1</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: Domain &amp; Refinement rules of the Geometry Workspace applied to table <a class="xref xref-tbl" href="example-motorbike-style-external.html#tbl:mb-geom">Table 32.1</a>. Status: <code>ARITHMETIC</code>. The domain extends 8.8 m (4 chords) below the bike: there is no ground plane.</em></p>
+<p>The blockage is the frontal area over the domain cross-section, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.75</mn><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mn>18.4</mn><mo>×</mo><mn>19.1</mn><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mn>0.0021</mn></mrow><annotation encoding="application/x-tex">0.75/(18.4\times19.1) = 0.0021</annotation></semantics></math> (0.2 %), small enough that the walls of the box do not matter. Four chords upstream and at the sides are fewer than the 10 used for the wing, a deliberate saving because the body is bluff and its far field decays faster than a lifting wing’s.</p>
+<p>Enter a material point in the air, e.g. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo form="prefix" stretchy="true">(</mo><mo>−</mo><mn>4</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo form="postfix" stretchy="true">)</mo></mrow><annotation encoding="application/x-tex">(-4, 0, 1)</annotation></semantics></math> m. A point inside the geometry or outside the domain is refused before meshing.</p>
+<h3 data-number="32.5.2" id="example-motorbike-style-external-3-2-base-mesh"><span class="header-section-number">32.5.2</span> 3.2 Base mesh<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-3-2-base-mesh">#</a></h3>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 35.2</strong> · Background mesh at base cell size 0.4 m <code>ARITHMETIC</code></p>
+<p>Cells per axis:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">n</mi><mi class="v">x</mi></msub><mo>=</mo><mo form="prefix" stretchy="false">⌈</mo><mn>33.0</mn><mi>/</mi><mn>0.4</mn><mo form="postfix" stretchy="false">⌉</mo><mo>=</mo><mn>83</mn><mo>,</mo><mspace width="1.0em"></mspace><msub><mi class="v">n</mi><mi class="v">y</mi></msub><mo>=</mo><mo form="prefix" stretchy="false">⌈</mo><mn>18.4</mn><mi>/</mi><mn>0.4</mn><mo form="postfix" stretchy="false">⌉</mo><mo>=</mo><mn>46</mn><mo>,</mo><mspace width="1.0em"></mspace><msub><mi class="v">n</mi><mi class="v">z</mi></msub><mo>=</mo><mo form="prefix" stretchy="false">⌈</mo><mn>19.1</mn><mi>/</mi><mn>0.4</mn><mo form="postfix" stretchy="false">⌉</mo><mo>=</mo><mn>48</mn></mrow><annotation encoding="application/x-tex">
+n_x = \lceil 33.0/0.4 \rceil = 83,\quad n_y = \lceil 18.4/0.4 \rceil = 46,\quad n_z = \lceil 19.1/0.4 \rceil = 48
+</annotation></semantics></math></p>
+<p>Total:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>83</mn><mo>×</mo><mn>46</mn><mo>×</mo><mn>48</mn><mo>=</mo><mn>183</mn><mspace width="0.167em"></mspace><mn>264</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">cells</mtext></mrow><annotation encoding="application/x-tex">
+83\times46\times48 = 183\,264\ \text{cells}
+</annotation></semantics></math></p>
+<p>Achieved sizes:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>33.0</mn><mi>/</mi><mn>83</mn><mo>=</mo><mn>0.3976</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">m</mtext><mo>,</mo><mspace width="1.0em"></mspace><mn>18.4</mn><mi>/</mi><mn>46</mn><mo>=</mo><mn>0.4000</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">m</mtext><mo>,</mo><mspace width="1.0em"></mspace><mn>19.1</mn><mi>/</mi><mn>48</mn><mo>=</mo><mn>0.3979</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">m</mtext></mrow><annotation encoding="application/x-tex">
+33.0/83 = 0.3976\ \text{m},\quad 18.4/46 = 0.4000\ \text{m},\quad 19.1/48 = 0.3979\ \text{m}
+</annotation></semantics></math></p>
+<p><em>Source: Mesh screen line “Achieved background cell size”. The default base size is half the largest extent of the geometry (1.1 m here); it is a poor start, so change it.</em></p>
+</div>
+<h3 data-number="32.5.3" id="example-motorbike-style-external-3-3-surface-level-and-y"><span class="header-section-number">32.5.3</span> 3.3 Surface level and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math><a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-3-3-surface-level-and-y">#</a></h3>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 35.3</strong> · Wall distance for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> targets <code>ARITHMETIC</code></p>
+<p>Skin friction at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">L</mi></msub><mo>=</mo><mn>2.93</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">Re_L = 2.93\times10^6</annotation></semantics></math>, the y-plus calculator correlation:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">f</mi></msub><mo>=</mo><mn>0.026</mn><mspace width="0.167em"></mspace><mi class="v">R</mi><msup><mi class="v">e</mi><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>7</mn></mrow></msup><mo>=</mo><mn>0.003098</mn></mrow><annotation encoding="application/x-tex">
+C_f = 0.026\,Re^{-1/7} = 0.003098
+</annotation></semantics></math></p>
+<p>Friction velocity:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">u</mi><mi class="v">τ</mi></msub><mo>=</mo><mi class="v">U</mi><msqrt><mrow><msub><mi class="v">C</mi><mi class="v">f</mi></msub><mi>/</mi><mn>2</mn></mrow></msqrt><mo>=</mo><mn>20</mn><msqrt><mn>0.001549</mn></msqrt><mo>=</mo><mn>0.7871</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">m/s</mtext></mrow><annotation encoding="application/x-tex">
+u_\tau = U\sqrt{C_f/2} = 20\sqrt{0.001549} = 0.7871\ \text{m/s}
+</annotation></semantics></math></p>
+<p>Wall distance <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>=</mo><msup><mi class="v">y</mi><mo>+</mo></msup><mi class="v">ν</mi><mi>/</mi><msub><mi class="v">u</mi><mi class="v">τ</mi></msub></mrow><annotation encoding="application/x-tex">y = y^+\nu/u_\tau</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mn>1</mn><mo>:</mo><mspace width="0.222em"></mspace><mn>0.0191</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">mm</mtext><mo>,</mo><mspace width="1.0em"></mspace><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mn>30</mn><mo>:</mo><mspace width="0.222em"></mspace><mn>0.572</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">mm</mtext><mo>,</mo><mspace width="1.0em"></mspace><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mn>50</mn><mo>:</mo><mspace width="0.222em"></mspace><mn>0.953</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">mm</mtext></mrow><annotation encoding="application/x-tex">
+y^+=1:\ 0.0191\ \text{mm},\quad y^+=30:\ 0.572\ \text{mm},\quad y^+=50:\ 0.953\ \text{mm}
+</annotation></semantics></math></p>
+<p><em>Inputs for the Mesh screen y-plus calculator: 20 m/s, 2.2 m, 1.225 kg/m³, 1.5e-5 m²/s.</em></p>
+</div>
+<div class="table-wrap"><table data-num="32.3" id="tbl:mb-levels">
+<caption><span class="caption-label">TBL 32.3</span> Surface level, first layer and first-cell-centre <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> with the default layer settings, base 0.4 m</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Surface level</th>
+<th scope="col">Cell edge (mm)</th>
+<th scope="col">First layer <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">t</mi><mn>1</mn></msub><annotation encoding="application/x-tex">t_1</annotation></semantics></math> (mm)</th>
+<th scope="col">First-cell-centre <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math></th>
+<th scope="col">Layer stack (mm)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>4</td>
+<td>25</td>
+<td>5.208</td>
+<td>136.7</td>
+<td>18.96</td>
+</tr>
+<tr class="even">
+<td>5</td>
+<td>12.5</td>
+<td>2.604</td>
+<td>68.3</td>
+<td>9.48</td>
+</tr>
+<tr class="odd">
+<td>6</td>
+<td>6.25</td>
+<td>1.302</td>
+<td>34.2</td>
+<td>4.74</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: cell edge <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><mn>400</mn><mi>/</mi><msup><mn>2</mn><mi class="v">L</mi></msup></mrow><annotation encoding="application/x-tex">= 400/2^L</annotation></semantics></math> mm; <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">t</mi><mn>1</mn></msub><mo>=</mo><mn>0.2083</mn><mspace width="0.167em"></mspace><mi class="v">Δ</mi></mrow><annotation encoding="application/x-tex">t_1 = 0.2083\,\Delta</annotation></semantics></math> (3 layers, expansion ratio 1.2, final layer 0.3); <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mrow><mo form="prefix" stretchy="true">(</mo><msub><mi class="v">t</mi><mn>1</mn></msub><mi>/</mi><mn>2</mn><mo form="postfix" stretchy="true">)</mo></mrow><mspace width="0.167em"></mspace><msub><mi class="v">u</mi><mi class="v">τ</mi></msub><mi>/</mi><mi class="v">ν</mi></mrow><annotation encoding="application/x-tex">y^+ = (t_1/2)\,u_\tau/\nu</annotation></semantics></math> with CALC 35.3. Status: <code>ARITHMETIC</code>.</em></p>
+<p>Level 5 gives 68, inside the 30 to 300 band for wall functions, with a 12.5 mm surface cell, which is coarse for the rider’s helmet and the mirrors but adequate for the whole-body force. Level 6 gives 34, at the lower end, with a surface mesh four times larger. Use <strong>level 5</strong> for the first pass.</p>
+<h3 data-number="32.5.4" id="example-motorbike-style-external-3-4-zones-and-cell-budget"><span class="header-section-number">32.5.4</span> 3.4 Zones and cell budget<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-3-4-zones-and-cell-budget">#</a></h3>
+<p>The Mesh screen offers three tools, and they are not interchangeable:</p>
+<ul>
+<li><strong>Refinement shells</strong> (checkbox “Use refinement shells”): nested distance bands around the surface at decreasing levels, each shell one level coarser than the one inside it.</li>
+<li><strong>Refinement zones</strong> (<strong>Add Zone</strong>): a Box, Sphere, Cylinder or Closed surface at a chosen “Level”, independent of the surface.</li>
+<li>The <strong>S-01 refinement box</strong> (Geometry Workspace, <strong>Add Refinement Box</strong>): sized from the body bounds plus 0.5 chords up front and at the sides and 1.5 chords in the wake, clipped to the domain, at the default level 2 on the Mesh screen.</li>
+</ul>
+<p>For this body use the S-01 box for a modest region of refinement around it, and one wake zone.</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 35.4</strong> · Cell budget <code>ARITHMETIC</code> with factors from other cases <code>ILLUSTRATIVE</code></p>
+<p>Surface faces at level 5, assumed area 6 m², edge 0.0125 m:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mn>6</mn><msup><mn>0.0125</mn><mn>2</mn></msup></mfrac><mo>=</mo><mn>38</mn><mspace width="0.167em"></mspace><mn>400</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">faces</mtext></mrow><annotation encoding="application/x-tex">
+\frac{6}{0.0125^2} = 38\,400\ \text{faces}
+</annotation></semantics></math></p>
+<p>Cells added by surface refinement, 5.72 per face (the wing-box case, <code>VERIFIED</code> for that case):</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>38</mn><mspace width="0.167em"></mspace><mn>400</mn><mo>×</mo><mn>5.72</mn><mo>=</mo><mn>219</mn><mspace width="0.167em"></mspace><mn>600</mn></mrow><annotation encoding="application/x-tex">
+38\,400\times5.72 = 219\,600
+</annotation></semantics></math></p>
+<p>Layer cells at about 2.6 per face (wing-box coverage, <code>VERIFIED</code> for that case):</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>38</mn><mspace width="0.167em"></mspace><mn>400</mn><mo>×</mo><mn>2.6</mn><mo>=</mo><mn>99</mn><mspace width="0.167em"></mspace><mn>800</mn></mrow><annotation encoding="application/x-tex">
+38\,400\times2.6 = 99\,800
+</annotation></semantics></math></p>
+<p>S-01 box: body bounds plus 0.5 chords (1.1 m) up front and at the sides and 1.5 chords (3.3 m) behind give <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6.6</mn><mo>×</mo><mn>3.0</mn><mo>×</mo><mn>3.7</mn></mrow><annotation encoding="application/x-tex">6.6\times3.0\times3.7</annotation></semantics></math> m = 73.3 m³, at level 2 (0.1 m):</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mn>73.3</mn><msup><mn>0.1</mn><mn>3</mn></msup></mfrac><mo>=</mo><mn>73</mn><mspace width="0.167em"></mspace><mn>300</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">cells</mtext></mrow><annotation encoding="application/x-tex">
+\frac{73.3}{0.1^3} = 73\,300\ \text{cells}
+</annotation></semantics></math></p>
+<p>Wake zone, Box <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">x</mi><mo>∈</mo><mrow><mo form="prefix" stretchy="true">[</mo><mn>1</mn><mo>,</mo><mn>5</mn><mo form="postfix" stretchy="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">x\in[1,5]</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>∈</mo><mrow><mo form="prefix" stretchy="true">[</mo><mo>−</mo><mn>0.6</mn><mo>,</mo><mn>0.6</mn><mo form="postfix" stretchy="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">y\in[-0.6,0.6]</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">z</mi><mo>∈</mo><mrow><mo form="prefix" stretchy="true">[</mo><mn>0</mn><mo>,</mo><mn>1.5</mn><mo form="postfix" stretchy="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">z\in[0,1.5]</annotation></semantics></math> m, 7.2 m³, level 4 (25 mm):</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mn>7.2</mn><msup><mn>0.025</mn><mn>3</mn></msup></mfrac><mo>=</mo><mn>460</mn><mspace width="0.167em"></mspace><mn>800</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">cells</mtext></mrow><annotation encoding="application/x-tex">
+\frac{7.2}{0.025^3} = 460\,800\ \text{cells}
+</annotation></semantics></math></p>
+<p>Total:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>183</mn><mspace width="0.167em"></mspace><mn>300</mn><mo>+</mo><mn>219</mn><mspace width="0.167em"></mspace><mn>600</mn><mo>+</mo><mn>99</mn><mspace width="0.167em"></mspace><mn>800</mn><mo>+</mo><mn>73</mn><mspace width="0.167em"></mspace><mn>300</mn><mo>+</mo><mn>460</mn><mspace width="0.167em"></mspace><mn>800</mn><mo>≈</mo><mn>1.04</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">
+183\,300 + 219\,600 + 99\,800 + 73\,300 + 460\,800 \approx 1.04\times10^{6}
+</annotation></semantics></math></p>
+<p><em>Assumptions: factors measured on a different body; zones overlap with the cells counted for the background and the surface, so the true total is somewhat lower. Read the real count from the log. The application refuses shell estimates over 50,000,000 cells.</em></p>
+</div>
+<p>A mesh near one million cells solves in a few thousand iterations on a workstation. Compare the total with the line “Estimated mesh: about N cells before layers, about X GB of memory to mesh” on the Mesh screen, which is computed from your real geometry. Its accuracy was checked against real v2406 runs: within 25 % of the real count on five reference geometries (+3.7 % cube, +6.4 % sphere, +19.1 % cylinder, +6.2 % NACA 0012 wing, +6.9 % elongated body; <code>VERIFIED</code>, CHANGELOG MSH-18). If the count you read from the log is higher than the screen’s estimate by more than that, a setting changed after you read it.</p>
+<h3 data-number="32.5.5" id="example-motorbike-style-external-3-5-what-the-repository-has-recorded-for-the-tutorial-geometry"><span class="header-section-number">32.5.5</span> 3.5 What the repository has recorded for the tutorial geometry<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-3-5-what-the-repository-has-recorded-for-the-tutorial-geometry">#</a></h3>
+<p>The repository meshed the real OpenFOAM v2406 motorBike tutorial geometry through ORION’s own pipeline, with the tutorial’s own settings, in the opt-in test <code>real_msh03_motorbike</code> (<code>ORION_REAL_MSH03=1</code>; it builds the STL from <code>motorBike.obj.gz</code> with <code>surfaceConvert</code>). The settings were a base cell size of 1 m, surface refinement levels 5 6, feature level 6, a box zone at level 4 and one boundary layer. The domain used chord multiples that give whole base cells (20 × 10 × 11 base cells). The recorded results (<code>VERIFIED</code>, CHANGELOG entry MSH-03):</p>
+<div class="table-wrap"><table data-num="32.4" id="tbl:mb-recorded">
+<caption><span class="caption-label">TBL 32.4</span> Recorded motorBike meshing run (OpenFOAM v2406)</caption>
+<thead>
+<tr class="header">
+<th scope="col">Quantity</th>
+<th scope="col">Recorded value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Cells made by ORION</td>
+<td>372,534</td>
+</tr>
+<tr class="even">
+<td>Cells of the tutorial’s own mesh</td>
+<td>353,734</td>
+</tr>
+<tr class="odd">
+<td>Difference</td>
+<td>+5.3 % (limit 10 %)</td>
+</tr>
+<tr class="even">
+<td>Time, 4 cores</td>
+<td>95 s</td>
+</tr>
+<tr class="odd">
+<td>ORION quality gate</td>
+<td>passes</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: CHANGELOG MSH-03 and <code>docs/verification/reference-cases.toml</code>. The settings differ from the plan of this chapter (base 0.4 m, level 5), so the cell counts of sections 3.2 to 3.4 are not comparable with this row.</em></p>
+<p>Two findings from that run matter to you. First, the tutorial’s own mesh does not pass plain <code>checkMesh</code> (“Failed 1 mesh checks”: 14 boundary faces with skewness up to 8.8), because <code>checkMesh</code> flags every face above 4 while the tutorial’s <code>meshQualityDict</code> accepts boundary faces up to 20. The quality gate does the same as the tutorial now: a Skewness failure whose faces are all boundary faces, none above 20, passes, with “max 4 internal, 20 boundary” in its Limit column; an internal face above 4 still fails. Second, <code>blockMesh</code> rounds the cell count up, so a domain whose sides are not whole base cells has smaller base cells, and every refinement level is smaller with them: the default 2.3-chord domain made 21 × 11 × 11 cells of 0.92 to 0.98 m and +11.8 % cells. Read “Achieved background cell size” before you mesh.</p>
+<h2 data-number="32.6" id="example-motorbike-style-external-4-meshing-in-parallel"><span class="header-section-number">32.6</span> 4. Meshing in parallel<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-4-meshing-in-parallel">#</a></h2>
+<ol type="1">
+<li><strong>Mesh</strong> tab. “Parallel core count”: the default is the number of physical cores minus one. With 1 the mesh is made serially. The pipeline, as it appears in the status line, is “Running blockMesh”, “Running decomposePar”, “Running snappyHexMesh”, “Running reconstructParMesh” (OpenFOAM 11: <code>reconstructPar</code>) and “Running checkMesh”.</li>
+<li>“Base cell size (m)”: 0.4. Confirm “Achieved background cell size”.</li>
+<li>“Min level (bike)” and “Max level (bike)”: 5 and 5.</li>
+<li><strong>Add Zone</strong> &gt; <strong>Box</strong>, the wake box of CALC 35.4 at “Level” 4.</li>
+<li>Boundary layers: leave the defaults (3 layers, expansion ratio 1.2, final layer thickness 0.3, minimum thickness 0.1).</li>
+<li>Click <strong>Mesh</strong>. If the run is long a <strong>Cancel</strong> button appears after ten seconds; <strong>Kill now</strong> ends it.</li>
+</ol>
+<p>The repository’s parallel check on the wing-box case (4 cores, both OpenFOAM lines) completes the full pipeline and its boundary face counts agree with plain <code>checkMesh</code>; the layer coverage reported was 2.61 layers and 85.6 % of the requested thickness on v2406 and 2.92 layers and 97 % on OpenFOAM 11 (<code>VERIFIED</code> for that case). The same two quantities are what to expect to differ between the installations on your bike mesh: they depend on the snappyHexMesh version.</p>
+<figure data-num="32.1" id="fig:mb-mesh">
+<a class="figure-link" data-themed-link="1" href="img/screens/s02-mesh-populated-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s02-mesh-populated-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s02-mesh-populated-light.png"/><img alt="Mesh workspace after a run: the summary strip with the cell count, the checks passed and the gate. The Mesh Check table, with limits and status per check, is further down the screen." decoding="async" height="1000" loading="lazy" src="img/screens/s02-mesh-populated-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 32.1</span> Mesh workspace after a run: the summary strip with the cell count, the checks passed and the gate. The Mesh Check table, with limits and status per check, is further down the screen.</figcaption>
+</figure>
+<h3 data-number="32.6.1" id="example-motorbike-style-external-4-1-reading-the-quality-table"><span class="header-section-number">32.6.1</span> 4.1 Reading the quality table<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-4-1-reading-the-quality-table">#</a></h3>
+<p>Read in this order, as in <a class="xref xref-fig" href="example-motorbike-style-external.html#fig:mb-mesh">Figure 32.1</a>: Named patches (must be 0 failed), Non-orthogonality (limit 70), Skewness (limit 4), Aspect ratio (limit 1000), Min volume, Volume ratio. The advisory rows (Face tets, Cell determinant, Concave cells, Interpolation weight) read “Pass (advisory)” and never fail the gate.</p>
+<p>The repository’s real v2406 run of a sheared wing-box mesh produced maximum non-orthogonality 80.5 and maximum skewness 6, both over the limits (<code>VERIFIED</code> for that mesh). That is what a failed gate looks like in a real mesh. On a motorbike, thin parts (mirror stalks, cables) and sharp feature edges are where such cells appear.</p>
+<h3 data-number="32.6.2" id="example-motorbike-style-external-4-2-a-failed-check"><span class="header-section-number">32.6.2</span> 4.2 A failed check<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-4-2-a-failed-check">#</a></h3>
+<p>Click the failed row. The viewport reads “Highlighting N failed cells in the viewport” and marks the cells. If the failure is non-orthogonality at a sharp feature, the <strong>Suggested Fix</strong> card offers “add a refinement level at sharp features (level a → b)” and <strong>Apply and Re-mesh</strong>. Take the suggestion once and re-read the table. If the failure remains, there are two honest paths:</p>
+<ol type="1">
+<li>Fix the geometry (Wrap Surface at a coarser resolution removes thin features that cannot be meshed) and re-mesh.</li>
+<li>Override the gate (<a href="short-recipes.html">Short Recipes</a>, recipe on overriding): <strong>Override…</strong>, type a one-line justification (an empty one is refused: “Enter a one-line justification before overriding.”), <strong>Override and Solve</strong>. The override and its justification are recorded in the change history as a <code>mesh_quality_override</code> entry. The override is not offered if Named patches fails; that failure has no override.</li>
+</ol>
+<h2 data-number="32.7" id="example-motorbike-style-external-5-case-setup"><span class="header-section-number">32.7</span> 5. Case Setup<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-5-case-setup">#</a></h2>
+<div class="table-wrap"><table data-num="32.5" id="tbl:mb-bc">
+<caption><span class="caption-label">TBL 32.5</span> Boundary conditions</caption>
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Patch <code>domain</code></td>
+<td>Freestream</td>
+</tr>
+<tr class="even">
+<td>Patch <code>bike</code></td>
+<td>Wall</td>
+</tr>
+<tr class="odd">
+<td>Inlet velocity (m/s)</td>
+<td>20</td>
+</tr>
+<tr class="even">
+<td>Turbulence intensity (%)</td>
+<td>1</td>
+</tr>
+<tr class="odd">
+<td>Turbulence length scale (m)</td>
+<td>default, 0.07 × chord = 0.154</td>
+</tr>
+<tr class="even">
+<td>Kinematic viscosity (m^2/s)</td>
+<td>1.5e-5</td>
+</tr>
+<tr class="odd">
+<td>Turbulence model</td>
+<td>kOmegaSST</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: Case Setup labels; values are choices of this example.</em></p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 35.5</strong> · Freestream turbulence with the default length scale <code>ARITHMETIC</code></p>
+<p>Length scale, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.07</mn><mo>×</mo><mn>2.2</mn></mrow><annotation encoding="application/x-tex">0.07\times2.2</annotation></semantics></math> m:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>ℓ</mo><mo>=</mo><mn>0.154</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">m</mtext></mrow><annotation encoding="application/x-tex">
+\ell = 0.154\ \text{m}
+</annotation></semantics></math></p>
+<p>Turbulent kinetic energy:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">k</mi><mo>=</mo><mn>1.5</mn><mspace width="0.167em"></mspace><msup><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">U</mi><mi class="v">I</mi><mo form="postfix" stretchy="true">)</mo></mrow><mn>2</mn></msup><mo>=</mo><mn>1.5</mn><mo>×</mo><msup><mrow><mo form="prefix" stretchy="true">(</mo><mn>20</mn><mo>×</mo><mn>0.01</mn><mo form="postfix" stretchy="true">)</mo></mrow><mn>2</mn></msup><mo>=</mo><mn>0.06</mn><mspace width="0.222em"></mspace><msup><mtext mathvariant="normal">m</mtext><mn>2</mn></msup><mi>/</mi><msup><mtext mathvariant="normal">s</mtext><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">
+k = 1.5\,(U I)^2 = 1.5\times(20\times0.01)^2 = 0.06\ \text{m}^2/\text{s}^2
+</annotation></semantics></math></p>
+<p>Specific dissipation:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ω</mi><mo>=</mo><mfrac><msqrt><mi class="v">k</mi></msqrt><mrow><msubsup><mi class="v">C</mi><mi class="v">μ</mi><mrow><mn>1</mn><mi>/</mi><mn>4</mn></mrow></msubsup><mspace width="0.167em"></mspace><mo>ℓ</mo></mrow></mfrac><mo>=</mo><mfrac><mn>0.2449</mn><mrow><mn>0.5477</mn><mo>×</mo><mn>0.154</mn></mrow></mfrac><mo>=</mo><mn>2.90</mn><mspace width="0.222em"></mspace><msup><mtext mathvariant="normal">s</mtext><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">
+\omega = \frac{\sqrt{k}}{C_\mu^{1/4}\,\ell} = \frac{0.2449}{0.5477\times0.154} = 2.90\ \text{s}^{-1}
+</annotation></semantics></math></p>
+<p>Viscosity ratio:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><msub><mi class="v">ν</mi><mi class="v">t</mi></msub><mi class="v">ν</mi></mfrac><mo>=</mo><mfrac><mi class="v">k</mi><mrow><mi class="v">ω</mi><mspace width="0.167em"></mspace><mi class="v">ν</mi></mrow></mfrac><mo>=</mo><mfrac><mn>0.06</mn><mrow><mn>2.90</mn><mo>×</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow></mfrac><mo>=</mo><mn>1380</mn></mrow><annotation encoding="application/x-tex">
+\frac{\nu_t}{\nu} = \frac{k}{\omega\,\nu} = \frac{0.06}{2.90\times1.5\times10^{-5}} = 1380
+</annotation></semantics></math></p>
+<p><em>Source: wizard formulas (design note 60). A ratio of this size is high for an inlet; for a bluff body, whose separation is geometry-driven, the effect is smaller than on a wing. Lower the length scale to see it (exercise 3).</em></p>
+</div>
+<p>Tick <strong>Monitor forces and moments</strong> and enter, in m: moment centre at the mid-wheelbase, say <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo form="prefix" stretchy="true">(</mo><mn>1.1</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>0.5</mn><mo form="postfix" stretchy="true">)</mo></mrow><annotation encoding="application/x-tex">(1.1, 0, 0.5)</annotation></semantics></math> (<code>ILLUSTRATIVE</code>), “Freestream density” 1.225, “Reference length” 2.2 and “Reference area” 0.75 (m², the frontal area). Leave <strong>Force axes follow the inflow (alpha, beta)</strong> ticked with “Angle of attack (deg)” and “Sideslip angle (deg)” at 0: drag is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo form="prefix" stretchy="true">(</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo form="postfix" stretchy="true">)</mo></mrow><annotation encoding="application/x-tex">(1,0,0)</annotation></semantics></math>, lift <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo form="prefix" stretchy="true">(</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo form="postfix" stretchy="true">)</mo></mrow><annotation encoding="application/x-tex">(0,0,1)</annotation></semantics></math> and the “Pitch axis (lift x drag)” <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo form="prefix" stretchy="true">(</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo form="postfix" stretchy="true">)</mo></mrow><mo>×</mo><mrow><mo form="prefix" stretchy="true">(</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mrow><mo form="prefix" stretchy="true">(</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">(0,0,1)\times(1,0,0) = (0,1,0)</annotation></semantics></math>. The lift axis is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math> because the bike’s vertical axis is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>, as for the wing of Example 2. A yawed wind is a nonzero sideslip angle, and a set of yaw angles is a study like the polar of Example 2, section 7, with no new geometry.</p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>Reference area and length are numbers you type. They are not read from the geometry. The frontal area is a projected area; the surface area (6 m²) is not the right value.</p>
+</div>
+<p>Numerics at defaults; Review; <strong>Solve</strong>. The written controlDict has <code>endTime 1000</code> (the “Number of iterations” of step 3) with residual controls of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup><annotation encoding="application/x-tex">10^{-4}</annotation></semantics></math> for pressure and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup><annotation encoding="application/x-tex">10^{-5}</annotation></semantics></math> for the other fields, so a large mesh may run out of iterations before it converges. Raise the iteration count in step 3 if it does. Keep the status “Finished (not converged)” in mind (section 7).</p>
+<h2 data-number="32.8" id="example-motorbike-style-external-6-run-in-parallel"><span class="header-section-number">32.8</span> 6. Run in parallel<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-6-run-in-parallel">#</a></h2>
+<p>On Run &amp; Monitor, <strong>Run settings</strong>, “Core count”: the default, or any value from 1 to 256. The solver is run as a parallel job on that many cores; the case is decomposed and the results reconstructed automatically. The pipeline is the same on v2406 (<code>simpleFoam</code>) and OpenFOAM 11 (<code>foamRun -solver incompressibleFluid</code>); the application chooses.</p>
+<figure data-num="32.2" id="fig:mb-run">
+<a class="figure-link" data-themed-link="1" href="img/screens/s04-run-converged-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s04-run-converged-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s04-run-converged-light.png"/><img alt="Run &amp; Monitor: residual plot and force-coefficient plot of a converged run." decoding="async" height="1000" loading="lazy" src="img/screens/s04-run-converged-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 32.2</span> Run &amp; Monitor: residual plot and force-coefficient plot of a converged run.</figcaption>
+</figure>
+<p>Use <strong>Stop on monitored quantity</strong>, quantity Cd, a “Tolerance (%)” and a “Window (iterations)” only after one full run without it. The stop rule ends the run when the monitored coefficient changes by less than the tolerance over the window. It judges one number; the residual plot judges the rest.</p>
+<p>To stop a run, click <strong>Stop</strong> (Shift+F5). The status line reads “Stopping the solver…”, then “Status: Stopped (resumable)”, and <strong>Resume</strong> continues from the latest written time. <strong>Kill now</strong> ends the processes immediately.</p>
+<h2 data-number="32.9" id="example-motorbike-style-external-7-judging-the-result"><span class="header-section-number">32.9</span> 7. Judging the result<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-7-judging-the-result">#</a></h2>
+<ol type="1">
+<li><strong>Residuals</strong> fell over several decades and flattened. With the criteria above, “Converged” means each field’s residual met its limit.</li>
+<li><strong>Force coefficients</strong> are flat within the window. For a bluff body they often oscillate by a small amount; the mean of the last window is the figure to quote, with the amplitude stated.</li>
+<li><strong>Mass balance and mesh sensitivity.</strong> Check the continuity error line in the solver log (View the run’s log from Run History). Run the case on the next surface level; if Cd changes by more than your tolerance, the first mesh is not enough. The GCI study of History &amp; Trust (3 meshes, ratio √2) automates this for Cd; budget for three solves.</li>
+<li><strong>A manual comparison.</strong> The acceptance gate of the application’s own Phase 2 compares the final residuals and force coefficients with a manual OpenFOAM run within solver tolerance. You can repeat it: choose <strong>File &gt; Export Case…</strong> (or <code>orion export-case CASE DEST</code>), which writes a clean copy of <code>system/</code>, <code>constant/</code> (mesh included) and <code>0/</code> with an <code>Allrun</code>, start a WSL terminal, source the installation (<code>source &lt;install&gt;/etc/bashrc</code>), and run <code>./Allrun</code> in the copy, or run <code>decomposePar</code>, <code>mpirun -np N simpleFoam -parallel</code> (OpenFOAM 11: <code>foamRun -solver incompressibleFluid</code>) and <code>reconstructPar</code> yourself. Compare the last row of <code>postProcessing/.../coefficient.dat</code> (OpenFOAM 11: <code>forceCoeffs.dat</code>) with the application’s figure. A difference beyond the last digits of a converged run means the two cases differ; look for a changed scheme or a different core count (decomposition changes the order of operations in the linear solvers, so a difference of order the residual tolerance is expected).</li>
+</ol>
+<p>Open Post-Processing: <strong>Force Breakdown</strong> shows the total on the <code>bike</code> patch (Patch, Quantity, Part, x, y, z) and the “Along the case axes” table of Drag, Lift and Pitching moment. The <strong>y+</strong> field at a few picked points should lie around the planning figure of 68 with a spread; large areas below 30 or above 300 mean the surface level or the layers need adjusting.</p>
+<h2 data-number="32.10" id="example-motorbike-style-external-8-what-if-it-goes-wrong"><span class="header-section-number">32.10</span> 8. What if it goes wrong<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-8-what-if-it-goes-wrong">#</a></h2>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p><strong>Import: “unsupported format”.</strong> You chose the OBJ. Convert it (section 2.1). The message names the formats the import reads: STL or STEP.</p>
+<p><strong>Watertight check reports many open-edge loops.</strong> Use Repair for small gaps or Wrap Surface for a multi-part surface (section 2.2).</p>
+<p><strong>Named patches fails.</strong> <code>bike</code> has no faces in the mesh. The base cell size is too large, the level too low, or the material point lies inside a closed part of the surface. Check all three; there is no override for this check, and Case Setup stays locked until it passes.</p>
+<p><strong>Mesh refused: estimate too large.</strong> The shell estimate passed 50,000,000 cells. Reduce the number of shells, the surface level or the shell count.</p>
+<p><strong>Layer Coverage below 50 %.</strong> Layers collapse on thin parts and in narrow gaps. Reduce the layer count or the expansion ratio, or wrap the surface.</p>
+<p><strong>The run stops at 1000 iterations “Finished (not converged)”.</strong> The written “Number of iterations”. Raise it in Case Setup step 3, or <strong>Resume</strong> from the last time; or run a headless sweep of the same case with a larger <code>end_time</code> (<a href="example-reproducible-study-headless.html">Example 6</a>).</p>
+<p><strong>Solver Failed.</strong> Open the log from the Run History row. Divergence in the first iterations on a poor mesh is typical; read the quality table again.</p>
+</div>
+<h2 data-number="32.11" id="example-motorbike-style-external-9-variations-and-exercises"><span class="header-section-number">32.11</span> 9. Variations and exercises<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-9-variations-and-exercises">#</a></h2>
+<ol type="1">
+<li><strong>Level 6.</strong> Re-mesh at level 6. Predict the cell count with CALC 35.4 before you read it (surface faces <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6</mn><mi>/</mi><msup><mn>0.00625</mn><mn>2</mn></msup><mo>=</mo><mn>153</mn><mspace width="0.167em"></mspace><mn>600</mn></mrow><annotation encoding="application/x-tex">6/0.00625^2 = 153\,600</annotation></semantics></math>) and compare.</li>
+<li><strong>Shells instead of a zone.</strong> Replace the wake zone by “Use refinement shells”: “Shell inner distance (m)” 0.05, “Growth ratio” 2, “Shell count” 3. The screen lists “Shell k: within d m (x chord), level L” with level = Max − k. Compare the cell count with the zone version.</li>
+<li><strong>Length scale.</strong> Rerun with “Turbulence length scale (m)” 0.01. Compute <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ν</mi><mi class="v">t</mi></msub><mi>/</mi><mi class="v">ν</mi></mrow><annotation encoding="application/x-tex">\nu_t/\nu</annotation></semantics></math> first as in CALC 35.5.</li>
+<li><strong>Core count.</strong> Time the mesh at 1, 4 and 8 cores. The mesh with 1 core is serial; with more it is decomposed.</li>
+<li><strong>Two installations.</strong> Run on both OpenFOAM lines. The cell counts will differ slightly (snappyHexMesh versions), and so will Layer Coverage; Cd should agree within the tolerance you set.</li>
+</ol>
+<h2 data-number="32.12" id="example-motorbike-style-external-summary"><span class="header-section-number">32.12</span> Summary<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-summary">#</a></h2>
+<ul>
+<li>The tutorial surface needs OBJ to STL conversion (<code>surfaceConvert</code>, or the script), and the unit you read it in must match the file (a Transform panel can scale it afterwards).</li>
+<li>The arithmetic plan is: domain by chords (33 × 18.4 × 19.1 m for the assumed body), base 0.4 m (183,264 cells), surface level 5 (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>≈</mo></mrow><annotation encoding="application/x-tex">y^+\approx</annotation></semantics></math> 68), a wake zone at level 4 (about 460,000 cells), about one million cells in all. These numbers are for an assumed bounding box and must be redone for your file.</li>
+<li>Parallel meshing and solving use the “Parallel core count” and “Core count” fields; Stop and Resume are non-destructive.</li>
+<li>A failed quality row has a defined path: highlight, Suggested Fix, geometry change, or a recorded override.</li>
+<li>Check the result against a manual OpenFOAM run of the same case, as the application’s acceptance gate does. The repository records the meshing of the real tutorial geometry (372,534 cells, +5.3 % against the tutorial, 95 s on 4 cores) and no solve.</li>
+</ul>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/35-example-motorbike-style-external.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="example-bluff-body-3d.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 31: Example 3: Finite Circular Cylinder in Cross Flow</span></a><a class="pager-next" rel="next" href="example-design-iteration-with-history.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 33: Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#example-motorbike-style-external-objectives">Objectives</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-prerequisites">Prerequisites</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-1-problem-statement">1. Problem statement</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-2-preparing-the-geometry">2. Preparing the geometry</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-2-1-convert-obj-to-stl">2.1 Convert OBJ to STL</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-2-2-import">2.2 Import</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-2-3-patches">2.3 Patches</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-3-domain-and-refinement-planning">3. Domain and refinement planning</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-3-1-domain">3.1 Domain</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-3-2-base-mesh">3.2 Base mesh</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-3-3-surface-level-and-y">3.3 Surface level and y + y^+</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-3-4-zones-and-cell-budget">3.4 Zones and cell budget</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-3-5-what-the-repository-has-recorded-for-the-tutorial-geometry">3.5 What the repository has recorded for the tutorial geometry</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-4-meshing-in-parallel">4. Meshing in parallel</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-4-1-reading-the-quality-table">4.1 Reading the quality table</a></li><li class="toc-l3"><a href="#example-motorbike-style-external-4-2-a-failed-check">4.2 A failed check</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-5-case-setup">5. Case Setup</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-6-run-in-parallel">6. Run in parallel</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-7-judging-the-result">7. Judging the result</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-8-what-if-it-goes-wrong">8. What if it goes wrong</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-9-variations-and-exercises">9. Variations and exercises</a></li><li class="toc-l2"><a href="#example-motorbike-style-external-summary">Summary</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

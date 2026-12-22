@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>26 Command Line Reference - ORION User Guide</title>
+<meta name="description" content="Every orion command and flag: running sweeps with no GUI, exporting results and cases, post-processing, grid and template writers, and numerical-trust studies, with exit codes and output rules.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="26 Command Line Reference - ORION User Guide">
+<meta property="og:description" content="Every orion command and flag: running sweeps with no GUI, exporting results and cases, post-processing, grid and template writers, and numerical-trust studies, with exit codes and output rules.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/command-line.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html" aria-current="page"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+  <ul class="nav-sections">
+<li><a href="#command-line-rules-that-apply-to-every-command">Rules that apply to every command</a></li><li><a href="#command-line-starting-the-program">Starting the program</a></li><li><a href="#command-line-run-a-sweep">Run a sweep</a></li><li><a href="#command-line-copy-branch-and-package-cases">Copy, branch and package cases</a></li><li><a href="#command-line-export-results">Export results</a></li><li><a href="#command-line-post-process-a-finished-case">Post-process a finished case</a></li><li><a href="#command-line-numerical-trust-studies">Numerical-trust studies</a></li><li><a href="#command-line-write-meshes">Write meshes</a></li><li><a href="#command-line-write-case-templates">Write case templates</a></li><li><a href="#command-line-not-in-this-list">Not in this list</a></li>  </ul>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part III</span><span class="sep" aria-hidden="true">/</span><span>Chapter 26</span><span class="status-tag" data-status="DRAFT">DRAFT</span></p>
+    <h1 id="command-line">Command Line Reference</h1>
+<p class="lede">Every orion command and flag: running sweeps with no GUI, exporting results and cases, post-processing, grid and template writers, and numerical-trust studies, with exit codes and output rules.</p>  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#command-line-rules-that-apply-to-every-command">Rules that apply to every command</a></li><li class="toc-l2"><a href="#command-line-starting-the-program">Starting the program</a></li><li class="toc-l2"><a href="#command-line-run-a-sweep">Run a sweep</a></li><li class="toc-l3"><a href="#command-line-run-script">run-script</a></li><li class="toc-l2"><a href="#command-line-copy-branch-and-package-cases">Copy, branch and package cases</a></li><li class="toc-l3"><a href="#command-line-export-case">export-case</a></li><li class="toc-l3"><a href="#command-line-branch-case">branch-case</a></li><li class="toc-l3"><a href="#command-line-import-evidence">import-evidence</a></li><li class="toc-l3"><a href="#command-line-version-description">version-description</a></li><li class="toc-l2"><a href="#command-line-export-results">Export results</a></li><li class="toc-l3"><a href="#command-line-export-polar">export-polar</a></li><li class="toc-l3"><a href="#command-line-export-loads">export-loads</a></li><li class="toc-l3"><a href="#command-line-export-alder">export-alder</a></li><li class="toc-l3"><a href="#command-line-merge-studies">merge-studies</a></li><li class="toc-l3"><a href="#command-line-study-derivatives">study-derivatives</a></li><li class="toc-l2"><a href="#command-line-post-process-a-finished-case">Post-process a finished case</a></li><li class="toc-l3"><a href="#command-line-compare">compare</a></li><li class="toc-l3"><a href="#command-line-average">average</a></li><li class="toc-l3"><a href="#command-line-spectrum">spectrum</a></li><li class="toc-l3"><a href="#command-line-flow-balance">flow-balance</a></li><li class="toc-l3"><a href="#command-line-scalar-balance">scalar-balance</a></li><li class="toc-l3"><a href="#command-line-shock-check">shock-check</a></li><li class="toc-l2"><a href="#command-line-numerical-trust-studies">Numerical-trust studies</a></li><li class="toc-l3"><a href="#command-line-time-step-study">time-step-study</a></li><li class="toc-l3"><a href="#command-line-compare-study">compare-study</a></li><li class="toc-l3"><a href="#command-line-check-references">check-references</a></li><li class="toc-l2"><a href="#command-line-write-meshes">Write meshes</a></li><li class="toc-l2"><a href="#command-line-write-case-templates">Write case templates</a></li><li class="toc-l3"><a href="#command-line-gas-properties">gas-properties</a></li><li class="toc-l2"><a href="#command-line-not-in-this-list">Not in this list</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p><code>orion</code> is one program. With no arguments it opens the GUI. With a subcommand it does one job in the terminal and exits, so you can call it from a script, a scheduled task or a CI pipeline. This chapter lists every command and flag. The commands are grouped by task; the option tables give each flag’s default.</p>
+<p>Run <code>orion --help</code> for the command list, and <code>orion &lt;command&gt; --help</code> for one command. The help text is the source of this chapter.</p>
+<h2 data-number="26.1" id="command-line-rules-that-apply-to-every-command"><span class="header-section-number">26.1</span> Rules that apply to every command<a aria-label="Link to this section" class="headerlink" href="#command-line-rules-that-apply-to-every-command">#</a></h2>
+<p><strong>Exit codes.</strong></p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Code</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0</td>
+<td>Success.</td>
+</tr>
+<tr class="even">
+<td>1</td>
+<td>An operational failure: a case or file could not be read or written, a solver run failed, a quantity is missing, WSL2 or OpenFOAM could not be reached.</td>
+</tr>
+<tr class="odd">
+<td>2</td>
+<td>An invalid invocation: an unknown command or flag, a missing argument, a value the command rejects up front. A few commands also use 2 for a named input they do not know (an unknown phase, body or outlet name).</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Output streams.</strong> <code>stdout</code> holds only the result a script would parse: result lines, a table, the name of a file written. <code>stderr</code> holds errors, warnings and diagnostics. An error names the problem and the next action. Where a command fails, it says whether it wrote anything: most writers write nothing on failure.</p>
+<p><strong>Files are not overwritten silently.</strong> Commands that write a folder need it to be new or empty. The grid writers refuse an existing <code>system/blockMeshDict</code> unless you add <code>--overwrite</code>.</p>
+<p><strong>Paths.</strong> Windows paths work as written. Put a path containing spaces in double quotes.</p>
+<p><strong>Version.</strong> <code>orion --version</code> prints <code>orion v&lt;version&gt;</code> and exits 0.</p>
+<p><strong>Network.</strong> No command uses the network.</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>Commands that run OpenFOAM (<code>run-script</code>, <code>time-step-study</code>, <code>compare-study</code>) use the installation chosen in <strong>Settings &gt; OpenFOAM</strong>, or the one you name with <code>--openfoam &lt;DISTRIBUTION:VERSION&gt;</code>, for example <code>Ubuntu:v2406</code> or <code>Ubuntu:11</code>. Everything else reads or writes files on the host and needs neither WSL2 nor OpenFOAM, except where a command says it reads a solved case.</p>
+</div>
+<h2 data-number="26.2" id="command-line-starting-the-program"><span class="header-section-number">26.2</span> Starting the program<a aria-label="Link to this section" class="headerlink" href="#command-line-starting-the-program">#</a></h2>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Form</th>
+<th scope="col">What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>orion</code></td>
+<td>Opens the GUI.</td>
+</tr>
+<tr class="even">
+<td><code>orion --version</code></td>
+<td>Prints the version, exit 0.</td>
+</tr>
+<tr class="odd">
+<td><code>orion --headless &lt;SCRIPT&gt;</code></td>
+<td>The same as <code>orion run-script &lt;SCRIPT&gt; --headless</code>.</td>
+</tr>
+<tr class="even">
+<td><code>orion --headless &lt;SCRIPT&gt; --openfoam &lt;D:V&gt;</code></td>
+<td>As above, with a chosen OpenFOAM installation. <code>--openfoam</code> is only allowed with <code>--headless</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>orion --app-data &lt;DIR&gt;</code></td>
+<td>Opens the GUI with its saved state in <code>DIR</code>, under its own single-instance lock. For a system check while another copy is open; not for normal use.</td>
+</tr>
+<tr class="even">
+<td><code>orion --backend wsl2\|stub</code></td>
+<td>What the GUI runs OpenFOAM through: <code>wsl2</code> (default) or <code>stub</code>, a test backend that starts no process. Not for normal use.</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>--app-data</code> and <code>--backend</code> cannot be combined with <code>--headless</code>. Commands cannot be combined with these top-level flags other than <code>--help</code> and <code>--version</code>.</p>
+<h2 data-number="26.3" id="command-line-run-a-sweep"><span class="header-section-number">26.3</span> Run a sweep<a aria-label="Link to this section" class="headerlink" href="#command-line-run-a-sweep">#</a></h2>
+<h3 data-number="26.3.1" id="command-line-run-script"><span class="header-section-number">26.3.1</span> run-script<a aria-label="Link to this section" class="headerlink" href="#command-line-run-script">#</a></h3>
+<p>Runs one or more cases with no GUI from a sweep file. A case with no mesh but with a <code>system/blockMeshDict</code> is meshed first (with snappyHexMesh if it also has a <code>system/snappyHexMeshDict</code>, otherwise blockMesh alone) and must pass <code>checkMesh</code>. Each run is recorded in the project’s Run History.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Option</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&lt;FILE&gt;</code></td>
+<td>The sweep file (TOML). Required.</td>
+</tr>
+<tr class="even">
+<td><code>--headless</code></td>
+<td>Run with no GUI: results to stdout, diagnostics to stderr.</td>
+</tr>
+<tr class="odd">
+<td><code>--openfoam &lt;DISTRIBUTION:VERSION&gt;</code></td>
+<td>The OpenFOAM installation to run with.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The sweep file names a <code>project</code>, a <code>base_case</code>, an optional <code>concurrency</code>, <code>case_timeout_minutes</code>, <code>cores_per_case</code> and <code>memory_cap_gb</code>, and one <code>[[combinations]]</code> row per variant. A row may set <code>end_time</code>, <code>delta_t</code>, <code>write_interval</code>, <code>kinematic_viscosity</code>, <code>alpha_deg</code>, <code>beta_deg</code> and <code>inlet_speed</code>. <a href="example-reproducible-study-headless.html">Example 6</a> documents the file in full.</p>
+<p>Behaviour to know:</p>
+<ul>
+<li>The solver of each case runs on one core, or on <code>cores_per_case</code> cores, decomposed and reconstructed.</li>
+<li><code>case_timeout_minutes</code> is one budget for the whole case, meshing plus solving. A case that exceeds it is stopped and reported as timed out; the sweep goes on.</li>
+<li>Ctrl+C stops every running case and starts no more; a second Ctrl+C quits at once.</li>
+<li>Meshing replaces the case’s mesh. It deletes <code>constant/polyMesh</code> and every <code>processor&lt;N&gt;</code> folder, including results of a parallel run that were never reconstructed. A case whose only mesh is decomposed fails instead of being re-meshed.</li>
+<li>Exit 0 when every case ran to completion (converged or not). Exit 1 when any case failed, timed out or was cancelled. Exit 2 for a missing or invalid sweep file or a bad flag.</li>
+<li><code>stdout</code> has only the result lines; <code>stderr</code> names each failure.</li>
+</ul>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion run-script study.toml --headless
+orion --headless study.toml --openfoam Ubuntu:v2406</code></pre></div>
+<h2 data-number="26.4" id="command-line-copy-branch-and-package-cases"><span class="header-section-number">26.4</span> Copy, branch and package cases<a aria-label="Link to this section" class="headerlink" href="#command-line-copy-branch-and-package-cases">#</a></h2>
+<h3 data-number="26.4.1" id="command-line-export-case"><span class="header-section-number">26.4.1</span> export-case<a aria-label="Link to this section" class="headerlink" href="#command-line-export-case">#</a></h3>
+<p>Writes a clean, portable copy of a case: <code>system/</code>, <code>constant/</code> (mesh included) and <code>0/</code>, with no processor folders, later time folders, logs or <code>postProcessing</code>, plus an <code>Allrun</code> that runs it from a plain WSL terminal. If the case belongs to a project with a <a href="standards-and-credibility.html">handling marking</a>, the marking goes on every text file.</p>
+<p>Arguments: <code>&lt;CASE&gt; &lt;DEST&gt;</code>. <code>DEST</code> must not exist or must be an empty folder. Exit 1 when the case has no <code>controlDict</code> or mesh, or <code>DEST</code> is not usable.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion export-case C:\cases\wing C:\handoff\wing-clean</code></pre></div>
+<h3 data-number="26.4.2" id="command-line-branch-case"><span class="header-section-number">26.4.2</span> branch-case<a aria-label="Link to this section" class="headerlink" href="#command-line-branch-case">#</a></h3>
+<p>Copies a case to a new folder with one parameter changed. The mesh (<code>constant/polyMesh</code>, <code>constant/triSurface</code>) is hard-linked, so a large case branches in seconds; across drives it is copied. The branch keeps <code>branch_case.json</code>, naming its parent and the change. Re-meshing a branch first makes its mesh private.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Option</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&lt;CASE&gt;</code></td>
+<td>The case to branch.</td>
+</tr>
+<tr class="even">
+<td><code>--out &lt;DIR&gt;</code></td>
+<td>The new case folder; must not exist or be empty.</td>
+</tr>
+<tr class="odd">
+<td><code>--set &lt;NAME=VALUE&gt;</code></td>
+<td>The one change: <code>speed</code> (inlet speed, m/s), <code>alpha</code>, <code>beta</code> (degrees), <code>end_time</code>, <code>delta_t</code>, <code>write_interval</code> or <code>kinematic_viscosity</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion branch-case C:\cases\wing --out C:\cases\wing-40ms --set speed=40</code></pre></div>
+<h3 data-number="26.4.3" id="command-line-import-evidence"><span class="header-section-number">26.4.3</span> import-evidence<a aria-label="Link to this section" class="headerlink" href="#command-line-import-evidence">#</a></h3>
+<p>Reads an evidence package exported from the credibility record, checks the SHA-256 of every file against its manifest and writes its case to <code>DEST</code>, ready to run again with <code>./Allrun</code>. Nothing is written when a hash does not match; <code>stderr</code> names each file. Arguments: <code>&lt;PACKAGE&gt; &lt;DEST&gt;</code>.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion import-evidence C:\evidence\run-3 C:\cases\run-3-rerun</code></pre></div>
+<h3 data-number="26.4.4" id="command-line-version-description"><span class="header-section-number">26.4.4</span> version-description<a aria-label="Link to this section" class="headerlink" href="#command-line-version-description">#</a></h3>
+<p>Writes the software version description of this build as Markdown: version, build identifier (<code>ORION_BUILD_ID</code>), delivered files with sizes and SHA-256, the release notes section, known problems and build environment.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Option</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&lt;FILES&gt;...</code></td>
+<td>One or more delivered files (installer, binary). Required.</td>
+</tr>
+<tr class="even">
+<td><code>--out &lt;FILE&gt;</code></td>
+<td>The Markdown file to write. Required.</td>
+</tr>
+</tbody>
+</table></div>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion version-description ORION-setup.exe --out svd.md</code></pre></div>
+<h2 data-number="26.5" id="command-line-export-results"><span class="header-section-number">26.5</span> Export results<a aria-label="Link to this section" class="headerlink" href="#command-line-export-results">#</a></h2>
+<h3 data-number="26.5.1" id="command-line-export-polar"><span class="header-section-number">26.5.1</span> export-polar<a aria-label="Link to this section" class="headerlink" href="#command-line-export-polar">#</a></h3>
+<p>Exports the drag polar of a set of finished cases, one per angle of attack: <code>polar.csv</code>, <code>polar.json</code> and <code>aero_cfd.toml</code>. Each case gives the mean wind-axis CL, CD and Cm of its last 50 <code>forceCoeffs</code> samples at the angle of attack of its <code>0/U</code> freestream. A folder with no <code>system/controlDict</code> is taken as a folder of cases (a sweep’s variants folder). The files carry the configuration identity (<a href="standards-and-credibility.html">Standards, Credibility and Evidence</a>), and the cases’ handling marking if they have one.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Option</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&lt;CASES&gt;...</code></td>
+<td>The case folders, or one folder that holds them. Required.</td>
+</tr>
+<tr class="even">
+<td><code>--out &lt;DIR&gt;</code></td>
+<td>The folder for the files (made if missing). Required.</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>stdout</code> has one line per file written; <code>stderr</code> has warnings (unsettled cases, no fit). If any case cannot be read, nothing is written.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion export-polar C:\cases\naca0012-sweep-variants --out C:\results\polar</code></pre></div>
+<h3 data-number="26.5.2" id="command-line-export-loads"><span class="header-section-number">26.5.2</span> export-loads<a aria-label="Link to this section" class="headerlink" href="#command-line-export-loads">#</a></h3>
+<p>Exports a finished case’s surface pressure loads for a structural tool: <code>--out</code> gets one row per wall face (<code>face,patch,x,y,z,ax,ay,az,p,fx,fy,fz</code>) and <code>&lt;stem&gt;-sections.csv</code> beside it the sectional loads, both headed by the load-case label and flight condition. Loads are pressure only unless the latest time holds a <code>wallShearStress</code> field; the header says which. Axes are the case frame.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Option</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&lt;CASE&gt;</code></td>
+<td>The finished case.</td>
+</tr>
+<tr class="even">
+<td><code>--out &lt;FILE&gt;</code></td>
+<td>The face CSV to write. Required.</td>
+</tr>
+<tr class="odd">
+<td><code>--patches &lt;A,B&gt;</code></td>
+<td>Wall patches to export; every wall patch if omitted.</td>
+</tr>
+<tr class="even">
+<td><code>--axis x\|y\|z</code></td>
+<td>The axis the sections are cut along. Default <code>y</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>--sections &lt;N&gt;</code></td>
+<td>The number of equal strips, 1 to 10000. Default 20.</td>
+</tr>
+<tr class="even">
+<td><code>--label &lt;NAME&gt;</code></td>
+<td>The load-case label; the case folder’s name if omitted.</td>
+</tr>
+</tbody>
+</table></div>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion export-loads C:\cases\wing-a8 --out C:\results\wing-a8-loads.csv --patches wing --sections 40</code></pre></div>
+<h3 data-number="26.5.3" id="command-line-export-alder"><span class="header-section-number">26.5.3</span> export-alder<a aria-label="Link to this section" class="headerlink" href="#command-line-export-alder">#</a></h3>
+<p>Writes the ALDER aero exchange (<code>orion-to-alder</code>, schema 0.1) of a finished case: forces per wall patch and in total, CL, CD and Cm, frames and references, the ORION and OpenFOAM identity, whether the run settled, the SHA-256 of each source file, and the sectional loads. Import it with <code>alder import orion</code>.</p>
+<p>It takes <code>&lt;CASE&gt;</code>, <code>--out &lt;FILE&gt;</code> (the TOML to write, required) and the same <code>--patches</code>, <code>--axis</code>, <code>--sections</code> and <code>--label</code> as <code>export-loads</code>, plus:</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Option</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>--surface &lt;NAME&gt;</code></td>
+<td>The ALDER surface name the sectional loads are filed under; it must match a surface in the contract the importer adds them to. The patch names joined with <code>+</code> if omitted.</td>
+</tr>
+<tr class="even">
+<td><code>--time latest</code></td>
+<td>Which results to export. Only <code>latest</code> is supported.</td>
+</tr>
+</tbody>
+</table></div>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion export-alder C:\cases\wing-a8 --out C:\results\wing-a8.toml --surface wing</code></pre></div>
+<h3 data-number="26.5.4" id="command-line-merge-studies"><span class="header-section-number">26.5.4</span> merge-studies<a aria-label="Link to this section" class="headerlink" href="#command-line-merge-studies">#</a></h3>
+<p>Merges two studies’ results tables (the CSV from <strong>Export results (CSV)</strong> on Study results) into one with no duplicate rows. A <code>study</code> column comes first. Rows with identical parameter values are duplicates; the finished row (<code>status</code> ok) is kept, otherwise the second table’s row. Arguments: <code>&lt;FIRST&gt; &lt;SECOND&gt; --out &lt;FILE&gt;</code>.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion merge-studies old.csv new.csv --out merged.csv</code></pre></div>
+<h3 data-number="26.5.5" id="command-line-study-derivatives"><span class="header-section-number">26.5.5</span> study-derivatives<a aria-label="Link to this section" class="headerlink" href="#command-line-study-derivatives">#</a></h3>
+<p>Computes static stability and control derivatives of a finished study (a sweep over angle of attack, sideslip or a control deflection) and writes them with their axis systems, sign convention and reference values.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Option</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&lt;STUDY&gt;</code></td>
+<td>The study folder (<code>&lt;project name&gt;.study</code>).</td>
+</tr>
+<tr class="even">
+<td><code>--out &lt;FILE&gt;</code></td>
+<td>The CSV to write. Required.</td>
+</tr>
+<tr class="odd">
+<td><code>--sweep &lt;PARAMETER&gt;</code></td>
+<td>The swept parameter: <code>alpha</code>, <code>beta</code> or a control surface’s name. Default <code>alpha</code>.</td>
+</tr>
+<tr class="even">
+<td><code>--alpha-param</code>, <code>--beta-param &lt;PARAMETER&gt;</code></td>
+<td>The study parameters holding each case’s angle of attack and sideslip. Defaults <code>alpha</code>, <code>beta</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>--alpha0</code>, <code>--beta0 &lt;DEG&gt;</code></td>
+<td>The reference angles the stability and wind axes are fixed at. Default 0.</td>
+</tr>
+<tr class="even">
+<td><code>--axes &lt;A,B&gt;</code></td>
+<td>Axis systems to report: <code>body</code>, <code>stability</code>, <code>wind</code>. Default <code>stability,body</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion study-derivatives C:\work\wing.study --out derivs.csv --sweep alpha --axes stability,body</code></pre></div>
+<h2 data-number="26.6" id="command-line-post-process-a-finished-case"><span class="header-section-number">26.6</span> Post-process a finished case<a aria-label="Link to this section" class="headerlink" href="#command-line-post-process-a-finished-case">#</a></h2>
+<h3 data-number="26.6.1" id="command-line-compare"><span class="header-section-number">26.6.1</span> compare<a aria-label="Link to this section" class="headerlink" href="#command-line-compare">#</a></h3>
+<p>Compares two runs on the same mesh as a difference field (second minus first, at each run’s latest time). <code>stdout</code> has one <code>&lt;field&gt; max_abs &lt;m&gt; rms &lt;r&gt;</code> line per field both runs wrote; <code>stderr</code> names fields only one run wrote. Two identical runs give zero. Exit 1 if a run cannot be loaded or the meshes differ.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Option</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&lt;FIRST&gt; &lt;SECOND&gt;</code></td>
+<td>The reference case, then the case to compare.</td>
+</tr>
+<tr class="even">
+<td><code>--out &lt;FILE&gt;</code></td>
+<td>Also write <code>&lt;field&gt;_diff</code> cell data to a <code>.vtu</code> file for ParaView.</td>
+</tr>
+</tbody>
+</table></div>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion compare C:\cases\base C:\cases\modified --out diff.vtu</code></pre></div>
+<h3 data-number="26.6.2" id="command-line-average"><span class="header-section-number">26.6.2</span> average<a aria-label="Link to this section" class="headerlink" href="#command-line-average">#</a></h3>
+<p>The time average and RMS of the fluctuation of a transient run from time <code>FROM</code> on. Without <code>--field</code> it averages CD, CL and Cm. <code>stdout</code> has <code>from &lt;T&gt;</code> and one <code>&lt;name&gt; mean &lt;m&gt; rms &lt;r&gt;</code> line per signal. Uneven time steps are weighted by the time they cover.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Option</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&lt;CASE&gt;</code></td>
+<td>The case folder.</td>
+</tr>
+<tr class="even">
+<td><code>--from &lt;TIME&gt;</code></td>
+<td>Average from this time, s. Default: the averaging start the convergence check suggests; if it has none, give <code>--from</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>--field &lt;NAME&gt;</code></td>
+<td>Average a probed field instead.</td>
+</tr>
+<tr class="even">
+<td><code>--probe &lt;N&gt;</code></td>
+<td>The probe, counting from 0. Default 0.</td>
+</tr>
+<tr class="odd">
+<td><code>--component x\|y\|z\|mag</code></td>
+<td>For a vector field. Default <code>mag</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion average C:\cases\cylinder --from 20</code></pre></div>
+<h3 data-number="26.6.3" id="command-line-spectrum"><span class="header-section-number">26.6.3</span> spectrum<a aria-label="Link to this section" class="headerlink" href="#command-line-spectrum">#</a></h3>
+<p>The frequency spectrum of a probe signal: one-sided amplitude, Hann window, evenly resampled. It writes <code>frequency_hz,amplitude</code> rows to <code>--out</code>; <code>stdout</code> gets the file name, then <code>peak_hz</code> and <code>peak_amplitude</code>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr class="header">
+<th scope="col">Option</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&lt;CASE&gt;</code></td>
+<td>The case folder.</td>
+</tr>
+<tr class="even">
+<td><code>--field &lt;NAME&gt;</code></td>
+<td>The probed field. Default <code>p</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>--probe &lt;N&gt;</code></td>
+<td>The probe, from 0. Default 0.</td>
+</tr>
+<tr class="even">
+<td><code>--component x\|y\|z\|mag</code></td>
+<td>For a vector field.</td>
+</tr>
+<tr class="odd">
+<td><code>--from &lt;TIME&gt;</code></td>
+<td>Leave out samples before this time, s.</td>
+</tr>
+<tr class="even">
+<td><code>--out &lt;FILE&gt;</code></td>
+<td>The CSV to write. Required.</td>
+</tr>
+</tbody>
+</table></div>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion spectrum C:\cases\cylinder --field p --probe 0 --from 20 --out p-spectrum.csv</code></pre></div>
+<h3 data-number="26.6.4" id="command-line-flow-balance"><span class="header-section-number">26.6.4</span> flow-balance<a aria-label="Link to this section" class="headerlink" href="#command-line-flow-balance">#</a></h3>
+<p>Reads a solved case and prints the mass flow of each inlet and outlet patch and the balance error. With <code>--from</code> and <code>--to</code> it also prints the static and total pressure drop and the loss coefficient between two patches; this needs the <code>surfaceAverage_&lt;patch&gt;</code> outputs of the run.</p>
+<p>Options: <code>&lt;CASE&gt;</code>, <code>--density &lt;KG_M3&gt;</code> (default 1, for incompressible solvers’ kinematic flux and pressure), <code>--from &lt;PATCH&gt;</code>, <code>--to &lt;PATCH&gt;</code> (each needs the other).</p>
+<h3 data-number="26.6.5" id="command-line-scalar-balance"><span class="header-section-number">26.6.5</span> scalar-balance<a aria-label="Link to this section" class="headerlink" href="#command-line-scalar-balance">#</a></h3>
+<p>The scalar flow into and out of a solved pipe case that has a passive scalar (see <code>pipe-case --tracer-core</code>): both flows and the balance error in percent. Options: <code>&lt;CASE&gt;</code>, <code>--name &lt;NAME&gt;</code> (default <code>tracer</code>). Exit 1 if the case has no solved scalar.</p>
+<h3 data-number="26.6.6" id="command-line-shock-check"><span class="header-section-number">26.6.6</span> shock-check<a aria-label="Link to this section" class="headerlink" href="#command-line-shock-check">#</a></h3>
+<p>Checks the shock zone of a solved compressible blunt-body case (its latest <code>p</code>) against the recommended cell size (Billig’s standoff distance over 10). It prints the shock faces and the largest spacing across the shock, and a warning and fix if it is too coarse. Exit 0 when checked, with or without a warning.</p>
+<p>Options: <code>&lt;CASE&gt;</code>, <code>--mach &lt;M&gt;</code> (above 1, required), <code>--nose-radius &lt;M&gt;</code> (required), <code>--body cylinder|sphere</code> (default <code>cylinder</code>; an unknown body is exit 2).</p>
+<h2 data-number="26.7" id="command-line-numerical-trust-studies"><span class="header-section-number">26.7</span> Numerical-trust studies<a aria-label="Link to this section" class="headerlink" href="#command-line-numerical-trust-studies">#</a></h2>
+<h3 data-number="26.7.1" id="command-line-time-step-study"><span class="header-section-number">26.7.1</span> time-step-study<a aria-label="Link to this section" class="headerlink" href="#command-line-time-step-study">#</a></h3>
+<p>A time-step convergence study of a transient, already meshed case: three copies in a new <code>time-step-study-&lt;n&gt;</code> folder beside it, with time steps <code>DT</code>, <code>RATIO</code>×<code>DT</code> and <code>RATIO</code>²×<code>DT</code> (<code>adjustTimeStep</code> off, same end time), each solved in turn. The chosen quantity at the end time gives the observed order of convergence, the extrapolated value and the time-step GCI, checked against the order of the case’s time scheme. The report goes to <code>stdout</code>.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Option</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&lt;CASE&gt;</code></td>
+<td>The transient case with its mesh.</td>
+</tr>
+<tr class="even">
+<td><code>--dt &lt;S&gt;</code></td>
+<td>The finest time step, s. Required.</td>
+</tr>
+<tr class="odd">
+<td><code>--ratio &lt;R&gt;</code></td>
+<td>The ratio between consecutive steps.</td>
+</tr>
+<tr class="even">
+<td><code>--probe-field &lt;FIELD&gt;</code></td>
+<td>The quantity: a probed field (<code>probes</code> function object).</td>
+</tr>
+<tr class="odd">
+<td><code>--probe &lt;N&gt;</code>, <code>--component x\|y\|z</code></td>
+<td>Which probe (from 0), and a vector’s component (default magnitude).</td>
+</tr>
+<tr class="even">
+<td><code>--coefficient cd\|cl\|cm</code></td>
+<td>The quantity: a force coefficient (<code>forceCoeffs</code> object). Not with <code>--probe-field</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>--openfoam &lt;D:V&gt;</code></td>
+<td>The OpenFOAM installation.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Exit 2 for an invalid step or ratio, an end time that is not a whole number of the coarsest step, or no quantity.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion time-step-study C:\cases\cylinder --dt 0.001 --coefficient cd</code></pre></div>
+<h3 data-number="26.7.2" id="command-line-compare-study"><span class="header-section-number">26.7.2</span> compare-study<a aria-label="Link to this section" class="headerlink" href="#command-line-compare-study">#</a></h3>
+<p>A comparison of one setting over a written, meshed case: <code>--vary schemes</code> (first-order upwind, linearUpwind, limitedLinear) or <code>--vary turbulence</code> (kEpsilon, kOmegaSST, SpalartAllmaras). One case per option is made in a new <code>compare-&lt;setting&gt;-&lt;n&gt;.study</code> folder beside the case and solved. <code>stdout</code> holds the comparison table as CSV (each case’s final force coefficients, then the max-min and percent-of-mean spread); the study folder holds <code>comparison-table.csv</code> and <code>comparison-plot.pdf</code>.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Option</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&lt;CASE&gt;</code></td>
+<td>The written, meshed case.</td>
+</tr>
+<tr class="even">
+<td><code>--setup &lt;FILE&gt;</code></td>
+<td>The case’s Case Setup file (TOML; <strong>Export setup</strong> in Case Setup). Required.</td>
+</tr>
+<tr class="odd">
+<td><code>--vary schemes\|turbulence</code></td>
+<td>What to vary. Required.</td>
+</tr>
+<tr class="even">
+<td><code>--length-unit mm\|cm\|m\|in\|ft</code></td>
+<td>The unit of the setup’s lengths. Default <code>m</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>--parallel &lt;N&gt;</code></td>
+<td>Cases solved at once. Default 1.</td>
+</tr>
+<tr class="even">
+<td><code>--openfoam &lt;D:V&gt;</code></td>
+<td>The OpenFOAM installation.</td>
+</tr>
+</tbody>
+</table></div>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion compare-study C:\cases\wing --setup wing-setup.toml --vary turbulence</code></pre></div>
+<h3 data-number="26.7.3" id="command-line-check-references"><span class="header-section-number">26.7.3</span> check-references<a aria-label="Link to this section" class="headerlink" href="#command-line-check-references">#</a></h3>
+<p>Reads the written definition of each reference case of an implementation phase and prints one line per case with its open data source, quantity and tolerance. Exit 0 when all five fields are filled for every case, 1 when one is blank, 2 for an unknown phase. This checks the reference-case catalogue, not your case. There is no <code>orion check &lt;case&gt;</code> command.</p>
+<p>Option: <code>--phase &lt;0-9|8a|8b&gt;</code>; without it every case is read.</p>
+<h2 data-number="26.8" id="command-line-write-meshes"><span class="header-section-number">26.8</span> Write meshes<a aria-label="Link to this section" class="headerlink" href="#command-line-write-meshes">#</a></h2>
+<p>These commands write a <code>system/blockMeshDict</code> into <code>&lt;CASE&gt;</code> (made if missing). Run <code>blockMesh</code> there afterwards. <code>stdout</code> gets the file written and <code>blocks &lt;n&gt; cells &lt;m&gt;</code>. They exit 1 on an out-of-range input or an existing dictionary without <code>--overwrite</code>.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Command</th>
+<th scope="col">Writes</th>
+<th scope="col">Options (defaults)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>o-grid</code></td>
+<td>A multi-block O-grid around a cylinder on the z axis; patches <code>cylinder</code>, <code>farfield</code>, <code>front</code>, <code>back</code>.</td>
+<td><code>--radius</code> and <code>--outer-radius</code> (m, required); <code>--span</code> (0.1); <code>--sectors</code> (4, at least 3); <code>--radial-cells</code> (40); <code>--cells-per-sector</code> (20); <code>--span-cells</code> (1 = 2D); <code>--radial-grading</code> (10); <code>--overwrite</code></td>
+</tr>
+<tr class="even">
+<td><code>airfoil-grid</code></td>
+<td>A 2D O-grid around a symmetric NACA 4-digit airfoil, leading edge at the origin, chord along +x; patches <code>airfoil</code>, <code>farfield</code>, <code>front</code>, <code>back</code>.</td>
+<td><code>--chord</code> (1); <code>--thickness</code> (0.12 = NACA 0012); <code>--outer-radius</code> (20, at least 2 chords); <code>--span</code> (0.1); <code>--radial-cells</code> (60); <code>--cells-per-sector</code> (40); <code>--radial-grading</code> (200); <code>--overwrite</code></td>
+</tr>
+<tr class="odd">
+<td><code>wedge-pipe</code></td>
+<td>An axisymmetric wedge mesh of a pipe along x; patches <code>front</code>, <code>back</code>, <code>wall</code>, <code>inlet</code>, <code>outlet</code>.</td>
+<td><code>--radius</code> and <code>--length</code> (m, required); <code>--angle</code> (2, between 0 and 5 degrees); <code>--radial-cells</code> (20); <code>--axial-cells</code> (100); <code>--radial-grading</code> (1); <code>--overwrite</code></td>
+</tr>
+</tbody>
+</table></div>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion o-grid C:\cases\cyl --radius 0.5 --outer-radius 20 --radial-cells 60
+orion airfoil-grid C:\cases\naca0012 --thickness 0.12 --overwrite
+orion wedge-pipe C:\cases\pipe --radius 0.025 --length 2</code></pre></div>
+<h2 data-number="26.9" id="command-line-write-case-templates"><span class="header-section-number">26.9</span> Write case templates<a aria-label="Link to this section" class="headerlink" href="#command-line-write-case-templates">#</a></h2>
+<p>These commands write a complete case into <code>&lt;CASE&gt;</code> and print the quantities to check the run against. Exit 1 names each invalid input and the fix; nothing is written. Several have a <code>--report</code> form that reads the solved case and prints measured against analytic values.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Command</th>
+<th scope="col">Writes</th>
+<th scope="col">Main options</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>pipe-case</code></td>
+<td>An axisymmetric <code>simpleFoam</code> straight-pipe case; prints the Reynolds number, Moody friction factor and predicted pressure drop.</td>
+<td><code>--diameter</code>, <code>--length</code> (m, required); <code>--flow-rate</code> or <code>--pressure-drop</code> (one of them); <code>--fluid water\|air</code> or <code>--density</code> with <code>--viscosity</code>; <code>--roughness</code>; <code>--power-law-consistency</code> with <code>--power-law-index</code> and <code>--density</code> (laminar); <code>--developed-inlet</code> (pipe of at least 4 diameters); <code>--tracer-core &lt;0-1&gt;</code></td>
+</tr>
+<tr class="even">
+<td><code>bend-case</code></td>
+<td>A 90 degree pipe bend with straight pipes before and after; prints Reynolds number and friction factor.</td>
+<td><code>--diameter</code>, <code>--bend-radius</code> (at least the diameter), <code>--inlet-length</code>, <code>--outlet-length</code>, <code>--flow-rate</code> (all required); <code>--fluid</code> (default water)</td>
+</tr>
+<tr class="odd">
+<td><code>venturi-case</code></td>
+<td>An axisymmetric <code>interPhaseChangeFoam</code> venturi cavitation case; prints throat velocity and the Bernoulli throat pressure.</td>
+<td><code>--inlet-diameter</code> (0.05), <code>--throat-diameter</code> (0.025), <code>--converging-length</code>, <code>--diverging-length</code> (0.1), <code>--inlet-velocity</code> (4.5), <code>--outlet-pressure</code> (100000)</td>
+</tr>
+<tr class="even">
+<td><code>forward-step-case</code></td>
+<td>A <code>rhoCentralFoam</code> forward-facing step; prints freestream speed and first time step.</td>
+<td><code>--mach</code> (3), <code>--pressure</code> (100000), <code>--temperature</code> (300), <code>--step-height</code> (0.2), <code>--cells-per-step</code> (16), <code>--flux kurganov\|tadmor</code>, <code>--limiter van-leer\|van-albada\|minmod</code>, <code>--gas</code>, <code>--outlet</code>, <code>--end-time</code>, <code>--max-co</code> (0.2), <code>--delta-t</code>, <code>--write-interval</code>, <code>--time-scheme euler\|backward</code>; gas and Sutherland options</td>
+</tr>
+<tr class="odd">
+<td><code>pulse-case</code></td>
+<td>A 1D acoustic pulse case with the outlet condition under test.</td>
+<td><code>--outlet non-reflecting\|fixed-pressure\|supersonic</code>, <code>--relaxation-length</code> (1), <code>--report</code></td>
+</tr>
+<tr class="even">
+<td><code>porous-case</code></td>
+<td>A 1D channel with a Darcy-Forchheimer zone, or a screen.</td>
+<td><code>--darcy</code> (1e6), <code>--forchheimer</code> (100), <code>--zone-length</code> (0.2), <code>--screen-k</code>, <code>--velocity</code> (1), <code>--report</code></td>
+</tr>
+<tr class="odd">
+<td><code>abl-case</code></td>
+<td>A 2D flat-terrain case with a log-law atmospheric boundary layer inlet; prints friction velocity and speeds at 10 heights.</td>
+<td><code>--u-ref</code> (10), <code>--z-ref</code> (20), <code>--z0</code> (0.1), <code>--displacement</code> (0)</td>
+</tr>
+<tr class="even">
+<td><code>heated-plate</code></td>
+<td>A conjugate heat transfer case, a heated plate under still air; prints analytic temperatures.</td>
+<td><code>--heat-flux</code> (1000), <code>--solid-thickness</code> (0.01), <code>--solid-conductivity</code> (1), <code>--fluid-thickness</code> (0.002), <code>--report</code></td>
+</tr>
+<tr class="odd">
+<td><code>droplet-case</code></td>
+<td>The droplet tracking files for a copy of a solved flow case, from a JSON file with the icing condition and release window.</td>
+<td><code>--conditions &lt;FILE&gt;</code> (required)</td>
+</tr>
+<tr class="even">
+<td><code>ice-shape</code></td>
+<td>The analytical rime ice shape of a solved droplet case: <code>ice-shape.csv</code>, <code>.stl</code> and <code>.json</code>.</td>
+<td><code>--patch &lt;PATCH&gt;</code> and <code>--out &lt;DIR&gt;</code> (required); <code>--ice-density</code> (kg/m3, rime ice 600 to 900)</td>
+</tr>
+</tbody>
+</table></div>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion pipe-case C:\cases\pipe --diameter 0.05 --length 2 --flow-rate 0.002 --fluid water
+orion forward-step-case C:\cases\step --mach 3
+orion pulse-case C:\cases\pulse --outlet non-reflecting --report</code></pre></div>
+<p>With <code>--tracer-core</code>, <code>pipe-case</code> adds a passive scalar <code>tracer</code>; read it back with <code>scalar-balance</code>. <code>forward-step-case</code> and <code>pulse-case</code> exit 2 on an unknown scheme, limiter or outlet name.</p>
+<h3 data-number="26.9.1" id="command-line-gas-properties"><span class="header-section-number">26.9.1</span> gas-properties<a aria-label="Link to this section" class="headerlink" href="#command-line-gas-properties">#</a></h3>
+<p>Prints a gas model’s viscosity, conductivity and Cp at each temperature, beside the published air values (Lemmon and Jacobsen 2004) and the difference in percent. With <code>--write &lt;CASE&gt;</code> it also writes <code>constant/thermophysicalProperties</code> into that case. Exit 1 when the model cannot be written for the energy variable.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Option</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>--model</code></td>
+<td><code>air-polynomial</code> (default; sensible enthalpy only), <code>air-sutherland-fitted</code>, <code>air-sutherland</code> or <code>air-constant</code>.</td>
+</tr>
+<tr class="even">
+<td><code>--temperature &lt;K&gt;</code></td>
+<td>A temperature to print, in K. Repeat the flag for several. Default 300 and 1000.</td>
+</tr>
+<tr class="odd">
+<td><code>--energy enthalpy\|internal</code></td>
+<td>The energy variable. Default <code>enthalpy</code>.</td>
+</tr>
+<tr class="even">
+<td><code>--write &lt;CASE&gt;</code></td>
+<td>Write the dictionary into this case folder.</td>
+</tr>
+</tbody>
+</table></div>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion gas-properties --model air-sutherland --temperature 250 --temperature 600</code></pre></div>
+<h2 data-number="26.10" id="command-line-not-in-this-list"><span class="header-section-number">26.10</span> Not in this list<a aria-label="Link to this section" class="headerlink" href="#command-line-not-in-this-list">#</a></h2>
+<p>A few commands exist for ORION’s own tests (<code>self-check-logging</code>, and flags that begin <code>--stub-</code> in debug builds). They are hidden from <code>--help</code>, are not part of the supported interface and may change.</p>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/43-command-line.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="standards-and-credibility.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 25: Standards, Credibility and Evidence</span></a><a class="pager-next" rel="next" href="recipes-index.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 27: Recipes: Index</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#command-line-rules-that-apply-to-every-command">Rules that apply to every command</a></li><li class="toc-l2"><a href="#command-line-starting-the-program">Starting the program</a></li><li class="toc-l2"><a href="#command-line-run-a-sweep">Run a sweep</a></li><li class="toc-l3"><a href="#command-line-run-script">run-script</a></li><li class="toc-l2"><a href="#command-line-copy-branch-and-package-cases">Copy, branch and package cases</a></li><li class="toc-l3"><a href="#command-line-export-case">export-case</a></li><li class="toc-l3"><a href="#command-line-branch-case">branch-case</a></li><li class="toc-l3"><a href="#command-line-import-evidence">import-evidence</a></li><li class="toc-l3"><a href="#command-line-version-description">version-description</a></li><li class="toc-l2"><a href="#command-line-export-results">Export results</a></li><li class="toc-l3"><a href="#command-line-export-polar">export-polar</a></li><li class="toc-l3"><a href="#command-line-export-loads">export-loads</a></li><li class="toc-l3"><a href="#command-line-export-alder">export-alder</a></li><li class="toc-l3"><a href="#command-line-merge-studies">merge-studies</a></li><li class="toc-l3"><a href="#command-line-study-derivatives">study-derivatives</a></li><li class="toc-l2"><a href="#command-line-post-process-a-finished-case">Post-process a finished case</a></li><li class="toc-l3"><a href="#command-line-compare">compare</a></li><li class="toc-l3"><a href="#command-line-average">average</a></li><li class="toc-l3"><a href="#command-line-spectrum">spectrum</a></li><li class="toc-l3"><a href="#command-line-flow-balance">flow-balance</a></li><li class="toc-l3"><a href="#command-line-scalar-balance">scalar-balance</a></li><li class="toc-l3"><a href="#command-line-shock-check">shock-check</a></li><li class="toc-l2"><a href="#command-line-numerical-trust-studies">Numerical-trust studies</a></li><li class="toc-l3"><a href="#command-line-time-step-study">time-step-study</a></li><li class="toc-l3"><a href="#command-line-compare-study">compare-study</a></li><li class="toc-l3"><a href="#command-line-check-references">check-references</a></li><li class="toc-l2"><a href="#command-line-write-meshes">Write meshes</a></li><li class="toc-l2"><a href="#command-line-write-case-templates">Write case templates</a></li><li class="toc-l3"><a href="#command-line-gas-properties">gas-properties</a></li><li class="toc-l2"><a href="#command-line-not-in-this-list">Not in this list</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

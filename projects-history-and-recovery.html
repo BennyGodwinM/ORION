@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11 Projects, History and Recovery - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="11 Projects, History and Recovery - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/projects-history-and-recovery.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html" aria-current="page"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+  <ul class="nav-sections">
+<li><a href="#projects-history-and-recovery-what-you-will-learn">What you will learn</a></li><li><a href="#projects-history-and-recovery-the-project-folder">The project folder</a></li><li><a href="#projects-history-and-recovery-crash-safe-saving">Crash-safe saving</a></li><li><a href="#projects-history-and-recovery-the-change-history">The change history</a></li><li><a href="#projects-history-and-recovery-suppression">Suppression</a></li><li><a href="#projects-history-and-recovery-snapshots">Snapshots</a></li><li><a href="#projects-history-and-recovery-rollback">Rollback</a></li><li><a href="#projects-history-and-recovery-out-of-date-marks">Out-of-date marks</a></li><li><a href="#projects-history-and-recovery-key-points">Key points</a></li><li><a href="#projects-history-and-recovery-check-your-understanding">Check your understanding</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part II</span><span class="sep" aria-hidden="true">/</span><span>Chapter 11</span></p>
+    <h1 id="projects-history-and-recovery">Projects, History and Recovery</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#projects-history-and-recovery-what-you-will-learn">What you will learn</a></li><li class="toc-l2"><a href="#projects-history-and-recovery-the-project-folder">The project folder</a></li><li class="toc-l2"><a href="#projects-history-and-recovery-crash-safe-saving">Crash-safe saving</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-autosave">Autosave</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-recovery">Recovery</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-undo-and-redo">Undo and redo</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-damaged-files-and-backups">Damaged files and backups</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-earlier-versions">Earlier versions</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-disk-space">Disk space</a></li><li class="toc-l2"><a href="#projects-history-and-recovery-the-change-history">The change history</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-entry-fields">Entry fields</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-kinds-of-entry">Kinds of entry</a></li><li class="toc-l2"><a href="#projects-history-and-recovery-suppression">Suppression</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-dependencies">Dependencies</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-why-a-change-cannot-be-suppressed">Why a change cannot be suppressed</a></li><li class="toc-l2"><a href="#projects-history-and-recovery-snapshots">Snapshots</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-the-blob-store">The blob store</a></li><li class="toc-l2"><a href="#projects-history-and-recovery-rollback">Rollback</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-what-happens">What happens</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-when-a-rollback-is-refused">When a rollback is refused</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-undo-rollback">Undo rollback</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-an-interrupted-rollback">An interrupted rollback</a></li><li class="toc-l2"><a href="#projects-history-and-recovery-out-of-date-marks">Out-of-date marks</a></li><li class="toc-l2"><a href="#projects-history-and-recovery-key-points">Key points</a></li><li class="toc-l2"><a href="#projects-history-and-recovery-check-your-understanding">Check your understanding</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<h2 data-number="11.1" id="projects-history-and-recovery-what-you-will-learn"><span class="header-section-number">11.1</span> What you will learn<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-what-you-will-learn">#</a></h2>
+<ul>
+<li>What a project folder contains, and why every file is plain text or an inspectable binary.</li>
+<li>How <span class="idx" data-term="autosave" id="idx-projects-history-and-recovery-61">autosave</span>, file locks and crash-safe writes work, and what the application does after a crash.</li>
+<li>What the change history records, and which kinds of entry exist.</li>
+<li>How <span class="idx" data-term="suppression" id="idx-projects-history-and-recovery-62">suppression</span> removes one change without rewriting history, and how dependencies are found.</li>
+<li>What a <span class="idx" data-term="snapshot" id="idx-projects-history-and-recovery-63">snapshot</span> is, where snapshots are stored, and what they leave out.</li>
+<li>How <span class="idx" data-term="rollback" id="idx-projects-history-and-recovery-64">rollback</span> and Undo rollback work, and how an interrupted rollback is recovered.</li>
+<li>How the application marks a mesh and its results <span class="idx" data-term="out of date" id="idx-projects-history-and-recovery-65">out of date</span>.</li>
+</ul>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>This chapter explains how the mechanisms work. Chapter 25 (<a class="xref xref-ch" href="s06-history-trust.html">Chapter 18</a>) gives the procedures and the exact texts of the History &amp; Trust screen.</p>
+</div>
+<h2 data-number="11.2" id="projects-history-and-recovery-the-project-folder"><span class="header-section-number">11.2</span> The project folder<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-the-project-folder">#</a></h2>
+<p>A project is a folder. The application keeps everything in it as ordinary files. You can copy the folder, put it under version control, archive it, and read most of it in a text editor. Nothing is stored in a hidden database.</p>
+<p>A project named <code>wing</code> produces:</p>
+<div class="table-wrap"><table data-num="11.1" id="tbl:project-files">
+<caption><span class="caption-label">TBL 11.1</span> Files of a project.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">File</th>
+<th scope="col">Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>wing.orion.json</code></td>
+<td>The project file: its name and length unit, and the saved state. A project saved by the earlier StokesFOAM name (<code>wing.stokesfoam.json</code>) is renamed to this on open</td>
+</tr>
+<tr class="even">
+<td><code>wing.history.jsonl</code></td>
+<td>The change history, one JSON record per line, appended and never rewritten</td>
+</tr>
+<tr class="odd">
+<td><code>wing.runs.json</code></td>
+<td>The run history</td>
+</tr>
+<tr class="even">
+<td><code>wing.lock</code></td>
+<td>An operating-system file lock, held while the project is open</td>
+</tr>
+<tr class="odd">
+<td><code>wing.recovery-a.json</code>, <code>wing.recovery-b.json</code></td>
+<td>Two alternating autosave segments</td>
+</tr>
+<tr class="even">
+<td><code>wing.history-behind.json</code></td>
+<td>A marker written when the saved project is behind the history</td>
+</tr>
+<tr class="odd">
+<td><code>wing.credibility.json</code></td>
+<td>The credibility record’s choices: bases, acceptability criteria, assumptions, compliance claims (Chapter 15)</td>
+</tr>
+<tr class="even">
+<td><code>wing.convergence.json</code></td>
+<td>Mesh convergence studies (Chapter 15)</td>
+</tr>
+<tr class="odd">
+<td><code>wing.marking.json</code></td>
+<td>The handling marking, when one is set (Chapter 25)</td>
+</tr>
+<tr class="even">
+<td><code>wing.versions/</code></td>
+<td>The last 10 autosaves and 5 saves, each restorable from History &amp; Trust</td>
+</tr>
+<tr class="odd">
+<td><code>wing.rollback-journal.json</code></td>
+<td>Exists only while a rollback is running</td>
+</tr>
+<tr class="even">
+<td><code>wing.snapshots/</code></td>
+<td>Snapshots of the case inputs, and the blob store</td>
+</tr>
+</tbody>
+</table></div>
+<p>The project name is part of every file name. The application refuses to create a project whose name already exists in the folder, compared the way the file system compares names, so <code>alpha</code> and <code>Alpha</code> collide on Windows. It also refuses when files left by an earlier project of the same name are still in the folder (a lock, recovery data, a history). Those files are keyed on the name alone, and a new project would otherwise pick up another project’s history.</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p><strong>Plain text.</strong> The project file, the history and the snapshots are JSON. The history is one record per line, so a line-based tool such as <code>grep</code>, a diff or a version-control system works on it. The only binary files are blobs in the snapshot store, and those are named by the hash of their content.</p>
+</div>
+<p>The OpenFOAM case files are written into the case folder by the case writer from the project state, and are regenerated from it. They are outputs of the project. The project is the source.</p>
+<h2 data-number="11.3" id="projects-history-and-recovery-crash-safe-saving"><span class="header-section-number">11.3</span> Crash-safe saving<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-crash-safe-saving">#</a></h2>
+<p>A save that writes straight over the old file can leave a half-written file if power fails in the middle. The application never does that.</p>
+<p><strong>Atomic writes.</strong> Each file is written to a temporary file in the same folder, flushed to disk with <code>fsync</code>, and then renamed over the old name. A rename is one atomic step, so a reader sees either the whole old file or the whole new file. The extra step of syncing the folder entry has no effect on Windows with NTFS, which journals the directory itself.</p>
+<p><strong>The lock.</strong> While a project is open, the application holds an operating-system lock on <code>&lt;name&gt;.lock</code>. A second copy of the application cannot open the same project. The operating system releases the lock if the process ends for any reason. A lock that is <em>left over</em>, meaning that nothing holds it but the file is there, therefore means an unclean shutdown. The application takes that as the sign that recovery may be needed.</p>
+<h3 data-number="11.3.1" id="projects-history-and-recovery-autosave"><span class="header-section-number">11.3.1</span> Autosave<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-autosave">#</a></h3>
+<p>Every 60 seconds by default, the application writes the project state to one of two recovery segments, <code>recovery-a</code> and <code>recovery-b</code>, alternately. The interval is <strong>Autosave interval (seconds)</strong> under Settings, General, from 1 to 60 seconds. Each autosave and each explicit save is also kept as an earlier version (below).</p>
+<p>Two segments exist for a reason. If the machine fails while one is being written, the temporary file is discarded by the atomic write and the other segment is intact. At worst you lose one interval of work, and the previous state is always readable.</p>
+<h3 data-number="11.3.2" id="projects-history-and-recovery-recovery"><span class="header-section-number">11.3.2</span> Recovery<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-recovery">#</a></h3>
+<p>When you open a project whose lock was left behind, the application compares the project file and the two segments. Each carries a <code>saved_at</code> time stamp in nanoseconds. It picks the <strong>newest readable</strong> one and offers it to you. You can accept it or keep the last explicit save.</p>
+<p>The history can be ahead of the saved project. The history is appended on every recorded edit, while the project file is written at save and autosave points. If the history has entries that the recovered project does not reflect, the application appends a <code>recovery_note</code> entry that says so, and writes a <code>history-behind</code> marker. Loading or recovering a project does not otherwise add entries to the history. The log records what you did, and opening a file is not an edit.</p>
+<h3 data-number="11.3.3" id="projects-history-and-recovery-undo-and-redo"><span class="header-section-number">11.3.3</span> Undo and redo<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-undo-and-redo">#</a></h3>
+<p><strong>Undo</strong> (Ctrl+Z) and redo are a separate mechanism from the change history. They keep a stack of snapshots in memory for the session. Undo steps back through your own edits in this session. The history is the permanent record across sessions. An edit counts when it is complete, that is when a field loses focus, you press Enter or you change a selection. It does not count per keystroke. Typing “0.0725” in a field is one change, not six.</p>
+<h3 data-number="11.3.4" id="projects-history-and-recovery-damaged-files-and-backups"><span class="header-section-number">11.3.4</span> Damaged files and backups<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-damaged-files-and-backups">#</a></h3>
+<p>The project file, the recovery segments and every change-history line carry a SHA-256 checksum. A file whose content no longer matches its checksum is reported as damaged. If the project file is damaged, the banner offers <strong>Open the newest backup</strong>: the damaged file is set aside beside it as <code>&lt;name&gt;.orion.json.damaged</code> and the newest kept version that reads whole opens in its place.</p>
+<h3 data-number="11.3.5" id="projects-history-and-recovery-earlier-versions"><span class="header-section-number">11.3.5</span> Earlier versions<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-earlier-versions">#</a></h3>
+<p>The application keeps the last 10 autosaves and the last 5 explicit saves in <code>&lt;name&gt;.versions/</code>. History &amp; Trust lists them under <strong>Earlier versions</strong>, newest first, each with <strong>Restore</strong> (Chapter 25). A restore can be undone with Ctrl+Z and is kept in the project file only when you save.</p>
+<h3 data-number="11.3.6" id="projects-history-and-recovery-disk-space"><span class="header-section-number">11.3.6</span> Disk space<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-disk-space">#</a></h3>
+<p>Every save, autosave and Save As first checks the free space on the volume. Below 5 GB the application warns; below 1 GB it stops writing safely (a run is stopped so it can be resumed, and no new run starts), so a full disk does not leave a half-written file.</p>
+<h2 data-number="11.4" id="projects-history-and-recovery-the-change-history"><span class="header-section-number">11.4</span> The change history<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-the-change-history">#</a></h2>
+<p>The history is an append-only log. Every edit that changes what the case would produce adds one record. Records are never edited or deleted. This is what makes the log an audit trail: you can show what the case was at any point and who changed what.</p>
+<h3 data-number="11.4.1" id="projects-history-and-recovery-entry-fields"><span class="header-section-number">11.4.1</span> Entry fields<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-entry-fields">#</a></h3>
+<p>Each entry has:</p>
+<div class="table-wrap"><table data-num="11.2" id="tbl:entry-fields">
+<caption><span class="caption-label">TBL 11.2</span> Fields of a history entry.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>timestamp</code>, <code>kind</code>, <code>description</code></td>
+<td>When, what type, and a sentence</td>
+</tr>
+<tr class="even">
+<td><code>justification</code></td>
+<td>Your reason, where one is required (for example an override)</td>
+</tr>
+<tr class="odd">
+<td><code>field</code>, <code>old_value</code>, <code>new_value</code></td>
+<td>For a field edit: what changed, from, to</td>
+</tr>
+<tr class="even">
+<td><code>patch_created</code>, <code>patch_referenced</code></td>
+<td>Patch names the change creates or uses</td>
+</tr>
+<tr class="odd">
+<td><code>touches</code></td>
+<td>Names of settings the change involves, for dependency detection</td>
+</tr>
+<tr class="even">
+<td><code>suppresses</code>, <code>resolves</code>, <code>restores</code></td>
+<td>Links from meta entries to the changes they act on</td>
+</tr>
+<tr class="odd">
+<td><code>snapshot</code>, <code>before_snapshot</code></td>
+<td>The snapshot after the change, and before it where recorded</td>
+</tr>
+<tr class="even">
+<td><code>category</code></td>
+<td>For project edits, the kind of input</td>
+</tr>
+<tr class="odd">
+<td><code>rolls_back_to</code>, <code>undoes_rollback</code></td>
+<td>Links from rollback entries</td>
+</tr>
+</tbody>
+</table></div>
+<h3 data-number="11.4.2" id="projects-history-and-recovery-kinds-of-entry"><span class="header-section-number">11.4.2</span> Kinds of entry<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-kinds-of-entry">#</a></h3>
+<div class="table-wrap"><table data-num="11.3" id="tbl:kinds">
+<caption><span class="caption-label">TBL 11.3</span> Kinds of history entry.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Kind</th>
+<th scope="col">What it records</th>
+<th scope="col">Suppressible</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>field_edit</code></td>
+<td>A Case Setup field changed</td>
+<td>Yes</td>
+</tr>
+<tr class="even">
+<td><code>project_edit</code></td>
+<td>A change to geometry, patches, domain, refinement boxes, material point, mesh settings or core count, or to a study’s parameters or matrix (the <code>category</code>)</td>
+<td>Yes</td>
+</tr>
+<tr class="odd">
+<td><code>mesh_quality_override</code></td>
+<td>A mesh-quality gate override, with the justification (Chapter 12)</td>
+<td>No (a decision, not a rebuildable value)</td>
+</tr>
+<tr class="even">
+<td><code>recovery_note</code></td>
+<td>The history was ahead of the recovered project</td>
+<td>No</td>
+</tr>
+<tr class="odd">
+<td><code>suppression</code></td>
+<td>A change was suppressed</td>
+<td>No (meta)</td>
+</tr>
+<tr class="even">
+<td><code>dependency_resolution</code></td>
+<td>The dependencies of a suppression were resolved with it</td>
+<td>No (meta)</td>
+</tr>
+<tr class="odd">
+<td><code>restoration</code></td>
+<td>A suppressed change was restored</td>
+<td>No (meta)</td>
+</tr>
+<tr class="even">
+<td><code>rollback</code></td>
+<td>The case was rolled back to a change</td>
+<td>No (meta)</td>
+</tr>
+<tr class="odd">
+<td><code>rollback_undo</code></td>
+<td>A rollback was undone</td>
+<td>No (meta)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The <strong>meta</strong> kinds record actions taken on the history itself. They are never replayed and never suppressed, and a rollback does not mark them as rolled back.</p>
+<p>Because the history is the project’s record, it also stands for what you can claim. A mesh-quality override, for example, is in the log with your justification and the time. A later reader sees that the gate was passed by a decision, not by the mesh.</p>
+<h2 data-number="11.5" id="projects-history-and-recovery-suppression"><span class="header-section-number">11.5</span> Suppression<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-suppression">#</a></h2>
+<p><strong>Suppression</strong> removes one change from the case as if it had never been made, and keeps the record of it.</p>
+<p>The history is not rewritten. The application derives the suppressed state by <strong><span class="idx" data-term="replay" id="idx-projects-history-and-recovery-66">replay</span></strong>: it takes the recorded changes in order, leaves out the suppressed ones, and rebuilds the case. This is why the log can stay append-only. A suppression is itself an entry (<code>suppression</code>), and a later <code>restoration</code> entry reverses it. The History &amp; Trust screen asks you to confirm, then reports the fields that changed as a result, each with its value before and after.</p>
+<h3 data-number="11.5.1" id="projects-history-and-recovery-dependencies"><span class="header-section-number">11.5.1</span> Dependencies<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-dependencies">#</a></h3>
+<p>Some changes make sense only because of an earlier one. A boundary condition on a patch needs the patch to exist. A surface refinement level for a patch needs the geometry that has the patch. If you suppress the earlier change and leave the later ones, the case would contain orphans. The application detects the dependencies first and names them. It never drops a change silently.</p>
+<p>The rules:</p>
+<div class="table-wrap"><table data-num="11.4" id="tbl:deps">
+<caption><span class="caption-label">TBL 11.4</span> Dependency rules.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">If you suppress</th>
+<th scope="col">The application finds as dependants</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A change that creates a patch (<code>patch_created</code>)</td>
+<td>Changes that reference that patch (<code>patch_referenced</code>)</td>
+</tr>
+<tr class="even">
+<td>A geometry import or replacement</td>
+<td>Later patch edits, and surface-level settings, until the next geometry change</td>
+</tr>
+<tr class="odd">
+<td>A refinement box <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math></td>
+<td>The “Refinement box <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math> level” settings</td>
+</tr>
+<tr class="even">
+<td>A patch</td>
+<td>The “Surface levels ‘name’” settings of that patch</td>
+</tr>
+<tr class="odd">
+<td>Any change</td>
+<td>Changes whose <code>touches</code> names overlap</td>
+</tr>
+</tbody>
+</table></div>
+<p>The search is <strong>transitive</strong>: dependants of dependants are included. <a class="xref xref-fig" href="projects-history-and-recovery.html#fig:suppression-dependency">Figure 11.1</a> shows a chain.</p>
+<figure class="svg-figure" data-num="11.1" id="fig:suppression-dependency">
+<svg aria-label="Three chains of changes. Suppressing change 3, the geometry import, depends on 5 and then 8. Change 7 has no dependants." class="figure-svg" focusable="false" role="img" style="width:80.0%" viewbox="0 0 860 300" xmlns="http://www.w3.org/2000/svg">
+
+<desc id="fig-suppression-dependency-d">Three rows of change boxes. Change 3 imports geometry, change 5 creates a patch on it and change 8 sets a boundary condition on that patch, joined by arrows. Change 4 adds a refinement box and change 6 sets its level. Change 7 changes the base cell size and has no dependants. Each box states whether it can be suppressed.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="fig-suppression-dependency-ar" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M0 0L10 5L0 10z" fill="currentColor"></path></marker>
+<marker id="fig-suppression-dependency-aa" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path class="accf" d="M0 0L10 5L0 10z"></path></marker>
+</defs>
+<rect class="box tint" height="50" rx="5" width="250" x="20" y="40"></rect>
+<text class="b" text-anchor="start" x="30" y="61">#3  Import geometry</text>
+<text class="s" text-anchor="start" x="30" y="79">Cannot be suppressed: #5 and #8 depend on it</text>
+<rect class="box" height="50" rx="5" width="250" x="300" y="40"></rect>
+<text class="b" text-anchor="start" x="310" y="61">#5  Create patch “wing”</text>
+<text class="s" text-anchor="start" x="310" y="79">Cannot be suppressed: #8 depends on it</text>
+<rect class="box" height="50" rx="5" width="250" x="580" y="40"></rect>
+<text class="b" text-anchor="start" x="590" y="61">#8  Boundary condition on “wing”</text>
+<text class="s" text-anchor="start" x="590" y="79">Can be suppressed</text>
+<line class="acc" marker-end="url(#fig-suppression-dependency-aa)" x1="272" x2="298" y1="65" y2="65"></line>
+<line class="acc" marker-end="url(#fig-suppression-dependency-aa)" x1="552" x2="578" y1="65" y2="65"></line>
+<rect class="box tint" height="50" rx="5" width="250" x="20" y="140"></rect>
+<text class="b" text-anchor="start" x="30" y="161">#4  Add refinement box 1</text>
+<text class="s" text-anchor="start" x="30" y="179">Cannot be suppressed: #6 depends on it</text>
+<rect class="box" height="50" rx="5" width="250" x="300" y="140"></rect>
+<text class="b" text-anchor="start" x="310" y="161">#6  Refinement box 1 level</text>
+<text class="s" text-anchor="start" x="310" y="179">Can be suppressed</text>
+<line class="acc" marker-end="url(#fig-suppression-dependency-aa)" x1="272" x2="298" y1="165" y2="165"></line>
+<rect class="box" height="50" rx="5" width="250" x="20" y="230"></rect>
+<text class="b" text-anchor="start" x="30" y="251">#7  Base cell size</text>
+<text class="s" text-anchor="start" x="30" y="269">Can be suppressed</text>
+<text class="s" text-anchor="start" x="580" y="150">Arrows point from a change to the</text>
+<text class="s" text-anchor="start" x="580" y="165">later change that needs it.</text>
+<text class="s" text-anchor="start" x="580" y="200">Suppressing #3 opens a dialog that</text>
+<text class="s" text-anchor="start" x="580" y="215">names #5 and #8. Nothing is dropped</text>
+<text class="s" text-anchor="start" x="580" y="230">without a message that names it.</text>
+</svg>
+<figcaption><span class="caption-label">FIG 11.1</span> Three chains of changes. Suppressing change 3, the geometry import, depends on 5 and then 8. Change 7 has no dependants.<a class="footnote-ref" href="#fn1" id="fnref1" role="doc-noteref"><sup>1</sup></a></figcaption>
+</figure>
+<p>If dependants exist, a dialog lists them. For a project edit you choose <strong>Suppress them all</strong>, which suppresses the change and each dependant, each recorded as its own entry, or <strong>Cancel</strong>. For a Case Setup edit you choose <strong>Resolve and Suppress</strong>, which clears the dependants’ reference to the change, records the resolution (<code>dependency_resolution</code>) and suppresses the change alone, or <strong>Cancel</strong>. Nothing changes until you confirm.</p>
+<h3 data-number="11.5.2" id="projects-history-and-recovery-why-a-change-cannot-be-suppressed"><span class="header-section-number">11.5.2</span> Why a change cannot be suppressed<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-why-a-change-cannot-be-suppressed">#</a></h3>
+<p>Every row of the History &amp; Trust screen states, in visible text, whether it can be suppressed. When it cannot, it says why:</p>
+<div class="table-wrap"><table data-num="11.5" id="tbl:suppressibility">
+<caption><span class="caption-label">TBL 11.5</span> Suppressibility messages.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Text</th>
+<th scope="col">Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Can be suppressed</code></td>
+<td></td>
+</tr>
+<tr class="even">
+<td><code>Cannot be suppressed: it records an action on the history, not an edit to the case</code></td>
+<td>The entry is meta, or a recovery note</td>
+</tr>
+<tr class="odd">
+<td><code>Cannot be suppressed: it was rolled back (change #R) and is kept for audit only</code></td>
+<td>A rolled-back change stays for the record</td>
+</tr>
+<tr class="even">
+<td><code>Cannot be suppressed: it is already suppressed; restore it instead</code></td>
+<td>Use <strong>Restore this change</strong></td>
+</tr>
+<tr class="odd">
+<td><code>Cannot be suppressed: it records a decision, not a value that can be rebuilt</code></td>
+<td>A mesh run or a gate override</td>
+</tr>
+<tr class="even">
+<td><code>Cannot be suppressed: it was recorded before the project kept a snapshot of the case after each change, so the case cannot be rebuilt without it</code></td>
+<td>A project edit from before snapshots</td>
+</tr>
+<tr class="odd">
+<td><code>Cannot be suppressed: &lt;job&gt; is running; stop it, then try again</code></td>
+<td><code>The mesh run</code> or <code>The solver run</code> is active</td>
+</tr>
+<tr class="even">
+<td><code>Cannot be suppressed: change #5 depends on it</code></td>
+<td>A later change needs it (<code>changes #5 and #8 depend on it</code> for several)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 data-number="11.6" id="projects-history-and-recovery-snapshots"><span class="header-section-number">11.6</span> Snapshots<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-snapshots">#</a></h2>
+<p>A <strong>snapshot</strong> is a plain-text copy of the case inputs after one recorded change. It is the thing that makes rollback exact: to return to change <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math>, the application restores the snapshot taken after change <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math>.</p>
+<p>A snapshot holds the <strong>inputs</strong>:</p>
+<ul>
+<li>the geometry, including the generated mesh that belongs to it;</li>
+<li>patches and their roles;</li>
+<li>the domain and refinement boxes;</li>
+<li>the material point;</li>
+<li>the mesh settings;</li>
+<li>the Case Setup wizard values, with the chord length.</li>
+</ul>
+<p>It does not hold the <strong>outputs</strong>: solver fields, residual histories and run results are not in it. A rollback restores what you chose and not what the solver computed. If the inputs change, the results no longer correspond to them, which is why the out-of-date mark exists.</p>
+<p>Snapshots contain no absolute paths, so a project folder that moves to another drive or machine still works.</p>
+<h3 data-number="11.6.1" id="projects-history-and-recovery-the-blob-store"><span class="header-section-number">11.6.1</span> The blob store<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-the-blob-store">#</a></h3>
+<p>A geometry or mesh file can be large, and most changes do not alter it. Storing a copy with every snapshot would be wasteful. The application stores each large file <strong>once</strong>, in the <code>objects/</code> folder, under a name that is the SHA-256 hash of its content. A snapshot refers to the blob by its hash. A hundred snapshots of the same geometry share one blob. The mesh blob is stored in a compact binary format whose first bytes read <code>SFMESH01</code>.</p>
+<figure class="svg-figure" data-num="11.2" id="fig:snapshot-store">
+<svg aria-label="A project’s snapshot folder: one JSON snapshot per change, shared blobs named by hash, and a journal that exists only during a rollback." class="figure-svg" focusable="false" role="img" style="width:80.0%" viewbox="0 0 720 262" xmlns="http://www.w3.org/2000/svg">
+
+<desc id="fig-snapshot-store-d">A folder containing one JSON snapshot per recorded change. Each snapshot points to a single blob file named by the SHA-256 hash of the geometry. A journal file, drawn dashed, exists only while a rollback is in progress.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="fig-snapshot-store-ar" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M0 0L10 5L0 10z" fill="currentColor"></path></marker>
+<marker id="fig-snapshot-store-aa" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path class="accf" d="M0 0L10 5L0 10z"></path></marker>
+</defs>
+<text class="b" text-anchor="start" x="20" y="26">&lt;project&gt;.snapshots/</text>
+<rect class="box" height="40" rx="4" width="96" x="20" y="50"></rect>
+<text class="s" text-anchor="middle" x="68" y="66">snapshots/</text>
+<text text-anchor="middle" x="68" y="82">S1.json</text>
+<line class="thin" marker-end="url(#fig-snapshot-store-ar)" x1="68" x2="160" y1="90" y2="152"></line>
+<rect class="box" height="40" rx="4" width="96" x="130" y="50"></rect>
+<text class="s" text-anchor="middle" x="178" y="66">snapshots/</text>
+<text text-anchor="middle" x="178" y="82">S2.json</text>
+<line class="thin" marker-end="url(#fig-snapshot-store-ar)" x1="178" x2="215" y1="90" y2="152"></line>
+<rect class="box" height="40" rx="4" width="96" x="240" y="50"></rect>
+<text class="s" text-anchor="middle" x="288" y="66">snapshots/</text>
+<text text-anchor="middle" x="288" y="82">S3.json</text>
+<line class="thin" marker-end="url(#fig-snapshot-store-ar)" x1="288" x2="270" y1="90" y2="152"></line>
+<rect class="box" height="40" rx="4" width="96" x="350" y="50"></rect>
+<text class="s" text-anchor="middle" x="398" y="66">snapshots/</text>
+<text text-anchor="middle" x="398" y="82">S4.json</text>
+<line class="thin" marker-end="url(#fig-snapshot-store-ar)" x1="398" x2="325" y1="90" y2="152"></line>
+<text class="s" text-anchor="start" x="468" y="70">…and so on, one per recorded change:</text>
+<text class="s" text-anchor="start" x="468" y="86">text, no absolute paths, small</text>
+<rect class="box tint" height="50" rx="5" width="200" x="132" y="152"></rect>
+<text class="b" text-anchor="middle" x="232" y="172">blobs/&lt;sha256&gt;.bin</text>
+<text class="s" text-anchor="middle" x="232" y="190">the geometry, stored once</text>
+<rect class="box dash" height="50" rx="5" width="250" x="440" y="152"></rect>
+<text class="b" text-anchor="middle" x="565" y="172">journal.json</text>
+<text class="s" text-anchor="middle" x="565" y="190">present only while a rollback is in progress</text>
+<text class="s" text-anchor="start" x="20" y="240">Each snapshot names the geometry by the hash of its content. Ten snapshots, one copy.</text>
+</svg>
+<figcaption><span class="caption-label">FIG 11.2</span> A project’s snapshot folder: one JSON snapshot per change, shared blobs named by hash, and a journal that exists only during a rollback.<a class="footnote-ref" href="#fn2" id="fnref2" role="doc-noteref"><sup>2</sup></a></figcaption>
+</figure>
+<p>The History &amp; Trust screen shows the <strong>number of snapshots</strong> and the <strong>size of the store</strong> in megabytes (1 MB = <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mn>6</mn></msup><annotation encoding="application/x-tex">10^6</annotation></semantics></math> bytes), so that you can see when the store is growing.</p>
+<p>Snapshots survive a restart and a forced stop. They are written with the same crash-safe method as every other file.</p>
+<h2 data-number="11.7" id="projects-history-and-recovery-rollback"><span class="header-section-number">11.7</span> Rollback<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-rollback">#</a></h2>
+<p><strong><span class="idx" data-term="Rolling back" id="idx-projects-history-and-recovery-67">Rolling back</span></strong> returns the case to the state it had after a chosen change. You click <strong>Roll back to here</strong> on that row.</p>
+<h3 data-number="11.7.1" id="projects-history-and-recovery-what-happens"><span class="header-section-number">11.7.1</span> What happens<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-what-happens">#</a></h3>
+<ol type="1">
+<li>The application checks that the rollback is allowed (below).</li>
+<li>It writes a <strong><span class="idx" data-term="journal" id="idx-projects-history-and-recovery-68">journal</span></strong> recording the state before the rollback.</li>
+<li>It restores the snapshot of the target change. The case then matches that snapshot. A state comparison, which compares the case with the snapshot field by field, must find <strong>0 differences</strong>.</li>
+<li>It appends a <code>rollback</code> entry, “Rolled back to change #N”. The entry’s snapshot is the target’s. Its <code>before_snapshot</code> is the state that you left, which is kept.</li>
+<li>It clears the journal.</li>
+</ol>
+<p>The changes after the target are not deleted. They are marked <code>Rolled back</code>, which means they remain in the log for audit and are not part of the current case. There is no control to re-apply one of them on its own. The reason is that they were made against a state that no longer exists, so applying one alone would not reproduce what you had. To get the later state back, undo the rollback.</p>
+<figure class="svg-figure" data-num="11.3" id="fig:history-timeline">
+<svg aria-label="A history of ten edits rolled back to change 4. Changes 5 to 10 are marked rolled back; the rollback is entry 11, and a new edit follows." class="figure-svg" focusable="false" role="img" style="width:80.0%" viewbox="0 0 880 340" xmlns="http://www.w3.org/2000/svg">
+
+<desc id="fig-history-timeline-d">A row of twelve boxes for the change history. Changes 1 to 4 are normal edits, 5 to 10 are drawn dashed and labelled rolled back, 11 is the rollback entry and 12 is a new edit. A second row shows the snapshot taken after each change. An arrow from change 11 puts the case back to snapshot 4, and a dashed arrow marks snapshot 10 as kept for undoing the rollback.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="fig-history-timeline-ar" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M0 0L10 5L0 10z" fill="currentColor"></path></marker>
+<marker id="fig-history-timeline-aa" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path class="accf" d="M0 0L10 5L0 10z"></path></marker>
+</defs>
+<text class="b" text-anchor="start" x="20" y="26">Change history, oldest first</text>
+<rect class="box" height="54" rx="4" width="58" x="20" y="44"></rect>
+<text class="b" text-anchor="middle" x="49.0" y="66">#1</text>
+<text class="s" text-anchor="middle" x="49.0" y="84">edit</text>
+<rect class="box" height="54" rx="4" width="58" x="90" y="44"></rect>
+<text class="b" text-anchor="middle" x="119.0" y="66">#2</text>
+<text class="s" text-anchor="middle" x="119.0" y="84">edit</text>
+<rect class="box" height="54" rx="4" width="58" x="160" y="44"></rect>
+<text class="b" text-anchor="middle" x="189.0" y="66">#3</text>
+<text class="s" text-anchor="middle" x="189.0" y="84">edit</text>
+<rect class="box" height="54" rx="4" width="58" x="230" y="44"></rect>
+<text class="b" text-anchor="middle" x="259.0" y="66">#4</text>
+<text class="s" text-anchor="middle" x="259.0" y="84">edit</text>
+<rect class="grey" height="54" rx="4" width="58" x="300" y="44"></rect>
+<rect class="box dash" height="54" rx="4" stroke-opacity=".6" width="58" x="300" y="44"></rect>
+<text class="s" text-anchor="middle" x="329.0" y="66">#5</text>
+<text class="s" text-anchor="middle" x="329.0" y="84">rolled back</text>
+<rect class="grey" height="54" rx="4" width="58" x="370" y="44"></rect>
+<rect class="box dash" height="54" rx="4" stroke-opacity=".6" width="58" x="370" y="44"></rect>
+<text class="s" text-anchor="middle" x="399.0" y="66">#6</text>
+<text class="s" text-anchor="middle" x="399.0" y="84">rolled back</text>
+<rect class="grey" height="54" rx="4" width="58" x="440" y="44"></rect>
+<rect class="box dash" height="54" rx="4" stroke-opacity=".6" width="58" x="440" y="44"></rect>
+<text class="s" text-anchor="middle" x="469.0" y="66">#7</text>
+<text class="s" text-anchor="middle" x="469.0" y="84">rolled back</text>
+<rect class="grey" height="54" rx="4" width="58" x="510" y="44"></rect>
+<rect class="box dash" height="54" rx="4" stroke-opacity=".6" width="58" x="510" y="44"></rect>
+<text class="s" text-anchor="middle" x="539.0" y="66">#8</text>
+<text class="s" text-anchor="middle" x="539.0" y="84">rolled back</text>
+<rect class="grey" height="54" rx="4" width="58" x="580" y="44"></rect>
+<rect class="box dash" height="54" rx="4" stroke-opacity=".6" width="58" x="580" y="44"></rect>
+<text class="s" text-anchor="middle" x="609.0" y="66">#9</text>
+<text class="s" text-anchor="middle" x="609.0" y="84">rolled back</text>
+<rect class="grey" height="54" rx="4" width="58" x="650" y="44"></rect>
+<rect class="box dash" height="54" rx="4" stroke-opacity=".6" width="58" x="650" y="44"></rect>
+<text class="s" text-anchor="middle" x="679.0" y="66">#10</text>
+<text class="s" text-anchor="middle" x="679.0" y="84">rolled back</text>
+<rect class="box tint" height="54" rx="4" width="58" x="720" y="44"></rect>
+<rect class="acc" height="54" rx="4" width="58" x="720" y="44"></rect>
+<text class="b a" text-anchor="middle" x="749.0" y="66">#11</text>
+<text class="s" text-anchor="middle" x="749.0" y="84">rollback</text>
+<rect class="box" height="54" rx="4" width="58" x="790" y="44"></rect>
+<text class="b" text-anchor="middle" x="819.0" y="66">#12</text>
+<text class="s" text-anchor="middle" x="819.0" y="84">edit</text>
+<text class="b" text-anchor="start" x="20" y="158">Snapshot of the case after each change (kept in the project)</text>
+<rect class="box" height="30" rx="3" width="42" x="28" y="170"></rect>
+<text class="s" text-anchor="middle" x="49.0" y="190">S1</text>
+<line class="thin" x1="49.0" x2="49.0" y1="98" y2="170"></line>
+<rect class="box" height="30" rx="3" width="42" x="98" y="170"></rect>
+<text class="s" text-anchor="middle" x="119.0" y="190">S2</text>
+<line class="thin" x1="119.0" x2="119.0" y1="98" y2="170"></line>
+<rect class="box" height="30" rx="3" width="42" x="168" y="170"></rect>
+<text class="s" text-anchor="middle" x="189.0" y="190">S3</text>
+<line class="thin" x1="189.0" x2="189.0" y1="98" y2="170"></line>
+<rect class="box" height="30" rx="3" width="42" x="238" y="170"></rect>
+<text class="s" text-anchor="middle" x="259.0" y="190">S4</text>
+<line class="thin" x1="259.0" x2="259.0" y1="98" y2="170"></line>
+<rect class="box dash" height="30" rx="3" width="42" x="308" y="170"></rect>
+<text class="s" text-anchor="middle" x="329.0" y="190">S5</text>
+<line class="thin" x1="329.0" x2="329.0" y1="98" y2="170"></line>
+<rect class="box dash" height="30" rx="3" width="42" x="378" y="170"></rect>
+<text class="s" text-anchor="middle" x="399.0" y="190">S6</text>
+<line class="thin" x1="399.0" x2="399.0" y1="98" y2="170"></line>
+<rect class="box dash" height="30" rx="3" width="42" x="448" y="170"></rect>
+<text class="s" text-anchor="middle" x="469.0" y="190">S7</text>
+<line class="thin" x1="469.0" x2="469.0" y1="98" y2="170"></line>
+<rect class="box dash" height="30" rx="3" width="42" x="518" y="170"></rect>
+<text class="s" text-anchor="middle" x="539.0" y="190">S8</text>
+<line class="thin" x1="539.0" x2="539.0" y1="98" y2="170"></line>
+<rect class="box dash" height="30" rx="3" width="42" x="588" y="170"></rect>
+<text class="s" text-anchor="middle" x="609.0" y="190">S9</text>
+<line class="thin" x1="609.0" x2="609.0" y1="98" y2="170"></line>
+<rect class="box dash" height="30" rx="3" width="42" x="658" y="170"></rect>
+<text class="s" text-anchor="middle" x="679.0" y="190">S10</text>
+<line class="thin" x1="679.0" x2="679.0" y1="98" y2="170"></line>
+<rect class="box" height="30" rx="3" width="42" x="798" y="170"></rect>
+<text class="s" text-anchor="middle" x="819.0" y="190">S12</text>
+<line class="thin" x1="819.0" x2="819.0" y1="98" y2="170"></line>
+<path class="acc" d="M749.0 98 V240 H259.0 V200" marker-end="url(#fig-history-timeline-aa)"></path>
+<text class="a" text-anchor="middle" x="504.0" y="232">the case is put back to S4</text>
+<path class="acc dash" d="M735.0 98 V218 H679.0 V200" marker-end="url(#fig-history-timeline-aa)"></path>
+<text class="s" text-anchor="start" x="20" y="278">Changes #5 to #10 stay listed for audit. The dashed arrow marks S10, held as the “before” snapshot that Undo rollback restores.</text>
+<text class="s" text-anchor="start" x="20" y="298">A new edit (#12) is recorded after the rollback entry and ends the chance to undo it.</text>
+</svg>
+<figcaption><span class="caption-label">FIG 11.3</span> A history of ten edits rolled back to change 4. Changes 5 to 10 are marked rolled back; the rollback is entry 11, and a new edit follows.<a class="footnote-ref" href="#fn3" id="fnref3" role="doc-noteref"><sup>3</sup></a></figcaption>
+</figure>
+<h3 data-number="11.7.2" id="projects-history-and-recovery-when-a-rollback-is-refused"><span class="header-section-number">11.7.2</span> When a rollback is refused<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-when-a-rollback-is-refused">#</a></h3>
+<p>A rollback is refused, and the case stays unchanged, when:</p>
+<ul>
+<li>the mesher or the solver is running (the message names the job and how to stop it);</li>
+<li>the target has no snapshot, for example an entry made before snapshots existed;</li>
+<li>the target is already rolled back;</li>
+<li>the target is the latest change, because there is nothing to roll back.</li>
+</ul>
+<p>The row then shows <strong>Roll back to here</strong> disabled, with <code>Cannot roll back to here: &lt;reason&gt;</code> under it (<a class="xref xref-tbl" href="s06-history-trust.html#tbl:s06-rollback-reasons">Table 18.6</a>).</p>
+<h3 data-number="11.7.3" id="projects-history-and-recovery-undo-rollback"><span class="header-section-number">11.7.3</span> Undo rollback<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-undo-rollback">#</a></h3>
+<p>Immediately after a rollback, <strong>Undo rollback</strong> restores the exact state from before it, using the <code>before_snapshot</code>. It appends a <code>rollback_undo</code> entry, “Undid the roll-back to change #N”. The option exists only while nothing but meta entries and recovery notes follow the rollback. A <strong>new edit ends it</strong>: after that the state before the rollback is no longer the parent of your current case.</p>
+<h3 data-number="11.7.4" id="projects-history-and-recovery-an-interrupted-rollback"><span class="header-section-number">11.7.4</span> An interrupted rollback<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-an-interrupted-rollback">#</a></h3>
+<p>Rollback is a multi-step operation on several files, and a crash during it could leave a mix. That is why a journal is written first. If the application starts and finds a journal, it knows a rollback did not finish. It restores the state from before the rollback. The result is that the case equals the state before the rollback began, with 0 differences, and none of the interrupted rollback is partly applied.</p>
+<p>Changing the case files for the mesh and the Case Setup uses fingerprints, 64-bit FNV-1a hashes of each file. Undo uses them to detect that the files on disk do not match what the snapshot expects. If the mesh on disk differs, the undo is refused. The Case Setup files are rewritten all together or not at all.</p>
+<h2 data-number="11.8" id="projects-history-and-recovery-out-of-date-marks"><span class="header-section-number">11.8</span> Out-of-date marks<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-out-of-date-marks">#</a></h2>
+<p>A rollback or suppression can change what an existing mesh and its results were built from. The mesh then no longer matches the inputs. The application marks this explicitly.</p>
+<p><strong>What triggers it.</strong> A rollback or suppression that alters the geometry, patches, domain, refinement boxes, material point or mesh settings. A change to Case Setup values only does not change the mesh.</p>
+<p><strong>What is marked.</strong> The existing mesh and every result built on it.</p>
+<p><strong>Where it is shown.</strong> The Mesh Workspace (S-02), Run &amp; Monitor (S-04) and Post-Processing (S-05) each show the heading <code>Mesh out of date</code> and the text <code>The mesh is out of date: change #4 (&lt;description&gt;) was suppressed. Next: click "Mesh" on the Mesh Workspace (S-02).</code> (<code>rolled back</code> for a roll-back). The credibility record (Chapter 15) of the affected results carries the line <code>Built on an out-of-date mesh: …</code>.</p>
+<p><strong>What is refused.</strong> Clicking Run does not start a solver: <code>Cannot run the solver: the mesh is out of date, because change #4 (&lt;description&gt;) was suppressed.</code> / <code>Next: click "Mesh" on the Mesh Workspace (S-02), then click Run again.</code></p>
+<p><strong>When it clears.</strong> After a new mesh run, or when a state comparison finds <strong>0 differences</strong> between the current case and the state the mesh was built from. If the comparison finds even one difference, the mark stays. A second rollback that returns the case to the state the mesh was built from clears it, and the mesh is valid again without re-meshing.</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>An example sequence.</strong> Change #3 imports a wing, #4 sets a refinement box to level 5, and you mesh and solve. You then suppress #4.</p>
+<ol type="1">
+<li>The mesh was built with the box. The case inputs now lack it. The mesh is marked out of date, and the three screens say so and name change #4.</li>
+<li>Run is refused with a message that names change #4 and tells you to click Mesh.</li>
+<li>If a later action returns the case to exactly the state the mesh was built from, and the state comparison finds 0 differences, the mark clears and the earlier mesh and results are valid again. With even one difference, the mark stays.</li>
+</ol>
+</div>
+<h2 data-number="11.9" id="projects-history-and-recovery-key-points"><span class="header-section-number">11.9</span> Key points<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-key-points">#</a></h2>
+<ul>
+<li>A project is a folder of plain-text files. The history is append-only JSON lines.</li>
+<li>Every write is atomic: temporary file, flush, rename. A left-over lock marks an unclean shutdown.</li>
+<li>Autosave alternates between two segments, every 30 s by default, and recovery chooses the newest readable state.</li>
+<li>The history records edits when they complete. Meta entries (suppression, rollback and their undo) are never replayed.</li>
+<li>Suppression is derived by replay. Dependencies are found, named and resolved together, never dropped silently.</li>
+<li>A snapshot holds case inputs, not results. Large files are stored once by their SHA-256 hash.</li>
+<li>Rollback restores a snapshot with 0 differences, keeps later changes for audit only, and can be undone until you make a new edit.</li>
+<li>An interrupted rollback returns to the state before it.</li>
+<li>A rollback or suppression that changes mesh inputs marks the mesh and results out of date. The mark clears only on a state comparison with 0 differences.</li>
+</ul>
+<h2 data-number="11.10" id="projects-history-and-recovery-check-your-understanding"><span class="header-section-number">11.10</span> Check your understanding<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-check-your-understanding">#</a></h2>
+<ol type="1">
+<li>Why does the history use an append-only file instead of editing entries when you suppress a change?</li>
+<li>Why does a left-over lock file trigger a recovery offer, while a missing lock file does not?</li>
+<li>You roll back to change 4 of 10, then change a boundary value. Can you still undo the rollback?</li>
+<li>A solver run is in progress. You click Suppress this change. What happens?</li>
+<li>Two snapshots refer to the same 400 MB mesh. How much disk space do the two meshes take?</li>
+</ol>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p><strong>Answers.</strong></p>
+<ol type="1">
+<li>The log is the audit trail. Editing it would remove the evidence of what happened. Replay derives the suppressed state from the log, so the log stays complete.</li>
+<li>The operating system releases the lock when the process ends, whatever the cause. A lock file with nothing holding it means the last session did not close the project normally.</li>
+<li>No. A new edit ends the chance to undo. Only meta entries and recovery notes may follow the rollback entry.</li>
+<li>The action is refused and the case stays unchanged. The message names the running job and says how to stop it.</li>
+<li>About 400 MB, one blob. The snapshots refer to it by hash.</li>
+</ol>
+</div>
+<aside class="footnotes footnotes-end-of-document" id="footnotes" role="doc-endnotes">
+<hr/>
+<ol>
+<li id="fn1"><p>Example numbering. The rules are those of Table <a class="xref xref-tbl" href="projects-history-and-recovery.html#tbl:deps">Table 11.4</a>.<a class="footnote-back" href="#fnref1" role="doc-backlink">↩︎</a></p></li>
+<li id="fn2"><p>The figure is schematic. The project-store crate writes <code>&lt;name&gt;.snapshots/entries/&lt;n&gt;.json</code>, <code>&lt;name&gt;.snapshots/deltas/&lt;n&gt;.json</code> and <code>&lt;name&gt;.snapshots/objects/&lt;sha256&gt;</code>; the journal is <code>&lt;name&gt;.rollback-journal.json</code> beside the project file (Chapter 53).<a class="footnote-back" href="#fnref2" role="doc-backlink">↩︎</a></p></li>
+<li id="fn3"><p>Example numbering.<a class="footnote-back" href="#fnref3" role="doc-backlink">↩︎</a></p></li>
+</ol>
+</aside>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/16-projects-history-and-recovery.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="numerical-trust.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 10: Numerical Trust</span></a><a class="pager-next" rel="next" href="glossary.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 12: Glossary</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#projects-history-and-recovery-what-you-will-learn">What you will learn</a></li><li class="toc-l2"><a href="#projects-history-and-recovery-the-project-folder">The project folder</a></li><li class="toc-l2"><a href="#projects-history-and-recovery-crash-safe-saving">Crash-safe saving</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-autosave">Autosave</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-recovery">Recovery</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-undo-and-redo">Undo and redo</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-damaged-files-and-backups">Damaged files and backups</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-earlier-versions">Earlier versions</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-disk-space">Disk space</a></li><li class="toc-l2"><a href="#projects-history-and-recovery-the-change-history">The change history</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-entry-fields">Entry fields</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-kinds-of-entry">Kinds of entry</a></li><li class="toc-l2"><a href="#projects-history-and-recovery-suppression">Suppression</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-dependencies">Dependencies</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-why-a-change-cannot-be-suppressed">Why a change cannot be suppressed</a></li><li class="toc-l2"><a href="#projects-history-and-recovery-snapshots">Snapshots</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-the-blob-store">The blob store</a></li><li class="toc-l2"><a href="#projects-history-and-recovery-rollback">Rollback</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-what-happens">What happens</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-when-a-rollback-is-refused">When a rollback is refused</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-undo-rollback">Undo rollback</a></li><li class="toc-l3"><a href="#projects-history-and-recovery-an-interrupted-rollback">An interrupted rollback</a></li><li class="toc-l2"><a href="#projects-history-and-recovery-out-of-date-marks">Out-of-date marks</a></li><li class="toc-l2"><a href="#projects-history-and-recovery-key-points">Key points</a></li><li class="toc-l2"><a href="#projects-history-and-recovery-check-your-understanding">Check your understanding</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

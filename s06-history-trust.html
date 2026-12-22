@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>18 S-06 History &amp; Trust - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="18 S-06 History &amp; Trust - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/s06-history-trust.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html" aria-current="page"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+  <ul class="nav-sections">
+<li><a href="#s06-history-trust-purpose">Purpose</a></li><li><a href="#s06-history-trust-the-change-history">The change history</a></li><li><a href="#s06-history-trust-mesh-convergence-gci-study">Mesh Convergence / GCI Study</a></li><li><a href="#s06-history-trust-credibility-record">Credibility Record</a></li><li><a href="#s06-history-trust-handling-marking">Handling marking</a></li><li><a href="#s06-history-trust-earlier-versions">Earlier versions</a></li><li><a href="#s06-history-trust-worked-example-suppress-an-inlet-velocity-edit">Worked example: suppress an inlet velocity edit</a></li><li><a href="#s06-history-trust-worked-example-a-three-mesh-study">Worked example: a three-mesh study</a></li><li><a href="#s06-history-trust-study-form-validation">Study form validation</a></li><li><a href="#s06-history-trust-reading-the-credibility-record">Reading the credibility record</a></li><li><a href="#s06-history-trust-keyboard-use">Keyboard use</a></li><li><a href="#s06-history-trust-frequently-needed-answers">Frequently needed answers</a></li><li><a href="#s06-history-trust-messages">Messages</a></li><li><a href="#s06-history-trust-tips">Tips</a></li><li><a href="#s06-history-trust-common-mistakes">Common mistakes</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part III</span><span class="sep" aria-hidden="true">/</span><span>Chapter 18</span></p>
+    <h1 id="s06-history-trust">S-06 History & Trust</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#s06-history-trust-purpose">Purpose</a></li><li class="toc-l2"><a href="#s06-history-trust-the-change-history">The change history</a></li><li class="toc-l3"><a href="#s06-history-trust-states">States</a></li><li class="toc-l3"><a href="#s06-history-trust-the-table">The table</a></li><li class="toc-l3"><a href="#s06-history-trust-what-the-history-records">What the history records</a></li><li class="toc-l3"><a href="#s06-history-trust-why-a-change-cannot-be-suppressed">Why a change cannot be suppressed</a></li><li class="toc-l3"><a href="#s06-history-trust-procedure-suppress-a-change">Procedure: suppress a change</a></li><li class="toc-l3"><a href="#s06-history-trust-suppressing-a-change-that-others-depend-on">Suppressing a change that others depend on</a></li><li class="toc-l3"><a href="#s06-history-trust-procedure-restore-a-change">Procedure: restore a change</a></li><li class="toc-l3"><a href="#sec:s06-rollback">Procedure: roll back to a change</a></li><li class="toc-l3"><a href="#s06-history-trust-procedure-undo-a-roll-back">Procedure: undo a roll-back</a></li><li class="toc-l3"><a href="#s06-history-trust-the-mesh-after-a-suppression-or-roll-back">The mesh after a suppression or roll-back</a></li><li class="toc-l3"><a href="#s06-history-trust-while-a-job-runs">While a job runs</a></li><li class="toc-l2"><a href="#s06-history-trust-mesh-convergence-gci-study">Mesh Convergence / GCI Study</a></li><li class="toc-l3"><a href="#s06-history-trust-method">Method</a></li><li class="toc-l3"><a href="#s06-history-trust-states-2">States</a></li><li class="toc-l3"><a href="#s06-history-trust-procedure-run-a-study">Procedure: run a study</a></li><li class="toc-l2"><a href="#s06-history-trust-credibility-record">Credibility Record</a></li><li class="toc-l3"><a href="#s06-history-trust-intended-use-and-acceptability-criteria">Intended use and acceptability criteria</a></li><li class="toc-l3"><a href="#s06-history-trust-assumptions-and-limitations">Assumptions and limitations</a></li><li class="toc-l3"><a href="#s06-history-trust-compliance-claim-and-exports">Compliance claim and exports</a></li><li class="toc-l2"><a href="#s06-history-trust-handling-marking">Handling marking</a></li><li class="toc-l2"><a href="#s06-history-trust-earlier-versions">Earlier versions</a></li><li class="toc-l2"><a href="#s06-history-trust-worked-example-suppress-an-inlet-velocity-edit">Worked example: suppress an inlet velocity edit</a></li><li class="toc-l2"><a href="#s06-history-trust-worked-example-a-three-mesh-study">Worked example: a three-mesh study</a></li><li class="toc-l2"><a href="#s06-history-trust-study-form-validation">Study form validation</a></li><li class="toc-l2"><a href="#s06-history-trust-reading-the-credibility-record">Reading the credibility record</a></li><li class="toc-l2"><a href="#s06-history-trust-keyboard-use">Keyboard use</a></li><li class="toc-l2"><a href="#s06-history-trust-frequently-needed-answers">Frequently needed answers</a></li><li class="toc-l2"><a href="#s06-history-trust-messages">Messages</a></li><li class="toc-l2"><a href="#s06-history-trust-tips">Tips</a></li><li class="toc-l2"><a href="#s06-history-trust-common-mistakes">Common mistakes</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p>The <strong>History &amp; Trust</strong> tab (page heading <code>History &amp; Trust</code>) is the audit trail of the project. It lists every recorded change, lets you suppress a change or roll the case back to an earlier change, runs a mesh-convergence study, and shows a credibility record for each run.</p>
+<p>It has these regions, top to bottom: the change history, the <strong>Mesh Convergence / GCI Study</strong>, the <strong>Credibility Record</strong> (with its acceptability criteria, assumptions register, compliance claim and exports), a folded <strong>Handling marking</strong> section and the <strong>Earlier versions</strong> list. The whole screen scrolls, so every control stays reachable at 1024 × 768.</p>
+<h2 data-number="18.1" id="s06-history-trust-purpose"><span class="header-section-number">18.1</span> Purpose<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-purpose">#</a></h2>
+<ul>
+<li>Show what changed, from what, to what and when.</li>
+<li>Remove the effect of one earlier change without undoing later ones (suppress).</li>
+<li>Return the whole case to the state after an earlier change (roll back), and undo that.</li>
+<li>Quantify discretisation error with a three-mesh study.</li>
+<li>Record how far a run can be trusted, state what the results are for and what they assume, and attach that record to the report.</li>
+<li>Export the evidence behind a run (V&amp;V report, validation and analysis report, evidence package).</li>
+<li>Mark the project with the distribution statement, export-control warning and CUI banner your organisation requires.</li>
+<li>Restore an earlier autosave or save of the project.</li>
+</ul>
+<h2 data-number="18.2" id="s06-history-trust-the-change-history"><span class="header-section-number">18.2</span> The change history<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-the-change-history">#</a></h2>
+<p>The tab re-reads the history file every time you open it. The history is stored in <code>&lt;project&gt;.history.jsonl</code>. After every recorded change the program keeps a snapshot of the case in <code>&lt;project&gt;.snapshots/</code> (Chapter 53). Roll-back and the suppression of project edits rebuild the case from these snapshots.</p>
+<h3 data-number="18.2.1" id="s06-history-trust-states"><span class="header-section-number">18.2.1</span> States<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-states">#</a></h3>
+<div class="table-wrap"><table data-num="18.1" id="tbl:25-1-states">
+<caption><span class="caption-label">TBL 18.1</span> States.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">State</th>
+<th scope="col">What you see</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Loading</strong></td>
+<td><code>Loading change history…</code>. It resolves within the same frame.</td>
+</tr>
+<tr class="even">
+<td><strong>Empty</strong></td>
+<td><code>No changes recorded yet for this case.</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Error</strong></td>
+<td><code>Could not load the change history: the history log could not be read (&lt;detail&gt;).</code> / <code>Open the project folder to check for a lock file.</code> with <strong>Retry</strong>.</td>
+</tr>
+<tr class="even">
+<td><strong>Populated</strong></td>
+<td><code>N changes recorded</code>, the snapshot count and size (for example <code>10 snapshots · 1.25 MB</code>), and the table.</td>
+</tr>
+</tbody>
+</table></div>
+<figure data-num="18.1" id="fig:s06-empty">
+<a class="figure-link" data-themed-link="1" href="img/screens/s06-history-empty-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s06-history-empty-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s06-history-empty-light.png"/><img alt="The Empty state." decoding="async" height="1000" loading="lazy" src="img/screens/s06-history-empty-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 18.1</span> The Empty state.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<figure data-num="18.2" id="fig:s06-populated">
+<a class="figure-link" data-themed-link="1" href="img/screens/s06-history-populated-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s06-history-populated-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s06-history-populated-light.png"/><img alt="The Populated state with the change table." decoding="async" height="1000" loading="lazy" src="img/screens/s06-history-populated-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 18.2</span> The Populated state with the change table.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<h3 data-number="18.2.2" id="s06-history-trust-the-table"><span class="header-section-number">18.2.2</span> The table<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-the-table">#</a></h3>
+<div class="table-wrap"><table data-num="18.2" id="tbl:25-2-the-table">
+<caption><span class="caption-label">TBL 18.2</span> The table.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Column</th>
+<th scope="col">Content</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>#</strong></td>
+<td>The ordinal of the entry, from 1. Rows are listed oldest first, so change #1 is at the top. Suppression, restoration and roll-back entries take ordinals too.</td>
+</tr>
+<tr class="even">
+<td><strong>Field</strong></td>
+<td>What changed, for example <code>Inlet velocity (m/s)</code>. Project edits show a category under the text: <code>Geometry</code>, <code>Patch</code>, <code>Domain</code>, <code>Refinement box</code>, <code>Material point</code>, <code>Mesh setting</code>, <code>Core count</code> or <code>Project</code>. Entries that record an action show its description, for example <code>Rolled back to change #4</code>.</td>
+</tr>
+<tr class="odd">
+<td><strong>Old → New</strong></td>
+<td>The value before and after. A missing value shows <code>—</code>; an empty value <code>(empty)</code>.</td>
+</tr>
+<tr class="even">
+<td><strong>Time (UTC)</strong></td>
+<td><code>YYYY-MM-DD HH:MM:SS</code>. Hover shows the full timestamp.</td>
+</tr>
+<tr class="odd">
+<td><strong>Status</strong></td>
+<td><code>Rolled back</code> or <code>Suppressed</code> when it applies, then <code>Can be suppressed</code> or <code>Cannot be suppressed: &lt;reason&gt;</code>.</td>
+</tr>
+<tr class="even">
+<td><strong>Actions</strong></td>
+<td><strong>Suppress this change</strong> or <strong>Restore this change</strong>, and <strong>Roll back to here</strong>. A disabled <strong>Roll back to here</strong> has its reason under it: <code>Cannot roll back to here: &lt;reason&gt;</code>. The latest roll-back also has <strong>Undo rollback</strong>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A row marked <code>Rolled back</code> has no buttons. It is kept for audit only.</p>
+<p>Entries are never rewritten or deleted. Every suppression, restoration, roll-back and undo adds a new entry.</p>
+<h3 data-number="18.2.3" id="s06-history-trust-what-the-history-records"><span class="header-section-number">18.2.3</span> What the history records<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-what-the-history-records">#</a></h3>
+<div class="table-wrap"><table data-num="18.3" id="tbl:s06-sources">
+<caption><span class="caption-label">TBL 18.3</span> What the history records.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Source</th>
+<th scope="col">Field text</th>
+<th scope="col">Suppressible</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Case Setup</td>
+<td><code>Patch role (&lt;patch&gt;)</code>, <code>Inlet velocity (m/s)</code>, <code>Turbulence model</code>, <code>Monitor forces and moments</code> and the other wizard fields (Chapter 22)</td>
+<td>Yes</td>
+</tr>
+<tr class="even">
+<td>Project edits</td>
+<td>A description of the edit, with the category Geometry, Patch, Domain, Refinement box, Material point, Mesh setting, Core count or Project. Edits to study parameters and the study matrix are recorded here too and show the category Project</td>
+<td>Yes, if a snapshot was kept after it</td>
+</tr>
+<tr class="odd">
+<td>A mesh run</td>
+<td>The resolution the run used (Chapter 21)</td>
+<td>No: a decision</td>
+</tr>
+<tr class="even">
+<td>A gate override</td>
+<td><code>Mesh quality gate overridden</code>, with your justification</td>
+<td>No: a decision</td>
+</tr>
+<tr class="odd">
+<td>Suppression, restoration, roll-back</td>
+<td><code>Suppression of change #N</code>, <code>Restoration of change #N</code>, <code>Rolled back to change #N</code>, <code>Undid the roll-back to change #N</code></td>
+<td>No: an action on the history</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: ORION 0.1.0 change-history kinds (Chapter 53).</em></p>
+<h3 data-number="18.2.4" id="s06-history-trust-why-a-change-cannot-be-suppressed"><span class="header-section-number">18.2.4</span> Why a change cannot be suppressed<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-why-a-change-cannot-be-suppressed">#</a></h3>
+<p>The <strong>Status</strong> column gives the reason in the form <code>Cannot be suppressed: &lt;reason&gt;</code>:</p>
+<div class="table-wrap"><table data-num="18.4" id="tbl:s06-suppress-reasons">
+<caption><span class="caption-label">TBL 18.4</span> Suppressibility reasons.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Reason</th>
+<th scope="col">What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>it records an action on the history, not an edit to the case</code></td>
+<td>Nothing. Suppression, restoration and roll-back entries are not edits.</td>
+</tr>
+<tr class="even">
+<td><code>it records a decision, not a value that can be rebuilt</code></td>
+<td>Nothing. Mesh runs and gate overrides are decisions.</td>
+</tr>
+<tr class="odd">
+<td><code>it was rolled back (change #R) and is kept for audit only</code></td>
+<td>Undo roll-back #R first, if you want the change back.</td>
+</tr>
+<tr class="even">
+<td><code>it is already suppressed; restore it instead</code></td>
+<td>Click <strong>Restore this change</strong>.</td>
+</tr>
+<tr class="odd">
+<td><code>it was recorded before the project kept a snapshot of the case after each change, so the case cannot be rebuilt without it</code></td>
+<td>Nothing. The edit predates snapshots.</td>
+</tr>
+<tr class="even">
+<td><code>&lt;job&gt; is running; stop it, then try again</code></td>
+<td>Stop the mesh run or the solver run, or wait for it to end.</td>
+</tr>
+<tr class="odd">
+<td><code>change #5 depends on it</code> / <code>changes #5 and #8 depend on it</code></td>
+<td>Click <strong>Suppress this change</strong> anyway: a dialog offers to suppress them all (below).</td>
+</tr>
+</tbody>
+</table></div>
+<p>A change depends on an earlier one when it refers to something the earlier one created. For example, an inlet-velocity edit depends on the change that gave a patch the Inlet or Freestream role, and an edit to a refinement box depends on the change that added the box.</p>
+<h3 data-number="18.2.5" id="s06-history-trust-procedure-suppress-a-change"><span class="header-section-number">18.2.5</span> Procedure: suppress a change<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-procedure-suppress-a-change">#</a></h3>
+<ol type="1">
+<li>Open <strong>History &amp; Trust</strong>.</li>
+<li>In the row of the change, click <strong>Suppress this change</strong>.</li>
+<li>In the dialog <strong>Suppress change #N?</strong> read: <code>This rebuilds the case as if change #N (&lt;field: old → new&gt;) had never been made. The suppression is recorded as a new change-history entry; "Restore this change" on its row brings it back.</code></li>
+<li>Click <strong>Suppress</strong>. <strong>Cancel</strong> has focus when the dialog opens, and Escape cancels. Focus returns to the row’s button on close.</li>
+</ol>
+<p><strong>Expected result.</strong> A report appears above the table. The row now shows <code>Suppressed</code> and the button <strong>Restore this change</strong>. A new row records the suppression.</p>
+<p>For a Case Setup edit the report is titled <code>Change #N suppressed — case rebuilt</code>. It lists <code>Fields changed as a result:</code> in a two-column table (<strong>Field</strong>, <strong>Before → After</strong>), or <code>No field changed as a result.</code> It then says what happened to the case:</p>
+<div class="table-wrap"><table data-num="18.5" id="tbl:25-4-procedure-suppress-a-change">
+<caption><span class="caption-label">TBL 18.5</span> Case Setup suppression report.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Text</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Case Setup now holds the rebuilt values.</code></td>
+<td>The wizard values changed. The case files were not yet written, or Solve is still needed.</td>
+</tr>
+<tr class="even">
+<td><code>The case dictionaries were rewritten with the rebuilt values.</code></td>
+<td>The case had been solved, and its files were rewritten.</td>
+</tr>
+<tr class="odd">
+<td><code>The rebuilt case is not valid yet: &lt;problem&gt;</code> / <code>Open Case Setup to fix it, then click Solve to write the case.</code></td>
+<td>The values no longer validate, for example because a role is now missing.</td>
+</tr>
+<tr class="even">
+<td><code>Could not suppress change #N: the case cannot take the rebuilt values (&lt;problem&gt;).</code></td>
+<td>The suppression was not applied.</td>
+</tr>
+</tbody>
+</table></div>
+<p>For a project edit the report is titled <code>Suppressed change #N.</code> and lists the changed fields in the same way. The case is rebuilt from the snapshots. If the edit changed the geometry or a mesh setting, the mesh is marked out of date (below).</p>
+<h3 data-number="18.2.6" id="s06-history-trust-suppressing-a-change-that-others-depend-on"><span class="header-section-number">18.2.6</span> Suppressing a change that others depend on<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-suppressing-a-change-that-others-depend-on">#</a></h3>
+<p><strong>Project edits.</strong> When later changes depend on the change, <strong>Suppress this change</strong> opens a dialog titled after them, for example <code>Changes #5 and #8 depend on change #3</code> (with more than six: <code>N changes depend on change #3</code>). The body reads: <code>Change #3 (&lt;description&gt;) cannot be suppressed on its own: the changes below depend on it. "Suppress them all" suppresses change #3 and each of them, rebuilding the case as if none had been made; each is recorded as its own history entry and can be restored. Nothing is suppressed until you choose.</code> A list names each dependent change. Click <strong>Suppress them all</strong>, or <strong>Cancel</strong>.</p>
+<p>The report reads <code>Suppressed change #3 together with changes #5 and #8.</code>, with a line for each dependent: <code>Change #5 (&lt;description&gt;) was suppressed with it, because it depends on change #3.</code></p>
+<strong>Case Setup edits.</strong> The dialog is titled <code>Change #X depends on change #N</code> (or <code>Changes #X, #Y depend on change #N</code>) and says that change #X applies to patch “
+<p>
+<p>“, whose role was set by change #N. It ends: <code>"Resolve and Suppress" clears that dependency on change #N, then suppresses it. Resolve this before suppressing.</code> Click <strong>Resolve and Suppress</strong>, or <strong>Cancel</strong>. The report then says <code>Change #X no longer depends on change #N.</code> for each one. Dependent Case Setup edits are kept, not suppressed.</p>
+<figure data-num="18.3" id="fig:s06-dependency">
+<a class="figure-link" data-themed-link="1" href="img/screens/s06-history-dependency-dialog-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s06-history-dependency-dialog-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s06-history-dependency-dialog-light.png"/><img alt="History &amp; Trust dependency dialog naming the dependent changes, with Cancel and the confirm button." decoding="async" height="1000" loading="lazy" src="img/screens/s06-history-dependency-dialog-light.png" style="width:70.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 18.3</span> The dependency dialog.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme.</em></p>
+<h3 data-number="18.2.7" id="s06-history-trust-procedure-restore-a-change"><span class="header-section-number">18.2.7</span> Procedure: restore a change<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-procedure-restore-a-change">#</a></h3>
+<ol type="1">
+<li>In the row marked <code>Suppressed</code>, click <strong>Restore this change</strong>. No confirmation is asked: a restore is itself the undo of a suppression, and suppressing again undoes it.</li>
+</ol>
+<p><strong>Expected result.</strong> The case is rebuilt with the change in place and a restoration entry is added. The report reads <code>Change #N restored — case rebuilt</code> for a Case Setup edit, or <code>Restored change #N.</code> for a project edit.</p>
+<h3 data-number="18.2.8" id="sec:s06-rollback"><span class="header-section-number">18.2.8</span> Procedure: roll back to a change<a aria-label="Link to this section" class="headerlink" href="#sec:s06-rollback">#</a></h3>
+<p>A roll-back returns the case to the state right after an earlier change. Later changes stay in the list, marked <code>Rolled back</code>, and are no longer applied.</p>
+<ol type="1">
+<li>In the row of the change, click <strong>Roll back to here</strong>.</li>
+<li>Read the dialog <strong>Roll back to change #N?</strong>: <code>This returns the case to the state right after change #N (&lt;description&gt;). Changes #a to #b stay listed, marked "Rolled back" and not applied. The roll-back is recorded as a new change-history entry, and "Undo rollback" returns the case to how it is now.</code></li>
+<li>Click <strong>Roll back</strong>. <strong>Cancel</strong> has focus when the dialog opens, and Escape cancels.</li>
+</ol>
+<p><strong>Expected result.</strong> The report reads <code>Rolled back to change #N.</code>, lists <code>Fields changed as a result:</code>, and says which changes are now marked <code>Rolled back</code>: <code>kept in the list for audit, not applied.</code> A new row <code>Rolled back to change #N</code> is added.</p>
+<figure data-num="18.4" id="fig:s06-rollback">
+<a class="figure-link" data-themed-link="1" href="img/screens/s06-history-rollback-dialog-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s06-history-rollback-dialog-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s06-history-rollback-dialog-light.png"/><img alt="Roll back to change #N? dialog with Cancel focused and the Roll back button." decoding="async" height="1000" loading="lazy" src="img/screens/s06-history-rollback-dialog-light.png" style="width:70.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 18.4</span> The roll-back confirmation.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme.</em></p>
+<p><strong>Roll back to here</strong> is disabled, with <code>Cannot roll back to here: &lt;reason&gt;</code> under it, when:</p>
+<div class="table-wrap"><table data-num="18.6" id="tbl:s06-rollback-reasons">
+<caption><span class="caption-label">TBL 18.6</span> Roll-back refusals.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Reason</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>the case is already in the state after this change</code></td>
+<td>It is the newest change.</td>
+</tr>
+<tr class="even">
+<td><code>it was rolled back by change #B; undo that roll-back first</code></td>
+<td>The change was rolled back.</td>
+</tr>
+<tr class="odd">
+<td><code>no snapshot of the case was kept after this change, so the case cannot be returned to it</code></td>
+<td>The change predates snapshots.</td>
+</tr>
+<tr class="even">
+<td><code>no snapshot of the case as it is now exists to go back to</code></td>
+<td>No snapshot exists to return to afterwards.</td>
+</tr>
+<tr class="odd">
+<td><code>&lt;job&gt; is running; stop it, then try again</code></td>
+<td>A mesh or solver run is in progress.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 data-number="18.2.9" id="s06-history-trust-procedure-undo-a-roll-back"><span class="header-section-number">18.2.9</span> Procedure: undo a roll-back<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-procedure-undo-a-roll-back">#</a></h3>
+<p><strong>Undo rollback</strong> is on the row of the latest roll-back, as long as no edit has been made after it. Hover text: <code>Return the case to how it was before roll-back #N</code>.</p>
+<ol type="1">
+<li>Click <strong>Undo rollback</strong>. No confirmation is asked.</li>
+</ol>
+<p><strong>Expected result.</strong> The report reads <code>Undid the roll-back to change #N.</code>, and the changes it marked are <code>no longer marked "Rolled back"</code>. A new row records the undo.</p>
+<h3 data-number="18.2.10" id="s06-history-trust-the-mesh-after-a-suppression-or-roll-back"><span class="header-section-number">18.2.10</span> The mesh after a suppression or roll-back<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-the-mesh-after-a-suppression-or-roll-back">#</a></h3>
+<p>A suppression or roll-back that changes the geometry, patches, domain, refinement boxes, material point or mesh settings makes the existing mesh out of date. Mesh, Run &amp; Monitor and Post-Processing then show the heading <code>Mesh out of date</code> and <code>The mesh is out of date: change #4 (&lt;description&gt;) was suppressed. Next: click "Mesh" on the Mesh Workspace (S-02).</code> <strong>Run</strong> is refused with <code>Cannot run the solver: the mesh is out of date, because change #4 (…) was suppressed.</code> / <code>Next: click "Mesh" on the Mesh Workspace (S-02), then click Run again.</code> The credibility record of results built on that mesh carries <code>Built on an out-of-date mesh: …</code>.</p>
+<p>The mark clears after a new mesh run, or when the mesh inputs again match those the mesh was built from exactly (for example after you restore the change).</p>
+<h3 data-number="18.2.11" id="s06-history-trust-while-a-job-runs"><span class="header-section-number">18.2.11</span> While a job runs<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-while-a-job-runs">#</a></h3>
+<p>While a mesh run or the solver runs, a notice at the top reads <code>Suppressing and rolling back are unavailable while a job runs</code> and <code>&lt;job&gt; is running. Stop it on Run &amp; Monitor (S-04) — or wait for it to finish — then try again.</code> <strong>Suppress this change</strong>, <strong>Restore this change</strong>, <strong>Roll back to here</strong> and <strong>Undo rollback</strong> are disabled.</p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>A suppression or roll-back rewrites the case. Results of runs already made do not change, and they no longer match the case. Run again afterwards.</p>
+</div>
+<h2 data-number="18.3" id="s06-history-trust-mesh-convergence-gci-study"><span class="header-section-number">18.3</span> Mesh Convergence / GCI Study<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-mesh-convergence-gci-study">#</a></h2>
+<p>This region answers: how much does the result change when the mesh gets finer? It meshes and solves the case on three meshes, computes the Grid Convergence Index (GCI), and gives a pass or fail against a tolerance you set.</p>
+<h3 data-number="18.3.1" id="s06-history-trust-method"><span class="header-section-number">18.3.1</span> Method<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-method">#</a></h3>
+<p>With three meshes of cell counts <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">N</mi><mn>1</mn></msub><mo>&gt;</mo><msub><mi class="v">N</mi><mn>2</mn></msub><mo>&gt;</mo><msub><mi class="v">N</mi><mn>3</mn></msub></mrow><annotation encoding="application/x-tex">N_1 &gt; N_2 &gt; N_3</annotation></semantics></math>, the representative cell sizes are <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">h</mi><mi class="v">i</mi></msub><mo>=</mo><msubsup><mi class="v">N</mi><mi class="v">i</mi><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>3</mn></mrow></msubsup></mrow><annotation encoding="application/x-tex">h_i = N_i^{-1/3}</annotation></semantics></math> and the refinement ratios <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">r</mi><mn>21</mn></msub><mo>=</mo><msub><mi class="v">h</mi><mn>2</mn></msub><mi>/</mi><msub><mi class="v">h</mi><mn>1</mn></msub></mrow><annotation encoding="application/x-tex">r_{21} = h_2/h_1</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">r</mi><mn>32</mn></msub><mo>=</mo><msub><mi class="v">h</mi><mn>3</mn></msub><mi>/</mi><msub><mi class="v">h</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">r_{32} = h_3/h_2</annotation></semantics></math>. The apparent order <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math> is found by fixed-point iteration, the extrapolated value <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ϕ</mi><mtext mathvariant="normal">ext</mtext></msub><annotation encoding="application/x-tex">\phi_\text{ext}</annotation></semantics></math> from the two finest meshes, and</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mn>21</mn></msub><mo>=</mo><mfrac><mrow><msub><mi class="v">F</mi><mi class="v">s</mi></msub><mspace width="0.167em"></mspace><msub><mi class="v">e</mi><mrow><mi class="v">a</mi><mo>,</mo><mn>21</mn></mrow></msub></mrow><mrow><msubsup><mi class="v">r</mi><mn>21</mn><mrow><mspace width="0.167em"></mspace><mi class="v">p</mi></mrow></msubsup><mo>−</mo><mn>1</mn></mrow></mfrac><mo>,</mo><mspace width="2.0em"></mspace><msub><mi class="v">F</mi><mi class="v">s</mi></msub><mo>=</mo><mn>1.25</mn><mo>,</mo><mspace width="2.0em"></mspace><msub><mi class="v">e</mi><mrow><mi class="v">a</mi><mo>,</mo><mn>21</mn></mrow></msub><mo>=</mo><mrow><mo form="prefix" stretchy="true">|</mo><mfrac><mrow><msub><mi class="v">ϕ</mi><mn>1</mn></msub><mo>−</mo><msub><mi class="v">ϕ</mi><mn>2</mn></msub></mrow><msub><mi class="v">ϕ</mi><mn>1</mn></msub></mfrac><mo form="postfix" stretchy="true">|</mo></mrow><mi>.</mi></mrow><annotation encoding="application/x-tex">\mathrm{GCI}_{21} = \frac{F_s\, e_{a,21}}{r_{21}^{\,p} - 1},\qquad F_s = 1.25,\qquad e_{a,21} = \left|\frac{\phi_1 - \phi_2}{\phi_1}\right|.</annotation></semantics></math></p>
+<p>This follows Celik, Ghia, Roache et al. <span class="citation" data-cites="celik2008">(<a href="bibliography.html#ref-celik2008" role="doc-biblioref">Celik et al. 2008</a>)</span>. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ϕ</mi><mi class="v">i</mi></msub><annotation encoding="application/x-tex">\phi_i</annotation></semantics></math> is the output quantity (Cd, Cl or Cm) on mesh <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>. In the screen <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">h</mi><mi class="v">i</mi></msub><mo>=</mo><msubsup><mi class="v">N</mi><mi class="v">i</mi><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mi class="v">d</mi></mrow></msubsup></mrow><annotation encoding="application/x-tex">h_i = N_i^{-1/d}</annotation></semantics></math> with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">d</mi><mo>=</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">d = 3</annotation></semantics></math> for a 3D case and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">d</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">d = 2</annotation></semantics></math> for a 2D case (a case whose front and back patches are <code>empty</code> and one cell thick); the formula above is written for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">d</mi><mo>=</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">d = 3</annotation></semantics></math>. The asymptotic-range check evaluates <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mn>32</mn></msub><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><msubsup><mi class="v">r</mi><mn>21</mn><mrow><mspace width="0.167em"></mspace><mi class="v">p</mi></mrow></msubsup><mspace width="0.167em"></mspace><msub><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mn>21</mn></msub><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\mathrm{GCI}_{32}/(r_{21}^{\,p}\,\mathrm{GCI}_{21})</annotation></semantics></math>, which passes when it lies within 0.10 of 1. The verdict passes when <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mn>21</mn></msub><annotation encoding="application/x-tex">\mathrm{GCI}_{21}</annotation></semantics></math> is at most the tolerance.</p>
+<h3 data-number="18.3.2" id="s06-history-trust-states-2"><span class="header-section-number">18.3.2</span> States<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-states-2">#</a></h3>
+<p>Before a study: <code>No convergence study yet for this case.</code> and the button <strong>New Convergence Study…</strong>.</p>
+<h3 data-number="18.3.3" id="s06-history-trust-procedure-run-a-study"><span class="header-section-number">18.3.3</span> Procedure: run a study<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-procedure-run-a-study">#</a></h3>
+<ol type="1">
+<li><p>Click <strong>New Convergence Study…</strong>.</p></li>
+<li><p>In the form <strong>New Convergence Study</strong> set:</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Default</th>
+<th scope="col">Range</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Refinement ratio</strong></td>
+<td><code>√2 (1.41)</code></td>
+<td><code>√2 (1.41)</code> or <code>2.0</code></td>
+<td>Ratio between successive meshes.</td>
+</tr>
+<tr class="even">
+<td><strong>Output quantities</strong></td>
+<td>Cd on</td>
+<td>Cd, Cl, Cm</td>
+<td>The quantities the study evaluates.</td>
+</tr>
+<tr class="odd">
+<td><strong>GCI tolerance (%)</strong></td>
+<td>3</td>
+<td>greater than 0 and at most 100</td>
+<td>The pass threshold.</td>
+</tr>
+</tbody>
+</table></div></li>
+<li><p>Click <strong>Start study</strong> (or <strong>Cancel</strong>).</p></li>
+</ol>
+<p><strong>Expected result.</strong> <code>Preparing meshes — copying the case for the three-mesh study…</code>, then <code>Running convergence study — mesh N of 3: &lt;stage&gt;</code>. A table lists each mesh with <strong>Mesh</strong>, <strong>Cells</strong> and <strong>Status</strong>: <code>Queued</code>, <code>Meshing</code>, <code>Solving</code>, <code>Done</code> or <code>Failed — &lt;why&gt;</code>. <strong>Cancel study</strong> stops it. The study uses the installation chosen in Settings and the core count of the Mesh screen. It works on copies of the case in folders named <code>convergence-study-&lt;id&gt;</code>, created beside the base case (Chapter 53).</p>
+<p>When it ends, the screen shows <code>Last study: refinement ratio R · tolerance T%</code> and each quantity gets a line:</p>
+<p><code>&lt;Quantity&gt;: GCI = X% · p = Y · Asymptotic range: Pass/Fail (ratio R, band ±10%) · Verdict: Pass/Fail (tolerance T%)</code></p>
+<p>A line that fails either check is drawn in the error colour. Under the lines are:</p>
+<ul>
+<li>a table of the three meshes with <strong>Mesh</strong>, <strong>Cells</strong>, <strong>Status</strong>, <strong>Mesh version</strong> and <strong>Mesh on disk</strong> (each mesh is linked to the mesh version it was built from, and the screen warns when a mesh no longer matches);</li>
+<li>for each quantity, a plot headed <code>&lt;Quantity&gt; against cell size (extrapolated to zero cell size)</code>: the value on each mesh against the cell size <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">h</mi><annotation encoding="application/x-tex">h</annotation></semantics></math>, a <strong>GCI error bar</strong> on each point and the <strong>Extrapolated</strong> value at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">h</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">h = 0</annotation></semantics></math>, with the same numbers in a table under it (<strong>Mesh</strong>, <strong>Cells</strong>, <strong>h</strong>, the quantity, <strong>± GCI</strong>).</li>
+</ul>
+<p>A study refuses to compute and says why when two meshes give the same value, a value is zero, or the order iteration does not converge.</p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>A study meshes and solves three times. On a fine base mesh it can take hours and large disk space. Start from the coarsest mesh that is still meaningful.</p>
+</div>
+<h2 data-number="18.4" id="s06-history-trust-credibility-record"><span class="header-section-number">18.4</span> Credibility Record<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-credibility-record">#</a></h2>
+<p>The card <strong>Credibility Record</strong> summarises how far a run can be trusted. Click <strong>View Credibility Record</strong> (and <strong>Hide Credibility Record</strong>) to show or hide it. With no run, it says <code>No runs yet — run the solver to create a credibility record.</code> <strong>Attach to Report</strong> is next to it and is enabled while the record is shown.</p>
+<p>The list <strong>Run</strong> picks the run. The record has four items.</p>
+<div class="table-wrap"><table data-num="18.7" id="tbl:25-5-credibility-record">
+<caption><span class="caption-label">TBL 18.7</span> Credibility Record.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Item</th>
+<th scope="col">Done when</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Mesh convergence (GCI)</strong></td>
+<td>A completed convergence study of this case covers this run.</td>
+</tr>
+<tr class="even">
+<td><strong>Iterative convergence</strong></td>
+<td>The run ended <code>Converged</code>.</td>
+</tr>
+<tr class="odd">
+<td><strong>Code verification basis</strong></td>
+<td>You chose a reference case in <strong>Code verification basis</strong>.</td>
+</tr>
+<tr class="even">
+<td><strong>Validation basis</strong></td>
+<td>You chose a reference case in <strong>Validation basis</strong>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>An item that is missing reads <code>Not Done — &lt;reason&gt;</code>, for example <code>Not Done — no completed convergence study for this case</code>. The two basis items are chosen per run with the lists <strong>Code verification basis</strong> and <strong>Validation basis</strong>, each offering <code>None</code> and the reference library below. A chosen basis reads <code>Done</code> followed by <code>Library: &lt;name&gt; — data source: &lt;source&gt;; tolerance: &lt;tolerance&gt;</code>. The choice is stored with the project in <code>&lt;project&gt;.credibility.json</code>.</p>
+<p>The reference library lists benchmark cases with their data source and tolerance: <strong>Roache grid convergence data set</strong> (<code>roache-gci</code>), <strong>Flat plate force coefficients</strong> (<code>flat-plate-forces</code>), <strong>Flat plate y-plus</strong> (<code>flat-plate-yplus</code>), <strong>Laminar pipe flow (wedge mesh)</strong> (<code>pipe-wedge</code>) and <strong>Flat plate at Mach 6</strong> (<code>flat-plate-mach6</code>). The library names a benchmark; it does not run it for you.</p>
+<p><strong>Attach to Report</strong> adds the record to the Post-Processing report (toast: <code>Credibility record attached to the report.</code>). The attached lines include the four items, the acceptability results, the assumptions register and the compliance claim below, and they carry the <code>Built on an out-of-date mesh</code> flag when it applies.</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>A completed record states what was done. It does not certify that the solution is correct.</p>
+</div>
+<h3 data-number="18.4.1" id="s06-history-trust-intended-use-and-acceptability-criteria"><span class="header-section-number">18.4.1</span> Intended use and acceptability criteria<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-intended-use-and-acceptability-criteria">#</a></h3>
+<p>Under the heading <strong>Intended use and acceptability criteria</strong>:</p>
+<ol type="1">
+<li>Type what the results are for in <strong>Intended use</strong> (for example <code>cruise drag of the baseline wing for trade studies</code>). It is saved when the field loses focus.</li>
+<li>To add a criterion, choose <strong>Quantity</strong> (CL, CD or Cm), type a <strong>Reference value</strong> and a <strong>Tolerance</strong>, choose <strong>Tolerance unit</strong> (<code>% of reference</code> or <code>absolute</code>) and click <strong>Add criterion</strong>. A bad value shows its error next to the field and focus moves to it.</li>
+<li>Each criterion then reads <code>PASS — CD within 2 % of 0.03: measured 0.0305</code> or <code>FAIL — …</code>. The measured value is the mean of the last 10 % of the run’s force-coefficient samples. If the run wrote none, the line says so and reads <code>NOT JUDGED</code>. <strong>Remove</strong> deletes a criterion.</li>
+</ol>
+<h3 data-number="18.4.2" id="s06-history-trust-assumptions-and-limitations"><span class="header-section-number">18.4.2</span> Assumptions and limitations<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-assumptions-and-limitations">#</a></h3>
+<p>The register lists what the results assume. Entries written from Case Setup and the mesh are tagged <code>(from setup)</code>: steady or transient flow, incompressible or compressible, isothermal, the constant kinematic viscosity, the RANS turbulence model, wall functions or a resolved wall, symmetry planes, a two-dimensional (<code>empty</code>) or axisymmetric (<code>wedge</code>) mesh. They follow the setup while the record is open. Add your own in <strong>Add assumption</strong> and click <strong>Add</strong> (tagged <code>(added)</code>); <strong>Remove</strong> deletes an entry you added. An empty or duplicate entry is refused with the reason next to the field.</p>
+<h3 data-number="18.4.3" id="s06-history-trust-compliance-claim-and-exports"><span class="header-section-number">18.4.3</span> Compliance claim and exports<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-compliance-claim-and-exports">#</a></h3>
+<p>Under <strong>Compliance claim (FAA-01)</strong> fill in <strong>14 CFR section and paragraph</strong>, <strong>Means of compliance</strong>, <strong>Plan or checklist item</strong> and <strong>Statement</strong>, then click <strong>Link run to claim</strong> to attach the claim to the chosen run. <strong>Remove claim</strong> removes it. Empty required fields are named next to the field. A run with none reads <code>This run has no compliance claim linked.</code></p>
+<div class="table-wrap"><table data-num="18.8" id="tbl:s06-exports">
+<caption><span class="caption-label">TBL 18.8</span> Exports.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Control</th>
+<th scope="col">What it writes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Author (for the V&amp;V report)</strong></td>
+<td>The author named in the V&amp;V report.</td>
+</tr>
+<tr class="even">
+<td><strong>Export V&amp;V report…</strong></td>
+<td>A Markdown verification and validation report for the run (default name <code>vv-report.md</code>). Message: <code>Exported the V&amp;V report to &lt;file&gt;.</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Export validation and analysis report…</strong></td>
+<td>A Markdown validation and analysis report for the run (default name <code>validation-and-analysis-report.md</code>) with the compliance claim.</td>
+</tr>
+<tr class="even">
+<td><strong>Export evidence package…</strong></td>
+<td>A new folder you choose, readable in a text editor: <code>case/</code> (the clean case export with <code>Allrun</code>), <code>change-history/</code>, <code>logs/</code>, <code>credibility/</code> (the credibility record, the V&amp;V report and the validation and analysis report), a <code>README.txt</code> and a <code>manifest.json</code> that holds the SHA-256 and size of every file.</td>
+</tr>
+</tbody>
+</table></div>
+<p>To check a package and rebuild its case, run <code>orion import-evidence &lt;package&gt; &lt;dest&gt;</code>. It verifies every file against the manifest and writes the case to the new folder <code>&lt;dest&gt;</code>, ready to run again with <code>./Allrun</code>. If any hash differs, a file is missing or an extra file is present, nothing is written and each file is named.</p>
+<p>The project’s <strong>Handling marking</strong> (below) is put on every report and export. When the project is opened, runs made by an ORION version with a known result-affecting problem are named in a banner, with the workaround.</p>
+<h2 data-number="18.5" id="s06-history-trust-handling-marking"><span class="header-section-number">18.5</span> Handling marking<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-handling-marking">#</a></h2>
+<p>The folded section <strong>Handling marking — none</strong> (or <code>— &lt;banner&gt;</code> when set) holds the markings some programmes require. Expand it and set:</p>
+<div class="table-wrap"><table data-num="18.9" id="tbl:s06-marking">
+<caption><span class="caption-label">TBL 18.9</span> Handling marking.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Distribution statement</strong></td>
+<td><code>None</code> or <code>Statement A</code> to <code>Statement F</code> (DoD distribution statements). B to E also ask for a <strong>Reason</strong>; B to F also ask for a <strong>Date of determination</strong> and a <strong>Controlling office</strong>.</td>
+</tr>
+<tr class="even">
+<td><strong>Export-controlled (DoDD 5230.25 warning)</strong></td>
+<td>Adds the export-control warning.</td>
+</tr>
+<tr class="odd">
+<td><strong>Controlled unclassified information (CUI banner)</strong></td>
+<td>Adds the CUI banner.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Click <strong>Save marking</strong> (enabled while <code>Unsaved marking changes.</code> shows). A missing field is named next to it and takes focus; nothing is saved until it is fixed. When saved, the marking is stored in <code>&lt;project&gt;.marking.json</code>, shown in a banner above every tab, and put on every exported report and data file. Clearing everything and saving gives <code>Marking removed: exports carry no marking.</code></p>
+<h2 data-number="18.6" id="s06-history-trust-earlier-versions"><span class="header-section-number">18.6</span> Earlier versions<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-earlier-versions">#</a></h2>
+<p>The <strong>Earlier versions</strong> list shows the project’s last 10 autosaves and last 5 explicit saves, newest first. <strong>Restore</strong> puts a version on screen exactly as it was written. Restoring is an edit like any other: <strong>Edit &gt; Undo</strong> (Ctrl+Z) goes back, and the project file keeps the restored version only when you save. <strong>Refresh</strong> reads the list again. With none, the list says <code>No earlier versions yet.</code> and explains that autosave keeps the last 10 versions.</p>
+<h2 data-number="18.7" id="s06-history-trust-worked-example-suppress-an-inlet-velocity-edit"><span class="header-section-number">18.7</span> Worked example: suppress an inlet velocity edit<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-worked-example-suppress-an-inlet-velocity-edit">#</a></h2>
+<p>You set the inlet velocity to 20 m/s (44.7 mph), solved, ran, then changed the velocity to 30 m/s (67.1 mph) and want to see the case without the second edit.</p>
+<ol type="1">
+<li>Open <strong>History &amp; Trust</strong>. Find the row <code>Inlet velocity (m/s)</code> with <code>20 → 30</code>. Suppose it is change #9.</li>
+<li>Click <strong>Suppress this change</strong> in that row.</li>
+<li>Read the dialog <strong>Suppress change #9?</strong> and click <strong>Suppress</strong>.</li>
+<li>Read the report <code>Change #9 suppressed — case rebuilt</code>. The table under <strong>Fields changed as a result:</strong> shows <code>Inlet velocity (m/s)</code> with <code>30 → 20</code>.</li>
+<li>Because the case had been solved, the report says <code>The case dictionaries were rewritten with the rebuilt values.</code></li>
+<li>Go to <strong>Run &amp; Monitor</strong> and run again. The earlier run record keeps its own results.</li>
+</ol>
+<p><strong>Expected result.</strong> Case Setup shows 20 m/s. The history gains a row for the suppression, and row #9 shows <code>Suppressed</code> with <strong>Restore this change</strong>.</p>
+<h2 data-number="18.8" id="s06-history-trust-worked-example-a-three-mesh-study"><span class="header-section-number">18.8</span> Worked example: a three-mesh study<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-worked-example-a-three-mesh-study">#</a></h2>
+<p>Take the drag coefficient on three meshes with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">N</mi><mn>1</mn></msub><mo>=</mo><mn>8.0</mn></mrow><annotation encoding="application/x-tex">N_1 = 8.0</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">N</mi><mn>2</mn></msub><mo>=</mo><mn>2.83</mn></mrow><annotation encoding="application/x-tex">N_2 = 2.83</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">N</mi><mn>3</mn></msub><mo>=</mo><mn>1.0</mn></mrow><annotation encoding="application/x-tex">N_3 = 1.0</annotation></semantics></math> million cells (1 is the finest). The values are <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ϕ</mi><mn>1</mn></msub><mo>=</mo><mn>0.2800</mn></mrow><annotation encoding="application/x-tex">\phi_1 = 0.2800</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ϕ</mi><mn>2</mn></msub><mo>=</mo><mn>0.2850</mn></mrow><annotation encoding="application/x-tex">\phi_2 = 0.2850</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ϕ</mi><mn>3</mn></msub><mo>=</mo><mn>0.2962</mn></mrow><annotation encoding="application/x-tex">\phi_3 = 0.2962</annotation></semantics></math>. They are illustrative.</p>
+<ol type="1">
+<li><p>Representative sizes: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">h</mi><mi class="v">i</mi></msub><mo>=</mo><msubsup><mi class="v">N</mi><mi class="v">i</mi><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>3</mn></mrow></msubsup></mrow><annotation encoding="application/x-tex">h_i = N_i^{-1/3}</annotation></semantics></math>. Here <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">r</mi><mn>21</mn></msub><mo>=</mo><msub><mi class="v">r</mi><mn>32</mn></msub><mo>=</mo><msup><mrow><mo form="prefix" stretchy="true">(</mo><mn>8.0</mn><mi>/</mi><mn>2.83</mn><mo form="postfix" stretchy="true">)</mo></mrow><mrow><mn>1</mn><mi>/</mi><mn>3</mn></mrow></msup><mo>=</mo><mn>1.41</mn></mrow><annotation encoding="application/x-tex">r_{21} = r_{32} = (8.0/2.83)^{1/3} = 1.41</annotation></semantics></math>, which is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mn>2</mn></msqrt><annotation encoding="application/x-tex">\sqrt{2}</annotation></semantics></math>.</p></li>
+<li><p>Differences: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ϵ</mi><mn>21</mn></msub><mo>=</mo><msub><mi class="v">ϕ</mi><mn>2</mn></msub><mo>−</mo><msub><mi class="v">ϕ</mi><mn>1</mn></msub><mo>=</mo><mn>0.0050</mn></mrow><annotation encoding="application/x-tex">\epsilon_{21} = \phi_2 - \phi_1 = 0.0050</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ϵ</mi><mn>32</mn></msub><mo>=</mo><msub><mi class="v">ϕ</mi><mn>3</mn></msub><mo>−</mo><msub><mi class="v">ϕ</mi><mn>2</mn></msub><mo>=</mo><mn>0.0112</mn></mrow><annotation encoding="application/x-tex">\epsilon_{32} = \phi_3 - \phi_2 = 0.0112</annotation></semantics></math>.</p></li>
+<li><p>Apparent order for a constant ratio and monotone convergence:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">p</mi><mo>=</mo><mfrac><mrow><mo>ln</mo><mrow><mo form="prefix" stretchy="true">(</mo><msub><mi class="v">ϵ</mi><mn>32</mn></msub><mi>/</mi><msub><mi class="v">ϵ</mi><mn>21</mn></msub><mo form="postfix" stretchy="true">)</mo></mrow></mrow><mrow><mo>ln</mo><mi class="v">r</mi></mrow></mfrac><mo>=</mo><mfrac><mrow><mo>ln</mo><mrow><mo form="prefix" stretchy="true">(</mo><mn>2.24</mn><mo form="postfix" stretchy="true">)</mo></mrow></mrow><mrow><mo>ln</mo><mrow><mo form="prefix" stretchy="true">(</mo><mn>1.41</mn><mo form="postfix" stretchy="true">)</mo></mrow></mrow></mfrac><mo>=</mo><mn>2.33</mn></mrow><annotation encoding="application/x-tex">p = \frac{\ln(\epsilon_{32}/\epsilon_{21})}{\ln r} = \frac{\ln(2.24)}{\ln(1.41)} = 2.33</annotation></semantics></math></p></li>
+<li><p>Relative error: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">e</mi><mrow><mi class="v">a</mi><mo>,</mo><mn>21</mn></mrow></msub><mo>=</mo><mrow><mo form="prefix" stretchy="true">|</mo><mrow><mo form="prefix" stretchy="true">(</mo><msub><mi class="v">ϕ</mi><mn>1</mn></msub><mo>−</mo><msub><mi class="v">ϕ</mi><mn>2</mn></msub><mo form="postfix" stretchy="true">)</mo></mrow><mi>/</mi><msub><mi class="v">ϕ</mi><mn>1</mn></msub><mo form="postfix" stretchy="true">|</mo></mrow><mo>=</mo><mn>0.0179</mn></mrow><annotation encoding="application/x-tex">e_{a,21} = |(\phi_1 - \phi_2)/\phi_1| = 0.0179</annotation></semantics></math>.</p></li>
+<li><p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mn>21</mn></msub><mo>=</mo><mn>1.25</mn><mo>×</mo><mn>0.0179</mn><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><msup><mn>1.41</mn><mn>2.33</mn></msup><mo>−</mo><mn>1</mn><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mn>0.0223</mn><mi>/</mi><mn>1.243</mn><mo>=</mo><mn>1.8</mn><mspace width="0.167em"></mspace><mi>%</mi></mrow><annotation encoding="application/x-tex">\mathrm{GCI}_{21} = 1.25 \times 0.0179 / (1.41^{2.33} - 1) = 0.0223 / 1.243 = 1.8\,\%</annotation></semantics></math>.</p></li>
+</ol>
+<p>The screen performs the steps and prints the result line. With the default tolerance of 3 %, this study passes. The screen shows the GCI, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>, the asymptotic ratio and the verdict, not the intermediate values.</p>
+<p><em>Source: Celik et al. 2008 procedure with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">F</mi><mi class="v">s</mi></msub><mo>=</mo><mn>1.25</mn></mrow><annotation encoding="application/x-tex">F_s = 1.25</annotation></semantics></math> for three meshes. The cell counts and coefficients are illustrative and not output of a real run. The closed formula for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math> holds only for a constant <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math> and monotone convergence; the screen uses the general fixed-point iteration.</em></p>
+<h2 data-number="18.9" id="s06-history-trust-study-form-validation"><span class="header-section-number">18.9</span> Study form validation<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-study-form-validation">#</a></h2>
+<div class="table-wrap"><table data-num="18.10" id="tbl:s06-study-messages">
+<caption><span class="caption-label">TBL 18.10</span> Study messages.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">Cause</th>
+<th scope="col">Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Choose at least one output quantity.</code></td>
+<td>All of Cd, Cl, Cm are unchecked.</td>
+<td>Check at least one.</td>
+</tr>
+<tr class="even">
+<td><code>Tolerance must be a number greater than 0 and at most 100.</code></td>
+<td>The tolerance is empty, 0 or above 100.</td>
+<td>Enter a value in (0, 100].</td>
+</tr>
+<tr class="odd">
+<td><code>Cannot start the convergence study: the project has no core count.</code></td>
+<td>No core count is set.</td>
+<td>Enter a core count from 1 to 256 on the Mesh screen.</td>
+</tr>
+<tr class="even">
+<td><code>Cannot start the convergence study: &lt;reason&gt;.</code></td>
+<td>The base case is not ready, for example no mesh or no run.</td>
+<td>Mesh the case, run the base case on Run &amp; Monitor, then start again.</td>
+</tr>
+<tr class="odd">
+<td><code>Convergence study failed: &lt;reason&gt;.</code></td>
+<td>A mesh or solve failed in the study.</td>
+<td>Check that force coefficients are on in Case Setup and the case meshes on the Mesh tab.</td>
+</tr>
+<tr class="even">
+<td><code>The convergence study started but could not be saved: &lt;reason&gt;.</code></td>
+<td><code>&lt;project&gt;.convergence.json</code> is not writable.</td>
+<td>Check the project folder. The study results stay on screen.</td>
+</tr>
+<tr class="odd">
+<td><code>Could not load the convergence studies: the study file could not be read.</code></td>
+<td><code>&lt;project&gt;.convergence.json</code> is damaged or locked.</td>
+<td>Open the project folder and check the file.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A study covers the latest run of the base case. The credibility record counts the study only for that run. If you run again afterwards, the item reads <code>Not Done</code> with a reason that says the latest study covers an earlier run.</p>
+<h2 data-number="18.10" id="s06-history-trust-reading-the-credibility-record"><span class="header-section-number">18.10</span> Reading the credibility record<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-reading-the-credibility-record">#</a></h2>
+<p>Each item has one of these forms. A completed study reads <code>Done — &lt;GCI&gt;% (&lt;quantity&gt;), verdict &lt;Pass or Fail&gt; (tolerance &lt;T&gt;%)</code>. Any item without evidence reads <code>Not Done</code>, or <code>Not Done — &lt;reason&gt;</code>. The reasons are written in plain words, for example that no convergence study exists for the case, or that the latest study covers a different run.</p>
+<p>The report lines have the form <code>Credibility record — run &lt;run-id&gt;</code> followed by one line per item, <code>&lt;Item label&gt;: &lt;status&gt;</code>. They are appended to the exported report when you click <strong>Attach to Report</strong> (Chapter 24).</p>
+<h2 data-number="18.11" id="s06-history-trust-keyboard-use"><span class="header-section-number">18.11</span> Keyboard use<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-keyboard-use">#</a></h2>
+<ul>
+<li>Tab moves through the row buttons, the study button, the credibility button, the criterion, assumption and compliance fields, and the marking and version controls. Disabled row buttons are skipped.</li>
+<li>In every history dialog, Tab stays inside the dialog and Escape picks <strong>Cancel</strong>.</li>
+<li>After a dialog closes, focus returns to the button that opened it.</li>
+</ul>
+<h2 data-number="18.12" id="s06-history-trust-frequently-needed-answers"><span class="header-section-number">18.12</span> Frequently needed answers<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-frequently-needed-answers">#</a></h2>
+<div class="table-wrap"><table data-num="18.11" id="tbl:s06-qa">
+<caption><span class="caption-label">TBL 18.11</span> Quick answers.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Question</th>
+<th scope="col">Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Can I delete an entry?</td>
+<td>No. The log is append-only. Suppress the change, or roll back past it.</td>
+</tr>
+<tr class="even">
+<td>Suppress or roll back?</td>
+<td>Suppress removes one change and keeps the later ones. Roll back removes every change after the chosen one.</td>
+</tr>
+<tr class="odd">
+<td>Does a suppression change my geometry?</td>
+<td>It can. Suppressing a geometry, patch, domain or mesh-setting edit rebuilds those, and the mesh is then out of date.</td>
+</tr>
+<tr class="even">
+<td>Does Edit &gt; Undo write to the history?</td>
+<td>Undoing an edit re-records it (Chapter 22). Undo works on the edit stack of the session; suppression and roll-back work on the recorded history.</td>
+</tr>
+<tr class="odd">
+<td>Why can my row not be suppressed?</td>
+<td>The <strong>Status</strong> column says why (<a class="xref xref-tbl" href="s06-history-trust.html#tbl:s06-suppress-reasons">Table 18.4</a>).</td>
+</tr>
+</tbody>
+</table></div>
+<h2 data-number="18.13" id="s06-history-trust-messages"><span class="header-section-number">18.13</span> Messages<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-messages">#</a></h2>
+<div class="table-wrap"><table data-num="18.12" id="tbl:25-6-messages">
+<caption><span class="caption-label">TBL 18.12</span> Messages.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">Cause</th>
+<th scope="col">What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Could not load the change history: the history log could not be read (&lt;detail&gt;).</code></td>
+<td>A damaged line or a locked file.</td>
+<td>Check the project folder for a lock file; click <strong>Retry</strong>.</td>
+</tr>
+<tr class="even">
+<td><code>Project saves are held (change history unwritable)</code></td>
+<td>The history file cannot be written.</td>
+<td>Fix the folder, or click <strong>Save project anyway</strong> (Chapter 26).</td>
+</tr>
+<tr class="odd">
+<td><code>Change history is behind the saved project</code></td>
+<td>Edits exist in the project that the history lacks.</td>
+<td>Review, then <strong>Hide for now</strong> or <strong>Discard the record…</strong>.</td>
+</tr>
+<tr class="even">
+<td><code>Could not record the override in the change history: &lt;reason&gt;.</code></td>
+<td>History not writable at override time.</td>
+<td>Fix the folder, retry.</td>
+</tr>
+<tr class="odd">
+<td><code>Could not &lt;action&gt;: &lt;job&gt; is running, and the case must not change under it. The case was left unchanged.</code></td>
+<td>A job started between the click and the action.</td>
+<td>Stop the job, or wait, then try again.</td>
+</tr>
+<tr class="even">
+<td><code>Could not &lt;action&gt;: &lt;reason&gt;. The case and its change history were left unchanged.</code> / <code>Choose another change in History &amp; Trust (S-06), or reopen the screen so the list is read again.</code></td>
+<td>The change cannot be suppressed or rolled back to, for the reason named.</td>
+<td>Choose another change.</td>
+</tr>
+<tr class="odd">
+<td><code>Could not &lt;action&gt;: &lt;reason&gt;. The case and its change history were left unchanged.</code> / <code>Check the project folder is writable and the disk is not full, then try again. …</code></td>
+<td>Writing the case, the history or a snapshot failed.</td>
+<td>Fix the folder or free disk space; if it keeps failing, reopen the project.</td>
+</tr>
+<tr class="even">
+<td><code>The change was recorded, but a snapshot of the case could not be kept (&lt;detail&gt;), so the newest change cannot be rolled back to or suppressed.</code></td>
+<td>The snapshot folder is not writable or the disk is full.</td>
+<td>Fix the folder; later changes keep their snapshots once it is.</td>
+</tr>
+<tr class="odd">
+<td><code>The last session stopped in the middle of a roll-back or suppression. …</code> / <code>Open History &amp; Trust (S-06) and do it again if you still want it.</code></td>
+<td>The program stopped during an action. On opening, the project, history and snapshots were put back to how they were before it began.</td>
+<td>Repeat the action if you still want it.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 data-number="18.14" id="s06-history-trust-tips"><span class="header-section-number">18.14</span> Tips<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-tips">#</a></h2>
+<ul>
+<li>Suppress to ask “what if this edit had not been made”, then run again to see the effect.</li>
+<li>Roll back to try a different direction from an earlier state. <strong>Undo rollback</strong> brings the later changes back as long as you have not edited since.</li>
+<li>Use the mesh-convergence study on the final configuration, not on a first guess.</li>
+<li>Attach the credibility record to every report you share, and set the handling marking before you export anything.</li>
+</ul>
+<h2 data-number="18.15" id="s06-history-trust-common-mistakes"><span class="header-section-number">18.15</span> Common mistakes<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-common-mistakes">#</a></h2>
+<ul>
+<li>Expecting a suppression or roll-back to change an earlier run.</li>
+<li>Running the solver on an out-of-date mesh. The program refuses; mesh again first.</li>
+<li>Reading a Pass verdict as proof. It states the discretisation error estimate only.</li>
+<li>Running a study with a mesh so coarse that the three meshes are not in the asymptotic range.</li>
+</ul>
+</p>
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/25-s06-history-trust.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="s05-post-processing.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 17: S-05 Post-Processing</span></a><a class="pager-next" rel="next" href="projects-files.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 19: Projects, files and headless runs</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#s06-history-trust-purpose">Purpose</a></li><li class="toc-l2"><a href="#s06-history-trust-the-change-history">The change history</a></li><li class="toc-l3"><a href="#s06-history-trust-states">States</a></li><li class="toc-l3"><a href="#s06-history-trust-the-table">The table</a></li><li class="toc-l3"><a href="#s06-history-trust-what-the-history-records">What the history records</a></li><li class="toc-l3"><a href="#s06-history-trust-why-a-change-cannot-be-suppressed">Why a change cannot be suppressed</a></li><li class="toc-l3"><a href="#s06-history-trust-procedure-suppress-a-change">Procedure: suppress a change</a></li><li class="toc-l3"><a href="#s06-history-trust-suppressing-a-change-that-others-depend-on">Suppressing a change that others depend on</a></li><li class="toc-l3"><a href="#s06-history-trust-procedure-restore-a-change">Procedure: restore a change</a></li><li class="toc-l3"><a href="#sec:s06-rollback">Procedure: roll back to a change</a></li><li class="toc-l3"><a href="#s06-history-trust-procedure-undo-a-roll-back">Procedure: undo a roll-back</a></li><li class="toc-l3"><a href="#s06-history-trust-the-mesh-after-a-suppression-or-roll-back">The mesh after a suppression or roll-back</a></li><li class="toc-l3"><a href="#s06-history-trust-while-a-job-runs">While a job runs</a></li><li class="toc-l2"><a href="#s06-history-trust-mesh-convergence-gci-study">Mesh Convergence / GCI Study</a></li><li class="toc-l3"><a href="#s06-history-trust-method">Method</a></li><li class="toc-l3"><a href="#s06-history-trust-states-2">States</a></li><li class="toc-l3"><a href="#s06-history-trust-procedure-run-a-study">Procedure: run a study</a></li><li class="toc-l2"><a href="#s06-history-trust-credibility-record">Credibility Record</a></li><li class="toc-l3"><a href="#s06-history-trust-intended-use-and-acceptability-criteria">Intended use and acceptability criteria</a></li><li class="toc-l3"><a href="#s06-history-trust-assumptions-and-limitations">Assumptions and limitations</a></li><li class="toc-l3"><a href="#s06-history-trust-compliance-claim-and-exports">Compliance claim and exports</a></li><li class="toc-l2"><a href="#s06-history-trust-handling-marking">Handling marking</a></li><li class="toc-l2"><a href="#s06-history-trust-earlier-versions">Earlier versions</a></li><li class="toc-l2"><a href="#s06-history-trust-worked-example-suppress-an-inlet-velocity-edit">Worked example: suppress an inlet velocity edit</a></li><li class="toc-l2"><a href="#s06-history-trust-worked-example-a-three-mesh-study">Worked example: a three-mesh study</a></li><li class="toc-l2"><a href="#s06-history-trust-study-form-validation">Study form validation</a></li><li class="toc-l2"><a href="#s06-history-trust-reading-the-credibility-record">Reading the credibility record</a></li><li class="toc-l2"><a href="#s06-history-trust-keyboard-use">Keyboard use</a></li><li class="toc-l2"><a href="#s06-history-trust-frequently-needed-answers">Frequently needed answers</a></li><li class="toc-l2"><a href="#s06-history-trust-messages">Messages</a></li><li class="toc-l2"><a href="#s06-history-trust-tips">Tips</a></li><li class="toc-l2"><a href="#s06-history-trust-common-mistakes">Common mistakes</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

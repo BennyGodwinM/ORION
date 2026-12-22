@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 Glossary - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="12 Glossary - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/glossary.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html" aria-current="page"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part II</span><span class="sep" aria-hidden="true">/</span><span>Chapter 12</span></p>
+    <h1 id="glossary">Glossary</h1>
+  </header>
+
+
+  <div class="prose">
+
+<p>Terms are in alphabetical order. Symbols are defined where they first appear in the chapters, and repeated here. Units are SI.</p>
+<dl>
+<dt>Adverse pressure gradient</dt>
+<dd>
+Pressure that rises in the flow direction. It slows the near-wall fluid and can cause separation. See Chapter 11.
+</dd>
+<dt>Aspect ratio</dt>
+<dd>
+Ratio of the longest to the shortest edge of a cell. The application’s gate fails above 1000. See Chapter 12.
+</dd>
+<dt>Asymptotic range</dt>
+<dd>
+The range of mesh sizes in which the leading error term <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">C</mi><msup><mi class="v">h</mi><mi class="v">p</mi></msup></mrow><annotation encoding="application/x-tex">C h^{p}</annotation></semantics></math> dominates. The GCI is valid only there. The application tests it with the asymptotic ratio.
+</dd>
+<dt>Atmosphere, standard</dt>
+<dd>
+Reference air conditions: 1.225 kg/m<sup>3</sup> and 288.15 K at sea level. The guide’s examples use this density.
+</dd>
+<dt>Background mesh</dt>
+<dd>
+The regular hexahedral mesh that <code>blockMesh</code> builds around the body and that <code>snappyHexMesh</code> refines. See Chapter 12.
+</dd>
+<dt>Blob</dt>
+<dd>
+A large file, such as a geometry or mesh, stored once in the snapshot store under the SHA-256 hash of its content.
+</dd>
+<dt>blockMesh</dt>
+<dd>
+The OpenFOAM utility that fills a box with hexahedral cells from a dictionary.
+</dd>
+<dt>Boundary condition</dt>
+<dd>
+A statement of what a field does at the edge of the domain: a fixed value, a fixed gradient, or a mixture. See Chapter 10.
+</dd>
+<dt>Boundary layer</dt>
+<dd>
+The thin region next to a wall where velocity rises from zero to its outer value because of viscosity.
+</dd>
+<dt>Boussinesq assumption</dt>
+<dd>
+The assumption that the Reynolds stress is proportional to the mean strain rate, with the eddy viscosity as the factor.
+</dd>
+<dt>Buckingham Pi theorem</dt>
+<dd>
+A relation among <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math> variables with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math> fundamental dimensions can be written with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">n</mi><mo>−</mo><mi class="v">k</mi></mrow><annotation encoding="application/x-tex">n-k</annotation></semantics></math> dimensionless groups.
+</dd>
+<dt>Buffer layer</dt>
+<dd>
+The region from <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>≈</mo><mn>5</mn></mrow><annotation encoding="application/x-tex">y^+\approx5</annotation></semantics></math> to 30 between the viscous sublayer and the log layer. Neither wall treatment describes it well.
+</dd>
+<dt>Castellated mesh</dt>
+<dd>
+The first <code>snappyHexMesh</code> stage. It refines cells at the surface and removes cells inside the body.
+</dd>
+<dt>Cell</dt>
+<dd>
+One volume of the mesh. The solver stores one value of each field per cell.
+</dd>
+<dt>Cell centre</dt>
+<dd>
+The centroid of a cell, where the finite-volume method stores its values.
+</dd>
+<dt>checkMesh</dt>
+<dd>
+The OpenFOAM utility that measures mesh quality. The application parses its output for the quality gate.
+</dd>
+<dt>Chord</dt>
+<dd>
+The length of an airfoil or body along the flow direction. In the application, the extent of the geometry along <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math> in metres.
+</dd>
+<dt>Closure problem</dt>
+<dd>
+The averaged equations contain more unknowns than equations, because of the Reynolds stress. A turbulence model closes them.
+</dd>
+<dt>Coefficient of drag <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math></dt>
+<dd>
+Drag force divided by dynamic pressure times reference area. See Chapter 14.
+</dd>
+<dt>Coefficient of lift <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">L</mi></msub><annotation encoding="application/x-tex">C_L</annotation></semantics></math></dt>
+<dd>
+Lift force divided by dynamic pressure times reference area.
+</dd>
+<dt>Coefficient of moment <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">m</mi></msub><annotation encoding="application/x-tex">C_m</annotation></semantics></math></dt>
+<dd>
+Pitching moment divided by dynamic pressure times reference area times reference length.
+</dd>
+<dt>Compressible flow</dt>
+<dd>
+Flow in which density varies appreciably, normally above <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">a</mi></mrow><mo>=</mo><mn>0.3</mn></mrow><annotation encoding="application/x-tex">\mathrm{Ma}=0.3</annotation></semantics></math>. Not offered by the application.
+</dd>
+<dt>Continuity equation</dt>
+<dd>
+Conservation of mass: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∇</mi><mo>⋅</mo><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">ρ</mi><mi class="v">𝐮</mi><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mo>−</mo><mi>∂</mi><mi class="v">ρ</mi><mi>/</mi><mi>∂</mi><mi class="v">t</mi></mrow><annotation encoding="application/x-tex">\nabla\cdot(\rho\mathbf{u})=-\partial\rho/\partial t</annotation></semantics></math>. For constant density, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∇</mi><mo>⋅</mo><mi class="v">𝐮</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\nabla\cdot\mathbf{u}=0</annotation></semantics></math>.
+</dd>
+<dt>Continuum</dt>
+<dd>
+The model in which a fluid has smooth fields of density, velocity and pressure, not molecules.
+</dd>
+<dt>Control volume</dt>
+<dd>
+A fixed region of space over which conservation laws are written.
+</dd>
+<dt>Convection</dt>
+<dd>
+Transport of a quantity by the flow. Also called advection.
+</dd>
+<dt>Courant number</dt>
+<dd>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">C</mi><mi mathvariant="normal">o</mi></mrow><mo>=</mo><mi class="v">U</mi><mi class="v">Δ</mi><mi class="v">t</mi><mi>/</mi><mi class="v">Δ</mi><mi class="v">x</mi></mrow><annotation encoding="application/x-tex">\mathrm{Co}=U\Delta t/\Delta x</annotation></semantics></math>. The fraction of a cell that the flow crosses in one time step. It limits transient solvers.
+</dd>
+<dt>Credibility record</dt>
+<dd>
+The application’s per-run list of four items: mesh convergence, iterative convergence, code verification basis and validation basis. See Chapter 15.
+</dd>
+<dt>Decomposition</dt>
+<dd>
+Splitting a mesh into subdomains, one per processor, for a parallel run. The application uses the <code>scotch</code> method.
+</dd>
+<dt>Dirichlet condition</dt>
+<dd>
+A boundary condition that fixes the value of a field.
+</dd>
+<dt>Discretisation</dt>
+<dd>
+Replacing a differential equation by algebraic equations on a mesh.
+</dd>
+<dt>Discretisation error</dt>
+<dd>
+The difference between the solution of the discretised equations and the exact solution of the model equations. It falls as the mesh is refined.
+</dd>
+<dt>Drag</dt>
+<dd>
+The component of the force on a body along the freestream direction.
+</dd>
+<dt>Dynamic pressure</dt>
+<dd>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mo>=</mo><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mi class="v">ρ</mi><msup><mi class="v">U</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">q=\tfrac12\rho U^{2}</annotation></semantics></math>. The pressure scale of a moving flow, in Pa.
+</dd>
+<dt>Dynamic viscosity</dt>
+<dd>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">μ</mi><annotation encoding="application/x-tex">\mu</annotation></semantics></math>, in Pa·s. The resistance of a fluid to shear.
+</dd>
+<dt>Eddy viscosity</dt>
+<dd>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ν</mi><mi class="v">t</mi></msub><annotation encoding="application/x-tex">\nu_t</annotation></semantics></math>. The viscosity-like quantity that stands for turbulent mixing in RANS models. Not a fluid property.
+</dd>
+<dt>Expansion ratio</dt>
+<dd>
+The ratio of the thickness of a boundary-layer cell to that of the cell below it.
+</dd>
+<dt>Extrapolated value</dt>
+<dd>
+The Richardson estimate of a result at zero cell size, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ϕ</mi><mtext mathvariant="normal">ext</mtext></msub><annotation encoding="application/x-tex">\phi_\text{ext}</annotation></semantics></math>.
+</dd>
+<dt>Face</dt>
+<dd>
+The surface that separates two cells, or a cell and the boundary.
+</dd>
+<dt>Final residual</dt>
+<dd>
+The residual after a linear solve. The application plots this one.
+</dd>
+<dt>Finite-volume method</dt>
+<dd>
+A discretisation that balances fluxes over each cell. It conserves exactly. See Chapter 13.
+</dd>
+<dt>Flux</dt>
+<dd>
+The amount of a quantity that crosses a face per unit time. The volumetric flux is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">F</mi><mo>=</mo><mi class="v">𝐮</mi><mo>⋅</mo><msub><mi class="v">𝐒</mi><mi class="v">f</mi></msub></mrow><annotation encoding="application/x-tex">F=\mathbf{u}\cdot\mathbf{S}_f</annotation></semantics></math>.
+</dd>
+<dt>Freestream</dt>
+<dd>
+The undisturbed flow far from a body. Also the patch role for far-field boundaries.
+</dd>
+<dt>Friction velocity</dt>
+<dd>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">u</mi><mi class="v">τ</mi></msub><mo>=</mo><msqrt><mrow><msub><mi class="v">τ</mi><mi class="v">w</mi></msub><mi>/</mi><mi class="v">ρ</mi></mrow></msqrt></mrow><annotation encoding="application/x-tex">u_\tau=\sqrt{\tau_w/\rho}</annotation></semantics></math>. The velocity scale of the near-wall region.
+</dd>
+<dt>GAMG</dt>
+<dd>
+Geometric-algebraic multigrid linear solver. The application uses it for pressure.
+</dd>
+<dt>GCI</dt>
+<dd>
+Grid Convergence Index. An uncertainty band on a result from three meshes, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">F</mi><mi class="v">s</mi></msub><msub><mi class="v">e</mi><mi class="v">a</mi></msub><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><msup><mi class="v">r</mi><mi class="v">p</mi></msup><mo>−</mo><mn>1</mn><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">F_s e_a/(r^p-1)</annotation></semantics></math>. See Chapter 15.
+</dd>
+<dt>Gradient</dt>
+<dd>
+The spatial derivative of a field, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∇</mi><mi class="v">ϕ</mi></mrow><annotation encoding="application/x-tex">\nabla\phi</annotation></semantics></math>.
+</dd>
+<dt>Initial residual</dt>
+<dd>
+The residual before a linear solve. It shows how far the non-linear iteration is from converged.
+</dd>
+<dt>Inlet</dt>
+<dd>
+A patch role. Fluid enters. The application fixes velocity and the turbulence values there.
+</dd>
+<dt>Intensity, turbulence</dt>
+<dd>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">I</mi><mo>=</mo><mi class="v">u</mi><mi>′</mi><mi>/</mi><mi class="v">U</mi></mrow><annotation encoding="application/x-tex">I=u'/U</annotation></semantics></math>. The root-mean-square velocity fluctuation as a fraction of the mean speed. Entered as a percentage.
+</dd>
+<dt>Iterative error</dt>
+<dd>
+The error that remains because the non-linear iteration has not fully converged.
+</dd>
+<dt>k-epsilon</dt>
+<dd>
+A two-equation turbulence model for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ε</mi><annotation encoding="application/x-tex">\varepsilon</annotation></semantics></math>. The application’s default.
+</dd>
+<dt>k-omega SST</dt>
+<dd>
+Menter’s shear stress transport model. It blends k-omega near walls with k-epsilon away from them.
+</dd>
+<dt>Kinematic pressure</dt>
+<dd>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">p</mi><mi>/</mi><mi class="v">ρ</mi></mrow><annotation encoding="application/x-tex">p/\rho</annotation></semantics></math>, in m<sup>2</sup>/s<sup>2</sup>. The pressure OpenFOAM’s incompressible solvers use.
+</dd>
+<dt>Kinematic viscosity</dt>
+<dd>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mi class="v">μ</mi><mi>/</mi><mi class="v">ρ</mi></mrow><annotation encoding="application/x-tex">\nu=\mu/\rho</annotation></semantics></math>, in m<sup>2</sup>/s. Air at 20 °C: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">1.5\times10^{-5}</annotation></semantics></math>.
+</dd>
+<dt>Kolmogorov scale</dt>
+<dd>
+The smallest scale of turbulence, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">η</mi><mo>∼</mo><mi class="v">L</mi><mspace width="0.167em"></mspace><msup><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mrow><mo>−</mo><mn>3</mn><mi>/</mi><mn>4</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\eta\sim L\,\mathrm{Re}^{-3/4}</annotation></semantics></math>, where viscosity dissipates energy.
+</dd>
+<dt>Laminar flow</dt>
+<dd>
+Smooth flow in layers, without turbulent mixing.
+</dd>
+<dt>Large-eddy simulation (LES)</dt>
+<dd>
+A method that resolves large eddies and models small ones. Not offered by the application.
+</dd>
+<dt>Layer coverage</dt>
+<dd>
+The share of wall faces that received boundary-layer cells, reported per patch after meshing.
+</dd>
+<dt>Lift</dt>
+<dd>
+The component of the force on a body perpendicular to the freestream direction.
+</dd>
+<dt>Mach number</dt>
+<dd>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">a</mi></mrow><mo>=</mo><mi class="v">U</mi><mi>/</mi><mi class="v">c</mi></mrow><annotation encoding="application/x-tex">\mathrm{Ma}=U/c</annotation></semantics></math>. The ratio of flow speed to the speed of sound.
+</dd>
+<dt>Material point</dt>
+<dd>
+A point placed in the fluid that tells <code>snappyHexMesh</code> which side of the surface to keep.
+</dd>
+<dt>Mesh quality gate</dt>
+<dd>
+The rule that locks Case Setup until <code>checkMesh</code> results pass or you record an override.
+</dd>
+<dt>Moment centre</dt>
+<dd>
+The point about which moments are taken. No default in the application.
+</dd>
+<dt>Navier–Stokes equations</dt>
+<dd>
+The momentum equations of a viscous fluid. See Chapter 10.
+</dd>
+<dt>Neumann condition</dt>
+<dd>
+A boundary condition that fixes the normal gradient of a field. Zero gradient is the common case.
+</dd>
+<dt>Newtonian fluid</dt>
+<dd>
+A fluid whose shear stress is proportional to the rate of shear.
+</dd>
+<dt>No-slip condition</dt>
+<dd>
+The fluid in contact with a wall has the wall’s velocity.
+</dd>
+<dt>Non-orthogonality</dt>
+<dd>
+The angle between the line joining two cell centres and the normal of their shared face. The gate fails above 70°.
+</dd>
+<dt>Numerical diffusion</dt>
+<dd>
+Smearing of gradients caused by the discretisation. First-order upwind adds about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mi class="v">U</mi><mi class="v">Δ</mi><mi class="v">x</mi></mrow><annotation encoding="application/x-tex">\tfrac12 U\Delta x</annotation></semantics></math>.
+</dd>
+<dt>Observed order</dt>
+<dd>
+The order of accuracy <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math> measured from three meshes.
+</dd>
+<dt>Out-of-date mesh</dt>
+<dd>
+A mesh that no longer matches the case inputs after a rollback or suppression. See Chapter 16.
+</dd>
+<dt>Outlet</dt>
+<dd>
+A patch role. Fluid leaves. The application fixes pressure to zero there.
+</dd>
+<dt>Owner</dt>
+<dd>
+For each face, the cell with the lower index. OpenFOAM stores meshes as owner and neighbour lists.
+</dd>
+<dt>Patch</dt>
+<dd>
+A named set of boundary faces that share a boundary condition.
+</dd>
+<dt>PIMPLE</dt>
+<dd>
+A pressure–velocity algorithm that combines PISO and SIMPLE.
+</dd>
+<dt>PISO</dt>
+<dd>
+A transient pressure–velocity algorithm with several pressure corrections per time step.
+</dd>
+<dt>Pitch axis</dt>
+<dd>
+The unit vector <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi class="v">𝐥</mi><mo accent="true">̂</mo></mover><mo>×</mo><mover><mi class="v">𝐝</mi><mo accent="true">̂</mo></mover></mrow><annotation encoding="application/x-tex">\hat{\mathbf{l}}\times\hat{\mathbf{d}}</annotation></semantics></math> about which pitching moment is measured.
+</dd>
+<dt>Pressure coefficient</dt>
+<dd>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">p</mi></msub><mo>=</mo><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">p</mi><mo>−</mo><msub><mi class="v">p</mi><mi>∞</mi></msub><mo form="postfix" stretchy="true">)</mo></mrow><mi>/</mi><mi class="v">q</mi></mrow><annotation encoding="application/x-tex">C_p=(p-p_\infty)/q</annotation></semantics></math>. Equal to 1 at a stagnation point.
+</dd>
+<dt>Project</dt>
+<dd>
+The folder that holds a ORION case, its history, snapshots and recovery files.
+</dd>
+<dt>RANS</dt>
+<dd>
+Reynolds-averaged Navier–Stokes equations. They solve for the mean flow and model the turbulence.
+</dd>
+<dt>Reference area</dt>
+<dd>
+The area that scales force coefficients, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">A</mi><mtext mathvariant="normal">ref</mtext></msub><annotation encoding="application/x-tex">A_\text{ref}</annotation></semantics></math>.
+</dd>
+<dt>Reference length</dt>
+<dd>
+The length that scales the moment coefficient, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">l</mi><mtext mathvariant="normal">ref</mtext></msub><annotation encoding="application/x-tex">l_\text{ref}</annotation></semantics></math>.
+</dd>
+<dt>Refinement level</dt>
+<dd>
+The number of times a cell has been halved in each direction. Cell edge <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><msub><mi class="v">Δ</mi><mn>0</mn></msub><mi>/</mi><msup><mn>2</mn><mi class="v">L</mi></msup></mrow><annotation encoding="application/x-tex">=\Delta_0/2^L</annotation></semantics></math>.
+</dd>
+<dt>Refinement ratio</dt>
+<dd>
+The ratio <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math> of cell sizes between meshes in a convergence study.
+</dd>
+<dt>Relaxation factor</dt>
+<dd>
+The fraction <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math> of a computed change that is applied in an iteration.
+</dd>
+<dt>Residual</dt>
+<dd>
+A measure of how far the current fields are from satisfying an equation.
+</dd>
+<dt>Reynolds number</dt>
+<dd>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mo>=</mo><mi class="v">U</mi><mi class="v">L</mi><mi>/</mi><mi class="v">ν</mi></mrow><annotation encoding="application/x-tex">\mathrm{Re}=UL/\nu</annotation></semantics></math>. The ratio of inertial to viscous forces.
+</dd>
+<dt>Reynolds stress</dt>
+<dd>
+The averaged product of velocity fluctuations. It acts as an extra stress in RANS.
+</dd>
+<dt>Richardson extrapolation</dt>
+<dd>
+Estimating the zero-cell-size result from results on meshes of known ratio.
+</dd>
+<dt>Rollback</dt>
+<dd>
+Returning the case to the state after a chosen change. Later changes stay in the log as rolled back. See Chapter 16.
+</dd>
+<dt>Safety factor</dt>
+<dd>
+The factor <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">F</mi><mi class="v">s</mi></msub><annotation encoding="application/x-tex">F_s</annotation></semantics></math> in the GCI. 1.25 for three meshes.
+</dd>
+<dt>Scotch</dt>
+<dd>
+A graph-partitioning method that OpenFOAM uses to decompose a mesh.
+</dd>
+<dt>Separation</dt>
+<dd>
+The detachment of the boundary layer from the wall, which produces a wake.
+</dd>
+<dt>SIMPLE</dt>
+<dd>
+Semi-Implicit Method for Pressure-Linked Equations. The iteration used for steady incompressible flow.
+</dd>
+<dt>simpleFoam</dt>
+<dd>
+The OpenFOAM steady incompressible solver used by OpenFOAM v2406 cases.
+</dd>
+<dt>Skewness</dt>
+<dd>
+The offset of the point where the centre-to-centre line crosses a face, relative to the face centre. The gate fails above 4.
+</dd>
+<dt>snappyHexMesh</dt>
+<dd>
+The OpenFOAM utility that builds a mesh around an imported surface in three stages.
+</dd>
+<dt>Snapshot</dt>
+<dd>
+A plain-text copy of the case inputs after one recorded change.
+</dd>
+<dt>Spalart–Allmaras</dt>
+<dd>
+A one-equation turbulence model. In the specification, not offered by the application.
+</dd>
+<dt>Specific dissipation rate</dt>
+<dd>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ω</mi><annotation encoding="application/x-tex">\omega</annotation></semantics></math>, in 1/s. The second variable of k-omega models.
+</dd>
+<dt>Steady state</dt>
+<dd>
+A flow that does not change with time. The only mode in the application.
+</dd>
+<dt>Stokes flow</dt>
+<dd>
+Flow at very low Reynolds number where inertia is negligible and the equations are linear.
+</dd>
+<dt>Strain rate</dt>
+<dd>
+The rate of deformation of fluid elements, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi class="v">S</mi><mo accent="true">¯</mo></mover><mrow><mi class="v">i</mi><mi class="v">j</mi></mrow></msub><mo>=</mo><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mrow><mo form="prefix" stretchy="true">(</mo><mi>∂</mi><msub><mi class="v">u</mi><mi class="v">i</mi></msub><mi>/</mi><mi>∂</mi><msub><mi class="v">x</mi><mi class="v">j</mi></msub><mo>+</mo><mi>∂</mi><msub><mi class="v">u</mi><mi class="v">j</mi></msub><mi>/</mi><mi>∂</mi><msub><mi class="v">x</mi><mi class="v">i</mi></msub><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\overline{S}_{ij}=\tfrac12(\partial u_i/\partial x_j+\partial u_j/\partial x_i)</annotation></semantics></math>.
+</dd>
+<dt>Suppression</dt>
+<dd>
+Removing one change from the case by replay, while keeping its entry in the log.
+</dd>
+<dt>Turbulent kinetic energy</dt>
+<dd>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>, in m<sup>2</sup>/s<sup>2</sup>. The kinetic energy of velocity fluctuations per unit mass.
+</dd>
+<dt>Upwind scheme</dt>
+<dd>
+A first-order scheme that takes face values from the upstream cell. Stable and diffusive.
+</dd>
+<dt>Validation</dt>
+<dd>
+Showing that the model equations describe the real flow, by comparison with experiment.
+</dd>
+<dt>Verification</dt>
+<dd>
+Showing that the equations are solved correctly, for example by a mesh study.
+</dd>
+<dt>Viscous sublayer</dt>
+<dd>
+The region next to a wall, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>&lt;</mo><mn>5</mn></mrow><annotation encoding="application/x-tex">y^+&lt;5</annotation></semantics></math>, where viscous stress dominates and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">u</mi><mo>+</mo></msup><mo>=</mo><msup><mi class="v">y</mi><mo>+</mo></msup></mrow><annotation encoding="application/x-tex">u^+=y^+</annotation></semantics></math>.
+</dd>
+<dt>Wall function</dt>
+<dd>
+A formula that bridges the near-wall region, so the first cell can lie in the log layer.
+</dd>
+<dt>Wall shear stress</dt>
+<dd>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">τ</mi><mi class="v">w</mi></msub><annotation encoding="application/x-tex">\tau_w</annotation></semantics></math>. The tangential stress the fluid exerts on a wall.
+</dd>
+<dt>Wedge</dt>
+<dd>
+A constraint patch for axisymmetric cases, a thin slice of the domain.
+</dd>
+<dt><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math></dt>
+<dd>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mi class="v">y</mi><mspace width="0.167em"></mspace><msub><mi class="v">u</mi><mi class="v">τ</mi></msub><mi>/</mi><mi class="v">ν</mi></mrow><annotation encoding="application/x-tex">y^+=y\,u_\tau/\nu</annotation></semantics></math>. The dimensionless distance from a wall. See Chapter 11.
+</dd>
+</dl>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/17-glossary.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="projects-history-and-recovery.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 11: Projects, History and Recovery</span></a><a class="pager-next" rel="next" href="s01-geometry.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 13: S-01 Geometry</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

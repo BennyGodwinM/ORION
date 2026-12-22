@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4 Interface tour - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="4 Interface tour - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/interface-tour.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html" aria-current="page"><span class="num">4</span><span class="label">Interface tour</span></a>
+  <ul class="nav-sections">
+<li><a href="#interface-tour-anatomy-of-the-window">Anatomy of the window</a></li><li><a href="#interface-tour-the-menu-bar">The menu bar</a></li><li><a href="#interface-tour-the-workflow-bar">The workflow bar</a></li><li><a href="#sec:tour-palette">The command palette</a></li><li><a href="#sec:tour-workspace">The Geometry panels</a></li><li><a href="#sec:tour-viewer">The 3D view</a></li><li><a href="#sec:tour-help">Help</a></li><li><a href="#interface-tour-banners-strips-and-dialogs">Banners, strips and dialogs</a></li><li><a href="#interface-tour-themes-and-units">Themes and units</a></li><li><a href="#sec:tour-undo">Undo and redo</a></li><li><a href="#sec:tour-saving">Saving</a></li>  </ul>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part I</span><span class="sep" aria-hidden="true">/</span><span>Chapter 4</span></p>
+    <h1 id="interface-tour">Interface tour</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#interface-tour-anatomy-of-the-window">Anatomy of the window</a></li><li class="toc-l2"><a href="#interface-tour-the-menu-bar">The menu bar</a></li><li class="toc-l3"><a href="#interface-tour-the-run-menu">The Run menu</a></li><li class="toc-l2"><a href="#interface-tour-the-workflow-bar">The workflow bar</a></li><li class="toc-l2"><a href="#sec:tour-palette">The command palette</a></li><li class="toc-l2"><a href="#sec:tour-workspace">The Geometry panels</a></li><li class="toc-l3"><a href="#sec:tour-layouts">Layouts</a></li><li class="toc-l2"><a href="#sec:tour-viewer">The 3D view</a></li><li class="toc-l3"><a href="#sec:tour-viewer-image">Saving an image</a></li><li class="toc-l2"><a href="#sec:tour-help">Help</a></li><li class="toc-l3"><a href="#sec:tour-advanced">Searching and the advanced toggle</a></li><li class="toc-l3"><a href="#interface-tour-the-first-start-tour">The first-start tour</a></li><li class="toc-l2"><a href="#interface-tour-banners-strips-and-dialogs">Banners, strips and dialogs</a></li><li class="toc-l2"><a href="#interface-tour-themes-and-units">Themes and units</a></li><li class="toc-l2"><a href="#sec:tour-undo">Undo and redo</a></li><li class="toc-l2"><a href="#sec:tour-saving">Saving</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p>This chapter describes the parts of the ORION window that are the same on every screen: the menus, the workflow bar, the command palette, the docking panels of the Geometry tab, the 3D view, help, option search and the advanced toggle, banners and dialogs, themes, units, undo and redo, and saving.</p>
+<figure data-num="4.1" id="fig:main-window-tour">
+<a class="figure-link" data-themed-link="1" href="img/screens/main-window-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/main-window-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/main-window-light.png"/><img alt="The main window on the Geometry tab, with the workflow bar at the top and the four docking panels below it." decoding="async" height="1000" loading="lazy" src="img/screens/main-window-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 4.1</span> The main window on the Geometry tab, with the workflow bar at the top and the four docking panels below it.</figcaption>
+</figure>
+<h2 data-number="4.1" id="interface-tour-anatomy-of-the-window"><span class="header-section-number">4.1</span> Anatomy of the window<a aria-label="Link to this section" class="headerlink" href="#interface-tour-anatomy-of-the-window">#</a></h2>
+<p>From top to bottom, an ORION window has these regions.</p>
+<ol type="1">
+<li><strong>Title bar.</strong> It reads <code>ORION — &lt;page heading&gt;</code>, where the page heading follows the active tab (<a class="xref xref-tbl" href="interface-tour.html#tbl:tabs">Table 4.2</a>). A leading <code>*</code> marks unsaved changes, as in Notepad.</li>
+<li><strong>Menu bar.</strong> The native Windows menu bar: <strong>File</strong>, <strong>Edit</strong>, <strong>View</strong>, <strong>Run</strong>, <strong>Window</strong>, <strong>Help</strong>.</li>
+<li><strong>Handling marking banner.</strong> Only when the project carries a handling marking (a distribution statement, an export-control warning or CUI). It stays above every tab.</li>
+<li><strong>Workflow bar.</strong> The brand mark <code>ORION</code>, the six workflow tabs with an icon each, then <strong>Layouts</strong>, <strong>Help</strong> and the version button <code>ORION v0.1.0</code>. Under them one line states each step in words, for example <code>Workflow steps  ·  Geometry: complete  ·  Mesh: in progress  ·  Case Setup: not started  ·  ...</code>. The four states are <code>not started</code>, <code>in progress</code>, <code>complete</code> and <code>has errors</code>.</li>
+<li><strong>Strips and banners.</strong> Appear only when there is something to tell you: a held save, a history that is behind the project, a failed open, a recovery notice. They sit above the page and stay visible on every tab until you dismiss them or fix the cause.</li>
+<li><strong>Page.</strong> The page heading, then the active screen. On Geometry it is a set of docking panels; on the other tabs it is the screen alone.</li>
+<li><strong>Status bar.</strong> Four items, each a short text: the solver (<code>Solver: not started</code>, <code>Solver: running, iteration 120</code>, <code>Solver: converged</code>, <code>Solver: finished (end time reached)</code>, <code>Solver: failed</code>, <code>Solver: stopped</code>), the mesh (<code>Mesh: not generated</code>, <code>Mesh: 12,225 cells</code>, <code>Mesh: last attempt failed</code>), the units (<code>Units: SI (geometry in mm)</code>) and the autosave state (<code>Autosave: no project open</code>, <code>Autosave: nothing to save</code>, <code>Autosave: unsaved changes, copy every 60 s</code>, <code>Autosave: recovery copy is current; project not saved</code>).</li>
+</ol>
+<p>The minimum window size is 1024 by 768 pixels. If you try to make the window smaller, it stops at that size. When the workflow bar does not fit, it wraps onto a second line instead of clipping.</p>
+<p>ORION remembers the window position, size and maximised state, the active tab, the Geometry panel layout and your saved layouts. The next time it starts, it restores them (clamped to a visible display) and reopens the last project. A second launch brings the running window to the front instead of opening another.</p>
+<h2 data-number="4.2" id="interface-tour-the-menu-bar"><span class="header-section-number">4.2</span> The menu bar<a aria-label="Link to this section" class="headerlink" href="#interface-tour-the-menu-bar">#</a></h2>
+<div class="table-wrap"><table data-num="4.1" id="tbl:04-1-the-menu-bar">
+<caption><span class="caption-label">TBL 4.1</span> The menu bar.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Menu</th>
+<th scope="col">Item</th>
+<th scope="col">Shortcut</th>
+<th scope="col">What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>File</strong></td>
+<td><strong>New Project…</strong></td>
+<td>Ctrl+N</td>
+<td>Opens the New Project dialog (name and length unit).</td>
+</tr>
+<tr class="even">
+<td><strong>File</strong></td>
+<td><strong>Open Project…</strong></td>
+<td>Ctrl+O</td>
+<td>Opens a project file (<code>*.orion.json</code>).</td>
+</tr>
+<tr class="odd">
+<td><strong>File</strong></td>
+<td><strong>Save</strong></td>
+<td>Ctrl+S</td>
+<td>Writes the project file.</td>
+</tr>
+<tr class="even">
+<td><strong>File</strong></td>
+<td><strong>Save As…</strong></td>
+<td>Ctrl+Shift+S</td>
+<td>Copies the project, its records and its case folder to a new name.</td>
+</tr>
+<tr class="odd">
+<td><strong>File</strong></td>
+<td><strong>Export Report…</strong></td>
+<td>Ctrl+E</td>
+<td>Switches to Post-Processing and writes a report of the open run (PDF or text). With no run to report, a banner says so.</td>
+</tr>
+<tr class="even">
+<td><strong>File</strong></td>
+<td><strong>Export Case…</strong></td>
+<td>none</td>
+<td>Writes a clean, portable copy of the case with an <code>Allrun</code> script.</td>
+</tr>
+<tr class="odd">
+<td><strong>File</strong></td>
+<td><strong>Settings…</strong></td>
+<td>none</td>
+<td>Opens <strong>Settings &gt; OpenFOAM</strong> (Chapter 27).</td>
+</tr>
+<tr class="even">
+<td><strong>File</strong></td>
+<td><strong>Close</strong>, <strong>Quit</strong></td>
+<td>none</td>
+<td>Close the window.</td>
+</tr>
+<tr class="odd">
+<td><strong>Edit</strong></td>
+<td><strong>Undo</strong>, <strong>Redo</strong>, <strong>Cut</strong>, <strong>Copy</strong>, <strong>Paste</strong>, <strong>Select All</strong></td>
+<td>system</td>
+<td>The standard Windows items. Cut, Copy, Paste and Select All act in text fields. Undo and redo of project edits are Ctrl+Z and Ctrl+Y (<a class="xref xref-sec" href="interface-tour.html#sec:tour-undo">Section 4.10</a>).</td>
+</tr>
+<tr class="even">
+<td><strong>View</strong></td>
+<td><strong>Reset Layout</strong></td>
+<td>none</td>
+<td>Puts the Geometry panels back in their default places.</td>
+</tr>
+<tr class="odd">
+<td><strong>View</strong></td>
+<td><strong>Layouts…</strong></td>
+<td>none</td>
+<td>Opens the <strong>Layouts</strong> window (<a class="xref xref-sec" href="interface-tour.html#sec:tour-layouts">Section 4.5.1</a>).</td>
+</tr>
+<tr class="even">
+<td><strong>View</strong></td>
+<td><strong>Compact Toolbar</strong></td>
+<td>none</td>
+<td>Switches the workflow bar to icons only.</td>
+</tr>
+<tr class="odd">
+<td><strong>Run</strong></td>
+<td><strong>Run</strong></td>
+<td>F5</td>
+<td>Starts the solver for the case on <strong>Run &amp; Monitor</strong>.</td>
+</tr>
+<tr class="even">
+<td><strong>Run</strong></td>
+<td><strong>Stop</strong></td>
+<td>Shift+F5</td>
+<td>Stops the running solver.</td>
+</tr>
+<tr class="odd">
+<td><strong>Window</strong></td>
+<td><strong>Minimize</strong></td>
+<td>none</td>
+<td>Minimises the window.</td>
+</tr>
+<tr class="even">
+<td><strong>Help</strong></td>
+<td><strong>ORION Help</strong></td>
+<td>F1</td>
+<td>Opens the searchable help window.</td>
+</tr>
+<tr class="odd">
+<td><strong>Help</strong></td>
+<td><strong>About ORION</strong></td>
+<td>none</td>
+<td>Opens the About dialog.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every shortcut is rebindable (Chapter 28). Menu items show the shortcut now in force. While a dialog is open, the menu items and shortcuts are ignored. Close the dialog first.</p>
+<h3 data-number="4.2.1" id="interface-tour-the-run-menu"><span class="header-section-number">4.2.1</span> The Run menu<a aria-label="Link to this section" class="headerlink" href="#interface-tour-the-run-menu">#</a></h3>
+<p><strong>Run</strong> (F5) starts the solver, as the <strong>Run</strong> button on <strong>Run &amp; Monitor</strong> does. It does nothing while the <strong>Run &amp; Monitor</strong> tab is still greyed out (<strong>Solve</strong> has not written the case yet) or while a run is already in progress. If no OpenFOAM installation is chosen, you get the same refusal banner as from the button. <strong>Stop</strong> (Shift+F5) stops the running solver and does nothing when no run is in progress.</p>
+<h2 data-number="4.3" id="interface-tour-the-workflow-bar"><span class="header-section-number">4.3</span> The workflow bar<a aria-label="Link to this section" class="headerlink" href="#interface-tour-the-workflow-bar">#</a></h2>
+<p>The workflow bar holds six tabs. Ctrl+1 to Ctrl+6 open them, and <strong>Next Workflow Tab</strong> and <strong>Previous Workflow Tab</strong> in the command palette step through them.</p>
+<div class="table-wrap"><table data-num="4.2" id="tbl:tabs">
+<caption><span class="caption-label">TBL 4.2</span> The workflow tabs and the title shown for each.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Position</th>
+<th scope="col">Tab</th>
+<th scope="col">Page heading</th>
+<th scope="col">When it is available</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td><strong>Geometry</strong></td>
+<td><code>Geometry Workspace</code></td>
+<td>Always</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td><strong>Mesh</strong></td>
+<td><code>Mesh</code></td>
+<td>Always</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td><strong>Case Setup</strong></td>
+<td><code>Case Setup</code></td>
+<td>After the mesh passes its quality gate, or after a recorded override. Never while a named patch has 0 faces in the mesh.</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td><strong>Run &amp; Monitor</strong></td>
+<td><code>Run &amp; Monitor</code></td>
+<td>After <strong>Solve</strong> has written the case on Case Setup.</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td><strong>Post-Processing</strong></td>
+<td><code>Post-Processing</code></td>
+<td>Always</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td><strong>History &amp; Trust</strong></td>
+<td><code>History &amp; Trust</code></td>
+<td>Always</td>
+</tr>
+</tbody>
+</table></div>
+<p>A tab that is not yet available is drawn greyed out and cannot be clicked or reached with the Tab key. The reason is always on the earlier screen: for <strong>Case Setup</strong>, the Mesh screen says <code>Case Setup is unlocked.</code> or <code>Case Setup stays locked until every named patch has faces in the mesh.</code> The palette says the same in a hover text.</p>
+<p>If you re-mesh after finishing Case Setup, <strong>Run &amp; Monitor</strong> is locked again until you click <strong>Solve</strong> a second time, because the mesh changed.</p>
+<p>Entering some tabs refreshes them. <strong>History &amp; Trust</strong> re-reads the history log every time you open it. <strong>Run &amp; Monitor</strong> re-reads the Run History so that runs recorded by a headless script appear. <strong>Post-Processing</strong> checks the case folder for results.</p>
+<p><strong>Layouts</strong> opens the Layouts window and <strong>Help</strong> opens the help window. The version button <code>ORION v0.1.0</code> opens <strong>About ORION</strong>, which shows the version, the active theme, the OpenFOAM and OpenCASCADE notices and the open-source libraries with their licences. Press Escape or click <strong>Close</strong>. With <strong>View &gt; Compact Toolbar</strong> on, the tabs show their icons only and their hover text names them and their shortcut.</p>
+<h2 data-number="4.4" id="sec:tour-palette"><span class="header-section-number">4.4</span> The command palette<a aria-label="Link to this section" class="headerlink" href="#sec:tour-palette">#</a></h2>
+<p>Press <strong>Ctrl+Shift+P</strong> to open the command palette. It runs every menu command and many more, by name.</p>
+<ol type="1">
+<li>Type part of a command’s name in the field (<code>Type a command name</code>). Each word you type may begin a word of the name, or the letters may appear in order: <code>run sol</code> finds <strong>Run Solver</strong>, <code>gmesh</code> finds <strong>Generate Mesh</strong>, <code>exp rep</code> finds <strong>Export Report…</strong>.</li>
+<li>Move the selection with the Up and Down arrows.</li>
+<li>Press Enter, or click a row, to run it.</li>
+</ol>
+<p>Escape closes the palette. Focus then returns to the control that had it. When nothing matches, the palette says <code>No command is named like '&lt;text&gt;'.</code> Each row shows the command, its group and its shortcut. A command that cannot run now is marked <code>not available now</code>, and its hover text says why, for example <code>No solver is running.</code> Cut, Copy, Paste and Select All are not in the palette: they act on the focused text field, and the palette would take the focus.</p>
+<p>The palette lists these commands.</p>
+<div class="table-wrap"><table data-num="4.3" id="tbl:palette">
+<caption><span class="caption-label">TBL 4.3</span> Commands in the palette.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Group</th>
+<th scope="col">Commands</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Project</td>
+<td><strong>New Project…</strong>, <strong>Open Project…</strong>, <strong>Save Project</strong>, <strong>Save Project As…</strong>, <strong>Undo</strong>, <strong>Redo</strong>, <strong>Export Case…</strong>, <strong>Settings…</strong>, <strong>General Settings…</strong>, <strong>Keyboard Shortcuts…</strong>, <strong>All Settings…</strong>, <strong>Theme File…</strong>, <strong>Reload Settings File</strong>, <strong>Reload Theme File</strong>, <strong>Go to History &amp; Trust</strong>, <strong>ORION Help</strong>, <strong>Minimize Window</strong>, <strong>Close Window</strong>, <strong>Quit</strong></td>
+</tr>
+<tr class="even">
+<td>Geometry</td>
+<td><strong>Go to Geometry</strong>, <strong>Import Geometry…</strong>, <strong>Add Refinement Box</strong>, <strong>Repair Open Edges…</strong></td>
+</tr>
+<tr class="odd">
+<td>Mesh</td>
+<td><strong>Go to Mesh</strong>, <strong>Generate Mesh</strong>, <strong>Check Mesh Only</strong>, <strong>Open Mesh Log</strong>, <strong>Cancel Mesh Run</strong>, <strong>Re-run Interrupted Mesh</strong></td>
+</tr>
+<tr class="even">
+<td>Physics</td>
+<td><strong>Go to Case Setup</strong></td>
+</tr>
+<tr class="odd">
+<td>Run</td>
+<td><strong>Go to Run &amp; Monitor</strong>, <strong>Run Solver</strong>, <strong>Stop Solver</strong>, <strong>Open Latest Run Log</strong>, <strong>Toggle Notification Sound</strong></td>
+</tr>
+<tr class="even">
+<td>Results</td>
+<td><strong>Go to Post-Processing</strong>, <strong>Export Report…</strong>, <strong>Export Study Results…</strong></td>
+</tr>
+<tr class="odd">
+<td>View</td>
+<td><strong>Next Workflow Tab</strong>, <strong>Previous Workflow Tab</strong>, <strong>Reset Layout</strong>, <strong>Layouts…</strong>, <strong>Compact Toolbar</strong>, <strong>Toggle Advanced Options</strong>, <strong>Zoom to Fit</strong>, <strong>Zoom to Selection</strong>, <strong>Reset View</strong>, <strong>Clear Selection</strong>, <strong>Copy Coordinates</strong>, <strong>Use Dark Theme</strong>, <strong>Use Light Theme</strong>, <strong>Follow System Theme</strong></td>
+</tr>
+<tr class="even">
+<td>Help</td>
+<td><strong>About ORION</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h2 data-number="4.5" id="sec:tour-workspace"><span class="header-section-number">4.5</span> The Geometry panels<a aria-label="Link to this section" class="headerlink" href="#sec:tour-workspace">#</a></h2>
+<p>The Geometry tab is a dock of four panels. The other tabs are a single screen.</p>
+<div class="table-wrap"><table data-num="4.4" id="tbl:04-2-the-geometry-screen-s-docking-">
+<caption><span class="caption-label">TBL 4.4</span> The Geometry panels.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Panel</th>
+<th scope="col">Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>3D Viewport</strong></td>
+<td>The project buttons, the import controls, the 3D view and every Geometry control (Chapter 20).</td>
+</tr>
+<tr class="even">
+<td><strong>Model Tree</strong></td>
+<td>The whole project as a tree: geometry and its patches and refinement boxes, mesh, case setup, runs, run queue, studies, probes, results, history. Right-click an item for the commands that apply to it, for example <strong>Open Mesh Workspace</strong>, <strong>Open solver log</strong>, <strong>Add to run queue</strong>, <strong>Remove probe</strong> or <strong>Export case…</strong>. Press Delete on a focused probe or queued case to remove it. A group can be collapsed, and the state is kept.</td>
+</tr>
+<tr class="odd">
+<td><strong>Properties</strong></td>
+<td><code>No selection.</code> in this version.</td>
+</tr>
+<tr class="even">
+<td><strong>Log</strong></td>
+<td>The application’s own log lines, newest at the bottom. <code>ORION log output appears here.</code> until a line exists. It keeps the last 500 lines.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Drag a panel’s tab to move it, and drag a separator to resize. <strong>View &gt; Reset Layout</strong> puts every panel back. The default layout puts the Model Tree at the left, Properties at the right and the Log below the 3D Viewport, with the 3D Viewport taking over half the window at 1920 by 1080.</p>
+<h3 data-number="4.5.1" id="sec:tour-layouts"><span class="header-section-number">4.5.1</span> Layouts<a aria-label="Link to this section" class="headerlink" href="#sec:tour-layouts">#</a></h3>
+<p><strong>View &gt; Layouts…</strong> (or the <strong>Layouts</strong> button on the workflow bar) opens the <strong>Layouts</strong> window:</p>
+<ul>
+<li><strong>Built-in:</strong> three buttons, <strong>Setup</strong> (the default arrangement), <strong>Meshing</strong> (the 3D Viewport as large as possible, Properties and Model Tree tabbed at the right) and <strong>Monitoring</strong> (the Log and the tree get more room).</li>
+<li><strong>Saved:</strong> one row per saved layout with <strong>Apply</strong>. With none: <code>No saved layouts. Name the current layout below and click Save.</code></li>
+<li><strong>Layout name</strong> and <strong>Save:</strong> saves the current arrangement under that name. Saving a name that exists replaces it.</li>
+</ul>
+<p>At most 20 layouts are kept. A name must not be empty and must be at most 40 characters: <code>Enter a layout name.</code> and <code>Layout names are at most 40 characters. Enter a shorter name.</code> are the messages. Escape closes the window. Layouts are kept in <code>app-state.json</code> and survive a restart.</p>
+<h2 data-number="4.6" id="sec:tour-viewer"><span class="header-section-number">4.6</span> The 3D view<a aria-label="Link to this section" class="headerlink" href="#sec:tour-viewer">#</a></h2>
+<p>The same 3D view appears on Geometry, Mesh and Post-Processing.</p>
+<div class="table-wrap"><table data-num="4.5" id="tbl:viewer-navigation">
+<caption><span class="caption-label">TBL 4.5</span> 3D view mouse controls.</caption>
+<thead>
+<tr class="header">
+<th scope="col">Input</th>
+<th scope="col">Action</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Drag</td>
+<td>Rotate</td>
+</tr>
+<tr class="even">
+<td>Wheel</td>
+<td>Zoom</td>
+</tr>
+<tr class="odd">
+<td>Click</td>
+<td>Pick, while a pick mode is on</td>
+</tr>
+<tr class="even">
+<td>Right-click</td>
+<td>Open the context menu for what is under the pointer</td>
+</tr>
+<tr class="odd">
+<td>Escape</td>
+<td>Leave the pick mode</td>
+</tr>
+</tbody>
+</table></div>
+<p>Above the view, the <strong>Pick:</strong> row chooses what a click selects: <strong>Off</strong> (a click only moves the camera), <strong>Point</strong>, <strong>Edge</strong>, <strong>Face</strong>, <strong>Cell</strong>, <strong>Part</strong> or <strong>Box region</strong>. Under it a line says what to do next, for example <code>Click a face to pick it.</code>, and then what is selected, <code>Selected: ...</code>. In <strong>Box region</strong> mode, drag a rectangle to select everything inside it, and drag with the right button to turn the view.</p>
+<p>Right-click the view for a menu that lists only the commands valid for what is under the pointer: <strong>Zoom to selection</strong>, <strong>Copy coordinates</strong>, <strong>Clear selection</strong>, <strong>Zoom to fit</strong> and <strong>Reset view</strong>. The same commands are in the palette.</p>
+<h3 data-number="4.6.1" id="sec:tour-viewer-image"><span class="header-section-number">4.6.1</span> Saving an image<a aria-label="Link to this section" class="headerlink" href="#sec:tour-viewer-image">#</a></h3>
+<p>The 3D view has no image button of its own. On <strong>Post-Processing</strong>, <strong>Export image (PNG)…</strong> writes the view as a PNG file (Chapter 24).</p>
+<p>Without a GPU renderer the view shows <code>3D viewport (no GPU render state)</code>.</p>
+<p>There are no keyboard shortcuts inside the view. Everything it does is also a palette command or a button, so it can be driven by keyboard (Chapter 28).</p>
+<h2 data-number="4.7" id="sec:tour-help"><span class="header-section-number">4.7</span> Help<a aria-label="Link to this section" class="headerlink" href="#sec:tour-help">#</a></h2>
+<p>ORION has three kinds of built-in help.</p>
+<p><strong>The help window.</strong> Press <strong>F1</strong>, choose <strong>Help &gt; ORION Help</strong>, or click <strong>Help</strong> on the workflow bar. A window with a <strong>Search help</strong> field opens, a list of topics (<code>Geometry: ...</code>, <code>Meshing: ...</code>, <code>Run Control: ...</code>) and the text of the chosen topic. Type a word such as <code>residual</code>, <code>wrap</code> or <code>undo</code> to filter the list. With no match it says <code>No topic matches "&lt;text&gt;". Try one word, or a name of a screen such as Mesh.</code> Escape or <strong>Close</strong> closes it. The help is part of the program and works offline.</p>
+<p><strong>The ? buttons.</strong> Beside each hard option there is a small <strong>?</strong> button. It opens a note with four parts: what the option is, what it does, the values that are normal, and the risk of a wrong value. Click elsewhere to close it.</p>
+<p><strong>Hover text.</strong> Every control has a tooltip, including the reason when it is disabled.</p>
+<h3 data-number="4.7.1" id="sec:tour-advanced"><span class="header-section-number">4.7.1</span> Searching and the advanced toggle<a aria-label="Link to this section" class="headerlink" href="#sec:tour-advanced">#</a></h3>
+<p>The long screens (Geometry, Mesh, Case Setup including its Study panel, Run &amp; Monitor, Post-Processing) group their options in collapsible sections. Each has:</p>
+<ul>
+<li>a **Search
+<screen>
+options** box. Type part of an option’s name, and only the matching options and their sections stay visible. A line says <code>Found: ...</code>, or <code>No option is named like '&lt;text&gt;'.</code> <strong>Clear search</strong> shows everything again;</screen></li>
+<li>a <strong>Show advanced options</strong> check box, where the screen has less common options. While it is off, the advanced options are hidden but keep their values. When a search matches a hidden advanced option, the line says so: <code>&lt;n&gt; advanced option(s) also match. Turn on Show advanced options to see them.</code></li>
+</ul>
+<p><strong>Toggle Advanced Options</strong> in the command palette flips the check box of the open tab. <strong>Settings &gt; All settings</strong> searches the settings that are kept in <code>settings.txt</code> (<a class="xref xref-sec" href="settings.html#sec:settings-all">Section 20.3</a>).</p>
+<h3 data-number="4.7.2" id="interface-tour-the-first-start-tour"><span class="header-section-number">4.7.2</span> The first-start tour<a aria-label="Link to this section" class="headerlink" href="#interface-tour-the-first-start-tour">#</a></h3>
+<p>The first time ORION starts, a five-card tour opens (<strong>Tour: step 1 of 5</strong>): welcome, the six steps, starting a project, finding any command, and keeping your work safe. <strong>Next</strong> and <strong>Back</strong> move through it; <strong>Skip tour</strong>, Escape or <strong>Done</strong> ends it, and it does not come back.</p>
+<h2 data-number="4.8" id="interface-tour-banners-strips-and-dialogs"><span class="header-section-number">4.8</span> Banners, strips and dialogs<a aria-label="Link to this section" class="headerlink" href="#interface-tour-banners-strips-and-dialogs">#</a></h2>
+<p>ORION reports problems in a few consistent ways.</p>
+<p><strong>Inline messages.</strong> A field that is wrong shows its message directly beside it, in the error colour. The message says what is wrong and what to do, for example <code>Base cell size must be greater than 0. Enter a positive size.</code></p>
+<p><strong>Banners.</strong> A banner has a problem line, a fix line and an action button. Typical buttons are <strong>Retry</strong>, <strong>Dismiss</strong> and <strong>Open Settings</strong>. Banners above the page (failed saves, recovery notices) apply to the whole project.</p>
+<p><strong>Strips.</strong> Two red strips can appear under the workflow bar:</p>
+<ul>
+<li><code>The change history cannot be written</code> with the button <strong>Save project anyway</strong>. The history file could not be written, so ORION holds the project file back to keep it from getting ahead of the history. Edits stay in memory, and recovery copies are still written.</li>
+<li><code>Change history is behind the saved project</code>, with <strong>Hide for now</strong>, <strong>Show details</strong> and <strong>Discard the record…</strong>. It lists edits that the project file has but the history does not. Chapter 26 explains both strips.</li>
+</ul>
+<p><strong>Dialogs.</strong> A dialog opens in the middle of the main window. While one is open, everything behind it is disabled, including the tab bar and the keyboard shortcuts. Keyboard focus moves to the dialog and Tab stays inside it. Escape cancels a dialog. When a dialog asks you to confirm something that cannot be undone, the safe button (<strong>Cancel</strong> or <strong>Close</strong>) has focus.</p>
+<h2 data-number="4.9" id="interface-tour-themes-and-units"><span class="header-section-number">4.9</span> Themes and units<a aria-label="Link to this section" class="headerlink" href="#interface-tour-themes-and-units">#</a></h2>
+<p>The <strong>Theme</strong> setting in <strong>Settings &gt; General</strong> takes <strong>Dark</strong>, <strong>Light</strong> or <strong>Follow system</strong> (the default, which follows the Windows app-mode setting and changes with it). The three also have palette commands (<strong>Use Dark Theme</strong>, <strong>Use Light Theme</strong>, <strong>Follow System Theme</strong>). A theme file can change every colour (Chapter 27).</p>
+<p>Lengths in the geometry follow the project’s length unit: <strong>mm</strong>, <strong>cm</strong>, <strong>m</strong>, <strong>in</strong> or <strong>ft</strong>, chosen when you create the project. On Case Setup the <strong>Unit system</strong> switch shows velocity, length, viscosity, density and pressure in SI (<code>m/s, m, m^2/s, kg/m^3, Pa</code>) or Imperial (<code>ft/s, ft, ft^2/s, lb/ft^3, psi</code>). OpenFOAM files are always written in SI.</p>
+<h2 data-number="4.10" id="sec:tour-undo"><span class="header-section-number">4.10</span> Undo and redo<a aria-label="Link to this section" class="headerlink" href="#sec:tour-undo">#</a></h2>
+<p><strong>Ctrl+Z</strong> undoes the last project edit and <strong>Ctrl+Y</strong> (or Ctrl+Shift+Z) redoes it. The undo stack holds one snapshot per edit, and starting a new edit clears the redo stack. Undo is refused, with a banner that names the reason and the shortcut, in cases where it would make the project disagree with the disk: while meshing or the solver is running, when the mesh on disk comes from a different run, or when the case files were edited outside the program.</p>
+<p>Undo covers the current session. For a permanent, timestamped record of every change, and for taking back a change from earlier in the project, use History &amp; Trust (Chapter 25): it can suppress a recorded edit or roll the whole case back to it.</p>
+<h2 data-number="4.11" id="sec:tour-saving"><span class="header-section-number">4.11</span> Saving<a aria-label="Link to this section" class="headerlink" href="#sec:tour-saving">#</a></h2>
+<p>Edits stay unsaved until you press <strong>Ctrl+S</strong> (<strong>File &gt; Save</strong>). The window title shows a leading <code>*</code> and the status bar shows <code>Autosave: unsaved changes, copy every 60 s</code>. Autosave writes recovery copies, never the project file, and the next start offers to recover them after an unclean exit. <strong>File &gt; Save As…</strong> copies the project and its case. Closing the window with unsaved changes asks <code>Save changes?</code> with <strong>Save</strong>, <strong>Discard</strong> and <strong>Cancel</strong>. Closing it while a solve runs asks whether to stop the solver (<strong>Stop and close</strong>), leave it running (<strong>Keep running and close</strong>) or kill it (<strong>Stop now and close</strong>). Chapter 26 describes projects, recovery and earlier versions.</p>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/04-interface-tour.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="quickstart.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 3: Quick start - from an STL file to a residual plot</span></a><a class="pager-next" rel="next" href="cfd-fundamentals.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 5: CFD Fundamentals</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#interface-tour-anatomy-of-the-window">Anatomy of the window</a></li><li class="toc-l2"><a href="#interface-tour-the-menu-bar">The menu bar</a></li><li class="toc-l3"><a href="#interface-tour-the-run-menu">The Run menu</a></li><li class="toc-l2"><a href="#interface-tour-the-workflow-bar">The workflow bar</a></li><li class="toc-l2"><a href="#sec:tour-palette">The command palette</a></li><li class="toc-l2"><a href="#sec:tour-workspace">The Geometry panels</a></li><li class="toc-l3"><a href="#sec:tour-layouts">Layouts</a></li><li class="toc-l2"><a href="#sec:tour-viewer">The 3D view</a></li><li class="toc-l3"><a href="#sec:tour-viewer-image">Saving an image</a></li><li class="toc-l2"><a href="#sec:tour-help">Help</a></li><li class="toc-l3"><a href="#sec:tour-advanced">Searching and the advanced toggle</a></li><li class="toc-l3"><a href="#interface-tour-the-first-start-tour">The first-start tour</a></li><li class="toc-l2"><a href="#interface-tour-banners-strips-and-dialogs">Banners, strips and dialogs</a></li><li class="toc-l2"><a href="#interface-tour-themes-and-units">Themes and units</a></li><li class="toc-l2"><a href="#sec:tour-undo">Undo and redo</a></li><li class="toc-l2"><a href="#sec:tour-saving">Saving</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

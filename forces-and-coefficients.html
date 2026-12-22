@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9 Forces and Coefficients - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="9 Forces and Coefficients - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/forces-and-coefficients.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html" aria-current="page"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+  <ul class="nav-sections">
+<li><a href="#forces-and-coefficients-what-you-will-learn">What you will learn</a></li><li><a href="#forces-and-coefficients-surface-forces">Surface forces</a></li><li><a href="#forces-and-coefficients-moments">Moments</a></li><li><a href="#forces-and-coefficients-coefficients">Coefficients</a></li><li><a href="#forces-and-coefficients-axes-and-sign-conventions">Axes and sign conventions</a></li><li><a href="#forces-and-coefficients-what-the-application-writes">What the application writes</a></li><li><a href="#forces-and-coefficients-reading-the-results">Reading the results</a></li><li><a href="#forces-and-coefficients-checking-a-coefficient">Checking a coefficient</a></li><li><a href="#forces-and-coefficients-pressure-coefficient">Pressure coefficient</a></li><li><a href="#forces-and-coefficients-key-points">Key points</a></li><li><a href="#forces-and-coefficients-check-your-understanding">Check your understanding</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part II</span><span class="sep" aria-hidden="true">/</span><span>Chapter 9</span></p>
+    <h1 id="forces-and-coefficients">Forces and Coefficients</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#forces-and-coefficients-what-you-will-learn">What you will learn</a></li><li class="toc-l2"><a href="#forces-and-coefficients-surface-forces">Surface forces</a></li><li class="toc-l2"><a href="#forces-and-coefficients-moments">Moments</a></li><li class="toc-l2"><a href="#forces-and-coefficients-coefficients">Coefficients</a></li><li class="toc-l3"><a href="#forces-and-coefficients-what-to-choose-as-reference-values">What to choose as reference values</a></li><li class="toc-l3"><a href="#forces-and-coefficients-worked-example">Worked example</a></li><li class="toc-l2"><a href="#forces-and-coefficients-axes-and-sign-conventions">Axes and sign conventions</a></li><li class="toc-l2"><a href="#forces-and-coefficients-what-the-application-writes">What the application writes</a></li><li class="toc-l2"><a href="#forces-and-coefficients-reading-the-results">Reading the results</a></li><li class="toc-l3"><a href="#forces-and-coefficients-units-si-and-kinematic">Units: SI and kinematic</a></li><li class="toc-l2"><a href="#forces-and-coefficients-checking-a-coefficient">Checking a coefficient</a></li><li class="toc-l2"><a href="#forces-and-coefficients-pressure-coefficient">Pressure coefficient</a></li><li class="toc-l2"><a href="#forces-and-coefficients-key-points">Key points</a></li><li class="toc-l2"><a href="#forces-and-coefficients-check-your-understanding">Check your understanding</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<h2 data-number="9.1" id="forces-and-coefficients-what-you-will-learn"><span class="header-section-number">9.1</span> What you will learn<a aria-label="Link to this section" class="headerlink" href="#forces-and-coefficients-what-you-will-learn">#</a></h2>
+<ul>
+<li>How the force on a body arises from pressure and viscous stress.</li>
+<li>How drag, lift and pitching moment are defined, and what each reference value does to the result.</li>
+<li>Which axes and sign conventions the application uses.</li>
+<li>What the application writes into the case to compute forces, and which values you must supply.</li>
+<li>How to read the force breakdown, and how units depend on whether a density was entered.</li>
+<li>How to check a coefficient by hand.</li>
+</ul>
+<h2 data-number="9.2" id="forces-and-coefficients-surface-forces"><span class="header-section-number">9.2</span> Surface forces<a aria-label="Link to this section" class="headerlink" href="#forces-and-coefficients-surface-forces">#</a></h2>
+<p>A fluid acts on the surface of a body through two stresses. Pressure acts normal to the surface. Viscous shear, caused by the no-slip condition at the wall, acts along it. The total force on the body is the integral of both over its wetted surface <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">S</mi><mi class="v">b</mi></msub><annotation encoding="application/x-tex">S_b</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">𝐅</mi><mo>=</mo><munder><munder><mrow><msub><mo>∫</mo><msub><mi class="v">S</mi><mi class="v">b</mi></msub></msub><mo>−</mo><mi class="v">p</mi><mspace width="0.167em"></mspace><mi class="v">𝐧</mi><mspace width="0.167em"></mspace><mi class="v">d</mi><mi class="v">A</mi></mrow><mo accent="true">⏟</mo></munder><msub><mi class="v">𝐅</mi><mi class="v">p</mi></msub></munder><mo>+</mo><munder><munder><mrow><msub><mo>∫</mo><msub><mi class="v">S</mi><mi class="v">b</mi></msub></msub><mi class="v">𝛕</mi><mo>⋅</mo><mi class="v">𝐧</mi><mspace width="0.167em"></mspace><mi class="v">d</mi><mi class="v">A</mi></mrow><mo accent="true">⏟</mo></munder><msub><mi class="v">𝐅</mi><mi class="v">v</mi></msub></munder></mrow><annotation encoding="application/x-tex">
+\mathbf{F} = \underbrace{\int_{S_b} -p\,\mathbf{n}\,dA}_{\mathbf{F}_p}
++ \underbrace{\int_{S_b} \boldsymbol{\tau}\cdot\mathbf{n}\,dA}_{\mathbf{F}_v}
+</annotation></semantics></math></p>
+<p>Here <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝐧</mi><annotation encoding="application/x-tex">\mathbf{n}</annotation></semantics></math> is the unit normal pointing out of the body into the fluid, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math> is the static pressure, and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝛕</mi><annotation encoding="application/x-tex">\boldsymbol{\tau}</annotation></semantics></math> is the stress tensor at the wall. In a RANS calculation <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝛕</mi><annotation encoding="application/x-tex">\boldsymbol{\tau}</annotation></semantics></math> includes the modelled turbulent stress as well as the molecular stress <span class="citation" data-cites="white2011">(<a href="bibliography.html#ref-white2011" role="doc-biblioref">White 2011</a>)</span>. The term <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">𝐅</mi><mi class="v">p</mi></msub><annotation encoding="application/x-tex">\mathbf{F}_p</annotation></semantics></math> is the <strong><span class="idx" data-term="pressure force" id="idx-forces-and-coefficients-47">pressure force</span></strong> (or form force) and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">𝐅</mi><mi class="v">v</mi></msub><annotation encoding="application/x-tex">\mathbf{F}_v</annotation></semantics></math> the <strong>viscous force</strong> (or friction force).</p>
+<p>OpenFOAM computes the integral as a sum over the boundary faces of each wall patch. Each face contributes its pressure times its area vector, and the wall shear stress times its area. The application reads and reports both parts separately.</p>
+<p>The split matters for interpretation. A streamlined body, such as an airfoil at low angle of attack, has a large viscous fraction of drag. A bluff body, such as a cylinder or the rear of a truck, has mostly pressure drag. If the pressure part changes with refinement and the viscous part does not, the wake or separation is what you should investigate.</p>
+<h2 data-number="9.3" id="forces-and-coefficients-moments"><span class="header-section-number">9.3</span> Moments<a aria-label="Link to this section" class="headerlink" href="#forces-and-coefficients-moments">#</a></h2>
+<p>The moment of a surface force about a point <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">𝐱</mi><mn>0</mn></msub><annotation encoding="application/x-tex">\mathbf{x}_0</annotation></semantics></math> is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">𝐫</mi><mo>×</mo><mi class="v">d</mi><mi class="v">𝐅</mi></mrow><annotation encoding="application/x-tex">\mathbf{r}\times d\mathbf{F}</annotation></semantics></math>, where <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝐫</mi><annotation encoding="application/x-tex">\mathbf{r}</annotation></semantics></math> is the vector from <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">𝐱</mi><mn>0</mn></msub><annotation encoding="application/x-tex">\mathbf{x}_0</annotation></semantics></math> to the surface element. Summed over the surface,</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">𝐌</mi><mo>=</mo><msub><mo>∫</mo><msub><mi class="v">S</mi><mi class="v">b</mi></msub></msub><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">𝐱</mi><mo>−</mo><msub><mi class="v">𝐱</mi><mn>0</mn></msub><mo form="postfix" stretchy="true">)</mo></mrow><mo>×</mo><mi class="v">d</mi><mi class="v">𝐅</mi></mrow><annotation encoding="application/x-tex">
+\mathbf{M} = \int_{S_b} (\mathbf{x}-\mathbf{x}_0)\times d\mathbf{F}
+</annotation></semantics></math></p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">𝐱</mi><mn>0</mn></msub><annotation encoding="application/x-tex">\mathbf{x}_0</annotation></semantics></math> is the <strong>moment centre</strong>. It has no default in the application; you must enter it, in metres (feet: multiply by 3.281). Its position changes the moment but not the force. To move the centre from <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">𝐱</mi><mn>0</mn></msub><annotation encoding="application/x-tex">\mathbf{x}_0</annotation></semantics></math> to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">𝐱</mi><mn>1</mn></msub><annotation encoding="application/x-tex">\mathbf{x}_1</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">𝐌</mi><mn>1</mn></msub><mo>=</mo><msub><mi class="v">𝐌</mi><mn>0</mn></msub><mo>+</mo><mrow><mo form="prefix" stretchy="true">(</mo><msub><mi class="v">𝐱</mi><mn>0</mn></msub><mo>−</mo><msub><mi class="v">𝐱</mi><mn>1</mn></msub><mo form="postfix" stretchy="true">)</mo></mrow><mo>×</mo><mi class="v">𝐅</mi></mrow><annotation encoding="application/x-tex">
+\mathbf{M}_1 = \mathbf{M}_0 + (\mathbf{x}_0-\mathbf{x}_1)\times\mathbf{F}
+</annotation></semantics></math></p>
+<p>The pitching moment of an aircraft is usually taken about the quarter-chord point or the centre of gravity. For a car it is about a point on the ground between the axles. Choose the point that your reference data used. A coefficient without its <span class="idx" data-term="moment centre" id="idx-forces-and-coefficients-48">moment centre</span> cannot be compared with anything.</p>
+<h2 data-number="9.4" id="forces-and-coefficients-coefficients"><span class="header-section-number">9.4</span> Coefficients<a aria-label="Link to this section" class="headerlink" href="#forces-and-coefficients-coefficients">#</a></h2>
+<p>Force and moment scale with the speed, size and fluid density. Dividing by those leaves a <strong>coefficient</strong> that depends on the shape, the Reynolds number and the angle of attack and not on the units (Chapter 10, dimensional analysis). The scale for force is the <span class="idx" data-term="dynamic pressure" id="idx-forces-and-coefficients-49">dynamic pressure</span> times an area.</p>
+<p><strong>Dynamic pressure:</strong></p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mo>=</mo><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mspace width="0.167em"></mspace><msub><mi class="v">ρ</mi><mi>∞</mi></msub><mspace width="0.167em"></mspace><msubsup><mi class="v">U</mi><mi>∞</mi><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">
+q = \tfrac12\,\rho_\infty\,U_\infty^{2}
+</annotation></semantics></math></p>
+<p>where <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ρ</mi><mi>∞</mi></msub><annotation encoding="application/x-tex">\rho_\infty</annotation></semantics></math> is the freestream density and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">U</mi><mi>∞</mi></msub><annotation encoding="application/x-tex">U_\infty</annotation></semantics></math> the freestream speed. The application passes <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">U</mi><mi>∞</mi></msub><annotation encoding="application/x-tex">U_\infty</annotation></semantics></math> as the inlet speed.</p>
+<p><strong>Drag and lift coefficients:</strong></p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">D</mi></msub><mo>=</mo><mfrac><mrow><mi class="v">𝐅</mi><mo>⋅</mo><mover><mi class="v">𝐝</mi><mo accent="true">̂</mo></mover></mrow><mrow><mi class="v">q</mi><mspace width="0.167em"></mspace><msub><mi class="v">A</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">f</mi></mrow></msub></mrow></mfrac><mo>,</mo><mspace width="2.0em"></mspace><msub><mi class="v">C</mi><mi class="v">L</mi></msub><mo>=</mo><mfrac><mrow><mi class="v">𝐅</mi><mo>⋅</mo><mover><mi class="v">𝐥</mi><mo accent="true">̂</mo></mover></mrow><mrow><mi class="v">q</mi><mspace width="0.167em"></mspace><msub><mi class="v">A</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">f</mi></mrow></msub></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+C_D = \frac{\mathbf{F}\cdot\hat{\mathbf{d}}}{q\,A_\mathrm{ref}},
+\qquad
+C_L = \frac{\mathbf{F}\cdot\hat{\mathbf{l}}}{q\,A_\mathrm{ref}}
+</annotation></semantics></math></p>
+<p>where <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi class="v">𝐝</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat{\mathbf{d}}</annotation></semantics></math> is the unit <strong>drag direction</strong>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi class="v">𝐥</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat{\mathbf{l}}</annotation></semantics></math> the unit <strong>lift direction</strong>, and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">A</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">f</mi></mrow></msub><annotation encoding="application/x-tex">A_\mathrm{ref}</annotation></semantics></math> the <strong><span class="idx" data-term="reference area" id="idx-forces-and-coefficients-50">reference area</span></strong>.</p>
+<p><strong>Pitching-moment coefficient:</strong></p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">m</mi></msub><mo>=</mo><mfrac><mrow><mi class="v">𝐌</mi><mo>⋅</mo><mover><mi class="v">𝐩</mi><mo accent="true">̂</mo></mover></mrow><mrow><mi class="v">q</mi><mspace width="0.167em"></mspace><msub><mi class="v">A</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">f</mi></mrow></msub><mspace width="0.167em"></mspace><msub><mi class="v">l</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">f</mi></mrow></msub></mrow></mfrac><mo>,</mo><mspace width="2.0em"></mspace><mover><mi class="v">𝐩</mi><mo accent="true">̂</mo></mover><mo>=</mo><mfrac><mrow><mover><mi class="v">𝐥</mi><mo accent="true">̂</mo></mover><mo>×</mo><mover><mi class="v">𝐝</mi><mo accent="true">̂</mo></mover></mrow><mrow><mo form="prefix" stretchy="true">|</mo><mover><mi class="v">𝐥</mi><mo accent="true">̂</mo></mover><mo>×</mo><mover><mi class="v">𝐝</mi><mo accent="true">̂</mo></mover><mo form="postfix" stretchy="true">|</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+C_m = \frac{\mathbf{M}\cdot\hat{\mathbf{p}}}{q\,A_\mathrm{ref}\,l_\mathrm{ref}},
+\qquad
+\hat{\mathbf{p}} = \frac{\hat{\mathbf{l}}\times\hat{\mathbf{d}}}{|\hat{\mathbf{l}}\times\hat{\mathbf{d}}|}
+</annotation></semantics></math></p>
+<p>where <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">l</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">f</mi></mrow></msub><annotation encoding="application/x-tex">l_\mathrm{ref}</annotation></semantics></math> is the <strong><span class="idx" data-term="reference length" id="idx-forces-and-coefficients-51">reference length</span></strong> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi class="v">𝐩</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat{\mathbf{p}}</annotation></semantics></math> the <strong>pitch axis</strong>.</p>
+<p>These are OpenFOAM’s <code>forceCoeffs</code> definitions. The application does not recompute <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">L</mi></msub><annotation encoding="application/x-tex">C_L</annotation></semantics></math> or <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">m</mi></msub><annotation encoding="application/x-tex">C_m</annotation></semantics></math> from the forces. It writes the settings, OpenFOAM computes the coefficients, and the application reads them.</p>
+<h3 data-number="9.4.1" id="forces-and-coefficients-what-to-choose-as-reference-values"><span class="header-section-number">9.4.1</span> What to choose as reference values<a aria-label="Link to this section" class="headerlink" href="#forces-and-coefficients-what-to-choose-as-reference-values">#</a></h3>
+<p>The coefficient depends on three arbitrary choices. Changing any of them rescales the result by a constant.</p>
+<div class="table-wrap"><table data-num="9.1" id="tbl:reference">
+<caption><span class="caption-label">TBL 9.1</span> Typical reference values.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Quantity</th>
+<th scope="col">Symbol</th>
+<th scope="col">Common choices</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Reference area</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">A</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">f</mi></mrow></msub><annotation encoding="application/x-tex">A_\mathrm{ref}</annotation></semantics></math></td>
+<td>Wing: planform area. Car or truck: frontal area. Sphere, cylinder in 3D: frontal area <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">π</mi><msup><mi class="v">d</mi><mn>2</mn></msup><mi>/</mi><mn>4</mn></mrow><annotation encoding="application/x-tex">\pi d^{2}/4</annotation></semantics></math>.</td>
+</tr>
+<tr class="even">
+<td>Reference length</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">l</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">f</mi></mrow></msub><annotation encoding="application/x-tex">l_\mathrm{ref}</annotation></semantics></math></td>
+<td>Wing: mean aerodynamic chord. Car: wheelbase.</td>
+</tr>
+<tr class="odd">
+<td>Density</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ρ</mi><mi>∞</mi></msub><annotation encoding="application/x-tex">\rho_\infty</annotation></semantics></math></td>
+<td>The value used by the physical case, for example 1.225 kg/m<sup>3</sup> (0.0765 lb/ft<sup>3</sup>).</td>
+</tr>
+</tbody>
+</table></div>
+<p>The application leaves all of these empty. None is estimated from the geometry. This is deliberate: a plausible default would give plausible wrong numbers.</p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>For a two-dimensional case, the mesh has one cell across the <code>empty</code> direction. The force the solver reports is for that thickness. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">A</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">f</mi></mrow></msub><annotation encoding="application/x-tex">A_\mathrm{ref}</annotation></semantics></math> must be chord times that thickness, or <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math> will be wrong by the ratio. It is a common error.</p>
+</div>
+<h3 data-number="9.4.2" id="forces-and-coefficients-worked-example"><span class="header-section-number">9.4.2</span> Worked example<a aria-label="Link to this section" class="headerlink" href="#forces-and-coefficients-worked-example">#</a></h3>
+<p>A wing section of chord 1 m (3.28 ft) and span 0.2 m (0.656 ft) is held at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">U</mi><mi>∞</mi></msub><mo>=</mo><mn>30</mn></mrow><annotation encoding="application/x-tex">U_\infty = 30</annotation></semantics></math> m/s (67.1 mph) in air with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ρ</mi><mi>∞</mi></msub><mo>=</mo><mn>1.225</mn></mrow><annotation encoding="application/x-tex">\rho_\infty=1.225</annotation></semantics></math> kg/m<sup>3</sup>. The solver reports a drag force of 25 N (5.62 lbf), a lift of 110.25 N (24.8 lbf) and a moment about the quarter-chord of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>1.8</mn></mrow><annotation encoding="application/x-tex">-1.8</annotation></semantics></math> N·m (−1.33 lbf·ft) about the pitch axis. The reference area is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">A</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">f</mi></mrow></msub><mo>=</mo><mn>0.2</mn></mrow><annotation encoding="application/x-tex">A_\mathrm{ref}=0.2</annotation></semantics></math> m<sup>2</sup> (planform, chord × span <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><mn>1</mn><mo>×</mo><mn>0.2</mn></mrow><annotation encoding="application/x-tex">=1\times0.2</annotation></semantics></math>), and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">l</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">f</mi></mrow></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">l_\mathrm{ref}=1</annotation></semantics></math> m.</p>
+<p>Dynamic pressure: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mo>=</mo><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mo>×</mo><mn>1.225</mn><mo>×</mo><msup><mn>30</mn><mn>2</mn></msup><mo>=</mo><mn>551.25</mn><mspace width="0.222em"></mspace><mrow><mi mathvariant="normal">P</mi><mi mathvariant="normal">a</mi></mrow><mspace width="0.222em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mn>11.51</mn><mspace width="0.222em"></mspace><mrow><mi mathvariant="normal">l</mi><mi mathvariant="normal">b</mi><mi mathvariant="normal">f</mi><mi mathvariant="normal">/</mi><mi mathvariant="normal">f</mi><msup><mi mathvariant="normal">t</mi><mn mathvariant="normal">2</mn></msup></mrow><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">q = \tfrac12\times1.225\times30^{2} = 551.25\ \mathrm{Pa}\ (11.51\ \mathrm{lbf/ft^2})</annotation></semantics></math> Drag coefficient: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">D</mi></msub><mo>=</mo><mfrac><mn>25</mn><mrow><mn>551.25</mn><mo>×</mo><mn>0.2</mn></mrow></mfrac><mo>=</mo><mfrac><mn>25</mn><mn>110.25</mn></mfrac><mo>=</mo><mn>0.2268</mn></mrow><annotation encoding="application/x-tex">C_D = \frac{25}{551.25\times0.2} = \frac{25}{110.25} = 0.2268</annotation></semantics></math> Lift coefficient: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">L</mi></msub><mo>=</mo><mfrac><mn>110.25</mn><mrow><mn>551.25</mn><mo>×</mo><mn>0.2</mn></mrow></mfrac><mo>=</mo><mfrac><mn>110.25</mn><mn>110.25</mn></mfrac><mo>=</mo><mn>1.000</mn></mrow><annotation encoding="application/x-tex">C_L = \frac{110.25}{551.25\times0.2} = \frac{110.25}{110.25} = 1.000</annotation></semantics></math> Moment coefficient: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">m</mi></msub><mo>=</mo><mfrac><mrow><mo>−</mo><mn>1.8</mn></mrow><mrow><mn>551.25</mn><mo>×</mo><mn>0.2</mn><mo>×</mo><mn>1</mn></mrow></mfrac><mo>=</mo><mfrac><mrow><mo>−</mo><mn>1.8</mn></mrow><mn>110.25</mn></mfrac><mo>=</mo><mo>−</mo><mn>0.01633</mn></mrow><annotation encoding="application/x-tex">C_m = \frac{-1.8}{551.25\times0.2\times1} = \frac{-1.8}{110.25} = -0.01633</annotation></semantics></math> Lift-to-drag ratio: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">L</mi></msub><mi>/</mi><msub><mi class="v">C</mi><mi class="v">D</mi></msub><mo>=</mo><mn>110.25</mn><mi>/</mi><mn>25</mn><mo>=</mo><mn>4.41</mn></mrow><annotation encoding="application/x-tex">C_L/C_D = 110.25/25 = 4.41</annotation></semantics></math></p>
+<p>Source: the definitions above, applied with the numbers shown. Assumes the force is computed with the same density and speed that the coefficient uses.</p>
+<p>A negative <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">m</mi></msub><annotation encoding="application/x-tex">C_m</annotation></semantics></math> is a nose-down moment in the convention below.</p>
+<h2 data-number="9.5" id="forces-and-coefficients-axes-and-sign-conventions"><span class="header-section-number">9.5</span> Axes and sign conventions<a aria-label="Link to this section" class="headerlink" href="#forces-and-coefficients-axes-and-sign-conventions">#</a></h2>
+<p>The application describes the flow direction and the lift direction as unit vectors that you enter. The application writes them into the case after scaling to unit length, and it verifies that they are perpendicular (the dot product must be zero within <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup><annotation encoding="application/x-tex">10^{-6}</annotation></semantics></math>). If they are not, the settings are rejected.</p>
+<figure class="svg-figure" data-num="9.1" id="fig:force-axes">
+<svg aria-label="The drag direction \hat{\mathbf{d}}, lift direction \hat{\mathbf{l}} and pitch axis \hat{\mathbf{p}}, and the sign of a positive pitching moment." class="figure-svg" focusable="false" role="img" style="width:80.0%" viewbox="0 0 780 300" xmlns="http://www.w3.org/2000/svg">
+
+<desc id="fig-force-axes-d">Side view of a body in a freestream from the left. The drag direction d points along the flow, the lift direction l points up, and the pitch axis p equal to l cross d points into the page. A resultant force F is split into a drag component along d and a lift component along l. A curved arrow around the moment centre shows the positive pitching moment sense, nose up. A panel lists the coefficient definitions.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="fig-force-axes-ar" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M0 0L10 5L0 10z" fill="currentColor"></path></marker>
+<marker id="fig-force-axes-aa" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path class="accf" d="M0 0L10 5L0 10z"></path></marker>
+</defs>
+<text class="b" text-anchor="start" x="20" y="26">Side view, flow from left to right</text>
+<path class="body" d="M180 220 C 200 188, 310 182, 430 218 C 310 232, 200 246, 180 220 Z"></path>
+<text class="s" text-anchor="middle" x="380" y="268">wall patch(es) of the body</text>
+<line class="acc" marker-end="url(#fig-force-axes-aa)" x1="40" x2="160" y1="220" y2="220"></line>
+<text class="a b" text-anchor="start" x="40" y="244">freestream U∞</text>
+<text class="s" text-anchor="start" x="40" y="260">|U∞| = magUInf</text>
+<circle class="ln" cx="240" cy="220" r="6"></circle><line class="ln" x1="234" x2="246" y1="220" y2="220"></line><line class="ln" x1="240" x2="240" y1="214" y2="226"></line>
+<text class="s" text-anchor="middle" x="240" y="282">CofR, the moment centre</text>
+<path class="acc" d="M210 220 A 30 30 0 0 1 270 220" marker-end="url(#fig-force-axes-aa)"></path>
+<text class="a b" text-anchor="middle" x="240" y="168">+M about p</text>
+<line class="ln" marker-end="url(#fig-force-axes-ar)" x1="330" x2="395" y1="150" y2="92"></line>
+<text class="b" text-anchor="start" x="402" y="90">F</text>
+<line class="thin dash" x1="330" x2="395" y1="150" y2="150"></line>
+<line class="thin dash" x1="395" x2="395" y1="150" y2="98"></line>
+<text class="s" text-anchor="middle" x="362" y="166">F·d  (drag)</text>
+<text class="s" text-anchor="start" x="404" y="128">F·l  (lift)</text>
+<line class="ln" marker-end="url(#fig-force-axes-ar)" x1="40" x2="110" y1="130" y2="130"></line>
+<text class="b" text-anchor="start" x="116" y="134">x  = d</text>
+<line class="ln" marker-end="url(#fig-force-axes-ar)" x1="40" x2="40" y1="130" y2="60"></line>
+<text class="b" text-anchor="start" x="46" y="64">z  = l</text>
+<circle class="ln" cx="40" cy="130" r="7"></circle><path class="ln" d="M36 126L44 134M44 126L36 134"></path>
+<text class="s" text-anchor="start" x="52" y="152">y  = p = l × d (into the page)</text>
+<text class="b" text-anchor="start" x="500" y="60">Coefficients (written to forceCoeffs1)</text>
+<text text-anchor="start" x="500" y="90">q = ½ ρ_inf |U∞|²</text>
+<text text-anchor="start" x="500" y="112">Cd = (F · d) / (q A_ref)</text>
+<text text-anchor="start" x="500" y="134">Cl = (F · l) / (q A_ref)</text>
+<text text-anchor="start" x="500" y="156">Cm = (M · p) / (q A_ref l_ref)</text>
+<text text-anchor="start" x="500" y="178">p = l × d</text>
+<text class="s" text-anchor="start" x="500" y="200">F, M: pressure + viscous force and moment</text>
+<text class="s" text-anchor="start" x="500" y="216">about the moment centre, summed over</text>
+<text class="s" text-anchor="start" x="500" y="232">the Wall-role patches</text>
+</svg>
+<figcaption><span class="caption-label">FIG 9.1</span> The drag direction <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi class="v">𝐝</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat{\mathbf{d}}</annotation></semantics></math>, lift direction <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi class="v">𝐥</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat{\mathbf{l}}</annotation></semantics></math> and pitch axis <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi class="v">𝐩</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat{\mathbf{p}}</annotation></semantics></math>, and the sign of a positive pitching moment.<a class="footnote-ref" href="#fn1" id="fnref1" role="doc-noteref"><sup>1</sup></a></figcaption>
+</figure>
+<p>The inflow in the application is along <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>+</mo><mi class="v">x</mi></mrow><annotation encoding="application/x-tex">+x</annotation></semantics></math>. The usual choices follow.</p>
+<div class="table-wrap"><table data-num="9.2" id="tbl:axes">
+<caption><span class="caption-label">TBL 9.2</span> Axis defaults for an aircraft or car with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math> downstream and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math> up.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Setting</th>
+<th scope="col">Aerodynamics (side view)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Drag direction <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi class="v">𝐝</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat{\mathbf{d}}</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo form="prefix" stretchy="true">(</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo form="postfix" stretchy="true">)</mo></mrow><annotation encoding="application/x-tex">(1,0,0)</annotation></semantics></math></td>
+</tr>
+<tr class="even">
+<td>Lift direction <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi class="v">𝐥</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat{\mathbf{l}}</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo form="prefix" stretchy="true">(</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo form="postfix" stretchy="true">)</mo></mrow><annotation encoding="application/x-tex">(0,0,1)</annotation></semantics></math></td>
+</tr>
+<tr class="odd">
+<td>Pitch axis <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi class="v">𝐩</mi><mo accent="true">̂</mo></mover><mo>=</mo><mover><mi class="v">𝐥</mi><mo accent="true">̂</mo></mover><mo>×</mo><mover><mi class="v">𝐝</mi><mo accent="true">̂</mo></mover></mrow><annotation encoding="application/x-tex">\hat{\mathbf{p}}=\hat{\mathbf{l}}\times\hat{\mathbf{d}}</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo form="prefix" stretchy="true">(</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo form="postfix" stretchy="true">)</mo></mrow><annotation encoding="application/x-tex">(0,1,0)</annotation></semantics></math></td>
+</tr>
+</tbody>
+</table></div>
+<p>The calculation of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi class="v">𝐩</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat{\mathbf{p}}</annotation></semantics></math> for these choices:</p>
+<p>Cross product: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi class="v">𝐥</mi><mo accent="true">̂</mo></mover><mo>×</mo><mover><mi class="v">𝐝</mi><mo accent="true">̂</mo></mover><mo>=</mo><mrow><mo form="prefix" stretchy="true">(</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo form="postfix" stretchy="true">)</mo></mrow><mo>×</mo><mrow><mo form="prefix" stretchy="true">(</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\hat{\mathbf{l}}\times\hat{\mathbf{d}} = (0,0,1)\times(1,0,0)</annotation></semantics></math> Components: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo form="prefix" stretchy="true">(</mo><mn>0</mn><mo>⋅</mo><mn>0</mn><mo>−</mo><mn>1</mn><mo>⋅</mo><mn>0</mn><mo>,</mo><mspace width="0.278em"></mspace><mn>1</mn><mo>⋅</mo><mn>1</mn><mo>−</mo><mn>0</mn><mo>⋅</mo><mn>0</mn><mo>,</mo><mspace width="0.278em"></mspace><mn>0</mn><mo>⋅</mo><mn>0</mn><mo>−</mo><mn>0</mn><mo>⋅</mo><mn>1</mn><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mrow><mo form="prefix" stretchy="true">(</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">(0\cdot0-1\cdot0,\; 1\cdot1-0\cdot0,\; 0\cdot0-0\cdot1) = (0,1,0)</annotation></semantics></math></p>
+<p>With <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi class="v">𝐩</mi><mo accent="true">̂</mo></mover><mo>=</mo><mo>+</mo><mi class="v">y</mi></mrow><annotation encoding="application/x-tex">\hat{\mathbf{p}}=+y</annotation></semantics></math>, a positive moment follows the right-hand rule about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>+</mo><mi class="v">y</mi></mrow><annotation encoding="application/x-tex">+y</annotation></semantics></math>, which lifts the nose and drops the tail. A lift force acting ahead of the moment centre therefore gives a positive moment. As a check, take a lift force <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">F</mi><mi class="v">z</mi></msub><mo>=</mo><mo>+</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">F_z=+10</annotation></semantics></math> N acting at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">𝐫</mi><mo>=</mo><mrow><mo form="prefix" stretchy="true">(</mo><mo>−</mo><mn>0.1</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\mathbf{r}=(-0.1,0,0)</annotation></semantics></math> m from the centre, ahead of it with the flow along <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>+</mo><mi class="v">x</mi></mrow><annotation encoding="application/x-tex">+x</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">M</mi><mi class="v">y</mi></msub><mo>=</mo><msub><mi class="v">r</mi><mi class="v">z</mi></msub><msub><mi class="v">F</mi><mi class="v">x</mi></msub><mo>−</mo><msub><mi class="v">r</mi><mi class="v">x</mi></msub><msub><mi class="v">F</mi><mi class="v">z</mi></msub><mo>=</mo><mn>0</mn><mo>−</mo><mrow><mo form="prefix" stretchy="true">(</mo><mo>−</mo><mn>0.1</mn><mo form="postfix" stretchy="true">)</mo></mrow><mrow><mo form="prefix" stretchy="true">(</mo><mn>10</mn><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mo>+</mo><mn>1</mn><mspace width="0.222em"></mspace><mrow><mi mathvariant="normal">N</mi><mo mathvariant="normal">⋅</mo><mi mathvariant="normal">m</mi></mrow></mrow><annotation encoding="application/x-tex">M_y = r_z F_x - r_x F_z = 0 - (-0.1)(10) = +1\ \mathrm{N\cdot m}</annotation></semantics></math></p>
+<p>Nose-up is positive. If your reference data use the opposite sign, which is common for ground vehicles, multiply by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">-1</annotation></semantics></math> when comparing.</p>
+<p>Drag acts along <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi class="v">𝐝</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat{\mathbf{d}}</annotation></semantics></math>. For a body in a freestream along <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>+</mo><mi class="v">x</mi></mrow><annotation encoding="application/x-tex">+x</annotation></semantics></math>, a positive <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math> means the body is pushed downstream. A negative <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math> would mean the body is pulled upstream and almost always indicates a sign or direction error. A <strong>negative lift</strong> on an inverted wing or on a race car is <strong><span class="idx" data-term="downforce" id="idx-forces-and-coefficients-52">downforce</span></strong>: it has the same meaning in both and is not an error.</p>
+<div aria-label="Tip" class="admonition tip" role="note">
+<p class="admonition-title">Tip</p>
+<p>The inflow is fixed along <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>+</mo><mi class="v">x</mi></mrow><annotation encoding="application/x-tex">+x</annotation></semantics></math>, so the drag direction is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo form="prefix" stretchy="true">(</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo form="postfix" stretchy="true">)</mo></mrow><annotation encoding="application/x-tex">(1,0,0)</annotation></semantics></math>. If the flow meets your geometry at another angle, rotate the geometry. For an angle of attack <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math>, rotate the body about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math> by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math> and keep the force axes in Table <a class="xref xref-tbl" href="forces-and-coefficients.html#tbl:axes">Table 9.2</a>.</p>
+</div>
+<h2 data-number="9.6" id="forces-and-coefficients-what-the-application-writes"><span class="header-section-number">9.6</span> What the application writes<a aria-label="Link to this section" class="headerlink" href="#forces-and-coefficients-what-the-application-writes">#</a></h2>
+<p>When you enable <strong>Monitor forces and moments</strong> in Case Setup, these inputs are required: moment centre, density <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ρ</mi><mi>∞</mi></msub><annotation encoding="application/x-tex">\rho_\infty</annotation></semantics></math>, reference length, reference area, drag direction and lift direction. The application requires at least one patch with the Wall role.</p>
+<p>It then writes a <code>functions</code> block in <code>controlDict</code> with:</p>
+<ul>
+<li><strong><code>forceCoeffs1</code></strong>, a <code>forceCoeffs</code> function object over the Wall-role patches. It carries <code>rho</code> (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ρ</mi><mi>∞</mi></msub><annotation encoding="application/x-tex">\rho_\infty</annotation></semantics></math>), <code>liftDir</code>, <code>dragDir</code>, <code>pitchAxis</code> (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><mover><mi class="v">𝐥</mi><mo accent="true">̂</mo></mover><mo>×</mo><mover><mi class="v">𝐝</mi><mo accent="true">̂</mo></mover></mrow><annotation encoding="application/x-tex">=\hat{\mathbf{l}}\times\hat{\mathbf{d}}</annotation></semantics></math>), <code>magUInf</code> (the inlet speed), <code>lRef</code>, <code>Aref</code> and <code>CofR</code>, all in SI. It writes every time step (<code>writeControl timeStep</code>) with 12 digits.</li>
+<li><strong><code>&lt;patch&gt;_forces</code></strong>, one <code>forces</code> function object per wall patch, written at every write time. These give the per-patch breakdown.</li>
+</ul>
+<p>Both OpenFOAM versions the application supports write the results to different files, in different layouts. The application knows both.</p>
+<div class="table-wrap"><table data-num="9.3" id="tbl:force-result-files">
+<caption><span class="caption-label">TBL 9.3</span> Result files by version.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Version</th>
+<th scope="col">Coefficients</th>
+<th scope="col">Forces and moments</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>OpenFOAM v2406</td>
+<td><code>coefficient.dat</code>, with columns read by header name (<code>Cd</code>, <code>Cl</code>, <code>CmPitch</code>)</td>
+<td><code>force.dat</code> and <code>moment.dat</code>, flat columns</td>
+</tr>
+<tr class="even">
+<td>OpenFOAM 11</td>
+<td><code>forceCoeffs.dat</code>, with columns <code>Cm</code>, <code>Cd</code>, <code>Cl</code></td>
+<td><code>forces.dat</code>, with the vectors in nested parentheses</td>
+</tr>
+</tbody>
+</table></div>
+<h2 data-number="9.7" id="forces-and-coefficients-reading-the-results"><span class="header-section-number">9.7</span> Reading the results<a aria-label="Link to this section" class="headerlink" href="#forces-and-coefficients-reading-the-results">#</a></h2>
+<p>The Post-Processing workspace shows a force breakdown, and the case writes the coefficient history to the files in Table <a class="xref xref-tbl" href="forces-and-coefficients.html#tbl:force-result-files">Table 9.3</a>.</p>
+<p><strong>Final value.</strong> The mesh study of Chapter 15 takes each coefficient from the last row of the coefficient file. For a steady case it is the converged value. For an oscillating case the last row is a sample from the oscillation and not its mean. If the plot shows a regular wiggle, take the mean over a whole number of cycles from the file.</p>
+<p><strong>Force breakdown.</strong> One row per wall patch, plus a <strong>Total</strong>, each with a pressure part and a viscous part. The workspace projects the vectors on the axes you entered:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">D</mi><mo>=</mo><mi class="v">𝐅</mi><mo>⋅</mo><mover><mi class="v">𝐝</mi><mo accent="true">̂</mo></mover><mo>,</mo><mspace width="2.0em"></mspace><mi class="v">L</mi><mo>=</mo><mi class="v">𝐅</mi><mo>⋅</mo><mover><mi class="v">𝐥</mi><mo accent="true">̂</mo></mover><mo>,</mo><mspace width="2.0em"></mspace><msub><mi class="v">M</mi><mi class="v">p</mi></msub><mo>=</mo><mi class="v">𝐌</mi><mo>⋅</mo><mover><mi class="v">𝐩</mi><mo accent="true">̂</mo></mover></mrow><annotation encoding="application/x-tex">
+D = \mathbf{F}\cdot\hat{\mathbf{d}},\qquad L = \mathbf{F}\cdot\hat{\mathbf{l}},\qquad M_p = \mathbf{M}\cdot\hat{\mathbf{p}}
+</annotation></semantics></math></p>
+<p>The breakdown tells you which part of a body produces the force. On a wing with a flap, you would expect the flap patch to take a large fraction of lift. A patch that carries a large pressure drag and a small area is often a trailing-edge or cavity problem.</p>
+<h3 data-number="9.7.1" id="forces-and-coefficients-units-si-and-kinematic"><span class="header-section-number">9.7.1</span> Units: SI and kinematic<a aria-label="Link to this section" class="headerlink" href="#forces-and-coefficients-units-si-and-kinematic">#</a></h3>
+<p>OpenFOAM’s incompressible solvers carry kinematic pressure (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">p</mi><mi>/</mi><mi class="v">ρ</mi></mrow><annotation encoding="application/x-tex">p/\rho</annotation></semantics></math>). The force from <code>forces</code> is then a force per unit density unless a density is passed to it. The case written by the current application passes <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ρ</mi><mi>∞</mi></msub><annotation encoding="application/x-tex">\rho_\infty</annotation></semantics></math>, so the breakdown is in <strong>newtons</strong> and <strong>newton-metres</strong> (1 N = 0.2248 lbf; 1 N·m = 0.7376 lbf·ft).</p>
+<p>A case written by an earlier version, or created by hand without a density, produces kinematic values: m<sup>4</sup>/s<sup>2</sup> for force and m<sup>5</sup>/s<sup>2</sup> for moment. The workspace labels them accordingly. To convert a kinematic force to newtons, multiply by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ρ</mi><annotation encoding="application/x-tex">\rho</annotation></semantics></math>. The coefficients are the same either way when the dynamic pressure is computed consistently:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">D</mi></msub><mo>=</mo><mfrac><mrow><mi class="v">F</mi><mi>/</mi><mi class="v">ρ</mi></mrow><mrow><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><msup><mi class="v">U</mi><mn>2</mn></msup><msub><mi class="v">A</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">f</mi></mrow></msub></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+C_D = \frac{F/\rho}{\tfrac12 U^{2}A_\mathrm{ref}}
+</annotation></semantics></math></p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>A force that is wrong by a factor of 1.225 (or 1000 for water) is a density error. A coefficient wrong by a factor like 1.5 to 3 is more often a reference area or reference length error.</p>
+</div>
+<h2 data-number="9.8" id="forces-and-coefficients-checking-a-coefficient"><span class="header-section-number">9.8</span> Checking a coefficient<a aria-label="Link to this section" class="headerlink" href="#forces-and-coefficients-checking-a-coefficient">#</a></h2>
+<p>Before you trust a coefficient, check it against something independent.</p>
+<ol type="1">
+<li><strong>Order of magnitude.</strong> Compare with typical values. A streamlined airfoil section at low angle has <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math> of order 0.01. A sphere at high Reynolds number has about 0.2 to 0.5, and a cylinder about 0.4 to 1.2 depending on regime. A passenger car has about 0.3.</li>
+<li><strong>Hand calculation.</strong> Take the force from the breakdown and compute <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math> yourself, as in the worked example.</li>
+<li><strong>Flat plate.</strong> For a thin plate aligned with a flow, the viscous drag should match the skin-friction correlation of Chapter 11 within the model’s accuracy: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">f</mi></msub><mo>=</mo><mn>0.026</mn><mspace width="0.167em"></mspace><msup><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi></mrow><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>7</mn></mrow></msup></mrow><annotation encoding="application/x-tex">C_f = 0.026\,\mathrm{Re}^{-1/7}</annotation></semantics></math> for the turbulent case. The built-in <code>flat-plate-forces</code> reference case (Chapter 15) checks a computed plate against published values with a 1 % tolerance.</li>
+<li><strong>Sensitivity.</strong> Vary the reference values, one at a time. The coefficient should scale as expected.</li>
+<li><strong>Mesh and iteration.</strong> A coefficient that changes in the third digit between the last two hundred iterations is not converged, regardless of the residuals (Chapter 13). A coefficient that changes between meshes carries a discretisation uncertainty (Chapter 15).</li>
+</ol>
+<h2 data-number="9.9" id="forces-and-coefficients-pressure-coefficient"><span class="header-section-number">9.9</span> Pressure coefficient<a aria-label="Link to this section" class="headerlink" href="#forces-and-coefficients-pressure-coefficient">#</a></h2>
+<p>The local analogue of a force coefficient is the <strong><span class="idx" data-term="pressure coefficient" id="idx-forces-and-coefficients-53">pressure coefficient</span></strong>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">p</mi></msub><mo>=</mo><mfrac><mrow><mi class="v">p</mi><mo>−</mo><msub><mi class="v">p</mi><mi>∞</mi></msub></mrow><mi class="v">q</mi></mfrac></mrow><annotation encoding="application/x-tex">
+C_p = \frac{p-p_\infty}{q}
+</annotation></semantics></math></p>
+<p>With the kinematic pressure that the solver carries, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ρ</mi><annotation encoding="application/x-tex">\rho</annotation></semantics></math> cancels and no density is needed:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">p</mi></msub><mo>=</mo><mfrac><mrow><msub><mi class="v">p</mi><mi class="v">k</mi></msub><mo>−</mo><msub><mi class="v">p</mi><mrow><mi class="v">k</mi><mo>,</mo><mi>∞</mi></mrow></msub></mrow><mrow><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><msubsup><mi class="v">U</mi><mi>∞</mi><mn>2</mn></msubsup></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+C_p = \frac{p_k-p_{k,\infty}}{\tfrac12 U_\infty^{2}}
+</annotation></semantics></math></p>
+<p>where <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">p</mi><mi class="v">k</mi></msub><mo>=</mo><mi class="v">p</mi><mi>/</mi><mi class="v">ρ</mi></mrow><annotation encoding="application/x-tex">p_k=p/\rho</annotation></semantics></math>. At a stagnation point in incompressible flow the pressure rises by exactly <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">q</mi><annotation encoding="application/x-tex">q</annotation></semantics></math> above the freestream, so <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">p</mi></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">C_p=1</annotation></semantics></math>. Where the flow accelerates, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">p</mi></msub><annotation encoding="application/x-tex">C_p</annotation></semantics></math> is negative. On an airfoil, the suction peak near the leading edge reaches <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">p</mi></msub><annotation encoding="application/x-tex">C_p</annotation></semantics></math> of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">-1</annotation></semantics></math> to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>5</mn></mrow><annotation encoding="application/x-tex">-5</annotation></semantics></math> depending on angle of attack. A computed <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">p</mi></msub><annotation encoding="application/x-tex">C_p</annotation></semantics></math> above 1 anywhere in an incompressible steady flow is a sign of error: the stagnation value is the maximum.</p>
+<p>Integrating <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">p</mi></msub><annotation encoding="application/x-tex">C_p</annotation></semantics></math> over the surface, with the area vector, gives the pressure part of the force. A plot of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">p</mi></msub><annotation encoding="application/x-tex">C_p</annotation></semantics></math> along the chord is therefore the most direct check of where the lift comes from, and is a standard comparison with wind tunnel data.</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>Dynamic pressure check.</strong> At <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">U</mi><mi>∞</mi></msub><mo>=</mo><mn>30</mn></mrow><annotation encoding="application/x-tex">U_\infty=30</annotation></semantics></math> m/s (67.1 mph) the kinematic dynamic pressure is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><msubsup><mi class="v">U</mi><mi>∞</mi><mn>2</mn></msubsup><mo>=</mo><mn>450</mn></mrow><annotation encoding="application/x-tex">\tfrac12U_\infty^2=450</annotation></semantics></math> m<sup>2</sup>/s<sup>2</sup>. A kinematic stagnation pressure of 450 m<sup>2</sup>/s<sup>2</sup> with the outlet at 0 gives <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">p</mi></msub><mo>=</mo><mn>450</mn><mi>/</mi><mn>450</mn><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">C_p=450/450=1</annotation></semantics></math>. Multiplying by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ρ</mi><mo>=</mo><mn>1.225</mn></mrow><annotation encoding="application/x-tex">\rho=1.225</annotation></semantics></math> kg/m<sup>3</sup> gives 551.25 Pa (0.0799 psi).</p>
+</div>
+<h2 data-number="9.10" id="forces-and-coefficients-key-points"><span class="header-section-number">9.10</span> Key points<a aria-label="Link to this section" class="headerlink" href="#forces-and-coefficients-key-points">#</a></h2>
+<ul>
+<li>Force is the surface integral of pressure and viscous stress. The application reports pressure and viscous parts per patch and in total.</li>
+<li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">D</mi></msub><mo>=</mo><msub><mi class="v">F</mi><mi class="v">d</mi></msub><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">q</mi><msub><mi class="v">A</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">f</mi></mrow></msub><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">C_D=F_d/(qA_\mathrm{ref})</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">L</mi></msub><mo>=</mo><msub><mi class="v">F</mi><mi class="v">l</mi></msub><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">q</mi><msub><mi class="v">A</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">f</mi></mrow></msub><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">C_L=F_l/(qA_\mathrm{ref})</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">m</mi></msub><mo>=</mo><msub><mi class="v">M</mi><mi class="v">p</mi></msub><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">q</mi><msub><mi class="v">A</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">f</mi></mrow></msub><msub><mi class="v">l</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">f</mi></mrow></msub><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">C_m=M_p/(qA_\mathrm{ref}l_\mathrm{ref})</annotation></semantics></math>, with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mo>=</mo><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><msub><mi class="v">ρ</mi><mi>∞</mi></msub><msubsup><mi class="v">U</mi><mi>∞</mi><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">q=\tfrac12\rho_\infty U_\infty^2</annotation></semantics></math>. OpenFOAM computes them.</li>
+<li>Moment centre, density, reference length, reference area, drag direction and lift direction are all required and none is pre-filled.</li>
+<li>Lift must be perpendicular to drag. The pitch axis is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi class="v">𝐥</mi><mo accent="true">̂</mo></mover><mo>×</mo><mover><mi class="v">𝐝</mi><mo accent="true">̂</mo></mover></mrow><annotation encoding="application/x-tex">\hat{\mathbf{l}}\times\hat{\mathbf{d}}</annotation></semantics></math>. With drag along <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>+</mo><mi class="v">x</mi></mrow><annotation encoding="application/x-tex">+x</annotation></semantics></math> and lift along <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>+</mo><mi class="v">z</mi></mrow><annotation encoding="application/x-tex">+z</annotation></semantics></math>, a positive moment is nose-up.</li>
+<li>The mesh study takes the last row of the coefficient file. Average an oscillating coefficient over whole cycles.</li>
+<li>With a density entered, forces are in N and moments in N·m. Without it, they are kinematic.</li>
+<li>In a 2D case, the reference area must include the thickness of the single cell layer.</li>
+</ul>
+<h2 data-number="9.11" id="forces-and-coefficients-check-your-understanding"><span class="header-section-number">9.11</span> Check your understanding<a aria-label="Link to this section" class="headerlink" href="#forces-and-coefficients-check-your-understanding">#</a></h2>
+<ol type="1">
+<li>A car with frontal area 2.2 m<sup>2</sup> at 30 m/s in air (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ρ</mi><mo>=</mo><mn>1.225</mn></mrow><annotation encoding="application/x-tex">\rho=1.225</annotation></semantics></math> kg/m<sup>3</sup>) has a drag of 390 N. What is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math>?</li>
+<li>With <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi class="v">𝐝</mi><mo accent="true">̂</mo></mover><mo>=</mo><mrow><mo form="prefix" stretchy="true">(</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\hat{\mathbf{d}}=(1,0,0)</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi class="v">𝐥</mi><mo accent="true">̂</mo></mover><mo>=</mo><mrow><mo form="prefix" stretchy="true">(</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\hat{\mathbf{l}}=(0,1,0)</annotation></semantics></math>, what is the pitch axis?</li>
+<li>You move the moment centre 0.2 m downstream along <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math>. A force of 100 N acts in <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>+</mo><mi class="v">z</mi></mrow><annotation encoding="application/x-tex">+z</annotation></semantics></math> at the old centre. Does the moment about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math> change, and by how much?</li>
+<li>Why does the application refuse drag and lift directions that are not perpendicular?</li>
+<li>A 2D case has one cell, 0.1 m thick, in the <code>empty</code> direction. The chord is 1 m. What reference area gives a coefficient per chord of the airfoil section?</li>
+</ol>
+<p>::: note <strong>Answers.</strong></p>
+<ol type="1">
+<li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mo>=</mo><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mo>×</mo><mn>1.225</mn><mo>×</mo><msup><mn>30</mn><mn>2</mn></msup><mo>=</mo><mn>551.25</mn></mrow><annotation encoding="application/x-tex">q = \tfrac12\times1.225\times30^2 = 551.25</annotation></semantics></math> Pa. $C_D = 390/(551.25) = 390/1212.75</li>
+</ol>
+<aside class="footnotes footnotes-end-of-document" id="footnotes" role="doc-endnotes">
+<hr/>
+<ol>
+<li id="fn1"><p>Convention as written by the case-writer crate: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi class="v">𝐩</mi><mo accent="true">̂</mo></mover><mo>=</mo><mover><mi class="v">𝐥</mi><mo accent="true">̂</mo></mover><mo>×</mo><mover><mi class="v">𝐝</mi><mo accent="true">̂</mo></mover></mrow><annotation encoding="application/x-tex">\hat{\mathbf{p}}=\hat{\mathbf{l}}\times\hat{\mathbf{d}}</annotation></semantics></math>.<a class="footnote-back" href="#fnref1" role="doc-backlink">↩︎</a></p></li>
+</ol>
+</aside>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/14-forces-and-coefficients.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="numerical-methods.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 8: Numerical Methods</span></a><a class="pager-next" rel="next" href="numerical-trust.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 10: Numerical Trust</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#forces-and-coefficients-what-you-will-learn">What you will learn</a></li><li class="toc-l2"><a href="#forces-and-coefficients-surface-forces">Surface forces</a></li><li class="toc-l2"><a href="#forces-and-coefficients-moments">Moments</a></li><li class="toc-l2"><a href="#forces-and-coefficients-coefficients">Coefficients</a></li><li class="toc-l3"><a href="#forces-and-coefficients-what-to-choose-as-reference-values">What to choose as reference values</a></li><li class="toc-l3"><a href="#forces-and-coefficients-worked-example">Worked example</a></li><li class="toc-l2"><a href="#forces-and-coefficients-axes-and-sign-conventions">Axes and sign conventions</a></li><li class="toc-l2"><a href="#forces-and-coefficients-what-the-application-writes">What the application writes</a></li><li class="toc-l2"><a href="#forces-and-coefficients-reading-the-results">Reading the results</a></li><li class="toc-l3"><a href="#forces-and-coefficients-units-si-and-kinematic">Units: SI and kinematic</a></li><li class="toc-l2"><a href="#forces-and-coefficients-checking-a-coefficient">Checking a coefficient</a></li><li class="toc-l2"><a href="#forces-and-coefficients-pressure-coefficient">Pressure coefficient</a></li><li class="toc-l2"><a href="#forces-and-coefficients-key-points">Key points</a></li><li class="toc-l2"><a href="#forces-and-coefficients-check-your-understanding">Check your understanding</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

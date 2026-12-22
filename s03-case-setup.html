@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15 S-03 Case Setup - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="15 S-03 Case Setup - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/s03-case-setup.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html" aria-current="page"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+  <ul class="nav-sections">
+<li><a href="#s03-case-setup-purpose">Purpose</a></li><li><a href="#s03-case-setup-when-the-tab-is-available">When the tab is available</a></li><li><a href="#s03-case-setup-anatomy">Anatomy</a></li><li><a href="#s03-case-setup-the-states">The states</a></li><li><a href="#s03-case-setup-step-1-patch-roles">Step 1: Patch Roles</a></li><li><a href="#s03-case-setup-step-2-boundary-conditions">Step 2: Boundary Conditions</a></li><li><a href="#s03-case-setup-step-3-numerics">Step 3: Numerics</a></li><li><a href="#s03-case-setup-step-4-review">Step 4: Review</a></li><li><a href="#s03-case-setup-what-solve-writes">What Solve writes</a></li><li><a href="#s03-case-setup-after-solve">After Solve</a></li><li><a href="#s03-case-setup-history-every-edit-is-recorded">History: every edit is recorded</a></li><li><a href="#s03-case-setup-setup-file-and-design-point-file">Setup file and design-point file</a></li><li><a href="#s03-case-setup-parametric-studies">Parametric studies</a></li><li><a href="#s03-case-setup-tips">Tips</a></li><li><a href="#s03-case-setup-common-mistakes">Common mistakes</a></li><li><a href="#s03-case-setup-reference-all-fields">Reference: all fields</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part III</span><span class="sep" aria-hidden="true">/</span><span>Chapter 15</span></p>
+    <h1 id="s03-case-setup">S-03 Case Setup</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#s03-case-setup-purpose">Purpose</a></li><li class="toc-l2"><a href="#s03-case-setup-when-the-tab-is-available">When the tab is available</a></li><li class="toc-l2"><a href="#s03-case-setup-anatomy">Anatomy</a></li><li class="toc-l2"><a href="#s03-case-setup-the-states">The states</a></li><li class="toc-l3"><a href="#s03-case-setup-physics-and-the-solver-family">Physics and the solver family</a></li><li class="toc-l3"><a href="#s03-case-setup-the-error-state">The Error state</a></li><li class="toc-l2"><a href="#s03-case-setup-step-1-patch-roles">Step 1: Patch Roles</a></li><li class="toc-l2"><a href="#s03-case-setup-step-2-boundary-conditions">Step 2: Boundary Conditions</a></li><li class="toc-l3"><a href="#s03-case-setup-flow-inputs">Flow inputs</a></li><li class="toc-l3"><a href="#s03-case-setup-flow-condition-calculator">Flow condition calculator</a></li><li class="toc-l3"><a href="#s03-case-setup-messages-for-the-flow-inputs">Messages for the flow inputs</a></li><li class="toc-l3"><a href="#s03-case-setup-monitor-forces-and-moments">Monitor forces and moments</a></li><li class="toc-l3"><a href="#s03-case-setup-function-objects">Function objects</a></li><li class="toc-l3"><a href="#s03-case-setup-turbulence-model-and-wall-treatment">Turbulence model and wall treatment</a></li><li class="toc-l2"><a href="#s03-case-setup-step-3-numerics">Step 3: Numerics</a></li><li class="toc-l2"><a href="#s03-case-setup-step-4-review">Step 4: Review</a></li><li class="toc-l3"><a href="#s03-case-setup-procedure-write-the-case">Procedure: write the case</a></li><li class="toc-l2"><a href="#s03-case-setup-what-solve-writes">What Solve writes</a></li><li class="toc-l2"><a href="#s03-case-setup-after-solve">After Solve</a></li><li class="toc-l2"><a href="#s03-case-setup-history-every-edit-is-recorded">History: every edit is recorded</a></li><li class="toc-l2"><a href="#s03-case-setup-setup-file-and-design-point-file">Setup file and design-point file</a></li><li class="toc-l2"><a href="#s03-case-setup-parametric-studies">Parametric studies</a></li><li class="toc-l2"><a href="#s03-case-setup-tips">Tips</a></li><li class="toc-l2"><a href="#s03-case-setup-common-mistakes">Common mistakes</a></li><li class="toc-l2"><a href="#s03-case-setup-reference-all-fields">Reference: all fields</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p>The <strong>Case Setup</strong> tab (page heading <code>Case Setup</code>) is a four-step wizard. You say what each mesh patch is, give the flow conditions and the turbulence model, choose the numerical schemes, and click <strong>Solve</strong>. <strong>Solve</strong> writes the OpenFOAM case files. You never edit a dictionary by hand, though you can preview and edit the generated files on the Review step.</p>
+<h2 data-number="15.1" id="s03-case-setup-purpose"><span class="header-section-number">15.1</span> Purpose<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-purpose">#</a></h2>
+<ul>
+<li>Assign a role to each boundary patch of the mesh.</li>
+<li>Choose the solver family from the physics of the problem.</li>
+<li>Enter the inflow speed and direction, turbulence quantities and fluid properties, or fill them from an altitude and speed.</li>
+<li>Optionally switch on force and moment monitoring and other function objects.</li>
+<li>Choose the turbulence model, the numerical schemes, the solver controls, the linear solvers and how the fields start.</li>
+<li>Export the whole setup as a text file, or import one.</li>
+<li>Write a complete case: <code>controlDict</code>, <code>fvSchemes</code>, <code>fvSolution</code>, the field files in <code>0/</code>, the fluid and turbulence property files, and the force function objects.</li>
+</ul>
+<h2 data-number="15.2" id="s03-case-setup-when-the-tab-is-available"><span class="header-section-number">15.2</span> When the tab is available<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-when-the-tab-is-available">#</a></h2>
+<p>The <strong>Case Setup</strong> tab stays greyed out until the mesh passes the quality gate or you record an override on the Mesh screen. It never opens while a named patch has 0 faces in the mesh (Chapter 21).</p>
+<p>The screen is built from the actual patches found in <code>constant/polyMesh/boundary</code> of the case folder. If you re-mesh, the wizard keeps your values but <strong>Run &amp; Monitor</strong> locks until you click <strong>Solve</strong> again, because meshing rewrote the case files.</p>
+<h2 data-number="15.3" id="s03-case-setup-anatomy"><span class="header-section-number">15.3</span> Anatomy<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-anatomy">#</a></h2>
+<figure data-num="15.1" id="fig:s03-step2">
+<a class="figure-link" data-themed-link="1" href="img/screens/s03-case-setup-step2-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s03-case-setup-step2-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s03-case-setup-step2-light.png"/><img alt="Step 2 of the Case Setup wizard, Boundary Conditions." decoding="async" height="1000" loading="lazy" src="img/screens/s03-case-setup-step2-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 15.1</span> Step 2 of the Case Setup wizard, Boundary Conditions.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<p>Every step has the same layout.</p>
+<ol type="1">
+<li>A heading line: <code>Step N of 4 · &lt;step name&gt; · &lt;solver family&gt;</code>, for example <code>Steady incompressible RANS (simpleFoam)</code>.</li>
+<li>The step’s fields, each with its label, its unit in the label, and its error message directly beneath it.</li>
+<li>The navigation buttons at the bottom: <strong>Back</strong> (from step 2 on) and <strong>Next</strong>. On step 4 the buttons are <strong>Solve</strong> and <strong>Back</strong>.</li>
+</ol>
+<p>The four steps are <strong>Patch Roles</strong>, <strong>Boundary Conditions</strong>, <strong>Numerics</strong> and <strong>Review</strong>.</p>
+<h2 data-number="15.4" id="s03-case-setup-the-states"><span class="header-section-number">15.4</span> The states<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-the-states">#</a></h2>
+<div class="table-wrap"><table data-num="15.1" id="tbl:22-1-the-states">
+<caption><span class="caption-label">TBL 15.1</span> The states.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">State</th>
+<th scope="col">What you see</th>
+<th scope="col">How you leave it</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Empty</strong></td>
+<td>The <strong>Physics</strong> section, then <code>Choose a solver family to begin.</code> and a list <strong>Solver family</strong> showing <code>Select a solver family</code>.</td>
+<td>Choose a family from the list. Only families that fit the Physics answers are offered.</td>
+</tr>
+<tr class="even">
+<td><strong>Populated</strong> (steps 1 to 4)</td>
+<td>The wizard.</td>
+<td>Fill each step and click <strong>Solve</strong>.</td>
+</tr>
+<tr class="odd">
+<td><strong>Populated, solved</strong></td>
+<td>Only the line <code>Case written — no manual dictionary edit required.</code></td>
+<td>See “After Solve”.</td>
+</tr>
+<tr class="even">
+<td><strong>Error</strong></td>
+<td><code>Could not set up the case.</code>, one or more messages, and <strong>Retry</strong>.</td>
+<td>Fix the cause and click <strong>Retry</strong>.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 data-number="15.4.1" id="s03-case-setup-physics-and-the-solver-family"><span class="header-section-number">15.4.1</span> Physics and the solver family<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-physics-and-the-solver-family">#</a></h3>
+<p>The <strong>Physics</strong> section has three lists: <strong>Physics type</strong> (Incompressible, Compressible, Hypersonic, Multiphase, Heat transfer, Combustion, Particles), <strong>Time treatment</strong> (Steady, Transient) and <strong>Turbulence</strong> (Laminar, RANS, LES, DES). Under them the screen names the solver for every combination, in both OpenFOAM lines: <code>Solver: &lt;application&gt; (OpenFOAM v2406), foamRun -solver &lt;module&gt; (OpenFOAM 11); simulationType &lt;type&gt;.</code> The same case runs on both lines.</p>
+<p><strong>Help Me Choose</strong> asks five questions (flow speed, flow geometry, steady or unsteady, what you want to learn, compute available). <strong>Recommend</strong> gives a physics type, time treatment and turbulence approach with the reason for each part, and <strong>Accept recommendation</strong> fills in the Physics lists.</p>
+<p>ORION writes five solver families:</p>
+<div class="table-wrap"><table data-num="15.2" id="tbl:s03-families">
+<caption><span class="caption-label">TBL 15.2</span> Solver families.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Physics, time, turbulence</th>
+<th scope="col">Solver family</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Incompressible, steady, RANS</td>
+<td><code>Steady incompressible RANS (simpleFoam)</code></td>
+</tr>
+<tr class="even">
+<td>Incompressible, transient, RANS</td>
+<td><code>Transient incompressible RANS (pimpleFoam)</code></td>
+</tr>
+<tr class="odd">
+<td>Compressible, steady, RANS</td>
+<td><code>Steady compressible RANS (rhoSimpleFoam)</code></td>
+</tr>
+<tr class="even">
+<td>Compressible, transient, RANS</td>
+<td><code>Transient compressible RANS (rhoPimpleFoam)</code></td>
+</tr>
+<tr class="odd">
+<td>Incompressible, transient, laminar</td>
+<td><code>Transient incompressible laminar (icoFoam)</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>For any other combination (LES, DES, multiphase and so on) the screen says <code>The Case Setup wizard has no solver family for &lt;answers&gt; yet. Choose Incompressible or Compressible, and RANS, under Physics to set up a case here.</code> and offers no family, so no control of another family can appear.</p>
+<figure data-num="15.2" id="fig:s03-empty">
+<a class="figure-link" data-themed-link="1" href="img/screens/s03-case-setup-empty-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s03-case-setup-empty-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s03-case-setup-empty-light.png"/><img alt="The Case Setup screen before a solver family is chosen: the heading Choose a solver family to begin, a short explanation, and the Solver family list showing Select a solver family." decoding="async" height="1000" loading="lazy" src="img/screens/s03-case-setup-empty-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 15.2</span> The Empty state: choose a solver family to begin.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<p>Choosing the family reads the patch list from the mesh and starts the wizard on step 1 with one row per patch. A patch you gave a type on the Geometry screen (wall, inlet, outlet) starts with that role; the six faces of the domain box start as inlet (upstream), outlet (downstream) and freestream (the sides); anything else is unassigned. You can change every one. The wizard prefills only values that have a declared default: the kinematic viscosity, the turbulence length scale, and for a compressible family the freestream temperature. It never prefills the inlet velocity or the turbulence intensity.</p>
+<h3 data-number="15.4.2" id="s03-case-setup-the-error-state"><span class="header-section-number">15.4.2</span> The Error state<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-the-error-state">#</a></h3>
+<p>If the patch list cannot be read: <code>The mesh's patch list (constant/polyMesh/boundary) could not be read. Re-run meshing on the Mesh Workspace, then click Retry.</code> Go to the Mesh screen, click <strong>Re-mesh</strong>, and come back.</p>
+<p>If <strong>Solve</strong> fails while writing files, the Error state lists the first problem. Click <strong>Retry</strong> to return to the Review step.</p>
+<h2 data-number="15.5" id="s03-case-setup-step-1-patch-roles"><span class="header-section-number">15.5</span> Step 1: Patch Roles<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-step-1-patch-roles">#</a></h2>
+<figure data-num="15.3" id="fig:s03-step1">
+<a class="figure-link" data-themed-link="1" href="img/screens/s03-case-setup-step1-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s03-case-setup-step1-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s03-case-setup-step1-light.png"/><img alt="Step 1, Patch Roles." decoding="async" height="1000" loading="lazy" src="img/screens/s03-case-setup-step1-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 15.3</span> Step 1, Patch Roles.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<p>The step shows a table with columns <strong>Patch</strong>, <strong>Role</strong>, <strong>Velocity (U)</strong> and <strong>Pressure (p)</strong>, one row per patch of the mesh. The last two columns hold the boundary-condition type of each field on that patch; leave them at <code>Default (&lt;keyword&gt;)</code> to use the role’s default, or choose another type from the list valid for that field and solver family.</p>
+<div class="table-wrap"><table data-num="15.3" id="tbl:22-2-step-1-patch-roles">
+<caption><span class="caption-label">TBL 15.3</span> Step 1: Patch Roles.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Role</th>
+<th scope="col">What it means</th>
+<th scope="col">Typical patch</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Inlet</strong></td>
+<td>Fixed inflow velocity and turbulence values, zero-gradient pressure.</td>
+<td>A far-field face the flow enters</td>
+</tr>
+<tr class="even">
+<td><strong>Outlet</strong></td>
+<td>Fixed pressure of 0, zero-gradient velocity.</td>
+<td>A far-field face the flow leaves</td>
+</tr>
+<tr class="odd">
+<td><strong>Wall</strong></td>
+<td>No-slip wall with wall functions.</td>
+<td>The body</td>
+</tr>
+<tr class="even">
+<td><strong>Freestream</strong></td>
+<td>A far-field boundary that switches between inflow and outflow.</td>
+<td>The single <code>domain</code> patch that the mesh step creates around the whole domain</td>
+</tr>
+</tbody>
+</table></div>
+<p>A mesh made from the Geometry screen has your named surfaces (type <code>wall</code>) and the outer box, whose six faces are named patches of type <code>patch</code>. Give the outer faces Inlet, Outlet or Freestream and your surfaces Wall.</p>
+<p>Patches that the mesh itself constrains (<code>empty</code>, <code>symmetry</code>, <code>symmetryPlane</code>, <code>wedge</code>, <code>cyclic</code>, <code>cyclicAMI</code>) have no choice. They show <code>&lt;type&gt; (set by the mesh)</code>.</p>
+<div class="table-wrap"><table data-num="15.4" id="tbl:22-3-step-1-patch-roles">
+<caption><span class="caption-label">TBL 15.4</span> Step 1: Patch Roles.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">Cause</th>
+<th scope="col">Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Patch '&lt;p&gt;' is missing a required field: Role. Choose Inlet, Outlet, Wall, or Freestream.</code></td>
+<td>A role is not assigned.</td>
+<td>Choose one.</td>
+</tr>
+<tr class="even">
+<td><code>Patch '&lt;p&gt;' is a '&lt;t&gt;' patch in the mesh, so it cannot use the Wall role (wall functions need a wall patch). Choose Inlet, Outlet, or Freestream.</code></td>
+<td>You gave Wall to a patch whose mesh type is not <code>wall</code>, for example the far-field <code>domain</code> patch.</td>
+<td>Choose another role.</td>
+</tr>
+<tr class="odd">
+<td><code>Patch '&lt;p&gt;' is not a valid OpenFOAM name. Rename it on the Geometry Workspace using letters, digits, and underscores.</code></td>
+<td>The patch name contains other characters.</td>
+<td>Use Ctrl+Z on the Geometry screen to remove the name and name the faces again, then re-mesh.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The role cell is also the patch’s boundary-condition field. When the roles are written, the case gets these boundary conditions.</p>
+<div class="table-wrap"><table data-num="15.5" id="tbl:22-4-step-1-patch-roles">
+<caption><span class="caption-label">TBL 15.5</span> Step 1: Patch Roles.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Role</th>
+<th scope="col">Velocity <code>U</code></th>
+<th scope="col">Pressure <code>p</code></th>
+<th scope="col"><code>k</code>, <code>epsilon</code> or <code>omega</code></th>
+<th scope="col"><code>nut</code></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Inlet</strong></td>
+<td><code>fixedValue</code> at the inflow</td>
+<td><code>zeroGradient</code></td>
+<td><code>fixedValue</code> at the inflow value</td>
+<td><code>calculated</code></td>
+</tr>
+<tr class="even">
+<td><strong>Outlet</strong></td>
+<td><code>zeroGradient</code></td>
+<td><code>fixedValue 0</code></td>
+<td><code>inletOutlet</code></td>
+<td><code>calculated</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Wall</strong></td>
+<td><code>noSlip</code></td>
+<td><code>zeroGradient</code></td>
+<td>wall function (<code>kqRWallFunction</code>, <code>epsilonWallFunction</code> or <code>omegaWallFunction</code>)</td>
+<td><code>nutkWallFunction</code></td>
+</tr>
+<tr class="even">
+<td><strong>Freestream</strong></td>
+<td><code>freestreamVelocity</code></td>
+<td><code>freestreamPressure</code> (value 0)</td>
+<td><code>inletOutlet</code></td>
+<td><code>calculated</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The inflow direction follows the angle of attack and the sideslip angle of step 2; with both 0 the inflow is along +X.</p>
+<h2 data-number="15.6" id="s03-case-setup-step-2-boundary-conditions"><span class="header-section-number">15.6</span> Step 2: Boundary Conditions<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-step-2-boundary-conditions">#</a></h2>
+<p>This step has the physical inputs, the optional force monitoring and the turbulence model.</p>
+<h3 data-number="15.6.1" id="s03-case-setup-flow-inputs"><span class="header-section-number">15.6.1</span> Flow inputs<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-flow-inputs">#</a></h3>
+<div class="table-wrap"><table data-num="15.6" id="tbl:22-5-flow-inputs">
+<caption><span class="caption-label">TBL 15.6</span> Flow inputs.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Unit</th>
+<th scope="col">Default</th>
+<th scope="col">Range</th>
+<th scope="col">Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Inlet velocity (m/s)</strong></td>
+<td>m/s</td>
+<td>none (required)</td>
+<td>greater than 0</td>
+<td>Freestream speed along +X.</td>
+</tr>
+<tr class="even">
+<td><strong>Turbulence intensity (%)</strong></td>
+<td>%</td>
+<td>none (required)</td>
+<td>greater than 0 and at most 100</td>
+<td>Sets the inflow turbulent kinetic energy.</td>
+</tr>
+<tr class="odd">
+<td><strong>Turbulence length scale (m)</strong></td>
+<td>m</td>
+<td><code>0.07 × chord</code> (shown as <code>Default: 0.07 × chord (X m)</code> while unchanged)</td>
+<td>greater than 0</td>
+<td>Sets the inflow dissipation.</td>
+</tr>
+<tr class="even">
+<td><strong>Kinematic viscosity (m^2/s)</strong></td>
+<td>m^2/s</td>
+<td><code>1.5e-5</code> (shown as <code>Default: air at 20 °C</code> while unchanged)</td>
+<td>greater than 0</td>
+<td>The fluid’s viscosity ν.</td>
+</tr>
+<tr class="odd">
+<td><strong>Freestream temperature (K)</strong></td>
+<td>K</td>
+<td><code>Default: ISA sea level</code></td>
+<td>greater than 0</td>
+<td>Compressible families only.</td>
+</tr>
+<tr class="even">
+<td><strong>Freestream pressure, absolute (<unit>)</unit></strong></td>
+<td>Pa</td>
+<td>none (required)</td>
+<td>greater than 0</td>
+<td>Compressible families only.</td>
+</tr>
+<tr class="odd">
+<td><strong>Angle of attack (deg)</strong></td>
+<td>degrees</td>
+<td>0</td>
+<td>a number</td>
+<td>Turns the inflow vector in the x-z plane.</td>
+</tr>
+<tr class="even">
+<td><strong>Sideslip angle (deg)</strong></td>
+<td>degrees</td>
+<td>0</td>
+<td>a number</td>
+<td>Turns the inflow vector in the x-y plane.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The chord is the X extent of the geometry, converted to metres through the project’s unit. The <strong>Unit system</strong> switch at the top of the step (<code>SI</code> or <code>Imperial</code>) shows and accepts the flow values in SI units or in ft/s, ft, ft^2/s, lb/ft^3 and psi; the case is always written in SI. A laminar family (<code>icoFoam</code>) has no turbulence inputs.</p>
+<p>A compressible family below Mach 0.3 shows <code>Low Mach number: …</code> and a button <strong>Use <solver> instead</solver></strong> that switches the case to the incompressible family.</p>
+<h3 data-number="15.6.2" id="s03-case-setup-flow-condition-calculator"><span class="header-section-number">15.6.2</span> Flow condition calculator<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-flow-condition-calculator">#</a></h3>
+<p>The folded <strong>Flow condition calculator</strong> fills the flow values from flight conditions. Choose an <strong>Atmosphere model</strong> (<code>1976 US Standard Atmosphere</code>, <code>MIL-HDBK-310 hot atmosphere (1-percent high temperature)</code> or <code>MIL-HDBK-310 cold atmosphere (1-percent low temperature)</code>), enter the <strong>Altitude</strong>, choose <strong>Speed given as</strong> (<code>Velocity</code>, <code>Mach number</code> or <code>Reynolds number</code>), enter the value and the <strong>Reynolds reference length</strong>, and read the temperature, pressure, density, kinematic viscosity, velocity, Mach number and Reynolds number. A Mach number above 0.3 under an incompressible family shows a warning. <strong>Use these values</strong> copies the speed, viscosity and density into the setup.</p>
+<p>The inflow turbulence values are computed from the inputs: with inlet speed <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math>, intensity <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">I</mi><annotation encoding="application/x-tex">I</annotation></semantics></math> (a fraction) and length scale <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>,</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">k</mi><mo>=</mo><mfrac displaystyle="false"><mn>3</mn><mn>2</mn></mfrac><mspace width="0.167em"></mspace><msup><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">U</mi><mi class="v">I</mi><mo form="postfix" stretchy="true">)</mo></mrow><mn>2</mn></msup><mo>,</mo><mspace width="2.0em"></mspace><mi class="v">ε</mi><mo>=</mo><msubsup><mi class="v">C</mi><mi class="v">μ</mi><mrow><mn>3</mn><mi>/</mi><mn>4</mn></mrow></msubsup><mspace width="0.167em"></mspace><mfrac><msup><mi class="v">k</mi><mrow><mn>3</mn><mi>/</mi><mn>2</mn></mrow></msup><mi class="v">L</mi></mfrac><mo>,</mo><mspace width="2.0em"></mspace><mi class="v">ω</mi><mo>=</mo><mfrac><msqrt><mi class="v">k</mi></msqrt><mrow><msubsup><mi class="v">C</mi><mi class="v">μ</mi><mrow><mn>1</mn><mi>/</mi><mn>4</mn></mrow></msubsup><mspace width="0.167em"></mspace><mi class="v">L</mi></mrow></mfrac><mo>,</mo><mspace width="2.0em"></mspace><msub><mi class="v">C</mi><mi class="v">μ</mi></msub><mo>=</mo><mn>0.09</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">k = \tfrac{3}{2}\,(U I)^2,\qquad \varepsilon = C_\mu^{3/4}\,\frac{k^{3/2}}{L},\qquad \omega = \frac{\sqrt{k}}{C_\mu^{1/4}\,L},\qquad C_\mu = 0.09 .</annotation></semantics></math></p>
+<h3 data-number="15.6.3" id="s03-case-setup-messages-for-the-flow-inputs"><span class="header-section-number">15.6.3</span> Messages for the flow inputs<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-messages-for-the-flow-inputs">#</a></h3>
+<div class="table-wrap"><table data-num="15.7" id="tbl:22-6-messages-for-the-flow-inputs">
+<caption><span class="caption-label">TBL 15.7</span> Messages for the flow inputs.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&lt;name&gt; is required. Enter a value in &lt;unit&gt;.</code></td>
+<td>The field is empty.</td>
+</tr>
+<tr class="even">
+<td><code>&lt;name&gt; must be a number. Enter a number in &lt;unit&gt;, e.g. &lt;example&gt;.</code></td>
+<td>Not a number. The examples are <code>10</code> for velocity, <code>5</code> for intensity, <code>0.01</code> for length scale, <code>1.5e-5</code> for viscosity.</td>
+</tr>
+<tr class="odd">
+<td><code>&lt;name&gt; must be greater than 0. Enter a positive value in &lt;unit&gt;, e.g. &lt;example&gt;.</code></td>
+<td>Zero or negative.</td>
+</tr>
+<tr class="even">
+<td><code>Turbulence intensity must be at most 100 %. Enter a value between 0 and 100, e.g. 5.</code></td>
+<td>Over 100.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Errors for fields that you left empty show only after a blocked <strong>Next</strong>. Errors for text you typed show at once.</p>
+<h3 data-number="15.6.4" id="s03-case-setup-monitor-forces-and-moments"><span class="header-section-number">15.6.4</span> Monitor forces and moments<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-monitor-forces-and-moments">#</a></h3>
+<p>The checkbox <strong>Monitor forces and moments</strong> is off by default. When on, it writes <code>forces</code> and <code>forceCoeffs</code> function objects, and it requires every one of the following fields. None is prefilled.</p>
+<div class="table-wrap"><table data-num="15.8" id="tbl:22-7-monitor-forces-and-moments">
+<caption><span class="caption-label">TBL 15.8</span> Monitor forces and moments.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Unit</th>
+<th scope="col">Range</th>
+<th scope="col">Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Moment centre X</strong> (and <strong>Y</strong>, <strong>Z</strong>)</td>
+<td>project unit</td>
+<td>any number</td>
+<td>Point about which moments are taken.</td>
+</tr>
+<tr class="even">
+<td><strong>Freestream density (kg/m^3)</strong></td>
+<td>kg/m^3</td>
+<td>greater than 0</td>
+<td>Reference density for coefficients (for example 1.225 for air at sea level).</td>
+</tr>
+<tr class="odd">
+<td><strong>Reference length (<unit>)</unit></strong></td>
+<td>project unit</td>
+<td>greater than 0</td>
+<td>Length for the moment coefficient.</td>
+</tr>
+<tr class="even">
+<td><strong>Reference area (<unit>^2)</unit></strong></td>
+<td>project unit squared</td>
+<td>greater than 0</td>
+<td>Area for the force coefficients.</td>
+</tr>
+<tr class="odd">
+<td><strong>Reference pressure</strong></td>
+<td>pressure unit</td>
+<td>blank = 0</td>
+<td>a number</td>
+</tr>
+<tr class="even">
+<td><strong>Drag direction (x, y, z)</strong></td>
+<td>none</td>
+<td>three numbers, not zero</td>
+<td>Direction in which drag acts. Scaled to unit length.</td>
+</tr>
+<tr class="odd">
+<td><strong>Lift direction (x, y, z)</strong></td>
+<td>none</td>
+<td>three numbers, not zero, perpendicular to drag</td>
+<td>Direction in which lift acts.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The checkbox <strong>Force axes follow the inflow (alpha, beta)</strong> takes the drag and lift directions from the inflow direction instead of the fields (the resulting directions are shown). A read-only line <code>Pitch axis (lift x drag): (x, y, z)</code> shows the axis about which the moment coefficient is taken. It shows a dash until both directions are valid.</p>
+<p>Vectors can be typed as <code>1 0 0</code>, <code>1, 0, 0</code> or <code>(1, 0, 0)</code>.</p>
+<div class="table-wrap"><table data-num="15.9" id="tbl:22-8-monitor-forces-and-moments">
+<caption><span class="caption-label">TBL 15.9</span> Monitor forces and moments.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Force and moment monitoring needs a Wall patch to integrate over. Give a patch the Wall role on the Patch Roles step, or switch monitoring off.</code></td>
+<td>No patch has the Wall role.</td>
+</tr>
+<tr class="even">
+<td><code>Moment centre X is required. Enter a value in &lt;unit&gt;.</code></td>
+<td>Empty.</td>
+</tr>
+<tr class="odd">
+<td><code>Freestream density is required. Enter a value in kg/m^3.</code> / <code>...must be a number. Enter a value in kg/m^3, e.g. 1.225.</code> / <code>...must be greater than 0...</code></td>
+<td>Missing or bad density.</td>
+</tr>
+<tr class="even">
+<td><code>Drag direction is required. Enter three numbers (x, y, z), e.g. (1, 0, 0).</code></td>
+<td>Empty.</td>
+</tr>
+<tr class="odd">
+<td><code>Drag direction must be three numbers (x, y, z). Enter it like (1, 0, 0).</code></td>
+<td>Wrong count or non-numbers.</td>
+</tr>
+<tr class="even">
+<td><code>Drag direction cannot be zero. Enter the direction of the freestream flow.</code></td>
+<td>All zeros.</td>
+</tr>
+<tr class="odd">
+<td><code>Lift direction cannot be zero. Enter a direction at 90 degrees to the drag direction.</code></td>
+<td>All zeros.</td>
+</tr>
+<tr class="even">
+<td><code>Lift direction must be perpendicular to the drag direction. Enter a direction at 90 degrees to it.</code></td>
+<td>Not at 90 degrees.</td>
+</tr>
+<tr class="odd">
+<td><code>The project has no length unit, so the moment centre and reference lengths cannot be converted to metres. Create a project ...</code></td>
+<td>No project is open.</td>
+</tr>
+</tbody>
+</table></div>
+<p>For flow along +X, use drag <code>1 0 0</code>. Choose the lift direction from your body’s own geometry: <code>0 0 1</code> or <code>0 1 0</code> are the usual choices.</p>
+<h3 data-number="15.6.5" id="s03-case-setup-function-objects"><span class="header-section-number">15.6.5</span> Function objects<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-function-objects">#</a></h3>
+<p>Under <strong>Function objects</strong>, tick what the solver should write while it runs: <strong>Probes (p and U at points, every iteration)</strong> (with <strong>Probe locations</strong>, points separated by <code>;</code>), <strong>Residuals (written every iteration)</strong>, and, under <strong>Show advanced options (more function objects)</strong>, <strong>Field averaging (mean U and p)</strong>, <strong>Surface sampling (p and U on Wall patches, VTK)</strong>, <strong>Field minimum and maximum (plotted while running)</strong> and <strong>Surface averages (p and U on Inlet and Outlet patches)</strong>. Forces and force coefficients follow <strong>Monitor forces and moments</strong>. The line <code>Function objects: …</code> lists what is on. Run &amp; Monitor plots these while the solver runs (Chapter 23).</p>
+<h3 data-number="15.6.6" id="s03-case-setup-turbulence-model-and-wall-treatment"><span class="header-section-number">15.6.6</span> Turbulence model and wall treatment<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-turbulence-model-and-wall-treatment">#</a></h3>
+<p>The list <strong>Turbulence model</strong> offers <code>kEpsilon</code> (the default), <code>kOmegaSST</code> and <code>SpalartAllmaras</code>. The choice decides which turbulence fields the case carries (<code>k</code> and <code>epsilon</code>, <code>k</code> and <code>omega</code>, or <code>nuTilda</code>) and which wall function is used. <strong>Wall treatment</strong> chooses <code>Wall functions (first cell y+ 30 or more)</code> or <code>Resolve the wall (first cell y+ about 1)</code>; a model that cannot resolve the wall shows an error beside the field. A laminar family shows <code>Laminar flow: no turbulence model is used.</code> instead.</p>
+<h2 data-number="15.7" id="s03-case-setup-step-3-numerics"><span class="header-section-number">15.7</span> Step 3: Numerics<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-step-3-numerics">#</a></h2>
+<figure data-num="15.4" id="fig:s03-step3">
+<a class="figure-link" data-themed-link="1" href="img/screens/s03-case-setup-step3-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s03-case-setup-step3-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s03-case-setup-step3-light.png"/><img alt="Step 3, Numerics." decoding="async" height="1000" loading="lazy" src="img/screens/s03-case-setup-step3-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 15.4</span> Step 3, Numerics.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<div class="table-wrap"><table data-num="15.10" id="tbl:22-9-step-3-numerics">
+<caption><span class="caption-label">TBL 15.10</span> Step 3: Numerics.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Default</th>
+<th scope="col">Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Scheme preset</strong></td>
+<td><code>Robust</code></td>
+<td><code>Robust</code> (first-order upwind: converges on poor meshes, most numerical diffusion), <code>Balanced</code> (second-order <code>linearUpwind</code>, limited gradient) or <code>Accurate</code> (second-order <code>limitedLinear 1</code>, needs a good mesh); <code>Custom</code> once you edit a scheme.</td>
+</tr>
+<tr class="even">
+<td><strong>Divergence scheme</strong>, <strong>Gradient scheme</strong>, <strong>Laplacian scheme</strong></td>
+<td><code>Gauss upwind</code>, <code>Gauss linear</code>, <code>Gauss linear corrected</code></td>
+<td>Shown under <strong>Show advanced options (custom schemes)</strong>. The divergence scheme is written as <code>bounded Gauss upwind</code> (steady-state form); a leading <code>bounded</code> you type is not doubled.</td>
+</tr>
+<tr class="odd">
+<td><strong>Number of iterations</strong>, <strong>Residual target, p / U / turbulence fields</strong>, <strong>Relaxation factor, p / U / turbulence fields</strong></td>
+<td>steady families</td>
+<td>The solver controls. <strong>SIMPLEC</strong> switches on consistent pressure-velocity coupling.</td>
+</tr>
+<tr class="even">
+<td><strong>End time (s)</strong>, <strong>Time step (s)</strong>, <strong>Maximum Courant number</strong>, <strong>Write interval (s)</strong></td>
+<td>transient families</td>
+<td>The time controls. <strong>Adjust the time step to the maximum Courant number</strong> lets the solver adapt the step.</td>
+</tr>
+<tr class="odd">
+<td><strong>Linear solvers</strong></td>
+<td><code>Standard (GAMG and smoothSolver)</code></td>
+<td>Also <code>Krylov (PCG and PBiCGStab)</code> and <code>Tight tolerances</code>.</td>
+</tr>
+<tr class="even">
+<td><strong>Initial conditions</strong></td>
+<td><code>Uniform (the inflow values everywhere)</code></td>
+<td>Also <code>Potential flow (potentialFoam before the solver)</code> and <code>Map from a previous solution (mapFields)</code>; the latter needs <strong>Choose previous case…</strong>, and the line <code>Map from: &lt;case&gt;</code> names it.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Reset solver controls to defaults</strong> restores the controls above. <strong>Reset to defaults</strong> restores the schemes to the preset’s defaults.</p>
+<div class="table-wrap"><table data-num="15.11" id="tbl:22-10-step-3-numerics">
+<caption><span class="caption-label">TBL 15.11</span> Step 3: Numerics.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&lt;name&gt; is required. Enter a scheme such as '&lt;example&gt;'.</code></td>
+<td>Empty.</td>
+</tr>
+<tr class="even">
+<td><code>&lt;name&gt; contains characters OpenFOAM cannot read. Use letters, digits, spaces, and . _ - ( ) , only, e.g. '&lt;example&gt;'.</code></td>
+<td>Disallowed characters such as <code>;</code>, braces or quotes.</td>
+</tr>
+</tbody>
+</table></div>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p><code>Gauss upwind</code> is robust but first-order accurate. For production accuracy consider a second-order convection scheme such as <code>Gauss linearUpwind grad(U)</code>. ORION accepts any text with the allowed characters and does not check that OpenFOAM knows the scheme; a mistake appears as a solver error in the run log.</p>
+</div>
+<h2 data-number="15.8" id="s03-case-setup-step-4-review"><span class="header-section-number">15.8</span> Step 4: Review<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-step-4-review">#</a></h2>
+<figure data-num="15.5" id="fig:s03-step4">
+<a class="figure-link" data-themed-link="1" href="img/screens/s03-case-setup-step4-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s03-case-setup-step4-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s03-case-setup-step4-light.png"/><img alt="Step 4, Review, with the Solve button." decoding="async" height="1000" loading="lazy" src="img/screens/s03-case-setup-step4-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 15.5</span> Step 4, Review, with the Solve button.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<p>The Review step lists, for checking:</p>
+<ul>
+<li>one line per patch (<code>&lt;patch&gt; — &lt;role&gt;</code>, or <code>not assigned</code>),</li>
+<li>the flow inputs with their units,</li>
+<li>the turbulence model,</li>
+<li>either <code>Force and moment monitoring: off</code>, or the monitoring lines (moment centre, density, reference length and area, freestream speed, reference pressure, drag, lift, pitch axis),</li>
+<li>the line <code>Function objects: …</code>,</li>
+<li>the solver controls (or time controls) and <code>SIMPLEC</code> or <code>Adjustable time step</code>: on or off.</li>
+</ul>
+<p>Under <strong>Show advanced options (manual dictionary edits)</strong> the step previews every file Solve will write. Choose a file, change its text under <code>Raw text of &lt;file&gt;</code> and click <strong>Save edit</strong>; the OpenFOAM dictionary syntax is checked first, and an error names the line (<code>Line 4: …</code>) and blocks the save. A saved edit replaces the generated file whenever the case is written, until you click <strong>Revert to generated</strong>. Edits are recorded in the change history and survive in the project.</p>
+<p>If any field in any step is invalid, the text <code>Solve is unavailable until every step is valid. Go Back and fix:</code> is shown with every error, and <strong>Solve</strong> is greyed out. Otherwise <strong>Solve</strong> is active.</p>
+<h3 data-number="15.8.1" id="s03-case-setup-procedure-write-the-case"><span class="header-section-number">15.8.1</span> Procedure: write the case<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-procedure-write-the-case">#</a></h3>
+<ol type="1">
+<li>Click <strong>Solve</strong>.</li>
+</ol>
+<p><strong>Expected result.</strong> The screen is replaced by <code>Case written — no manual dictionary edit required.</code> The <strong>Run &amp; Monitor</strong> tab becomes available.</p>
+<h2 data-number="15.9" id="s03-case-setup-what-solve-writes"><span class="header-section-number">15.9</span> What Solve writes<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-what-solve-writes">#</a></h2>
+<p>Solve writes into the case folder (Chapter 26). The same case runs under both OpenFOAM releases, because the case carries both sets of files and each release ignores the other’s. The same inputs always give byte-identical files. If you edited a case file outside ORION since the last Solve, the dialog <strong>Overwrite edited case files?</strong> names the files and asks first; <strong>Cancel</strong> is the default.</p>
+<p>The table shows the steady incompressible case with the <strong>Standard</strong> linear solvers and the <strong>Robust</strong> preset; other families, presets and controls change the values written.</p>
+<div class="table-wrap"><table data-num="15.12" id="tbl:22-11-what-solve-writes">
+<caption><span class="caption-label">TBL 15.12</span> What Solve writes.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">File</th>
+<th scope="col">Content</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>system/controlDict</code></td>
+<td>Written by the meshing step: <code>endTime 1000</code>, <code>deltaT 1</code>, <code>writeInterval 1</code>, <code>stopAt endTime</code>. Solve adds the solver entry and the function objects.</td>
+</tr>
+<tr class="even">
+<td><code>system/fvSchemes</code></td>
+<td>Steady state; your gradient, divergence and Laplacian schemes.</td>
+</tr>
+<tr class="odd">
+<td><code>system/fvSolution</code></td>
+<td><code>GAMG</code> for <code>p</code> (tolerance 1e-6, relTol 0.1); <code>smoothSolver</code> for the other fields; both <code>SIMPLE</code> (v2406) and <code>PIMPLE</code> (OpenFOAM 11) blocks with <code>residualControl</code> from the residual targets of the Numerics step (defaults <code>p 1e-4</code>, <code>U 1e-5</code>, turbulence 1e-5) and the relaxation factors you set (defaults 0.3 for <code>p</code>, 0.7 for the equations).</td>
+</tr>
+<tr class="even">
+<td><code>0/U</code>, <code>0/p</code>, <code>0/k</code>, <code>0/epsilon</code> or <code>0/omega</code>, <code>0/nut</code></td>
+<td>Initial and boundary conditions from the roles and inputs.</td>
+</tr>
+<tr class="odd">
+<td><code>constant/transportProperties</code> and <code>constant/physicalProperties</code></td>
+<td><code>nu</code> (v2406 and OpenFOAM 11 respectively).</td>
+</tr>
+<tr class="even">
+<td><code>constant/turbulenceProperties</code> and <code>constant/momentumTransport</code></td>
+<td>The RAS model.</td>
+</tr>
+<tr class="odd">
+<td>function objects in <code>controlDict</code></td>
+<td><code>forces</code> and <code>forceCoeffs</code> when monitoring is on, plus the probes, residuals and other function objects you ticked.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Before every solver start, a preflight check reads the case as it is on disk, raw edits included. It refuses to start when a field the solver needs is missing from the start folder or has no <code>internalField</code>, a mesh patch has no <code>boundaryField</code> entry in a field, or <code>fvSchemes</code> lacks a section; the banner <code>The case cannot run yet: &lt;problem&gt;</code> names the field and patch and says <code>Fix it, then click Run again.</code></p>
+<h2 data-number="15.10" id="s03-case-setup-after-solve"><span class="header-section-number">15.10</span> After Solve<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-after-solve">#</a></h2>
+<p>Once the case is written, the Case Setup screen shows only the confirmation line. There are no edit buttons on it. To change a value after Solve:</p>
+<ul>
+<li>Press Ctrl+Z. Undo steps back through the project’s recorded steps, and the Solve step is one of them. When you land on a state before Solve, the wizard is open again. Undo is refused while a run or the mesher is using the files (Chapter 4).</li>
+<li>Or re-mesh on the Mesh screen. That also resets Solve and reopens the wizard with your values in place.</li>
+</ul>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>The History &amp; Trust screen can also change Case Setup values, by suppressing a recorded edit (Chapter 25). It rewrites the case files from the rebuilt values.</p>
+</div>
+<h2 data-number="15.11" id="s03-case-setup-history-every-edit-is-recorded"><span class="header-section-number">15.11</span> History: every edit is recorded<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-history-every-edit-is-recorded">#</a></h2>
+<p>Every completed edit to a Case Setup field is recorded in the change history as a field edit: the field name, the old value and the new value, with a UTC timestamp. The field names follow the labels on screen, for example <code>Patch role (&lt;patch&gt;)</code>, <code>Inlet velocity (m/s)</code>, <code>Turbulence intensity (%)</code>, <code>Turbulence length scale (m)</code>, <code>Kinematic viscosity (m^2/s)</code>, <code>Moment centre X</code> (and Y, Z), <code>Freestream density (kg/m^3)</code>, <code>Reference length</code>, <code>Reference area</code>, <code>Drag direction</code>, <code>Lift direction</code>, <code>Monitor forces and moments</code>, <code>Turbulence model</code>, the scheme and solver-control fields, and each raw dictionary edit. An edit is recorded when you finish editing a field (leave it, click <strong>Next</strong>/<strong>Back</strong>, or press <strong>Solve</strong>), not on every keystroke. Chapter 25 shows how to read and suppress these entries.</p>
+<h2 data-number="15.12" id="s03-case-setup-setup-file-and-design-point-file"><span class="header-section-number">15.12</span> Setup file and design-point file<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-setup-file-and-design-point-file">#</a></h2>
+<p>Below the wizard, <strong>Export setup (text)…</strong> saves every Case Setup input as a text file (TOML, one setting per line, <code>case-setup.toml</code> by default) and <strong>Import setup (text)…</strong> loads one, so a setup can be diffed, kept under version control and reused. An import that cannot be applied says why and changes nothing.</p>
+<p><strong>Import design point (JSON)…</strong> reads an <code>orion-design-point/1</code> file written by another tool (for example <code>model.design-point.json</code> next to the geometry). It fills the reference area, reference length (chord), moment centre, freestream density, inlet velocity, kinematic viscosity, angle of attack and sideslip, lists each value with the file key it came from, and keeps that source as the justification of the change-history entry. Force monitoring is switched on when a reference value is set. Its format is described in <code>docs/contracts/design-point-format.md</code>.</p>
+<h2 data-number="15.13" id="s03-case-setup-parametric-studies"><span class="header-section-number">15.13</span> Parametric studies<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-parametric-studies">#</a></h2>
+<p>Under the wizard, the Case Setup tab also holds the study panels, each in collapsible sections under a search box (<code>Search Study options</code>) and <strong>Show advanced options</strong>:</p>
+<ul>
+<li><strong>Parameters</strong>: <strong>Add parameter</strong> adds a named parameter of a kind (velocity, Mach number, altitude, alpha, beta, gamma, aileron, flap, elevator, rudder or gear) with a unit, range and optional expression. A control-surface parameter is bound to a hinged patch with <strong>Set hinge</strong>. Alpha and beta turn the inflow vector and the force axes together.</li>
+<li><strong>Study matrix</strong>: full factorial, one factor at a time, or an explicit list of cases (<strong>Add factor</strong>, <strong>Add case</strong>), previewed before use. <strong>Export cases (CSV)…</strong> writes the list. <strong>Run study</strong> makes one case folder per case and queues them for the run queue; flow-only studies share one mesh, and running a study again makes only new or out-of-date cases. <strong>Warm start</strong> starts each case from the nearest finished one.</li>
+<li><strong>Study results</strong>: the table and plot of the finished cases, <strong>Export results (CSV)…</strong>, <strong>Load measured data (CSV)…</strong> with the difference table, <strong>Merge with another study (CSV)…</strong>, and <strong>Remake out-of-date cases…</strong> (deletes and remakes with confirmation, <strong>Cancel</strong> being the default).</li>
+<li><strong>Stability and control derivatives</strong>: <strong>Compute derivatives</strong> from a study that varies a parameter, in body, stability or wind axes (the export has a fit residual), and <strong>Export derivatives (CSV)…</strong>.</li>
+<li><strong>Envelope load cases</strong>: <strong>Make load cases</strong> builds a flight-envelope matrix.</li>
+</ul>
+<p>The Run &amp; Monitor screen runs the queued cases (Chapter 23). Parameter and matrix edits are recorded in the change history.</p>
+<h2 data-number="15.14" id="s03-case-setup-tips"><span class="header-section-number">15.14</span> Tips<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-tips">#</a></h2>
+<ul>
+<li>Assign the roles first, then go on. The force-monitoring check needs a Wall patch.</li>
+<li>Keep the project unit in mind. Moment centre, reference length and reference area are in the project unit; the flow values are in SI.</li>
+<li>For a first run, leave the schemes and turbulence model alone.</li>
+<li>Enter the freestream density yourself even for air, or let the flow condition calculator fill it. The program has no default for it.</li>
+</ul>
+<h2 data-number="15.15" id="s03-case-setup-common-mistakes"><span class="header-section-number">15.15</span> Common mistakes<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-common-mistakes">#</a></h2>
+<ul>
+<li>Giving <strong>Wall</strong> to the <code>domain</code> patch (refused) or <strong>Freestream</strong> to the body (the flow would pass through it).</li>
+<li>A reference area in m^2 when the project is in mm. Use mm^2: a 1 m^2 area is <code>1000000</code> mm^2.</li>
+<li>A lift direction that is not perpendicular to drag.</li>
+<li>Turning the flow with the drag direction. The inflow direction comes from the angle of attack and sideslip fields; the drag direction only affects the force coefficients (unless <strong>Force axes follow the inflow</strong> is on).</li>
+<li>Expecting to edit the wizard after <strong>Solve</strong> without undoing.</li>
+</ul>
+<h2 data-number="15.16" id="s03-case-setup-reference-all-fields"><span class="header-section-number">15.16</span> Reference: all fields<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-reference-all-fields">#</a></h2>
+<div class="table-wrap"><table data-num="15.13" id="tbl:22-12-reference-all-fields">
+<caption><span class="caption-label">TBL 15.13</span> Reference: all fields.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Step</th>
+<th scope="col">Field</th>
+<th scope="col">Default</th>
+<th scope="col">Range</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Family</td>
+<td>Solver family</td>
+<td>none</td>
+<td>the five families in <a class="xref xref-tbl" href="s03-case-setup.html#tbl:s03-families">Table 15.2</a></td>
+</tr>
+<tr class="even">
+<td>1</td>
+<td>Role (per patch)</td>
+<td>unassigned</td>
+<td>Inlet, Outlet, Wall, Freestream</td>
+</tr>
+<tr class="odd">
+<td>2</td>
+<td>Inlet velocity (m/s)</td>
+<td>none</td>
+<td>greater than 0</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Turbulence intensity (%)</td>
+<td>none</td>
+<td>greater than 0, at most 100</td>
+</tr>
+<tr class="odd">
+<td>2</td>
+<td>Turbulence length scale (m)</td>
+<td>0.07 × chord</td>
+<td>greater than 0</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Kinematic viscosity (m^2/s)</td>
+<td>1.5e-5</td>
+<td>greater than 0</td>
+</tr>
+<tr class="odd">
+<td>2</td>
+<td>Monitor forces and moments</td>
+<td>off</td>
+<td>on or off</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Moment centre X, Y, Z</td>
+<td>none</td>
+<td>any number</td>
+</tr>
+<tr class="odd">
+<td>2</td>
+<td>Freestream density (kg/m^3)</td>
+<td>none</td>
+<td>greater than 0</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Reference length</td>
+<td>none</td>
+<td>greater than 0</td>
+</tr>
+<tr class="odd">
+<td>2</td>
+<td>Reference area</td>
+<td>none</td>
+<td>greater than 0</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Drag direction</td>
+<td>none</td>
+<td>three numbers, not zero</td>
+</tr>
+<tr class="odd">
+<td>2</td>
+<td>Lift direction</td>
+<td>none</td>
+<td>three numbers, not zero, perpendicular to drag</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Angle of attack, Sideslip angle (deg)</td>
+<td>0</td>
+<td>numbers</td>
+</tr>
+<tr class="odd">
+<td>2</td>
+<td>Freestream temperature, pressure (compressible)</td>
+<td>ISA sea level, none</td>
+<td>greater than 0</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Turbulence model</td>
+<td>kEpsilon</td>
+<td>kEpsilon, kOmegaSST, SpalartAllmaras</td>
+</tr>
+<tr class="odd">
+<td>2</td>
+<td>Wall treatment</td>
+<td>Wall functions</td>
+<td>Wall functions, Resolve the wall</td>
+</tr>
+<tr class="even">
+<td>3</td>
+<td>Scheme preset</td>
+<td>Robust</td>
+<td>Robust, Balanced, Accurate</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Linear solvers</td>
+<td>Standard</td>
+<td>Standard, Krylov, Tight</td>
+</tr>
+<tr class="even">
+<td>3</td>
+<td>Initial conditions</td>
+<td>Uniform</td>
+<td>Uniform, Potential flow, Map from a previous solution</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Divergence scheme</td>
+<td>Gauss upwind</td>
+<td>allowed characters only</td>
+</tr>
+<tr class="even">
+<td>3</td>
+<td>Gradient scheme</td>
+<td>Gauss linear</td>
+<td>allowed characters only</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Laplacian scheme</td>
+<td>Gauss linear corrected</td>
+<td>allowed characters only</td>
+</tr>
+</tbody>
+</table></div>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/22-s03-case-setup.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="s02-mesh.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 14: S-02 Mesh</span></a><a class="pager-next" rel="next" href="s04-run-monitoring.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 16: S-04 Run & Monitor</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#s03-case-setup-purpose">Purpose</a></li><li class="toc-l2"><a href="#s03-case-setup-when-the-tab-is-available">When the tab is available</a></li><li class="toc-l2"><a href="#s03-case-setup-anatomy">Anatomy</a></li><li class="toc-l2"><a href="#s03-case-setup-the-states">The states</a></li><li class="toc-l3"><a href="#s03-case-setup-physics-and-the-solver-family">Physics and the solver family</a></li><li class="toc-l3"><a href="#s03-case-setup-the-error-state">The Error state</a></li><li class="toc-l2"><a href="#s03-case-setup-step-1-patch-roles">Step 1: Patch Roles</a></li><li class="toc-l2"><a href="#s03-case-setup-step-2-boundary-conditions">Step 2: Boundary Conditions</a></li><li class="toc-l3"><a href="#s03-case-setup-flow-inputs">Flow inputs</a></li><li class="toc-l3"><a href="#s03-case-setup-flow-condition-calculator">Flow condition calculator</a></li><li class="toc-l3"><a href="#s03-case-setup-messages-for-the-flow-inputs">Messages for the flow inputs</a></li><li class="toc-l3"><a href="#s03-case-setup-monitor-forces-and-moments">Monitor forces and moments</a></li><li class="toc-l3"><a href="#s03-case-setup-function-objects">Function objects</a></li><li class="toc-l3"><a href="#s03-case-setup-turbulence-model-and-wall-treatment">Turbulence model and wall treatment</a></li><li class="toc-l2"><a href="#s03-case-setup-step-3-numerics">Step 3: Numerics</a></li><li class="toc-l2"><a href="#s03-case-setup-step-4-review">Step 4: Review</a></li><li class="toc-l3"><a href="#s03-case-setup-procedure-write-the-case">Procedure: write the case</a></li><li class="toc-l2"><a href="#s03-case-setup-what-solve-writes">What Solve writes</a></li><li class="toc-l2"><a href="#s03-case-setup-after-solve">After Solve</a></li><li class="toc-l2"><a href="#s03-case-setup-history-every-edit-is-recorded">History: every edit is recorded</a></li><li class="toc-l2"><a href="#s03-case-setup-setup-file-and-design-point-file">Setup file and design-point file</a></li><li class="toc-l2"><a href="#s03-case-setup-parametric-studies">Parametric studies</a></li><li class="toc-l2"><a href="#s03-case-setup-tips">Tips</a></li><li class="toc-l2"><a href="#s03-case-setup-common-mistakes">Common mistakes</a></li><li class="toc-l2"><a href="#s03-case-setup-reference-all-fields">Reference: all fields</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

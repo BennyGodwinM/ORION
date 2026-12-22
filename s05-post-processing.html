@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>17 S-05 Post-Processing - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="17 S-05 Post-Processing - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/s05-post-processing.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html" aria-current="page"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+  <ul class="nav-sections">
+<li><a href="#s05-post-processing-purpose">Purpose</a></li><li><a href="#s05-post-processing-when-results-load">When results load</a></li><li><a href="#s05-post-processing-reading-limits">Reading limits</a></li><li><a href="#s05-post-processing-states">States</a></li><li><a href="#s05-post-processing-anatomy-of-the-populated-state">Anatomy of the Populated state</a></li><li><a href="#s05-post-processing-procedure-colour-cut-and-probe">Procedure: colour, cut and probe</a></li><li><a href="#s05-post-processing-derived-fields">Derived fields</a></li><li><a href="#s05-post-processing-force-breakdown">Force Breakdown</a></li><li><a href="#s05-post-processing-wall-treatment-check">Wall treatment check</a></li><li><a href="#s05-post-processing-surface-pressure-force">Surface pressure force</a></li><li><a href="#s05-post-processing-non-physical-value-check">Non-physical value check</a></li><li><a href="#s05-post-processing-plot-over-line">Plot Over Line</a></li><li><a href="#s05-post-processing-compare-with-another-run">Compare with another run</a></li><li><a href="#s05-post-processing-exports">Exports</a></li><li><a href="#s05-post-processing-report">Report</a></li><li><a href="#s05-post-processing-the-field-summary">The field summary</a></li><li><a href="#s05-post-processing-loading-cancel-and-reload">Loading, cancel and reload</a></li><li><a href="#s05-post-processing-keyboard-operation">Keyboard operation</a></li><li><a href="#s05-post-processing-worked-example-checking-a-drag-value">Worked example: checking a drag value</a></li><li><a href="#s05-post-processing-workflow-recipes">Workflow recipes</a></li><li><a href="#s05-post-processing-messages-and-what-to-do">Messages and what to do</a></li><li><a href="#s05-post-processing-tips">Tips</a></li><li><a href="#s05-post-processing-common-mistakes">Common mistakes</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part III</span><span class="sep" aria-hidden="true">/</span><span>Chapter 17</span></p>
+    <h1 id="s05-post-processing">S-05 Post-Processing</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#s05-post-processing-purpose">Purpose</a></li><li class="toc-l2"><a href="#s05-post-processing-when-results-load">When results load</a></li><li class="toc-l2"><a href="#s05-post-processing-reading-limits">Reading limits</a></li><li class="toc-l2"><a href="#s05-post-processing-states">States</a></li><li class="toc-l2"><a href="#s05-post-processing-anatomy-of-the-populated-state">Anatomy of the Populated state</a></li><li class="toc-l2"><a href="#s05-post-processing-procedure-colour-cut-and-probe">Procedure: colour, cut and probe</a></li><li class="toc-l3"><a href="#s05-post-processing-vectors-contours-iso-surface-streamlines-and-volume-rendering">Vectors, contours, iso-surface, streamlines and volume rendering</a></li><li class="toc-l3"><a href="#s05-post-processing-colour-range-colour-map-and-time">Colour range, colour map and time</a></li><li class="toc-l3"><a href="#s05-post-processing-the-3d-viewer-on-this-screen">The 3D viewer on this screen</a></li><li class="toc-l3"><a href="#s05-post-processing-procedure-save-a-picture-of-the-view">Procedure: save a picture of the view</a></li><li class="toc-l2"><a href="#s05-post-processing-derived-fields">Derived fields</a></li><li class="toc-l2"><a href="#s05-post-processing-force-breakdown">Force Breakdown</a></li><li class="toc-l2"><a href="#s05-post-processing-wall-treatment-check">Wall treatment check</a></li><li class="toc-l2"><a href="#s05-post-processing-surface-pressure-force">Surface pressure force</a></li><li class="toc-l2"><a href="#s05-post-processing-non-physical-value-check">Non-physical value check</a></li><li class="toc-l2"><a href="#s05-post-processing-plot-over-line">Plot Over Line</a></li><li class="toc-l2"><a href="#s05-post-processing-compare-with-another-run">Compare with another run</a></li><li class="toc-l2"><a href="#s05-post-processing-exports">Exports</a></li><li class="toc-l2"><a href="#s05-post-processing-report">Report</a></li><li class="toc-l2"><a href="#s05-post-processing-the-field-summary">The field summary</a></li><li class="toc-l2"><a href="#s05-post-processing-loading-cancel-and-reload">Loading, cancel and reload</a></li><li class="toc-l2"><a href="#s05-post-processing-keyboard-operation">Keyboard operation</a></li><li class="toc-l2"><a href="#s05-post-processing-worked-example-checking-a-drag-value">Worked example: checking a drag value</a></li><li class="toc-l2"><a href="#s05-post-processing-workflow-recipes">Workflow recipes</a></li><li class="toc-l2"><a href="#s05-post-processing-messages-and-what-to-do">Messages and what to do</a></li><li class="toc-l2"><a href="#s05-post-processing-tips">Tips</a></li><li class="toc-l2"><a href="#s05-post-processing-common-mistakes">Common mistakes</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p>The <strong>Post-Processing</strong> tab (page heading <code>Post-Processing</code>) loads the result of a converged run and lets you colour the mesh by a field, step through the stored times, cut it with a plane, draw vectors, contours, an iso-surface, streamlines or a volume rendering, read values at a point or along a line, read forces per patch, compare two runs, check the results for non-physical values, and export data, pictures, animations and a report.</p>
+<h2 data-number="17.1" id="s05-post-processing-purpose"><span class="header-section-number">17.1</span> Purpose<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-purpose">#</a></h2>
+<ul>
+<li>Colour the mesh by any raw or derived field, with your own colour map and range.</li>
+<li>Step or play through the stored times.</li>
+<li>Place a cut plane and probe values on it; draw vectors and contours on it.</li>
+<li>Show an iso-surface, streamlines or a volume rendering of a field.</li>
+<li>Plot a field along a line.</li>
+<li>Read pressure, viscous and total forces and moments per wall patch, in body, stability or wind axes.</li>
+<li>Check the wall treatment and look for non-physical values.</li>
+<li>Compare two runs on the same mesh.</li>
+<li>Export the report (PDF or text), VTK, per-cell CSV, a picture and PNG animations.</li>
+</ul>
+<h2 data-number="17.2" id="s05-post-processing-when-results-load"><span class="header-section-number">17.2</span> When results load<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-when-results-load">#</a></h2>
+<p>The tab loads results in these cases only.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Situation</th>
+<th scope="col">Result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>The latest run of this case is <code>Converged</code></td>
+<td>The case loads. Opens by itself when the run converges.</td>
+</tr>
+<tr class="even">
+<td>The latest run is <code>Running</code>, <code>Failed</code>, <code>Stopped</code> or <code>Finished (not converged)</code></td>
+<td>The Empty state.</td>
+</tr>
+<tr class="odd">
+<td>There is no run record for this case, but the case folder holds result times (a run made outside ORION)</td>
+<td>The case loads. The run line says <code>Run outside ORION (not in this project's Run History) · final time &lt;t&gt;</code>.</td>
+</tr>
+<tr class="even">
+<td>Otherwise</td>
+<td>The Empty state.</td>
+</tr>
+</tbody>
+</table></div>
+<dl>
+<dt>The results of a parallel run that exist only in the <code>processor*</code> folders are not an error you must fix by hand: the Error banner offers <strong>Reconstruct results</strong>, which reconstructs the final time and loads it (<code>Reconstructing the final time of the parallel results…</code>).</dt>
+<dd>
+<p>When results load. {#tbl:24-1-when-results-load}</p>
+</dd>
+</dl>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>A run that ends <code>Finished (not converged)</code> is not shown here, even though its fields exist on disk. Use the monitored-quantity rule or more iterations to reach <code>Converged</code> (Chapter 23). This restriction was read from the program.</p>
+</div>
+<p>Each time you enter the tab it checks again.</p>
+<h2 data-number="17.3" id="s05-post-processing-reading-limits"><span class="header-section-number">17.3</span> Reading limits<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-reading-limits">#</a></h2>
+<p>ORION reads the result with its own reader, not with OpenFOAM. The reader needs:</p>
+<ul>
+<li>ASCII files (<code>writeFormat ascii</code>),</li>
+<li>uncompressed files (no <code>.gz</code>),</li>
+<li>results at the case root (a parallel run must have been reconstructed; ORION does this for its own runs, or use <strong>Reconstruct results</strong>),</li>
+<li><code>constant/polyMesh</code> and a final time directory above 0.</li>
+</ul>
+<p>Large cases load fields lazily: per-cell derived fields are computed only when you select them. The live field view on Run &amp; Monitor (Chapter 23) uses a <strong>Low-quality view (at most 25 percent of the cells)</strong> checkbox and a <strong>Follow latest time</strong> checkbox.</p>
+<p>The reader errors in “Messages” name the file and the fix.</p>
+<h2 data-number="17.4" id="s05-post-processing-states"><span class="header-section-number">17.4</span> States<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-states">#</a></h2>
+<div class="table-wrap"><table data-num="17.1" id="tbl:24-2-states">
+<caption><span class="caption-label">TBL 17.1</span> Screen states.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">State</th>
+<th scope="col">What you see</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Empty</strong></td>
+<td><code>No converged run to inspect yet.</code> and the link <code>Go to Run &amp; Monitor</code>.</td>
+</tr>
+<tr class="even">
+<td><strong>Loading</strong></td>
+<td><code>Loading fields…</code>, a spinner, and <code>Elapsed: N s</code>. <strong>Cancel</strong> appears after 10 seconds.</td>
+</tr>
+<tr class="odd">
+<td><strong>Error</strong></td>
+<td>A banner with the problem, the next action and <strong>Retry</strong>.</td>
+</tr>
+<tr class="even">
+<td><strong>Populated</strong></td>
+<td>The controls and views described below.</td>
+</tr>
+</tbody>
+</table></div>
+<figure data-num="17.1" id="fig:s05-empty">
+<a class="figure-link" data-themed-link="1" href="img/screens/s05-post-empty-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s05-post-empty-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s05-post-empty-light.png"/><img alt="The Empty state." decoding="async" height="1000" loading="lazy" src="img/screens/s05-post-empty-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 17.1</span> The Empty state.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<figure data-num="17.2" id="fig:s05-populated">
+<a class="figure-link" data-themed-link="1" href="img/screens/s05-post-populated-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s05-post-populated-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s05-post-populated-light.png"/><img alt="The Populated state: the pressure p on the section, with its colour legend and the field summary." decoding="async" height="1000" loading="lazy" src="img/screens/s05-post-populated-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 17.2</span> The Populated state: the pressure p on the section, with its colour legend and the field summary.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<figure data-num="17.3" id="fig:s05-field">
+<a class="figure-link" data-themed-link="1" href="img/screens/s05-post-field-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s05-post-field-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s05-post-field-light.png"/><img alt="Post-Processing with Colour by set to |U|: the 2D section coloured from dark blue to yellow, faster flow in yellow above and below the body, and the legend |U| [m/s] from 0.9 to 59.4." decoding="async" height="1000" loading="lazy" src="img/screens/s05-post-field-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 17.3</span> The velocity magnitude |U| chosen under Colour by, zoomed in with the wheel.</figcaption>
+</figure>
+<p><em>Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.</em></p>
+<h2 data-number="17.5" id="s05-post-processing-anatomy-of-the-populated-state"><span class="header-section-number">17.5</span> Anatomy of the Populated state<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-anatomy-of-the-populated-state">#</a></h2>
+<p>From top to bottom:</p>
+<ol type="1">
+<li>When the mesh is out of date, the notice <code>Mesh out of date</code> (Chapter 25).</li>
+<li>The time controls: <strong>Step back</strong>, <strong>Play</strong> / <strong>Pause</strong>, <strong>Step forward</strong> and the <strong>Time</strong> slider over the stored times, with <code>Time &lt;t&gt; (&lt;n&gt; of &lt;N&gt;)</code>.</li>
+<li>Buttons <strong>Add Cut Plane</strong>, <strong>Export Report…</strong> (hover text <code>Ctrl+E</code>), <strong>Pick at Plane Centre</strong>, <strong>Export VTK…</strong>, <strong>Export cell values (CSV)…</strong>, <strong>Export image (PNG)…</strong>, <strong>Export animation (PNG sequence)…</strong>, <strong>Export study animation (PNG sequence)…</strong>, <strong>Reload Results</strong>.</li>
+<li>The fold <strong>Compare with another run</strong>.</li>
+<li>The run line, for example <code>Run 1 · Converged at iteration 312</code>, then any warning or report status.</li>
+<li>The view options, under a search box (<strong>Show advanced options</strong> reveals more): <strong>Colour</strong> (<strong>Colour by</strong>, <strong>Colour range</strong>, <strong>Colour map</strong>), <strong>Cut plane</strong>, <strong>Iso-surface</strong>, <strong>Volume rendering</strong> and <strong>Streamlines</strong>.</li>
+<li>The 3D viewer with the coloured mesh (<a class="xref xref-sec" href="interface-tour.html#sec:tour-viewer">Section 4.6</a>), and below it the colour bar, the cut plane line <code>Cut plane: z = &lt;value&gt; m</code>, and the hint <code>Click a point in the viewport to read a field value there.</code></li>
+<li>The point readout, when a point is picked, with the sampling note.</li>
+<li><code>Fields at time &lt;t&gt; (final time directory)</code> with one summary line per field.</li>
+<li>The non-physical value check (a fold headed by its verdict).</li>
+<li><strong>Report Preview</strong>.</li>
+<li>The list <strong>Field</strong> for derived fields.</li>
+<li>The folds <strong>Force Breakdown</strong>, <strong>Wall treatment check</strong>, <strong>Surface pressure force</strong> and <strong>Plot Over Line</strong>.</li>
+</ol>
+<h2 data-number="17.6" id="s05-post-processing-procedure-colour-cut-and-probe"><span class="header-section-number">17.6</span> Procedure: colour, cut and probe<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-procedure-colour-cut-and-probe">#</a></h2>
+<ol type="1">
+<li>Open <strong>Post-Processing</strong> (it opens by itself after a run converges).</li>
+<li>Choose a field in <strong>Colour by</strong>. The mesh recolours and the legend shows the range.</li>
+<li>Click <strong>Add Cut Plane</strong>. A plane normal to Z is placed at the middle of the mesh bounds. The line <code>Cut plane: z = &lt;value&gt; m</code> gives its position in metres (1 m = 3.28 ft). There is one plane. To move it, open the <strong>Cut plane</strong> section: choose <strong>Normal</strong> X, Y or Z and type the <strong>Position (m)</strong>, or choose <strong>Custom</strong> and type the <strong>Origin (x, y, z) m</strong> and <strong>Normal vector (nx, ny, nz)</strong>. A wrong entry shows its error in text next to the field.</li>
+<li>Click a point in the viewport. The ray from your click is intersected with the plane, and the field value at that point is shown. If the ray misses the plane or leaves the mesh bounds, a message in the error colour says so.</li>
+<li>For keyboard use, click <strong>Pick at Plane Centre</strong>. It picks the centre point of the plane.</li>
+</ol>
+<p><strong>Expected result.</strong> A readout line with the picked point and the value, followed by <code>Point values are reconstructed linearly at the point from the cell whose centre is nearest it: the cell value plus its gradient times the offset.</code></p>
+<p>Without a cut plane, <strong>Pick at Plane Centre</strong> says to add one first.</p>
+<h3 data-number="17.6.1" id="s05-post-processing-vectors-contours-iso-surface-streamlines-and-volume-rendering"><span class="header-section-number">17.6.1</span> Vectors, contours, iso-surface, streamlines and volume rendering<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-vectors-contours-iso-surface-streamlines-and-volume-rendering">#</a></h3>
+<p>Each is a section of the view options with a checkbox and its own field choice. All are drawn from the stored results and never change the case.</p>
+<div class="table-wrap"><table data-num="17.2" id="tbl:24-layers">
+<caption><span class="caption-label">TBL 17.2</span> Field-view layers.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Section and checkbox</th>
+<th scope="col">Fields</th>
+<th scope="col">What it draws</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Cut plane</strong> &gt; <strong>Show vectors</strong></td>
+<td><strong>Vector field</strong> (default <code>U</code>)</td>
+<td>Arrows on the cut plane.</td>
+</tr>
+<tr class="even">
+<td><strong>Cut plane</strong> &gt; <strong>Show contours</strong></td>
+<td><strong>Contour field</strong>, <strong>Levels</strong> (default 10, at most 50)</td>
+<td>Contour lines of a scalar on the cut plane.</td>
+</tr>
+<tr class="odd">
+<td><strong>Iso-surface</strong> &gt; <strong>Show iso-surface</strong></td>
+<td><strong>Iso-surface field</strong>, <strong>Iso value</strong></td>
+<td>The surface where the field has the value. Empty value: the middle of the field’s range; the field’s range is shown as a hint.</td>
+</tr>
+<tr class="even">
+<td><strong>Streamlines</strong> &gt; <strong>Show streamlines</strong></td>
+<td><strong>Streamline field</strong>, <strong>Seed start (x y z)</strong>, <strong>Seed end (x y z)</strong>, <strong>Seed count</strong> (default 10, at most 200)</td>
+<td>Streamlines of a vector field from seeds along a line.</td>
+</tr>
+<tr class="odd">
+<td><strong>Volume rendering</strong> &gt; <strong>Show volume rendering</strong></td>
+<td><strong>Volume field</strong>, <strong>Volume opacity</strong>, <strong>Opacity strength</strong>, <strong>Volume detail</strong> (Draft 32, Standard 48, Fine 80 voxels)</td>
+<td>A semi-transparent rendering of a scalar through the whole volume.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A line under each section says what was drawn or why nothing was (for example an iso value that is not a number).</p>
+<h3 data-number="17.6.2" id="s05-post-processing-colour-range-colour-map-and-time"><span class="header-section-number">17.6.2</span> Colour range, colour map and time<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-colour-range-colour-map-and-time">#</a></h3>
+<p><strong>Colour range</strong> has three modes: <strong>Range from the latest data</strong> (the default), <strong>Automatic (all times shown)</strong> (the widest range of every time shown so far, so colours stay put while you step through time) and <strong>Fixed</strong> (type <strong>Minimum</strong> and <strong>Maximum</strong>; <code>The maximum must be larger than the minimum.</code> if not). <strong>Colour map</strong> applies to the viewport and the colour bar for any variable. The colour bar is titled with the variable and unit, for example <code>p (Pa)</code>.</p>
+<p>The time controls step through the stored result times. <strong>Play</strong> shows each time for at least half a second and stops at the last. While a time loads, the previous view stays up and the line reads <code>Loading time &lt;t&gt;… (&lt;n&gt; of &lt;N&gt;)</code>; the cut plane, picked point and line inputs are kept. The time you step to is the one used by the field summary, the exports and the readout.</p>
+<h3 data-number="17.6.3" id="s05-post-processing-the-3d-viewer-on-this-screen"><span class="header-section-number">17.6.3</span> The 3D viewer on this screen<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-the-3d-viewer-on-this-screen">#</a></h3>
+<p>The view is the 3D viewer of Chapter 4, with its toolbar and menus. The fields load in the background with the results and are listed by name in the viewer’s <strong>Colour</strong> menu (<code>p [Pa]</code>, <code>|U| [m/s]</code> and so on; a vector field is shown as its magnitude). The field chosen there and the one in <strong>Colour by</strong> are the same: changing either changes the other. The default colour map is Viridis; the <strong>Colour</strong> menu also sets the <strong>Map</strong>, <strong>Auto range</strong> or your own <strong>Min</strong> and <strong>Max</strong>, <strong>Log scale</strong> and <strong>Bands</strong>. With your own range, the legend under the view reads <code>Colour: &lt;field&gt; from &lt;min&gt; (low) to &lt;max&gt; (high) &lt;unit&gt; (range set in the view)</code>, adding <code>log scale</code> or <code>&lt;N&gt; bands</code> when set. Choose <strong>Solid colour</strong> or <strong>By patch</strong> to see the plain surface. The viewer’s own colour legend, scale bar, view cube and axis triad are under <strong>Display</strong>.</p>
+<p>The viewer’s <strong>Slice</strong> cuts through the mesh’s cells, coloured by the chosen field, once the volume mesh has loaded (a moment after the fields). <strong>Slice</strong> and <strong>Tools &gt; CLIP</strong> change the drawing only. They do not move the cut plane of <strong>Add Cut Plane</strong>, and a click reads values on the cut plane, not on the viewer’s slice.</p>
+<p>Enter or Space on the focused viewer picks at the centre of the view; on this screen that reads the value at the centre of the cut plane, as <strong>Pick at Plane Centre</strong> does.</p>
+<h3 data-number="17.6.4" id="s05-post-processing-procedure-save-a-picture-of-the-view"><span class="header-section-number">17.6.4</span> Procedure: save a picture of the view<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-procedure-save-a-picture-of-the-view">#</a></h3>
+<ol type="1">
+<li>Set up the view: field, orientation, zoom.</li>
+<li>Click <strong>Image…</strong> in the viewer’s toolbar. Choose the <strong>Scale</strong> (1×, 2× or 4×) and, if wanted, <strong>Transparent background</strong>, then click <strong>Save PNG…</strong>.</li>
+<li>In the dialog <strong>Export view image</strong>, choose a folder and a name (default <code>view.png</code>) and click <strong>Save</strong>.</li>
+</ol>
+<p><strong>Expected result.</strong> The viewer’s status reads <code>Saved &lt;name&gt;</code>. The PNG has the scale and background chosen in the popover (<a class="xref xref-sec" href="interface-tour.html#sec:tour-viewer-image">Section 4.6.1</a>). For publication pictures with other sizes, use <strong>Render images</strong> in ParaView (Chapter 29).</p>
+<h2 data-number="17.7" id="s05-post-processing-derived-fields"><span class="header-section-number">17.7</span> Derived fields<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-derived-fields">#</a></h2>
+<p>The list <strong>Field</strong> selects one derived field. The value at the picked point appears beneath it.</p>
+<div class="table-wrap"><table data-num="17.3" id="tbl:24-3-derived-fields">
+<caption><span class="caption-label">TBL 17.3</span> Derived fields.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Unit</th>
+<th scope="col">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Total pressure</strong></td>
+<td>m²/s² (kinematic)</td>
+<td>Static pressure plus dynamic pressure, divided by density.</td>
+</tr>
+<tr class="even">
+<td><strong>Vorticity</strong></td>
+<td>1/s</td>
+<td>Magnitude of the curl of the velocity.</td>
+</tr>
+<tr class="odd">
+<td><strong>Q-criterion</strong></td>
+<td>1/s²</td>
+<td>Second invariant of the velocity gradient; positive in vortex cores.</td>
+</tr>
+<tr class="even">
+<td><strong>Wall shear stress</strong></td>
+<td>m²/s² (kinematic)</td>
+<td>Shear at the wall patches.</td>
+</tr>
+<tr class="odd">
+<td><strong>y+</strong></td>
+<td>none</td>
+<td>Dimensionless wall distance of the first cell.</td>
+</tr>
+<tr class="even">
+<td><strong>Mach number</strong></td>
+<td>none</td>
+<td>Local speed over the speed of sound, for a compressible case.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Choosing a per-cell field computes it on a background thread (<code>Computing &lt;field&gt; (N s so far)…</code>) with <strong>Cancel computing</strong>. The pressure and stress fields of an incompressible solver are kinematic: multiply by the density (for example 1.225 kg/m³, 0.0765 lb/ft³) to get pascals. y+ is OpenFOAM’s own <code>yPlus</code> where available, computed from each wall’s <code>nut</code> model; otherwise ORION says in a line that it is an estimate and why.</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>Check <strong>y+</strong> against the range the chosen wall function expects (about 30 to 300 for standard wall functions). The Mesh screen’s y-plus calculator gives a first estimate of the first-layer thickness (Chapter 21).</p>
+</div>
+<h2 data-number="17.8" id="s05-post-processing-force-breakdown"><span class="header-section-number">17.8</span> Force Breakdown<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-force-breakdown">#</a></h2>
+<p>Click <strong>Force Breakdown</strong> to expand it. The table has the columns <strong>Patch</strong>, <strong>Quantity</strong>, <strong>Part</strong>, <strong>x-component</strong>, <strong>y-component</strong>, <strong>z-component</strong>.</p>
+<ul>
+<li><strong>Quantity</strong>: <code>Force (&lt;unit&gt;)</code> or <code>Moment (&lt;unit&gt;)</code>. A line above the table names the moment centre and the units.</li>
+<li><strong>Part</strong>: <code>Pressure</code>, <code>Viscous</code> and <code>Total</code> for each patch.</li>
+<li>A row <code>Total</code> sums all wall patches.</li>
+</ul>
+<p>Below it, <strong>Along the case axes</strong> shows, for each patch and the total, the drag (force along the drag direction), the lift (force along the lift direction) and the pitching moment (about the pitch axis, lift × drag). The directions come from Case Setup and are printed above the table.</p>
+<div class="table-wrap"><table data-num="17.4" id="tbl:24-4-force-breakdown">
+<caption><span class="caption-label">TBL 17.4</span> Force Breakdown messages.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Text</th>
+<th scope="col">Meaning</th>
+<th scope="col">What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Force and moment monitoring was off for this run. Turn it on in Case Setup and solve again.</code></td>
+<td>The run had no force function objects.</td>
+<td>Turn on <strong>Monitor forces and moments</strong>, <strong>Solve</strong>, <strong>Run</strong>.</td>
+</tr>
+<tr class="even">
+<td><code>No wall patches in this case: the Force Breakdown lists forces on wall patches only. Assign the Wall role to a patch in Case Setup, re-write and re-run the case, then click Reload Results.</code></td>
+<td>No patch has the Wall role.</td>
+<td>Assign Wall, re-solve and re-run.</td>
+</tr>
+<tr class="odd">
+<td>A message in the error colour with <strong>Reload Results</strong></td>
+<td>The force output could not be read yet.</td>
+<td>Click <strong>Reload Results</strong>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The wall-axis system of the table can be changed. Under the table, <strong>Axis system</strong> chooses body axes (the case’s own x, y, z), stability axes or wind axes; for the last two type <strong>Angle of attack alpha (deg)</strong> and <strong>Sideslip beta (deg)</strong> (each between -180 and 180). <strong>Moment centre (x, y, z) m</strong>, <strong>Drag direction (x, y, z)</strong> and <strong>Lift direction (x, y, z)</strong> can be edited; <strong>Apply centre and axes</strong> recomputes the table and <strong>Use Case Setup values</strong> returns to the values of Case Setup. A line names the axes in use.</p>
+<h2 data-number="17.9" id="s05-post-processing-wall-treatment-check"><span class="header-section-number">17.9</span> Wall treatment check<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-wall-treatment-check">#</a></h2>
+<p>The fold <strong>Wall treatment check</strong> (its heading gives the percentage of wall faces out of range) compares the y+ of each wall patch with the range its wall model needs. The table has <strong>Patch</strong>, <strong>Wall model</strong>, <strong>Needs y+</strong>, <strong>y+ min to max</strong> and <strong>Faces out of range</strong>. The result line tells you what to change when faces are out of range: the first-layer height on the Mesh tab, or the wall treatment in Case Setup. A patch without a wall model with a known range is listed as <code>not checked: no known range</code>.</p>
+<h2 data-number="17.10" id="s05-post-processing-surface-pressure-force"><span class="header-section-number">17.10</span> Surface pressure force<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-surface-pressure-force">#</a></h2>
+<p><strong>Surface pressure force</strong> integrates pressure over each wall patch itself (the sum of p × face area × outward normal, with <code>pRef</code> 0) and, when the force function object ran, shows the difference to its output in percent. It is an independent check on the Force Breakdown.</p>
+<h2 data-number="17.11" id="s05-post-processing-non-physical-value-check"><span class="header-section-number">17.11</span> Non-physical value check<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-non-physical-value-check">#</a></h2>
+<p>The fold headed <code>Non-physical value check: …</code> states the verdict. It looks for temperature or density at or below zero, a Mach number above the limit, and negative <code>k</code>, <code>epsilon</code> or <code>omega</code>. Each finding names the field, the number of cells and the worst value. The Mach number is the case’s <code>Ma</code> field, or is worked out from <code>U</code> and <code>T</code> for air; a case with neither has no Mach check and says so. Under it, <strong>Mach limit</strong> (default 5) can be changed, and <strong>Show flagged cells in the viewport</strong> marks the flagged cells (at most 5000 markers). The check is written into the report.</p>
+<h2 data-number="17.12" id="s05-post-processing-plot-over-line"><span class="header-section-number">17.12</span> Plot Over Line<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-plot-over-line">#</a></h2>
+<p>Open <strong>Plot Over Line</strong>, type <strong>Start (x, y, z) m</strong> and <strong>End (x, y, z) m</strong> and the number of <strong>Points</strong> (a whole number of 2 or more; the defaults are a line through the middle of the mesh, 100 points), choose a <strong>Variable</strong> (each scalar, and each vector’s magnitude and components) and click <strong>Plot</strong>. The plot shows the value against <strong>Distance along the line (m)</strong>. Points outside the mesh are reported and left out. <strong>Export line (CSV)…</strong> saves the samples.</p>
+<h2 data-number="17.13" id="s05-post-processing-compare-with-another-run"><span class="header-section-number">17.13</span> Compare with another run<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-compare-with-another-run">#</a></h2>
+<p>Open <strong>Compare with another run</strong>, choose the <strong>Other run (case folder)</strong> with <strong>Browse…</strong> and click <strong>Compare</strong>. The other run must have the same mesh; if not, the message says what differs. The difference fields are added as <code>&lt;field&gt;_diff</code> (for example <code>p_diff</code>) to <strong>Colour by</strong>. <strong>Cancel comparison</strong> stops a load and <strong>Clear comparison</strong> removes the difference fields.</p>
+<h2 data-number="17.14" id="s05-post-processing-exports"><span class="header-section-number">17.14</span> Exports<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-exports">#</a></h2>
+<div class="table-wrap"><table data-num="17.5" id="tbl:24-exports">
+<caption><span class="caption-label">TBL 17.5</span> Exports.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Button</th>
+<th scope="col">Writes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Export VTK…</strong></td>
+<td>The mesh and the shown time’s cell fields as <code>&lt;case&gt;.vtu</code>, for ParaView.</td>
+</tr>
+<tr class="even">
+<td><strong>Export cell values (CSV)…</strong></td>
+<td>One row per cell: centre and every field.</td>
+</tr>
+<tr class="odd">
+<td><strong>Export image (PNG)…</strong></td>
+<td>The 3D view as a picture; if the capture fails, use the Windows Snipping Tool (Win+Shift+S).</td>
+</tr>
+<tr class="even">
+<td><strong>Export animation (PNG sequence)…</strong></td>
+<td>One PNG per stored time, to a folder you choose. Needs at least two stored times.</td>
+</tr>
+<tr class="odd">
+<td><strong>Export study animation (PNG sequence)…</strong></td>
+<td>One PNG per study case with results (Chapter 22). Needs at least two.</td>
+</tr>
+<tr class="even">
+<td><strong>Export line (CSV)…</strong></td>
+<td>The Plot Over Line samples.</td>
+</tr>
+</tbody>
+</table></div>
+<p>VTK, CSV and animation exports run in the background with a progress line and <strong>Cancel</strong> (<strong>Cancel animation</strong> for animations).</p>
+<h2 data-number="17.15" id="s05-post-processing-report"><span class="header-section-number">17.15</span> Report<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-report">#</a></h2>
+<p><strong>Export Report…</strong> (Ctrl+E from any tab) opens a Windows Save dialog with the suggested name <code>&lt;project&gt;-report.pdf</code>; the filters are <strong>PDF report</strong> and <strong>Text report</strong> (<code>.txt</code>). It writes the case line, the solver, the cell count, the run line, the final time, the cut plane, the field summary, the point readout, the non-physical value check and, when attached, the credibility record (Chapter 25). It also adds the setup, mesh statistics, convergence history, the history state of the run, the configuration identity (ORION and OpenFOAM versions) and the project’s handling marking (Chapter 25). The PDF includes charts of the residual history and probe pressure.</p>
+<p><strong>Expected result.</strong> <code>Report written to &lt;name&gt; in the folder you chose.</code></p>
+<p>The <strong>Report Preview</strong> shows the first lines exactly as written. It also shows <code>Residuals converged.</code> for a converged run.</p>
+<div class="table-wrap"><table data-num="17.6" id="tbl:24-5-report">
+<caption><span class="caption-label">TBL 17.6</span> Report export messages.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">Cause</th>
+<th scope="col">What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Could not export the report: the solver is unknown (&lt;problem&gt;).</code> / <code>Add an application entry to the case's system/controlDict, then click Export Report… again.</code></td>
+<td>The solver name cannot be read from <code>controlDict</code>.</td>
+<td>Fix <code>controlDict</code>.</td>
+</tr>
+<tr class="even">
+<td><code>Could not write the report (&lt;error&gt;).</code> / <code>Choose a folder you can write to, then click Export Report… again.</code></td>
+<td>The folder is not writable.</td>
+<td>Choose another.</td>
+</tr>
+<tr class="odd">
+<td><code>Nothing to export yet: Post-Processing has no converged run open.</code></td>
+<td>Ctrl+E with nothing loaded.</td>
+<td>Load a converged run.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 data-number="17.16" id="s05-post-processing-the-field-summary"><span class="header-section-number">17.16</span> The field summary<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-the-field-summary">#</a></h2>
+<p>Under the viewport, <code>Fields at time &lt;t&gt; (final time directory)</code> lists one line per field in the final time directory. Each line gives the minimum, the maximum and the unweighted mean over all cells, with the unit of the field. Vector fields are summarised by magnitude. The form is:</p>
+<p><code>p: min 100.25 · max 101.35 · mean 100.8 Pa</code></p>
+<p>The mean is a plain average over cells, not a volume-weighted average. A coarse refinement region therefore pulls it toward the fine cells. Use the summary as a sanity check, not as a result.</p>
+<div class="table-wrap"><table data-num="17.7" id="tbl:s05-summary-checks">
+<caption><span class="caption-label">TBL 17.7</span> Quick checks on the field summary.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Check</th>
+<th scope="col">What to look for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>U</code> maximum</td>
+<td>Not far above the inlet speed times about 1.5 for external flow around a bluff body. A value many times the inlet speed points to a bad cell.</td>
+</tr>
+<tr class="even">
+<td><code>p</code> range</td>
+<td>Matches the dynamic pressure scale, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><msubsup><mi class="v">U</mi><mi>∞</mi><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">\tfrac{1}{2}U_\infty^2</annotation></semantics></math> in kinematic units.</td>
+</tr>
+<tr class="odd">
+<td><code>nut</code> maximum</td>
+<td>Not many orders above the molecular viscosity unless the flow is turbulent by design.</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: engineering rules of thumb, not ORION limits. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">U</mi><mi>∞</mi></msub><annotation encoding="application/x-tex">U_\infty</annotation></semantics></math> is the inlet speed in m/s (1 m/s = 2.24 mph).</em></p>
+<h2 data-number="17.17" id="s05-post-processing-loading-cancel-and-reload"><span class="header-section-number">17.17</span> Loading, cancel and reload<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-loading-cancel-and-reload">#</a></h2>
+<p>Entering the tab starts a load on a background thread, so the window stays responsive. The Loading state shows <code>Loading fields…</code>, a spinner and the elapsed time. After 10 seconds <strong>Cancel</strong> appears. Cancel stops the load and shows the Error state with a banner that says the load was cancelled and a <strong>Retry</strong> button. The case is not changed.</p>
+<ol type="1">
+<li>Click <strong>Cancel</strong> if a load runs longer than you expect.</li>
+<li>Check the case folder size and the disk. Large fields on a slow disk load slowly.</li>
+<li>Click <strong>Reload Results</strong> (or <strong>Retry</strong> after an error) to start again.</li>
+</ol>
+<p><strong>Expected result.</strong> The Populated state returns when the load finishes, or the Error banner names the file that failed.</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p><strong>Reload Results</strong> is the right action after you re-run the solver on the same project. The tab does not watch the folder for changes.</p>
+</div>
+<h2 data-number="17.18" id="s05-post-processing-keyboard-operation"><span class="header-section-number">17.18</span> Keyboard operation<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-keyboard-operation">#</a></h2>
+<p>All controls are reachable with Tab and Shift+Tab, and Space or Enter presses a button. <strong>Pick at Plane Centre</strong>, or Enter on the focused viewer, is the keyboard alternative to clicking a point: it reads the field at the centre of the cut plane. The viewer keys of <a class="xref xref-tbl" href="keyboard-shortcuts-accessibility.html#tbl:viewer-keys">Table 21.2</a> turn and fit the view. Ctrl+E exports the report from any tab (Chapter 28).</p>
+<h2 data-number="17.19" id="s05-post-processing-worked-example-checking-a-drag-value"><span class="header-section-number">17.19</span> Worked example: checking a drag value<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-worked-example-checking-a-drag-value">#</a></h2>
+<p>You can verify the Force Breakdown against the Cd plot of Run &amp; Monitor with two numbers. Define the drag coefficient as</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">D</mi></msub><mo>=</mo><mfrac><msub><mi class="v">F</mi><mi class="v">D</mi></msub><mrow><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mspace width="0.167em"></mspace><msubsup><mi class="v">U</mi><mi>∞</mi><mn>2</mn></msubsup><mspace width="0.167em"></mspace><msub><mi class="v">A</mi><mtext mathvariant="normal">ref</mtext></msub></mrow></mfrac></mrow><annotation encoding="application/x-tex">C_D = \frac{F_D}{\tfrac{1}{2}\,U_\infty^2\,A_\text{ref}}</annotation></semantics></math></p>
+<p>where <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">F</mi><mi class="v">D</mi></msub><annotation encoding="application/x-tex">F_D</annotation></semantics></math> is the total drag in the table, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">U</mi><mi>∞</mi></msub><annotation encoding="application/x-tex">U_\infty</annotation></semantics></math> the inlet speed, and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">A</mi><mtext mathvariant="normal">ref</mtext></msub><annotation encoding="application/x-tex">A_\text{ref}</annotation></semantics></math> the reference area set in Case Setup. In the kinematic units of <code>simpleFoam</code>, the density cancels. The numbers below are illustrative, not output of a real run.</p>
+<ol type="1">
+<li>Read the total drag from the <strong>Total</strong> row of <strong>Along the case axes</strong>, for example <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">F</mi><mi class="v">D</mi></msub><mo>=</mo><mn>5.0</mn></mrow><annotation encoding="application/x-tex">F_D = 5.0</annotation></semantics></math> in the units printed in the column header.</li>
+<li>Take <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">U</mi><mi>∞</mi></msub><mo>=</mo><mn>20</mn></mrow><annotation encoding="application/x-tex">U_\infty = 20</annotation></semantics></math> m/s (44.7 mph) and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">A</mi><mtext mathvariant="normal">ref</mtext></msub><mo>=</mo><mn>0.1</mn><mspace width="0.222em"></mspace><msup><mtext mathvariant="normal">m</mtext><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">A_\text{ref} = 0.1\ \text{m}^2</annotation></semantics></math> (1.08 ft^2).</li>
+<li>Compute <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">D</mi></msub><mo>=</mo><mn>5.0</mn><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><mn>0.5</mn><mo>×</mo><mn>400</mn><mo>×</mo><mn>0.1</mn><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mn>0.25</mn></mrow><annotation encoding="application/x-tex">C_D = 5.0 / (0.5 \times 400 \times 0.1) = 0.25</annotation></semantics></math>.</li>
+<li>Compare with the last value of the Cd plot (Chapter 23). The two agree to the digits shown when the case is converged.</li>
+</ol>
+<p><em>Source: definition of the drag coefficient; the reference area and inlet speed come from Case Setup. Assumes the force unit in the table column header is the kinematic unit with density 1. If the header shows another unit, scale accordingly.</em></p>
+<p>If they disagree, the usual causes are a different reference area, force monitoring that used another patch set, or results from a different run. Click <strong>Reload Results</strong> and read the run line first.</p>
+<h2 data-number="17.20" id="s05-post-processing-workflow-recipes"><span class="header-section-number">17.20</span> Workflow recipes<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-workflow-recipes">#</a></h2>
+<div class="table-wrap"><table data-num="17.8" id="tbl:s05-recipes">
+<caption><span class="caption-label">TBL 17.8</span> Common tasks.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Goal</th>
+<th scope="col">Steps</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Check that the flow is plausible</td>
+<td><strong>Colour by</strong> <code>U</code>, then <code>p</code>. Look for stagnation at the nose and a wake behind.</td>
+</tr>
+<tr class="even">
+<td>Find the cell with the highest speed</td>
+<td>Compare the <code>U</code> maximum in the field summary with the coloured mesh.</td>
+</tr>
+<tr class="odd">
+<td>Read a value at a known place</td>
+<td><strong>Add Cut Plane</strong>, click near the point, read the readout.</td>
+</tr>
+<tr class="even">
+<td>Compare two designs</td>
+<td>Use <strong>Compare with another run</strong> when the meshes match; otherwise export a report for each run (Chapter 26) and compare the files.</td>
+</tr>
+<tr class="odd">
+<td>Look at the wake</td>
+<td><strong>Show streamlines</strong>, or <strong>Show iso-surface</strong> of <code>Q-criterion</code>.</td>
+</tr>
+<tr class="even">
+<td>Judge wall treatment</td>
+<td>Choose <strong>y+</strong> in <strong>Field</strong>, then compare against the wall-function range.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 data-number="17.21" id="s05-post-processing-messages-and-what-to-do"><span class="header-section-number">17.21</span> Messages and what to do<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-messages-and-what-to-do">#</a></h2>
+<div class="table-wrap"><table data-num="17.9" id="tbl:24-6-messages-and-what-to-do">
+<caption><span class="caption-label">TBL 17.9</span> Load and read messages.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Message</th>
+<th scope="col">Cause</th>
+<th scope="col">What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Could not read the result fields: the case has no result time directory (only the initial conditions in 0).</code></td>
+<td>No solver output.</td>
+<td>Run the solver, then <strong>Retry</strong>.</td>
+</tr>
+<tr class="even">
+<td><code>Could not read the result fields: the results are only in the processor* directories of a parallel run.</code></td>
+<td>The run was not reconstructed.</td>
+<td>Run <code>reconstructPar</code> in the case, then <strong>Retry</strong>.</td>
+</tr>
+<tr class="odd">
+<td><code>Could not read the mesh: the case has no constant/polyMesh.</code></td>
+<td>No mesh.</td>
+<td>Mesh the case, <strong>Retry</strong>.</td>
+</tr>
+<tr class="even">
+<td><code>Could not read the case: &lt;file&gt; is incomplete: &lt;detail&gt;.</code></td>
+<td>A file is still being written.</td>
+<td>Wait, <strong>Retry</strong>.</td>
+</tr>
+<tr class="odd">
+<td><code>Could not use the result fields: &lt;file&gt; does not match the mesh: &lt;detail&gt;.</code></td>
+<td>Results from another mesh.</td>
+<td>Run again on the current mesh.</td>
+</tr>
+<tr class="even">
+<td><code>Could not read the case: &lt;file&gt; could not be opened (&lt;detail&gt;).</code></td>
+<td>Permission or lock.</td>
+<td>Close other programs, <strong>Retry</strong>.</td>
+</tr>
+<tr class="odd">
+<td><code>Could not read the result fields: the final time is still being reconstructed, or a reconstruct was stopped before it finished.</code></td>
+<td>A reconstruct is not finished.</td>
+<td>Wait, or click <strong>Resume</strong> on Run &amp; Monitor, <strong>Retry</strong>.</td>
+</tr>
+<tr class="even">
+<td><code>Could not read the case: &lt;file&gt; is compressed (.gz), which ORION does not read.</code></td>
+<td>Compressed output.</td>
+<td>Set <code>writeCompression off</code> in <code>controlDict</code> and re-run, or <code>gunzip</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>Could not read the case: &lt;file&gt; holds a binary layout ORION does not read ...</code></td>
+<td>Binary output.</td>
+<td>Set <code>writeFormat ascii</code> and re-run.</td>
+</tr>
+<tr class="even">
+<td><code>Could not read the case: &lt;file&gt; is damaged: &lt;detail&gt;.</code></td>
+<td>Corrupt file.</td>
+<td>Re-run the mesher or solver.</td>
+</tr>
+<tr class="odd">
+<td><code>Time &lt;t&gt; may be incomplete: a stopped reconstruct was writing it ... Re-run, or reconstruct it by hand, before trusting these results.</code></td>
+<td>Warning, not an error.</td>
+<td>Re-run before trusting the numbers.</td>
+</tr>
+<tr class="even">
+<td><code>Could not start loading the result fields: the system refused a new thread.</code></td>
+<td>System limit.</td>
+<td>Close programs, <strong>Retry</strong>.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Reload Results</strong> re-reads the case from disk, and so does <strong>Retry</strong>.</p>
+<h2 data-number="17.22" id="s05-post-processing-tips"><span class="header-section-number">17.22</span> Tips<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-tips">#</a></h2>
+<ul>
+<li>Use <strong>Colour by</strong> velocity or pressure first to confirm that the flow is plausible: stagnation at the nose, acceleration over the body, a wake behind.</li>
+<li>Compare the Total drag in <strong>Force Breakdown</strong> with the Cd plot of Run &amp; Monitor.</li>
+<li>Move the cut plane in the <strong>Cut plane</strong> section. The viewer’s own <strong>Slice</strong> cuts the drawing only and reads no values. For other analyses, export the result to VTK and open it in ParaView (<a href="paraview.html">ParaView and VTK export</a>).</li>
+<li>The case folder is a normal OpenFOAM case. Open it in ParaView for anything this screen cannot do.</li>
+</ul>
+<h2 data-number="17.23" id="s05-post-processing-common-mistakes"><span class="header-section-number">17.23</span> Common mistakes<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-common-mistakes">#</a></h2>
+<ul>
+<li>Reading a pressure as pascals. The fields are kinematic.</li>
+<li>Expecting the tab to open after a run that ended <code>Finished (not converged)</code>.</li>
+<li>Trusting a value from a point near the mesh boundary without checking the readout note: the value is extrapolated linearly from the nearest cell centre.</li>
+</ul>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/24-s05-post-processing.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="s04-run-monitoring.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 16: S-04 Run & Monitor</span></a><a class="pager-next" rel="next" href="s06-history-trust.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 18: S-06 History & Trust</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#s05-post-processing-purpose">Purpose</a></li><li class="toc-l2"><a href="#s05-post-processing-when-results-load">When results load</a></li><li class="toc-l2"><a href="#s05-post-processing-reading-limits">Reading limits</a></li><li class="toc-l2"><a href="#s05-post-processing-states">States</a></li><li class="toc-l2"><a href="#s05-post-processing-anatomy-of-the-populated-state">Anatomy of the Populated state</a></li><li class="toc-l2"><a href="#s05-post-processing-procedure-colour-cut-and-probe">Procedure: colour, cut and probe</a></li><li class="toc-l3"><a href="#s05-post-processing-vectors-contours-iso-surface-streamlines-and-volume-rendering">Vectors, contours, iso-surface, streamlines and volume rendering</a></li><li class="toc-l3"><a href="#s05-post-processing-colour-range-colour-map-and-time">Colour range, colour map and time</a></li><li class="toc-l3"><a href="#s05-post-processing-the-3d-viewer-on-this-screen">The 3D viewer on this screen</a></li><li class="toc-l3"><a href="#s05-post-processing-procedure-save-a-picture-of-the-view">Procedure: save a picture of the view</a></li><li class="toc-l2"><a href="#s05-post-processing-derived-fields">Derived fields</a></li><li class="toc-l2"><a href="#s05-post-processing-force-breakdown">Force Breakdown</a></li><li class="toc-l2"><a href="#s05-post-processing-wall-treatment-check">Wall treatment check</a></li><li class="toc-l2"><a href="#s05-post-processing-surface-pressure-force">Surface pressure force</a></li><li class="toc-l2"><a href="#s05-post-processing-non-physical-value-check">Non-physical value check</a></li><li class="toc-l2"><a href="#s05-post-processing-plot-over-line">Plot Over Line</a></li><li class="toc-l2"><a href="#s05-post-processing-compare-with-another-run">Compare with another run</a></li><li class="toc-l2"><a href="#s05-post-processing-exports">Exports</a></li><li class="toc-l2"><a href="#s05-post-processing-report">Report</a></li><li class="toc-l2"><a href="#s05-post-processing-the-field-summary">The field summary</a></li><li class="toc-l2"><a href="#s05-post-processing-loading-cancel-and-reload">Loading, cancel and reload</a></li><li class="toc-l2"><a href="#s05-post-processing-keyboard-operation">Keyboard operation</a></li><li class="toc-l2"><a href="#s05-post-processing-worked-example-checking-a-drag-value">Worked example: checking a drag value</a></li><li class="toc-l2"><a href="#s05-post-processing-workflow-recipes">Workflow recipes</a></li><li class="toc-l2"><a href="#s05-post-processing-messages-and-what-to-do">Messages and what to do</a></li><li class="toc-l2"><a href="#s05-post-processing-tips">Tips</a></li><li class="toc-l2"><a href="#s05-post-processing-common-mistakes">Common mistakes</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

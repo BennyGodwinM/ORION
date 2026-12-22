@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>29 Example 1: Backward-Facing Step (pitzDaily class) - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="29 Example 1: Backward-Facing Step (pitzDaily class) - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/example-backward-facing-step.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html" aria-current="page"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+  <ul class="nav-sections">
+<li><a href="#example-backward-facing-step-objectives">Objectives</a></li><li><a href="#example-backward-facing-step-prerequisites">Prerequisites</a></li><li><a href="#example-backward-facing-step-1-the-problem-and-the-physical-expectation">1. The problem and the physical expectation</a></li><li><a href="#example-backward-facing-step-2-set-up-the-project-and-the-case-folder">2. Set up the project and the case folder</a></li><li><a href="#example-backward-facing-step-3-run-the-case-headless">3. Run the case headless</a></li><li><a href="#example-backward-facing-step-4-look-at-the-run-in-the-application">4. Look at the run in the application</a></li><li><a href="#example-backward-facing-step-5-judge-convergence-honestly">5. Judge convergence honestly</a></li><li><a href="#example-backward-facing-step-6-compare-with-driver-and-seegmiller">6. Compare with Driver and Seegmiller</a></li><li><a href="#example-backward-facing-step-7-mesh-convergence-and-the-gci-with-three-meshes">7. Mesh convergence and the GCI with three meshes</a></li><li><a href="#example-backward-facing-step-8-the-credibility-record">8. The credibility record</a></li><li><a href="#example-backward-facing-step-what-if-it-goes-wrong">What if it goes wrong</a></li><li><a href="#example-backward-facing-step-variations-and-exercises">Variations and exercises</a></li><li><a href="#example-backward-facing-step-summary">Summary</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part IV</span><span class="sep" aria-hidden="true">/</span><span>Chapter 29</span></p>
+    <h1 id="example-backward-facing-step">Example 1: Backward-Facing Step (pitzDaily class)</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#example-backward-facing-step-objectives">Objectives</a></li><li class="toc-l2"><a href="#example-backward-facing-step-prerequisites">Prerequisites</a></li><li class="toc-l2"><a href="#example-backward-facing-step-1-the-problem-and-the-physical-expectation">1. The problem and the physical expectation</a></li><li class="toc-l3"><a href="#example-backward-facing-step-1-1-what-a-backward-facing-step-does">1.1 What a backward-facing step does</a></li><li class="toc-l3"><a href="#example-backward-facing-step-1-2-two-geometries-one-name">1.2 Two geometries, one name</a></li><li class="toc-l3"><a href="#example-backward-facing-step-1-3-hand-estimates">1.3 Hand estimates</a></li><li class="toc-l2"><a href="#example-backward-facing-step-2-set-up-the-project-and-the-case-folder">2. Set up the project and the case folder</a></li><li class="toc-l3"><a href="#example-backward-facing-step-2-1-create-the-project">2.1 Create the project</a></li><li class="toc-l3"><a href="#example-backward-facing-step-2-2-copy-the-tutorial-case">2.2 Copy the tutorial case</a></li><li class="toc-l3"><a href="#example-backward-facing-step-2-3-write-the-sweep-script">2.3 Write the sweep script</a></li><li class="toc-l2"><a href="#example-backward-facing-step-3-run-the-case-headless">3. Run the case headless</a></li><li class="toc-l3"><a href="#example-backward-facing-step-3-1-what-the-repository-has-recorded-for-this-exact-run">3.1 What the repository has recorded for this exact run</a></li><li class="toc-l2"><a href="#example-backward-facing-step-4-look-at-the-run-in-the-application">4. Look at the run in the application</a></li><li class="toc-l3"><a href="#example-backward-facing-step-4-1-run-history">4.1 Run History</a></li><li class="toc-l3"><a href="#example-backward-facing-step-4-2-post-processing">4.2 Post-Processing</a></li><li class="toc-l2"><a href="#example-backward-facing-step-5-judge-convergence-honestly">5. Judge convergence honestly</a></li><li class="toc-l2"><a href="#example-backward-facing-step-6-compare-with-driver-and-seegmiller">6. Compare with Driver and Seegmiller</a></li><li class="toc-l3"><a href="#example-backward-facing-step-6-1-what-would-a-valid-comparison-need">6.1 What would a valid comparison need?</a></li><li class="toc-l3"><a href="#example-backward-facing-step-6-2-how-to-read-the-result">6.2 How to read the result</a></li><li class="toc-l2"><a href="#example-backward-facing-step-7-mesh-convergence-and-the-gci-with-three-meshes">7. Mesh convergence and the GCI with three meshes</a></li><li class="toc-l3"><a href="#example-backward-facing-step-7-1-what-the-application-does-and-does-not-do">7.1 What the application does and does not do</a></li><li class="toc-l3"><a href="#example-backward-facing-step-7-2-the-dataset-illustrative-not-a-orion-run">7.2 The dataset (illustrative, not a ORION run)</a></li><li class="toc-l3"><a href="#example-backward-facing-step-7-3-step-by-step-arithmetic">7.3 Step-by-step arithmetic</a></li><li class="toc-l3"><a href="#example-backward-facing-step-7-4-reading-the-numbers-like-a-reviewer">7.4 Reading the numbers like a reviewer</a></li><li class="toc-l3"><a href="#example-backward-facing-step-7-5-planning-your-own-three-pitzdaily-meshes">7.5 Planning your own three pitzDaily meshes</a></li><li class="toc-l2"><a href="#example-backward-facing-step-8-the-credibility-record">8. The credibility record</a></li><li class="toc-l2"><a href="#example-backward-facing-step-what-if-it-goes-wrong">What if it goes wrong</a></li><li class="toc-l2"><a href="#example-backward-facing-step-variations-and-exercises">Variations and exercises</a></li><li class="toc-l2"><a href="#example-backward-facing-step-summary">Summary</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p>The backward-facing step is the first case most CFD engineers run and the first case this guide runs. It is small (about twelve thousand cells), it converges in a few hundred iterations, and it has a published experiment to compare with <span class="citation" data-cites="driver1985">(<a href="bibliography.html#ref-driver1985" role="doc-biblioref">Driver and Seegmiller 1985</a>)</span>. It is also the case ORION itself uses as its walking-skeleton test: the OpenFOAM <code>pitzDaily</code> tutorial is run headless on OpenFOAM v2406 and OpenFOAM 11 on every release gate.</p>
+<p>This chapter walks a complete project: the problem, hand estimates, the run, the convergence judgement, the comparison with the experiment, a three-mesh grid-convergence estimate, and the credibility record. It is also the chapter that is most candid about what the application does today and what it does not, because a step flow is not the kind of case ORION’s geometry-to-mesh pipeline was built around.</p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p><strong>Scope: read this first.</strong> ORION builds a case from an STL or STEP body placed in a flow domain box (Geometry, Mesh, Case Setup). A backward-facing step is a <em>channel</em> with an inlet, an outlet, walls and a two-dimensional (one cell thick) mesh made by <code>blockMesh</code>. The Geometry Workspace does not produce that. So in this chapter ORION does the parts it can do for a case you bring from OpenFOAM: it <strong>runs</strong> the case headless (or from the Run queue), <strong>records</strong> the run in the project’s Run History, <strong>opens the results</strong> in Post-Processing, and <strong>audits</strong> the result in History &amp; Trust. There is no command that imports an OpenFOAM case into a project’s Case Setup, so the step case is not set up in the wizard. The convergence study of History &amp; Trust, which now handles a one-cell-thick (<code>empty</code> front and back) case, needs a case the application wrote and force coefficients, so for the step the grid-convergence arithmetic is done by hand.</p>
+</div>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p><strong>Status tags.</strong> <code>VERIFIED</code> marks a number taken from a repository verification document or test. <code>ARITHMETIC</code> marks a number computed here from stated inputs, with every step shown. <code>ILLUSTRATIVE</code> marks a value that does not come from a ORION run. Units are SI, with US customary in parentheses for key quantities.</p>
+</div>
+<h2 data-number="29.1" id="example-backward-facing-step-objectives"><span class="header-section-number">29.1</span> Objectives<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-objectives">#</a></h2>
+<p>By the end of this chapter you will be able to:</p>
+<ol type="1">
+<li>Compute the Reynolds number, an inlet turbulence state and a wall-function first-cell height for a step flow by hand.</li>
+<li>Run a tutorial case headless with <code>run-script</code>, read the three outputs (stdout line, stderr progress, exit code) and find the run in the Run History table.</li>
+<li>Judge convergence from the residual plot rather than from the word “Converged”.</li>
+<li>Say honestly what a comparison with Driver and Seegmiller <span class="citation" data-cites="driver1985">(<a href="bibliography.html#ref-driver1985" role="doc-biblioref">Driver and Seegmiller 1985</a>)</span> can and cannot show for the geometry you ran.</li>
+<li>Compute a Grid Convergence Index (GCI) with Richardson extrapolation from three meshes, with every intermediate number visible.</li>
+<li>Read the four items of the credibility record and say which one you cannot yet claim.</li>
+</ol>
+<h2 data-number="29.2" id="example-backward-facing-step-prerequisites"><span class="header-section-number">29.2</span> Prerequisites<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-prerequisites">#</a></h2>
+<ul>
+<li>ORION installed, and WSL2 with OpenFOAM v2406 or OpenFOAM 11 chosen in File &gt; Settings… &gt; OpenFOAM (<a href="short-recipes.html">Short Recipes</a>, recipe on installations).</li>
+<li>A project created with New Project (any name; this chapter uses <code>PitzDaily</code>, unit mm). New Project writes <code>Documents\PitzDaily.orion.json</code>; the project’s own OpenFOAM case folder is <code>Documents\PitzDaily.case</code>.</li>
+<li>About 200 MB of free disk. A tutorial case has its own write interval and is light.</li>
+<li>Time: 20 minutes of work plus a run of a few minutes.</li>
+</ul>
+<h2 data-number="29.3" id="example-backward-facing-step-1-the-problem-and-the-physical-expectation"><span class="header-section-number">29.3</span> 1. The problem and the physical expectation<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-1-the-problem-and-the-physical-expectation">#</a></h2>
+<h3 data-number="29.3.1" id="example-backward-facing-step-1-1-what-a-backward-facing-step-does"><span class="header-section-number">29.3.1</span> 1.1 What a backward-facing step does<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-1-1-what-a-backward-facing-step-does">#</a></h3>
+<p>Flow in a channel meets a sudden expansion. The boundary layer separates at the step edge, a free shear layer rolls up, it spreads and curves back to the lower wall, and reattaches a few step heights downstream. Between the step and the reattachment point there is a recirculation bubble. The reattachment length <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">x</mi><mi class="v">R</mi></msub><annotation encoding="application/x-tex">x_R</annotation></semantics></math> is the number every comparison is made on, normally scaled by the step height <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math>.</p>
+<h3 data-number="29.3.2" id="example-backward-facing-step-1-2-two-geometries-one-name"><span class="header-section-number">29.3.2</span> 1.2 Two geometries, one name<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-1-2-two-geometries-one-name">#</a></h3>
+<p>Two different geometries are in play, and mixing them up is the commonest mistake in published comparisons.</p>
+<div class="table-wrap"><table data-num="29.1" id="tbl:bfs-geom">
+<caption><span class="caption-label">TBL 29.1</span> Tutorial geometry against the Driver and Seegmiller experiment</caption>
+
+<thead>
+<tr class="header">
+<th scope="col"></th>
+<th scope="col">OpenFOAM <code>pitzDaily</code> tutorial</th>
+<th scope="col">Driver and Seegmiller experiment</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Origin</td>
+<td>Pitz and Daily combustion rig <span class="citation" data-cites="pitz1983">(<a href="bibliography.html#ref-pitz1983" role="doc-biblioref">Pitz and Daily 1983</a>)</span></td>
+<td>NASA Ames wind tunnel <span class="citation" data-cites="driver1985">(<a href="bibliography.html#ref-driver1985" role="doc-biblioref">Driver and Seegmiller 1985</a>)</span></td>
+</tr>
+<tr class="even">
+<td>Step height <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math></td>
+<td>25.4 mm (1.0 in)</td>
+<td>12.7 mm (0.5 in)</td>
+</tr>
+<tr class="odd">
+<td>Expansion ratio (outlet height / inlet height)</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo form="prefix" stretchy="true">(</mo><mn>25.4</mn><mo>+</mo><mn>25.4</mn><mo form="postfix" stretchy="true">)</mo></mrow><mi>/</mi><mn>25.4</mn><mo>=</mo><mn>2.0</mn></mrow><annotation encoding="application/x-tex">(25.4 + 25.4)/25.4 = 2.0</annotation></semantics></math></td>
+<td>9/8 = 1.125 (step-to-exit-height ratio 1:9)</td>
+</tr>
+<tr class="even">
+<td>Reference speed</td>
+<td>10 m/s (32.8 ft/s), tutorial inlet value</td>
+<td>44.2 m/s (145 ft/s), measured immediately before the step</td>
+</tr>
+<tr class="odd">
+<td>Fluid</td>
+<td>kinematic viscosity <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup><annotation encoding="application/x-tex">10^{-5}</annotation></semantics></math> m²/s (tutorial value)</td>
+<td>air</td>
+</tr>
+<tr class="even">
+<td>Reported reattachment</td>
+<td>none in the tutorial</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">x</mi><mi class="v">R</mi></msub><mi>/</mi><mi class="v">H</mi><mo>=</mo><mn>6.26</mn></mrow><annotation encoding="application/x-tex">x_R/H = 6.26</annotation></semantics></math> <span class="citation" data-cites="nasa-tmr-bfs">(<a href="bibliography.html#ref-nasa-tmr-bfs" role="doc-biblioref">NASA Langley Research Center, n.d.</a>)</span></td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: <span class="citation" data-cites="pitz1983 driver1985 nasa-tmr-bfs">(<a href="bibliography.html#ref-pitz1983" role="doc-biblioref">Pitz and Daily 1983</a>; <a href="bibliography.html#ref-driver1985" role="doc-biblioref">Driver and Seegmiller 1985</a>; <a href="bibliography.html#ref-nasa-tmr-bfs" role="doc-biblioref">NASA Langley Research Center, n.d.</a>)</span>; the tutorial column is recalled from the OpenFOAM tutorial files and must be checked against your copy. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>44.2</mn></mrow><annotation encoding="application/x-tex">U = 44.2</annotation></semantics></math> m/s = 145 ft/s; <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">H</mi><mo>=</mo><mn>12.7</mn></mrow><annotation encoding="application/x-tex">H = 12.7</annotation></semantics></math> mm = 0.5 in.</em></p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>The published reattachment length <strong>belongs to the second column</strong>. The tutorial geometry has an expansion ratio of 2.0, not 1.125. A reattachment length from the tutorial geometry cannot be tested against 6.26 for the same reason a lift coefficient of a wing cannot be tested against a different wing’s. Section 6 shows how to build the experiment’s geometry as a variation, and what the comparison then means.</p>
+</div>
+<h3 data-number="29.3.3" id="example-backward-facing-step-1-3-hand-estimates"><span class="header-section-number">29.3.3</span> 1.3 Hand estimates<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-1-3-hand-estimates">#</a></h3>
+<p><strong>Reynolds number.</strong> Based on the step height of the tutorial,</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 32.1</strong> · Step-height Reynolds number, tutorial <code>ARITHMETIC</code></p>
+<p>Definition:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">H</mi></msub><mo>=</mo><mfrac><mrow><mi class="v">U</mi><mi class="v">H</mi></mrow><mi class="v">ν</mi></mfrac></mrow><annotation encoding="application/x-tex">
+Re_H = \frac{U H}{\nu}
+</annotation></semantics></math></p>
+<p>Substitute <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">U = 10</annotation></semantics></math> m/s, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">H</mi><mo>=</mo><mn>0.0254</mn></mrow><annotation encoding="application/x-tex">H = 0.0254</annotation></semantics></math> m, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 10^{-5}</annotation></semantics></math> m²/s:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">H</mi></msub><mo>=</mo><mfrac><mrow><mn>10</mn><mo>×</mo><mn>0.0254</mn></mrow><mrow><mn>1</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+Re_H = \frac{10\times0.0254}{1\times10^{-5}}
+</annotation></semantics></math></p>
+<p>Result:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">H</mi></msub><mo>=</mo><mn>25</mn><mspace width="0.167em"></mspace><mn>400</mn></mrow><annotation encoding="application/x-tex">
+Re_H = 25\,400
+</annotation></semantics></math></p>
+<p><em>Assumption: tutorial values as shipped with OpenFOAM; check your copy’s <code>0/U</code> and <code>constant/transportProperties</code>.</em></p>
+</div>
+<p>For the experiment, with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 1.5\times10^{-5}</annotation></semantics></math> m²/s (the ORION wizard default for air at 20 °C),</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 32.2</strong> · Step-height Reynolds number, experiment <code>ARITHMETIC</code></p>
+<p>Substitute <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>44.2</mn></mrow><annotation encoding="application/x-tex">U = 44.2</annotation></semantics></math> m/s (145 ft/s), <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">H</mi><mo>=</mo><mn>0.0127</mn></mrow><annotation encoding="application/x-tex">H = 0.0127</annotation></semantics></math> m (0.5 in), <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 1.5\times10^{-5}</annotation></semantics></math> m²/s:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">H</mi></msub><mo>=</mo><mfrac><mrow><mn>44.2</mn><mo>×</mo><mn>0.0127</mn></mrow><mrow><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+Re_H = \frac{44.2\times0.0127}{1.5\times10^{-5}}
+</annotation></semantics></math></p>
+<p>Result:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">H</mi></msub><mo>=</mo><mn>37</mn><mspace width="0.167em"></mspace><mn>423</mn></mrow><annotation encoding="application/x-tex">
+Re_H = 37\,423
+</annotation></semantics></math></p>
+<p><em>Source: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math> from <span class="citation" data-cites="driver1985">(<a href="bibliography.html#ref-driver1985" role="doc-biblioref">Driver and Seegmiller 1985</a>)</span> via <span class="citation" data-cites="nasa-tmr-bfs">(<a href="bibliography.html#ref-nasa-tmr-bfs" role="doc-biblioref">NASA Langley Research Center, n.d.</a>)</span>. Assumption: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ν</mi><annotation encoding="application/x-tex">\nu</annotation></semantics></math> is the wizard default for air at 20 °C.</em></p>
+</div>
+<p>which agrees with the value of about 37,500 that wall-modelled LES papers quote for this experiment. Both flows are fully turbulent; both need a turbulence model.</p>
+<p><strong>Expected reattachment.</strong> For turbulent flow behind a step with a thin incoming boundary layer, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">x</mi><mi class="v">R</mi></msub><annotation encoding="application/x-tex">x_R</annotation></semantics></math> is of the order of six step heights. For the tutorial geometry that is about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6</mn><mo>×</mo><mn>25.4</mn><mo>=</mo><mn>152</mn></mrow><annotation encoding="application/x-tex">6 \times 25.4 = 152</annotation></semantics></math> mm downstream of the step, well inside the 206 mm of lower channel before the outlet taper begins. This is an order-of-magnitude expectation, not a target, and it is the reason the case is so convenient: the bubble is entirely inside the domain.</p>
+<p><strong>Inlet turbulence.</strong> The ORION wizard writes inflow turbulence from an intensity <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">I</mi><annotation encoding="application/x-tex">I</annotation></semantics></math> and a length scale <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>ℓ</mo><annotation encoding="application/x-tex">\ell</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">k</mi><mo>=</mo><mfrac displaystyle="false"><mn>3</mn><mn>2</mn></mfrac><msup><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">U</mi><mi class="v">I</mi><mo form="postfix" stretchy="true">)</mo></mrow><mn>2</mn></msup><mo>,</mo><mspace width="2.0em"></mspace><mi class="v">ε</mi><mo>=</mo><mfrac><mrow><msubsup><mi class="v">C</mi><mi class="v">μ</mi><mrow><mn>3</mn><mi>/</mi><mn>4</mn></mrow></msubsup><mspace width="0.167em"></mspace><msup><mi class="v">k</mi><mrow><mn>3</mn><mi>/</mi><mn>2</mn></mrow></msup></mrow><mo>ℓ</mo></mfrac><mo>,</mo><mspace width="2.0em"></mspace><mi class="v">ω</mi><mo>=</mo><mfrac><msqrt><mi class="v">k</mi></msqrt><mrow><msubsup><mi class="v">C</mi><mi class="v">μ</mi><mrow><mn>1</mn><mi>/</mi><mn>4</mn></mrow></msubsup><mspace width="0.167em"></mspace><mo>ℓ</mo></mrow></mfrac><mo>,</mo><mspace width="2.0em"></mspace><msub><mi class="v">C</mi><mi class="v">μ</mi></msub><mo>=</mo><mn>0.09</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">
+k = \tfrac{3}{2}(U I)^2, \qquad
+\varepsilon = \frac{C_\mu^{3/4}\,k^{3/2}}{\ell}, \qquad
+\omega = \frac{\sqrt{k}}{C_\mu^{1/4}\,\ell}, \qquad C_\mu = 0.09 .
+</annotation></semantics></math></p>
+<p>(These are the formulas of design note 60. The 0.07 × chord default for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>ℓ</mo><annotation encoding="application/x-tex">\ell</annotation></semantics></math> <span class="citation" data-cites="versteeg2007">(<a href="bibliography.html#ref-versteeg2007" role="doc-biblioref">Versteeg and Malalasekera 2007</a>)</span> applies to cases written by the wizard; a tutorial case brings its own values.) With <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">U = 10</annotation></semantics></math> m/s and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">I</mi><mo>=</mo><mn>5</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">I = 5\%</annotation></semantics></math>:</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 32.3</strong> · Inlet turbulent kinetic energy <code>ARITHMETIC</code></p>
+<p>Definition, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">I</mi><mo>=</mo><mn>0.05</mn></mrow><annotation encoding="application/x-tex">I = 0.05</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">U = 10</annotation></semantics></math> m/s:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">k</mi><mo>=</mo><mn>1.5</mn><mspace width="0.167em"></mspace><msup><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">U</mi><mi class="v">I</mi><mo form="postfix" stretchy="true">)</mo></mrow><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">
+k = 1.5\,(U I)^2
+</annotation></semantics></math></p>
+<p>Substitute:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">k</mi><mo>=</mo><mn>1.5</mn><mspace width="0.167em"></mspace><msup><mrow><mo form="prefix" stretchy="true">(</mo><mn>10</mn><mo>×</mo><mn>0.05</mn><mo form="postfix" stretchy="true">)</mo></mrow><mn>2</mn></msup><mo>=</mo><mn>1.5</mn><mo>×</mo><mn>0.25</mn></mrow><annotation encoding="application/x-tex">
+k = 1.5\,(10\times0.05)^2 = 1.5\times0.25
+</annotation></semantics></math></p>
+<p>Result:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">k</mi><mo>=</mo><mn>0.375</mn><mspace width="0.222em"></mspace><msup><mtext mathvariant="normal">m</mtext><mn>2</mn></msup><mi>/</mi><msup><mtext mathvariant="normal">s</mtext><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">
+k = 0.375\ \text{m}^2/\text{s}^2
+</annotation></semantics></math></p>
+<p><em>Formulas: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">k</mi><mo>=</mo><mfrac displaystyle="false"><mn>3</mn><mn>2</mn></mfrac><msup><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">U</mi><mi class="v">I</mi><mo form="postfix" stretchy="true">)</mo></mrow><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">k = \tfrac32 (UI)^2</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ε</mi><mo>=</mo><msubsup><mi class="v">C</mi><mi class="v">μ</mi><mrow><mn>3</mn><mi>/</mi><mn>4</mn></mrow></msubsup><msup><mi class="v">k</mi><mrow><mn>3</mn><mi>/</mi><mn>2</mn></mrow></msup><mi>/</mi><mo>ℓ</mo></mrow><annotation encoding="application/x-tex">\varepsilon = C_\mu^{3/4}k^{3/2}/\ell</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ω</mi><mo>=</mo><msqrt><mi class="v">k</mi></msqrt><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><msubsup><mi class="v">C</mi><mi class="v">μ</mi><mrow><mn>1</mn><mi>/</mi><mn>4</mn></mrow></msubsup><mo>ℓ</mo><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\omega = \sqrt{k}/(C_\mu^{1/4}\ell)</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">μ</mi></msub><mo>=</mo><mn>0.09</mn></mrow><annotation encoding="application/x-tex">C_\mu = 0.09</annotation></semantics></math> (design note 60). Assumption: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">I</mi><mo>=</mo><mn>5</mn><mspace width="0.167em"></mspace><mi>%</mi></mrow><annotation encoding="application/x-tex">I = 5\,\%</annotation></semantics></math>.</em></p>
+</div>
+<p>Open <code>0/k</code> in the tutorial case and see what intensity its inlet value implies; the check is one line of arithmetic and it tells you whether the tutorial is a 5 % inlet.</p>
+<p><strong>Wall-function first cell.</strong> Planning the near-wall mesh uses the same calculator as the Mesh Workspace (y-plus calculator, flat-plate skin friction <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">f</mi></msub><mo>=</mo><mn>0.026</mn><mspace width="0.167em"></mspace><mi class="v">R</mi><msup><mi class="v">e</mi><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>7</mn></mrow></msup></mrow><annotation encoding="application/x-tex">C_f = 0.026\,Re^{-1/7}</annotation></semantics></math>). For a lower-wall development length <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">L</mi><mo>=</mo><mn>0.2</mn></mrow><annotation encoding="application/x-tex">L = 0.2</annotation></semantics></math> m, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ρ</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\rho = 1</annotation></semantics></math> (kinematic units), <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 10^{-5}</annotation></semantics></math> m²/s, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">U = 10</annotation></semantics></math> m/s:</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 32.4</strong> · Wall distance for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mn>30</mn></mrow><annotation encoding="application/x-tex">y^+ = 30</annotation></semantics></math>, tutorial <code>ARITHMETIC</code></p>
+<p>Reynolds number, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">L</mi><mo>=</mo><mn>0.2</mn></mrow><annotation encoding="application/x-tex">L = 0.2</annotation></semantics></math> m:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">L</mi></msub><mo>=</mo><mfrac><mrow><mn>10</mn><mo>×</mo><mn>0.2</mn></mrow><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mfrac><mo>=</mo><mn>2.0</mn><mo>×</mo><msup><mn>10</mn><mn>5</mn></msup></mrow><annotation encoding="application/x-tex">
+Re_L = \frac{10\times0.2}{10^{-5}} = 2.0\times10^{5}
+</annotation></semantics></math></p>
+<p>Skin friction:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">f</mi></msub><mo>=</mo><mn>0.026</mn><mspace width="0.167em"></mspace><msup><mrow><mo form="prefix" stretchy="true">(</mo><mn>2</mn><mo>×</mo><msup><mn>10</mn><mn>5</mn></msup><mo form="postfix" stretchy="true">)</mo></mrow><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>7</mn></mrow></msup><mo>=</mo><mn>4.55</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup></mrow><annotation encoding="application/x-tex">
+C_f = 0.026\,(2\times10^5)^{-1/7} = 4.55\times10^{-3}
+</annotation></semantics></math></p>
+<p>Friction velocity:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">u</mi><mi class="v">τ</mi></msub><mo>=</mo><mn>10</mn><msqrt><mrow><mn>4.55</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup><mi>/</mi><mn>2</mn></mrow></msqrt><mo>=</mo><mn>0.477</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">m/s</mtext></mrow><annotation encoding="application/x-tex">
+u_\tau = 10\sqrt{4.55\times10^{-3}/2} = 0.477\ \text{m/s}
+</annotation></semantics></math></p>
+<p>Wall distance:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>=</mo><mfrac><mrow><mn>30</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><mn>0.477</mn></mfrac><mo>=</mo><mn>0.63</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">mm</mtext><mspace width="0.222em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mn>0.025</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">in</mtext><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+y = \frac{30\times10^{-5}}{0.477} = 0.63\ \text{mm}\ (0.025\ \text{in})
+</annotation></semantics></math></p>
+<p><em>Source: correlation of the Mesh screen y-plus calculator. Assumption: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">L</mi><mo>=</mo><mn>0.2</mn></mrow><annotation encoding="application/x-tex">L = 0.2</annotation></semantics></math> m development length. Result is a first-cell-centre distance.</em></p>
+</div>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">u</mi><mi class="v">τ</mi></msub><mo>=</mo><mi class="v">U</mi><msqrt><mrow><msub><mi class="v">C</mi><mi class="v">f</mi></msub><mi>/</mi><mn>2</mn></mrow></msqrt><mo>=</mo><mn>10</mn><msqrt><mrow><mn>2.273</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup></mrow></msqrt><mo>=</mo><mn>0.477</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">m/s</mtext><mo>,</mo><mspace width="1.0em"></mspace><mi class="v">y</mi><mo>=</mo><mfrac><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mi class="v">ν</mi></mrow><msub><mi class="v">u</mi><mi class="v">τ</mi></msub></mfrac><mo>=</mo><mfrac><mrow><mn>30</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><mn>0.477</mn></mfrac><mo>=</mo><mn>0.63</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">mm</mtext><mi>.</mi></mrow><annotation encoding="application/x-tex">
+u_\tau = U\sqrt{C_f/2} = 10\sqrt{2.273\times10^{-3}} = 0.477\ \text{m/s}, \quad
+y = \frac{y^+\nu}{u_\tau} = \frac{30 \times 10^{-5}}{0.477} = 0.63\ \text{mm}.
+</annotation></semantics></math></p>
+<p>The same formula gives <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>=</mo><mn>21</mn><mspace width="0.222em"></mspace><mi class="v">μ</mi></mrow><annotation encoding="application/x-tex">y = 21\ \mu</annotation></semantics></math>m for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">y^+ = 1</annotation></semantics></math>. A <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>–<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ε</mi><annotation encoding="application/x-tex">\varepsilon</annotation></semantics></math> model with wall functions wants the first cell centre in the log layer, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> of about 30 or more, so 0.63 mm is the planning number for the <em>first cell centre</em>. After the run you check the real <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> in Post-Processing (field “y+”) and do not trust the plan.</p>
+<h2 data-number="29.4" id="example-backward-facing-step-2-set-up-the-project-and-the-case-folder"><span class="header-section-number">29.4</span> 2. Set up the project and the case folder<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-2-set-up-the-project-and-the-case-folder">#</a></h2>
+<h3 data-number="29.4.1" id="example-backward-facing-step-2-1-create-the-project"><span class="header-section-number">29.4.1</span> 2.1 Create the project<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-2-1-create-the-project">#</a></h3>
+<ol type="1">
+<li>Launch ORION. The window opens on the Geometry Workspace.</li>
+<li>Click <strong>New Project</strong> (or press Ctrl+N). In the dialog enter the name <code>PitzDaily</code>, choose the unit <code>mm</code>, click <strong>Create</strong>. A blank name shows “Enter a project name.” beside the field and keeps the dialog open.</li>
+<li>Close ORION (File &gt; Close) or leave it open; the headless run in section 3 only needs the project file to exist.</li>
+</ol>
+<p>The project file records run history in a sibling file <code>PitzDaily.runs.json</code>. You will not edit either by hand.</p>
+<h3 data-number="29.4.2" id="example-backward-facing-step-2-2-copy-the-tutorial-case"><span class="header-section-number">29.4.2</span> 2.2 Copy the tutorial case<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-2-2-copy-the-tutorial-case">#</a></h3>
+<p>Open a WSL terminal (the distribution OpenFOAM is installed in). Source the installation’s environment (<code>source /usr/lib/openfoam/openfoam2406/etc/bashrc</code> for v2406; <code>source /opt/openfoam11/etc/bashrc</code> for OpenFOAM 11). Then copy that version’s own tutorial. The two versions name it differently, which is why the case is <em>copied from each installation</em>, never shared:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Shell</span></div><div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a aria-hidden="true" href="#cb1-1" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> /mnt/c/cfd/bfs <span class="kw">&amp;&amp;</span> <span class="bu">cd</span> /mnt/c/cfd/bfs</span>
+<span id="cb1-2"><a aria-hidden="true" href="#cb1-2" tabindex="-1"></a></span>
+<span id="cb1-3"><a aria-hidden="true" href="#cb1-3" tabindex="-1"></a><span class="co"># OpenFOAM v2406</span></span>
+<span id="cb1-4"><a aria-hidden="true" href="#cb1-4" tabindex="-1"></a><span class="fu">cp</span> <span class="at">-r</span> <span class="va">$FOAM_TUTORIALS</span>/incompressible/simpleFoam/pitzDaily pitzDaily</span>
+<span id="cb1-5"><a aria-hidden="true" href="#cb1-5" tabindex="-1"></a></span>
+<span id="cb1-6"><a aria-hidden="true" href="#cb1-6" tabindex="-1"></a><span class="co"># OpenFOAM 11 (instead of the line above)</span></span>
+<span id="cb1-7"><a aria-hidden="true" href="#cb1-7" tabindex="-1"></a><span class="fu">cp</span> <span class="at">-r</span> <span class="va">$FOAM_TUTORIALS</span>/incompressibleFluid/pitzDailySteady pitzDaily</span>
+<span id="cb1-8"><a aria-hidden="true" href="#cb1-8" tabindex="-1"></a><span class="co"># if the copy has no system/blockMeshDict:</span></span>
+<span id="cb1-9"><a aria-hidden="true" href="#cb1-9" tabindex="-1"></a><span class="fu">cp</span> <span class="va">$FOAM_TUTORIALS</span>/resources/blockMesh/pitzDaily pitzDaily/system/blockMeshDict</span></code></pre></div></div>
+<p>Do <strong>not</strong> run <code>blockMesh</code> yourself. A headless run meshes a case that has no mesh yet but has a <code>system/blockMeshDict</code>: it runs <code>blockMesh</code> and <code>checkMesh</code> and refuses to solve if the mesh does not pass. A case that has only decomposed <code>processor*</code> folders is refused, not re-meshed.</p>
+<h3 data-number="29.4.3" id="example-backward-facing-step-2-3-write-the-sweep-script"><span class="header-section-number">29.4.3</span> 2.3 Write the sweep script<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-2-3-write-the-sweep-script">#</a></h3>
+<p>A sweep script is a TOML file. For one case it needs three keys and one empty combination. Create <code>C:\cfd\bfs\sweep.toml</code>:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">TOML</span></div><div class="sourceCode" id="cb2"><pre class="sourceCode toml"><code class="sourceCode toml"><span id="cb2-1"><a aria-hidden="true" href="#cb2-1" tabindex="-1"></a><span class="dt">project</span>     <span class="op">=</span> <span class="st">'</span><span class="vs">C:\Users\you\Documents\PitzDaily.orion.json</span><span class="st">'</span></span>
+<span id="cb2-2"><a aria-hidden="true" href="#cb2-2" tabindex="-1"></a><span class="dt">base_case</span>   <span class="op">=</span> <span class="st">"pitzDaily"</span></span>
+<span id="cb2-3"><a aria-hidden="true" href="#cb2-3" tabindex="-1"></a><span class="dt">concurrency</span> <span class="op">=</span> <span class="dv">1</span></span>
+<span id="cb2-4"><a aria-hidden="true" href="#cb2-4" tabindex="-1"></a></span>
+<span id="cb2-5"><a aria-hidden="true" href="#cb2-5" tabindex="-1"></a><span class="kw">[[combinations]]</span></span></code></pre></div></div>
+<p>Single quotes make the project path a TOML <em>literal string</em>, so the backslashes need no escaping. <code>base_case</code> is relative to the sweep file’s own folder. The empty <code>[[combinations]]</code> row sets no parameter: the case variant is the tutorial unchanged. This is exactly the script the repository’s own real-solver test uses.</p>
+<h2 data-number="29.5" id="example-backward-facing-step-3-run-the-case-headless"><span class="header-section-number">29.5</span> 3. Run the case headless<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-3-run-the-case-headless">#</a></h2>
+<p>From a Windows terminal in <code>C:\cfd\bfs</code>:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion run-script sweep.toml --headless --openfoam Ubuntu:v2406</code></pre></div>
+<p>Use <code>--openfoam Ubuntu:11</code> for OpenFOAM 11. Without <code>--openfoam</code> the installation chosen in Settings &gt; OpenFOAM is used. Three outputs matter.</p>
+<p><strong>stdout</strong> carries one line per case and nothing else:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>case-0001: completed</code></pre></div>
+<p><strong>stderr</strong> carries progress and diagnostics. You will see the chosen installation, <code>Starting sweep: 1 case(s), concurrency 1.</code>, <code>case-0001: started</code>, then <code>case-0001: completed (converged)</code> or <code>completed (not converged)</code>, and finally <code>Sweep finished: 1 completed, 1 converged, 0 failed, of 1 total.</code></p>
+<p><strong>The exit code</strong> is 0 when every case ran to completion whether or not it converged, 1 when any case failed, timed out or was cancelled, 2 for an invalid invocation (a missing sweep file prints <code>sweep file not found. Check the path and try again.</code>).</p>
+<p>The variants appear in <code>C:\cfd\bfs\sweep-variants\case-0001\</code> beside a <code>sweep_params.json</code> recording the combination (here <code>{}</code>). The folder <code>sweep-variants</code> must not exist when you start; a leftover one from an earlier sweep is refused with “the case variants folder … already exists from an earlier sweep. Move or delete it, then run the sweep again.”</p>
+<h3 data-number="29.5.1" id="example-backward-facing-step-3-1-what-the-repository-has-recorded-for-this-exact-run"><span class="header-section-number">29.5.1</span> 3.1 What the repository has recorded for this exact run<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-3-1-what-the-repository-has-recorded-for-this-exact-run">#</a></h3>
+<p>The repository’s real-solver test runs the unmodified tutorials on both OpenFOAM lines, headless, through this path (<code>crates/app/tests/real_headless_pitzdaily.rs</code>, run nightly against WSL2). It asserts that each run exits 0, prints <code>case-0001: completed</code>, writes a solver log whose last line is <code>End</code>, and ends with p and U within 1e-6 relative L2 of the same tutorial run by hand with that version’s own solver (a second test starts from the tutorial unmeshed and checks that <code>mesh.log</code> shows <code>blockMesh</code> then <code>checkMesh</code>, ending <code>Mesh OK.</code>). The v2406 tutorial’s mesh has 12,225 cells (also the fixture of the Mesh statistics test, <code>real_mesh_statistics</code>). The test does not record an iteration count; the only count in the repository is a unit-test fixture taken from a v2406 run, whose residual criterion stopped it at iteration 281 (<code>VERIFIED</code> for v2406 only; no OpenFOAM 11 count is recorded).</p>
+<p>So on v2406 you should expect 12,225 cells, a run that ends in a few hundred iterations (not thousands), a log that ends with <code>End</code>, and fields that agree with a hand run to well under a part in a million. If your cell count differs, your tutorial has been edited. An iteration count within a few percent of 281 on v2406 is normal; it depends on the installation’s patch level.</p>
+<div aria-label="Tip" class="admonition tip" role="note">
+<p class="admonition-title">Tip</p>
+<p>The mesh and solver logs are <code>mesh.log</code> and <code>run.log</code> inside the case variant. They are plain OpenFOAM output. If a case fails, the stderr line names the cause and says “fix the failed cases (their mesh.log and run.log are in each case folder), then run the sweep again.”</p>
+</div>
+<h2 data-number="29.6" id="example-backward-facing-step-4-look-at-the-run-in-the-application"><span class="header-section-number">29.6</span> 4. Look at the run in the application<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-4-look-at-the-run-in-the-application">#</a></h2>
+<h3 data-number="29.6.1" id="example-backward-facing-step-4-1-run-history"><span class="header-section-number">29.6.1</span> 4.1 Run History<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-4-1-run-history">#</a></h3>
+<ol type="1">
+<li>Launch ORION and press Ctrl+O (File &gt; Open Project…). In the native dialog choose <code>PitzDaily.orion.json</code>.</li>
+<li>Click the <strong>Run &amp; Monitor</strong> tab. With a headless run recorded the screen shows the Run History table with the columns Run ID, Started, Status, Source and three unlabelled action columns (Lock/Unlock, Re-run, Delete).</li>
+</ol>
+<figure data-num="29.1" id="fig:bfs-history">
+<a class="figure-link" data-themed-link="1" href="img/screens/s04-run-converged-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s04-run-converged-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s04-run-converged-light.png"/><img alt="Run &amp; Monitor with the Run History table. A headless run is listed with Source “Headless” and, when it converged, Status “Converged”." decoding="async" height="1000" loading="lazy" src="img/screens/s04-run-converged-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 29.1</span> Run &amp; Monitor with the Run History table. A headless run is listed with Source “Headless” and, when it converged, Status “Converged”.</figcaption>
+</figure>
+<p>Look at <a class="xref xref-fig" href="example-backward-facing-step.html#fig:bfs-history">Figure 29.1</a>. The row’s Source column reads <strong>Headless</strong>; hovering the word shows “Sweep:” followed by the sweep script’s name. Click the Run ID in the first column (its hover text is “Open this run’s solver log”) to open that run’s solver log in Notepad. The history table makes no difference between a run you watched and one that ran overnight (requirement TOR-04-5XAwmFI).</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>For a <em>live</em> interactive run (not this headless one) the status line reads <code>Iteration N · Status: Running</code>, then <code>Status: Converged</code>, or <code>Status: Finished (not converged)</code>; Stop and Resume work as described in <a href="short-recipes.html">Short Recipes</a>. For a headless run only the finished record is shown.</p>
+<p>There is also a graphical route to the same run. On <strong>Run &amp; Monitor</strong>, in the <strong>Run queue</strong> panel, click <strong>Add case folder…</strong>, choose the <code>pitzDaily</code> folder, and click <strong>Run queue</strong>. A queued case runs the way a sweep case does: it is meshed first if it has a <code>system/blockMeshDict</code> and no mesh, then solved, and its state reads Queued, Running, Converged or Finished (not converged). This chapter keeps to the headless run because it is scriptable (<a href="example-reproducible-study-headless.html">Example 6</a>).</p>
+</div>
+<h3 data-number="29.6.2" id="example-backward-facing-step-4-2-post-processing"><span class="header-section-number">29.6.2</span> 4.2 Post-Processing<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-4-2-post-processing">#</a></h3>
+<p>Post-Processing reads the project’s own case folder, <code>PitzDaily.case</code> beside the project file, not the sweep variant. To look at the headless result in the application:</p>
+<ol type="1">
+<li>Close ORION.</li>
+<li>Copy the contents of <code>sweep-variants\case-0001\</code> into <code>Documents\PitzDaily.case\</code> (create the folder if it does not exist; keep a copy of anything already there).</li>
+<li>Launch ORION, open the project, click <strong>Post-Processing</strong>.</li>
+</ol>
+<p>With no Run History record for that folder, the screen opens the results on disk (“a run from outside the application”, requirement TOR-05-jOrfkkV). The header names it: <code>Run outside ORION (not in this project's Run History) · final time N</code> (N is your final iteration).</p>
+<p>Fields are read from the final time directory, in ASCII or binary format. A case that the solver is still writing is read without half-written files; a file that is still incomplete gives the “Could not read the case” banner described under “What if it goes wrong”.</p>
+<figure data-num="29.2" id="fig:bfs-post">
+<a class="figure-link" data-themed-link="1" href="img/screens/s05-post-populated-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s05-post-populated-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s05-post-populated-light.png"/><img alt="Post-Processing with a converged run loaded: the field selector, the cut-plane controls and the Report Preview." decoding="async" height="1000" loading="lazy" src="img/screens/s05-post-populated-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 29.2</span> Post-Processing with a converged run loaded: the field selector, the cut-plane controls and the Report Preview.</figcaption>
+</figure>
+<p>On <a class="xref xref-fig" href="example-backward-facing-step.html#fig:bfs-post">Figure 29.2</a>:</p>
+<ol type="1">
+<li>Use the <strong>Colour by</strong> list to colour the boundary by p or U.</li>
+<li>Click <strong>Add Cut Plane</strong> and then click a point on it in the viewport, or click <strong>Pick at Plane Centre</strong>. The readout line gives the field value at the picked point. The plane is set by its normal and position.</li>
+<li>Open the <strong>Field</strong> selector. The derived fields are Mach number, Total pressure, Vorticity, Q-criterion, Wall shear stress and y+. Select <strong>y+</strong> and compare the readout near the lower wall with your plan of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>≈</mo><mn>30</mn></mrow><annotation encoding="application/x-tex">y^+ \approx 30</annotation></semantics></math>. The y+ is computed the way OpenFOAM’s <code>yPlus</code> utility computes it for each wall function, and a wall-treatment check compares each wall’s y+ with the range its wall model needs.</li>
+</ol>
+<p>Post-Processing derived fields use divided differences on the cell centres and assume a no-slip linear near-wall profile (design notes 57 and 80). That is good enough for a sanity check of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> to within a factor, not for a publication-grade wall shear.</p>
+<h2 data-number="29.7" id="example-backward-facing-step-5-judge-convergence-honestly"><span class="header-section-number">29.7</span> 5. Judge convergence honestly<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-5-judge-convergence-honestly">#</a></h2>
+<p>“Converged” on the Run &amp; Monitor screen means the solver’s residual criterion was met. It does not mean the answer is finished. Three checks, in order of cost:</p>
+<ol type="1">
+<li><strong>Residuals fell monotonically over several decades.</strong> In a healthy step flow they fall from order one to the criterion with small shoulders where the recirculation bubble reorganises. A plateau at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup><annotation encoding="application/x-tex">10^{-3}</annotation></semantics></math> that then “converges” because the criterion happens to be <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup><annotation encoding="application/x-tex">10^{-3}</annotation></semantics></math> is not convergence.</li>
+<li><strong>A quantity you care about stopped moving.</strong> For this case the quantity is the reattachment position. Run a second case with the <code>residualControl</code> targets in <code>system/fvSolution</code> tightened by a factor of ten, so the solver runs longer (the tutorial’s <code>residualControl</code> ends the run, so a larger <code>end_time</code> alone changes nothing; sweep rows are described in section 2.1 of <a href="example-reproducible-study-headless.html">Example 6</a>), and compare. If the reattachment point moves by more than your tolerance, the first run stopped on residuals, not on physics.</li>
+<li><strong>The monitored-quantity criterion</strong> (Run settings: <strong>Stop on monitored quantity</strong>, quantity Cl, Cd or Cm, <strong>Tolerance (%)</strong>, <strong>Window (iterations)</strong>) applies only to runs with force coefficients, which a step flow does not have. It is the right tool for an airfoil (<a href="example-airfoil-2d-naca0012.html">Example 2</a>), not here.</li>
+</ol>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>Do not report the iteration count at which the run “converged” as a property of the physics. It is a property of one OpenFOAM installation running one file.</p>
+</div>
+<h2 data-number="29.8" id="example-backward-facing-step-6-compare-with-driver-and-seegmiller"><span class="header-section-number">29.8</span> 6. Compare with Driver and Seegmiller<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-6-compare-with-driver-and-seegmiller">#</a></h2>
+<h3 data-number="29.8.1" id="example-backward-facing-step-6-1-what-would-a-valid-comparison-need"><span class="header-section-number">29.8.1</span> 6.1 What would a valid comparison need?<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-6-1-what-would-a-valid-comparison-need">#</a></h3>
+<p>The experiment’s geometry and flow: step height 12.7 mm, inlet channel height <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>8</mn><mi class="v">H</mi><mo>=</mo><mn>101.6</mn></mrow><annotation encoding="application/x-tex">8H = 101.6</annotation></semantics></math> mm, exit height <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>9</mn><mi class="v">H</mi><mo>=</mo><mn>114.3</mn></mrow><annotation encoding="application/x-tex">9H = 114.3</annotation></semantics></math> mm, speed 44.2 m/s <span class="citation" data-cites="nasa-tmr-bfs">(<a href="bibliography.html#ref-nasa-tmr-bfs" role="doc-biblioref">NASA Langley Research Center, n.d.</a>)</span>. The tutorial can be changed into that case by editing <code>system/blockMeshDict</code> <em>outside ORION</em> (vertex coordinates scaled by 12.7/25.4 for the step and the channel heights recomputed for the 1.125 expansion), then running it exactly as in section 3. The reattachment length to compare against is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">x</mi><mi class="v">R</mi></msub><mo>=</mo><mn>6.26</mn><mspace width="0.167em"></mspace><mi class="v">H</mi><mo>=</mo><mn>6.26</mn><mo>×</mo><mn>12.7</mn><mo>=</mo><mn>79.5</mn></mrow><annotation encoding="application/x-tex">x_R = 6.26\,H = 6.26 \times 12.7 = 79.5</annotation></semantics></math> mm.</p>
+<p>Planning arithmetic for that case, with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu = 1.5\times10^{-5}</annotation></semantics></math> m²/s, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ρ</mi><mo>=</mo><mn>1.225</mn></mrow><annotation encoding="application/x-tex">\rho = 1.225</annotation></semantics></math> kg/m³ and a lower-wall development length of 0.5 m (the same calculator inputs as section 1.3):</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 32.5</strong> · Wall distance for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mn>30</mn></mrow><annotation encoding="application/x-tex">y^+ = 30</annotation></semantics></math>, experiment <code>ARITHMETIC</code></p>
+<p>Reynolds number, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">L</mi><mo>=</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">L = 0.5</annotation></semantics></math> m:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">L</mi></msub><mo>=</mo><mfrac><mrow><mn>44.2</mn><mo>×</mo><mn>0.5</mn></mrow><mrow><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow></mfrac><mo>=</mo><mn>1.47</mn><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">
+Re_L = \frac{44.2\times0.5}{1.5\times10^{-5}} = 1.47\times10^{6}
+</annotation></semantics></math></p>
+<p>Skin friction:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">f</mi></msub><mo>=</mo><mn>3.42</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup></mrow><annotation encoding="application/x-tex">
+C_f = 3.42\times10^{-3}
+</annotation></semantics></math></p>
+<p>Friction velocity:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">u</mi><mi class="v">τ</mi></msub><mo>=</mo><mn>1.83</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">m/s</mtext></mrow><annotation encoding="application/x-tex">
+u_\tau = 1.83\ \text{m/s}
+</annotation></semantics></math></p>
+<p>Wall distance:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mo>=</mo><mfrac><mrow><mn>30</mn><mo>×</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><mn>1.83</mn></mfrac><mo>=</mo><mn>0.25</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">mm</mtext><mspace width="0.222em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mn>0.010</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">in</mtext><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+y = \frac{30\times1.5\times10^{-5}}{1.83} = 0.25\ \text{mm}\ (0.010\ \text{in})
+</annotation></semantics></math></p>
+<p><em>Assumption: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">L</mi><mo>=</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">L = 0.5</annotation></semantics></math> m development length.</em></p>
+</div>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">y</mi><mrow><mo form="prefix" stretchy="true">(</mo><msup><mi class="v">y</mi><mo>+</mo></msup><mo>=</mo><mn>30</mn><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mfrac><mrow><mn>30</mn><mo>×</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><mn>1.83</mn></mfrac><mo>=</mo><mn>0.25</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">mm</mtext><mi>.</mi></mrow><annotation encoding="application/x-tex">
+y(y^+=30) = \frac{30 \times 1.5\times10^{-5}}{1.83} = 0.25\ \text{mm}.
+</annotation></semantics></math></p>
+<p>So the experiment’s mesh needs a first cell centre of about a quarter of a millimetre on the lower wall, not the tutorial’s 0.63 mm.</p>
+<h3 data-number="29.8.2" id="example-backward-facing-step-6-2-how-to-read-the-result"><span class="header-section-number">29.8.2</span> 6.2 How to read the result<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-6-2-how-to-read-the-result">#</a></h3>
+<p>Extract <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">x</mi><mi class="v">R</mi></msub><annotation encoding="application/x-tex">x_R</annotation></semantics></math> from the sign change of wall shear stress on the lower wall downstream of the step. In ORION you can see the wall shear field coloured on the boundary and read single values at picked points; locating a zero crossing to better than a cell width is more direct with OpenFOAM’s own <code>wallShearStress</code> function run in WSL and a plot of the streamwise component.</p>
+<p>What a standard two-equation RANS model does here is well known qualitatively: with a <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>–<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ε</mi><annotation encoding="application/x-tex">\varepsilon</annotation></semantics></math> model and wall functions the recirculation bubble is typically shorter than the experiment by a margin that depends on the model and the mesh. Quote your own number against 6.26 and report the <em>difference</em>, with the mesh-convergence uncertainty of section 7 next to it. If the difference is smaller than the GCI, you cannot say the model is right; you can say the discretization is not the explanation. If it is larger than the GCI, the discrepancy is model error plus whatever the comparison lacks (inlet profile, spanwise effects: the experiment has finite aspect ratio, the case is two-dimensional).</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>These are statements about method, not numbers recorded by ORION. No ORION run of the Driver and Seegmiller geometry is recorded in the repository; no result from one is claimed here.</p>
+</div>
+<h2 data-number="29.9" id="example-backward-facing-step-7-mesh-convergence-and-the-gci-with-three-meshes"><span class="header-section-number">29.9</span> 7. Mesh convergence and the GCI with three meshes<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-7-mesh-convergence-and-the-gci-with-three-meshes">#</a></h2>
+<h3 data-number="29.9.1" id="example-backward-facing-step-7-1-what-the-application-does-and-does-not-do"><span class="header-section-number">29.9.1</span> 7.1 What the application does and does not do<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-7-1-what-the-application-does-and-does-not-do">#</a></h3>
+<p>History &amp; Trust has a <strong>New Convergence Study…</strong> form (Refinement ratio √2 (1.41) or 2.0, output quantities Cd, Cl, Cm, GCI tolerance (%), default 3). It refines the <em>background</em> blockMesh by a ratio, re-meshes, and solves three meshes. A study started on a one-cell-thick case (<code>empty</code> or wedge front and back) uses the two-dimensional cell size <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">N</mi><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>2</mn></mrow></msup><annotation encoding="application/x-tex">N^{-1/2}</annotation></semantics></math> and refines in the plane only. Two limits matter here:</p>
+<ul>
+<li>The study’s output quantities are the force coefficients Cd, Cl and Cm of the case’s force monitors; a step flow has none, and a quantity such as a reattachment length is not one of them.</li>
+<li>The study starts from a case meshed in the Mesh Workspace and run once on Run &amp; Monitor; pitzDaily is not set up in Case Setup.</li>
+</ul>
+<p>So for the step we do the GCI by hand. The procedure is the one the application implements <span class="citation" data-cites="celik2008 roache1994">(<a href="bibliography.html#ref-celik2008" role="doc-biblioref">Celik et al. 2008</a>; <a href="bibliography.html#ref-roache1994" role="doc-biblioref">Roache 1994</a>)</span>, so what you do here is exactly what a 3D study would show on screen.</p>
+<h3 data-number="29.9.2" id="example-backward-facing-step-7-2-the-dataset-illustrative-not-a-orion-run"><span class="header-section-number">29.9.2</span> 7.2 The dataset (illustrative, not a ORION run)<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-7-2-the-dataset-illustrative-not-a-orion-run">#</a></h3>
+<p>The arithmetic below uses the published worked example in Celik et al. (2008), Table 1, first column: the dimensionless length of a recirculation zone on three two-dimensional meshes. It is the dataset the application’s own GCI code is validated against (the test <code>test_tor_07_m4g4len_published_celik_2008_example_within_1_percent</code>), and the reference library offers it as the “Roache grid convergence data set”. <strong>It is not the pitzDaily result.</strong> Replace the three values with your three reattachment lengths and the arithmetic is unchanged.</p>
+<div class="table-wrap"><table data-num="29.2" id="tbl:bfs-gci-data">
+<caption><span class="caption-label">TBL 29.2</span> Three-mesh dataset used for the GCI arithmetic</caption>
+<thead>
+<tr class="header">
+<th scope="col">Mesh</th>
+<th scope="col">Cells <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math></th>
+<th scope="col">Quantity <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ϕ</mi><annotation encoding="application/x-tex">\phi</annotation></semantics></math></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1 (fine)</td>
+<td>18,000</td>
+<td>6.063</td>
+</tr>
+<tr class="even">
+<td>2 (medium)</td>
+<td>8,000</td>
+<td>5.972</td>
+</tr>
+<tr class="odd">
+<td>3 (coarse)</td>
+<td>4,500</td>
+<td>5.863</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: <span class="citation" data-cites="celik2008">(<a href="bibliography.html#ref-celik2008" role="doc-biblioref">Celik et al. 2008</a>)</span> Table 1, first column. Status: <code>VERIFIED</code> against the paper by the repository test; <code>ILLUSTRATIVE</code> for this case, because it is not a ORION run.</em></p>
+<h3 data-number="29.9.3" id="example-backward-facing-step-7-3-step-by-step-arithmetic"><span class="header-section-number">29.9.3</span> 7.3 Step-by-step arithmetic<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-7-3-step-by-step-arithmetic">#</a></h3>
+<p><strong>Representative cell size</strong>, 2D: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">h</mi><mo>=</mo><msup><mi class="v">N</mi><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">h = N^{-1/2}</annotation></semantics></math>.</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 32.6</strong> · GCI step 1: representative cell size (2D) <code>ARITHMETIC</code></p>
+<p>Definition:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">h</mi><mo>=</mo><msup><mi class="v">N</mi><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">
+h = N^{-1/2}
+</annotation></semantics></math></p>
+<p>Fine mesh, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">N</mi><mn>1</mn></msub><mo>=</mo><mn>18000</mn></mrow><annotation encoding="application/x-tex">N_1 = 18000</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">h</mi><mn>1</mn></msub><mo>=</mo><msup><mn>18000</mn><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>2</mn></mrow></msup><mo>=</mo><mn>0.0074536</mn></mrow><annotation encoding="application/x-tex">
+h_1 = 18000^{-1/2} = 0.0074536
+</annotation></semantics></math></p>
+<p>Medium mesh, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">N</mi><mn>2</mn></msub><mo>=</mo><mn>8000</mn></mrow><annotation encoding="application/x-tex">N_2 = 8000</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">h</mi><mn>2</mn></msub><mo>=</mo><msup><mn>8000</mn><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>2</mn></mrow></msup><mo>=</mo><mn>0.0111803</mn></mrow><annotation encoding="application/x-tex">
+h_2 = 8000^{-1/2} = 0.0111803
+</annotation></semantics></math></p>
+<p>Coarse mesh, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">N</mi><mn>3</mn></msub><mo>=</mo><mn>4500</mn></mrow><annotation encoding="application/x-tex">N_3 = 4500</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">h</mi><mn>3</mn></msub><mo>=</mo><msup><mn>4500</mn><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>2</mn></mrow></msup><mo>=</mo><mn>0.0149071</mn></mrow><annotation encoding="application/x-tex">
+h_3 = 4500^{-1/2} = 0.0149071
+</annotation></semantics></math></p>
+<p><em>Source: <span class="citation" data-cites="celik2008">(<a href="bibliography.html#ref-celik2008" role="doc-biblioref">Celik et al. 2008</a>)</span> Table 1, first column; arithmetic reproduced in the repository test of the application’s GCI code (<code>VERIFIED</code> against the published 2.2 %). Not a pitzDaily result.</em></p>
+</div>
+<p><strong>Refinement ratios</strong> (from <em>measured</em> cell counts, as the application does, because snappyHexMesh and blockMesh never give exactly the requested ratio):</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 32.7</strong> · GCI step 2: refinement ratios <code>ARITHMETIC</code></p>
+<p>Medium over fine:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">r</mi><mn>21</mn></msub><mo>=</mo><msub><mi class="v">h</mi><mn>2</mn></msub><mi>/</mi><msub><mi class="v">h</mi><mn>1</mn></msub><mo>=</mo><mn>1.5000</mn></mrow><annotation encoding="application/x-tex">
+r_{21} = h_2/h_1 = 1.5000
+</annotation></semantics></math></p>
+<p>Coarse over medium:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">r</mi><mn>32</mn></msub><mo>=</mo><msub><mi class="v">h</mi><mn>3</mn></msub><mi>/</mi><msub><mi class="v">h</mi><mn>2</mn></msub><mo>=</mo><mn>1.3333</mn></mrow><annotation encoding="application/x-tex">
+r_{32} = h_3/h_2 = 1.3333
+</annotation></semantics></math></p>
+<p><em>Source: <span class="citation" data-cites="celik2008">(<a href="bibliography.html#ref-celik2008" role="doc-biblioref">Celik et al. 2008</a>)</span> Table 1, first column; arithmetic reproduced in the repository test of the application’s GCI code (<code>VERIFIED</code> against the published 2.2 %). Not a pitzDaily result.</em></p>
+</div>
+<p><strong>Differences</strong>:</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 32.8</strong> · GCI step 3: solution differences <code>ARITHMETIC</code></p>
+<p>Medium minus fine:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ε</mi><mn>21</mn></msub><mo>=</mo><mn>5.972</mn><mo>−</mo><mn>6.063</mn><mo>=</mo><mo>−</mo><mn>0.091</mn></mrow><annotation encoding="application/x-tex">
+\varepsilon_{21} = 5.972 - 6.063 = -0.091
+</annotation></semantics></math></p>
+<p>Coarse minus medium:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ε</mi><mn>32</mn></msub><mo>=</mo><mn>5.863</mn><mo>−</mo><mn>5.972</mn><mo>=</mo><mo>−</mo><mn>0.109</mn></mrow><annotation encoding="application/x-tex">
+\varepsilon_{32} = 5.863 - 5.972 = -0.109
+</annotation></semantics></math></p>
+<p><em>Source: <span class="citation" data-cites="celik2008">(<a href="bibliography.html#ref-celik2008" role="doc-biblioref">Celik et al. 2008</a>)</span> Table 1, first column; arithmetic reproduced in the repository test of the application’s GCI code (<code>VERIFIED</code> against the published 2.2 %). Not a pitzDaily result.</em></p>
+</div>
+<p>Both are negative and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo form="prefix" stretchy="true">|</mo><msub><mi class="v">ε</mi><mn>32</mn></msub><mo form="postfix" stretchy="true">|</mo></mrow><mo>&gt;</mo><mrow><mo form="prefix" stretchy="true">|</mo><msub><mi class="v">ε</mi><mn>21</mn></msub><mo form="postfix" stretchy="true">|</mo></mrow></mrow><annotation encoding="application/x-tex">|\varepsilon_{32}| &gt; |\varepsilon_{21}|</annotation></semantics></math>: monotonic convergence (no oscillation).</p>
+<p><strong>Apparent order <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>.</strong> Solve by fixed-point iteration</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 32.9</strong> · GCI step 4: apparent order <code>ARITHMETIC</code></p>
+<p>Fixed-point equation:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">p</mi><mo>=</mo><mfrac><mn>1</mn><mrow><mo>ln</mo><msub><mi class="v">r</mi><mn>21</mn></msub></mrow></mfrac><mrow><mo form="prefix" stretchy="true">|</mo><mo>ln</mo><mrow><mo form="prefix" stretchy="true">|</mo><mfrac><msub><mi class="v">ε</mi><mn>32</mn></msub><msub><mi class="v">ε</mi><mn>21</mn></msub></mfrac><mo form="postfix" stretchy="true">|</mo></mrow><mo>+</mo><mi class="v">q</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">p</mi><mo form="postfix" stretchy="true">)</mo></mrow><mo form="postfix" stretchy="true">|</mo></mrow></mrow><annotation encoding="application/x-tex">
+p = \frac{1}{\ln r_{21}}\left|\ln\left|\frac{\varepsilon_{32}}{\varepsilon_{21}}\right| + q(p)\right|
+</annotation></semantics></math></p>
+<p>Correction term, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">s</mi><mo>=</mo><mo>sign</mo><mrow><mo form="prefix" stretchy="true">(</mo><msub><mi class="v">ε</mi><mn>32</mn></msub><mi>/</mi><msub><mi class="v">ε</mi><mn>21</mn></msub><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mo>+</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">s = \operatorname{sign}(\varepsilon_{32}/\varepsilon_{21}) = +1</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">p</mi><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mo>ln</mo><mfrac><mrow><msubsup><mi class="v">r</mi><mn>21</mn><mi class="v">p</mi></msubsup><mo>−</mo><mi class="v">s</mi></mrow><mrow><msubsup><mi class="v">r</mi><mn>32</mn><mi class="v">p</mi></msubsup><mo>−</mo><mi class="v">s</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+q(p) = \ln\frac{r_{21}^{p} - s}{r_{32}^{p} - s}
+</annotation></semantics></math></p>
+<p><em>Source: <span class="citation" data-cites="celik2008">(<a href="bibliography.html#ref-celik2008" role="doc-biblioref">Celik et al. 2008</a>)</span> Table 1, first column; arithmetic reproduced in the repository test of the application’s GCI code (<code>VERIFIED</code> against the published 2.2 %). Not a pitzDaily result.</em></p>
+</div>
+<p>Start from <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">q = 0</annotation></semantics></math>: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">p</mi><mn>0</mn></msub><mo>=</mo><mrow><mo form="prefix" stretchy="true">|</mo><mo>ln</mo><mrow><mo form="prefix" stretchy="true">(</mo><mn>0.109</mn><mi>/</mi><mn>0.091</mn><mo form="postfix" stretchy="true">)</mo></mrow><mo form="postfix" stretchy="true">|</mo></mrow><mi>/</mi><mo>ln</mo><mn>1.5</mn><mo>=</mo><mn>0.1801</mn><mi>/</mi><mn>0.4055</mn><mo>=</mo><mn>0.445</mn></mrow><annotation encoding="application/x-tex">p_0 = |\ln(0.109/0.091)|/\ln 1.5 = 0.1801/0.4055 = 0.445</annotation></semantics></math>. Iterating gives <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">p</mi><mo>=</mo><mn>1.534</mn></mrow><annotation encoding="application/x-tex">p = 1.534</annotation></semantics></math> after the loop converges (to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>12</mn></mrow></msup><annotation encoding="application/x-tex">10^{-12}</annotation></semantics></math> in the application’s code). The method is nominally second-order; an observed 1.5 means some part of the discretization (upwind convection, near-wall treatment) is behaving first-order-ish.</p>
+<p><strong>Extrapolated value</strong>:</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 32.10</strong> · GCI step 5: extrapolated value <code>ARITHMETIC</code></p>
+<p>Definition:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ϕ</mi><mtext mathvariant="normal">ext</mtext></msub><mo>=</mo><mfrac><mrow><msubsup><mi class="v">r</mi><mn>21</mn><mi class="v">p</mi></msubsup><mspace width="0.167em"></mspace><msub><mi class="v">ϕ</mi><mn>1</mn></msub><mo>−</mo><msub><mi class="v">ϕ</mi><mn>2</mn></msub></mrow><mrow><msubsup><mi class="v">r</mi><mn>21</mn><mi class="v">p</mi></msubsup><mo>−</mo><mn>1</mn></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+\phi_{\text{ext}} = \frac{r_{21}^{p}\,\phi_1 - \phi_2}{r_{21}^{p} - 1}
+</annotation></semantics></math></p>
+<p>Substitute <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">p</mi><mo>=</mo><mn>1.534</mn></mrow><annotation encoding="application/x-tex">p = 1.534</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ϕ</mi><mtext mathvariant="normal">ext</mtext></msub><mo>=</mo><mfrac><mrow><msup><mn>1.5</mn><mn>1.534</mn></msup><mo>×</mo><mn>6.063</mn><mo>−</mo><mn>5.972</mn></mrow><mrow><msup><mn>1.5</mn><mn>1.534</mn></msup><mo>−</mo><mn>1</mn></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+\phi_{\text{ext}} = \frac{1.5^{1.534}\times 6.063 - 5.972}{1.5^{1.534} - 1}
+</annotation></semantics></math></p>
+<p>Result:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ϕ</mi><mtext mathvariant="normal">ext</mtext></msub><mo>=</mo><mn>6.1685</mn></mrow><annotation encoding="application/x-tex">
+\phi_{\text{ext}} = 6.1685
+</annotation></semantics></math></p>
+<p><em>Source: <span class="citation" data-cites="celik2008">(<a href="bibliography.html#ref-celik2008" role="doc-biblioref">Celik et al. 2008</a>)</span> Table 1, first column; arithmetic reproduced in the repository test of the application’s GCI code (<code>VERIFIED</code> against the published 2.2 %). Not a pitzDaily result.</em></p>
+</div>
+<p><strong>Errors</strong>:</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 32.11</strong> · GCI step 6: approximate and extrapolated error <code>ARITHMETIC</code></p>
+<p>Approximate relative error:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi class="v">e</mi><mi class="v">a</mi><mn>21</mn></msubsup><mo>=</mo><mrow><mo form="prefix" stretchy="true">|</mo><mfrac><mrow><msub><mi class="v">ϕ</mi><mn>1</mn></msub><mo>−</mo><msub><mi class="v">ϕ</mi><mn>2</mn></msub></mrow><msub><mi class="v">ϕ</mi><mn>1</mn></msub></mfrac><mo form="postfix" stretchy="true">|</mo></mrow><mo>=</mo><mfrac><mn>0.091</mn><mn>6.063</mn></mfrac><mo>=</mo><mn>1.50</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">
+e_a^{21} = \left|\frac{\phi_1 - \phi_2}{\phi_1}\right| = \frac{0.091}{6.063} = 1.50\%
+</annotation></semantics></math></p>
+<p>Extrapolated relative error:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi class="v">e</mi><mtext mathvariant="normal">ext</mtext><mn>21</mn></msubsup><mo>=</mo><mrow><mo form="prefix" stretchy="true">|</mo><mfrac><mrow><msub><mi class="v">ϕ</mi><mtext mathvariant="normal">ext</mtext></msub><mo>−</mo><msub><mi class="v">ϕ</mi><mn>1</mn></msub></mrow><msub><mi class="v">ϕ</mi><mtext mathvariant="normal">ext</mtext></msub></mfrac><mo form="postfix" stretchy="true">|</mo></mrow><mo>=</mo><mn>1.71</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">
+e_{\text{ext}}^{21} = \left|\frac{\phi_{\text{ext}} - \phi_1}{\phi_{\text{ext}}}\right| = 1.71\%
+</annotation></semantics></math></p>
+<p><em>Source: <span class="citation" data-cites="celik2008">(<a href="bibliography.html#ref-celik2008" role="doc-biblioref">Celik et al. 2008</a>)</span> Table 1, first column; arithmetic reproduced in the repository test of the application’s GCI code (<code>VERIFIED</code> against the published 2.2 %). Not a pitzDaily result.</em></p>
+</div>
+<p><strong>Grid Convergence Index</strong> with the safety factor <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">F</mi><mi class="v">s</mi></msub><mo>=</mo><mn>1.25</mn></mrow><annotation encoding="application/x-tex">F_s = 1.25</annotation></semantics></math> for three meshes:</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 32.12</strong> · GCI step 7: Grid Convergence Index <code>ARITHMETIC</code></p>
+<p>Definition, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">F</mi><mi class="v">s</mi></msub><mo>=</mo><mn>1.25</mn></mrow><annotation encoding="application/x-tex">F_s = 1.25</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mtext mathvariant="normal">fine</mtext><mn>21</mn></msubsup><mo>=</mo><mfrac><mrow><msub><mi class="v">F</mi><mi class="v">s</mi></msub><mspace width="0.167em"></mspace><msubsup><mi class="v">e</mi><mi class="v">a</mi><mn>21</mn></msubsup></mrow><mrow><msubsup><mi class="v">r</mi><mn>21</mn><mi class="v">p</mi></msubsup><mo>−</mo><mn>1</mn></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+\mathrm{GCI}_{\text{fine}}^{21} = \frac{F_s\,e_a^{21}}{r_{21}^{p} - 1}
+</annotation></semantics></math></p>
+<p>Substitute:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mtext mathvariant="normal">fine</mtext><mn>21</mn></msubsup><mo>=</mo><mfrac><mrow><mn>1.25</mn><mo>×</mo><mn>0.01501</mn></mrow><mrow><msup><mn>1.5</mn><mn>1.534</mn></msup><mo>−</mo><mn>1</mn></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+\mathrm{GCI}_{\text{fine}}^{21} = \frac{1.25\times0.01501}{1.5^{1.534} - 1}
+</annotation></semantics></math></p>
+<p>Result:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mtext mathvariant="normal">fine</mtext><mn>21</mn></msubsup><mo>=</mo><mn>2.17</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">
+\mathrm{GCI}_{\text{fine}}^{21} = 2.17\%
+</annotation></semantics></math></p>
+<p><em>Source: <span class="citation" data-cites="celik2008">(<a href="bibliography.html#ref-celik2008" role="doc-biblioref">Celik et al. 2008</a>)</span> Table 1, first column; arithmetic reproduced in the repository test of the application’s GCI code (<code>VERIFIED</code> against the published 2.2 %). Not a pitzDaily result.</em></p>
+</div>
+<p>(The paper prints 2.2 %; 2.17 % is the unrounded value of the same arithmetic.) The same formula on the medium–coarse pair gives <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mn>32</mn></msup><mo>=</mo><mn>4.11</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">\mathrm{GCI}^{32} = 4.11\%</annotation></semantics></math>.</p>
+<p><strong>Asymptotic-range check.</strong> If the solutions are in the asymptotic range,</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>CALC 32.13</strong> · GCI step 8: asymptotic-range check <code>ARITHMETIC</code></p>
+<p>Condition:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><msup><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mn>32</mn></msup><mrow><msubsup><mi class="v">r</mi><mn>21</mn><mi class="v">p</mi></msubsup><mspace width="0.167em"></mspace><msup><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mn>21</mn></msup></mrow></mfrac><mo>≈</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">
+\frac{\mathrm{GCI}^{32}}{r_{21}^{p}\,\mathrm{GCI}^{21}} \approx 1
+</annotation></semantics></math></p>
+<p>Evaluate, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mn>32</mn></msup><mo>=</mo><mn>4.11</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">\mathrm{GCI}^{32} = 4.11\%</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mn>4.11</mn><mrow><msup><mn>1.5</mn><mn>1.534</mn></msup><mo>×</mo><mn>2.17</mn></mrow></mfrac><mo>=</mo><mn>1.015</mn></mrow><annotation encoding="application/x-tex">
+\frac{4.11}{1.5^{1.534}\times2.17} = 1.015
+</annotation></semantics></math></p>
+<p><em>Source: <span class="citation" data-cites="celik2008">(<a href="bibliography.html#ref-celik2008" role="doc-biblioref">Celik et al. 2008</a>)</span> Table 1, first column; arithmetic reproduced in the repository test of the application’s GCI code (<code>VERIFIED</code> against the published 2.2 %). Not a pitzDaily result.</em></p>
+</div>
+<p>Here <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4.11</mn><mi>%</mi><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><msup><mn>1.5</mn><mn>1.534</mn></msup><mo>×</mo><mn>2.17</mn><mi>%</mi><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mn>1.015</mn></mrow><annotation encoding="application/x-tex">4.11\% / (1.5^{1.534} \times 2.17\%) = 1.015</annotation></semantics></math>. The application accepts a ratio within ±10 % of 1 and shows the band next to the result, so this passes.</p>
+<p><strong>Verdict.</strong> Against a tolerance of 3 % (the form’s default), <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.17</mn><mi>%</mi><mo>≤</mo><mn>3</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">2.17\% \le 3\%</annotation></semantics></math>, so the verdict is Pass. Against 1 %, it would be Fail.</p>
+<h3 data-number="29.9.4" id="example-backward-facing-step-7-4-reading-the-numbers-like-a-reviewer"><span class="header-section-number">29.9.4</span> 7.4 Reading the numbers like a reviewer<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-7-4-reading-the-numbers-like-a-reviewer">#</a></h3>
+<ul>
+<li>The fine-mesh value 6.063 carries about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>±</mo><mn>2.2</mn></mrow><annotation encoding="application/x-tex">\pm 2.2</annotation></semantics></math> % discretization uncertainty (a band of about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>±</mo><mn>0.13</mn></mrow><annotation encoding="application/x-tex">\pm 0.13</annotation></semantics></math> in the units of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ϕ</mi><annotation encoding="application/x-tex">\phi</annotation></semantics></math>).</li>
+<li>Richardson extrapolation estimates the infinitely fine mesh at 6.17, 1.7 % above the fine mesh. Never report the extrapolated value <em>instead of</em> a mesh result; report it next to the GCI.</li>
+<li>Three meshes of 4,500, 8,000 and 18,000 cells are in the ratio 1.5 and 1.33 and are not “factor of 2” meshes. It does not matter: the method uses measured <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">h</mi><annotation encoding="application/x-tex">h</annotation></semantics></math>, not nominal ratios.</li>
+</ul>
+<h3 data-number="29.9.5" id="example-backward-facing-step-7-5-planning-your-own-three-pitzdaily-meshes"><span class="header-section-number">29.9.5</span> 7.5 Planning your own three pitzDaily meshes<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-7-5-planning-your-own-three-pitzdaily-meshes">#</a></h3>
+<p>Your own three meshes need cell counts. Scaling every block’s cell counts in <code>blockMeshDict</code> by a ratio <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math> multiplies a 2D count by about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">r</mi><mn>2</mn></msup><annotation encoding="application/x-tex">r^2</annotation></semantics></math> (not exactly, because counts are rounded to integers). With 12,225 cells and a target ratio of 1.5:</p>
+<div class="table-wrap"><table data-num="29.3" id="tbl:bfs-mesh-plan">
+<caption><span class="caption-label">TBL 29.3</span> Planned cell counts for three pitzDaily meshes</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Mesh</th>
+<th scope="col">Target scale</th>
+<th scope="col">Cells (estimate)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>3 (coarse)</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mn>1.5</mn><mo>≈</mo><mn>0.67</mn></mrow><annotation encoding="application/x-tex">1/1.5 \approx 0.67</annotation></semantics></math></td>
+<td>about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>12225</mn><mo>×</mo><mn>0.444</mn><mo>=</mo><mn>5</mn><mspace width="0.167em"></mspace><mn>430</mn></mrow><annotation encoding="application/x-tex">12225 \times 0.444 = 5\,430</annotation></semantics></math></td>
+</tr>
+<tr class="even">
+<td>2 (medium)</td>
+<td>1</td>
+<td>12,225</td>
+</tr>
+<tr class="odd">
+<td>1 (fine)</td>
+<td>1.5</td>
+<td>about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>12225</mn><mo>×</mo><mn>2.25</mn><mo>=</mo><mn>27</mn><mspace width="0.167em"></mspace><mn>500</mn></mrow><annotation encoding="application/x-tex">12225 \times 2.25 = 27\,500</annotation></semantics></math></td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Source: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>12</mn><mo>,</mo><mn>225</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">12{,}225\times</annotation></semantics></math> scale<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi></mi><mn>2</mn></msup><annotation encoding="application/x-tex">^2</annotation></semantics></math>. Status: <code>ARITHMETIC</code>; use the counts from <code>mesh.log</code>.</em></p>
+<p>Use the <em>actual</em> cell counts reported by <code>checkMesh</code> in each <code>mesh.log</code>, not these estimates, in the formulas above. Run the three cases as one sweep by giving each its own base case (three sweep files, one <code>base_case</code> each), or one after the other.</p>
+<h2 data-number="29.10" id="example-backward-facing-step-8-the-credibility-record"><span class="header-section-number">29.10</span> 8. The credibility record<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-8-the-credibility-record">#</a></h2>
+<p>Open <strong>History &amp; Trust</strong>. Without any recorded edit the change-history region reads “No changes recorded yet for this case.” That is correct for a project whose case was not built in the wizard.</p>
+<figure data-num="29.3" id="fig:bfs-trust">
+<a class="figure-link" data-themed-link="1" href="img/screens/s06-history-populated-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/s06-history-populated-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/s06-history-populated-light.png"/><img alt="History &amp; Trust, with the change history, the Mesh Convergence / GCI Study region and the Credibility Record card." decoding="async" height="1000" loading="lazy" src="img/screens/s06-history-populated-light.png" style="width:90.0%" width="1600"/></picture></a>
+<figcaption><span class="caption-label">FIG 29.3</span> History &amp; Trust, with the change history, the Mesh Convergence / GCI Study region and the Credibility Record card.</figcaption>
+</figure>
+<p>Click <strong>View Credibility Record</strong> (the button then reads “Hide Credibility Record”). Choose the run in the run list. The card lists all four items, and a missing one reads <strong>Not Done</strong>:</p>
+<div class="table-wrap"><table data-num="29.4" id="tbl:bfs-cred">
+<caption><span class="caption-label">TBL 29.4</span> Credibility record state for this chapter</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Item</th>
+<th scope="col">State for this chapter</th>
+<th scope="col">Why</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Mesh convergence (GCI)</td>
+<td>Not Done, with the reason</td>
+<td>No study of the application ran for this case (its quantities are force coefficients); the hand GCI of section 7 is not attached to the record.</td>
+</tr>
+<tr class="even">
+<td>Iterative convergence</td>
+<td>Done</td>
+<td>The selected run’s status is Converged.</td>
+</tr>
+<tr class="odd">
+<td>Code verification basis</td>
+<td>Choose “Roache grid convergence data set” if your GCI code path is what you want to cite</td>
+<td>Library entry: data source “Celik et al. 2008, J. Fluids Eng. 130(7) 078001, Table 1”, tolerance “1% on the GCI and the observed order (MSH-39)”.</td>
+</tr>
+<tr class="even">
+<td>Validation basis</td>
+<td>Not Done (leave at <strong>None</strong>)</td>
+<td>No library entry exists for the step flow, and the application will not invent one.</td>
+</tr>
+</tbody>
+</table></div>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>A record that says “Validation basis: Not Done” is not a failure of the tool. It is the tool declining to certify what you have not done. Do not choose a library entry only to make the record green; the entry’s tolerance is stated on screen and a reviewer will read it.</p>
+</div>
+<p>Click <strong>Attach to Report</strong>. The line “Credibility record attached to the report.” appears for a few seconds, and the Report Preview on Post-Processing now carries the record. File &gt; Export Report… (Ctrl+E) writes the report.</p>
+<p>The card also holds a section “Intended use and acceptability criteria” (type the “Intended use” and add criteria with a “Reference value” and “Tolerance”, each judged Pass or Fail against the run), a register of assumptions (“Add assumption”), and the buttons <strong>Export V&amp;V report…</strong>, <strong>Export validation and analysis report…</strong> and <strong>Export evidence package…</strong>. An evidence package is a folder with a manifest of SHA-256 hashes; <code>orion import-evidence PACKAGE DEST</code> checks every hash and writes the case back, ready to run again with <code>./Allrun</code>.</p>
+<h2 data-number="29.11" id="example-backward-facing-step-what-if-it-goes-wrong"><span class="header-section-number">29.11</span> What if it goes wrong<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-what-if-it-goes-wrong">#</a></h2>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p><strong>“Error: OpenFOAM installation … was not found.”</strong> (exit 2). You passed <code>--openfoam Ubuntu:12</code> or a typo; the message lists the valid names, for example <code>Use one of: Ubuntu:v2406, Ubuntu:11.</code></p>
+<p><strong>“Error: no OpenFOAM installation is chosen. Pass –openfoam <distribution>:<version>, or choose one in Settings &gt; OpenFOAM.”</version></distribution></strong> (exit 1). Both lines are installed and neither is chosen.</p>
+<p><strong>The case fails with a mesh error.</strong> Read <code>mesh.log</code>. OpenFOAM 11’s <code>incompressibleFluid/pitzDaily</code> as it ships has no <code>system/blockMeshDict</code>; copy <code>$FOAM_TUTORIALS/resources/blockMesh/pitzDaily</code> into it (section 2.2), or use <code>pitzDailySteady</code>. A case that already has only <code>processor*</code> folders is refused.</p>
+<p><strong>Exit code 1 with “the mesh failed the quality check …”.</strong> The case’s own mesh did not pass <code>checkMesh</code>. A tutorial mesh normally passes; an edited <code>blockMeshDict</code> may not.</p>
+<p><strong>Post-Processing shows “Could not read the case: <file> is incomplete: …” with the next action “Wait for the run to finish writing it, then retry.”</file></strong> The case folder you copied was mid-write. Copy again after the run has ended, then click <strong>Retry</strong>. Two related banners: “Could not read the result fields: the results are only in the processor* directories of a parallel run.” (run <code>reconstructPar</code> in the case folder) and “Could not read the mesh: the case has no constant/polyMesh.” (mesh the case first).</p>
+<p><strong>The solver ends but never says Converged.</strong> The tutorial’s residual control was not met before <code>endTime</code>. The status reads “Finished (not converged)”. This is an outcome, not an error; the sweep still exits 0.</p>
+</div>
+<h2 data-number="29.12" id="example-backward-facing-step-variations-and-exercises"><span class="header-section-number">29.12</span> Variations and exercises<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-variations-and-exercises">#</a></h2>
+<ol type="1">
+<li><strong>Other installation.</strong> Run the same case on the other OpenFOAM line. Compare the iteration counts (the repository records 281 for v2406 only), the log header (<code>Version:</code> line), and the cell count (12,225 on v2406). Why is the field difference tiny against a hand run on the <em>same</em> line but not necessarily across lines?</li>
+<li><strong>Viscosity sweep.</strong> Add three <code>[[combinations]]</code> rows with <code>kinematic_viscosity = 2e-5</code>, <code>1e-5</code>, <code>5e-6</code>. The Reynolds numbers are <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><msub><mi class="v">e</mi><mi class="v">H</mi></msub><mo>=</mo><mn>12</mn><mspace width="0.167em"></mspace><mn>700</mn></mrow><annotation encoding="application/x-tex">Re_H = 12\,700</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>25</mn><mspace width="0.167em"></mspace><mn>400</mn></mrow><annotation encoding="application/x-tex">25\,400</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>50</mn><mspace width="0.167em"></mspace><mn>800</mn></mrow><annotation encoding="application/x-tex">50\,800</annotation></semantics></math> (arithmetic: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.254</mn><mi>/</mi><mi class="v">ν</mi></mrow><annotation encoding="application/x-tex">0.254/\nu</annotation></semantics></math>). How do you expect <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">x</mi><mi class="v">R</mi></msub><mi>/</mi><mi class="v">H</mi></mrow><annotation encoding="application/x-tex">x_R/H</annotation></semantics></math> to change? Check against the three results.</li>
+<li><strong>Experiment geometry.</strong> Build the Driver and Seegmiller geometry (section 6), compute its first-cell height, and report <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">x</mi><mi class="v">R</mi></msub><mi>/</mi><mi class="v">H</mi></mrow><annotation encoding="application/x-tex">x_R/H</annotation></semantics></math> against 6.26 with the GCI beside it.</li>
+<li><strong>Re-do section 7 with your own data.</strong> Replace the Celik values with three reattachment lengths from your meshes. Is the asymptotic-range ratio within ±10 % of 1? If not, what should you do next?</li>
+<li><strong>Wall-function check.</strong> Compare the Post-Processing y+ field to your 30 target. Where on the lower wall is it furthest from the target, and why (hint: the shear stress vanishes at reattachment, so <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>→</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">y^+ \to 0</annotation></semantics></math> there)?</li>
+</ol>
+<h2 data-number="29.13" id="example-backward-facing-step-summary"><span class="header-section-number">29.13</span> Summary<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-summary">#</a></h2>
+<ul>
+<li>A pitzDaily-class step flow runs headless in ORION, is recorded in the Run History as a Headless run, and can be inspected in Post-Processing after copying it into the project’s case folder. The channel case itself is not built in the application.</li>
+<li>Repository-recorded: 12,225 cells (v2406); a v2406 run stopped by its residual criterion at iteration 281; p and U within 1e-6 relative L2 of a hand run on both OpenFOAM lines.</li>
+<li>The tutorial geometry (expansion 2.0) is not the experiment’s (1.125); the published <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">x</mi><mi class="v">R</mi></msub><mi>/</mi><mi class="v">H</mi><mo>=</mo><mn>6.26</mn></mrow><annotation encoding="application/x-tex">x_R/H = 6.26</annotation></semantics></math> applies only to the second.</li>
+<li>The GCI arithmetic is: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">h</mi><mo>=</mo><msup><mi class="v">N</mi><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mi class="v">d</mi></mrow></msup></mrow><annotation encoding="application/x-tex">h = N^{-1/d}</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math> by iteration, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ϕ</mi><mtext mathvariant="normal">ext</mtext></msub><annotation encoding="application/x-tex">\phi_{\text{ext}}</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">e</mi><mi class="v">a</mi></msub><annotation encoding="application/x-tex">e_a</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mo>=</mo><mn>1.25</mn><mspace width="0.167em"></mspace><msub><mi class="v">e</mi><mi class="v">a</mi></msub><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><msup><mi class="v">r</mi><mi class="v">p</mi></msup><mo>−</mo><mn>1</mn><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\mathrm{GCI} = 1.25\,e_a/(r^p - 1)</annotation></semantics></math>, asymptotic check. The worked dataset (Celik et al.) gives <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">p</mi><mo>=</mo><mn>1.53</mn></mrow><annotation encoding="application/x-tex">p = 1.53</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ϕ</mi><mtext mathvariant="normal">ext</mtext></msub><mo>=</mo><mn>6.17</mn></mrow><annotation encoding="application/x-tex">\phi_{\text{ext}} = 6.17</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mo>=</mo><mn>2.17</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">\mathrm{GCI} = 2.17\%</annotation></semantics></math>.</li>
+<li>A credibility record that says Not Done is honest. Fix it by doing the work, not by choosing a basis.</li>
+</ul>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/32-example-backward-facing-step.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="short-recipes.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 28: Short Recipes</span></a><a class="pager-next" rel="next" href="example-airfoil-2d-naca0012.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 30: Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#example-backward-facing-step-objectives">Objectives</a></li><li class="toc-l2"><a href="#example-backward-facing-step-prerequisites">Prerequisites</a></li><li class="toc-l2"><a href="#example-backward-facing-step-1-the-problem-and-the-physical-expectation">1. The problem and the physical expectation</a></li><li class="toc-l3"><a href="#example-backward-facing-step-1-1-what-a-backward-facing-step-does">1.1 What a backward-facing step does</a></li><li class="toc-l3"><a href="#example-backward-facing-step-1-2-two-geometries-one-name">1.2 Two geometries, one name</a></li><li class="toc-l3"><a href="#example-backward-facing-step-1-3-hand-estimates">1.3 Hand estimates</a></li><li class="toc-l2"><a href="#example-backward-facing-step-2-set-up-the-project-and-the-case-folder">2. Set up the project and the case folder</a></li><li class="toc-l3"><a href="#example-backward-facing-step-2-1-create-the-project">2.1 Create the project</a></li><li class="toc-l3"><a href="#example-backward-facing-step-2-2-copy-the-tutorial-case">2.2 Copy the tutorial case</a></li><li class="toc-l3"><a href="#example-backward-facing-step-2-3-write-the-sweep-script">2.3 Write the sweep script</a></li><li class="toc-l2"><a href="#example-backward-facing-step-3-run-the-case-headless">3. Run the case headless</a></li><li class="toc-l3"><a href="#example-backward-facing-step-3-1-what-the-repository-has-recorded-for-this-exact-run">3.1 What the repository has recorded for this exact run</a></li><li class="toc-l2"><a href="#example-backward-facing-step-4-look-at-the-run-in-the-application">4. Look at the run in the application</a></li><li class="toc-l3"><a href="#example-backward-facing-step-4-1-run-history">4.1 Run History</a></li><li class="toc-l3"><a href="#example-backward-facing-step-4-2-post-processing">4.2 Post-Processing</a></li><li class="toc-l2"><a href="#example-backward-facing-step-5-judge-convergence-honestly">5. Judge convergence honestly</a></li><li class="toc-l2"><a href="#example-backward-facing-step-6-compare-with-driver-and-seegmiller">6. Compare with Driver and Seegmiller</a></li><li class="toc-l3"><a href="#example-backward-facing-step-6-1-what-would-a-valid-comparison-need">6.1 What would a valid comparison need?</a></li><li class="toc-l3"><a href="#example-backward-facing-step-6-2-how-to-read-the-result">6.2 How to read the result</a></li><li class="toc-l2"><a href="#example-backward-facing-step-7-mesh-convergence-and-the-gci-with-three-meshes">7. Mesh convergence and the GCI with three meshes</a></li><li class="toc-l3"><a href="#example-backward-facing-step-7-1-what-the-application-does-and-does-not-do">7.1 What the application does and does not do</a></li><li class="toc-l3"><a href="#example-backward-facing-step-7-2-the-dataset-illustrative-not-a-orion-run">7.2 The dataset (illustrative, not a ORION run)</a></li><li class="toc-l3"><a href="#example-backward-facing-step-7-3-step-by-step-arithmetic">7.3 Step-by-step arithmetic</a></li><li class="toc-l3"><a href="#example-backward-facing-step-7-4-reading-the-numbers-like-a-reviewer">7.4 Reading the numbers like a reviewer</a></li><li class="toc-l3"><a href="#example-backward-facing-step-7-5-planning-your-own-three-pitzdaily-meshes">7.5 Planning your own three pitzDaily meshes</a></li><li class="toc-l2"><a href="#example-backward-facing-step-8-the-credibility-record">8. The credibility record</a></li><li class="toc-l2"><a href="#example-backward-facing-step-what-if-it-goes-wrong">What if it goes wrong</a></li><li class="toc-l2"><a href="#example-backward-facing-step-variations-and-exercises">Variations and exercises</a></li><li class="toc-l2"><a href="#example-backward-facing-step-summary">Summary</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10 Numerical Trust - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="10 Numerical Trust - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/numerical-trust.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html" aria-current="page"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+  <ul class="nav-sections">
+<li><a href="#numerical-trust-what-you-will-learn">What you will learn</a></li><li><a href="#numerical-trust-why-a-number-needs-more-than-a-converged-run">Why a number needs more than a converged run</a></li><li><a href="#numerical-trust-sources-of-error">Sources of error</a></li><li><a href="#numerical-trust-discretisation-error-and-its-order">Discretisation error and its order</a></li><li><a href="#numerical-trust-the-observed-order-and-the-gci">The observed order and the GCI</a></li><li><a href="#numerical-trust-the-application-s-mesh-study">The application’s mesh study</a></li><li><a href="#numerical-trust-reporting-numerical-uncertainty">Reporting numerical uncertainty</a></li><li><a href="#numerical-trust-the-time-step">The time step</a></li><li><a href="#numerical-trust-numerical-uncertainty-and-validation">Numerical uncertainty and validation</a></li><li><a href="#numerical-trust-the-credibility-record">The credibility record</a></li><li><a href="#numerical-trust-key-points">Key points</a></li><li><a href="#numerical-trust-check-your-understanding">Check your understanding</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part II</span><span class="sep" aria-hidden="true">/</span><span>Chapter 10</span></p>
+    <h1 id="numerical-trust">Numerical Trust</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#numerical-trust-what-you-will-learn">What you will learn</a></li><li class="toc-l2"><a href="#numerical-trust-why-a-number-needs-more-than-a-converged-run">Why a number needs more than a converged run</a></li><li class="toc-l2"><a href="#numerical-trust-sources-of-error">Sources of error</a></li><li class="toc-l2"><a href="#numerical-trust-discretisation-error-and-its-order">Discretisation error and its order</a></li><li class="toc-l3"><a href="#numerical-trust-cell-size">Cell size</a></li><li class="toc-l2"><a href="#numerical-trust-the-observed-order-and-the-gci">The observed order and the GCI</a></li><li class="toc-l3"><a href="#numerical-trust-safety-factors">Safety factors</a></li><li class="toc-l3"><a href="#numerical-trust-worked-example">Worked example</a></li><li class="toc-l3"><a href="#numerical-trust-a-published-check">A published check</a></li><li class="toc-l3"><a href="#numerical-trust-when-the-method-does-not-apply">When the method does not apply</a></li><li class="toc-l2"><a href="#numerical-trust-the-application-s-mesh-study">The application’s mesh study</a></li><li class="toc-l3"><a href="#numerical-trust-limits-of-the-study">Limits of the study</a></li><li class="toc-l2"><a href="#numerical-trust-reporting-numerical-uncertainty">Reporting numerical uncertainty</a></li><li class="toc-l2"><a href="#numerical-trust-the-time-step">The time step</a></li><li class="toc-l2"><a href="#numerical-trust-numerical-uncertainty-and-validation">Numerical uncertainty and validation</a></li><li class="toc-l2"><a href="#numerical-trust-the-credibility-record">The credibility record</a></li><li class="toc-l3"><a href="#numerical-trust-out-of-date-meshes">Out-of-date meshes</a></li><li class="toc-l2"><a href="#numerical-trust-key-points">Key points</a></li><li class="toc-l2"><a href="#numerical-trust-check-your-understanding">Check your understanding</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<h2 data-number="10.1" id="numerical-trust-what-you-will-learn"><span class="header-section-number">10.1</span> What you will learn<a aria-label="Link to this section" class="headerlink" href="#numerical-trust-what-you-will-learn">#</a></h2>
+<ul>
+<li>The difference between <span class="idx" data-term="verification" id="idx-numerical-trust-54">verification</span> and validation, and what each can and cannot show.</li>
+<li>The sources of error in a CFD result, and which ones a mesh study measures.</li>
+<li>What discretisation error is, how it scales with cell size, and how <span class="idx" data-term="Richardson" id="idx-numerical-trust-55">Richardson</span> extrapolation estimates it.</li>
+<li>How the application computes the <span class="idx" data-term="observed order" id="idx-numerical-trust-56">observed order</span> and the Grid Convergence Index (GCI), step by step, with a worked example.</li>
+<li>The refinement-ratio requirements and the safety factors, and the tests that flag an unreliable study.</li>
+<li>How to report a result with its numerical uncertainty.</li>
+<li>What the <span class="idx" data-term="credibility record" id="idx-numerical-trust-57">credibility record</span> contains, what “Not Done” means, and what an out-of-date mesh does to a result.</li>
+<li>How a time-step study, a numerical uncertainty and an ASME V&amp;V 20 validation comparison extend the mesh study.</li>
+</ul>
+<h2 data-number="10.2" id="numerical-trust-why-a-number-needs-more-than-a-converged-run"><span class="header-section-number">10.2</span> Why a number needs more than a converged run<a aria-label="Link to this section" class="headerlink" href="#numerical-trust-why-a-number-needs-more-than-a-converged-run">#</a></h2>
+<p>A CFD solver always returns a number. Residuals fall, the drag settles to a value, the post-processor draws a smooth pressure field. None of that says the number is right. Two questions decide whether it is:</p>
+<ol type="1">
+<li>Does the program solve the chosen equations accurately? That is <strong>verification</strong>.</li>
+<li>Do the chosen equations describe the real flow? That is <strong>validation</strong>.</li>
+</ol>
+<p>Roache’s short form is that verification asks whether the equations are solved right, and validation asks whether the right equations are solved <span class="citation" data-cites="roache1998">(<a href="bibliography.html#ref-roache1998" role="doc-biblioref">Roache 1998</a>)</span>. The standards of the field, ASME V&amp;V 20 and AIAA G-077, use the same split <span class="citation" data-cites="asme2009 aiaa1998 oberkampf2010">(<a href="bibliography.html#ref-asme2009" role="doc-biblioref">ASME 2009</a>; <a href="bibliography.html#ref-aiaa1998" role="doc-biblioref">AIAA 1998</a>; <a href="bibliography.html#ref-oberkampf2010" role="doc-biblioref">Oberkampf and Roy 2010</a>)</span>.</p>
+<figure class="svg-figure" data-num="10.1" id="fig:verification-validation">
+<svg aria-label="Verification compares the computed result with the mathematical model. Validation compares it with reality." class="figure-svg" focusable="false" role="img" style="width:80.0%" viewbox="0 0 800 290" xmlns="http://www.w3.org/2000/svg">
+
+<desc id="fig-verification-validation-d">Three boxes in a row: physical reality, mathematical model, computed result. Arrows read modelling and discretise-and-solve. A solid bracket under the model and the result is verification: is the model solved correctly. A dashed bracket under reality and the result is validation: do the equations describe the flow.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="fig-verification-validation-ar" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M0 0L10 5L0 10z" fill="currentColor"></path></marker>
+<marker id="fig-verification-validation-aa" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path class="accf" d="M0 0L10 5L0 10z"></path></marker>
+</defs>
+<rect class="box" height="64" rx="6" width="200" x="20" y="40"></rect>
+<text class="b" text-anchor="middle" x="120" y="68">Physical reality</text>
+<text class="s" text-anchor="middle" x="120" y="88">the flow you want to know</text>
+<rect class="box" height="64" rx="6" width="200" x="300" y="40"></rect>
+<text class="b" text-anchor="middle" x="400" y="68">Mathematical model</text>
+<text class="s" text-anchor="middle" x="400" y="88">RANS equations and closure</text>
+<rect class="box" height="64" rx="6" width="200" x="580" y="40"></rect>
+<text class="b" text-anchor="middle" x="680" y="68">Computed result</text>
+<text class="s" text-anchor="middle" x="680" y="88">numbers from this mesh</text>
+<line class="ln" marker-end="url(#fig-verification-validation-ar)" x1="222" x2="298" y1="72" y2="72"></line>
+<text class="s" text-anchor="middle" x="260" y="62">modelling</text>
+<line class="ln" marker-end="url(#fig-verification-validation-ar)" x1="502" x2="578" y1="72" y2="72"></line>
+<text class="s" text-anchor="middle" x="540" y="62">solve</text>
+<path class="acc" d="M400 118 V132 H680 V118"></path>
+<text class="a b" text-anchor="middle" x="540" y="152">Verification</text>
+<text class="s" text-anchor="middle" x="540" y="170">Is the model solved correctly?</text>
+<text class="s" text-anchor="middle" x="540" y="186">code verification: reference cases with known answers</text>
+<text class="s" text-anchor="middle" x="540" y="202">solution verification: iterative and discretisation error (GCI)</text>
+<path class="acc dash" d="M120 118 V228 H750 V118"></path>
+<text class="a b" text-anchor="middle" x="400" y="250">Validation</text>
+<text class="s" text-anchor="middle" x="400" y="268">Do the equations describe the flow? Compare with measurements.</text>
+</svg>
+<figcaption><span class="caption-label">FIG 10.1</span> Verification compares the computed result with the mathematical model. Validation compares it with reality.<a class="footnote-ref" href="#fn1" id="fnref1" role="doc-noteref"><sup>1</sup></a></figcaption>
+</figure>
+<p>The distinction decides what you may claim. A mesh study can show that the numerical error is small. It cannot show that the k-epsilon model is right for your flow. A comparison with a wind-tunnel result can show agreement, and agreement obtained on an unconverged coarse mesh is a coincidence of two errors.</p>
+<h2 data-number="10.3" id="numerical-trust-sources-of-error"><span class="header-section-number">10.3</span> Sources of error<a aria-label="Link to this section" class="headerlink" href="#numerical-trust-sources-of-error">#</a></h2>
+<div class="table-wrap"><table data-num="10.1" id="tbl:errors">
+<caption><span class="caption-label">TBL 10.1</span> Error sources.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Source</th>
+<th scope="col">Cause</th>
+<th scope="col">Measured by</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Modelling error</td>
+<td>The equations (RANS, eddy viscosity, wall functions, steady state) differ from the physics</td>
+<td>Validation against experiment</td>
+</tr>
+<tr class="even">
+<td>Discretisation error</td>
+<td>Finite cell size</td>
+<td>Mesh convergence study (this chapter)</td>
+</tr>
+<tr class="odd">
+<td>Iterative error</td>
+<td>The non-linear iteration has not reached its fixed point</td>
+<td>Residuals and monitored quantities (Chapter 13)</td>
+</tr>
+<tr class="even">
+<td>Round-off error</td>
+<td>Finite-precision arithmetic</td>
+<td>Small, ignored in practice</td>
+</tr>
+<tr class="odd">
+<td>Input error</td>
+<td>Wrong geometry, boundary values, units, material properties</td>
+<td>Checking (Chapter 10)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The errors are cumulative and they interact. A result can be converged and mesh-independent and still wrong, because of the model. It can also agree with the experiment only because a coarse mesh adds numerical diffusion that mimics what the turbulence model lacks. Separating the errors, one at a time, in this order, is the purpose of the application’s trust tools.</p>
+<ol type="1">
+<li>Remove the input error by checking.</li>
+<li>Remove the iterative error by converging.</li>
+<li>Estimate the discretisation error by refinement.</li>
+<li>Only then compare with experiment to judge the modelling error.</li>
+</ol>
+<h2 data-number="10.4" id="numerical-trust-discretisation-error-and-its-order"><span class="header-section-number">10.4</span> Discretisation error and its order<a aria-label="Link to this section" class="headerlink" href="#numerical-trust-discretisation-error-and-its-order">#</a></h2>
+<p>Let <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ϕ</mi><mtext mathvariant="normal">exact</mtext></msub><annotation encoding="application/x-tex">\phi_\text{exact}</annotation></semantics></math> be the exact solution of the discretised model equations on an infinitely fine mesh, and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ϕ</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">h</mi><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\phi(h)</annotation></semantics></math> the value computed with a representative cell size <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">h</mi><annotation encoding="application/x-tex">h</annotation></semantics></math>. For a consistent scheme and a smooth solution, the error behaves as a power of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">h</mi><annotation encoding="application/x-tex">h</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ϕ</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">h</mi><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><msub><mi class="v">ϕ</mi><mtext mathvariant="normal">exact</mtext></msub><mo>+</mo><mi class="v">C</mi><mspace width="0.167em"></mspace><msup><mi class="v">h</mi><mi class="v">p</mi></msup><mo>+</mo><mtext mathvariant="normal">higher-order terms</mtext></mrow><annotation encoding="application/x-tex">
+\phi(h) = \phi_\text{exact} + C\,h^{p}+\text{higher-order terms}
+</annotation></semantics></math></p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math> is the <strong>order of accuracy</strong> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">C</mi><annotation encoding="application/x-tex">C</annotation></semantics></math> is a constant that depends on the problem. A second-order scheme has <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">p</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">p=2</annotation></semantics></math>: halving <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">h</mi><annotation encoding="application/x-tex">h</annotation></semantics></math> cuts the error by four. A first-order scheme, such as the application’s default <code>upwind</code> convection, has <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">p</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">p=1</annotation></semantics></math>.</p>
+<p>The <strong>formal order</strong> is the order the scheme has on paper. The <strong>observed order</strong> is what the data show. The two can differ: unstructured meshes, non-orthogonal cells, limiters, wall functions, turbulence models and discontinuities in the geometry all lower the observed order. It is the observed order that the study reports.</p>
+<p>Richardson’s idea <span class="citation" data-cites="richardson1911">(<a href="bibliography.html#ref-richardson1911" role="doc-biblioref">Richardson 1911</a>)</span> is that if you know the form of the error, you can use results from two meshes to remove its leading term. With three meshes you can also estimate <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>. The method needs the meshes to be refined systematically: same topology and a constant ratio between neighbouring sizes.</p>
+<h3 data-number="10.4.1" id="numerical-trust-cell-size"><span class="header-section-number">10.4.1</span> Cell size<a aria-label="Link to this section" class="headerlink" href="#numerical-trust-cell-size">#</a></h3>
+<p>For an unstructured mesh with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math> cells in <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math> dimensions the representative cell size is</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">h</mi><mo>=</mo><msup><mi class="v">N</mi><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mi class="v">d</mi></mrow></msup></mrow><annotation encoding="application/x-tex">
+h = N^{-1/d}
+</annotation></semantics></math></p>
+<p>(up to a constant that cancels in ratios). <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math> is 3 for a three-dimensional case and 2 for a case with one cell across. The application sets <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">d</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">d=2</annotation></semantics></math> when the case has an <code>empty</code> or <code>wedge</code> patch.</p>
+<p>Meshes are labelled by their size: <strong>1</strong> fine, <strong>2</strong> medium, <strong>3</strong> coarse, so <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">h</mi><mn>1</mn></msub><mo>&lt;</mo><msub><mi class="v">h</mi><mn>2</mn></msub><mo>&lt;</mo><msub><mi class="v">h</mi><mn>3</mn></msub></mrow><annotation encoding="application/x-tex">h_1&lt;h_2&lt;h_3</annotation></semantics></math>. The refinement ratios are</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">r</mi><mn>21</mn></msub><mo>=</mo><mfrac><msub><mi class="v">h</mi><mn>2</mn></msub><msub><mi class="v">h</mi><mn>1</mn></msub></mfrac><mo>,</mo><mspace width="2.0em"></mspace><msub><mi class="v">r</mi><mn>32</mn></msub><mo>=</mo><mfrac><msub><mi class="v">h</mi><mn>3</mn></msub><msub><mi class="v">h</mi><mn>2</mn></msub></mfrac></mrow><annotation encoding="application/x-tex">
+r_{21}=\frac{h_2}{h_1},\qquad r_{32}=\frac{h_3}{h_2}
+</annotation></semantics></math></p>
+<p>Both must be greater than 1. The application stops with an error otherwise.</p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>A refinement ratio of 1.1 produces differences between meshes that are smaller than the noise from changes in mesh topology. Celik et al. recommend at least 1.3 <span class="citation" data-cites="celik2008">(<a href="bibliography.html#ref-celik2008" role="doc-biblioref">Celik et al. 2008</a>)</span>. The requirement in the product specification is a constant ratio of at least 1.3. The application’s study uses a ratio of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msqrt><mn>2</mn></msqrt><mo>=</mo><mn>1.41</mn></mrow><annotation encoding="application/x-tex">\sqrt2=1.41</annotation></semantics></math> or <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>2.0</mn><annotation encoding="application/x-tex">2.0</annotation></semantics></math>, both above the limit.</p>
+</div>
+<h2 data-number="10.5" id="numerical-trust-the-observed-order-and-the-gci"><span class="header-section-number">10.5</span> The observed order and the GCI<a aria-label="Link to this section" class="headerlink" href="#numerical-trust-the-observed-order-and-the-gci">#</a></h2>
+<p>The procedure of Celik et al. <span class="citation" data-cites="celik2008">(<a href="bibliography.html#ref-celik2008" role="doc-biblioref">Celik et al. 2008</a>)</span>, which the application follows, uses a key quantity <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ϕ</mi><annotation encoding="application/x-tex">\phi</annotation></semantics></math>, such as <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math>, from the three meshes.</p>
+<p><strong>Step 1. Differences.</strong></p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ε</mi><mn>21</mn></msub><mo>=</mo><msub><mi class="v">ϕ</mi><mn>2</mn></msub><mo>−</mo><msub><mi class="v">ϕ</mi><mn>1</mn></msub><mo>,</mo><mspace width="2.0em"></mspace><msub><mi class="v">ε</mi><mn>32</mn></msub><mo>=</mo><msub><mi class="v">ϕ</mi><mn>3</mn></msub><mo>−</mo><msub><mi class="v">ϕ</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">
+\varepsilon_{21}=\phi_2-\phi_1,\qquad \varepsilon_{32}=\phi_3-\phi_2
+</annotation></semantics></math></p>
+<p><strong>Step 2. Sign.</strong></p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">s</mi><mo>=</mo><mo>sign</mo><mspace width="-0.167em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mfrac><msub><mi class="v">ε</mi><mn>32</mn></msub><msub><mi class="v">ε</mi><mn>21</mn></msub></mfrac><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+s=\operatorname{sign}\!\left(\frac{\varepsilon_{32}}{\varepsilon_{21}}\right)
+</annotation></semantics></math></p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">s</mi><mo>=</mo><mo>+</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">s=+1</annotation></semantics></math> means monotonic convergence: the values move the same way at each refinement. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">s</mi><mo>=</mo><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">s=-1</annotation></semantics></math> means oscillatory convergence, which breaks the method (see below).</p>
+<p><strong>Step 3. Observed order.</strong> The order <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math> solves</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">p</mi><mo>=</mo><mfrac><mn>1</mn><mrow><mo>ln</mo><msub><mi class="v">r</mi><mn>21</mn></msub></mrow></mfrac><mrow><mo form="prefix" stretchy="true">|</mo><mo>ln</mo><mrow><mo form="prefix" stretchy="true">|</mo><mfrac><msub><mi class="v">ε</mi><mn>32</mn></msub><msub><mi class="v">ε</mi><mn>21</mn></msub></mfrac><mo form="postfix" stretchy="true">|</mo></mrow><mo>+</mo><mi class="v">q</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">p</mi><mo form="postfix" stretchy="true">)</mo></mrow><mo form="postfix" stretchy="true">|</mo></mrow><mo>,</mo><mspace width="2.0em"></mspace><mi class="v">q</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">p</mi><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mo>ln</mo><mspace width="-0.167em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mfrac><mrow><msubsup><mi class="v">r</mi><mn>21</mn><mrow><mspace width="0.167em"></mspace><mi class="v">p</mi></mrow></msubsup><mo>−</mo><mi class="v">s</mi></mrow><mrow><msubsup><mi class="v">r</mi><mn>32</mn><mrow><mspace width="0.167em"></mspace><mi class="v">p</mi></mrow></msubsup><mo>−</mo><mi class="v">s</mi></mrow></mfrac><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+p=\frac{1}{\ln r_{21}}\left|\ln\left|\frac{\varepsilon_{32}}{\varepsilon_{21}}\right|+q(p)\right|,
+\qquad
+q(p)=\ln\!\left(\frac{r_{21}^{\,p}-s}{r_{32}^{\,p}-s}\right)
+</annotation></semantics></math></p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math> appears on both sides. The application solves it by fixed-point iteration to a tolerance of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>12</mn></mrow></msup><annotation encoding="application/x-tex">10^{-12}</annotation></semantics></math> with a limit of 500 iterations. If it does not converge, the study reports an error. It does not return a default. When the refinement ratio is constant, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">r</mi><mn>21</mn></msub><mo>=</mo><msub><mi class="v">r</mi><mn>32</mn></msub><mo>=</mo><mi class="v">r</mi></mrow><annotation encoding="application/x-tex">r_{21}=r_{32}=r</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">q=0</annotation></semantics></math>, and the expression reduces to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">p</mi><mo>=</mo><mo>ln</mo><mrow><mo form="prefix" stretchy="true">(</mo><msub><mi class="v">ε</mi><mn>32</mn></msub><mi>/</mi><msub><mi class="v">ε</mi><mn>21</mn></msub><mo form="postfix" stretchy="true">)</mo></mrow><mi>/</mi><mo>ln</mo><mi class="v">r</mi></mrow><annotation encoding="application/x-tex">p=\ln(\varepsilon_{32}/\varepsilon_{21})/\ln r</annotation></semantics></math>.</p>
+<p><strong>Step 4. Extrapolated value.</strong></p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ϕ</mi><mtext mathvariant="normal">ext</mtext></msub><mo>=</mo><mfrac><mrow><msubsup><mi class="v">r</mi><mn>21</mn><mrow><mspace width="0.167em"></mspace><mi class="v">p</mi></mrow></msubsup><mspace width="0.167em"></mspace><msub><mi class="v">ϕ</mi><mn>1</mn></msub><mo>−</mo><msub><mi class="v">ϕ</mi><mn>2</mn></msub></mrow><mrow><msubsup><mi class="v">r</mi><mn>21</mn><mrow><mspace width="0.167em"></mspace><mi class="v">p</mi></mrow></msubsup><mo>−</mo><mn>1</mn></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+\phi_\text{ext}=\frac{r_{21}^{\,p}\,\phi_1-\phi_2}{r_{21}^{\,p}-1}
+</annotation></semantics></math></p>
+<p>This is the estimate of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ϕ</mi><annotation encoding="application/x-tex">\phi</annotation></semantics></math> at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">h</mi><mo>→</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">h\to0</annotation></semantics></math>.</p>
+<p><strong>Step 5. Errors.</strong> The approximate relative error and the extrapolated relative error between the two finest meshes:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi class="v">e</mi><mi class="v">a</mi><mn>21</mn></msubsup><mo>=</mo><mrow><mo form="prefix" stretchy="true">|</mo><mfrac><mrow><msub><mi class="v">ϕ</mi><mn>1</mn></msub><mo>−</mo><msub><mi class="v">ϕ</mi><mn>2</mn></msub></mrow><msub><mi class="v">ϕ</mi><mn>1</mn></msub></mfrac><mo form="postfix" stretchy="true">|</mo></mrow><mo>,</mo><mspace width="2.0em"></mspace><msubsup><mi class="v">e</mi><mtext mathvariant="normal">ext</mtext><mn>21</mn></msubsup><mo>=</mo><mrow><mo form="prefix" stretchy="true">|</mo><mfrac><mrow><msub><mi class="v">ϕ</mi><mtext mathvariant="normal">ext</mtext></msub><mo>−</mo><msub><mi class="v">ϕ</mi><mn>1</mn></msub></mrow><msub><mi class="v">ϕ</mi><mtext mathvariant="normal">ext</mtext></msub></mfrac><mo form="postfix" stretchy="true">|</mo></mrow></mrow><annotation encoding="application/x-tex">
+e_a^{21}=\left|\frac{\phi_1-\phi_2}{\phi_1}\right|,\qquad
+e_\text{ext}^{21}=\left|\frac{\phi_\text{ext}-\phi_1}{\phi_\text{ext}}\right|
+</annotation></semantics></math></p>
+<p><strong>Step 6. Grid Convergence Index.</strong></p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mtext mathvariant="normal">fine</mtext><mn>21</mn></msubsup><mo>=</mo><mfrac><mrow><msub><mi class="v">F</mi><mi class="v">s</mi></msub><mspace width="0.167em"></mspace><msubsup><mi class="v">e</mi><mi class="v">a</mi><mn>21</mn></msubsup></mrow><mrow><msubsup><mi class="v">r</mi><mn>21</mn><mrow><mspace width="0.167em"></mspace><mi class="v">p</mi></mrow></msubsup><mo>−</mo><mn>1</mn></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+\mathrm{GCI}_\text{fine}^{21}=\frac{F_s\,e_a^{21}}{r_{21}^{\,p}-1}
+</annotation></semantics></math></p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">F</mi><mi class="v">s</mi></msub><annotation encoding="application/x-tex">F_s</annotation></semantics></math> is the safety factor. The application uses <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">F</mi><mi class="v">s</mi></msub><mo>=</mo><mn>1.25</mn></mrow><annotation encoding="application/x-tex">F_s=1.25</annotation></semantics></math>, the value for a three-mesh study, and no other. The index is the half-width of an error band about the fine-mesh value. It is an estimate of the numerical uncertainty in <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ϕ</mi><mn>1</mn></msub><annotation encoding="application/x-tex">\phi_1</annotation></semantics></math>, expressed as a fraction of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ϕ</mi><mn>1</mn></msub><annotation encoding="application/x-tex">\phi_1</annotation></semantics></math>.</p>
+<p>The same formula on the coarser pair gives <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mn>32</mn></msub><annotation encoding="application/x-tex">\mathrm{GCI}_{32}</annotation></semantics></math>.</p>
+<p><strong>Step 7. Asymptotic check.</strong> If the meshes are in the <span class="idx" data-term="asymptotic range" id="idx-numerical-trust-58">asymptotic range</span>, where the leading error term dominates, then</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><msub><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mn>32</mn></msub><mrow><msubsup><mi class="v">r</mi><mn>21</mn><mrow><mspace width="0.167em"></mspace><mi class="v">p</mi></mrow></msubsup><mspace width="0.167em"></mspace><msub><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mn>21</mn></msub></mrow></mfrac><mo>≈</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">
+\frac{\mathrm{GCI}_{32}}{r_{21}^{\,p}\,\mathrm{GCI}_{21}}\approx1
+</annotation></semantics></math></p>
+<p>The application passes this when the ratio is within 0.10 of 1.</p>
+<h3 data-number="10.5.1" id="numerical-trust-safety-factors"><span class="header-section-number">10.5.1</span> Safety factors<a aria-label="Link to this section" class="headerlink" href="#numerical-trust-safety-factors">#</a></h3>
+<div class="table-wrap"><table data-num="10.2" id="tbl:fs">
+<caption><span class="caption-label">TBL 10.2</span> GCI safety factors.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Safety factor <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">F</mi><mi class="v">s</mi></msub><annotation encoding="application/x-tex">F_s</annotation></semantics></math></th>
+<th scope="col">Used when</th>
+<th scope="col">Source</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1.25</td>
+<td>Three or more meshes, observed order determined</td>
+<td>Celik et al. <span class="citation" data-cites="celik2008">(<a href="bibliography.html#ref-celik2008" role="doc-biblioref">Celik et al. 2008</a>)</span>; used by the application</td>
+</tr>
+<tr class="even">
+<td>3.0</td>
+<td>Two meshes, order assumed from the formal order</td>
+<td>Roache’s original <span class="citation" data-cites="roache1994">(<a href="bibliography.html#ref-roache1994" role="doc-biblioref">Roache 1994</a>)</span>; not used by the application</td>
+</tr>
+</tbody>
+</table></div>
+<p>The factor reflects how much confidence the data deserve. With three meshes the order is measured. With two it is assumed, and the larger factor compensates for the missing evidence. A GCI computed with 1.25 is not directly comparable with a published GCI computed with 3.0. State the factor.</p>
+<h3 data-number="10.5.2" id="numerical-trust-worked-example"><span class="header-section-number">10.5.2</span> Worked example<a aria-label="Link to this section" class="headerlink" href="#numerical-trust-worked-example">#</a></h3>
+<p>A three-dimensional external-flow case gives <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math> on three meshes whose cell counts and results are:</p>
+<div class="table-wrap"><table data-num="10.3" id="tbl:example">
+<caption><span class="caption-label">TBL 10.3</span> Mesh study data.</caption>
+<thead>
+<tr class="header">
+<th scope="col">Mesh</th>
+<th scope="col">Cells <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math></th>
+<th scope="col"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math> (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ϕ</mi><annotation encoding="application/x-tex">\phi</annotation></semantics></math>)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1, fine</td>
+<td>1 986 420</td>
+<td>0.32460</td>
+</tr>
+<tr class="even">
+<td>2, medium</td>
+<td>702 845</td>
+<td>0.32920</td>
+</tr>
+<tr class="odd">
+<td>3, coarse</td>
+<td>247 312</td>
+<td>0.33910</td>
+</tr>
+</tbody>
+</table></div>
+<p>The calculations, with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">d</mi><mo>=</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">d=3</annotation></semantics></math>. Intermediate values are shown to the digits that the application keeps; the final numbers are rounded.</p>
+<p>Cell sizes: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">h</mi><mn>1</mn></msub><mo>=</mo><msup><mn>1986420</mn><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>3</mn></mrow></msup><mo>=</mo><mn>7.955</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup><mo>,</mo><mspace width="1.0em"></mspace><msub><mi class="v">h</mi><mn>2</mn></msub><mo>=</mo><msup><mn>702845</mn><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>3</mn></mrow></msup><mo>=</mo><mn>1.1247</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>2</mn></mrow></msup><mo>,</mo><mspace width="1.0em"></mspace><msub><mi class="v">h</mi><mn>3</mn></msub><mo>=</mo><msup><mn>247312</mn><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>3</mn></mrow></msup><mo>=</mo><mn>1.5931</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">h_1=1986420^{-1/3}=7.955\times10^{-3},\quad h_2=702845^{-1/3}=1.1247\times10^{-2},\quad h_3=247312^{-1/3}=1.5931\times10^{-2}</annotation></semantics></math> Refinement ratios: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">r</mi><mn>21</mn></msub><mo>=</mo><mfrac><mrow><mn>1.1247</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>2</mn></mrow></msup></mrow><mrow><mn>7.955</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup></mrow></mfrac><mo>=</mo><mn>1.4139</mn><mo>,</mo><mspace width="2.0em"></mspace><msub><mi class="v">r</mi><mn>32</mn></msub><mo>=</mo><mfrac><mrow><mn>1.5931</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>2</mn></mrow></msup></mrow><mrow><mn>1.1247</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>2</mn></mrow></msup></mrow></mfrac><mo>=</mo><mn>1.4165</mn></mrow><annotation encoding="application/x-tex">r_{21}=\frac{1.1247\times10^{-2}}{7.955\times10^{-3}}=1.4139,\qquad r_{32}=\frac{1.5931\times10^{-2}}{1.1247\times10^{-2}}=1.4165</annotation></semantics></math> Differences: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ε</mi><mn>21</mn></msub><mo>=</mo><mn>0.32920</mn><mo>−</mo><mn>0.32460</mn><mo>=</mo><mo>+</mo><mn>0.00460</mn><mo>,</mo><mspace width="2.0em"></mspace><msub><mi class="v">ε</mi><mn>32</mn></msub><mo>=</mo><mn>0.33910</mn><mo>−</mo><mn>0.32920</mn><mo>=</mo><mo>+</mo><mn>0.00990</mn></mrow><annotation encoding="application/x-tex">\varepsilon_{21}=0.32920-0.32460=+0.00460,\qquad \varepsilon_{32}=0.33910-0.32920=+0.00990</annotation></semantics></math> Ratio and sign: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><msub><mi class="v">ε</mi><mn>32</mn></msub><msub><mi class="v">ε</mi><mn>21</mn></msub></mfrac><mo>=</mo><mfrac><mn>0.00990</mn><mn>0.00460</mn></mfrac><mo>=</mo><mn>2.1522</mn><mo>,</mo><mspace width="2.0em"></mspace><mi class="v">s</mi><mo>=</mo><mo>+</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\frac{\varepsilon_{32}}{\varepsilon_{21}}=\frac{0.00990}{0.00460}=2.1522,\qquad s=+1</annotation></semantics></math> Observed order, fixed-point iteration (converged after 6 iterations): <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">p</mi><mo>=</mo><mfrac><mrow><mo>ln</mo><mn>2.1522</mn><mo>+</mo><mi class="v">q</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">p</mi><mo form="postfix" stretchy="true">)</mo></mrow></mrow><mrow><mo>ln</mo><mn>1.4139</mn></mrow></mfrac><mspace width="0.278em"></mspace><mo>⇒</mo><mspace width="0.278em"></mspace><mi class="v">p</mi><mo>=</mo><mn>2.1913</mn></mrow><annotation encoding="application/x-tex">p=\frac{\ln 2.1522+q(p)}{\ln 1.4139}\;\Rightarrow\;p=2.1913</annotation></semantics></math> Powers of the ratios: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi class="v">r</mi><mn>21</mn><mrow><mspace width="0.167em"></mspace><mi class="v">p</mi></mrow></msubsup><mo>=</mo><msup><mn>1.4139</mn><mn>2.1913</mn></msup><mo>=</mo><mn>2.1359</mn><mo>,</mo><mspace width="2.0em"></mspace><msubsup><mi class="v">r</mi><mn>32</mn><mrow><mspace width="0.167em"></mspace><mi class="v">p</mi></mrow></msubsup><mo>=</mo><msup><mn>1.4165</mn><mn>2.1913</mn></msup><mo>=</mo><mn>2.1446</mn></mrow><annotation encoding="application/x-tex">r_{21}^{\,p}=1.4139^{2.1913}=2.1359,\qquad r_{32}^{\,p}=1.4165^{2.1913}=2.1446</annotation></semantics></math> Extrapolated value: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ϕ</mi><mtext mathvariant="normal">ext</mtext></msub><mo>=</mo><mfrac><mrow><mn>2.1359</mn><mo>×</mo><mn>0.32460</mn><mo>−</mo><mn>0.32920</mn></mrow><mrow><mn>2.1359</mn><mo>−</mo><mn>1</mn></mrow></mfrac><mo>=</mo><mfrac><mn>0.36411</mn><mn>1.1359</mn></mfrac><mo>=</mo><mn>0.32055</mn></mrow><annotation encoding="application/x-tex">\phi_\text{ext}=\frac{2.1359\times0.32460-0.32920}{2.1359-1}=\frac{0.36411}{1.1359}=0.32055</annotation></semantics></math> Approximate relative error: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi class="v">e</mi><mi class="v">a</mi><mn>21</mn></msubsup><mo>=</mo><mrow><mo form="prefix" stretchy="true">|</mo><mfrac><mrow><mn>0.32460</mn><mo>−</mo><mn>0.32920</mn></mrow><mn>0.32460</mn></mfrac><mo form="postfix" stretchy="true">|</mo></mrow><mo>=</mo><mn>0.01417</mn><mo>=</mo><mn>1.417</mn><mspace width="0.222em"></mspace><mi>%</mi></mrow><annotation encoding="application/x-tex">e_a^{21}=\left|\frac{0.32460-0.32920}{0.32460}\right|=0.01417=1.417\ \%</annotation></semantics></math> Extrapolated relative error: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi class="v">e</mi><mtext mathvariant="normal">ext</mtext><mn>21</mn></msubsup><mo>=</mo><mrow><mo form="prefix" stretchy="true">|</mo><mfrac><mrow><mn>0.32055</mn><mo>−</mo><mn>0.32460</mn></mrow><mn>0.32055</mn></mfrac><mo form="postfix" stretchy="true">|</mo></mrow><mo>=</mo><mn>0.01263</mn><mo>=</mo><mn>1.263</mn><mspace width="0.222em"></mspace><mi>%</mi></mrow><annotation encoding="application/x-tex">e_\text{ext}^{21}=\left|\frac{0.32055-0.32460}{0.32055}\right|=0.01263=1.263\ \%</annotation></semantics></math> Grid Convergence Index, fine pair: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mtext mathvariant="normal">fine</mtext><mn>21</mn></msubsup><mo>=</mo><mfrac><mrow><mn>1.25</mn><mo>×</mo><mn>0.01417</mn></mrow><mrow><mn>2.1359</mn><mo>−</mo><mn>1</mn></mrow></mfrac><mo>=</mo><mfrac><mn>0.017713</mn><mn>1.1359</mn></mfrac><mo>=</mo><mn>0.01559</mn><mo>=</mo><mn>1.559</mn><mspace width="0.222em"></mspace><mi>%</mi></mrow><annotation encoding="application/x-tex">\mathrm{GCI}_\text{fine}^{21}=\frac{1.25\times0.01417}{2.1359-1}=\frac{0.017713}{1.1359}=0.01559=1.559\ \%</annotation></semantics></math> Grid Convergence Index, coarse pair, with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi class="v">e</mi><mi class="v">a</mi><mn>32</mn></msubsup><mo>=</mo><mn>0.00990</mn><mi>/</mi><mn>0.32920</mn><mo>=</mo><mn>3.007</mn><mspace width="0.222em"></mspace><mi>%</mi></mrow><annotation encoding="application/x-tex">e_a^{32}=0.00990/0.32920=3.007\ \%</annotation></semantics></math>: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mn>32</mn></msub><mo>=</mo><mfrac><mrow><mn>1.25</mn><mo>×</mo><mn>0.03007</mn></mrow><mrow><mn>2.1446</mn><mo>−</mo><mn>1</mn></mrow></mfrac><mo>=</mo><mn>3.284</mn><mspace width="0.222em"></mspace><mi>%</mi></mrow><annotation encoding="application/x-tex">\mathrm{GCI}_{32}=\frac{1.25\times0.03007}{2.1446-1}=3.284\ \%</annotation></semantics></math> Asymptotic ratio: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><msub><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mn>32</mn></msub><mrow><msubsup><mi class="v">r</mi><mn>21</mn><mrow><mspace width="0.167em"></mspace><mi class="v">p</mi></mrow></msubsup><mspace width="0.167em"></mspace><msub><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mn>21</mn></msub></mrow></mfrac><mo>=</mo><mfrac><mn>3.284</mn><mrow><mn>2.1359</mn><mo>×</mo><mn>1.559</mn></mrow></mfrac><mo>=</mo><mn>0.9860</mn></mrow><annotation encoding="application/x-tex">\frac{\mathrm{GCI}_{32}}{r_{21}^{\,p}\,\mathrm{GCI}_{21}}=\frac{3.284}{2.1359\times1.559}=0.9860</annotation></semantics></math></p>
+<p>Source: numerical-trust crate procedure, which follows Celik et al. <span class="citation" data-cites="celik2008">(<a href="bibliography.html#ref-celik2008" role="doc-biblioref">Celik et al. 2008</a>)</span>. A Python script that reproduces every line is <code>docs/user-guide/figures-src/gci_example.py</code>.</p>
+<p>Reading the result. The observed order <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">p</mi><mo>=</mo><mn>2.19</mn></mrow><annotation encoding="application/x-tex">p=2.19</annotation></semantics></math> is close to a second-order scheme, so the study is consistent with the formal accuracy. The asymptotic ratio 0.986 is within the band of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>±</mo><mn>0.10</mn></mrow><annotation encoding="application/x-tex">\pm0.10</annotation></semantics></math>, so the meshes are in the asymptotic range. The drag on the fine mesh is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">D</mi></msub><mo>=</mo><mn>0.3246</mn></mrow><annotation encoding="application/x-tex">C_D=0.3246</annotation></semantics></math> with a numerical uncertainty of 1.56 %:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">D</mi></msub><mo>=</mo><mn>0.3246</mn><mo>±</mo><mn>0.0051</mn><mspace width="1.0em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mn>0.3195</mn><mrow><mspace width="0.333em"></mspace><mtext mathvariant="normal"> to </mtext><mspace width="0.333em"></mspace></mrow><mn>0.3297</mn><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+C_D=0.3246\pm0.0051\quad(0.3195\text{ to }0.3297)
+</annotation></semantics></math></p>
+<p>The extrapolated value is 0.3206. Against a tolerance of 2 %, the verdict is Pass. Against 1 %, it is Fail. The tolerance is your decision. It depends on what you use the number for.</p>
+<figure class="svg-figure" data-num="10.2" id="fig:gci-convergence">
+<svg aria-label="Drag coefficient on three meshes, with the fitted curve, the Richardson value and the GCI bar at the fine mesh." class="figure-svg" focusable="false" role="img" style="width:80.0%" viewbox="0 0 680 420" xmlns="http://www.w3.org/2000/svg">
+
+<desc id="fig-gci-convergence-d">Drag coefficient plotted against relative cell size h. Three computed points lie on a fitted curve of observed order p; extrapolating the curve to zero cell size gives a Richardson value, and a bar at the fine mesh shows the grid convergence index.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="fig-gci-convergence-ar" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M0 0L10 5L0 10z" fill="currentColor"></path></marker>
+<marker id="fig-gci-convergence-aa" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path class="accf" d="M0 0L10 5L0 10z"></path></marker>
+</defs>
+<rect class="thin" height="320" width="578" x="78" y="36"></rect>
+<line class="grid" x1="78" x2="656" y1="308.6" y2="308.6"></line>
+<text class="s" text-anchor="end" x="70" y="312.6">0.320</text>
+<line class="grid" x1="78" x2="656" y1="249.3" y2="249.3"></line>
+<text class="s" text-anchor="end" x="70" y="253.3">0.325</text>
+<line class="grid" x1="78" x2="656" y1="190.1" y2="190.1"></line>
+<text class="s" text-anchor="end" x="70" y="194.1">0.330</text>
+<line class="grid" x1="78" x2="656" y1="130.8" y2="130.8"></line>
+<text class="s" text-anchor="end" x="70" y="134.8">0.335</text>
+<line class="grid" x1="78" x2="656" y1="71.6" y2="71.6"></line>
+<text class="s" text-anchor="end" x="70" y="75.6">0.340</text>
+<line class="grid" x1="78.0" x2="78.0" y1="36" y2="356"></line>
+<text class="s" text-anchor="middle" x="78.0" y="374">0</text>
+<line class="grid" x1="177.7" x2="177.7" y1="36" y2="356"></line>
+<text class="s" text-anchor="middle" x="177.7" y="374">0.5</text>
+<line class="grid" x1="277.3" x2="277.3" y1="36" y2="356"></line>
+<text class="s" text-anchor="middle" x="277.3" y="374">1</text>
+<line class="grid" x1="377.0" x2="377.0" y1="36" y2="356"></line>
+<text class="s" text-anchor="middle" x="377.0" y="374">1.5</text>
+<line class="grid" x1="476.6" x2="476.6" y1="36" y2="356"></line>
+<text class="s" text-anchor="middle" x="476.6" y="374">2</text>
+<line class="grid" x1="576.3" x2="576.3" y1="36" y2="356"></line>
+<text class="s" text-anchor="middle" x="576.3" y="374">2.5</text>
+<text text-anchor="middle" x="367" y="406">cell size h relative to the fine mesh, h = N^(-1/3)</text>
+<text text-anchor="middle" transform="translate(18 196) rotate(-90)">drag coefficient C_D</text>
+<polyline class="acc dash" points="78.0,302.1 84.4,302.0 90.8,302.0 97.3,301.8 103.7,301.5 110.1,301.2 116.5,300.8 123.0,300.2 129.4,299.6 135.8,298.9 142.2,298.1 148.6,297.1 155.1,296.1 161.5,294.9 167.9,293.7 174.3,292.3 180.8,290.8 187.2,289.2 193.6,287.5 200.0,285.7 206.4,283.7 212.9,281.7 219.3,279.5 225.7,277.2 232.1,274.7 238.6,272.2 245.0,269.5 251.4,266.7 257.8,263.8 264.2,260.7 270.7,257.5 277.1,254.2 283.5,250.7 289.9,247.2 296.4,243.4 302.8,239.6 309.2,235.6 315.6,231.5 322.0,227.3 328.5,222.9 334.9,218.4 341.3,213.7 347.7,208.9 354.2,204.0 360.6,198.9 367.0,193.7 373.4,188.4 379.8,182.9 386.3,177.3 392.7,171.5 399.1,165.6 405.5,159.5 412.0,153.3 418.4,147.0 424.8,140.5 431.2,133.9 437.6,127.1 444.1,120.2 450.5,113.1 456.9,105.9 463.3,98.6 469.8,91.1 476.2,83.4 482.6,75.6 489.0,67.6 495.4,59.5 501.9,51.3 508.3,42.9 514.7,34.3 521.1,25.6 527.6,16.8 534.0,7.8 540.4,-1.4 546.8,-10.7 553.2,-20.2 559.7,-29.8 566.1,-39.6 572.5,-49.5 578.9,-59.6 585.4,-69.8 591.8,-80.2 598.2,-90.7 604.6,-101.5 611.0,-112.3 617.5,-123.3 623.9,-134.5 630.3,-145.8 636.7,-157.3 643.2,-169.0 649.6,-180.8 656.0,-192.8"></polyline>
+<circle class="acc" cx="78.0" cy="302.1" r="6"></circle>
+<text x="90.0" y="290.1">extrapolated, h → 0: 0.3206</text>
+<line class="acc acc3" x1="277.3" x2="277.3" y1="314.1" y2="194.1"></line>
+<line class="acc acc3" x1="271.3" x2="283.3" y1="314.1" y2="314.1"></line>
+<line class="acc acc3" x1="271.3" x2="283.3" y1="194.1" y2="194.1"></line>
+<circle cx="277.3" cy="254.1" fill="currentColor" r="5"></circle>
+<text x="289.3" y="276.1">fine: 0.3246</text>
+<text class="s" x="289.3" y="290.1">1,986,420 cells</text>
+<circle cx="359.8" cy="199.6" fill="currentColor" r="5"></circle>
+<text x="371.8" y="221.6">medium: 0.3292</text>
+<text class="s" x="371.8" y="235.6">702,845 cells</text>
+<circle cx="477.2" cy="82.2" fill="currentColor" r="5"></circle>
+<text x="489.2" y="104.2">coarse: 0.3391</text>
+<text class="s" x="489.2" y="118.2">247,312 cells</text>
+<text x="289.3" y="318.1">± GCI = ± 1.56 %</text>
+<text class="b" x="88" y="56">observed order p = 2.19   r21 = 1.414   r32 = 1.416</text>
+</svg>
+<figcaption><span class="caption-label">FIG 10.2</span> Drag coefficient on three meshes, with the fitted curve, the Richardson value and the GCI bar at the fine mesh.<a class="footnote-ref" href="#fn2" id="fnref2" role="doc-noteref"><sup>2</sup></a></figcaption>
+</figure>
+<h3 data-number="10.5.3" id="numerical-trust-a-published-check"><span class="header-section-number">10.5.3</span> A published check<a aria-label="Link to this section" class="headerlink" href="#numerical-trust-a-published-check">#</a></h3>
+<p>The implementation is checked against the worked example in Celik et al. <span class="citation" data-cites="celik2008">(<a href="bibliography.html#ref-celik2008" role="doc-biblioref">Celik et al. 2008</a>)</span>, Table 1: three meshes with 18 000, 8 000 and 4 500 cells in two dimensions, with results 6.063, 5.972 and 5.863. The application gives:</p>
+<div class="table-wrap"><table data-num="10.4" id="tbl:celik">
+<caption><span class="caption-label">TBL 10.4</span> Check against the published example.</caption>
+<thead>
+<tr class="header">
+<th scope="col">Quantity</th>
+<th scope="col">Application</th>
+<th scope="col">Published</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">r</mi><mn>21</mn></msub><annotation encoding="application/x-tex">r_{21}</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">r</mi><mn>32</mn></msub><annotation encoding="application/x-tex">r_{32}</annotation></semantics></math></td>
+<td>1.5, 1.3333</td>
+<td>1.5, 1.33</td>
+</tr>
+<tr class="even">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math></td>
+<td>1.5340</td>
+<td>1.53</td>
+</tr>
+<tr class="odd">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ϕ</mi><mtext mathvariant="normal">ext</mtext></msub><annotation encoding="application/x-tex">\phi_\text{ext}</annotation></semantics></math></td>
+<td>6.1685</td>
+<td>6.1685</td>
+</tr>
+<tr class="even">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mi class="v">e</mi><mi class="v">a</mi><mn>21</mn></msubsup><annotation encoding="application/x-tex">e_a^{21}</annotation></semantics></math></td>
+<td>1.501 %</td>
+<td>1.5 %</td>
+</tr>
+<tr class="odd">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mi class="v">e</mi><mtext mathvariant="normal">ext</mtext><mn>21</mn></msubsup><annotation encoding="application/x-tex">e_\text{ext}^{21}</annotation></semantics></math></td>
+<td>1.710 %</td>
+<td>1.7 %</td>
+</tr>
+<tr class="even">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mtext mathvariant="normal">fine</mtext><mn>21</mn></msubsup><annotation encoding="application/x-tex">\mathrm{GCI}_\text{fine}^{21}</annotation></semantics></math></td>
+<td>2.175 %</td>
+<td>2.2 %</td>
+</tr>
+</tbody>
+</table></div>
+<p>The built-in reference <code>roache-gci</code> repeats this comparison with a tolerance of 1 % on the GCI and the order. A change to the numerical code that moved either would fail it.</p>
+<h3 data-number="10.5.4" id="numerical-trust-when-the-method-does-not-apply"><span class="header-section-number">10.5.4</span> When the method does not apply<a aria-label="Link to this section" class="headerlink" href="#numerical-trust-when-the-method-does-not-apply">#</a></h3>
+<p>The application refuses to compute a number in the following cases, and reports the reason. It does not substitute a default.</p>
+<div class="table-wrap"><table data-num="10.5" id="tbl:stop">
+<caption><span class="caption-label">TBL 10.5</span> Conditions that stop the calculation.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Condition</th>
+<th scope="col">Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ε</mi><mn>21</mn></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\varepsilon_{21}=0</annotation></semantics></math> or <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ε</mi><mn>32</mn></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\varepsilon_{32}=0</annotation></semantics></math> (zero difference)</td>
+<td>The data show no change, so the order is undefined</td>
+</tr>
+<tr class="even">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ϕ</mi><mn>1</mn></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\phi_1=0</annotation></semantics></math></td>
+<td>The relative error divides by zero</td>
+</tr>
+<tr class="odd">
+<td>A ratio that the logarithm needs is not positive</td>
+<td>The calculation is undefined</td>
+</tr>
+<tr class="even">
+<td>A value is not finite</td>
+<td>Missing or corrupt result</td>
+</tr>
+<tr class="odd">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math> not 2 or 3</td>
+<td>Unknown dimension</td>
+</tr>
+<tr class="even">
+<td>Fixed point does not converge</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math> not found within 500 iterations</td>
+</tr>
+<tr class="odd">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">r</mi><mn>21</mn></msub><mo>≤</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">r_{21}\le1</annotation></semantics></math> or <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">r</mi><mn>32</mn></msub><mo>≤</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">r_{32}\le1</annotation></semantics></math></td>
+<td>Meshes are not ordered by size</td>
+</tr>
+</tbody>
+</table></div>
+<p>Two further outcomes need a judgement from you.</p>
+<p><strong>Oscillatory convergence</strong> (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">s</mi><mo>=</mo><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">s=-1</annotation></semantics></math>). The values alternate: up, then down. The formula above handles the sign through <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">s</mi><annotation encoding="application/x-tex">s</annotation></semantics></math>, but the estimate is less reliable. The application flags it. A common cause is that the meshes are too different in structure, or the solution is too noisy. Refine again.</p>
+<p><strong>Asymptotic ratio far from 1.</strong> The meshes are not yet in the asymptotic range, and the GCI is not trustworthy. Use a finer set.</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>A very high observed order, such as <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">p</mi><mo>=</mo><mn>5</mn></mrow><annotation encoding="application/x-tex">p=5</annotation></semantics></math> for a scheme that is formally second order, is a warning, not a bonus. It usually comes from a coarse mesh in the pre-asymptotic range or from error cancellation. A low order, such as <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">p</mi><mo>=</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">p=0.5</annotation></semantics></math>, points at an inconsistency: the mesh topology, a limiter, or iterative error larger than the difference between the meshes.</p>
+</div>
+<h2 data-number="10.6" id="numerical-trust-the-application-s-mesh-study"><span class="header-section-number">10.6</span> The application’s mesh study<a aria-label="Link to this section" class="headerlink" href="#numerical-trust-the-application-s-mesh-study">#</a></h2>
+<p>You start a study on <strong>History &amp; Trust</strong> with <strong>New Convergence Study…</strong> (Chapter 25), from a case that has been meshed and run. The application takes the case, which must have a mesh, and builds two more meshes from it.</p>
+<ol type="1">
+<li><strong>Mesh 0</strong> is the original mesh, and is the coarsest.</li>
+<li><strong>Mesh 1</strong> and <strong>Mesh 2</strong> are made by scaling the cell counts in the <code>blockMeshDict</code> by the refinement ratio <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math> and by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">r</mi><mn>2</mn></msup><annotation encoding="application/x-tex">r^2</annotation></semantics></math> (a two-dimensional case keeps its single-cell axis), then meshing again through the usual stages.</li>
+<li>Each case is solved.</li>
+<li>The coefficient from each, taken from the <strong>last row</strong> of the force-coefficient file, goes into the GCI calculation.</li>
+</ol>
+<p>Because <code>snappyHexMesh</code> does not give exactly the cell count that scaling implies, the application reads the actual cell counts from each mesh. The largest owner index plus one in <code>constant/polyMesh/owner</code> is the number of cells. The effective <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">h</mi><annotation encoding="application/x-tex">h</annotation></semantics></math>-ratio is computed from those counts, so the reported order refers to what was run and not to what was planned.</p>
+<p>You choose the refinement ratio, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mn>2</mn></msqrt><annotation encoding="application/x-tex">\sqrt2</annotation></semantics></math> or 2.0, one or more coefficients (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">L</mi></msub><annotation encoding="application/x-tex">C_L</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">m</mi></msub><annotation encoding="application/x-tex">C_m</annotation></semantics></math>) and a tolerance above 0 and up to 100 %. Each coefficient gets its own result line and a plot of its value against cell size with the GCI error bars and the extrapolated value. The verdict is <strong>Pass</strong> when the GCI in percent is at most the tolerance, and Fail otherwise. A GCI that equals the tolerance passes.</p>
+<p>A study is all or nothing. If one of the three cases fails to mesh or solve, the study stops with no partial GCI. Studies are stored in <code>&lt;project&gt;.convergence.json</code>, and each mesh is linked to the mesh version it was built from, so the screen warns when a mesh on disk no longer matches.</p>
+<div aria-label="Tip" class="admonition tip" role="note">
+<p class="admonition-title">Tip</p>
+<p>For <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">D</mi></msub><mo>=</mo><mn>0.32</mn></mrow><annotation encoding="application/x-tex">C_D=0.32</annotation></semantics></math> a 2 % tolerance means an uncertainty of about 0.006, so differences in drag between design variants of less than that cannot be distinguished. Choose the tolerance from the size of the effect you wish to resolve.</p>
+</div>
+<h3 data-number="10.6.1" id="numerical-trust-limits-of-the-study"><span class="header-section-number">10.6.1</span> Limits of the study<a aria-label="Link to this section" class="headerlink" href="#numerical-trust-limits-of-the-study">#</a></h3>
+<p>The GCI estimates the discretisation error of the model as it is set up, in the quantity you chose. It does not measure:</p>
+<ul>
+<li>the error of the turbulence model or the wall functions, which does not shrink with the mesh (Chapter 11);</li>
+<li>the error in other quantities. A <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math> study says nothing on the pressure at one point or on the separation location;</li>
+<li>the iterative error. Run each case to convergence first (Chapter 13);</li>
+<li>errors from the geometry, for example a cleaned-up CAD that no longer matches the object.</li>
+</ul>
+<p>A study on the application’s default first-order convection gives an observed order near 1 and a larger GCI than the same case with a second-order scheme. That is the expected sign of the numerical diffusion computed in Chapter 13. It is a measurement and not a fault.</p>
+<h2 data-number="10.7" id="numerical-trust-reporting-numerical-uncertainty"><span class="header-section-number">10.7</span> Reporting numerical uncertainty<a aria-label="Link to this section" class="headerlink" href="#numerical-trust-reporting-numerical-uncertainty">#</a></h2>
+<p>Celik et al. propose a short table for each variable <span class="citation" data-cites="celik2008">(<a href="bibliography.html#ref-celik2008" role="doc-biblioref">Celik et al. 2008</a>)</span>. Report at least:</p>
+<div class="table-wrap"><table data-num="10.6" id="tbl:report">
+<caption><span class="caption-label">TBL 10.6</span> What to report.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Item</th>
+<th scope="col">Content</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Dimension <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math>, cell counts <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">N</mi><mn>1</mn></msub><mo>,</mo><msub><mi class="v">N</mi><mn>2</mn></msub><mo>,</mo><msub><mi class="v">N</mi><mn>3</mn></msub></mrow><annotation encoding="application/x-tex">N_1,N_2,N_3</annotation></semantics></math></td>
+<td>Mesh sizes and dimension</td>
+</tr>
+<tr class="even">
+<td>Refinement ratios <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">r</mi><mn>21</mn></msub><annotation encoding="application/x-tex">r_{21}</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">r</mi><mn>32</mn></msub><annotation encoding="application/x-tex">r_{32}</annotation></semantics></math></td>
+<td>How the meshes were refined</td>
+</tr>
+<tr class="odd">
+<td>Variable values <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ϕ</mi><mn>1</mn></msub><mo>,</mo><msub><mi class="v">ϕ</mi><mn>2</mn></msub><mo>,</mo><msub><mi class="v">ϕ</mi><mn>3</mn></msub></mrow><annotation encoding="application/x-tex">\phi_1,\phi_2,\phi_3</annotation></semantics></math></td>
+<td>Results, with the variable named</td>
+</tr>
+<tr class="even">
+<td>Observed order <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math></td>
+<td>And whether convergence was monotonic</td>
+</tr>
+<tr class="odd">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mi class="v">ϕ</mi><mtext mathvariant="normal">ext</mtext><mn>21</mn></msubsup><annotation encoding="application/x-tex">\phi_\text{ext}^{21}</annotation></semantics></math></td>
+<td>Extrapolated value</td>
+</tr>
+<tr class="even">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mi class="v">e</mi><mi class="v">a</mi><mn>21</mn></msubsup><annotation encoding="application/x-tex">e_a^{21}</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mi class="v">e</mi><mtext mathvariant="normal">ext</mtext><mn>21</mn></msubsup><annotation encoding="application/x-tex">e_\text{ext}^{21}</annotation></semantics></math></td>
+<td>Relative errors</td>
+</tr>
+<tr class="odd">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mtext mathvariant="normal">fine</mtext><mn>21</mn></msubsup><annotation encoding="application/x-tex">\mathrm{GCI}_\text{fine}^{21}</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">F</mi><mi class="v">s</mi></msub><annotation encoding="application/x-tex">F_s</annotation></semantics></math></td>
+<td>The uncertainty and the factor</td>
+</tr>
+</tbody>
+</table></div>
+<p>A result is then stated in the form</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">D</mi></msub><mo>=</mo><mn>0.3246</mn><mo>±</mo><mn>1.6</mn><mspace width="0.222em"></mspace><mi>%</mi><mspace width="1.0em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mrow><mtext mathvariant="normal">GCI, </mtext><mspace width="0.333em"></mspace></mrow><msub><mi class="v">F</mi><mi class="v">s</mi></msub><mo>=</mo><mn>1.25</mn><mo>,</mo><mspace width="0.222em"></mspace><mrow><mtext mathvariant="normal">fine mesh, </mtext><mspace width="0.333em"></mspace></mrow><mi class="v">N</mi><mo>=</mo><mn>1</mn><mspace width="0.167em"></mspace><mn>986</mn><mspace width="0.167em"></mspace><mn>420</mn><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+C_D = 0.3246 \pm 1.6\ \%\quad(\text{GCI, }F_s=1.25,\ \text{fine mesh, }N=1\,986\,420)
+</annotation></semantics></math></p>
+<p>and not as 0.3246 alone.</p>
+<h2 data-number="10.8" id="numerical-trust-the-time-step"><span class="header-section-number">10.8</span> The time step<a aria-label="Link to this section" class="headerlink" href="#numerical-trust-the-time-step">#</a></h2>
+<p>A transient case has a time-step error the mesh study does not measure. Two tools address it.</p>
+<p><strong>Time-step report.</strong> When a transient run ends, Run &amp; Monitor shows a folded time-step check headed by the run’s largest and mean Courant number, read from the solver log, with the time step compared with the case’s convective time scale <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">l</mi><mtext mathvariant="normal">ref</mtext></msub><mi>/</mi><msub><mi class="v">U</mi><mi>∞</mi></msub></mrow><annotation encoding="application/x-tex">l_\text{ref}/U_\infty</annotation></semantics></math> (from the <code>forceCoeffs</code> reference length and speed). A time step that gives fewer than 20 steps per time scale, or a high Courant number, is flagged in a warning above the fold. A steady run has no report.</p>
+<p><strong>Time-step convergence study.</strong> <code>orion time-step-study &lt;case&gt; --dt &lt;S&gt; [--ratio R] (--coefficient cd|cl|cm | --probe-field &lt;field&gt;)</code> copies a meshed transient case three times into a new <code>time-step-study-&lt;n&gt;</code> folder beside it, with time steps <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">Δ</mi><mi class="v">t</mi></mrow><annotation encoding="application/x-tex">\Delta t</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><mspace width="0.167em"></mspace><mi class="v">Δ</mi><mi class="v">t</mi></mrow><annotation encoding="application/x-tex">R\,\Delta t</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">R</mi><mn>2</mn></msup><mi class="v">Δ</mi><mi class="v">t</mi></mrow><annotation encoding="application/x-tex">R^2\Delta t</annotation></semantics></math> (<code>adjustTimeStep</code> off, ratio 2 by default), solves each to the same end time, and applies the same Richardson procedure as above with the time step in place of the cell size. The observed order is compared with the order of the case’s time scheme (Euler 1; backward and CrankNicolson 2), and the report states whether it is within 10 %. The end time must be a whole number of the coarsest step. Exit code 0 when the study completes, 1 when a run fails or the quantity cannot be read, 2 for an invalid input.</p>
+<h2 data-number="10.9" id="numerical-trust-numerical-uncertainty-and-validation"><span class="header-section-number">10.9</span> Numerical uncertainty and validation<a aria-label="Link to this section" class="headerlink" href="#numerical-trust-numerical-uncertainty-and-validation">#</a></h2>
+<p>The numerical uncertainty of a coefficient combines three parts as a root sum of squares:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">u</mi><mtext mathvariant="normal">num</mtext></msub><mo>=</mo><msqrt><mrow><msubsup><mi class="v">u</mi><mtext mathvariant="normal">mesh</mtext><mn>2</mn></msubsup><mo>+</mo><msubsup><mi class="v">u</mi><mtext mathvariant="normal">iter</mtext><mn>2</mn></msubsup><mo>+</mo><msubsup><mi class="v">u</mi><mrow><mi class="v">Δ</mi><mi class="v">t</mi></mrow><mn>2</mn></msubsup></mrow></msqrt></mrow><annotation encoding="application/x-tex">
+u_\text{num}=\sqrt{u_\text{mesh}^2+u_\text{iter}^2+u_{\Delta t}^2}
+</annotation></semantics></math></p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">u</mi><mtext mathvariant="normal">mesh</mtext></msub><annotation encoding="application/x-tex">u_\text{mesh}</annotation></semantics></math> is the fine-mesh GCI of the latest completed mesh study times the coefficient’s value, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">u</mi><mtext mathvariant="normal">iter</mtext></msub><annotation encoding="application/x-tex">u_\text{iter}</annotation></semantics></math> is the end-of-run iterative-error estimate from the coefficient history (the convergence report on Run &amp; Monitor), and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">u</mi><mrow><mi class="v">Δ</mi><mi class="v">t</mi></mrow></msub><annotation encoding="application/x-tex">u_{\Delta t}</annotation></semantics></math> is the time-step uncertainty of a time-step study. A part that was not estimated is named as missing, never taken as zero. In a parametric study, the <strong>Numerical uncertainty (NUM-09)</strong> fold of the Study results section shows how each case’s value was combined.</p>
+<p>A validation comparison follows ASME V&amp;V 20 <span class="citation" data-cites="asme2009">(<a href="bibliography.html#ref-asme2009" role="doc-biblioref">ASME 2009</a>)</span>. The comparison error is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">E</mi><mo>=</mo><mi class="v">S</mi><mo>−</mo><mi class="v">D</mi></mrow><annotation encoding="application/x-tex">E=S-D</annotation></semantics></math> (CFD minus measured). The validation uncertainty combines the numerical, input and measurement standard uncertainties:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">u</mi><mtext mathvariant="normal">val</mtext></msub><mo>=</mo><msqrt><mrow><msubsup><mi class="v">u</mi><mtext mathvariant="normal">num</mtext><mn>2</mn></msubsup><mo>+</mo><msubsup><mi class="v">u</mi><mtext mathvariant="normal">input</mtext><mn>2</mn></msubsup><mo>+</mo><msubsup><mi class="v">u</mi><mi class="v">D</mi><mn>2</mn></msubsup></mrow></msqrt></mrow><annotation encoding="application/x-tex">
+u_\text{val}=\sqrt{u_\text{num}^2+u_\text{input}^2+u_D^2}
+</annotation></semantics></math></p>
+<p>When <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo form="prefix" stretchy="true">|</mo><mi class="v">E</mi><mo form="postfix" stretchy="true">|</mo></mrow><mo>≤</mo><msub><mi class="v">u</mi><mtext mathvariant="normal">val</mtext></msub></mrow><annotation encoding="application/x-tex">|E|\le u_\text{val}</annotation></semantics></math> the comparison cannot resolve a model error. When <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo form="prefix" stretchy="true">|</mo><mi class="v">E</mi><mo form="postfix" stretchy="true">|</mo></mrow><mo>&gt;</mo><msub><mi class="v">u</mi><mtext mathvariant="normal">val</mtext></msub></mrow><annotation encoding="application/x-tex">|E|&gt;u_\text{val}</annotation></semantics></math> it can, and the table says <code>no: larger than the validation uncertainty</code>. In the Study results section, <strong>Load measured data (CSV)…</strong> overlays measured data on the results plot and lists the difference at each measured point (<strong>Difference from measured data</strong>); entering the three uncertainties adds the <strong>Validation uncertainty</strong> and <strong>Within validation uncertainty</strong> columns. A measured-data file gives its pedigree (source, citation, date, uncertainty, conditions, distribution) in <code>#</code> comment lines such as <code># source: NASA Langley 14x22 ft tunnel</code>; a missing item is named in the exported CSV.</p>
+<p><strong>Validation ranges.</strong> The <strong>Validation ranges</strong> part of the Study results section records the Mach number, Reynolds number, angle of attack, sideslip and configuration a measured data set covers (<strong>Add range</strong>, or <strong>Fill from measured data</strong>), saved in <code>&lt;project&gt;.validation.json</code>. A study case whose conditions lie outside every range of its configuration is marked extrapolated and the parameter outside is named; a configuration with no range is marked not validated.</p>
+<h2 data-number="10.10" id="numerical-trust-the-credibility-record"><span class="header-section-number">10.10</span> The credibility record<a aria-label="Link to this section" class="headerlink" href="#numerical-trust-the-credibility-record">#</a></h2>
+<p>The application keeps a <strong>credibility record</strong> for each run. It lists four items. An item is either <strong>Done</strong>, with the evidence, or <strong>Not Done</strong>, with the reason. Nothing is left blank, and nothing is assumed.</p>
+<div class="table-wrap"><table data-num="10.7" id="tbl:credibility">
+<caption><span class="caption-label">TBL 10.7</span> Credibility items.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Item</th>
+<th scope="col">Done when</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Mesh convergence (GCI)</td>
+<td>A completed convergence study covers this very run. Text: “Done — 1.6 % (Cd), verdict Pass (tolerance 2 %)”</td>
+</tr>
+<tr class="even">
+<td>Iterative convergence</td>
+<td>The run’s status is Converged (Chapter 13)</td>
+</tr>
+<tr class="odd">
+<td>Code verification basis</td>
+<td>You chose a case from the built-in reference library below for this run</td>
+</tr>
+<tr class="even">
+<td>Validation basis</td>
+<td>You chose a case from the built-in reference library below for this run</td>
+</tr>
+</tbody>
+</table></div>
+<p>A study covers a run when it was made from that run. The reasons that the first item can give for Not Done include: “no completed convergence study for this case”, “the latest convergence study of this case covers run 3, not this run”, and an unbound legacy study. A study from last week on a mesh you have since changed does not count for today’s run.</p>
+<p>The last two items refer to the built-in <strong><span class="idx" data-term="reference library" id="idx-numerical-trust-59">reference library</span></strong>, a set of cases with published answers that the application checks itself against. The ids and what each checks:</p>
+<div class="table-wrap"><table data-num="10.8" id="tbl:library">
+<caption><span class="caption-label">TBL 10.8</span> Reference library.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Id</th>
+<th scope="col">Checks</th>
+<th scope="col">Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>roache-gci</code></td>
+<td>The GCI calculation against Celik et al., Table 1</td>
+<td>1 % on GCI and order</td>
+</tr>
+<tr class="even">
+<td><code>flat-plate-forces</code></td>
+<td>Force coefficients on a flat plate</td>
+<td>1 %</td>
+</tr>
+<tr class="odd">
+<td><code>flat-plate-yplus</code></td>
+<td>Solved <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> on a flat plate</td>
+<td>10 %</td>
+</tr>
+<tr class="even">
+<td><code>pipe-wedge</code></td>
+<td>Laminar pipe flow in a wedge: velocity profile</td>
+<td>2 %</td>
+</tr>
+<tr class="odd">
+<td><code>flat-plate-mach6</code></td>
+<td>Heat flux, Mach 6 flat plate (Eckert)</td>
+<td>15 %</td>
+</tr>
+</tbody>
+</table></div>
+<p>These show that the program reproduces known answers. They are code verification and a first level of validation evidence. They are not a validation of your case: your flow, your mesh and your model are different, and you need your own comparison with experiment.</p>
+<p>The two bases are picked per run on History &amp; Trust; with <code>None</code> chosen the item reads <code>Not Done</code>. The choices are stored in <code>&lt;project&gt;.credibility.json</code> and the record is printed in reports under the heading “Credibility record — run N”.</p>
+<p>Beyond the four items, the same card on History &amp; Trust holds what a reviewer asks for next (Chapter 25 has the steps):</p>
+<ul>
+<li><strong>Intended use and acceptability criteria.</strong> What the results are for, and pass/fail criteria on CL, CD or Cm (a reference value and a tolerance, in percent of the reference or absolute), each judged against the mean of the last 10 % of the run’s force-coefficient samples.</li>
+<li><strong>Assumptions and limitations.</strong> A register that fills itself from the setup (steady or transient, incompressible or compressible, the turbulence model, wall functions or a resolved wall, symmetry planes, two-dimensional or axisymmetric meshes) and takes your own entries.</li>
+<li><strong>Compliance claim.</strong> A 14 CFR section, means of compliance, plan item and statement linked to the run.</li>
+<li><strong>Exports.</strong> A V&amp;V report, a validation and analysis report and an evidence package: a folder holding the case, the change history, the logs and the credibility documents with a SHA-256 manifest, which <code>orion import-evidence</code> checks and turns back into a runnable case.</li>
+</ul>
+<p>A project can also carry a handling marking (distribution statement, export-control warning, CUI banner), which is put on every report and export.</p>
+<h3 data-number="10.10.1" id="numerical-trust-out-of-date-meshes"><span class="header-section-number">10.10.1</span> Out-of-date meshes<a aria-label="Link to this section" class="headerlink" href="#numerical-trust-out-of-date-meshes">#</a></h3>
+<p>A result is only as good as the mesh it was computed on. Suppose you roll back a geometry change, or suppress a refinement-box edit (Chapter 16). The mesh in the project no longer corresponds to the case inputs. The application then marks the mesh and every result built on it <strong>out of date</strong>. The credibility record reports results built on an out-of-date mesh as such, and a new run is refused, with a message that names the change and the next step, until you re-mesh. The mark clears only when a comparison of the inputs shows that they are identical to those the mesh was built from.</p>
+<p>Chapter 16 describes this behaviour.</p>
+<h2 data-number="10.11" id="numerical-trust-key-points"><span class="header-section-number">10.11</span> Key points<a aria-label="Link to this section" class="headerlink" href="#numerical-trust-key-points">#</a></h2>
+<ul>
+<li>Verification asks whether the equations are solved correctly. Validation asks whether they are the right equations. A mesh study is verification.</li>
+<li>Discretisation error scales as <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">C</mi><mspace width="0.167em"></mspace><msup><mi class="v">h</mi><mi class="v">p</mi></msup></mrow><annotation encoding="application/x-tex">C\,h^{p}</annotation></semantics></math>. The observed order <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math> is measured from three meshes.</li>
+<li>Cell size is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">h</mi><mo>=</mo><msup><mi class="v">N</mi><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mi class="v">d</mi></mrow></msup></mrow><annotation encoding="application/x-tex">h=N^{-1/d}</annotation></semantics></math> with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">d</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">d=2</annotation></semantics></math> for cases with an <code>empty</code> or <code>wedge</code> patch, otherwise 3.</li>
+<li>GCI <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><msub><mi class="v">F</mi><mi class="v">s</mi></msub><mspace width="0.167em"></mspace><msub><mi class="v">e</mi><mi class="v">a</mi></msub><mi>/</mi><mrow><mo form="prefix" stretchy="true">(</mo><msup><mi class="v">r</mi><mi class="v">p</mi></msup><mo>−</mo><mn>1</mn><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">=F_s\,e_a/(r^{p}-1)</annotation></semantics></math> with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">F</mi><mi class="v">s</mi></msub><mo>=</mo><mn>1.25</mn></mrow><annotation encoding="application/x-tex">F_s=1.25</annotation></semantics></math> for three meshes. It is an uncertainty band on the fine-mesh value.</li>
+<li>Checks: monotonic sign (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">s</mi><mo>=</mo><mo>+</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">s=+1</annotation></semantics></math>), asymptotic ratio within 0.10 of 1, a sensible order.</li>
+<li>The application’s refinement ratio is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mn>2</mn></msqrt><annotation encoding="application/x-tex">\sqrt2</annotation></semantics></math> or 2. The verdict compares the GCI in percent with your tolerance.</li>
+<li>The credibility record always lists four items and gives a reason for each Not Done.</li>
+<li>Report a coefficient with its GCI, the <span class="idx" data-term="safety factor" id="idx-numerical-trust-60">safety factor</span> and the mesh size.</li>
+</ul>
+<h2 data-number="10.12" id="numerical-trust-check-your-understanding"><span class="header-section-number">10.12</span> Check your understanding<a aria-label="Link to this section" class="headerlink" href="#numerical-trust-check-your-understanding">#</a></h2>
+<ol type="1">
+<li>Three meshes have 80 000, 28 000 and 10 000 cells in 3D. Compute <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">h</mi><mn>1</mn></msub><annotation encoding="application/x-tex">h_1</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">h</mi><mn>2</mn></msub><annotation encoding="application/x-tex">h_2</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">h</mi><mn>3</mn></msub><annotation encoding="application/x-tex">h_3</annotation></semantics></math> (relative to each other) and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">r</mi><mn>21</mn></msub><annotation encoding="application/x-tex">r_{21}</annotation></semantics></math>.</li>
+<li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ϕ</mi><annotation encoding="application/x-tex">\phi</annotation></semantics></math> is 2.000, 2.100, 2.300 on the fine, medium and coarse meshes with a constant ratio <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">r</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">r=2</annotation></semantics></math>. What is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>?</li>
+<li>Why does the GCI use <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">F</mi><mi class="v">s</mi></msub><mo>=</mo><mn>1.25</mn></mrow><annotation encoding="application/x-tex">F_s=1.25</annotation></semantics></math> for three meshes and a higher factor for two?</li>
+<li>A study reports <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">G</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi></mrow><mo>=</mo><mn>0.8</mn><mspace width="0.222em"></mspace><mi>%</mi></mrow><annotation encoding="application/x-tex">\mathrm{GCI}=0.8\ \%</annotation></semantics></math> and an asymptotic ratio of 1.6. How much do you trust the 0.8 %?</li>
+<li>A colleague says “the GCI is 1 %, so my drag is within 1 % of the wind tunnel”. What is wrong with that?</li>
+</ol>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p><strong>Answers.</strong></p>
+<ol type="1">
+<li>Using <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">h</mi><mo>∝</mo><msup><mi class="v">N</mi><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>3</mn></mrow></msup></mrow><annotation encoding="application/x-tex">h\propto N^{-1/3}</annotation></semantics></math>: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">h</mi><mn>1</mn></msub><mo>:</mo><msub><mi class="v">h</mi><mn>2</mn></msub><mo>:</mo><msub><mi class="v">h</mi><mn>3</mn></msub><mo>=</mo><msup><mn>80000</mn><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>3</mn></mrow></msup><mo>:</mo><msup><mn>28000</mn><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>3</mn></mrow></msup><mo>:</mo><msup><mn>10000</mn><mrow><mo>−</mo><mn>1</mn><mi>/</mi><mn>3</mn></mrow></msup><mo>=</mo><mn>0.02321</mn><mo>:</mo><mn>0.03293</mn><mo>:</mo><mn>0.04642</mn></mrow><annotation encoding="application/x-tex">h_1:h_2:h_3 = 80000^{-1/3}:28000^{-1/3}:10000^{-1/3}=0.02321:0.03293:0.04642</annotation></semantics></math>. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">r</mi><mn>21</mn></msub><mo>=</mo><mn>0.03293</mn><mi>/</mi><mn>0.02321</mn><mo>=</mo><mn>1.419</mn></mrow><annotation encoding="application/x-tex">r_{21}=0.03293/0.02321=1.419</annotation></semantics></math> (equivalently <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mo form="prefix" stretchy="true">(</mo><mn>80000</mn><mi>/</mi><mn>28000</mn><mo form="postfix" stretchy="true">)</mo></mrow><mrow><mn>1</mn><mi>/</mi><mn>3</mn></mrow></msup><mo>=</mo><msup><mn>2.857</mn><mrow><mn>1</mn><mi>/</mi><mn>3</mn></mrow></msup><mo>=</mo><mn>1.419</mn></mrow><annotation encoding="application/x-tex">(80000/28000)^{1/3}=2.857^{1/3}=1.419</annotation></semantics></math>).</li>
+<li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ε</mi><mn>21</mn></msub><mo>=</mo><mn>0.100</mn></mrow><annotation encoding="application/x-tex">\varepsilon_{21}=0.100</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ε</mi><mn>32</mn></msub><mo>=</mo><mn>0.200</mn></mrow><annotation encoding="application/x-tex">\varepsilon_{32}=0.200</annotation></semantics></math>. With constant <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">p</mi><mo>=</mo><mo>ln</mo><mrow><mo form="prefix" stretchy="true">(</mo><mn>0.200</mn><mi>/</mi><mn>0.100</mn><mo form="postfix" stretchy="true">)</mo></mrow><mi>/</mi><mo>ln</mo><mn>2</mn><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">p=\ln(0.200/0.100)/\ln2=1</annotation></semantics></math>. This is first-order convergence.</li>
+<li>With three meshes the order is measured, so the data support the estimate. With two meshes the order is assumed, and the larger factor (3.0) covers the extra uncertainty.</li>
+<li>Little. The ratio is far from 1, so the meshes are not in the asymptotic range and the GCI formula’s assumption fails. Refine further.</li>
+<li>The GCI is an estimate of the discretisation error only. It says how far the result is from the mesh-independent value of the same model. The distance to the wind tunnel also includes the turbulence-model error, the geometry and boundary condition errors and the experimental uncertainty. That is a validation question.</li>
+</ol>
+</div>
+<aside class="footnotes footnotes-end-of-document" id="footnotes" role="doc-endnotes">
+<hr/>
+<ol>
+<li id="fn1"><p>After Roache <span class="citation" data-cites="roache1998">(<a href="bibliography.html#ref-roache1998" role="doc-biblioref">Roache 1998</a>)</span> and Oberkampf and Roy <span class="citation" data-cites="oberkampf2010">(<a href="bibliography.html#ref-oberkampf2010" role="doc-biblioref">Oberkampf and Roy 2010</a>)</span>.<a class="footnote-back" href="#fnref1" role="doc-backlink">↩︎</a></p></li>
+<li id="fn2"><p>Data from Table <a class="xref xref-tbl" href="numerical-trust.html#tbl:example">Table 10.3</a>. Curve: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ϕ</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">h</mi><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><msub><mi class="v">ϕ</mi><mtext mathvariant="normal">ext</mtext></msub><mo>+</mo><mi class="v">C</mi><msup><mi class="v">h</mi><mi class="v">p</mi></msup></mrow><annotation encoding="application/x-tex">\phi(h)=\phi_\text{ext}+C h^{p}</annotation></semantics></math> through the three points.<a class="footnote-back" href="#fnref2" role="doc-backlink">↩︎</a></p></li>
+</ol>
+</aside>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/15-numerical-trust.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="forces-and-coefficients.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 9: Forces and Coefficients</span></a><a class="pager-next" rel="next" href="projects-history-and-recovery.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 11: Projects, History and Recovery</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#numerical-trust-what-you-will-learn">What you will learn</a></li><li class="toc-l2"><a href="#numerical-trust-why-a-number-needs-more-than-a-converged-run">Why a number needs more than a converged run</a></li><li class="toc-l2"><a href="#numerical-trust-sources-of-error">Sources of error</a></li><li class="toc-l2"><a href="#numerical-trust-discretisation-error-and-its-order">Discretisation error and its order</a></li><li class="toc-l3"><a href="#numerical-trust-cell-size">Cell size</a></li><li class="toc-l2"><a href="#numerical-trust-the-observed-order-and-the-gci">The observed order and the GCI</a></li><li class="toc-l3"><a href="#numerical-trust-safety-factors">Safety factors</a></li><li class="toc-l3"><a href="#numerical-trust-worked-example">Worked example</a></li><li class="toc-l3"><a href="#numerical-trust-a-published-check">A published check</a></li><li class="toc-l3"><a href="#numerical-trust-when-the-method-does-not-apply">When the method does not apply</a></li><li class="toc-l2"><a href="#numerical-trust-the-application-s-mesh-study">The application’s mesh study</a></li><li class="toc-l3"><a href="#numerical-trust-limits-of-the-study">Limits of the study</a></li><li class="toc-l2"><a href="#numerical-trust-reporting-numerical-uncertainty">Reporting numerical uncertainty</a></li><li class="toc-l2"><a href="#numerical-trust-the-time-step">The time step</a></li><li class="toc-l2"><a href="#numerical-trust-numerical-uncertainty-and-validation">Numerical uncertainty and validation</a></li><li class="toc-l2"><a href="#numerical-trust-the-credibility-record">The credibility record</a></li><li class="toc-l3"><a href="#numerical-trust-out-of-date-meshes">Out-of-date meshes</a></li><li class="toc-l2"><a href="#numerical-trust-key-points">Key points</a></li><li class="toc-l2"><a href="#numerical-trust-check-your-understanding">Check your understanding</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

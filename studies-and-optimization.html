@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>23 Studies and Optimization - ORION User Guide</title>
+<meta name="description" content="Parametric studies in ORION: parameters, the study matrix, running cases through the queue, results, stability derivatives, comparison studies and branching. What exists today and what does not.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="23 Studies and Optimization - ORION User Guide">
+<meta property="og:description" content="Parametric studies in ORION: parameters, the study matrix, running cases through the queue, results, stability derivatives, comparison studies and branching. What exists today and what does not.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/studies-and-optimization.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html" aria-current="page"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+  <ul class="nav-sections">
+  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part III</span><span class="sep" aria-hidden="true">/</span><span>Chapter 23</span><span class="status-tag" data-status="DRAFT">DRAFT</span></p>
+    <h1 id="studies-and-optimization">Studies and Optimization</h1>
+<p class="lede">Parametric studies in ORION: parameters, the study matrix, running cases through the queue, results, stability derivatives, comparison studies and branching. What exists today and what does not.</p>  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l3"><a href="#studies-and-optimization-where-things-are">Where things are</a></li><li class="toc-l3"><a href="#studies-and-optimization-parameters">Parameters</a></li><li class="toc-l3"><a href="#studies-and-optimization-the-study-matrix">The study matrix</a></li><li class="toc-l3"><a href="#studies-and-optimization-your-first-study-an-alpha-sweep">Your first study: an alpha sweep</a></li><li class="toc-l3"><a href="#studies-and-optimization-reading-the-results">Reading the results</a></li><li class="toc-l3"><a href="#studies-and-optimization-stability-and-control-derivatives">Stability and control derivatives</a></li><li class="toc-l3"><a href="#studies-and-optimization-envelope-load-cases">Envelope load cases</a></li><li class="toc-l3"><a href="#studies-and-optimization-compare-studies-schemes-and-turbulence-models">Compare studies: schemes and turbulence models</a></li><li class="toc-l3"><a href="#studies-and-optimization-branching-a-case">Branching a case</a></li><li class="toc-l3"><a href="#studies-and-optimization-refining-the-mesh-between-runs">Refining the mesh between runs</a></li><li class="toc-l3"><a href="#studies-and-optimization-mesh-convergence-gci-study">Mesh convergence (GCI) study</a></li><li class="toc-l3"><a href="#sec:studies-cli">Command-line equivalents</a></li><li class="toc-l3"><a href="#sec:studies-not-yet">Not yet</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<p>One run answers one question. A design question (“how does lift change from -2° to 12° angle of attack?”, “which turbulence model should I trust here?”) needs many runs that differ in one thing and are otherwise identical. ORION calls that a <strong>study</strong>. This chapter covers every study tool that exists in the application today, in the order you use them.</p>
+<p>::: important {title=“Studies, not an optimizer”} ORION has <strong>no optimization loop</strong>: nothing searches the parameter space for you, adjusts a design toward a target, or fits a surrogate model. You choose the cases, ORION runs them and tabulates the answers, and you decide what to change next. The tools below (the study matrix, the results table, derivatives and comparison studies) are the building blocks for that manual loop. See Not yet (<a class="xref xref-sec" href="studies-and-optimization.html#sec:studies-not-yet">Section 23.0.13</a>) at the end. :::</p>
+<h3 data-number="23.0.1" id="studies-and-optimization-where-things-are"><span class="header-section-number">23.0.1</span> Where things are<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-where-things-are">#</a></h3>
+<p>The study tools live on the <strong>Case Setup</strong> tab, under the four-step wizard, in a panel named <strong>Study</strong>. Its sections are collapsible, and a search box (<code>Search Study options</code>) plus a <strong>Show advanced options</strong> switch sit above them:</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Section</th>
+<th scope="col">What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Parameters</strong></td>
+<td>The named quantities a study can vary.</td>
+</tr>
+<tr class="even">
+<td><strong>Study matrix</strong></td>
+<td>Which combinations of parameter values make up the study, and <strong>Run study</strong>.</td>
+</tr>
+<tr class="odd">
+<td><strong>Study results</strong></td>
+<td>The table and plot of the finished cases, export, measured data, merging.</td>
+</tr>
+<tr class="even">
+<td><strong>Stability and control derivatives</strong></td>
+<td>Slopes of the coefficients against a swept parameter.</td>
+</tr>
+<tr class="odd">
+<td><strong>Envelope load cases</strong></td>
+<td>A form that fills the matrix with flight-envelope corner points.</td>
+</tr>
+<tr class="even">
+<td><strong>Validation ranges</strong></td>
+<td>The conditions a validation comparison covers.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Some tools sit elsewhere: the run queue is on <strong>Run &amp; Monitoring</strong>, the study animation is on <strong>Post-Processing</strong>, and the mesh convergence (GCI) study is on <strong>History &amp; Trust</strong>. Two things are command-line only: <code>branch-case</code> and <code>compare-study</code> (see Command-line equivalents (<a class="xref xref-sec" href="studies-and-optimization.html#sec:studies-cli">Section 23.0.12</a>)).</p>
+<p>A study starts from a case that <strong>Case Setup has already written</strong>. Without one, <strong>Run study</strong> refuses with “There is no case written from Case Setup yet. Finish Case Setup and write the case, then run the study.”</p>
+<h3 data-number="23.0.2" id="studies-and-optimization-parameters"><span class="header-section-number">23.0.2</span> Parameters<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-parameters">#</a></h3>
+<p>A parameter has a <strong>Name</strong> (such as <code>alpha</code> or <code>flap</code>), a <strong>Type</strong>, a <strong>Value</strong> and, with advanced options on, an optional <strong>Range</strong> (<strong>Lowest</strong> and <strong>Highest</strong>) and <strong>Expression</strong>. Choose a type and its unit follows from it. The types are:</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Group</th>
+<th scope="col">Types</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Flow condition</td>
+<td>Velocity, Mach number, Altitude</td>
+</tr>
+<tr class="even">
+<td>Angle</td>
+<td>Angle of attack (alpha), Sideslip (beta), Roll (gamma)</td>
+</tr>
+<tr class="odd">
+<td>Control surface deflection</td>
+<td>Aileron, Flap, Elevator, Rudder and Gear deflection</td>
+</tr>
+</tbody>
+</table></div>
+<p>To add one, fill in <strong>Parameter name</strong>, <strong>Parameter type</strong> and <strong>Parameter value</strong>, then click <strong>Add parameter</strong> (or press Enter). <strong>Remove</strong> on a row deletes it. Parameter edits go into the change history like any other setting.</p>
+<p>An <strong>Expression</strong> works a value out from other parameters, for example <code>2 * alpha</code>. The grammar is plain arithmetic: numbers, parameter names, <code>+ - * /</code>, <code>^</code> for power, parentheses, <code>sin cos tan</code> (arguments in degrees), <code>asin acos atan</code> (results in degrees), <code>sqrt abs min max</code>, and <code>pi</code>.</p>
+<h4 data-number="23.0.2.1" id="studies-and-optimization-what-a-parameter-changes-in-the-case"><span class="header-section-number">23.0.2.1</span> What a parameter changes in the case<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-what-a-parameter-changes-in-the-case">#</a></h4>
+<p>Only some parameters change the case files. <strong>Run study</strong> tells you the others cannot yet:</p>
+<ul>
+<li><strong>Angle of attack, sideslip and velocity</strong> always change the case: the inflow direction, the force axes and the inflow speed.</li>
+<li><strong>Mach number</strong> changes the speed unless a Velocity parameter is also present (velocity wins). <strong>Altitude</strong> acts only through a Mach number.</li>
+<li><strong>A control surface deflection</strong> changes the case only when it has a <strong>hinge</strong>. Click <strong>Set hinge</strong> on its row, choose the <strong>Surface</strong> (a patch named on the Geometry tab) and the hinge point and axis. A deflection with no hinge shows “Not set: this deflection changes no geometry.” and <strong>Run study</strong> refuses to vary it. <strong>Clear hinge</strong> removes it.</li>
+<li><strong>Roll (gamma)</strong> and <strong>Gear deflection</strong> are not bound to a case setting; varying one is refused with a message naming the parameter.</li>
+</ul>
+<p>Angles must stay within ±90°, and the inflow speed must be above 0.</p>
+<h3 data-number="23.0.3" id="studies-and-optimization-the-study-matrix"><span class="header-section-number">23.0.3</span> The study matrix<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-the-study-matrix">#</a></h3>
+<p>The matrix turns parameters into cases. Choose a <strong>Matrix type</strong>:</p>
+<ul>
+<li><strong>Full factorial</strong>: every combination of the factors’ values. Two factors with 5 and 3 values make 15 cases.</li>
+<li><strong>One factor at a time</strong>: each factor varies in turn while the others stay at their base values.</li>
+<li><strong>Explicit list of cases</strong>: you write each case yourself.</li>
+</ul>
+<p>For the first two, click <strong>Add factor</strong>. Pick the parameter in <strong>Factor n parameter</strong> and give its values in <strong>Factor n values</strong>, either as a list (<code>0, 4, 8</code>) or as <code>first:last:count</code> (<code>-2:10:7</code> gives seven evenly spaced values from -2 to 10). A range needs at least two values. For an explicit list, click <strong>Add case</strong> and type the case’s values as <code>name = value</code> pairs. <strong>Remove</strong> deletes a factor or a case.</p>
+<p>The cases appear in a preview table (columns <strong>Case</strong>, <strong>Folder</strong>, <strong>Settings</strong>), at most 200 rows shown. A full factorial that would exceed 10 000 cases is refused with a message to use fewer values. <strong>Export cases (CSV)…</strong> saves the case list to a file you can open in a spreadsheet or check in with your records.</p>
+<h4 data-number="23.0.3.1" id="studies-and-optimization-running-the-study"><span class="header-section-number">23.0.3.1</span> Running the study<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-running-the-study">#</a></h4>
+<p>Click <strong>Run study</strong>. ORION makes one folder per case inside <code>&lt;project name&gt;.study</code>, next to the project, writes each case’s <code>study_case.json</code> (its parameter values), and puts the cases in the run queue. A progress line reads “Copying n study cases: x of y MB”. <strong>Cancel study copy</strong> (or Escape) stops the copy. If ORION closed during the copy, the next <strong>Run study</strong> removes the unfinished folder and starts again.</p>
+<p>The cases do <strong>not</strong> start by themselves. The message after a successful <strong>Run study</strong> says “Open Run &amp; Monitoring and press Run queue to run them.” The run queue solves several cases at once, one core each; a case that fails does not stop the others, and you can cancel one running case without stopping the rest.</p>
+<p>Three behaviours save time:</p>
+<ul>
+<li><strong>Shared mesh.</strong> When the study changes only the flow (no control surface turns), the mesh is copied once into <code>&lt;project name&gt;.study/shared-polyMesh</code> and every case links to it. Cases with a turning control surface each get their own mesh, because the geometry differs.</li>
+<li><strong>Re-running updates, it does not redo.</strong> Press <strong>Run study</strong> on a study that already exists and only the cases no existing case has (same parameter values) are made and queued, numbered after the others. Existing cases are not touched, and cases you removed from the matrix are kept.</li>
+<li><strong>Warm start.</strong> Tick <strong>Warm start: begin each case from the nearest completed case</strong>. Each case then maps the solution of the nearest finished case (nearest in the parameter values) instead of starting from the inflow values. It needs the cases to share one mesh. A case with no completed neighbour yet starts cold, and its <code>study_case.json</code> says why.</li>
+</ul>
+<h3 data-number="23.0.4" id="studies-and-optimization-your-first-study-an-alpha-sweep"><span class="header-section-number">23.0.4</span> Your first study: an alpha sweep<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-your-first-study-an-alpha-sweep">#</a></h3>
+<p>This walk-through varies angle of attack on a case you have already meshed and set up (the NACA 0012 of <a href="example-airfoil-2d-naca0012.html">Example 2</a> is a good one).</p>
+<ol type="1">
+<li>Open <strong>Case Setup</strong>, finish the wizard and write the case, so the case folder has a <code>system/controlDict</code> and a <code>0/U</code>.</li>
+<li>In the <strong>Study</strong> panel, open <strong>Parameters</strong>. Type <code>alpha</code> as the <strong>Parameter name</strong>, choose <strong>Angle of attack (alpha)</strong> as the type, enter <code>0</code> as the value, and click <strong>Add parameter</strong>.</li>
+<li>Open <strong>Study matrix</strong>. Leave <strong>Matrix type</strong> on <strong>Full factorial</strong> and click <strong>Add factor</strong>. Choose <code>alpha</code> as the parameter and enter <code>-2:10:7</code> as the values (seven cases, every 2°).</li>
+<li>Check the preview table: seven rows, case folders <code>case-001</code> to <code>case-007</code>. Click <strong>Export cases (CSV)…</strong> if you want the list on file.</li>
+<li>Tick <strong>Warm start</strong> if you like, then click <strong>Run study</strong>. Wait for the copy to finish.</li>
+<li>Go to <strong>Run &amp; Monitoring</strong> and press <strong>Run queue</strong>. Watch the cases solve.</li>
+<li>Return to <strong>Case Setup &gt; Study &gt; Study results</strong>. Press <strong>Refresh</strong> if the table is empty. Under <strong>Plot</strong>, choose a coefficient (for example <code>Cl</code>) and <code>alpha</code> under <strong>against</strong> to see the lift curve. Click a column header to sort the table by it. <strong>Export results (CSV)…</strong> saves the table.</li>
+</ol>
+<p>To add more angles later, add values to the factor and click <strong>Run study</strong> again: only the new cases are made.</p>
+<h3 data-number="23.0.5" id="studies-and-optimization-reading-the-results"><span class="header-section-number">23.0.5</span> Reading the results<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-reading-the-results">#</a></h3>
+<p><strong>Study results</strong> reads each case folder’s force-coefficient file and shows:</p>
+<ul>
+<li>a <strong>table</strong> of case, settings, parameters, time (iteration), every coefficient and a status; up to 500 rows are shown, and clicking a header sorts by that column;</li>
+<li>a <strong>plot</strong> of any coefficient against any parameter (<strong>Plot</strong> … <strong>against</strong> …);</li>
+<li>for every coefficient, a <code>&lt;coefficient&gt; uncertainty</code> column and, once measured data is loaded, a <code>&lt;coefficient&gt; comparison error</code> column. The uncertainty is the combination of the mesh (GCI), iteration and time-step parts that have been estimated (shown under <strong>Numerical uncertainty (NUM-09)</strong>). It reads <code>unquantified</code> when none exists; it is never blank and never 0 for “unknown”. See <a href="numerical-trust.html">Numerical trust</a>.</li>
+</ul>
+<p>The panel says “Reading the study’s results…” while it loads and shows an empty message (“No study results yet. Press Run study above, run the queued cases …”) before there is anything to read.</p>
+<h4 data-number="23.0.5.1" id="studies-and-optimization-out-of-date-cases"><span class="header-section-number">23.0.5.1</span> Out-of-date cases<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-out-of-date-cases">#</a></h4>
+<p>Each case remembers the Case Setup it was made from. If you change Case Setup afterwards, the affected cases are listed as <code>out of date</code> with a note above the table. <strong>Remake out-of-date cases…</strong> opens a confirmation: “Delete and remake” removes each listed case folder, results included, and makes it again from the current setup, then queues it. <strong>Cancel</strong> is the default. A case no longer in the matrix is kept.</p>
+<h4 data-number="23.0.5.2" id="studies-and-optimization-measured-data"><span class="header-section-number">23.0.5.2</span> Measured data<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-measured-data">#</a></h4>
+<p>Click <strong>Load measured data (CSV)…</strong> to overlay wind-tunnel or flight-test points on the plot. The file is a table with one header line naming its columns (<code>alpha,CL</code>); commas, semicolons, tabs or spaces separate the fields; lines starting with <code>#</code> are comments. Columns are matched by name (case does not matter), and a two-column file is read as x then y. Comment lines such as <code># source: …</code>, <code># uncertainty: …</code> and <code># conditions: …</code> are kept as the data’s pedigree.</p>
+<p><strong>Difference from measured data</strong> lists, at each measured point, the CFD value (linearly interpolated between the two nearest cases, never extrapolated: a point outside the study range is marked “outside the study’s range”) and the difference. <strong>Export differences (CSV)…</strong> writes it. <strong>Remove measured data</strong> clears the overlay.</p>
+<h4 data-number="23.0.5.3" id="studies-and-optimization-merging-two-studies"><span class="header-section-number">23.0.5.3</span> Merging two studies<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-merging-two-studies">#</a></h4>
+<p><strong>Merge with another study (CSV)…</strong> combines the results table with a second exported table. The merged table has a <code>study</code> column first. Two rows with the same value for every parameter are duplicates; ORION keeps the one with results, and otherwise the one from the second (newer) table. The command line does the same: <code>orion merge-studies FIRST.csv SECOND.csv --out merged.csv</code>.</p>
+<h4 data-number="23.0.5.4" id="studies-and-optimization-animation"><span class="header-section-number">23.0.5.4</span> Animation<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-animation">#</a></h4>
+<p>On <strong>Post-Processing</strong>, <strong>Export study animation (PNG sequence)…</strong> shows each study case in turn, in case order, and writes one frame per case that has results.</p>
+<h3 data-number="23.0.6" id="studies-and-optimization-stability-and-control-derivatives"><span class="header-section-number">23.0.6</span> Stability and control derivatives<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-stability-and-control-derivatives">#</a></h3>
+<p>For a study that varies angle of attack, sideslip or a control deflection, <strong>Stability and control derivatives</strong> gives the slope of each coefficient against the swept parameter.</p>
+<ol type="1">
+<li>Choose the <strong>Swept parameter</strong> (alpha, beta, or the control surface’s name). Choose the parameters that hold each case’s angle of attack and sideslip if they are not named <code>alpha</code> and <code>beta</code>; <code>(none, 0°)</code> means the angle is zero.</li>
+<li>Set <strong>Reference alpha0 (deg)</strong> and <strong>beta0 (deg)</strong>: the stability and wind axes are fixed at this condition and do not move with the sweep.</li>
+<li>Tick the <strong>Axes</strong> you want: <strong>Body</strong>, <strong>Stability</strong>, <strong>Wind</strong>. At least one is needed.</li>
+<li>Click <strong>Compute derivatives</strong>. Every derivative (CX, CY, CZ, Cl, Cm, Cn) appears per degree and per radian.</li>
+<li><strong>Export derivatives (CSV)…</strong> writes the file, with the sign convention, axes and reference values as comment lines at the top.</li>
+</ol>
+<p>Each derivative is a least-squares slope over the cases that share every other varied parameter, and each row carries the number of points and the <strong>largest fit residual</strong>, so you can see when the response is not linear over your range. Needing at least two distinct values of the swept parameter, a one-case “sweep” gives nothing. The derivatives file has no separate uncertainty column; the fit residual is its measure of quality. The headless version is <code>orion study-derivatives &lt;study folder&gt; --out FILE --sweep alpha|beta|&lt;control&gt;</code>, with <code>--alpha-param</code>, <code>--beta-param</code>, <code>--alpha0</code>, <code>--beta0</code> and <code>--axes body,stability,wind</code>.</p>
+<h3 data-number="23.0.7" id="studies-and-optimization-envelope-load-cases"><span class="header-section-number">23.0.7</span> Envelope load cases<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-envelope-load-cases">#</a></h3>
+<p>For certification-style load cases, <strong>Envelope load cases</strong> fills the matrix with the corner points of a flight envelope. Enter <strong>V_A (m/s)</strong>, <strong>V_C (m/s)</strong>, <strong>V_D (m/s)</strong>, <strong>Positive load factor</strong> and <strong>Negative load factor</strong>, the <strong>Gust points</strong> as <code>name speed delta_n</code> entries separated by semicolons (<code>C 130 0.8; D 160 0.6</code>), and the <strong>Altitudes (m)</strong>. Optionally give <strong>Wing loading (Pa, optional)</strong>, <strong>Lift slope (per deg)</strong> and <strong>Zero-lift angle (deg)</strong> so each case also gets an angle of attack. The study needs a Mach number and an altitude parameter first; the form tells you if either is missing. <strong>Make load cases</strong> replaces the matrix with an explicit list: the manoeuvre corner points A, D, E and F and the gust points at each altitude, each labelled (<code>A at 0 m, n = 2.5</code>) in the matrix, the study case record and the cases CSV.</p>
+<p><strong>Validation ranges</strong> records the conditions a validation comparison covers (<strong>Add range</strong>, or <strong>Fill from measured data</strong>). The results table then gets a <strong>Validation</strong> column marking each case as within range or extrapolated.</p>
+<h3 data-number="23.0.8" id="studies-and-optimization-compare-studies-schemes-and-turbulence-models"><span class="header-section-number">23.0.8</span> Compare studies: schemes and turbulence models<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-compare-studies-schemes-and-turbulence-models">#</a></h3>
+<p>A comparison study asks “how much does this modelling choice change my answer?”. It is <strong>command line only</strong> today:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion compare-study CASE --setup case-setup.toml --vary schemes
+orion compare-study CASE --setup case-setup.toml --vary turbulence</code></pre></div>
+<p><code>CASE</code> is a written, meshed case; <code>--setup</code> is the file from <strong>Case Setup &gt; Export setup</strong>. ORION makes one case per option in a new <code>compare-&lt;setting&gt;-&lt;n&gt;.study</code> folder beside the case, keeping the mesh and rewriting each case from the setup with only that setting changed:</p>
+<ul>
+<li><code>--vary schemes</code>: first-order upwind, second-order linearUpwind, limited limitedLinear;</li>
+<li><code>--vary turbulence</code>: kEpsilon, kOmegaSST, SpalartAllmaras (each with its own <code>0/</code> fields).</li>
+</ul>
+<p>Other options are <code>--length-unit</code> (mm, cm, m, in, ft; default m), <code>--parallel n</code> (cases at once; default 1) and <code>--openfoam DISTRIBUTION:VERSION</code>. The cases are solved, then each case’s final force coefficients are printed to stdout as CSV with <code>max-min</code> and <code>percent-of-mean</code> spread rows. The study folder also holds <code>comparison-table.csv</code> and <code>comparison-plot.pdf</code>, and each case’s <code>study_case.json</code> records its option, so <strong>Study results</strong> reads the folder too. Exit code 0 means the study completed, 1 a failed run, 2 an invalid input (unknown <code>--vary</code>, unreadable setup).</p>
+<p>The spread is the point: a 35 % spread across three schemes tells you the answer is scheme-dependent, whatever the individual numbers say.</p>
+<h3 data-number="23.0.9" id="studies-and-optimization-branching-a-case"><span class="header-section-number">23.0.9</span> Branching a case<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-branching-a-case">#</a></h3>
+<p>To try one change without touching the original, branch it (command line only):</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion branch-case CASE --out NEWDIR --set speed=40</code></pre></div>
+<p>The copy keeps the mesh by hard link (falling back to a copy), so a large case branches in seconds, and changes one setting in the copy only. <code>--set</code> takes <code>speed</code> (inlet speed, m/s), <code>alpha</code>, <code>beta</code> (degrees), <code>end_time</code>, <code>delta_t</code>, <code>write_interval</code> or <code>kinematic_viscosity</code>. <code>branch_case.json</code> in the new folder names the parent and the change. <code>NEWDIR</code> must not exist or be empty. If you re-mesh the branch, its mesh is made private first, so the two cases never affect each other.</p>
+<h3 data-number="23.0.10" id="studies-and-optimization-refining-the-mesh-between-runs"><span class="header-section-number">23.0.10</span> Refining the mesh between runs<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-refining-the-mesh-between-runs">#</a></h3>
+<p>After a run, the <strong>Run queue</strong> offers <strong>Refine from result</strong>: it picks the cells where a field’s gradient is largest (you choose the fraction), splits them, copies the case, and maps the solution onto the finer mesh for the next run. Use it to put resolution where the flow needs it. Check the second run’s first residuals: the mapped solution is piecewise constant inside each split cell, so they start higher than the first run’s last ones, and a re-run from it is not the same as a clean start on a fine mesh.</p>
+<h3 data-number="23.0.11" id="studies-and-optimization-mesh-convergence-gci-study"><span class="header-section-number">23.0.11</span> Mesh convergence (GCI) study<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-mesh-convergence-gci-study">#</a></h3>
+<p>A parametric study varies the <em>flow</em>. A convergence study varies the <em>mesh</em> to show that your answer does not depend on it. On <strong>History &amp; Trust</strong>, <strong>New Convergence Study…</strong> opens a form with <strong>Refinement ratio</strong>, <strong>Output quantities</strong> and <strong>GCI tolerance (%)</strong>; <strong>Start study</strong> copies the case into three meshes (“Preparing meshes — copying the case for the three-mesh study…”) and runs them. Each mesh records its mesh version, and a study whose mesh has changed on disk is flagged with the instruction to start a new one. The result feeds the mesh part of the numerical uncertainty above. <a href="numerical-trust.html">Numerical trust</a> explains the method; the command-line <code>orion time-step-study</code> does the same for the time step of a transient case.</p>
+<h3 data-number="23.0.12" id="sec:studies-cli"><span class="header-section-number">23.0.12</span> Command-line equivalents<a aria-label="Link to this section" class="headerlink" href="#sec:studies-cli">#</a></h3>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th scope="col">Task</th>
+<th scope="col">Command</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Run a list of flow combinations with no GUI</td>
+<td><code>orion run-script SWEEP.toml --headless</code> (or <code>orion --headless SWEEP.toml</code>)</td>
+</tr>
+<tr class="even">
+<td>Compare schemes or turbulence models</td>
+<td><code>orion compare-study CASE --setup FILE --vary schemes\|turbulence</code></td>
+</tr>
+<tr class="odd">
+<td>Branch a case with one change</td>
+<td><code>orion branch-case CASE --out DIR --set name=value</code></td>
+</tr>
+<tr class="even">
+<td>Derivatives from a finished study</td>
+<td><code>orion study-derivatives STUDY --out FILE --sweep alpha</code></td>
+</tr>
+<tr class="odd">
+<td>Merge two results tables</td>
+<td><code>orion merge-studies FIRST.csv SECOND.csv --out FILE</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>There is no <code>orion sweep</code> command; the headless sweep is <code>run-script</code>. A sweep file lists its combinations explicitly (no cartesian product) and may vary <code>end_time</code>, <code>delta_t</code>, <code>write_interval</code>, <code>kinematic_viscosity</code>, <code>alpha_deg</code>, <code>beta_deg</code> and <code>inlet_speed</code>. <a href="example-reproducible-study-headless.html">Example 6</a> documents the file and the exit codes (0 success, 1 operational failure, 2 invalid invocation).</p>
+<h3 data-number="23.0.13" id="sec:studies-not-yet"><span class="header-section-number">23.0.13</span> Not yet<a aria-label="Link to this section" class="headerlink" href="#sec:studies-not-yet">#</a></h3>
+<p>Not built: any optimization loop (gradient-based, adjoint, genetic or surrogate-driven), design-of-experiments beyond the three matrix types, a Study-panel button for <code>compare-study</code> or <code>branch-case</code> (both are command-line only), and derivative uncertainty columns. Planned items are tracked in <a href="limitations-and-roadmap.html">Limitations and roadmap</a>.</p>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/40-studies-and-optimization.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="paraview.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 22: ParaView and VTK export</span></a><a class="pager-next" rel="next" href="advanced-physics-templates.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 24: Advanced physics templates</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l3"><a href="#studies-and-optimization-where-things-are">Where things are</a></li><li class="toc-l3"><a href="#studies-and-optimization-parameters">Parameters</a></li><li class="toc-l3"><a href="#studies-and-optimization-the-study-matrix">The study matrix</a></li><li class="toc-l3"><a href="#studies-and-optimization-your-first-study-an-alpha-sweep">Your first study: an alpha sweep</a></li><li class="toc-l3"><a href="#studies-and-optimization-reading-the-results">Reading the results</a></li><li class="toc-l3"><a href="#studies-and-optimization-stability-and-control-derivatives">Stability and control derivatives</a></li><li class="toc-l3"><a href="#studies-and-optimization-envelope-load-cases">Envelope load cases</a></li><li class="toc-l3"><a href="#studies-and-optimization-compare-studies-schemes-and-turbulence-models">Compare studies: schemes and turbulence models</a></li><li class="toc-l3"><a href="#studies-and-optimization-branching-a-case">Branching a case</a></li><li class="toc-l3"><a href="#studies-and-optimization-refining-the-mesh-between-runs">Refining the mesh between runs</a></li><li class="toc-l3"><a href="#studies-and-optimization-mesh-convergence-gci-study">Mesh convergence (GCI) study</a></li><li class="toc-l3"><a href="#sec:studies-cli">Command-line equivalents</a></li><li class="toc-l3"><a href="#sec:studies-not-yet">Not yet</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>

@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en" data-guide-version="0.1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8 Numerical Methods - ORION User Guide</title>
+<meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
+<meta name="generator" content="ORION guide build">
+<meta property="og:title" content="8 Numerical Methods - ORION User Guide">
+<meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://bennygodwinm.github.io/ORION/numerical-methods.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+<script>
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    try {
+      var t = localStorage.getItem('sf-guide-theme');
+      if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: follow the system theme */ }
+  })();
+</script>
+<link rel="stylesheet" href="static/css/guide.css?v=a78318a6">
+</head>
+<body class="page-chapter">
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="site-header" role="banner">
+  <button class="icon-btn nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span class="visually-hidden">Chapters</span>
+  </button>
+  <a class="brand" href="index.html" aria-label="ORION User Guide, home"><svg class="logo" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0a0a0a"/><clipPath id="orion-tile-hdr"><rect width="64" height="64" rx="12"/></clipPath><g clip-path="url(#orion-tile-hdr)" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(145 32 32)"><path d="M43.88 13.00 L73.88 13.00" stroke="#e76624" stroke-width="4"/><path d="M43.88 51.00 L73.88 51.00" stroke="#e76624" stroke-width="4"/><path d="M11.10 32.00 L13.48 30.29 L16.80 29.34 L25.35 29.34 L40.08 13.00 L43.88 13.00 L34.85 29.34 L45.30 29.34 L50.05 23.45 L52.90 23.45 L51.47 29.72 L53.85 32.00 L51.47 34.28 L52.90 40.55 L50.05 40.55 L45.30 34.66 L34.85 34.66 L43.88 51.00 L40.08 51.00 L25.35 34.66 L16.80 34.66 L13.48 33.71 Z" fill="#338ced" fill-opacity="0.25" stroke="#338ced" stroke-width="4.5"/></g></g></svg><span class="brand-name">ORION</span><span class="brand-title">User Guide</span></a>
+
+  <div class="header-tools">
+    <button class="search-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <span class="search-btn-label">Search</span><kbd aria-hidden="true">/</kbd>
+    </button>
+    <details class="version-switcher">
+      <summary aria-label="Guide version 0.1.0: choose a version">v0.1.0</summary>
+      <div class="version-menu">
+        <p class="version-note">Versions of this guide</p>
+        <ul>
+          <li><span aria-current="true">v0.1.0 (latest)</span></li>
+        </ul>
+        <p class="version-note">Other versions appear here once published.</p>
+      </div>
+    </details>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="system" aria-pressed="true" title="Follow the system theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>
+        <span class="visually-hidden">System theme</span></button>
+      <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+        <span class="visually-hidden">Light theme</span></button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <span class="visually-hidden">Dark theme</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Chapters">
+    <div class="sidebar-inner">
+      <ul class="nav-root">
+        <li><a class="nav-link nav-home" href="index.html">Home</a></li>
+<li class="nav-chapter">
+  <a class="nav-link" href="preface.html"><span class="label">Preface</span></a>
+</li>        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part I</span><span class="part-title">Getting started</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="introduction.html"><span class="num">1</span><span class="label">Introduction</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="installation.html"><span class="num">2</span><span class="label">Installation</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="quickstart.html"><span class="num">3</span><span class="label">Quick start - from an STL file to a residual plot</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="interface-tour.html"><span class="num">4</span><span class="label">Interface tour</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details open>
+            <summary><span class="part-num">Part II</span><span class="part-title">Concepts &amp; theory</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="cfd-fundamentals.html"><span class="num">5</span><span class="label">CFD Fundamentals</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="turbulence-and-rans.html"><span class="num">6</span><span class="label">Turbulence and RANS</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="meshing-theory.html"><span class="num">7</span><span class="label">Meshing Theory</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-methods.html" aria-current="page"><span class="num">8</span><span class="label">Numerical Methods</span></a>
+  <ul class="nav-sections">
+<li><a href="#numerical-methods-what-you-will-learn">What you will learn</a></li><li><a href="#numerical-methods-the-finite-volume-method">The finite-volume method</a></li><li><a href="#numerical-methods-discretisation-schemes">Discretisation schemes</a></li><li><a href="#numerical-methods-pressure-velocity-coupling">Pressure–velocity coupling</a></li><li><a href="#numerical-methods-under-relaxation">Under-relaxation</a></li><li><a href="#numerical-methods-linear-solvers">Linear solvers</a></li><li><a href="#numerical-methods-residuals">Residuals</a></li><li><a href="#numerical-methods-monitored-quantity-convergence">Monitored-quantity convergence</a></li><li><a href="#numerical-methods-parallel-decomposition">Parallel decomposition</a></li><li><a href="#numerical-methods-key-points">Key points</a></li><li><a href="#numerical-methods-check-your-understanding">Check your understanding</a></li>  </ul>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="forces-and-coefficients.html"><span class="num">9</span><span class="label">Forces and Coefficients</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="numerical-trust.html"><span class="num">10</span><span class="label">Numerical Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-history-and-recovery.html"><span class="num">11</span><span class="label">Projects, History and Recovery</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="glossary.html"><span class="num">12</span><span class="label">Glossary</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part III</span><span class="part-title">Using ORION</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="s01-geometry.html"><span class="num">13</span><span class="label">S-01 Geometry</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s02-mesh.html"><span class="num">14</span><span class="label">S-02 Mesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s03-case-setup.html"><span class="num">15</span><span class="label">S-03 Case Setup</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s04-run-monitoring.html"><span class="num">16</span><span class="label">S-04 Run & Monitor</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s05-post-processing.html"><span class="num">17</span><span class="label">S-05 Post-Processing</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="s06-history-trust.html"><span class="num">18</span><span class="label">S-06 History & Trust</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="projects-files.html"><span class="num">19</span><span class="label">Projects, files and headless runs</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="settings.html"><span class="num">20</span><span class="label">Settings</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="keyboard-shortcuts-accessibility.html"><span class="num">21</span><span class="label">Keyboard shortcuts and accessibility</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="paraview.html"><span class="num">22</span><span class="label">ParaView and VTK export</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="studies-and-optimization.html"><span class="num">23</span><span class="label">Studies and Optimization</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="advanced-physics-templates.html"><span class="num">24</span><span class="label">Advanced physics templates</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="standards-and-credibility.html"><span class="num">25</span><span class="label">Standards, Credibility and Evidence</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="command-line.html"><span class="num">26</span><span class="label">Command Line Reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part IV</span><span class="part-title">Worked examples</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="recipes-index.html"><span class="num">27</span><span class="label">Recipes: Index</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="short-recipes.html"><span class="num">28</span><span class="label">Short Recipes</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-backward-facing-step.html"><span class="num">29</span><span class="label">Example 1: Backward-Facing Step (pitzDaily class)</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-airfoil-2d-naca0012.html"><span class="num">30</span><span class="label">Example 2: NACA 0012 Wing, a Lift Polar over Angle of Attack</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-bluff-body-3d.html"><span class="num">31</span><span class="label">Example 3: Finite Circular Cylinder in Cross Flow</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-motorbike-style-external.html"><span class="num">32</span><span class="label">Example 4: A Motorbike-Style External Flow with snappyHexMesh</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-design-iteration-with-history.html"><span class="num">33</span><span class="label">Example 5: Design Iteration with Change History, Suppression and Rollback</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+</li></ul>
+          </details>
+        </li>
+        <li class="nav-part">
+          <details>
+            <summary><span class="part-title">Appendices</span></summary>
+            <ul><li class="nav-chapter">
+  <a class="nav-link" href="license.html"><span class="num">A</span><span class="label">License</span></a>
+</li></ul>
+          </details>
+        </li>
+<li class="nav-chapter">
+  <a class="nav-link" href="bibliography.html"><span class="label">Bibliography</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="book-index.html"><span class="label">Index</span></a>
+</li>      </ul>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" hidden></div>
+
+  <main id="content" class="main" tabindex="-1">
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow"><span>Part II</span><span class="sep" aria-hidden="true">/</span><span>Chapter 8</span></p>
+    <h1 id="numerical-methods">Numerical Methods</h1>
+  </header>
+
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul><li class="toc-l2"><a href="#numerical-methods-what-you-will-learn">What you will learn</a></li><li class="toc-l2"><a href="#numerical-methods-the-finite-volume-method">The finite-volume method</a></li><li class="toc-l2"><a href="#numerical-methods-discretisation-schemes">Discretisation schemes</a></li><li class="toc-l3"><a href="#numerical-methods-what-first-order-costs">What first-order costs</a></li><li class="toc-l2"><a href="#numerical-methods-pressure-velocity-coupling">Pressure–velocity coupling</a></li><li class="toc-l3"><a href="#numerical-methods-simple">SIMPLE</a></li><li class="toc-l3"><a href="#numerical-methods-simplec-piso-and-pimple">SIMPLEC, PISO and PIMPLE</a></li><li class="toc-l2"><a href="#numerical-methods-under-relaxation">Under-relaxation</a></li><li class="toc-l2"><a href="#numerical-methods-linear-solvers">Linear solvers</a></li><li class="toc-l2"><a href="#numerical-methods-residuals">Residuals</a></li><li class="toc-l3"><a href="#numerical-methods-what-the-application-plots">What the application plots</a></li><li class="toc-l3"><a href="#numerical-methods-two-convergence-tests">Two convergence tests</a></li><li class="toc-l3"><a href="#numerical-methods-what-residuals-do-not-tell-you">What residuals do not tell you</a></li><li class="toc-l2"><a href="#numerical-methods-monitored-quantity-convergence">Monitored-quantity convergence</a></li><li class="toc-l3"><a href="#numerical-methods-the-stop-sequence">The stop sequence</a></li><li class="toc-l2"><a href="#numerical-methods-parallel-decomposition">Parallel decomposition</a></li><li class="toc-l2"><a href="#numerical-methods-key-points">Key points</a></li><li class="toc-l2"><a href="#numerical-methods-check-your-understanding">Check your understanding</a></li></ul>
+  </details>
+
+  <div class="prose">
+
+<h2 data-number="8.1" id="numerical-methods-what-you-will-learn"><span class="header-section-number">8.1</span> What you will learn<a aria-label="Link to this section" class="headerlink" href="#numerical-methods-what-you-will-learn">#</a></h2>
+<ul>
+<li>How the <span class="idx" data-term="finite-volume method" id="idx-numerical-methods-37">finite-volume method</span> turns a conservation law into algebraic equations on a mesh.</li>
+<li>What the discretisation schemes in <code>fvSchemes</code> do, and what the application’s first-order default costs.</li>
+<li>How the <span class="idx" data-term="SIMPLE" id="idx-numerical-methods-38">SIMPLE</span> algorithm solves a steady incompressible flow, and how PISO and PIMPLE differ.</li>
+<li>What <span class="idx" data-term="under-relaxation" id="idx-numerical-methods-39">under-relaxation</span> is, and why the application’s relaxation factors for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝐔</mi><annotation encoding="application/x-tex">\mathbf{U}</annotation></semantics></math> sum to 1.</li>
+<li>What the linear solvers and their tolerances control.</li>
+<li>What a <span class="idx" data-term="residual" id="idx-numerical-methods-40">residual</span> is, which residual the application plots, and the two separate convergence tests that stop a run.</li>
+<li>How a run is stopped on a monitored quantity, and what happens to the case files afterwards.</li>
+<li>How parallel decomposition works.</li>
+</ul>
+<h2 data-number="8.2" id="numerical-methods-the-finite-volume-method"><span class="header-section-number">8.2</span> The finite-volume method<a aria-label="Link to this section" class="headerlink" href="#numerical-methods-the-finite-volume-method">#</a></h2>
+<p>The finite-volume method (FVM) starts from the integral form of a conservation law, the same form as in Chapter 10, not from the differential form <span class="citation" data-cites="versteeg2007 moukalled2016">(<a href="bibliography.html#ref-versteeg2007" role="doc-biblioref">Versteeg and Malalasekera 2007</a>; <a href="bibliography.html#ref-moukalled2016" role="doc-biblioref">Moukalled, Mangani, and Darwish 2016</a>)</span>. It divides the domain into cells (<a class="xref xref-fig" href="numerical-methods.html#fig:fv-cell">Figure 8.1</a>) and requires conservation over each one.</p>
+<figure class="svg-figure" data-num="8.1" id="fig:fv-cell">
+<svg aria-label="Two cells P and N sharing a face f. The face area vector \mathbf{S}_f points out of P. \mathbf{d} joins the centres." class="figure-svg" focusable="false" role="img" style="width:80.0%" viewbox="0 0 600 300" xmlns="http://www.w3.org/2000/svg">
+
+<desc id="fig-fv-cell-d">Two neighbouring cells P and N share a face f. The line d joins the two cell centres and the face area vector S_f points out of P through the face. The sum over the faces of a cell replaces the volume integral of a divergence.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="fig-fv-cell-ar" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M0 0L10 5L0 10z" fill="currentColor"></path></marker>
+<marker id="fig-fv-cell-aa" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path class="accf" d="M0 0L10 5L0 10z"></path></marker>
+</defs>
+<g transform="translate(70 0)">
+<rect class="box tint" height="170" width="170" x="120" y="70"></rect>
+<rect class="box" height="170" width="170" x="290" y="70"></rect>
+<rect class="thin" height="170" width="170" x="-50" y="70"></rect>
+<circle cx="205" cy="155" fill="currentColor" r="4"></circle>
+<text class="b" text-anchor="end" x="196" y="148">P</text>
+<circle cx="375" cy="155" fill="currentColor" r="4"></circle>
+<text class="b" text-anchor="start" x="386" y="146">N</text>
+<line class="ln dash" marker-end="url(#fig-fv-cell-ar)" x1="205" x2="372" y1="155" y2="155"></line>
+<text class="b" text-anchor="middle" x="300" y="178">d</text>
+<circle class="accf" cx="290" cy="155" r="3.5"></circle>
+<text class="a b" text-anchor="end" x="284" y="128">f</text>
+<line class="acc" marker-end="url(#fig-fv-cell-aa)" x1="290" x2="340" y1="100" y2="100"></line>
+<text class="a b" text-anchor="start" x="344" y="104">S_f</text>
+<text class="s" text-anchor="middle" x="205" y="100">cell P, volume V</text>
+<text class="s" text-anchor="middle" x="375" y="215">neighbour cell</text>
+<text class="s" text-anchor="middle" x="60" y="215">other neighbours</text>
+<text class="b" text-anchor="start" x="140" y="40">Each face f of cell P carries a flux</text>
+<text class="s" text-anchor="start" x="140" y="58">S_f is the face area times the outward unit normal</text>
+<text text-anchor="start" x="140" y="275">Gauss: ∫ ∇·F dV  =  Σ over faces of  F_f · S_f</text>
+</g>
+</svg>
+<figcaption><span class="caption-label">FIG 8.1</span> Two cells P and N sharing a face f. The face area vector <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">𝐒</mi><mi class="v">f</mi></msub><annotation encoding="application/x-tex">\mathbf{S}_f</annotation></semantics></math> points out of P. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝐝</mi><annotation encoding="application/x-tex">\mathbf{d}</annotation></semantics></math> joins the centres.<a class="footnote-ref" href="#fn1" id="fnref1" role="doc-noteref"><sup>1</sup></a></figcaption>
+</figure>
+<p>For a transported scalar <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ϕ</mi><annotation encoding="application/x-tex">\phi</annotation></semantics></math> with velocity <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝐮</mi><annotation encoding="application/x-tex">\mathbf{u}</annotation></semantics></math> and diffusivity <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">Γ</mi><annotation encoding="application/x-tex">\Gamma</annotation></semantics></math>, in steady state:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>∫</mo><mi class="v">V</mi></msub><mi>∇</mi><mo>⋅</mo><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">𝐮</mi><mspace width="0.167em"></mspace><mi class="v">ϕ</mi><mo form="postfix" stretchy="true">)</mo></mrow><mspace width="0.167em"></mspace><mi class="v">d</mi><mi class="v">V</mi><mo>=</mo><msub><mo>∫</mo><mi class="v">V</mi></msub><mi>∇</mi><mo>⋅</mo><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">Γ</mi><mi>∇</mi><mi class="v">ϕ</mi><mo form="postfix" stretchy="true">)</mo></mrow><mspace width="0.167em"></mspace><mi class="v">d</mi><mi class="v">V</mi><mo>+</mo><msub><mo>∫</mo><mi class="v">V</mi></msub><msub><mi class="v">S</mi><mi class="v">ϕ</mi></msub><mspace width="0.167em"></mspace><mi class="v">d</mi><mi class="v">V</mi></mrow><annotation encoding="application/x-tex">
+\int_V \nabla\cdot(\mathbf{u}\,\phi)\,dV
+= \int_V \nabla\cdot(\Gamma\nabla\phi)\,dV + \int_V S_\phi\,dV
+</annotation></semantics></math></p>
+<p>The divergence theorem turns each volume integral of a divergence into a sum over the cell’s faces. Write <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">𝐒</mi><mi class="v">f</mi></msub><annotation encoding="application/x-tex">\mathbf{S}_f</annotation></semantics></math> for the outward area vector of face <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">f</mi><annotation encoding="application/x-tex">f</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ϕ</mi><mi class="v">f</mi></msub><annotation encoding="application/x-tex">\phi_f</annotation></semantics></math> for the value of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ϕ</mi><annotation encoding="application/x-tex">\phi</annotation></semantics></math> on it, and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">F</mi><mi class="v">f</mi></msub><mo>=</mo><msub><mi class="v">𝐮</mi><mi class="v">f</mi></msub><mo>⋅</mo><msub><mi class="v">𝐒</mi><mi class="v">f</mi></msub></mrow><annotation encoding="application/x-tex">F_f=\mathbf{u}_f\cdot\mathbf{S}_f</annotation></semantics></math> for the volumetric flux through it:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><munder><mo>∑</mo><mi class="v">f</mi></munder><msub><mi class="v">F</mi><mi class="v">f</mi></msub><mspace width="0.167em"></mspace><msub><mi class="v">ϕ</mi><mi class="v">f</mi></msub><mo>=</mo><munder><mo>∑</mo><mi class="v">f</mi></munder><msub><mi class="v">Γ</mi><mi class="v">f</mi></msub><mspace width="0.167em"></mspace><msub><mrow><mo form="prefix" stretchy="true">(</mo><mi>∇</mi><mi class="v">ϕ</mi><mo form="postfix" stretchy="true">)</mo></mrow><mi class="v">f</mi></msub><mo>⋅</mo><msub><mi class="v">𝐒</mi><mi class="v">f</mi></msub><mo>+</mo><msub><mi class="v">S</mi><mi class="v">ϕ</mi></msub><msub><mi class="v">V</mi><mi class="v">P</mi></msub></mrow><annotation encoding="application/x-tex">
+\sum_{f} F_f\,\phi_f
+= \sum_{f} \Gamma_f\,(\nabla\phi)_f\cdot\mathbf{S}_f + S_\phi V_P
+</annotation></semantics></math></p>
+<p>Here <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">V</mi><mi class="v">P</mi></msub><annotation encoding="application/x-tex">V_P</annotation></semantics></math> is the cell volume and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">S</mi><mi class="v">ϕ</mi></msub><annotation encoding="application/x-tex">S_\phi</annotation></semantics></math> is the source per unit volume. This is exact if the face values are exact. The method works by approximating <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ϕ</mi><mi class="v">f</mi></msub><annotation encoding="application/x-tex">\phi_f</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mrow><mo form="prefix" stretchy="true">(</mo><mi>∇</mi><mi class="v">ϕ</mi><mo form="postfix" stretchy="true">)</mo></mrow><mi class="v">f</mi></msub><annotation encoding="application/x-tex">(\nabla\phi)_f</annotation></semantics></math> from the values stored at the cell centres. Three properties follow.</p>
+<ol type="1">
+<li><strong>Conservation.</strong> The flux leaving one cell through a face enters its neighbour. The sum over all cells cancels all internal fluxes, so the global balance is satisfied to machine precision on any mesh, however poor.</li>
+<li><strong>Locality.</strong> Each equation couples a cell with its face neighbours only. The resulting matrix is sparse.</li>
+<li><strong>Mesh generality.</strong> The formulation does not depend on the cell shape, only on faces and their areas, which is why it applies to the polyhedral meshes of Chapter 12 <span class="citation" data-cites="weller1998">(<a href="bibliography.html#ref-weller1998" role="doc-biblioref">Weller et al. 1998</a>)</span>.</li>
+</ol>
+<p>The cost is accuracy: the quality of the face approximations depends on the mesh shape, which is why non-orthogonality and skewness matter <span class="citation" data-cites="jasak1996">(<a href="bibliography.html#ref-jasak1996" role="doc-biblioref">Jasak 1996</a>)</span>.</p>
+<p>Assembling the equations for every cell gives a linear system <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">A</mi><mi class="v">𝛟</mi><mo>=</mo><mi class="v">𝐛</mi></mrow><annotation encoding="application/x-tex">A\boldsymbol{\phi}=\mathbf{b}</annotation></semantics></math>, with one row per cell. For the momentum equation each velocity component has its own system, and the unknowns are <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝐮</mi><annotation encoding="application/x-tex">\mathbf{u}</annotation></semantics></math> at every cell centre.</p>
+<h2 data-number="8.3" id="numerical-methods-discretisation-schemes"><span class="header-section-number">8.3</span> Discretisation schemes<a aria-label="Link to this section" class="headerlink" href="#numerical-methods-discretisation-schemes">#</a></h2>
+<p>OpenFOAM keeps the choice of each approximation in <code>system/fvSchemes</code>. The application writes this file, and you can edit three scheme strings: the gradient, the divergence (convection) and the Laplacian (diffusion) scheme.</p>
+<div class="table-wrap"><table data-num="8.1" id="tbl:schemes">
+<caption><span class="caption-label">TBL 8.1</span> Schemes written by the case writer.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Entry</th>
+<th scope="col">Term</th>
+<th scope="col">Application default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ddtSchemes</code></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∂</mi><mi>/</mi><mi>∂</mi><mi class="v">t</mi></mrow><annotation encoding="application/x-tex">\partial/\partial t</annotation></semantics></math></td>
+<td><code>steadyState</code></td>
+</tr>
+<tr class="even">
+<td><code>gradSchemes</code></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∇</mi><mi class="v">ϕ</mi></mrow><annotation encoding="application/x-tex">\nabla\phi</annotation></semantics></math></td>
+<td><code>Gauss linear</code></td>
+</tr>
+<tr class="odd">
+<td><code>divSchemes</code>: <code>div(phi,U)</code>, <code>div(phi,k)</code>, <code>div(phi,epsilon)</code> or <code>div(phi,omega)</code></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∇</mi><mo>⋅</mo><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">𝐮</mi><mi class="v">ϕ</mi><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\nabla\cdot(\mathbf{u}\phi)</annotation></semantics></math></td>
+<td><code>bounded Gauss upwind</code></td>
+</tr>
+<tr class="even">
+<td><code>divSchemes</code>: <code>div((nuEff*dev2(T(grad(U)))))</code></td>
+<td>stress transpose term</td>
+<td><code>Gauss linear</code></td>
+</tr>
+<tr class="odd">
+<td><code>laplacianSchemes</code></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∇</mi><mo>⋅</mo><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">Γ</mi><mi>∇</mi><mi class="v">ϕ</mi><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\nabla\cdot(\Gamma\nabla\phi)</annotation></semantics></math></td>
+<td><code>Gauss linear corrected</code></td>
+</tr>
+<tr class="even">
+<td><code>interpolationSchemes</code></td>
+<td>cell to face</td>
+<td><code>linear</code></td>
+</tr>
+<tr class="odd">
+<td><code>snGradSchemes</code></td>
+<td>normal gradient on face</td>
+<td><code>corrected</code></td>
+</tr>
+<tr class="even">
+<td><code>wallDist</code></td>
+<td>distance to wall</td>
+<td><code>meshWave</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The key decision is how to find the convected face value <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ϕ</mi><mi class="v">f</mi></msub><annotation encoding="application/x-tex">\phi_f</annotation></semantics></math>.</p>
+<p><strong>Upwind.</strong> Take the value from the cell the flow comes from: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ϕ</mi><mi class="v">f</mi></msub><mo>=</mo><msub><mi class="v">ϕ</mi><mi class="v">P</mi></msub></mrow><annotation encoding="application/x-tex">\phi_f=\phi_P</annotation></semantics></math> if <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">F</mi><mi class="v">f</mi></msub><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">F_f&gt;0</annotation></semantics></math>, otherwise <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ϕ</mi><mi class="v">N</mi></msub><annotation encoding="application/x-tex">\phi_N</annotation></semantics></math>. It is first-order accurate, bounded (no overshoot) and very stable. It adds <strong><span class="idx" data-term="numerical diffusion" id="idx-numerical-methods-41">numerical diffusion</span></strong>.</p>
+<p><strong>Linear (central).</strong> Take the average of the two cell values, weighted by distance. It is second-order accurate and unbounded. It can produce oscillations when convection dominates.</p>
+<p><strong>Limited and TVD schemes</strong> (for example <code>limitedLinear</code>) blend the two, using linear where the field is smooth and <span class="idx" data-term="upwind" id="idx-numerical-methods-42">upwind</span> where it changes sharply.</p>
+<p>The prefix <code>bounded</code> removes a spurious source term, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ϕ</mi><mspace width="0.167em"></mspace><mi>∇</mi><mo>⋅</mo><mi class="v">𝐮</mi></mrow><annotation encoding="application/x-tex">\phi\,\nabla\cdot\mathbf{u}</annotation></semantics></math>, that appears in a steady equation if continuity is not yet satisfied. It helps convergence in the early iterations.</p>
+<h3 data-number="8.3.1" id="numerical-methods-what-first-order-costs"><span class="header-section-number">8.3.1</span> What first-order costs<a aria-label="Link to this section" class="headerlink" href="#numerical-methods-what-first-order-costs">#</a></h3>
+<p>Upwinding is equivalent to the central scheme plus an extra diffusion term. For flow aligned with the mesh, the added diffusivity is approximately</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">Γ</mi><mrow><mi mathvariant="normal">n</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">m</mi></mrow></msub><mo>=</mo><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mspace width="0.167em"></mspace><mi class="v">U</mi><mspace width="0.167em"></mspace><mi class="v">Δ</mi><mi class="v">x</mi></mrow><annotation encoding="application/x-tex">
+\Gamma_\mathrm{num} = \tfrac12\,U\,\Delta x
+</annotation></semantics></math></p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>Size of the numerical diffusion.</strong> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">U=10</annotation></semantics></math> m/s (32.8 ft/s), cell size <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">Δ</mi><mi class="v">x</mi><mo>=</mo><mn>7.8125</mn></mrow><annotation encoding="application/x-tex">\Delta x = 7.8125</annotation></semantics></math> mm (0.308 in), the surface cell of Chapter 12.</p>
+<p>Substitute: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">Γ</mi><mrow><mi mathvariant="normal">n</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">m</mi></mrow></msub><mo>=</mo><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mo>×</mo><mn>10</mn><mo>×</mo><mn>0.0078125</mn></mrow><annotation encoding="application/x-tex">\Gamma_\mathrm{num} = \tfrac12\times10\times0.0078125</annotation></semantics></math> Evaluate: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">Γ</mi><mrow><mi mathvariant="normal">n</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">m</mi></mrow></msub><mo>=</mo><mn>0.0391</mn><mspace width="0.222em"></mspace><mrow><msup><mi mathvariant="normal">m</mi><mn mathvariant="normal">2</mn></msup><mi mathvariant="normal">/</mi><mi mathvariant="normal">s</mi></mrow></mrow><annotation encoding="application/x-tex">\Gamma_\mathrm{num} = 0.0391\ \mathrm{m^2/s}</annotation></semantics></math> Ratio to the laminar viscosity of air, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">ν</mi><mo>=</mo><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\nu=1.5\times10^{-5}</annotation></semantics></math> m<sup>2</sup>/s: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">Γ</mi><mrow><mi mathvariant="normal">n</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">m</mi></mrow></msub><mi>/</mi><mi class="v">ν</mi><mo>=</mo><mn>0.0391</mn><mi>/</mi><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup><mo>=</mo><mn>2.6</mn><mo>×</mo><msup><mn>10</mn><mn>3</mn></msup></mrow><annotation encoding="application/x-tex">\Gamma_\mathrm{num}/\nu = 0.0391/1.5\times10^{-5} = 2.6\times10^{3}</annotation></semantics></math></p>
+</div>
+<p>Source: the truncation-error analysis of the upwind scheme <span class="citation" data-cites="ferziger2002">(<a href="bibliography.html#ref-ferziger2002" role="doc-biblioref">Ferziger and Perić 2002</a>)</span>. Assumes a uniform mesh and flow aligned with a grid line. At an angle to the mesh the effect differs.</p>
+<p>Numerical diffusion of this size is comparable to a turbulent eddy viscosity (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">ν</mi><mi class="v">t</mi></msub><mi>/</mi><mi class="v">ν</mi></mrow><annotation encoding="application/x-tex">\nu_t/\nu</annotation></semantics></math> of order <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mn>3</mn></msup><annotation encoding="application/x-tex">10^3</annotation></semantics></math>, Chapter 11). It is not negligible. The effect is to smear shear layers and wakes, thicken boundary layers and underpredict separation. The application’s default is first order because it converges reliably. It is the right choice for a first run. For a result you intend to report, switch the divergence schemes to a second-order option and compare. That is also what the mesh study of Chapter 15 measures. With first-order convection the <strong>observed order</strong> is expected to be close to 1, not 2, and the study reports it.</p>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>Changing a scheme string changes the numerical method, and your results with it. The application records the edit in the change history, as for any Case Setup field. When you compare two runs, check that their schemes are the same.</p>
+</div>
+<h2 data-number="8.4" id="numerical-methods-pressure-velocity-coupling"><span class="header-section-number">8.4</span> Pressure–velocity coupling<a aria-label="Link to this section" class="headerlink" href="#numerical-methods-pressure-velocity-coupling">#</a></h2>
+<p>For an incompressible flow there is no equation for pressure. Pressure appears in the momentum equations, and the constraint <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∇</mi><mo>⋅</mo><mi class="v">𝐮</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\nabla\cdot\mathbf{u}=0</annotation></semantics></math> has no pressure in it. The standard remedy is to derive a pressure equation from continuity.</p>
+<p>Write the discretised momentum equation for cell <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">P</mi><annotation encoding="application/x-tex">P</annotation></semantics></math> as</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">a</mi><mi class="v">P</mi></msub><mspace width="0.167em"></mspace><msub><mi class="v">𝐮</mi><mi class="v">P</mi></msub><mo>=</mo><mi class="v">𝐇</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">𝐮</mi><mo form="postfix" stretchy="true">)</mo></mrow><mo>−</mo><mi>∇</mi><mi class="v">p</mi></mrow><annotation encoding="application/x-tex">
+a_P\,\mathbf{u}_P = \mathbf{H}(\mathbf{u}) - \nabla p
+</annotation></semantics></math></p>
+<p>where <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">a</mi><mi class="v">P</mi></msub><annotation encoding="application/x-tex">a_P</annotation></semantics></math> is the diagonal coefficient and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">𝐇</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">𝐮</mi><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\mathbf{H}(\mathbf{u})</annotation></semantics></math> collects the neighbour contributions and sources. Solve for the velocity:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">𝐮</mi><mi class="v">P</mi></msub><mo>=</mo><mfrac><mrow><mi class="v">𝐇</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">𝐮</mi><mo form="postfix" stretchy="true">)</mo></mrow></mrow><msub><mi class="v">a</mi><mi class="v">P</mi></msub></mfrac><mo>−</mo><mfrac><mn>1</mn><msub><mi class="v">a</mi><mi class="v">P</mi></msub></mfrac><mi>∇</mi><mi class="v">p</mi></mrow><annotation encoding="application/x-tex">
+\mathbf{u}_P = \frac{\mathbf{H}(\mathbf{u})}{a_P} - \frac{1}{a_P}\nabla p
+</annotation></semantics></math></p>
+<p>Interpolate to the faces and impose zero divergence. The result is a Poisson equation for pressure:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∇</mi><mo>⋅</mo><mspace width="-0.167em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mfrac><mn>1</mn><msub><mi class="v">a</mi><mi class="v">P</mi></msub></mfrac><mi>∇</mi><mi class="v">p</mi><mo form="postfix" stretchy="true">)</mo></mrow><mo>=</mo><mi>∇</mi><mo>⋅</mo><mspace width="-0.167em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><mfrac><mrow><mi class="v">𝐇</mi><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">𝐮</mi><mo form="postfix" stretchy="true">)</mo></mrow></mrow><msub><mi class="v">a</mi><mi class="v">P</mi></msub></mfrac><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+\nabla\cdot\!\left(\frac{1}{a_P}\nabla p\right) = \nabla\cdot\!\left(\frac{\mathbf{H}(\mathbf{u})}{a_P}\right)
+</annotation></semantics></math></p>
+<p>The face flux is formed from <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">𝐇</mi><mi>/</mi><msub><mi class="v">a</mi><mi class="v">P</mi></msub></mrow><annotation encoding="application/x-tex">\mathbf{H}/a_P</annotation></semantics></math> and the pressure gradient at the face, not by plain interpolation of the cell velocity. Plain interpolation lets a checkerboard pressure pattern survive; the face-based form of Rhie and Chow suppresses it <span class="citation" data-cites="rhiechow1983">(<a href="bibliography.html#ref-rhiechow1983" role="doc-biblioref">Rhie and Chow 1983</a>)</span>.</p>
+<h3 data-number="8.4.1" id="numerical-methods-simple"><span class="header-section-number">8.4.1</span> SIMPLE<a aria-label="Link to this section" class="headerlink" href="#numerical-methods-simple">#</a></h3>
+<p>The Semi-Implicit Method for Pressure-Linked Equations of Patankar and Spalding <span class="citation" data-cites="patankar1972">(<a href="bibliography.html#ref-patankar1972" role="doc-biblioref">Patankar and Spalding 1972</a>)</span> solves the steady problem by iteration. OpenFOAM’s <code>simpleFoam</code> follows it (<a class="xref xref-fig" href="numerical-methods.html#fig:simple-loop">Figure 8.2</a>).</p>
+<figure class="svg-figure" data-num="8.2" id="fig:simple-loop">
+<svg aria-label="The SIMPLE loop. Each pass is one iteration." class="figure-svg" focusable="false" role="img" style="width:80.0%" viewbox="0 0 640 574" xmlns="http://www.w3.org/2000/svg">
+
+<desc id="fig-simple-loop-d">A flowchart. After initial values, each iteration solves the momentum equation with the current pressure, solves a pressure equation from continuity, corrects fluxes and velocity, and solves the turbulence equations. If the initial residuals are below the targets or the end time is reached the fields are written and the run stops; otherwise the loop repeats.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="fig-simple-loop-ar" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M0 0L10 5L0 10z" fill="currentColor"></path></marker>
+<marker id="fig-simple-loop-aa" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path class="accf" d="M0 0L10 5L0 10z"></path></marker>
+</defs>
+<rect class="box" height="54" rx="6" width="360" x="60.0" y="20"></rect>
+<text text-anchor="middle" x="240" y="52">Start from the initial U, p, k and ε or ω</text>
+<line class="ln" marker-end="url(#fig-simple-loop-ar)" x1="240" x2="240" y1="74" y2="96"></line>
+<rect class="box tint" height="54" rx="6" width="360" x="60.0" y="96"></rect>
+<text class="b" text-anchor="middle" x="240" y="118">Solve the momentum equation for U with the current p</text>
+<text class="s" text-anchor="middle" x="240" y="136">under-relaxed: factor 0.7</text>
+<line class="ln" marker-end="url(#fig-simple-loop-ar)" x1="240" x2="240" y1="150" y2="172"></line>
+<rect class="box tint" height="54" rx="6" width="360" x="60.0" y="172"></rect>
+<text class="b" text-anchor="middle" x="240" y="194">Solve the pressure equation built from continuity</text>
+<text class="s" text-anchor="middle" x="240" y="212">gives a new p</text>
+<line class="ln" marker-end="url(#fig-simple-loop-ar)" x1="240" x2="240" y1="226" y2="248"></line>
+<rect class="box tint" height="54" rx="6" width="360" x="60.0" y="248"></rect>
+<text class="b" text-anchor="middle" x="240" y="270">Correct face fluxes and velocity; blend the new p in</text>
+<text class="s" text-anchor="middle" x="240" y="288">under-relaxation: factor 0.3</text>
+<line class="ln" marker-end="url(#fig-simple-loop-ar)" x1="240" x2="240" y1="302" y2="324"></line>
+<rect class="box tint" height="54" rx="6" width="360" x="60.0" y="324"></rect>
+<text class="b" text-anchor="middle" x="240" y="346">Solve k and ε or ω, then update the eddy viscosity νt</text>
+<text class="s" text-anchor="middle" x="240" y="364">under-relaxed: factor 0.7</text>
+<polygon class="box" points="240,400 420.0,446.0 240,492 60.0,446.0"></polygon>
+<text text-anchor="middle" x="240" y="438">initial residuals below</text>
+<text text-anchor="middle" x="240" y="454">the residualControl targets,</text>
+<text class="s" text-anchor="middle" x="240" y="470">or endTime reached?</text>
+<line class="ln" marker-end="url(#fig-simple-loop-ar)" x1="240" x2="240" y1="378" y2="400"></line>
+<line class="ln" marker-end="url(#fig-simple-loop-ar)" x1="240" x2="240" y1="492" y2="514"></line>
+<text class="s" text-anchor="start" x="248" y="507">yes</text>
+<rect class="box" height="40" rx="6" width="360" x="60.0" y="514"></rect>
+<text class="b" text-anchor="middle" x="240" y="539">Write the fields and stop</text>
+<path class="acc" d="M420.0 446.0 H460.0 V123.0 H420.0" marker-end="url(#fig-simple-loop-aa)"></path>
+<text class="a b" text-anchor="start" x="468.0" y="440.0">no: next iteration</text>
+<text class="s" text-anchor="start" x="468.0" y="456.0">(pseudo-time step)</text>
+</svg>
+<figcaption><span class="caption-label">FIG 8.2</span> The SIMPLE loop. Each pass is one iteration.<a class="footnote-ref" href="#fn2" id="fnref2" role="doc-noteref"><sup>2</sup></a></figcaption>
+</figure>
+<p>In every iteration:</p>
+<ol type="1">
+<li><strong>Momentum predictor.</strong> Solve the momentum equation with the current pressure. The velocity that results does not satisfy continuity.</li>
+<li><strong>Pressure equation.</strong> Build and solve the Poisson equation above, using the predicted velocity.</li>
+<li><strong>Correction.</strong> Compute the face fluxes from the new pressure. These now satisfy continuity. Correct the cell velocity with the new pressure gradient.</li>
+<li><strong>Turbulence.</strong> Solve the transport equations for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ε</mi><annotation encoding="application/x-tex">\varepsilon</annotation></semantics></math> or <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ω</mi><annotation encoding="application/x-tex">\omega</annotation></semantics></math>, then update <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">ν</mi><mi class="v">t</mi></msub><annotation encoding="application/x-tex">\nu_t</annotation></semantics></math>.</li>
+<li><strong>Test.</strong> If the residuals are below the targets, write the results and stop. Otherwise repeat.</li>
+</ol>
+<p>SIMPLE converges only if the changes made in each pass are limited, because the pressure correction derived from an inaccurate velocity is itself inaccurate. That is the purpose of under-relaxation.</p>
+<h3 data-number="8.4.2" id="numerical-methods-simplec-piso-and-pimple"><span class="header-section-number">8.4.2</span> SIMPLEC, PISO and PIMPLE<a aria-label="Link to this section" class="headerlink" href="#numerical-methods-simplec-piso-and-pimple">#</a></h3>
+<ul>
+<li><strong><span class="idx" data-term="SIMPLEC" id="idx-numerical-methods-43">SIMPLEC</span></strong> modifies the correction with a consistent approximation, which permits larger relaxation factors <span class="citation" data-cites="vandoormaal1984">(<a href="bibliography.html#ref-vandoormaal1984" role="doc-biblioref">Van Doormaal and Raithby 1984</a>)</span>.</li>
+<li><strong>PISO</strong> (Pressure-Implicit with Splitting of Operators) <span class="citation" data-cites="issa1986">(<a href="bibliography.html#ref-issa1986" role="doc-biblioref">Issa 1986</a>)</span> is a transient algorithm. Each time step has one momentum predictor and two or more pressure corrections, with no iteration at the outer level. It needs small time steps (Courant number below 1).</li>
+<li><strong>PIMPLE</strong> merges the two: outer SIMPLE-like iterations inside each time step. It tolerates larger time steps.</li>
+</ul>
+<p>The application’s solver is steady, so SIMPLE applies. The case writer writes both a <code>SIMPLE</code> and a <code>PIMPLE</code> block into <code>fvSolution</code>, with <code>nNonOrthogonalCorrectors 0</code>, <code>pRefCell 0</code> and <code>pRefValue 0</code> and the same residual targets in each, so that the file is valid for the two OpenFOAM versions the application supports. Only one block is used by a given solver.</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p><code>nNonOrthogonalCorrectors 0</code> means no extra pressure-equation pass to correct for non-orthogonality. For meshes with non-orthogonality above about 40°, one corrector is the usual advice <span class="citation" data-cites="jasak1996">(<a href="bibliography.html#ref-jasak1996" role="doc-biblioref">Jasak 1996</a>)</span>. This is not a field in the application’s Case Setup in its current version; if you need it, the file can be edited by hand.</p>
+</div>
+<h2 data-number="8.5" id="numerical-methods-under-relaxation"><span class="header-section-number">8.5</span> Under-relaxation<a aria-label="Link to this section" class="headerlink" href="#numerical-methods-under-relaxation">#</a></h2>
+<p>Under-relaxation damps the change of a quantity between iterations. For a field,</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">ϕ</mi><mrow><mspace width="0.167em"></mspace><mi class="v">n</mi><mo>+</mo><mn>1</mn></mrow></msup><mo>=</mo><msup><mi class="v">ϕ</mi><mrow><mspace width="0.167em"></mspace><mi class="v">n</mi></mrow></msup><mo>+</mo><mi class="v">α</mi><mspace width="0.167em"></mspace><mrow><mo form="prefix" stretchy="true">(</mo><msup><mi class="v">ϕ</mi><mo>*</mo></msup><mo>−</mo><msup><mi class="v">ϕ</mi><mrow><mspace width="0.167em"></mspace><mi class="v">n</mi></mrow></msup><mo form="postfix" stretchy="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+\phi^{\,n+1} = \phi^{\,n} + \alpha\,\left(\phi^{*} - \phi^{\,n}\right)
+</annotation></semantics></math></p>
+<p>where <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">ϕ</mi><mo>*</mo></msup><annotation encoding="application/x-tex">\phi^{*}</annotation></semantics></math> is the newly computed value and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0</mn><mo>&lt;</mo><mi class="v">α</mi><mo>≤</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">0&lt;\alpha\le1</annotation></semantics></math>. With <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">α</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\alpha=1</annotation></semantics></math> the new value replaces the old. With <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">α</mi><mo>=</mo><mn>0.3</mn></mrow><annotation encoding="application/x-tex">\alpha=0.3</annotation></semantics></math> only 30 % of the change is taken. For an equation, the damping is built into the matrix by increasing the diagonal, which also makes the system better conditioned.</p>
+<p>The application writes:</p>
+<div class="table-wrap"><table data-num="8.2" id="tbl:relax">
+<caption><span class="caption-label">TBL 8.2</span> Relaxation factors.</caption>
+<thead>
+<tr class="header">
+<th scope="col">Quantity</th>
+<th scope="col">Type</th>
+<th scope="col">Factor <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math></td>
+<td>field</td>
+<td>0.3</td>
+</tr>
+<tr class="even">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝐔</mi><annotation encoding="application/x-tex">\mathbf{U}</annotation></semantics></math></td>
+<td>equation</td>
+<td>0.7</td>
+</tr>
+<tr class="odd">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ε</mi><annotation encoding="application/x-tex">\varepsilon</annotation></semantics></math> or <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ω</mi><annotation encoding="application/x-tex">\omega</annotation></semantics></math></td>
+<td>equation</td>
+<td>0.7</td>
+</tr>
+</tbody>
+</table></div>
+<p>For SIMPLE the pair <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">α</mi><mi class="v">𝐔</mi></msub><mo>+</mo><msub><mi class="v">α</mi><mi class="v">p</mi></msub><mo>≈</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\alpha_{\mathbf{U}}+\alpha_p\approx1</annotation></semantics></math> is the classical consistent choice <span class="citation" data-cites="patankar1980">(<a href="bibliography.html#ref-patankar1980" role="doc-biblioref">Patankar 1980</a>)</span>. The application’s 0.7 and 0.3 satisfy it. Lower values are more stable and slower. If a run diverges, the first step is to reduce both, to 0.5 and 0.2 for example. This is a numerical change that does not alter the converged answer, only the path to it, so it is not a modelling decision. If a run is stable but slow, higher values (0.8 and 0.2) may speed it up.</p>
+<h2 data-number="8.6" id="numerical-methods-linear-solvers"><span class="header-section-number">8.6</span> Linear solvers<a aria-label="Link to this section" class="headerlink" href="#numerical-methods-linear-solvers">#</a></h2>
+<p>Each equation produces a large sparse system <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">A</mi><mi class="v">𝐱</mi><mo>=</mo><mi class="v">𝐛</mi></mrow><annotation encoding="application/x-tex">A\mathbf{x}=\mathbf{b}</annotation></semantics></math> that must be solved at every iteration. The application chooses:</p>
+<div class="table-wrap"><table data-num="8.3" id="tbl:linear">
+<caption><span class="caption-label">TBL 8.3</span> Linear solver settings.</caption>
+
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Solver</th>
+<th scope="col">Smoother</th>
+<th scope="col">Absolute tolerance</th>
+<th scope="col">Relative tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math></td>
+<td><code>GAMG</code></td>
+<td><code>GaussSeidel</code></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup><annotation encoding="application/x-tex">10^{-6}</annotation></semantics></math></td>
+<td>0.1</td>
+</tr>
+<tr class="even">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝐔</mi><annotation encoding="application/x-tex">\mathbf{U}</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ε</mi><annotation encoding="application/x-tex">\varepsilon</annotation></semantics></math> or <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ω</mi><annotation encoding="application/x-tex">\omega</annotation></semantics></math></td>
+<td><code>smoothSolver</code></td>
+<td><code>symGaussSeidel</code></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>8</mn></mrow></msup><annotation encoding="application/x-tex">10^{-8}</annotation></semantics></math></td>
+<td>0.1</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong><span class="idx" data-term="GAMG" id="idx-numerical-methods-44">GAMG</span></strong> is a geometric-algebraic multigrid solver. It solves on a hierarchy of coarser meshes to remove long-wavelength errors, which simple smoothing removes very slowly. It is the usual choice for the pressure Poisson equation, which is the most expensive part of an iteration. <strong>smoothSolver</strong> applies a smoother until a tolerance is met, which is enough for the momentum and turbulence systems, which are diagonally dominant.</p>
+<p>Two tolerances stop the linear solver. The solve stops when the residual falls below the <strong>absolute tolerance</strong>, or when it has fallen to a fraction of its initial value given by the <strong>relative tolerance</strong>, whichever comes first. A relative tolerance of 0.1 means each linear solve reduces the error by a factor of 10 only. That is deliberate. In a SIMPLE iteration the equation will change again in the next pass, so solving it accurately wastes effort. In a transient or a final polish a tighter value is used.</p>
+<h2 data-number="8.7" id="numerical-methods-residuals"><span class="header-section-number">8.7</span> Residuals<a aria-label="Link to this section" class="headerlink" href="#numerical-methods-residuals">#</a></h2>
+<p>A <strong>residual</strong> measures how far the current fields are from satisfying the discretised equation. For the system <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">A</mi><mi class="v">𝐱</mi><mo>=</mo><mi class="v">𝐛</mi></mrow><annotation encoding="application/x-tex">A\mathbf{x}=\mathbf{b}</annotation></semantics></math> it is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">𝐫</mi><mo>=</mo><mi class="v">𝐛</mi><mo>−</mo><mi class="v">A</mi><mi class="v">𝐱</mi></mrow><annotation encoding="application/x-tex">\mathbf{r}=\mathbf{b}-A\mathbf{x}</annotation></semantics></math>. OpenFOAM reports a normalised version of the sum of absolute values, so that residuals of different equations are comparable. A residual of zero means the current fields satisfy that equation exactly.</p>
+<p>Each time OpenFOAM solves an equation it prints two numbers:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Code</span></div><pre><code>Solving for Ux, Initial residual = 0.0123, Final residual = 0.00098, No Iterations 2</code></pre></div>
+<p>The <strong><span class="idx" data-term="initial residual" id="idx-numerical-methods-45">initial residual</span></strong> is the residual before the linear solver starts, using the fields from the end of the previous iteration. It measures how much the non-linear problem still has to change: it is what falls to zero as the iteration converges. The <strong>final residual</strong> is the residual after the linear solve. It measures only how accurately that one linear system was solved. With a relative tolerance of 0.1, the final residual is about a tenth of the initial residual and is not an independent measure of convergence.</p>
+<h3 data-number="8.7.1" id="numerical-methods-what-the-application-plots"><span class="header-section-number">8.7.1</span> What the application plots<a aria-label="Link to this section" class="headerlink" href="#numerical-methods-what-the-application-plots">#</a></h3>
+<div aria-label="Warning" class="admonition warning" role="note">
+<p class="admonition-title">Warning</p>
+<p>The application parses the lines <code>Time = N</code> (or <code>Time = Ns</code> for OpenFOAM 11) and <code>Solving for &lt;field&gt;, Initial residual = X, Final residual = Y</code>, and records and plots the <strong>final</strong> residual. The curve you see in Run &amp; Monitor is the final residual. For a run that is well behaved the two curves have the same shape, but the plotted values are lower than the initial residuals by roughly the relative tolerance. When you compare the plot with the <code>residualControl</code> targets, remember that OpenFOAM tests those against the initial residuals.</p>
+</div>
+<figure class="svg-figure" data-num="8.3" id="fig:residual-history">
+<svg aria-label="Residual history for a steady run. Illustrative data." class="figure-svg" focusable="false" role="img" style="width:80.0%" viewbox="0 0 720 360" xmlns="http://www.w3.org/2000/svg">
+
+<desc id="fig-residual-history-d">Residuals of pressure, velocity and turbulent kinetic energy plotted on a logarithmic axis against iteration number, falling by several orders of magnitude. Two dashed horizontal lines mark the 1e-3 pressure and 1e-4 velocity levels that Run and Monitoring tests.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="fig-residual-history-ar" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M0 0L10 5L0 10z" fill="currentColor"></path></marker>
+<marker id="fig-residual-history-aa" markerheight="9" markerunits="userSpaceOnUse" markerwidth="9" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path class="accf" d="M0 0L10 5L0 10z"></path></marker>
+</defs>
+<rect class="thin" height="268" width="630" x="70" y="36"></rect>
+<line class="grid" x1="70" x2="700" y1="36.0" y2="36.0"></line>
+<text class="s" text-anchor="end" x="62" y="40.0">10<tspan baseline-shift="super" font-size="9">0</tspan></text>
+<line class="grid" x1="70" x2="700" y1="74.3" y2="74.3"></line>
+<text class="s" text-anchor="end" x="62" y="78.3">10<tspan baseline-shift="super" font-size="9">-1</tspan></text>
+<line class="grid" x1="70" x2="700" y1="112.6" y2="112.6"></line>
+<text class="s" text-anchor="end" x="62" y="116.6">10<tspan baseline-shift="super" font-size="9">-2</tspan></text>
+<line class="grid" x1="70" x2="700" y1="150.9" y2="150.9"></line>
+<text class="s" text-anchor="end" x="62" y="154.9">10<tspan baseline-shift="super" font-size="9">-3</tspan></text>
+<line class="grid" x1="70" x2="700" y1="189.1" y2="189.1"></line>
+<text class="s" text-anchor="end" x="62" y="193.1">10<tspan baseline-shift="super" font-size="9">-4</tspan></text>
+<line class="grid" x1="70" x2="700" y1="227.4" y2="227.4"></line>
+<text class="s" text-anchor="end" x="62" y="231.4">10<tspan baseline-shift="super" font-size="9">-5</tspan></text>
+<line class="grid" x1="70" x2="700" y1="265.7" y2="265.7"></line>
+<text class="s" text-anchor="end" x="62" y="269.7">10<tspan baseline-shift="super" font-size="9">-6</tspan></text>
+<text class="s" text-anchor="middle" x="70.0" y="322">0</text>
+<text class="s" text-anchor="middle" x="227.5" y="322">100</text>
+<text class="s" text-anchor="middle" x="385.0" y="322">200</text>
+<text class="s" text-anchor="middle" x="542.5" y="322">300</text>
+<text class="s" text-anchor="middle" x="700.0" y="322">400</text>
+<text text-anchor="middle" x="385.0" y="346">iteration</text>
+<text text-anchor="middle" transform="translate(18 170) rotate(-90)">residual</text>
+<polyline class="acc" points="71.6,36.8 73.2,37.3 74.7,39.0 76.3,43.1 77.9,46.7 79.5,44.9 81.0,42.6 82.6,40.2 84.2,39.5 85.8,42.6 87.3,45.8 88.9,48.2 90.5,48.6 92.0,44.8 93.6,42.9 95.2,43.2 96.8,44.6 98.3,48.9 99.9,51.3 101.5,50.0 103.1,48.3 104.7,45.7 106.2,45.6 107.8,48.4 109.4,50.9 111.0,53.8 112.5,53.5 114.1,50.1 115.7,49.0 117.2,48.8 118.8,50.5 120.4,54.6 122.0,55.9 123.5,55.4 125.1,53.8 126.7,51.2 128.3,51.8 129.8,54.0 131.4,56.2 133.0,59.3 134.6,58.2 136.2,55.7 137.7,54.9 139.3,54.3 140.9,56.5 142.4,60.0 144.0,60.8 145.6,61.0 147.2,59.0 148.8,56.9 150.3,57.9 151.9,59.4 153.5,61.9 155.1,64.6 156.6,63.0 158.2,61.5 159.8,60.5 161.3,60.0 162.9,62.6 164.5,65.1 166.1,66.1 167.7,66.6 169.2,64.1 170.8,62.9 172.4,63.8 173.9,64.8 175.5,67.7 177.1,69.5 178.7,68.1 180.2,67.4 181.8,65.9 183.4,65.9 185.0,68.5 186.6,70.1 188.1,71.6 189.7,71.8 191.3,69.4 192.8,68.9 194.4,69.3 196.0,70.4 197.6,73.5 199.2,74.4 200.7,73.6 202.3,73.0 203.9,71.3 205.4,72.0 207.0,74.1 208.6,75.3 210.2,77.3 211.8,76.8 213.3,74.9 214.9,74.9 216.5,74.8 218.1,76.2 219.6,79.1 221.2,79.3 222.8,79.3 224.3,78.4 225.9,76.9 227.5,78.0 229.1,79.4 230.7,80.8 232.2,82.9 233.8,81.7 235.4,80.7 236.9,80.6 238.5,80.2 240.1,82.3 241.7,84.3 243.2,84.5 244.8,85.1 246.4,83.6 248.0,82.7 249.6,83.9 251.1,84.7 252.7,86.6 254.3,88.2 255.8,86.9 257.4,86.6 259.0,86.1 260.6,85.9 262.1,88.2 263.7,89.4 265.3,90.0 266.9,90.6 268.4,88.8 270.0,88.7 271.6,89.6 273.2,90.1 274.8,92.5 276.3,93.2 277.9,92.3 279.5,92.4 281.1,91.4 282.6,91.8 284.2,93.9 285.8,94.5 287.4,95.8 288.9,95.8 290.5,94.2 292.1,94.7 293.6,94.9 295.2,95.8 296.8,98.2 298.4,98.1 299.9,98.0 301.5,97.9 303.1,96.8 304.7,97.8 306.2,99.3 307.8,99.9 309.4,101.5 311.0,100.9 312.6,99.9 314.1,100.5 315.7,100.3 317.3,101.7 318.9,103.6 320.4,103.3 322.0,103.8 323.6,103.2 325.1,102.4 326.7,103.8 328.3,104.5 329.9,105.5 331.4,107.0 333.0,105.9 334.6,105.8 336.2,106.0 337.8,105.7 339.3,107.6 340.9,108.7 342.5,108.7 344.1,109.5 345.6,108.4 347.2,108.3 348.8,109.5 350.4,109.7 351.9,111.4 353.5,112.2 355.1,111.3 356.6,111.7 358.2,111.3 359.8,111.5 361.4,113.4 362.9,113.8 364.5,114.5 366.1,115.0 367.7,113.7 369.2,114.3 370.8,114.9 372.4,115.2 374.0,117.2 375.6,117.3 377.1,116.9 378.7,117.4 380.3,116.6 381.9,117.4 383.4,118.9 385.0,119.0 386.6,120.3 388.1,120.2 389.7,119.3 391.3,120.2 392.9,120.2 394.4,121.0 396.0,122.8 397.6,122.4 399.2,122.7 400.8,122.8 402.3,122.1 403.9,123.4 405.5,124.2 407.1,124.6 408.6,126.0 410.2,125.3 411.8,125.1 413.4,125.8 414.9,125.5 416.5,126.9 418.1,128.1 419.6,127.7 421.2,128.6 422.8,128.1 424.4,127.8 425.9,129.2 427.5,129.3 429.1,130.4 430.7,131.4 432.2,130.5 433.8,131.0 435.4,131.2 437.0,131.1 438.6,132.8 440.1,133.2 441.7,133.4 443.3,134.2 444.9,133.3 446.4,133.7 448.0,134.7 449.6,134.7 451.1,136.2 452.7,136.6 454.3,136.0 455.9,136.8 457.4,136.4 459.0,136.9 460.6,138.4 462.2,138.3 463.8,139.2 465.3,139.6 466.9,138.7 468.5,139.7 470.1,140.0 471.6,140.3 473.2,142.0 474.8,141.6 476.4,141.8 477.9,142.4 479.5,141.7 481.1,142.8 482.6,143.8 484.2,143.7 485.8,145.0 487.4,144.7 488.9,144.4 490.5,145.4 492.1,145.2 493.7,146.2 495.2,147.4 496.8,146.9 498.4,147.7 500.0,147.7 501.6,147.3 503.1,148.7 504.7,148.9 506.3,149.4 507.9,150.6 509.4,149.8 511.0,150.2 512.6,150.9 514.1,150.6 515.7,152.1 517.3,152.6 518.9,152.4 520.5,153.4 522.0,152.9 523.6,153.1 525.2,154.3 526.8,154.1 528.3,155.3 529.9,155.9 531.5,155.2 533.0,156.1 534.6,156.1 536.2,156.2 537.8,157.8 539.4,157.7 540.9,158.2 542.5,158.9 544.1,158.1 545.6,159.0 547.2,159.6 548.8,159.6 550.4,161.1 552.0,161.0 553.5,160.9 555.1,161.8 556.7,161.3 558.2,162.1 559.8,163.2 561.4,162.9 563.0,164.0 564.5,164.1 566.1,163.6 567.7,164.8 569.3,164.8 570.9,165.3 572.4,166.7 574.0,166.1 575.6,166.7 577.1,167.2 578.7,166.7 580.3,168.0 581.9,168.4 583.5,168.5 585.0,169.7 586.6,169.2 588.2,169.4 589.8,170.4 591.3,170.0 592.9,171.2 594.5,171.9 596.0,171.5 597.6,172.5 599.2,172.4 600.8,172.3 602.4,173.7 603.9,173.5 605.5,174.2 607.1,175.2 608.6,174.4 610.2,175.3 611.8,175.7 613.4,175.5 615.0,177.0 616.5,177.0 618.1,177.1 619.7,178.1 621.2,177.5 622.8,178.1 624.4,179.1 626.0,178.8 627.5,180.0 629.1,180.3 630.7,179.9 632.3,181.0 633.9,180.8 635.4,181.2 637.0,182.5 638.6,182.1 640.1,182.9 641.7,183.4 643.3,182.8 644.9,184.0 646.5,184.2 648.0,184.3 649.6,185.7 651.2,185.3 652.8,185.6 654.3,186.5 655.9,185.9 657.5,187.0 659.0,187.7 660.6,187.4 662.2,188.6 663.8,188.5 665.4,188.4 666.9,189.6 668.5,189.3 670.1,190.0 671.6,191.0 673.2,190.4 674.8,191.4 676.4,191.6 678.0,191.3 679.5,192.7 681.1,192.7 682.7,192.9 684.2,194.1 685.8,193.5 687.4,194.1 689.0,194.8 690.5,194.4 692.1,195.7 693.7,196.0 695.3,195.8 696.9,196.9 698.4,196.6 700.0,196.9"></polyline>
+<polyline class="ln" points="71.6,51.2 73.2,51.9 74.7,53.2 76.3,56.7 77.9,59.8 79.5,58.3 81.0,56.8 82.6,55.0 84.2,54.5 85.8,57.3 87.3,59.9 88.9,61.9 90.5,62.5 92.0,59.5 93.6,58.2 95.2,58.6 96.8,59.7 98.3,63.5 99.9,65.5 101.5,64.4 103.1,63.5 104.7,61.4 106.2,61.4 107.8,64.0 109.4,65.9 111.0,68.4 112.5,68.4 114.1,65.7 115.7,65.1 117.2,65.1 118.8,66.5 120.4,70.1 122.0,71.1 123.5,70.9 125.1,69.9 126.7,67.8 128.3,68.5 129.8,70.4 131.4,72.2 133.0,74.9 134.6,74.1 136.2,72.3 137.7,71.9 139.3,71.5 140.9,73.4 142.4,76.4 144.0,77.0 145.6,77.5 147.2,76.0 148.8,74.4 150.3,75.5 151.9,76.7 153.5,78.8 155.1,81.2 156.6,80.0 158.2,79.0 159.8,78.4 161.3,78.0 162.9,80.4 164.5,82.5 166.1,83.3 167.7,84.0 169.2,82.1 170.8,81.2 172.4,82.2 173.9,83.0 175.5,85.6 177.1,87.2 178.7,86.1 180.2,85.8 181.8,84.7 183.4,84.8 185.0,87.2 186.6,88.4 188.1,89.8 189.7,90.2 191.3,88.3 192.8,88.2 194.4,88.7 196.0,89.5 197.6,92.4 199.2,93.0 200.7,92.5 202.3,92.4 203.9,91.0 205.4,91.7 207.0,93.7 208.6,94.6 210.2,96.5 211.8,96.2 213.3,94.7 214.9,95.0 216.5,95.0 218.1,96.3 219.6,98.8 221.2,98.9 222.8,99.2 224.3,98.7 225.9,97.5 227.5,98.7 229.1,99.9 230.7,101.1 232.2,103.0 233.8,102.1 235.4,101.4 236.9,101.6 238.5,101.3 240.1,103.2 241.7,105.0 243.2,105.1 244.8,105.9 246.4,104.8 248.0,104.1 249.6,105.5 251.1,106.1 252.7,107.8 254.3,109.3 255.8,108.2 257.4,108.3 259.0,108.0 260.6,107.9 262.1,110.0 263.7,111.0 265.3,111.6 266.9,112.4 268.4,111.0 270.0,111.0 271.6,112.0 273.2,112.4 274.8,114.6 276.3,115.3 277.9,114.6 279.5,115.0 281.1,114.2 282.6,114.7 284.2,116.6 285.8,117.1 287.4,118.3 288.9,118.6 290.5,117.3 292.1,117.9 293.6,118.3 295.2,119.0 296.8,121.2 298.4,121.2 299.9,121.2 301.5,121.5 303.1,120.5 304.7,121.6 306.2,122.9 307.8,123.4 309.4,125.0 311.0,124.6 312.6,123.9 314.1,124.7 315.7,124.5 317.3,125.8 318.9,127.5 320.4,127.3 322.0,128.0 323.6,127.7 325.1,127.0 326.7,128.5 328.3,129.0 329.9,130.0 331.4,131.5 333.0,130.6 334.6,130.7 336.2,131.1 337.8,130.9 339.3,132.7 340.9,133.6 342.5,133.7 344.1,134.7 345.6,133.8 347.2,133.8 348.8,135.1 350.4,135.2 351.9,136.8 353.5,137.7 355.1,136.9 356.6,137.5 358.2,137.3 359.8,137.5 361.4,139.4 362.9,139.7 364.5,140.4 366.1,141.1 367.7,140.0 369.2,140.7 370.8,141.4 372.4,141.7 374.0,143.5 375.6,143.7 377.1,143.4 378.7,144.2 380.3,143.5 381.9,144.4 383.4,145.8 385.0,145.8 386.6,147.1 388.1,147.2 389.7,146.5 391.3,147.5 392.9,147.6 394.4,148.3 396.0,150.1 397.6,149.7 399.2,150.2 400.8,150.5 402.3,149.9 403.9,151.2 405.5,151.9 407.1,152.3 408.6,153.8 410.2,153.2 411.8,153.2 413.4,154.1 414.9,153.8 416.5,155.2 418.1,156.3 419.6,156.0 421.2,157.0 422.8,156.6 424.4,156.5 425.9,157.9 427.5,158.0 429.1,159.0 430.7,160.1 432.2,159.4 433.8,160.0 435.4,160.3 437.0,160.2 438.6,162.0 440.1,162.3 441.7,162.5 443.3,163.6 444.9,162.8 446.4,163.3 448.0,164.4 449.6,164.3 451.1,165.8 452.7,166.2 454.3,165.8 455.9,166.8 457.4,166.5 459.0,167.0 460.6,168.5 462.2,168.4 463.8,169.3 465.3,169.8 466.9,169.1 468.5,170.2 470.1,170.5 471.6,170.8 473.2,172.5 474.8,172.2 476.4,172.5 477.9,173.3 479.5,172.7 481.1,173.8 482.6,174.8 484.2,174.7 485.8,176.1 487.4,175.9 488.9,175.7 490.5,176.9 492.1,176.6 493.7,177.6 495.2,178.8 496.8,178.4 498.4,179.3 500.0,179.5 501.6,179.1 503.1,180.6 504.7,180.8 506.3,181.3 507.9,182.6 509.4,181.9 511.0,182.5 512.6,183.2 514.1,182.9 515.7,184.4 517.3,184.9 518.9,184.8 520.5,186.0 522.0,185.5 523.6,185.8 525.2,187.1 526.8,186.9 528.3,188.1 529.9,188.8 531.5,188.2 533.0,189.3 534.6,189.3 536.2,189.5 537.8,191.1 539.4,190.9 540.9,191.5 542.5,192.4 544.1,191.7 545.6,192.7 547.2,193.3 548.8,193.3 550.4,194.8 552.0,194.8 553.5,194.8 555.1,195.8 556.7,195.4 558.2,196.2 559.8,197.4 561.4,197.1 563.0,198.2 564.5,198.5 566.1,198.1 567.7,199.4 569.3,199.4 570.9,199.9 572.4,201.3 574.0,200.8 575.6,201.5 577.1,202.1 578.7,201.6 580.3,203.0 581.9,203.4 583.5,203.5 585.0,204.8 586.6,204.4 588.2,204.7 589.8,205.8 591.3,205.4 592.9,206.6 594.5,207.4 596.0,207.0 597.6,208.2 599.2,208.1 600.8,208.1 602.4,209.5 603.9,209.4 605.5,210.1 607.1,211.1 608.6,210.5 610.2,211.4 611.8,211.9 613.4,211.7 615.0,213.2 616.5,213.3 618.1,213.4 619.7,214.6 621.2,214.0 622.8,214.7 624.4,215.7 626.0,215.4 627.5,216.7 629.1,217.0 630.7,216.7 632.3,217.9 633.9,217.7 635.4,218.1 637.0,219.5 638.6,219.1 640.1,220.0 641.7,220.6 643.3,220.1 644.9,221.3 646.5,221.5 648.0,221.6 649.6,223.1 651.2,222.7 652.8,223.1 654.3,224.1 655.9,223.6 657.5,224.6 659.0,225.4 660.6,225.1 662.2,226.4 663.8,226.3 665.4,226.2 666.9,227.5 668.5,227.2 670.1,228.0 671.6,229.0 673.2,228.5 674.8,229.5 676.4,229.8 678.0,229.5 679.5,230.9 681.1,230.9 682.7,231.2 684.2,232.4 685.8,231.8 687.4,232.5 689.0,233.3 690.5,232.9 692.1,234.2 693.7,234.5 695.3,234.3 696.9,235.5 698.4,235.2 700.0,235.5"></polyline>
+<polyline class="thin" points="71.6,54.1 73.2,54.8 74.7,55.6 76.3,58.2 77.9,60.5 79.5,59.2 81.0,58.2 82.6,56.8 84.2,56.1 85.8,58.4 87.3,60.2 88.9,61.5 90.5,62.1 92.0,59.6 93.6,58.6 95.2,59.0 96.8,59.6 98.3,62.5 99.9,63.9 101.5,62.9 103.1,62.4 104.7,60.6 106.2,60.5 107.8,62.6 109.4,63.8 111.0,65.6 112.5,65.7 114.1,63.4 115.7,63.1 117.2,62.9 118.8,63.8 120.4,66.7 122.0,67.2 123.5,67.0 125.1,66.4 126.7,64.5 128.3,65.1 129.8,66.5 131.4,67.6 133.0,69.8 134.6,69.1 136.2,67.5 137.7,67.4 139.3,66.8 140.9,68.3 142.4,70.6 144.0,70.7 145.6,71.2 147.2,70.1 148.8,68.6 150.3,69.6 151.9,70.3 153.5,71.8 155.1,73.7 156.6,72.5 158.2,71.9 159.8,71.4 161.3,70.8 162.9,72.8 164.5,74.2 166.1,74.6 167.7,75.3 169.2,73.7 170.8,72.9 172.4,73.8 173.9,74.1 175.5,76.1 177.1,77.3 178.7,76.2 180.2,76.2 181.8,75.2 183.4,75.1 185.0,77.1 186.6,77.8 188.1,78.8 189.7,79.2 191.3,77.4 192.8,77.4 194.4,77.8 196.0,78.2 197.6,80.4 199.2,80.8 200.7,80.3 202.3,80.4 203.9,79.0 205.4,79.5 207.0,81.1 208.6,81.5 210.2,83.0 211.8,82.8 213.3,81.4 214.9,81.8 216.5,81.5 218.1,82.5 219.6,84.5 221.2,84.3 222.8,84.5 224.3,84.2 225.9,83.0 227.5,84.0 229.1,84.8 230.7,85.5 232.2,87.2 233.8,86.3 235.4,85.7 236.9,85.9 238.5,85.4 240.1,86.9 241.7,88.2 243.2,88.1 244.8,88.8 246.4,87.9 248.0,87.2 249.6,88.3 251.1,88.5 252.7,89.8 254.3,91.0 255.8,89.9 257.4,90.1 259.0,89.8 260.6,89.5 262.1,91.3 263.7,91.8 265.3,92.1 266.9,92.9 268.4,91.5 270.0,91.6 271.6,92.4 273.2,92.4 274.8,94.1 276.3,94.6 277.9,93.9 279.5,94.3 281.1,93.5 282.6,93.8 284.2,95.4 285.8,95.4 287.4,96.4 288.9,96.6 290.5,95.4 292.1,96.0 293.6,96.2 295.2,96.5 296.8,98.4 298.4,98.1 299.9,98.1 301.5,98.4 303.1,97.3 304.7,98.3 306.2,99.2 307.8,99.3 309.4,100.7 311.0,100.2 312.6,99.6 314.1,100.3 315.7,99.9 317.3,100.9 318.9,102.3 320.4,101.8 322.0,102.4 323.6,102.1 325.1,101.4 326.7,102.7 328.3,102.9 329.9,103.5 331.4,104.8 333.0,103.8 334.6,103.9 336.2,104.3 337.8,103.8 339.3,105.3 340.9,105.9 342.5,105.7 344.1,106.7 345.6,105.8 347.2,105.7 348.8,106.8 350.4,106.6 351.9,107.8 353.5,108.5 355.1,107.7 356.6,108.3 358.2,108.0 359.8,108.0 361.4,109.5 362.9,109.5 364.5,110.0 366.1,110.6 367.7,109.5 369.2,110.1 370.8,110.6 372.4,110.6 374.0,112.2 375.6,112.1 377.1,111.8 378.7,112.5 380.3,111.7 381.9,112.3 383.4,113.5 385.0,113.2 386.6,114.3 388.1,114.3 389.7,113.5 391.3,114.5 392.9,114.3 394.4,114.8 396.0,116.2 397.6,115.7 399.2,116.1 400.8,116.4 402.3,115.6 403.9,116.8 405.5,117.2 407.1,117.3 408.6,118.5 410.2,117.9 411.8,117.8 413.4,118.6 414.9,118.1 416.5,119.2 418.1,120.0 419.6,119.5 421.2,120.4 422.8,120.0 424.4,119.8 425.9,121.0 427.5,120.8 429.1,121.6 430.7,122.5 432.2,121.6 433.8,122.2 435.4,122.4 437.0,122.1 438.6,123.5 440.1,123.6 441.7,123.7 443.3,124.6 444.9,123.7 446.4,124.1 448.0,125.0 449.6,124.7 451.1,125.9 452.7,126.1 454.3,125.6 455.9,126.5 457.4,126.1 459.0,126.3 460.6,127.6 462.2,127.3 463.8,128.0 465.3,128.4 466.9,127.6 468.5,128.5 470.1,128.7 471.6,128.7 473.2,130.1 474.8,129.7 476.4,129.9 477.9,130.5 479.5,129.8 481.1,130.8 482.6,131.4 484.2,131.1 485.8,132.3 487.4,132.0 488.9,131.7 490.5,132.8 492.1,132.4 493.7,133.1 495.2,134.1 496.8,133.4 498.4,134.2 500.0,134.3 501.6,133.8 503.1,135.1 504.7,135.1 506.3,135.3 507.9,136.4 509.4,135.7 511.0,136.1 512.6,136.7 514.1,136.2 515.7,137.4 517.3,137.7 518.9,137.5 520.5,138.5 522.0,137.9 523.6,138.1 525.2,139.2 526.8,138.8 528.3,139.7 529.9,140.2 531.5,139.5 533.0,140.5 534.6,140.4 536.2,140.3 537.8,141.7 539.4,141.3 540.9,141.7 542.5,142.5 544.1,141.7 545.6,142.5 547.2,143.0 548.8,142.7 550.4,144.0 552.0,143.8 553.5,143.7 555.1,144.6 556.7,144.0 558.2,144.7 559.8,145.6 561.4,145.1 563.0,146.1 564.5,146.2 566.1,145.7 567.7,146.8 569.3,146.6 570.9,146.9 572.4,148.1 574.0,147.5 575.6,148.0 577.1,148.5 578.7,147.9 580.3,149.0 581.9,149.3 583.5,149.1 585.0,150.3 586.6,149.8 588.2,149.9 589.8,150.9 591.3,150.3 592.9,151.3 594.5,151.9 596.0,151.3 597.6,152.3 599.2,152.2 600.8,152.0 602.4,153.2 603.9,152.9 605.5,153.4 607.1,154.3 608.6,153.5 610.2,154.3 611.8,154.6 613.4,154.3 615.0,155.6 616.5,155.5 618.1,155.5 619.7,156.5 621.2,155.8 622.8,156.3 624.4,157.1 626.0,156.7 627.5,157.8 629.1,157.9 630.7,157.5 632.3,158.6 633.9,158.2 635.4,158.5 637.0,159.6 638.6,159.1 640.1,159.8 641.7,160.3 643.3,159.6 644.9,160.7 646.5,160.8 648.0,160.7 649.6,162.0 651.2,161.5 652.8,161.7 654.3,162.6 655.9,162.0 657.5,162.9 659.0,163.4 660.6,163.0 662.2,164.1 663.8,163.9 665.4,163.8 666.9,164.9 668.5,164.4 670.1,165.0 671.6,165.9 673.2,165.2 674.8,166.1 676.4,166.3 678.0,165.9 679.5,167.1 681.1,167.0 682.7,167.1 684.2,168.2 685.8,167.5 687.4,168.1 689.0,168.7 690.5,168.2 692.1,169.3 693.7,169.5 695.3,169.2 696.9,170.3 698.4,169.9 700.0,170.1" stroke-dasharray="2 3"></polyline>
+<text class="a b" text-anchor="end" x="687.4" y="216.8621043512182">p</text>
+<text class="b" text-anchor="end" x="687.4" y="253.4934521378551">Ux</text>
+<text class="b" text-anchor="end" x="687.4" y="162.1025322273804">k</text>
+<line class="thin dash" x1="70" x2="700" y1="150.9" y2="150.9"></line>
+<text class="s" text-anchor="start" x="76" y="145.9">p criterion 1e-3</text>
+<line class="thin dash" x1="70" x2="700" y1="189.1" y2="189.1"></line>
+<text class="s" text-anchor="start" x="76" y="203.1">U criterion 1e-4</text>
+<text class="s" text-anchor="start" x="70" y="22">Illustrative curves, not a real run: three fields falling to a converged solution.</text>
+</svg>
+<figcaption><span class="caption-label">FIG 8.3</span> Residual history for a steady run. Illustrative data.<a class="footnote-ref" href="#fn3" id="fnref3" role="doc-noteref"><sup>3</sup></a></figcaption>
+</figure>
+<h3 data-number="8.7.2" id="numerical-methods-two-convergence-tests"><span class="header-section-number">8.7.2</span> Two convergence tests<a aria-label="Link to this section" class="headerlink" href="#numerical-methods-two-convergence-tests">#</a></h3>
+<p>There are two separate tests, and they do not use the same numbers.</p>
+<p><strong>OpenFOAM’s own test.</strong> <code>fvSolution</code> contains <code>residualControl</code>:</p>
+<div class="table-wrap"><table data-num="8.4" id="tbl:residualcontrol">
+<caption><span class="caption-label">TBL 8.4</span> <code>residualControl</code> written by the case writer.</caption>
+<thead>
+<tr class="header">
+<th scope="col">Field</th>
+<th scope="col">Target on the initial residual</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup><annotation encoding="application/x-tex">10^{-4}</annotation></semantics></math></td>
+</tr>
+<tr class="even">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝐔</mi><annotation encoding="application/x-tex">\mathbf{U}</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup><annotation encoding="application/x-tex">10^{-5}</annotation></semantics></math></td>
+</tr>
+<tr class="odd">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ε</mi><annotation encoding="application/x-tex">\varepsilon</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">ω</mi><annotation encoding="application/x-tex">\omega</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup><annotation encoding="application/x-tex">10^{-5}</annotation></semantics></math></td>
+</tr>
+</tbody>
+</table></div>
+<p>When every listed field falls below its target in the same iteration, the solver ends the run and writes results. If the targets are not reached, the run continues until <code>endTime</code>. The case writer sets <code>endTime</code> to 1000, which is the iteration cap for a steady run.</p>
+<p><strong>The application’s test.</strong> Independently, the application looks at the final residuals it has parsed. It calls the run <strong>Converged</strong> when all velocity components present (<code>Ux</code>, <code>Uy</code>, <code>Uz</code>) have a final residual below <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup><annotation encoding="application/x-tex">10^{-4}</annotation></semantics></math> and the pressure has a final residual below <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup><annotation encoding="application/x-tex">10^{-3}</annotation></semantics></math>. A two-dimensional case has no <code>Uz</code> entry, which is accepted. A run that ends without meeting this test is shown as <strong>Finished</strong>, not Converged, and the credibility record (Chapter 15) reports iterative convergence as not done.</p>
+<p>These are two different criteria on two different quantities, so a run can stop on OpenFOAM’s test but still be shown as Finished, or the reverse. Final residuals are lower than initial residuals, so the application’s thresholds are looser than the same numbers applied to initial residuals.</p>
+<h3 data-number="8.7.3" id="numerical-methods-what-residuals-do-not-tell-you"><span class="header-section-number">8.7.3</span> What residuals do not tell you<a aria-label="Link to this section" class="headerlink" href="#numerical-methods-what-residuals-do-not-tell-you">#</a></h3>
+<p>Low residuals are necessary and insufficient. A run can reach <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup><annotation encoding="application/x-tex">10^{-5}</annotation></semantics></math> while the drag is still changing in the third decimal, and a run can sit at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup><annotation encoding="application/x-tex">10^{-3}</annotation></semantics></math> with a drag that has been constant for 500 iterations. The residual is normalised in a way that depends on the starting guess, so its absolute level varies from case to case. Look at the monitored force coefficients as well.</p>
+<h2 data-number="8.8" id="numerical-methods-monitored-quantity-convergence"><span class="header-section-number">8.8</span> Monitored-quantity convergence<a aria-label="Link to this section" class="headerlink" href="#numerical-methods-monitored-quantity-convergence">#</a></h2>
+<p>When force monitoring is on (Chapter 14), the application can stop the run when a monitored coefficient has settled. You set a <strong>tolerance</strong> (default 0.1 %) and a <strong>window</strong> (default 100 iterations). At each iteration the application takes the last <code>window</code> samples of the coefficient and computes the spread:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">spread</mtext><mo>=</mo><mfrac><mrow><mo>max</mo><mo>−</mo><mo>min</mo></mrow><mrow><mo>max</mo><mrow><mo form="prefix" stretchy="true">(</mo><mrow><mo form="prefix" stretchy="true">|</mo><mtext mathvariant="normal">mean</mtext><mo form="postfix" stretchy="true">|</mo></mrow><mo>,</mo><mspace width="0.167em"></mspace><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup><mo form="postfix" stretchy="true">)</mo></mrow></mrow></mfrac><mo>×</mo><mn>100</mn><mspace width="0.222em"></mspace><mi>%</mi></mrow><annotation encoding="application/x-tex">
+\text{spread} = \frac{\max - \min}{\max(|\text{mean}|,\,10^{-6})}\times100\ \%
+</annotation></semantics></math></p>
+<p>The coefficient is converged when the spread is below the tolerance.</p>
+<div aria-label="Example" class="admonition example" role="note">
+<p class="admonition-title">Example</p>
+<p><strong>A converged Cd.</strong> The last 100 values of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">d</mi></msub><annotation encoding="application/x-tex">C_d</annotation></semantics></math> lie between 0.3244 and 0.3251, with mean 0.32475.</p>
+<p>Range: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.3251</mn><mo>−</mo><mn>0.3244</mn><mo>=</mo><mn>0.0007</mn></mrow><annotation encoding="application/x-tex">0.3251-0.3244 = 0.0007</annotation></semantics></math> Spread: <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">spread</mtext><mo>=</mo><mfrac><mn>0.0007</mn><mn>0.32475</mn></mfrac><mo>×</mo><mn>100</mn><mo>=</mo><mn>0.216</mn><mspace width="0.222em"></mspace><mi>%</mi></mrow><annotation encoding="application/x-tex">\text{spread} = \frac{0.0007}{0.32475}\times100 = 0.216\ \%</annotation></semantics></math></p>
+<p>This is above the default tolerance of 0.1 %. The run continues. If the range fell to 0.00032, the spread would be 0.099 % and the monitor would trigger.</p>
+</div>
+<p>The <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup><annotation encoding="application/x-tex">10^{-6}</annotation></semantics></math> floor in the denominator keeps the test finite for a coefficient whose mean is near zero. For such a coefficient, for example a lift coefficient near 0 on a symmetric body, the denominator is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup><annotation encoding="application/x-tex">10^{-6}</annotation></semantics></math> and the range would have to fall below about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>9</mn></mrow></msup><annotation encoding="application/x-tex">10^{-9}</annotation></semantics></math> to meet a 0.1 % tolerance. The test is then practically never met. Use a monitored quantity whose value is not close to zero as the stopping criterion.</p>
+<h3 data-number="8.8.1" id="numerical-methods-the-stop-sequence"><span class="header-section-number">8.8.1</span> The stop sequence<a aria-label="Link to this section" class="headerlink" href="#numerical-methods-the-stop-sequence">#</a></h3>
+<p>When the monitor triggers, the application does not kill the solver. It runs a <strong>final write</strong>:</p>
+<ol type="1">
+<li>Set <code>stopAt writeNow</code> in <code>controlDict</code>, so that OpenFOAM writes the current fields and stops.</li>
+<li>Wait up to 120 s for the write to complete. The stop request itself has a 30 s timeout.</li>
+<li>Restore the previous <code>stopAt</code> setting, set <code>startFrom latestTime</code> so that a later run continues from the last write, and reconstruct the fields if the run was parallel.</li>
+</ol>
+<p>The sequence ensures that the stored fields are the ones the monitor judged, not an earlier write.</p>
+<h2 data-number="8.9" id="numerical-methods-parallel-decomposition"><span class="header-section-number">8.9</span> Parallel decomposition<a aria-label="Link to this section" class="headerlink" href="#numerical-methods-parallel-decomposition">#</a></h2>
+<p>A mesh of several million cells does not fit in the time budget of a single core. OpenFOAM parallelises by <strong><span class="idx" data-term="domain decomposition" id="idx-numerical-methods-46">domain decomposition</span></strong>: it splits the mesh into subdomains, one per processor, and each process solves its own cells and exchanges values on the shared boundaries by MPI.</p>
+<p>The application’s sequence for a run on <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">N</mi><mo>&gt;</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">N&gt;1</annotation></semantics></math> cores:</p>
+<ol type="1">
+<li><code>decomposePar</code> splits the case into <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math> processor directories, using <code>method scotch; numberOfSubdomains N;</code> in <code>decomposeParDict</code>. <code>scotch</code> partitions by graph connectivity to minimise the number of faces on processor boundaries without any input from you.</li>
+<li><code>mpirun simpleFoam -parallel</code> (or <code>foamRun -solver incompressibleFluid -parallel</code> for OpenFOAM 11) runs the solver.</li>
+<li><code>reconstructPar</code> merges the result into the single case.</li>
+</ol>
+<p>With one core, the solver runs in serial and none of these steps occurs. The default core count is the number of physical cores minus one, which leaves a core for the application itself. Meshing uses the same sequence: <code>decomposePar</code>, <code>snappyHexMesh -parallel</code>, <code>reconstructParMesh</code>.</p>
+<p>Parallel efficiency falls when a core has too few cells, because communication takes a larger share of the time. As a rule of thumb, keep at least 20 000 to 50 000 cells per core. A run on a mesh of 200 000 cells gains little beyond 4 to 8 cores.</p>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p>A parallel run is not bit-identical to a serial one. Linear solvers and the order of floating-point sums change with the partition. Results differ at the level of the iterative tolerance, not the discretisation error. Do not compare results from different core counts at the fourth significant figure.</p>
+</div>
+<h2 data-number="8.10" id="numerical-methods-key-points"><span class="header-section-number">8.10</span> Key points<a aria-label="Link to this section" class="headerlink" href="#numerical-methods-key-points">#</a></h2>
+<ul>
+<li>The finite-volume method balances fluxes over every cell. It conserves exactly, and its accuracy depends on face approximations.</li>
+<li>The application defaults to first-order upwind convection. It is stable and diffusive. For a reported result, compare with a second-order scheme.</li>
+<li>SIMPLE iterates momentum predictor, pressure equation, correction and turbulence until the residuals fall. Under-relaxation limits each change: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">α</mi><mi class="v">p</mi></msub><mo>=</mo><mn>0.3</mn></mrow><annotation encoding="application/x-tex">\alpha_p=0.3</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">α</mi><mi class="v">U</mi></msub><mo>=</mo><mn>0.7</mn></mrow><annotation encoding="application/x-tex">\alpha_U=0.7</annotation></semantics></math>.</li>
+<li>Linear solver tolerances control the accuracy of each solve, not the convergence of the non-linear iteration.</li>
+<li>The initial residual measures non-linear convergence. The application plots the final residual.</li>
+<li>Two tests apply: OpenFOAM’s <code>residualControl</code> on initial residuals (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup><annotation encoding="application/x-tex">10^{-4}</annotation></semantics></math>, others <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup><annotation encoding="application/x-tex">10^{-5}</annotation></semantics></math>) and the application’s Converged label on final residuals (velocity <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup><annotation encoding="application/x-tex">10^{-4}</annotation></semantics></math>, pressure <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup><annotation encoding="application/x-tex">10^{-3}</annotation></semantics></math>).</li>
+<li>A monitored coefficient is converged when its spread over the window is below the tolerance. A final write follows.</li>
+<li>Parallel runs use <code>scotch</code> decomposition and reconstruct at the end.</li>
+</ul>
+<h2 data-number="8.11" id="numerical-methods-check-your-understanding"><span class="header-section-number">8.11</span> Check your understanding<a aria-label="Link to this section" class="headerlink" href="#numerical-methods-check-your-understanding">#</a></h2>
+<ol type="1">
+<li>Why does a finite-volume discretisation conserve mass exactly on a poor mesh?</li>
+<li>Using <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">Γ</mi><mrow><mi mathvariant="normal">n</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">m</mi></mrow></msub><mo>=</mo><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mi class="v">U</mi><mi class="v">Δ</mi><mi class="v">x</mi></mrow><annotation encoding="application/x-tex">\Gamma_\mathrm{num}=\tfrac12U\Delta x</annotation></semantics></math>, estimate the numerical diffusivity for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">U</mi><mo>=</mo><mn>30</mn></mrow><annotation encoding="application/x-tex">U=30</annotation></semantics></math> m/s and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">Δ</mi><mi class="v">x</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">\Delta x=2</annotation></semantics></math> mm.</li>
+<li>A run shows final residuals of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">5\times10^{-5}</annotation></semantics></math> for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">U</mi><mi class="v">x</mi></msub><annotation encoding="application/x-tex">U_x</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">U</mi><mi class="v">y</mi></msub><annotation encoding="application/x-tex">U_y</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>8</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup></mrow><annotation encoding="application/x-tex">8\times10^{-4}</annotation></semantics></math> for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>, and an OpenFOAM <code>residualControl</code> test not yet met. What does the application show, and what happens next?</li>
+<li>The last 50 samples of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">l</mi></msub><annotation encoding="application/x-tex">C_l</annotation></semantics></math> have a range of 0.004 and a mean of 0.35. What is the spread? Is it converged at the default tolerance?</li>
+<li>Why does the application’s relaxation of 0.7 for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝐔</mi><annotation encoding="application/x-tex">\mathbf{U}</annotation></semantics></math> pair with 0.3 for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>?</li>
+</ol>
+<div aria-label="Note" class="admonition note" role="note">
+<p class="admonition-title">Note</p>
+<p><strong>Answers.</strong></p>
+<ol type="1">
+<li>The flux through a shared face is computed once and used with opposite signs in the two neighbouring cells. Summing over all cells cancels every internal face, whatever the cell shape.</li>
+<li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">Γ</mi><mrow><mi mathvariant="normal">n</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">m</mi></mrow></msub><mo>=</mo><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mo>×</mo><mn>30</mn><mo>×</mo><mn>0.002</mn><mo>=</mo><mn>0.03</mn></mrow><annotation encoding="application/x-tex">\Gamma_\mathrm{num}=\tfrac12\times30\times0.002 = 0.03</annotation></semantics></math> m<sup>2</sup>/s.</li>
+<li>All velocity final residuals are below <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup><annotation encoding="application/x-tex">10^{-4}</annotation></semantics></math> and the pressure is below <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup><annotation encoding="application/x-tex">10^{-3}</annotation></semantics></math>, so the application labels the run Converged. OpenFOAM continues iterating until its own test is met or <code>endTime</code> is reached.</li>
+<li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">spread</mtext><mo>=</mo><mn>0.004</mn><mi>/</mi><mn>0.35</mn><mo>×</mo><mn>100</mn><mo>=</mo><mn>1.14</mn><mspace width="0.222em"></mspace><mi>%</mi></mrow><annotation encoding="application/x-tex">\text{spread}=0.004/0.35\times100 = 1.14\ \%</annotation></semantics></math>. This is above 0.1 %, so it is not converged.</li>
+<li>In SIMPLE the pair <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">α</mi><mi class="v">U</mi></msub><mo>+</mo><msub><mi class="v">α</mi><mi class="v">p</mi></msub><mo>≈</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\alpha_U+\alpha_p\approx1</annotation></semantics></math> is the consistent choice that stops the pressure correction from over- or under-correcting the damped velocity.</li>
+</ol>
+</div>
+<aside class="footnotes footnotes-end-of-document" id="footnotes" role="doc-endnotes">
+<hr/>
+<ol>
+<li id="fn1"><p>Symbols: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">P</mi><annotation encoding="application/x-tex">P</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math> cell centres; <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">f</mi><annotation encoding="application/x-tex">f</annotation></semantics></math> face; <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">𝐒</mi><mi class="v">f</mi></msub><annotation encoding="application/x-tex">\mathbf{S}_f</annotation></semantics></math> face area vector; <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi class="v">𝐝</mi><annotation encoding="application/x-tex">\mathbf{d}</annotation></semantics></math> centre-to-centre vector.<a class="footnote-back" href="#fnref1" role="doc-backlink">↩︎</a></p></li>
+<li id="fn2"><p>Flow of OpenFOAM <code>simpleFoam</code> as described in the literature <span class="citation" data-cites="patankar1972 versteeg2007">(<a href="bibliography.html#ref-patankar1972" role="doc-biblioref">Patankar and Spalding 1972</a>; <a href="bibliography.html#ref-versteeg2007" role="doc-biblioref">Versteeg and Malalasekera 2007</a>)</span>. The application runs the solver unchanged.<a class="footnote-back" href="#fnref2" role="doc-backlink">↩︎</a></p></li>
+<li id="fn3"><p>The figure uses synthetic data. It is not a recorded run. The dashed lines mark the application’s own convergence thresholds.<a class="footnote-back" href="#fnref3" role="doc-backlink">↩︎</a></p></li>
+</ol>
+</aside>
+
+  </div>
+
+  <footer class="article-foot">
+<p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/13-numerical-methods.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
+<a class="pager-prev" rel="prev" href="meshing-theory.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 7: Meshing Theory</span></a><a class="pager-next" rel="next" href="forces-and-coefficients.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 9: Forces and Coefficients</span></a>    </nav>
+  </footer>
+</article>
+  </main>
+
+<aside class="rail" aria-label="On this page">
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul><li class="toc-l2"><a href="#numerical-methods-what-you-will-learn">What you will learn</a></li><li class="toc-l2"><a href="#numerical-methods-the-finite-volume-method">The finite-volume method</a></li><li class="toc-l2"><a href="#numerical-methods-discretisation-schemes">Discretisation schemes</a></li><li class="toc-l3"><a href="#numerical-methods-what-first-order-costs">What first-order costs</a></li><li class="toc-l2"><a href="#numerical-methods-pressure-velocity-coupling">Pressure–velocity coupling</a></li><li class="toc-l3"><a href="#numerical-methods-simple">SIMPLE</a></li><li class="toc-l3"><a href="#numerical-methods-simplec-piso-and-pimple">SIMPLEC, PISO and PIMPLE</a></li><li class="toc-l2"><a href="#numerical-methods-under-relaxation">Under-relaxation</a></li><li class="toc-l2"><a href="#numerical-methods-linear-solvers">Linear solvers</a></li><li class="toc-l2"><a href="#numerical-methods-residuals">Residuals</a></li><li class="toc-l3"><a href="#numerical-methods-what-the-application-plots">What the application plots</a></li><li class="toc-l3"><a href="#numerical-methods-two-convergence-tests">Two convergence tests</a></li><li class="toc-l3"><a href="#numerical-methods-what-residuals-do-not-tell-you">What residuals do not tell you</a></li><li class="toc-l2"><a href="#numerical-methods-monitored-quantity-convergence">Monitored-quantity convergence</a></li><li class="toc-l3"><a href="#numerical-methods-the-stop-sequence">The stop sequence</a></li><li class="toc-l2"><a href="#numerical-methods-parallel-decomposition">Parallel decomposition</a></li><li class="toc-l2"><a href="#numerical-methods-key-points">Key points</a></li><li class="toc-l2"><a href="#numerical-methods-check-your-understanding">Check your understanding</a></li></ul>
+  </nav>
+</aside>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-sign">
+<svg class="benny" xmlns="http://www.w3.org/2000/svg" viewBox="0 -30.0 116.2 40.0" role="img" aria-label="Benny" focusable="false"><path fill="currentColor" d="M7.04 0V-4.4H14.48Q16.48 -4.4 17.5 -5.5Q18.52 -6.6 18.52 -8.56Q18.52 -10.56 17.42 -11.72Q16.32 -12.88 14.28 -12.88H7.04V-17.28H13.96Q15.84 -17.28 16.82 -18.18Q17.8 -19.08 17.8 -20.84Q17.8 -22.6 16.86 -23.5Q15.92 -24.4 14.08 -24.4H7.04V-28.8H15.4Q19.24 -28.8 21.6 -26.84Q23.96 -24.88 23.96 -21.52Q23.96 -19.4 22.96 -17.88Q21.96 -16.36 20.28 -15.56Q18.6 -14.76 16.52 -14.76L16.72 -15.6Q18.96 -15.6 20.78 -14.64Q22.6 -13.68 23.68 -11.94Q24.76 -10.2 24.76 -7.84Q24.76 -5.48 23.66 -3.7Q22.56 -1.92 20.58 -0.96Q18.6 0 15.92 0ZM2 0V-28.8H8.16V0Z M36.96 0.4Q33.56 0.4 31.04 -0.94Q28.52 -2.28 27.14 -4.68Q25.76 -7.08 25.76 -10.2Q25.76 -13.36 27.14 -15.74Q28.52 -18.12 31 -19.46Q33.48 -20.8 36.76 -20.8Q39.92 -20.8 42.24 -19.52Q44.56 -18.24 45.84 -15.96Q47.12 -13.68 47.12 -10.6Q47.12 -9.96 47.08 -9.42Q47.04 -8.88 46.96 -8.4H29.28V-12.36H42.12L41.08 -11.64Q41.08 -14.12 39.9 -15.3Q38.72 -16.48 36.68 -16.48Q34.32 -16.48 33.02 -14.88Q31.72 -13.28 31.72 -10.08Q31.72 -6.96 33.02 -5.44Q34.32 -3.92 36.92 -3.92Q38.36 -3.92 39.4 -4.4Q40.44 -4.88 40.96 -5.96H46.6Q45.6 -3 43.18 -1.3Q40.76 0.4 36.96 0.4Z M49.32 0V-20.4H55.2V-15.6H55.32V0ZM63.52 0V-12.64Q63.52 -14.32 62.66 -15.16Q61.8 -16 60.16 -16Q58.76 -16 57.66 -15.36Q56.56 -14.72 55.94 -13.6Q55.32 -12.48 55.32 -10.96L54.8 -15.88Q55.8 -18.12 57.74 -19.46Q59.68 -20.8 62.52 -20.8Q65.92 -20.8 67.72 -18.9Q69.52 -17 69.52 -13.8V0Z M73.08 0V-20.4H78.96V-15.6H79.08V0ZM87.28 0V-12.64Q87.28 -14.32 86.42 -15.16Q85.56 -16 83.92 -16Q82.52 -16 81.42 -15.36Q80.32 -14.72 79.7 -13.6Q79.08 -12.48 79.08 -10.96L78.56 -15.88Q79.56 -18.12 81.5 -19.46Q83.44 -20.8 86.28 -20.8Q89.68 -20.8 91.48 -18.9Q93.28 -17 93.28 -13.8V0Z M97.88 8.2 103.52 -4.28 104.56 -6 109.84 -20.4H116.24L103.88 8.2ZM102.2 -0.4 94.36 -20.4H100.84L107.28 -2.16Z"/></svg>      <span class="footer-date">2026-12-21</span>
+      <a href="https://github.com/BennyGodwinM/ORION/blob/develop/LICENSE">MIT License</a>
+      <a href="license.html">Licence text</a>
+      <a href="https://github.com/BennyGodwinM/ORION">Source repository</a>
+      <a href="gantt/index.html">Project schedule (Gantt)</a>
+    </div>
+    <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+  </div>
+</footer>
+
+<dialog class="search-dialog" aria-labelledby="search-title">
+  <form method="dialog" class="search-form" role="search">
+    <div class="search-head">
+      <h2 id="search-title" class="visually-hidden">Search the guide</h2>
+      <label class="visually-hidden" for="search-input">Search the guide</label>
+      <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the guide" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+      <button class="btn" value="close" aria-label="Close search">Close</button>
+    </div>
+    <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+    <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>
+    <p class="search-hint"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. Search runs entirely in your browser.</p>
+  </form>
+</dialog>
+
+<script src="static/js/guide.js?v=a78318a6" defer></script>
+</body>
+</html>
