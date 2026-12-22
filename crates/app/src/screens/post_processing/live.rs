@@ -260,6 +260,7 @@ impl LiveFieldView {
         }
         if let Some((mesh, colors)) = self.screen.take_mesh_update() {
             self.viewport.set_colored_mesh(&mesh, &colors);
+            self.viewport.set_outlines(self.screen.view_outlines());
         }
         self.screen
             .render_field_view(ui, &mut self.viewport, render_state);

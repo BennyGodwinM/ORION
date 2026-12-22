@@ -91,6 +91,11 @@ impl GpuProbe {
         })
     }
 
+    /// The offscreen target (for reading a picture back).
+    pub(crate) fn target_texture(&self) -> &wgpu::Texture {
+        &self._target
+    }
+
     /// Waits until everything submitted so far has been drawn.
     pub(crate) fn wait(&self) {
         self.device.poll(wgpu::Maintain::Wait);

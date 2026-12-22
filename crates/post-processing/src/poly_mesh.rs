@@ -234,6 +234,16 @@ pub struct BoundaryFace {
     pub owner_cell: usize,
 }
 
+/// ADV-04: one patch's run of boundary faces — `first..first + count` index
+/// `PolyMesh::boundary_faces` (which hold the faces past the internal ones, in face order).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PatchFaces {
+    pub name: String,
+    pub patch_type: String,
+    pub first: usize,
+    pub count: usize,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PolyMesh {
     /// The mesh's vertices, as `constant/polyMesh/points` lists them (all finite — a NaN or
@@ -241,6 +251,9 @@ pub struct PolyMesh {
     pub points: Vec<[f64; 3]>,
     /// Every boundary face, in face order.
     pub boundary_faces: Vec<BoundaryFace>,
+    /// ADV-04: where each patch's faces lie in `boundary_faces`, in the boundary file's order;
+    /// empty when the case has no `constant/polyMesh/boundary` file.
+    pub patches: Vec<PatchFaces>,
     pub cell_centers: Vec<[f64; 3]>,
     /// Cell-adjacency built from `owner`/`neighbour` across internal faces only — the
     /// connectivity the derived gradient-based fields (vorticity, Q-criterion) walk. See this
@@ -729,10 +742,23 @@ pub fn load_poly_mesh(case_dir: &Path) -> Result<PolyMesh, PostProcessingError> 
         (walls, geometry)
     };
     let cell_neighbours = compute_cell_neighbours(&owner, &neighbour);
+    let n_internal = neighbour.len();
+    let patches = boundary
+        .iter()
+        .filter(|p| p.start_face >= n_internal)
+        .map(|p| PatchFaces {
+            name: p.name.clone(),
+            patch_type: p.patch_type.clone(),
+            first: p.start_face - n_internal,
+            count: p.n_faces,
+        })
+        .filter(|p| p.first + p.count <= boundary_faces.len())
+        .collect();
 
     Ok(PolyMesh {
         points,
         boundary_faces,
+        patches,
         cell_centers,
         cell_neighbours,
         wall_faces,
