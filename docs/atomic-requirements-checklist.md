@@ -189,8 +189,8 @@ The specification and the reference cases give the limits. Where the specificati
 | MSH-01.1 | Mesh types that pass checkMesh with zero failed checks | equal to 5 of 5 | types | Mesh the same body five ways | \[ \] |
 | MSH-02.1 | O-grid expansion ratio difference from the dictionary | equal to 0 | ratio | Compare mesh and dictionary | \[ \] |
 | MSH-02.2 | Failed checkMesh checks on the O-grid | equal to 0 | checks | Run checkMesh | \[ \] |
-| MSH-03.1 | motorBike cell count difference from the expected count | less than 10 | percent | Count cells | \[ \] |
-| MSH-03.2 | Failed checkMesh checks on motorBike | equal to 0 | checks | Run checkMesh | \[ \] |
+| MSH-03.1 | motorBike cell count difference from the expected count | less than 10 | percent | Count cells | \[x\] |
+| MSH-03.2 | Failed checkMesh checks on motorBike | equal to 0 | checks | Run checkMesh | \[x\] |
 | MSH-04.1 | Polyhedral cells with more than 6 faces after conversion | at least 1 | cells | Count cells by face number | \[ \] |
 | MSH-04.2 | Solver iterations completed on the polyhedral mesh | at least 1 | iterations | Run one iteration | \[ \] |
 | MSH-05.1 | Tutorial runs that finish on a Gmsh-made mesh | equal to 1 | runs | Import and run | \[ \] |
@@ -253,7 +253,7 @@ The specification and the reference cases give the limits. Where the specificati
 | MSH-31.2 | Failures reported for a good mesh | equal to 0 | failures | Run on a good mesh | \[x\] |
 | MSH-32.1 | Metric values that differ from checkMesh | equal to 0 | values | Compare 6 metrics | \[ \] |
 | MSH-33.1 | Selected failed cells that differ from the checkMesh set | equal to 0 | cells | Compare sets | \[x\] |
-| MSH-34.1 | Known failure patterns with the documented remedy | equal to 5 of 5 | patterns | Run 5 patterns | \[ \] |
+| MSH-34.1 | Known failure patterns with the documented remedy | equal to 5 of 5 | patterns | Run 5 patterns | \[x\] |
 | MSH-35.1 | Cell count difference of the VTK mesh in ParaView | equal to 0 | cells | Open and compare | \[x\] |
 | MSH-36.1 | Solves that start on a failing mesh with no override | equal to 0 | solves | Try to start | \[ \] |
 | MSH-36.2 | Overrides with no recorded reason | equal to 0 | overrides | Read the change history | \[ \] |
@@ -374,11 +374,11 @@ The specification and the reference cases give the limits. Where the specificati
 | RUN-05.2 | Default core count difference from physical cores minus one | equal to 0 | cores | Read the default | \[x\] |
 | RUN-05.3 | Reconstructed result difference from serial | within the solver tolerance (error ÷ tolerance at most 1.0) | ratio | Compare fields | \[x\] |
 | RUN-06.1 | Load imbalance difference from an independent calculation | less than 1 | percent | Independent script | \[ \] |
-| RUN-07.1 | Time to a restartable directory after a graceful stop | less than 10 | s | Timer | \[ \] |
-| RUN-07.2 | Time to end all solver processes after an immediate stop | less than 3 | s | Timer | \[ \] |
-| RUN-07.3 | Orphan processes after an immediate stop | equal to 0 | processes | List processes | \[ \] |
-| RUN-08.1 | Delay for an end-time change to take effect | at most 1 | write interval | Change during a run | \[ \] |
-| RUN-08.2 | End-time changes missing from the history | equal to 0 | changes | Read the history | \[ \] |
+| RUN-07.1 | Time to a restartable directory after a graceful stop | less than 10 | s | Timer | \[x\] |
+| RUN-07.2 | Time to end all solver processes after an immediate stop | less than 3 | s | Timer | \[x\] |
+| RUN-07.3 | Orphan processes after an immediate stop | equal to 0 | processes | List processes | \[x\] |
+| RUN-08.1 | Delay for an end-time change to take effect | at most 1 | write interval | Change during a run | \[x\] |
+| RUN-08.2 | End-time changes missing from the history | equal to 0 | changes | Read the history | \[x\] |
 | RUN-09.1 | Restart options that start from the wrong time | equal to 0 of 3 | options | Read the first log line | \[ \] |
 | RUN-10.1 | Queued cases that run out of order | equal to 0 of 8 | cases | Read the run order | \[ \] |
 | RUN-10.2 | Cancelled cases that start | equal to 0 | cases | Cancel and watch | \[ \] |

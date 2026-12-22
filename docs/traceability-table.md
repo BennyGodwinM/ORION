@@ -116,8 +116,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|------------------------------------------|-------------|
 | PRJ-01 | P0  | 1   | S    | Zip, move, open on clean machine         | In progress |
 | PRJ-02 | P0  | 4   | S    | One template per solver family           | In progress |
-| PRJ-03 | P1  | 6   | R    | 2 GB case copy                           | Not started |
-| PRJ-04 | P2  | 6   | I    | 5-angle sweep                            | In progress |
+| PRJ-03 | P1  | 6   | R    | 2 GB case copy                           | Passing     |
+| PRJ-04 | P2  | 6   | I    | 5-angle sweep                            | Passing     |
 | PRJ-05 | P0  | 3   | I    | Three runs, history vs logs              | Passing     |
 | PRJ-06 | P1  | 8a  | S    | motorBike import                         | Not started |
 | PRJ-07 | P0  | 3   | S    | pitzDaily exported to plain WSL terminal | In progress |
@@ -157,7 +157,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|------------------------------------------|-------------|
 | MSH-01 | P0  | 5   | S    | Same body in five mesh types             | Passing     |
 | MSH-02 | P0  | 2   | S    | O-grid around a cylinder                 | Passing |
-| MSH-03 | P0  | 2   | S    | motorBike                                | In progress |
+| MSH-03 | P0  | 2   | S    | motorBike                                | Passing |
 | MSH-04 | P1  | 5   | S    | Tetrahedral mesh converted to polyhedral | Passing |
 | MSH-05 | P1  | 5   | I+S  | Gmsh-made mesh import                    | Passing     |
 | MSH-06 | P0  | 5   | S    | 2D airfoil                               | Passing |
@@ -208,7 +208,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-31 | P0  | 2   | S    | Skewed test mesh                  | Passing     |
 | MSH-32 | P0  | 2   | U    | Skewed test mesh                  | Passing     |
 | MSH-33 | P0  | 2   | S    | Skewed test mesh                  | Passing     |
-| MSH-34 | P1  | 5   | U    | 5 known failure patterns          | In progress (5 patterns in the rule table; 4 reproduced on real v2406, surface skewness only from fixtures) |
+| MSH-34 | P1  | 5   | U    | 5 known failure patterns          | Passing |
 | MSH-35 | P1  | 5   | S    | Exported VTK mesh in ParaView     | Passing |
 | MSH-36 | P0  | 2   | S    | Skewed test mesh, override record | Passing     |
 
@@ -236,7 +236,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-03 | P0  | 4   | G    | LES case without averaging time     | Not started |
 | PHY-04 | P1  | 4   | G+U  | DDES case, separated-region spacing | Not started |
 | PHY-05 | P0  | 2   | U    | Inlet turbulence hand calculation   | Passing     |
-| PHY-06 | P0  | 4   | S    | Cylinder in cross flow              | In progress |
+| PHY-06 | P0  | 4   | S    | Cylinder in cross flow              | Passing     |
 | PHY-07 | P0  | 2   | G    | motorBike fvSolution                | Passing     |
 | PHY-08 | P0  | 4   | G+S  | Forward-facing step, Mach 3         | Passing     |
 | PHY-09 | P1  | 4   | S    | Single-phase incompressible audit   | Not started |
@@ -273,7 +273,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-30 | P1  | 6   | S    | 6-angle sweep with rotated inflow        | Passing     |
 | PHY-31 | P0  | 6   | I    | 8 cases, limit of 2, one failing case    | Passing     |
 | PHY-32 | P0  | 6   | S    | 24-case parametric study                 | Passing     |
-| PHY-33 | P1  | 6   | V    | Warm-started sweep                       | In progress |
+| PHY-33 | P1  | 6   | V    | Warm-started sweep                       | Passing     |
 | PHY-34 | P1  | 6   | S    | One added alpha value                    | Passing     |
 
 ### 4.4 Change History and Rollback (PHY-35 to PHY-42)
@@ -299,8 +299,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | RUN-04 | P1  | 2   | G+S  | pitzDaily on both OpenFOAM lines       | Passing     |
 | RUN-05 | P0  | 2   | V    | motorBike on 4 cores vs serial         | Passing |
 | RUN-06 | P1  | 8a  | U    | Decomposed mesh imbalance              | Not started |
-| RUN-07 | P0  | 2   | S+F  | pitzDaily graceful and immediate stop  | In progress |
-| RUN-08 | P0  | 2   | S    | End-time change during run             | In progress |
+| RUN-07 | P0  | 2   | S+F  | pitzDaily graceful and immediate stop  | Passing |
+| RUN-08 | P0  | 2   | S    | End-time change during run             | Passing |
 | RUN-09 | P0  | 2   | S    | Restart from latest, chosen, and start | Passing     |
 | RUN-10 | P0  | 3   | I    | 8 queued cases                         | Passing     |
 | RUN-11 | P1  | 3   | I    | Wall-time limit                        | Passing     |
@@ -392,14 +392,14 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-23 | P0  | 1   | S    | Theme switch timing, 10 OS theme changes                                    | In progress |
 | UIX-24 | P1  | 7   | A    | Contrast scan of 20 screens in 2 themes                                     | In progress |
 | UIX-25 | P1  | 7   | S    | 10-token theme file, 20 invalid theme files                                 | In progress |
-| UIX-26 | P0  | 1   | S    | 10 panel moves and restart, 10 saved layouts                                | In progress |
+| UIX-26 | P0  | 1   | S    | 10 panel moves and restart, 10 saved layouts                                | Passing |
 | UIX-27 | P1  | 7   | S    | 20 settings, 20 rebound commands, 10 conflicts                              | In progress |
 | UIX-28 | P1  | 7   | S    | Palette timing, 50 menu commands                                            | Passing     |
 | UIX-29 | P0  | 1   | A    | 1920 by 1080 screenshot, brand and icon licence scan                        | In progress |
 | UIX-30 | P1  | 7   | A    | Theme switch on 3D view, plots, wiki; 20-screen scan                        | In progress |
 | UIX-31 | P1  | 1   | A    | Icon audit, 12 common icons, 5-user naming test                             | In progress |
 | UIX-32 | P0  | 1   | A    | Button audit, tooltip timing                                                | In progress |
-| UIX-33 | P0  | 1   | A    | Command audit, 20 collapsed groups after restart                            | In progress |
+| UIX-33 | P0  | 1   | A    | Command audit, 20 collapsed groups after restart                            | Passing |
 | UIX-34 | P1  | 2   | S    | Context menu on 20 object types                                             | In progress |
 | UIX-35 | P1  | 2   | S    | 10 known points, motorBike mesh refined to 10 million cells                 | In progress |
 | UIX-36 | P0  | 2   | S    | Unit cube and sphere, 6 pick modes, box select                              | Passing     |
@@ -467,9 +467,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-05 | P0  | 6   | I    | Cylinder in cross flow log                                                                                             | Passing     |
 | NUM-06 | P1  | 6   | V    | Three time steps, ratio 2                                                                                              | Passing     |
 | NUM-07 | P1  | 6   | U    | Synthetic transient of 2 s                                                                                             | Passing     |
-| NUM-08 | P1  | 6   | S    | Three-scheme study                                                                                                     | Not started |
+| NUM-08 | P1  | 6   | S    | Three-scheme study                                                                                                     | Passing     |
 | NUM-09 | P1  | 6   | U    | Reference case with known errors                                                                                       | Passing     |
-| NUM-10 | P1  | 6   | S    | Three-turbulence-model study                                                                                           | Not started |
+| NUM-10 | P1  | 6   | S    | Three-turbulence-model study                                                                                           | Passing     |
 | NUM-11 | P2  | 6   | U    | Linear test function                                                                                                   | Not started |
 | NUM-12 | P0  | 6   | S    | CSV of 100 measured points                                                                                             | Passing     |
 | NUM-13 | P1  | 6   | V    | Every library case                                                                                                     | Not started |

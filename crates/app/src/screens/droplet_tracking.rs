@@ -6,6 +6,7 @@
 //! writer `orion droplet-case` uses). The form shows the 5 FAA-11 condition fields and the
 //! analytical-ice mark before anything is written, so an unvalidated ice shape cannot look final.
 
+use crate::widgets::group::GroupExt;
 use case_writer::icing::{
     DropletCase, IcingCondition, IcingEnvelope, ReleaseWindow, ANALYTICAL_ICE_MARK,
 };
@@ -345,15 +346,13 @@ impl DropletForm {
     ) -> bool {
         let mut written = false;
         let error = ui.visuals().error_fg_color;
-        let header = egui::CollapsingHeader::new(HEADING)
-            .id_source("droplet_tracking_section")
-            .default_open(false);
+        let header = egui::CollapsingHeader::new(HEADING).default_open(false);
         let Some(header) =
             view.collapsing(crate::screens::study_parameters::PANEL, HEADING, header)
         else {
             return false;
         };
-        header.show(ui, |ui| {
+        header.show_remembered(ui, "droplet_tracking/droplet_tracking", |ui| {
             ui.label(INTRO_TEXT);
             {
                 ui.horizontal_wrapped(|ui| {

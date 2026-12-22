@@ -4,7 +4,7 @@
 //! left, the 3D Viewport in the centre, Properties on the right, and the Log below — with the
 //! 3D Viewport taking more than half the window at 1920 by 1080.
 
-use super::{blank_measurements, default_dock_layout, layout_has_each_panel_once};
+use super::{blank_measurements, default_dock_layout, layout_is_usable, DOCK_PANELS};
 use egui_dock::{DockState, NodeIndex};
 
 /// The most named layouts kept; saving past it asks the user to reuse a name.
@@ -78,11 +78,107 @@ pub fn layout_json(layout: &DockState<String>) -> Option<serde_json::Value> {
     serde_json::to_value(layout).ok().map(blank_measurements)
 }
 
-/// A saved layout read back; `None` when it no longer holds each panel exactly once.
+/// A saved layout read back; `None` when it holds a panel twice or one the app does not know.
+/// A panel the layout does not hold is hidden by it.
 pub fn recall(layout: &serde_json::Value) -> Option<DockState<String>> {
-    serde_json::from_value::<DockState<String>>(layout.clone())
+    serde_json::from_value::<DockState<String>>(reopen_windows(layout.clone()))
         .ok()
-        .filter(layout_has_each_panel_once)
+        .filter(layout_is_usable)
+}
+
+/// A floating panel's window starts collapsed unless the dock treats it as new (egui keeps
+/// "collapsed" in memory the app does not save), so a layout read back marks its windows new.
+pub fn reopen_windows(value: serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    match value {
+        Value::Object(map) => Value::Object(
+            map.into_iter()
+                .map(|(key, v)| {
+                    let v = if key == "new" && v.is_boolean() {
+                        Value::Bool(true)
+                    } else {
+                        reopen_windows(v)
+                    };
+                    (key, v)
+                })
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.into_iter().map(reopen_windows).collect()),
+        other => other,
+    }
+}
+
+/// What the user can do with one panel (from its tab's menu or the Layouts window).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PanelAction {
+    /// Take the panel out of the dock into its own window.
+    Float,
+    /// Put a floating panel back into the dock.
+    Dock,
+    /// Remove the panel from view (View > Layouts… brings it back).
+    Hide,
+    /// Bring a hidden panel back into the dock.
+    Show,
+}
+
+/// Where the panel is now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PanelState {
+    Docked,
+    Floating,
+    Hidden,
+}
+
+impl PanelState {
+    pub fn label(self) -> &'static str {
+        match self {
+            PanelState::Docked => "Docked",
+            PanelState::Floating => "Floating",
+            PanelState::Hidden => "Hidden",
+        }
+    }
+}
+
+/// Where `panel` is in `dock`.
+pub fn panel_state(dock: &DockState<String>, panel: &str) -> PanelState {
+    match dock.find_tab(&panel.to_string()) {
+        None => PanelState::Hidden,
+        Some((surface, _, _)) if surface == egui_dock::SurfaceIndex::main() => PanelState::Docked,
+        Some(_) => PanelState::Floating,
+    }
+}
+
+/// The size a floating panel opens at, in points.
+const FLOAT_SIZE: egui::Vec2 = egui::vec2(360.0, 260.0);
+
+/// Carries out `action` on `panel`; an action that does not fit the panel's state (Dock on a
+/// docked panel) changes nothing.
+pub fn apply_panel_action(dock: &mut DockState<String>, panel: &str, action: PanelAction) {
+    let name = panel.to_string();
+    let state = panel_state(dock, panel);
+    let take_out = |dock: &mut DockState<String>| {
+        if let Some(found) = dock.find_tab(&name) {
+            dock.remove_tab(found);
+        }
+    };
+    match (action, state) {
+        (PanelAction::Float, PanelState::Docked) => {
+            take_out(dock);
+            let surface = dock.add_window(vec![name]);
+            if let Some(window) = dock.get_window_state_mut(surface) {
+                window.set_size(FLOAT_SIZE);
+                // A little off the corner, so a second floating panel does not hide the first.
+                let offset = 40.0 * surface.0 as f32;
+                window.set_position(egui::pos2(200.0 + offset, 160.0 + offset));
+            }
+        }
+        (PanelAction::Dock, PanelState::Floating) | (PanelAction::Show, PanelState::Hidden) => {
+            take_out(dock);
+            dock.main_surface_mut().push_to_first_leaf(name);
+        }
+        (PanelAction::Hide, PanelState::Docked | PanelState::Floating) => take_out(dock),
+        _ => {}
+    }
 }
 
 /// Saves `current` as `name` into `saved`. A name already used is replaced (the user typed it
@@ -123,6 +219,8 @@ pub fn save_named(
 #[derive(Debug, Default)]
 pub struct LayoutsAction {
     pub apply: Option<DockState<String>>,
+    /// One panel to float, dock, hide or show.
+    pub panel: Option<(String, PanelAction)>,
     pub close: bool,
 }
 
@@ -178,6 +276,32 @@ impl LayoutsWindow {
                         }
                     }
                 });
+                ui.separator();
+                ui.label("Panels");
+                for panel in DOCK_PANELS {
+                    let state = panel_state(current, panel);
+                    ui.horizontal(|ui| {
+                        ui.label(format!("{panel}: {}", state.label()));
+                        let buttons: &[(&str, PanelAction)] = match state {
+                            PanelState::Docked => {
+                                &[("Float", PanelAction::Float), ("Hide", PanelAction::Hide)]
+                            }
+                            PanelState::Floating => {
+                                &[("Dock", PanelAction::Dock), ("Hide", PanelAction::Hide)]
+                            }
+                            PanelState::Hidden => &[("Show", PanelAction::Show)],
+                        };
+                        for (label, act) in buttons {
+                            if ui
+                                .button(*label)
+                                .on_hover_text(format!("{label} the {panel} panel"))
+                                .clicked()
+                            {
+                                action.panel = Some((panel.to_string(), *act));
+                            }
+                        }
+                    });
+                }
                 ui.separator();
                 ui.label("Saved");
                 if saved.is_empty() {
@@ -253,5 +377,61 @@ impl LayoutsWindow {
                 }
             });
         action
+    }
+}
+
+/// The id egui gives the window of dock surface `surface` (`egui_dock` names it so).
+fn window_id(surface: egui_dock::SurfaceIndex) -> egui::Id {
+    format!("window {surface:?}").into()
+}
+
+/// Records where each floating panel's window is (the dock does not keep it): its top left and
+/// the size to ask the dock for. Drops the record of a panel that is no longer floating.
+pub fn note_floating(
+    ctx: &egui::Context,
+    dock: &DockState<String>,
+    kept: &mut std::collections::BTreeMap<String, [f32; 4]>,
+) {
+    kept.retain(|panel, _| panel_state(dock, panel) == PanelState::Floating);
+    // The window's frame adds its margin around the size the dock is asked for.
+    let frame = egui::Frame::window(&ctx.style());
+    let chrome = frame.total_margin().sum() + egui::Vec2::splat(frame.stroke.width);
+    for panel in DOCK_PANELS {
+        let Some((surface, _, _)) = dock.find_tab(&panel.to_string()) else {
+            continue;
+        };
+        if surface == egui_dock::SurfaceIndex::main() {
+            continue;
+        }
+        if let Some(rect) = ctx.memory(|m| m.area_rect(window_id(surface))) {
+            kept.insert(
+                panel.to_string(),
+                [
+                    rect.min.x,
+                    rect.min.y,
+                    rect.width() - chrome.x,
+                    rect.height() - chrome.y,
+                ],
+            );
+        }
+    }
+}
+
+/// Puts each floating panel's window back where it was saved.
+pub fn place_floating(
+    dock: &mut DockState<String>,
+    saved: &std::collections::BTreeMap<String, [f32; 4]>,
+) {
+    for (panel, [x, y, w, h]) in saved {
+        let Some((surface, _, _)) = dock.find_tab(panel) else {
+            continue;
+        };
+        if surface == egui_dock::SurfaceIndex::main() {
+            continue;
+        }
+        if let Some(window) = dock.get_window_state_mut(surface) {
+            window.set_position(egui::pos2(*x, *y));
+            window.set_size(egui::vec2(*w, *h));
+        }
     }
 }
