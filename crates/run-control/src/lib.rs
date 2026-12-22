@@ -5,6 +5,7 @@ pub mod cluster;
 pub mod compression;
 pub mod convergence;
 pub mod convergence_report;
+pub mod decomposition_preview;
 pub mod divergence;
 pub mod eta;
 pub mod export_provenance;

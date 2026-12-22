@@ -373,7 +373,7 @@ The specification and the reference cases give the limits. Where the specificati
 | RUN-05.1 | Processors made by a 4-core decomposition | equal to 4 | processors | Count directories | \[x\] |
 | RUN-05.2 | Default core count difference from physical cores minus one | equal to 0 | cores | Read the default | \[x\] |
 | RUN-05.3 | Reconstructed result difference from serial | within the solver tolerance (error ÷ tolerance at most 1.0) | ratio | Compare fields | \[x\] |
-| RUN-06.1 | Load imbalance difference from an independent calculation | less than 1 | percent | Independent script | \[ \] |
+| RUN-06.1 | Load imbalance difference from an independent calculation | less than 1 | percent | Independent script | \[x\] |
 | RUN-07.1 | Time to a restartable directory after a graceful stop | less than 10 | s | Timer | \[x\] |
 | RUN-07.2 | Time to end all solver processes after an immediate stop | less than 3 | s | Timer | \[x\] |
 | RUN-07.3 | Orphan processes after an immediate stop | equal to 0 | processes | List processes | \[x\] |

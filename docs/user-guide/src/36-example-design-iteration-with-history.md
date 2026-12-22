@@ -109,7 +109,7 @@ Open **History & Trust**. The Change History table lists the rows of the ledger.
 
 With a case that has no recorded edits, the table reads "No changes recorded yet for this case." `AVAILABLE`.
 
-Read the Status column of @fig:hist-main `AVAILABLE` (TOR-06-cBTXGNl). Every row states in text whether it can be suppressed: "Can be suppressed", or "Cannot be suppressed: <reason>", for example "Cannot be suppressed: change #7 depends on it" or "Cannot be suppressed: it records a decision, not a value that can be rebuilt" on a mesh-run row. The Actions column holds **Suppress this change** and **Roll back to here**.
+Read the Status column of @fig:hist-main `AVAILABLE` (TOR-06-cBTXGNl). Every row states in text whether it can be suppressed: "Can be suppressed", or "Cannot be suppressed: <reason>", for example "Cannot be suppressed: change #7 depends on it" or "Cannot be suppressed: it records a decision, not a value that can be rebuilt" on a mesh-run row. The Actions column holds **Suppress this change** and **Roll back here**.
 
 ## 3. Suppress an edit
 
@@ -185,7 +185,7 @@ Suppression removes one change. A rollback returns the whole case to the state r
 
 ### 6.1 Steps
 
-1. On the row for change #4 click **Roll back to here**. The dialog "Roll back to change #4?" names the change and says "Changes #5 to #12 stay listed, marked "Rolled back" and not applied."
+1. On the row for change #4 click **Roll back here**. The dialog "Roll back to change #4?" names the change and says "Changes #5 to #12 stay listed, marked "Rolled back" and not applied."
 2. Click **Roll back**. The case equals the state it had after change #4; the requirement is that a state comparison finds 0 differences.
 3. Changes #5 to #12 stay in the table, each marked "Rolled back" and not applied. A new row reads "Rolled back to change #4" with the time (TOR-06-nwapp4B).
 4. Make a new edit, for example set Inlet velocity to 25. It is recorded after the rollback row (TOR-06-9hxOvqI). The "Rolled back" rows stay for audit, and none of them offers a control to apply it by itself.
@@ -222,7 +222,7 @@ $$
 
 ## 7. Operations the application refuses `AVAILABLE`
 
-- **While a job runs** (TOR-06-xudsVCW): during a mesh or solver run, "Roll back to here", "Suppress this change", "Restore this change" and "Undo rollback" are disabled and the case stays unchanged. A notice at the top reads "Suppressing and rolling back are unavailable while a job runs" and "The solver run is running. Stop it on Run & Monitor (S-04) — or wait for it to finish — then try again."
+- **While a job runs** (TOR-06-xudsVCW): during a mesh or solver run, "Roll back here", "Suppress this change", "Restore this change" and "Undo rollback" are disabled and the case stays unchanged. A notice at the top reads "Suppressing and rolling back are unavailable while a job runs" and "The solver run is running. Stop it on Run & Monitor (S-04) — or wait for it to finish — then try again."
 - **After a crash during a rollback** (TOR-06-1nZkFiD): on relaunch the case equals the state before the rollback began, with 0 differences, and no change of the interrupted rollback is partly applied. A banner says "The last session stopped in the middle of a roll-back or suppression. …". The rollback is all-or-nothing.
 - **A solve on an out-of-date mesh** (section 5).
 

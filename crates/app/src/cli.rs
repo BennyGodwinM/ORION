@@ -597,6 +597,27 @@ pub enum Command {
         #[arg(long, default_value = "cylinder")]
         body: String,
     },
+    /// RUN-06: a preview of how CASE's mesh splits across CORES processors with a METHOD
+    /// (scotch, simple or hierarchical): decomposes a scratch copy of the mesh (the case is not
+    /// touched) and prints, on stdout, the cells on each processor, the load imbalance (the
+    /// busiest processor's cells above the average, in percent) and the faces at processor
+    /// boundaries; the independent count from `cellDecomposition` and `decomposePar`'s own
+    /// imbalance go to stderr. Exit 0 on success, 1 when the mesh is missing or decomposePar
+    /// fails, 2 for an invalid input (fewer than 2 cores, an unknown method).
+    DecompositionPreview {
+        /// The meshed case folder.
+        case: std::path::PathBuf,
+        /// The number of processors (2 or more).
+        #[arg(long)]
+        cores: u32,
+        /// The method: scotch, simple or hierarchical.
+        #[arg(long, default_value = "scotch")]
+        method: String,
+        /// The OpenFOAM installation, as `<distribution>:<version>` (default: Settings >
+        /// OpenFOAM).
+        #[arg(long, value_name = "DISTRIBUTION:VERSION")]
+        openfoam: Option<String>,
+    },
     /// NUM-06: a time-step convergence study of a transient CASE (already meshed): three copies
     /// in a new `time-step-study-<n>` folder beside it, with time steps DT, RATIO x DT and
     /// RATIO^2 x DT (adjustTimeStep off, same end time), each solved in turn; then the chosen
@@ -946,6 +967,7 @@ pub enum Command {
         #[arg(long, value_name = "FILE")]
         table: Option<std::path::PathBuf>,
     },
+<<<<<<< HEAD
     /// INT-18: compress the stored time folders of a case (gzip, the form OpenFOAM reads), or
     /// with `--restore` expand them again. The first and the latest time and small files stay
     /// as they are. Without `--apply` nothing is changed: the command says what it would do.
@@ -1049,6 +1071,59 @@ pub enum Command {
         /// `slurm` or `pbs`.
         #[arg(long, value_name = "SCHEDULER", value_parser = ["slurm", "pbs"])]
         scheduler: String,
+=======
+    /// PRJ-10: add a note or tags to a project, one of its study cases or one of its runs, or show
+    /// them. They are kept in `NAME.notes.json` beside the project file and found by `orion
+    /// search`. `--on project` (the default), `--on case:case-004` or `--on run:run-1`; `--text`
+    /// replaces the note (an empty text clears it); `--add-tag` and `--remove-tag` can be
+    /// repeated. With none of the three, the note and tags are printed. Exit 0 on success, 1 when
+    /// the project has no project file in DIR, a tag or note is invalid, or the file cannot be
+    /// written (stderr names the fix; nothing is written), 2 for an invalid invocation.
+    Note {
+        /// The folder holding the project file (`NAME.orion.json`).
+        dir: std::path::PathBuf,
+        /// The project's name.
+        name: String,
+        /// What the note is on: `project`, `case:<folder>` or `run:<id>`.
+        #[arg(long, value_name = "WHAT", default_value = "project")]
+        on: String,
+        /// The note text (replaces any note; empty clears it).
+        #[arg(long, value_name = "TEXT")]
+        text: Option<String>,
+        /// A tag to add (repeatable).
+        #[arg(long = "add-tag", value_name = "TAG")]
+        add_tags: Vec<String>,
+        /// A tag to remove (repeatable).
+        #[arg(long = "remove-tag", value_name = "TAG")]
+        remove_tags: Vec<String>,
+    },
+    /// PRJ-11: search the projects in DIR, their study cases and their runs by name, tag, date or
+    /// solver; the notes (PRJ-10) are searched too. Every option given must match. stdout gets
+    /// one tab-separated line per match (kind, project, id, date, solver, tags, label or first
+    /// line of the note) and then the count. Exit 0 (also for no match), 1 when DIR cannot be
+    /// read or a date is invalid, 2 for an invalid invocation.
+    Search {
+        /// The folder holding the projects.
+        dir: std::path::PathBuf,
+        /// Words that must all appear (any case) in the name, label, id, tags or notes.
+        #[arg(long, value_name = "WORDS", default_value = "")]
+        text: String,
+        /// A tag the item must carry (repeatable; all must match).
+        #[arg(long = "tag", value_name = "TAG")]
+        tags: Vec<String>,
+        /// The solver the item's controlDict names, for example `simpleFoam`.
+        #[arg(long, value_name = "SOLVER")]
+        solver: Option<String>,
+        /// Only items dated on or after this day (YYYY-MM-DD).
+        #[arg(long, value_name = "DATE")]
+        since: Option<String>,
+        /// Only items dated on or before this day (YYYY-MM-DD).
+        #[arg(long, value_name = "DATE")]
+        until: Option<String>,
+        /// Only this kind: `project`, `case` or `run`.
+        #[arg(long, value_name = "KIND", value_parser = ["project", "case", "run"])]
+        kind: Option<String>,
+>>>>>>> origin/develop
     },
     /// Initialize logging and exit — used by this epic's own tests to observe the startup
     /// log line and level formatting without launching the GUI or depending on run-script.
@@ -2164,6 +2239,66 @@ pub fn compare_study(
     }
 }
 
+/// RUN-06: `orion decomposition-preview` — see `Command::DecompositionPreview`.
+pub fn decomposition_preview(
+    case: &std::path::Path,
+    cores: u32,
+    method: &str,
+    openfoam: Option<&str>,
+) -> i32 {
+    use case_writer::dict_writer::DecompositionMethod;
+    let Some(method) = DecompositionMethod::from_keyword(&method.to_ascii_lowercase()) else {
+        eprintln!("Error: unknown method '{method}'. Use --method scotch, simple or hierarchical.");
+        return EXIT_INVALID_INVOCATION;
+    };
+    if cores < 2 {
+        eprintln!("Error: --cores {cores} is too few. Give 2 or more processors.");
+        return EXIT_INVALID_INVOCATION;
+    }
+    let saved: SavedState = crate::state_file::StateFile::in_app_data()
+        .and_then(|f| f.load())
+        .unwrap_or_default();
+    let installation = match resolve_installation(
+        openfoam,
+        &saved.openfoam,
+        &wsl2_bridge::installation::WslProbe,
+    ) {
+        Ok(installation) => installation,
+        Err(refusal) => {
+            eprintln!("{}", refusal.message);
+            return refusal.exit_code;
+        }
+    };
+    let mut bridge = wsl2_bridge::Wsl2Bridge::for_installation(&installation);
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    match run_control::decomposition_preview::preview(
+        &mut bridge,
+        &installation.distribution,
+        case,
+        &std::env::temp_dir(),
+        cores,
+        method,
+        &cancel,
+    ) {
+        Ok(p) => {
+            for line in p.stats.report_lines() {
+                println!("{line}");
+            }
+            if let Some(i) = p.independent_imbalance_percent {
+                eprintln!("Independent count from cellDecomposition: {i:.4} %.");
+            }
+            if let Some(r) = p.reported_imbalance_percent {
+                eprintln!("decomposePar reports: {r:.4} %.");
+            }
+            EXIT_SUCCESS
+        }
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
 /// MSH-20: `orion shock-check` — see `Command::ShockCheck`.
 pub fn shock_check(case: &std::path::Path, mach: f64, nose_radius: f64, body: &str) -> i32 {
     use meshing::shock_zone::{check_case, standoff_distance, BluntBody};
@@ -2597,6 +2732,7 @@ pub fn surrogate(
     }
 }
 
+<<<<<<< HEAD
 /// INT-15: prints a `cluster_cli` result: the text on stdout and exit 0, or the problem on
 /// stderr and exit 2 (an invalid value) or 1 (the work failed).
 pub fn print_cluster_result(result: Result<String, crate::cluster_cli::Failure>) -> i32 {
@@ -2612,10 +2748,120 @@ pub fn print_cluster_result(result: Result<String, crate::cluster_cli::Failure>)
             } else {
                 EXIT_OPERATIONAL_FAILURE
             }
+=======
+/// PRJ-10: `orion note` — see `Command::Note`.
+pub fn note(
+    dir: &std::path::Path,
+    name: &str,
+    on: &str,
+    text: Option<&str>,
+    add_tags: &[String],
+    remove_tags: &[String],
+) -> i32 {
+    use project_store::annotations::{Annotations, Target};
+    let run = || -> Result<String, String> {
+        if !project_store::project_file::project_exists(dir, name) {
+            return Err(format!(
+                "There is no project '{name}' in that folder. Check the name, or run 'orion \
+                 search' on the folder to list its projects."
+            ));
+        }
+        let target = match on.split_once(':') {
+            None if on == "project" => Target::Project,
+            Some(("case", id)) if !id.is_empty() => Target::Case(id.to_string()),
+            Some(("run", id)) if !id.is_empty() => Target::Run(id.to_string()),
+            _ => {
+                return Err(format!(
+                    "'{on}' is not something a note can be on. Use project, case:<folder> (for \
+                     example case:case-004) or run:<id>."
+                ))
+            }
+        };
+        let mut notes = Annotations::load(dir, name)
+            .map_err(|e| format!("The project's notes could not be read ({e}). Check the file."))?;
+        let changing = text.is_some() || !add_tags.is_empty() || !remove_tags.is_empty();
+        if let Some(t) = text {
+            notes.set_text(&target, t)?;
+        }
+        for tag in add_tags {
+            notes.add_tag(&target, tag)?;
+        }
+        for tag in remove_tags {
+            if !notes.remove_tag(&target, tag) {
+                return Err(format!(
+                    "'{on}' has no tag '{tag}'. Check the spelling, or show its tags without \
+                     --remove-tag."
+                ));
+            }
+        }
+        if changing {
+            notes.save(dir, name).map_err(|e| {
+                format!("The notes could not be written ({e}). Choose a folder you can write to.")
+            })?;
+        }
+        let note = notes.note(&target);
+        Ok(format!(
+            "{on}: tags [{}]; note: {}",
+            note.tags.join(", "),
+            if note.text.is_empty() {
+                "(none)"
+            } else {
+                &note.text
+            }
+        ))
+    };
+    match run() {
+        Ok(line) => {
+            println!("{line}");
+            EXIT_SUCCESS
+        }
+        Err(e) => {
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+>>>>>>> origin/develop
         }
     }
 }
 
+<<<<<<< HEAD
+=======
+/// PRJ-11: `orion search` — see `Command::Search`.
+pub fn search(
+    dir: &std::path::Path,
+    text: &str,
+    tags: &[String],
+    solver: Option<&str>,
+    since: Option<&str>,
+    until: Option<&str>,
+    kind: Option<&str>,
+) -> i32 {
+    for date in [since, until].into_iter().flatten() {
+        if let Some(problem) = crate::project_search::date_problem(date) {
+            eprintln!("Error: {problem}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    }
+    if !dir.is_dir() {
+        eprintln!("Error: the folder to search could not be read. Check that it exists.");
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    let items = crate::project_search::index(dir);
+    let query = crate::project_search::Query {
+        text: text.to_string(),
+        tags: tags.to_vec(),
+        solver: solver.map(str::to_string),
+        since: since.map(str::to_string),
+        until: until.map(str::to_string),
+        kind: kind.and_then(crate::project_search::Kind::parse),
+    };
+    print!(
+        "{}",
+        crate::project_search::results_text(&crate::project_search::search(&items, &query))
+    );
+    EXIT_SUCCESS
+}
+
+>>>>>>> origin/develop
 /// MIL-08: `orion study-derivatives` — see `Command::StudyDerivatives`.
 #[allow(clippy::too_many_arguments)]
 pub fn study_derivatives(
@@ -4036,6 +4282,27 @@ mod tests {
 
     /// MSH-20: `orion shock-check` exits 2 for an unknown body and 1 for a case it cannot
     /// read or a Mach number with no shock.
+    /// RUN-06: `orion decomposition-preview` parses, and refuses an invalid input before it
+    /// touches OpenFOAM: fewer than 2 cores or an unknown method exit 2.
+    #[test]
+    fn test_run_06_decomposition_preview_arguments_and_exit_codes() {
+        let cli = Cli::try_parse_from(["orion", "decomposition-preview", "case", "--cores", "4"])
+            .unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::DecompositionPreview { cores: 4, ref method, .. }) if method == "scotch"
+        ));
+        let case = std::path::Path::new("case");
+        assert_eq!(
+            decomposition_preview(case, 1, "scotch", None),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            decomposition_preview(case, 4, "metis", None),
+            EXIT_INVALID_INVOCATION
+        );
+    }
+
     #[test]
     fn test_msh_20_shock_check_exit_codes() {
         let missing = std::env::temp_dir().join("orion-shock-check-missing-case");

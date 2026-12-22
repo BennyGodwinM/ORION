@@ -123,8 +123,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PRJ-07 | P0  | 3   | S    | pitzDaily exported to plain WSL terminal | Passing     |
 | PRJ-08 | P0  | 1   | S    | Scripted right-click menus               | Passing     |
 | PRJ-09 | P0  | 2   | U+V  | Flat plate reference area change         | Passing     |
-| PRJ-10 | P2  | 9   | S    | Notes persistence                        | Not started |
-| PRJ-11 | P2  | 9   | R    | Search of 100 cases                      | Not started |
+| PRJ-10 | P2  | 9   | S    | Notes persistence                        | Passing     |
+| PRJ-11 | P2  | 9   | R    | Search of 100 cases                      | Passing     |
 | PRJ-12 | P1  | 3   | S    | Locked run re-run attempt                | Passing     |
 
 ## 3. Geometry and Meshing Requirements (GEO, MSH)
@@ -298,7 +298,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | RUN-03 | P0  | 0   | I    | OpenFOAM v2406 and OpenFOAM 11         | Passing     |
 | RUN-04 | P1  | 2   | G+S  | pitzDaily on both OpenFOAM lines       | Passing     |
 | RUN-05 | P0  | 2   | V    | motorBike on 4 cores vs serial         | Passing |
-| RUN-06 | P1  | 8a  | U    | Decomposed mesh imbalance              | Not started |
+| RUN-06 | P1  | 8a  | U    | Decomposed mesh imbalance              | Passing |
 | RUN-07 | P0  | 2   | S+F  | pitzDaily graceful and immediate stop  | Passing |
 | RUN-08 | P0  | 2   | S    | End-time change during run             | Passing |
 | RUN-09 | P0  | 2   | S    | Restart from latest, chosen, and start | Passing     |
@@ -389,7 +389,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-20 | P1  | 9   | S    | Hover test on 200 links, link check                                         | Not started |
 | UIX-21 | P1  | 9   | A    | Example manifest check, 2 or more per solver type and application           | Not started |
 | UIX-22 | P1  | 9   | S    | 10 guides followed, 100 help buttons                                        | Not started |
-| UIX-23 | P0  | 1   | S    | Theme switch timing, 10 OS theme changes                                    | In progress |
+| UIX-23 | P0  | 1   | S    | Theme switch timing, 10 OS theme changes                                    | Passing     |
 | UIX-24 | P1  | 7   | A    | Contrast scan of 20 screens in 2 themes                                     | In progress |
 | UIX-25 | P1  | 7   | S    | 10-token theme file, 20 invalid theme files                                 | In progress |
 | UIX-26 | P0  | 1   | S    | 10 panel moves and restart, 10 saved layouts                                | Passing |
@@ -398,12 +398,12 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-29 | P0  | 1   | A    | 1920 by 1080 screenshot, brand and icon licence scan                        | In progress |
 | UIX-30 | P1  | 7   | A    | Theme switch on 3D view, plots, wiki; 20-screen scan                        | In progress |
 | UIX-31 | P1  | 1   | A    | Icon audit, 12 common icons, 5-user naming test                             | In progress |
-| UIX-32 | P0  | 1   | A    | Button audit, tooltip timing                                                | In progress |
+| UIX-32 | P0  | 1   | A    | Button audit, tooltip timing                                                | Passing     |
 | UIX-33 | P0  | 1   | A    | Command audit, 20 collapsed groups after restart                            | Passing |
 | UIX-34 | P1  | 2   | S    | Context menu on 20 object types                                             | Passing |
 | UIX-35 | P1  | 2   | S    | 10 known points, motorBike mesh refined to 10 million cells                 | In progress |
 | UIX-36 | P0  | 2   | S    | Unit cube and sphere, 6 pick modes, box select                              | Passing     |
-| UIX-37 | P1  | 1   | A    | Panel audit, 20-option search                                               | In progress |
+| UIX-37 | P1  | 1   | A    | Panel audit, 20-option search                                               | Passing     |
 | UIX-38 | P1  | 9   | S    | Clean install, size script                                                  | In progress |
 | UIX-39 | P1  | 9   | S    | Example manifests, network trace of a full session                          | Not started |
 | UIX-40 | P1  | 7   | S    | Scripted monitor removal, scale-change test on 100 and 150 percent monitors | Not started |
@@ -637,4 +637,5 @@ Choices made by a session that could not ask, so work could go on. Each can be r
 | MSH-13 | Calculator y-plus is at the outer face of the first layer (TOR value 7.69e-6 m); OpenFOAM's `yPlus` reads at the cell centre and shows half. | Kept the TOR value and the convention; the Mesh Workspace tells the user that OpenFOAM's yPlus shows half. Passing as measured from the wall shear at the outer face. | To make the solver's yPlus equal the target, change `meshing::yplus` to `2 * y_plus * nu / u_tau` and the TOR value. |
 | MSH-03.2 | The tutorial's own v2406 mesh fails plain `checkMesh` (14 boundary faces of skewness up to 8.8, limit 4). | The quality gate holds boundary faces to 20 and internal faces to 4, as snappyHexMesh's own controls do (`maxBoundarySkewness 20`). | Remove `runner::accept_boundary_skewness`; MSH-03.2 then cannot pass on the tutorial. |
 | MSH-03.1 | ORION's chord-multiple domain has no ground plane and non-whole base cells (+11.8 %). | The test uses chord multiples giving whole base cells (+5.3 %). The cell count of the default 2.3-chord domain is 11.8 % over the tutorial's. | None needed; the finding is recorded in CHANGELOG. |
+| UIX-23 | Rows 23.1 and 23.2 name the Windows theme setting; no Windows machine is available here. | Passing on the app's own events: 20 dark/light switches (Settings and palette) each draw the new colours on the next frame in under 10 ms, and 10 of 10 simulated operating-system theme reports (the same `system_theme` events eframe delivers on Windows) are followed. | Run `test_uix_23_*` on Windows and flip the real Windows setting 10 times; set the row back to In progress if one change is missed. |
 

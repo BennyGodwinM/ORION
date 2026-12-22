@@ -93,9 +93,9 @@ pub fn wall_face_coverage_text(c: &meshing::layer_coverage::WallFaceCoverage) ->
 }
 
 /// MSH-13: the y-plus calculator's button that sizes the boundary layers from its result.
-pub const USE_FIRST_LAYER_LABEL: &str = "Use as first layer thickness";
+pub const USE_FIRST_LAYER_LABEL: &str = "Set first layer";
 /// MSH-13: the button that goes back to layers sized relative to the cell.
-pub const RELATIVE_LAYERS_LABEL: &str = "Size layers relative to the cell";
+pub const RELATIVE_LAYERS_LABEL: &str = "Relative layer size";
 
 /// MSH-13: the layer settings' line while an absolute first layer is set.
 pub fn first_layer_text(t: f64) -> String {
@@ -190,7 +190,7 @@ pub struct HighlightLayer {
 pub const CHECK_ONLY_LABEL: &str = "Check mesh only";
 /// REL-08: the notice after a meshing run was cut off, and its two controls.
 pub const INTERRUPTED_HEADING: &str = "Meshing was interrupted";
-pub const RERUN_INTERRUPTED_LABEL: &str = "Re-run with the same dictionaries";
+pub const RERUN_INTERRUPTED_LABEL: &str = "Re-run same dictionaries";
 pub const DISMISS_INTERRUPTED_LABEL: &str = "Dismiss";
 /// MSH-05: the control that imports a Gmsh or Fluent mesh file.
 pub const IMPORT_MESH_LABEL: &str = "Import mesh\u{2026}";
@@ -774,7 +774,7 @@ impl MeshWorkspace {
             self.error = Some(ErrorBanner::new(
                 "Cannot re-run meshing: the project has no core count.",
                 "Enter a core count from 1 to 256 in \"Parallel core count\", then click \
-                 \"Re-run with the same dictionaries\".",
+                 \"Re-run same dictionaries\".",
                 "OK",
             ));
             self.state = ScreenState::Error;
@@ -3189,7 +3189,7 @@ pub struct ScreenAction {
     /// MSH-05: "Import mesh…" was clicked: open a native `.msh` dialog and pass the file to
     /// `begin_import`.
     pub import_mesh: bool,
-    /// REL-08: "Re-run with the same dictionaries" was clicked after a cut-off run.
+    /// REL-08: "Re-run same dictionaries" was clicked after a cut-off run.
     pub rerun_interrupted: bool,
     /// "View log" was clicked: open `view_log()`'s file.
     pub view_log: bool,
@@ -3744,7 +3744,7 @@ pub(crate) mod tests {
 
     /// MSH-13: the y-plus calculator's result is one click from the boundary layers: "Use as
     /// first layer thickness" sets the layers' absolute first layer (and turns layers on), the
-    /// layer settings then say so, and "Size layers relative to the cell" goes back.
+    /// layer settings then say so, and "Relative layer size" goes back.
     #[test]
     fn test_msh_13_yplus_result_feeds_the_first_layer_thickness() {
         let mut screen = MeshWorkspace {

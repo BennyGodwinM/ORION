@@ -25,6 +25,7 @@ pub mod option_help;
 pub mod option_panel;
 pub mod picking;
 pub mod project;
+pub mod project_search;
 pub mod project_state;
 pub mod recent_projects;
 pub mod recover_compare;

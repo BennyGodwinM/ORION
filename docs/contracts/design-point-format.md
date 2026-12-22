@@ -12,7 +12,7 @@ item (ORN-C-002, ORN-C-004).
   the user picked one under "File unit"), and its `geometry.axes` turn the mesh into ORION's
   axes. With no such file ORION assumes no axes and asks the user to check that x points
   downstream, y along the span and z up (Benny's decision, 2026-12-19: no default frame).
-- **Case Setup:** "Import design point (JSON)…" fills the reference area, reference length
+- **Case Setup:** "Import design point…" fills the reference area, reference length
   (chord), moment centre, freestream density, inlet velocity, kinematic viscosity, angle of
   attack and sideslip. Each value is listed with the file key it came from, and the change
   history keeps that source as the edit's justification. Force monitoring is switched on when a

@@ -301,7 +301,7 @@ Fields are read from the final time directory, in ASCII or binary format. A case
 On @fig:bfs-post:
 
 1. Use the **Colour by** list to colour the boundary by p or U.
-2. Click **Add Cut Plane** and then click a point on it in the viewport, or click **Pick at Plane Centre**. The readout line gives the field value at the picked point. The plane is set by its normal and position.
+2. Click **Add Cut Plane** and then click a point on it in the viewport, or click **Pick plane centre**. The readout line gives the field value at the picked point. The plane is set by its normal and position.
 3. Open the **Field** selector. The derived fields are Mach number, Total pressure, Vorticity, Q-criterion, Wall shear stress and y+. Select **y+** and compare the readout near the lower wall with your plan of $y^+ \approx 30$. The y+ is computed the way OpenFOAM's `yPlus` utility computes it for each wall function, and a wall-treatment check compares each wall's y+ with the range its wall model needs.
 
 Post-Processing derived fields use divided differences on the cell centres and assume a no-slip linear near-wall profile (design notes 57 and 80). That is good enough for a sanity check of $y^+$ to within a factor, not for a publication-grade wall shear.
@@ -650,7 +650,7 @@ A record that says "Validation basis: Not Done" is not a failure of the tool. It
 
 Click **Attach to Report**. The line "Credibility record attached to the report." appears for a few seconds, and the Report Preview on Post-Processing now carries the record. File > Export Report… (Ctrl+E) writes the report.
 
-The card also holds a section "Intended use and acceptability criteria" (type the "Intended use" and add criteria with a "Reference value" and "Tolerance", each judged Pass or Fail against the run), a register of assumptions ("Add assumption"), and the buttons **Export V&V report…**, **Export validation and analysis report…** and **Export evidence package…**. An evidence package is a folder with a manifest of SHA-256 hashes; `orion import-evidence PACKAGE DEST` checks every hash and writes the case back, ready to run again with `./Allrun`.
+The card also holds a section "Intended use and acceptability criteria" (type the "Intended use" and add criteria with a "Reference value" and "Tolerance", each judged Pass or Fail against the run), a register of assumptions ("Add assumption"), and the buttons **Export V&V report…**, **Export FAA report…** and **Export evidence package…**. An evidence package is a folder with a manifest of SHA-256 hashes; `orion import-evidence PACKAGE DEST` checks every hash and writes the case back, ready to run again with `./Allrun`.
 
 ## What if it goes wrong
 
