@@ -389,6 +389,56 @@ fn main() {
                 }
             }
         }
+        Some(Command::ClusterJob {
+            case,
+            scheduler,
+            ranks,
+            nodes,
+            wall_time,
+            queue,
+            account,
+            solver,
+            bashrc,
+            name,
+        }) => {
+            logging::init();
+            let name = name.unwrap_or_else(|| {
+                case.file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            });
+            let spec = run_control::cluster::JobSpec {
+                name,
+                ranks,
+                nodes,
+                wall_time,
+                queue,
+                account,
+                solver,
+                bashrc,
+            };
+            std::process::exit(cli::print_cluster_result(app::cluster_cli::job(
+                &case, &scheduler, &spec,
+            )));
+        }
+        Some(Command::ClusterPush { case, to }) => {
+            logging::init();
+            std::process::exit(cli::print_cluster_result(app::cluster_cli::push(
+                &case, &to,
+            )));
+        }
+        Some(Command::ClusterPull { from, into }) => {
+            logging::init();
+            std::process::exit(cli::print_cluster_result(app::cluster_cli::pull(
+                &from, &into,
+            )));
+        }
+        Some(Command::ClusterSubmit { case, scheduler }) => {
+            logging::init();
+            std::process::exit(cli::print_cluster_result(app::cluster_cli::submit(
+                &case, &scheduler,
+            )));
+        }
         Some(Command::StudyDerivatives {
             study,
             out,

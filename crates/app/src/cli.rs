@@ -985,6 +985,71 @@ pub enum Command {
         #[arg(long)]
         off: bool,
     },
+    /// INT-15: write a Slurm or PBS job script (`job.slurm`, `job.pbs`) into a case: decompose,
+    /// run the solver under `mpirun`, reconstruct. Every value is checked; nothing is run.
+    /// Exit 0, 1 when the script cannot be written, 2 for an invalid value.
+    ClusterJob {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// `slurm` or `pbs`.
+        #[arg(long, value_name = "SCHEDULER", value_parser = ["slurm", "pbs"])]
+        scheduler: String,
+        /// MPI ranks in all (the case's `decomposeParDict` must name the same number).
+        #[arg(long, value_name = "N", default_value_t = 1)]
+        ranks: u32,
+        /// Nodes the ranks are spread over.
+        #[arg(long, value_name = "N", default_value_t = 1)]
+        nodes: u32,
+        /// Wall time, `HH:MM:SS`.
+        #[arg(long, value_name = "HH:MM:SS", default_value = "01:00:00")]
+        wall_time: String,
+        /// The queue (Slurm: partition).
+        #[arg(long, value_name = "NAME")]
+        queue: Option<String>,
+        /// The account to charge.
+        #[arg(long, value_name = "NAME")]
+        account: Option<String>,
+        /// The solver application.
+        #[arg(long, value_name = "APP", default_value = "simpleFoam")]
+        solver: String,
+        /// OpenFOAM's `etc/bashrc` on the cluster.
+        #[arg(
+            long,
+            value_name = "PATH",
+            default_value = "/opt/openfoam2406/etc/bashrc"
+        )]
+        bashrc: String,
+        /// The job's name; the case folder's name when omitted.
+        #[arg(long, value_name = "NAME")]
+        name: Option<String>,
+    },
+    /// INT-15: copy a case folder to a cluster folder (`HOST:FOLDER`, with `scp`). Exit 0, 1
+    /// when the copy fails, 2 for an invalid place.
+    ClusterPush {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// The cluster folder the case goes into: `USER@HOST:FOLDER`.
+        #[arg(long, value_name = "HOST:FOLDER")]
+        to: String,
+    },
+    /// INT-15: copy a case folder back from a cluster (`HOST:FOLDER/case`, with `scp`) into a
+    /// local folder. Exit 0, 1 when the copy fails, 2 for an invalid place.
+    ClusterPull {
+        /// The cluster case folder: `USER@HOST:FOLDER/case`.
+        from: String,
+        /// The local folder it is copied into.
+        #[arg(long, value_name = "FOLDER")]
+        into: std::path::PathBuf,
+    },
+    /// INT-15: submit the job script in a cluster case folder (`ssh HOST`, then `sbatch` or
+    /// `qsub`). Exit 0 with the scheduler's answer, 1 when it fails, 2 for an invalid place.
+    ClusterSubmit {
+        /// The cluster case folder: `USER@HOST:FOLDER/case`.
+        case: String,
+        /// `slurm` or `pbs`.
+        #[arg(long, value_name = "SCHEDULER", value_parser = ["slurm", "pbs"])]
+        scheduler: String,
+    },
     /// Initialize logging and exit — used by this epic's own tests to observe the startup
     /// log line and level formatting without launching the GUI or depending on run-script.
     #[command(hide = true)]
@@ -2528,6 +2593,25 @@ pub fn surrogate(
         Err(e) => {
             eprintln!("Error: {e}");
             EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// INT-15: prints a `cluster_cli` result: the text on stdout and exit 0, or the problem on
+/// stderr and exit 2 (an invalid value) or 1 (the work failed).
+pub fn print_cluster_result(result: Result<String, crate::cluster_cli::Failure>) -> i32 {
+    match result {
+        Ok(text) => {
+            println!("{text}");
+            EXIT_SUCCESS
+        }
+        Err((invalid, e)) => {
+            eprintln!("Error: {e}");
+            if invalid {
+                EXIT_INVALID_INVOCATION
+            } else {
+                EXIT_OPERATIONAL_FAILURE
+            }
         }
     }
 }

@@ -6,6 +6,7 @@ pub mod case_files;
 pub mod case_snapshots;
 pub mod cell_query;
 pub mod cli;
+pub mod cluster_cli;
 pub mod command_palette;
 pub mod compare_study;
 pub mod evidence_package;
