@@ -21587,6 +21587,8 @@ fn test_rel_06_session_end_writes_the_recovery_copy_now_and_leaves_the_lock() {
     );
 }
 mod button_audit;
+mod graphics_contrast_scan;
 mod large_model;
 mod panel_options_audit;
+mod rebind_audit;
 mod theme_switch_audit;

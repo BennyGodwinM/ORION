@@ -280,6 +280,24 @@ fn main() {
             logging::init();
             std::process::exit(cli::check_references(phase.as_deref()));
         }
+        Some(Command::SymmetryCheck {
+            case,
+            normal,
+            point,
+            tolerance,
+            patches,
+            density,
+        }) => {
+            logging::init();
+            std::process::exit(cli::symmetry_check(
+                &case,
+                &normal,
+                point.as_deref(),
+                tolerance,
+                &patches,
+                density,
+            ));
+        }
         Some(Command::DecompositionPreview {
             case,
             cores,
@@ -509,6 +527,7 @@ fn main() {
             radial_cells,
             cells_per_sector,
             radial_grading,
+            plane,
             overwrite,
         }) => {
             logging::init();
@@ -523,6 +542,7 @@ fn main() {
                     cells_per_sector,
                     radial_grading,
                 },
+                plane == "xz",
                 overwrite,
             ));
         }

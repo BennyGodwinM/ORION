@@ -452,6 +452,31 @@ fn test_tor_04_qscqmym_relative_sweep_path_hands_backend_absolute_case_paths() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
+/// A sweep file named by its bare file name, with its project file in the same folder (the
+/// layout of the downloadable examples): the project folder is the current folder, not a
+/// missing one.
+#[test]
+fn test_relative_sweep_path_with_project_beside_it() {
+    let (folder, _sweep_path) = sweep_folder("project-beside-sweep", 2, 1);
+    let text = std::fs::read_to_string(folder.join("sweep.toml"))
+        .unwrap()
+        .replace("project/Wing Study.orion.json", "Wing Study.orion.json");
+    std::fs::write(folder.join("sweep.toml"), text).unwrap();
+    let output = Command::cargo_bin("orion")
+        .unwrap()
+        .current_dir(&folder)
+        .args(["run-script", "sweep.toml", "--headless", "--stub-backend"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains("does not exist"), "{stderr}");
+    assert!(
+        folder.join("Wing Study.runs.json").is_file(),
+        "the run history is written beside the project: {stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
 /// CLAUDE.md "Local Environment": `orion --headless <script>` is `run-script <script>
 /// --headless` — same validation, same exit codes, same error text.
 #[test]
@@ -2414,6 +2439,34 @@ fn test_msh_06_airfoil_grid_writes_block_mesh_dict() {
         .assert()
         .code(1)
         .stderr(predicate::str::contains("between 0 and 0.4"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `orion airfoil-grid --plane xz` writes the same grid turned into the x-z plane: the empty
+/// patches face the y direction, so ORION's angle of attack turns the inflow in the plane.
+#[test]
+fn test_airfoil_grid_plane_xz_turns_the_grid_into_the_xz_plane() {
+    let dir = std::env::temp_dir().join(format!("orion-airfoil-xz-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("airfoil-grid")
+        .arg(&dir)
+        .args(["--plane", "xz", "--span", "0.1"])
+        .assert()
+        .code(0)
+        .stdout(predicate::str::contains("blocks 4 cells 9600"));
+    let dict = std::fs::read_to_string(dir.join("system/blockMeshDict")).unwrap();
+    // The back plane (z = 0 in the x-y grid) is y = 0; the front (z = span) is y = -0.1.
+    assert!(dict.contains("-0.1"), "{dict}");
+    assert_eq!(dict.matches("type empty;").count(), 2, "{dict}");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("airfoil-grid")
+        .arg(&dir)
+        .args(["--plane", "yz", "--overwrite"])
+        .assert()
+        .code(2);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
