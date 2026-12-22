@@ -7441,6 +7441,8 @@ impl OrionApp {
                 self.post_processing.render_time_controls(ui, now);
                 if let Some((mesh, colors)) = self.post_processing.take_mesh_update() {
                     self.post_viewport.set_colored_mesh(&mesh, &colors);
+                    self.post_viewport
+                        .set_outlines(self.post_processing.view_outlines());
                 }
                 let action = self.post_processing.render_populated(
                     ui,

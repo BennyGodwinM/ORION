@@ -1139,6 +1139,12 @@ pub enum Command {
         /// Exit over throat area ratio (default 2).
         #[arg(long)]
         area_ratio: Option<f64>,
+        /// Add the free jet: its length beyond the exit, in exit half-heights (default 0: none).
+        #[arg(long, value_name = "HEIGHTS")]
+        plume_length: Option<f64>,
+        /// With a plume, the half-height of the ambient region, in exit half-heights (default 4).
+        #[arg(long, value_name = "HEIGHTS")]
+        plume_height: Option<f64>,
     },
     /// ADV-09: write a 1D acoustic pulse case (`rhoCentralFoam`, still air, a 100 Pa pulse
     /// running toward the outlet) into CASE with the outlet condition under test. Run `blockMesh`

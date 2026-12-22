@@ -34,6 +34,11 @@ pub struct NozzleSpec {
     /// Run length in exit-flow transit times of the whole nozzle.
     pub transits: f64,
     pub max_courant: f64,
+    /// Length of the free jet beyond the exit, in exit half-heights (0: no plume, the exit is
+    /// the outlet).
+    pub plume_length_exit_heights: f64,
+    /// Half-height of the ambient region around the jet, in exit half-heights.
+    pub plume_height_exit_heights: f64,
 }
 
 impl Default for NozzleSpec {
@@ -52,6 +57,8 @@ impl Default for NozzleSpec {
             throat_cells: 30,
             transits: 12.0,
             max_courant: 0.2,
+            plume_length_exit_heights: 0.0,
+            plume_height_exit_heights: 4.0,
         };
         s.pressure_ratio = s.design_pressure_ratio();
         s
@@ -174,8 +181,23 @@ impl NozzleSpec {
         }
     }
 
+    /// Length of the free jet, m (0 without a plume).
+    pub fn plume_length_m(&self) -> f64 {
+        self.plume_length_exit_heights.max(0.0) * self.exit_half_height_m()
+    }
+
+    /// Half-height of the ambient region around the jet, m.
+    pub fn plume_half_height_m(&self) -> f64 {
+        self.plume_height_exit_heights * self.exit_half_height_m()
+    }
+
+    pub fn has_plume(&self) -> bool {
+        self.plume_length_exit_heights > 0.0
+    }
+
     pub fn end_time_s(&self) -> f64 {
-        self.transits * (self.convergent_m + self.divergent_m()) / self.isentropic().exit_speed_m_s
+        self.transits * (self.convergent_m + self.divergent_m() + self.plume_length_m())
+            / self.isentropic().exit_speed_m_s
     }
 
     /// Problems with the inputs, each naming the fix.
@@ -221,6 +243,15 @@ impl NozzleSpec {
                 "A pressure ratio of {:.2} puts a shock inside this nozzle (supersonic exit needs at least {:.2}). Raise the pressure ratio.",
                 self.pressure_ratio, p_shock_ratio
             ));
+        }
+        if self.plume_length_exit_heights < 0.0
+            || (self.has_plume()
+                && !(self.plume_length_exit_heights >= 2.0
+                    && self.plume_length_exit_heights <= 40.0
+                    && self.plume_height_exit_heights >= 2.0
+                    && self.plume_height_exit_heights <= 20.0))
+        {
+            out.push("The plume must be 2 to 40 exit heights long and its ambient region 2 to 20 exit heights high. Enter 0 for no plume.".into());
         }
         if !(self.max_courant > 0.0 && self.max_courant <= 0.5) {
             out.push(
@@ -322,15 +353,42 @@ pub fn write_nozzle(dir: &Path, spec: &NozzleSpec) -> Result<(), Vec<String>> {
         d1 = w_div.replace('@', &format!("{w}")),
     );
     // Both blocks have `throat_cells` cells across: the inlet and exit cells are taller than the
-    // throat's by the height ratio.
+    // throat's by the height ratio. With a plume two more blocks follow the exit: the jet itself
+    // (the exit height) and the ambient air above it, up to a far boundary.
+    let plume = spec.has_plume();
+    let (vertices_extra, blocks_extra, boundary) = if plume {
+        let (xp, hp) = (xe + spec.plume_length_m(), spec.plume_half_height_m());
+        let dx = 2.0 * he / f64::from(n_exit);
+        let n_plume = (spec.plume_length_m() / dx).round().max(4.0) as u32;
+        let n_outer = (((hp - he) / (he / f64::from(n_exit))) / 2.0)
+            .round()
+            .max(4.0) as u32;
+        (
+            format!(
+                "    ({xp} 0 0) ({xp} {he} 0) ({xp} 0 {w}) ({xp} {he} {w})\n    ({xe} {hp} 0) ({xp} {hp} 0) ({xe} {hp} {w}) ({xp} {hp} {w})\n"
+            ),
+            format!(
+                "    hex (8 12 13 9 10 14 15 11) ({n_plume} {n_exit} 1) simpleGrading (1 1 1)\n    hex (9 13 17 16 11 15 19 18) ({n_plume} {n_outer} 1) simpleGrading (1 4 1)\n"
+            ),
+            "    top { type patch; faces ((16 18 19 17)); }\n    end { type patch; faces ((12 13 15 14) (13 17 19 15)); }\n    wall { type wall; faces ((3 7 6 2) (2 6 11 9) (9 11 18 16)); }\n    axis { type symmetryPlane; faces ((0 1 5 4) (1 8 10 5) (8 12 14 10)); }\n    frontAndBack { type empty; faces ((0 3 2 1) (4 5 6 7) (1 2 9 8) (5 10 11 6) (8 9 13 12) (10 14 15 11) (9 16 17 13) (11 15 19 18)); }\n"
+                .to_string(),
+        )
+    } else {
+        (
+            String::new(),
+            String::new(),
+            "    outlet { type patch; faces ((8 9 11 10)); }\n    wall { type wall; faces ((3 7 6 2) (2 6 11 9)); }\n    axis { type symmetryPlane; faces ((0 1 5 4) (1 8 10 5)); }\n    frontAndBack { type empty; faces ((0 3 2 1) (4 5 6 7) (1 2 9 8) (5 10 11 6)); }\n"
+                .to_string(),
+        )
+    };
     one(write(
         dir,
         "system/blockMeshDict",
         "dictionary",
         &format!(
-            "scale 1;\nvertices\n(\n    (0 0 0) ({xt} 0 0) ({xt} {ht} 0) (0 {hi} 0)\n    (0 0 {w}) ({xt} 0 {w}) ({xt} {ht} {w}) (0 {hi} {w})\n    ({xe} 0 0) ({xe} {he} 0) ({xe} 0 {w}) ({xe} {he} {w})\n);\n\
-             {edges}blocks\n(\n    hex (0 1 2 3 4 5 6 7) ({nconv} {ny1} 1) simpleGrading (1 1 1)\n    hex (1 8 9 2 5 10 11 6) ({ndiv} {n_exit} 1) simpleGrading (1 1 1)\n);\n\
-             boundary\n(\n    inlet {{ type patch; faces ((0 4 7 3)); }}\n    outlet {{ type patch; faces ((8 9 11 10)); }}\n    wall {{ type wall; faces ((3 7 6 2) (2 6 11 9)); }}\n    axis {{ type symmetryPlane; faces ((0 1 5 4) (1 8 10 5)); }}\n    frontAndBack {{ type empty; faces ((0 3 2 1) (4 5 6 7) (1 2 9 8) (5 10 11 6)); }}\n);\n"
+            "scale 1;\nvertices\n(\n    (0 0 0) ({xt} 0 0) ({xt} {ht} 0) (0 {hi} 0)\n    (0 0 {w}) ({xt} 0 {w}) ({xt} {ht} {w}) (0 {hi} {w})\n    ({xe} 0 0) ({xe} {he} 0) ({xe} 0 {w}) ({xe} {he} {w})\n{vertices_extra});\n\
+             {edges}blocks\n(\n    hex (0 1 2 3 4 5 6 7) ({nconv} {ny1} 1) simpleGrading (1 1 1)\n    hex (1 8 9 2 5 10 11 6) ({ndiv} {n_exit} 1) simpleGrading (1 1 1)\n{blocks_extra});\n\
+             boundary\n(\n    inlet {{ type patch; faces ((0 4 7 3)); }}\n{boundary});\n"
         ),
     ))?;
     one(write(
@@ -378,7 +436,21 @@ pub fn write_nozzle(dir: &Path, spec: &NozzleSpec) -> Result<(), Vec<String>> {
         gamma: GAMMA,
     }
     .entries();
-    let outlet = OutletKind::Supersonic.entries(t_start);
+    // Without a plume the exit is a supersonic outlet; with one, the far boundaries are
+    // non-reflecting at the ambient state (the jet leaves through `end`, the entrained air comes
+    // and goes through `top`).
+    let outlet = if plume {
+        OutletKind::NonReflecting {
+            far_field_pressure_pa: p_start,
+            far_field_velocity_m_s: [0.0; 3],
+            far_field_temperature_k: t_start,
+            relaxation_length_m: spec.plume_length_m(),
+            gamma: GAMMA,
+        }
+    } else {
+        OutletKind::Supersonic
+    }
+    .entries(t_start);
     let sides = "    frontAndBack { type empty; }\n";
     let field = |name: &str,
                  class: &str,
@@ -387,12 +459,17 @@ pub fn write_nozzle(dir: &Path, spec: &NozzleSpec) -> Result<(), Vec<String>> {
                  inlet: &str,
                  outlet: &str,
                  wall: &str| {
+        let outlets = if plume {
+            format!("    top {{ {outlet} }}\n    end {{ {outlet} }}\n")
+        } else {
+            format!("    outlet {{ {outlet} }}\n")
+        };
         one(write(
             dir,
             &format!("0/{name}"),
             class,
             &format!(
-                "dimensions      {dims};\ninternalField   uniform {internal};\nboundaryField\n{{\n    inlet {{ {inlet} }}\n    outlet {{ {outlet} }}\n    wall {{ {wall} }}\n    axis {{ type symmetryPlane; }}\n{sides}}}\n"
+                "dimensions      {dims};\ninternalField   uniform {internal};\nboundaryField\n{{\n    inlet {{ {inlet} }}\n{outlets}    wall {{ {wall} }}\n    axis {{ type symmetryPlane; }}\n{sides}}}\n"
             ),
         ))
     };
@@ -494,6 +571,47 @@ mod tests {
             "{}",
             i.thrust_n_m
         );
+    }
+
+    #[test]
+    fn adv_11_a_plume_adds_the_jet_and_the_ambient_air_and_moves_the_outlet() {
+        let dir = std::env::temp_dir().join(format!("orion-adv11-plume-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let spec = NozzleSpec {
+            plume_length_exit_heights: 8.0,
+            ..NozzleSpec::default()
+        };
+        assert!(spec.problems().is_empty());
+        write_nozzle(&dir, &spec).unwrap();
+        let bm = std::fs::read_to_string(dir.join("system/blockMeshDict")).unwrap();
+        // Four blocks (convergent, divergent, jet, ambient) and the far boundaries.
+        assert_eq!(bm.matches("hex (").count(), 4);
+        assert!(bm.contains("top { type patch;") && bm.contains("end { type patch;"));
+        assert!(!bm.contains("outlet"));
+        // The far boundaries are non-reflecting at the ambient state.
+        let p = std::fs::read_to_string(dir.join("0/p")).unwrap();
+        assert!(
+            p.contains("top { type waveTransmissive") && p.contains("end { type waveTransmissive")
+        );
+        assert!(!p.contains("outlet"));
+        // The run is longer: the jet has to cross the plume.
+        assert!(spec.end_time_s() > NozzleSpec::default().end_time_s());
+        // The nozzle without a plume is unchanged.
+        let plain =
+            std::env::temp_dir().join(format!("orion-adv11-noplume-{}", std::process::id()));
+        std::fs::remove_dir_all(&plain).ok();
+        write_nozzle(&plain, &NozzleSpec::default()).unwrap();
+        let bm = std::fs::read_to_string(plain.join("system/blockMeshDict")).unwrap();
+        assert_eq!(bm.matches("hex (").count(), 2);
+        assert!(bm.contains("outlet { type patch;"));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::remove_dir_all(&plain).ok();
+        // A plume that is too short is refused with the fix.
+        let short = NozzleSpec {
+            plume_length_exit_heights: 1.0,
+            ..NozzleSpec::default()
+        };
+        assert!(short.problems()[0].contains("2 to 40 exit heights"));
     }
 
     #[test]
