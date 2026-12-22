@@ -579,7 +579,7 @@ In this section, a check marked with the word "published" uses the reference val
 | ADV-02.2 | Nonequilibrium warnings at Mach 2 | equal to 0 | warnings | Run the case | \[ \] |
 | ADV-03.1 | Air viscosity error at 300 K | less than 0.5 | percent | Published values | \[ \] |
 | ADV-03.2 | Air viscosity error at 1000 K | less than 0.5 | percent | Published values | \[ \] |
-| ADV-04.1 | Flat plate heat flux error at Mach 6 | within 15 | percent | Eckert reference temperature method | \[ \] |
+| ADV-04.1 | Flat plate heat flux error at Mach 6 | within 15 | percent | Eckert reference temperature method | \[x\] |
 | ADV-05.1 | Wall types that write the wrong boundary condition | equal to 0 of 3 | types | Read each file | \[ \] |
 | ADV-05.2 | Radiative-equilibrium wall temperature error | within 2 | percent | Hand calculation | \[ \] |
 | ADV-06.1 | Detected shock angle error on a Mach 3 wedge | less than 1 | degree | Oblique shock theory | \[ \] |
@@ -594,8 +594,8 @@ In this section, a check marked with the word "published" uses the reference val
 
 | Check | Quantity | Limit | Unit | Method | Done |
 | --- | --- | --- | --- | --- | --- |
-| ADV-12.1 | Shock position error with the density-based solver | within 2 | percent of chord | Transonic airfoil | \[ \] |
-| ADV-12.2 | Shock position error with the pressure-based solver | within 2 | percent of chord | Transonic airfoil | \[ \] |
+| ADV-12.1 | Shock position error with the density-based solver | within 2 | percent of chord | Transonic airfoil | \[x\] |
+| ADV-12.2 | Shock position error with the pressure-based solver | within 2 | percent of chord | Transonic airfoil | \[x\] |
 | ADV-13.1 | Warnings for a compressible solver at Mach 0.1 | equal to 1 | warnings | Run the case | \[ \] |
 | ADV-13.2 | Incompressible solver offered in that warning | equal to 1 | offers | Read the warning | \[ \] |
 | ADV-14.1 | Transition point error on a flat plate | within 15 | percent | Empirical correlation | \[ \] |

@@ -418,7 +418,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ADV-01 | P1  | 8b  | V    | Blunt body, Mach 10                    | Not started |
 | ADV-02 | P1  | 8b  | U    | Mach 12 at 30 km, Mach 2               | Not started |
 | ADV-03 | P0  | 4   | V    | Air viscosity at 300 K and 1000 K      | Passing     |
-| ADV-04 | P0  | 8b  | V    | Flat plate, Mach 6                     | Not started |
+| ADV-04 | P0  | 8b  | V    | Flat plate, Mach 6                     | In progress |
 | ADV-05 | P1  | 8b  | V    | Radiative-equilibrium wall             | Not started |
 | ADV-06 | P1  | 8b  | V    | Wedge, Mach 3                          | Not started |
 | ADV-07 | P2  | 8b  | V    | Blunt body shock-fitting aid           | Not started |
@@ -426,7 +426,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ADV-09 | P0  | 4   | V    | Pressure pulse leaving domain          | Passing     |
 | ADV-10 | P1  | 8b  | V    | Reference ramp inlet                   | Not started |
 | ADV-11 | P1  | 8b  | V    | Reference nozzle                       | Not started |
-| ADV-12 | P0  | 8a  | V    | Transonic airfoil, both solver choices | Not started |
+| ADV-12 | P0  | 8a  | V    | Transonic airfoil, both solver choices | Passing     |
 | ADV-13 | P1  | 8a  | U    | Mach 0.1 compressible case             | Passing     |
 | ADV-14 | P1  | 8a  | V    | Flat plate transition                  | Not started |
 | ADV-15 | P1  | 8a  | S    | Stalled airfoil                        | Not started |
