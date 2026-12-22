@@ -21503,5 +21503,7 @@ mod greyscale_audit;
 mod autosave_load;
 mod large_model;
 mod button_audit;
+mod graphics_contrast_scan;
 mod panel_options_audit;
+mod rebind_audit;
 mod theme_switch_audit;
