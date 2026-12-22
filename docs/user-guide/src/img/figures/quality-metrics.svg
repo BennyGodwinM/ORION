@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="sf-fig" viewBox="0 0 810 345" width="810" height="345" role="img" aria-labelledby="t d">
+<title id="t">Geometry behind the three main mesh quality metrics</title>
+<desc id="d">Three panels. Non-orthogonality: the angle theta between the line d joining two cell centres and the normal n of their shared face. Skewness: the offset between the point where d crosses the face and the face centre, divided by the length of d. Aspect ratio: the ratio of the longest to the shortest edge of a cell.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="accf"/></marker>
+</defs>
+<text x="20" y="24" text-anchor="start" class="b">Non-orthogonality</text>
+<g transform="translate(20 44)">
+<polygon points="10,40 130,40 130,200 10,200" class="box"/>
+<polygon points="130,40 240,90 240,250 130,200" class="box"/>
+<circle cx="70" cy="120" r="4" fill="currentColor"/><text x="58" y="112" class="s">P</text>
+<circle cx="185" cy="170" r="4" fill="currentColor"/><text x="190" y="162" class="s">N</text>
+<line x1="130" y1="120" x2="200" y2="120" class="acc" marker-end="url(#aa)"/>
+<text x="204" y="124" class="a b">n</text>
+<line x1="70" y1="120" x2="185" y2="170" class="ln dash" marker-end="url(#ar)"/>
+<text x="92" y="168" class="b">d</text>
+<path d="M168 120 A 38 38 0 0 1 163 138" class="acc"/>
+<text x="172" y="142" class="a b">θ</text>
+</g>
+<text x="20" y="316" text-anchor="start" class="s">θ = angle between d (P to N)</text>
+<text x="20" y="331" text-anchor="start" class="s">and the face normal n</text>
+<text x="285" y="24" text-anchor="start" class="b">Skewness</text>
+<g transform="translate(285 44)">
+<polygon points="10,40 130,40 130,230 10,230" class="box"/>
+<polygon points="130,40 240,40 240,230 130,230" class="box"/>
+<circle cx="70" cy="190" r="4" fill="currentColor"/><text x="58" y="182" class="s">P</text>
+<circle cx="190" cy="140" r="4" fill="currentColor"/><text x="196" y="132" class="s">N</text>
+<line x1="70" y1="190" x2="190" y2="140" class="ln dash"/>
+<circle cx="130" cy="165" r="4" class="accf"/><text x="136" y="196" class="a s">d crosses face</text>
+<circle cx="130" cy="135" r="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="136" y="118" class="s">face centre</text>
+<line x1="118" y1="135" x2="118" y2="165" class="acc" marker-start="url(#ar)" marker-end="url(#ar)"/>
+<text x="52" y="154" class="a b">offset</text>
+</g>
+<text x="285" y="316" text-anchor="start" class="s">skewness = offset / |d|</text>
+<text x="285" y="331" text-anchor="start" class="s">(0 for a perfect cell pair)</text>
+<text x="550" y="24" text-anchor="start" class="b">Aspect ratio</text>
+<g transform="translate(550 44)">
+<rect x="10" y="60" width="210" height="28" class="box tint"/>
+<line x1="10" y1="112" x2="220" y2="112" class="ln" marker-start="url(#ar)" marker-end="url(#ar)"/>
+<text x="108" y="130" class="b" text-anchor="middle">a</text>
+<line x1="240" y1="60" x2="240" y2="88" class="ln" marker-start="url(#ar)" marker-end="url(#ar)"/>
+<text x="232" y="78" class="b" text-anchor="end">b</text>
+<rect x="10" y="170" width="50" height="50" class="box"/>
+<text x="72" y="200" class="s">a / b = 1</text>
+</g>
+<text x="550" y="316" text-anchor="start" class="s">aspect ratio = longest edge / shortest</text>
+<text x="550" y="331" text-anchor="start" class="s">(here 210 / 28 = 7.5)</text>
+</svg>

@@ -8,7 +8,10 @@ pub mod bindings;
 pub mod envelope;
 pub mod expr;
 pub mod matrix;
+pub mod optimize;
 pub mod parameters;
+pub mod sampling;
+pub mod surrogate;
 
 pub use bindings::WindAxes;
 pub use matrix::{Factor, StudyCase, StudyMatrix};

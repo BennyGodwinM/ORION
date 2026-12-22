@@ -40,6 +40,57 @@ fn main() {
             logging::init();
             std::process::exit(cli::version_description(&files, &out));
         }
+        Some(Command::LhsDesign {
+            vars,
+            samples,
+            seed,
+            out,
+        }) => {
+            logging::init();
+            std::process::exit(cli::lhs_design(&vars, samples, seed, &out));
+        }
+        Some(Command::PropagateUncertainty { study, coefficient }) => {
+            logging::init();
+            std::process::exit(cli::propagate_uncertainty(&study, &coefficient));
+        }
+        Some(Command::Optimize {
+            vars,
+            evaluator,
+            evaluator_args,
+            evals,
+            tolerance,
+            tool,
+            tool_args,
+            out,
+        }) => {
+            logging::init();
+            std::process::exit(cli::optimize(
+                &vars,
+                &evaluator,
+                &evaluator_args,
+                evals,
+                tolerance,
+                tool.as_deref(),
+                &tool_args,
+                out.as_deref(),
+            ));
+        }
+        Some(Command::Surrogate {
+            study,
+            coefficient,
+            params,
+            at,
+            table,
+        }) => {
+            logging::init();
+            std::process::exit(cli::surrogate(
+                &study,
+                &coefficient,
+                &params,
+                at.as_deref(),
+                table.as_deref(),
+            ));
+        }
         Some(Command::MergeStudies { first, second, out }) => {
             logging::init();
             std::process::exit(cli::merge_studies(&first, &second, &out));
