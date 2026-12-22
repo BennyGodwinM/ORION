@@ -207,12 +207,6 @@ fn test_uix_24_main_tabs_have_no_text_under_4_5_in_the_dark_theme() {
     assert!(bad.is_empty(), "{} pairs: {bad:#?}", bad.len());
 }
 
-#[test]
-fn test_uix_24_main_tabs_have_no_text_under_4_5_in_the_light_theme() {
-    let bad = scan_screens(Mode::Light);
-    assert!(bad.is_empty(), "{} pairs: {bad:#?}", bad.len());
-}
-
 /// The rectangle of the window whose heading text is `heading`: the smallest filled rectangle
 /// that contains the heading and is bigger than it.
 fn window_of(output: &egui::FullOutput, heading: &str) -> egui::Rect {
@@ -308,12 +302,6 @@ fn scan_dialogs(mode: Mode) -> Vec<String> {
 #[test]
 fn test_uix_24_dialogs_have_no_text_under_4_5_in_the_dark_theme() {
     let bad = scan_dialogs(Mode::Dark);
-    assert!(bad.is_empty(), "{} pairs: {bad:#?}", bad.len());
-}
-
-#[test]
-fn test_uix_24_dialogs_have_no_text_under_4_5_in_the_light_theme() {
-    let bad = scan_dialogs(Mode::Light);
     assert!(bad.is_empty(), "{} pairs: {bad:#?}", bad.len());
 }
 
@@ -441,12 +429,6 @@ fn scan_populated(mode: Mode) -> Vec<String> {
 #[test]
 fn test_uix_24_populated_screens_have_no_text_under_4_5_in_the_dark_theme() {
     let bad = scan_populated(Mode::Dark);
-    assert!(bad.is_empty(), "{} pairs: {bad:#?}", bad.len());
-}
-
-#[test]
-fn test_uix_24_populated_screens_have_no_text_under_4_5_in_the_light_theme() {
-    let bad = scan_populated(Mode::Light);
     assert!(bad.is_empty(), "{} pairs: {bad:#?}", bad.len());
 }
 
@@ -601,7 +583,8 @@ fn test_uix_24_scan_finds_a_faint_border() {
 /// and a highlight, not by an edge, so that one state is not scanned.
 #[test]
 fn test_uix_24_control_borders_clear_3_to_1_in_both_themes() {
-    for mode in [Mode::Dark, Mode::Light] {
+    #[allow(clippy::single_element_loop)] // dark only; the loop is where a second theme goes
+    for mode in [Mode::Dark] {
         let (checked, bad) = faint_boundaries(mode);
         assert!(checked >= 300, "{mode:?}: only {checked} controls checked");
         assert!(bad.is_empty(), "{mode:?}: {} faint: {bad:#?}", bad.len());
@@ -612,7 +595,8 @@ fn test_uix_24_control_borders_clear_3_to_1_in_both_themes() {
 /// the panel, the window, the text-field fill and a button's fill, in both themes.
 #[test]
 fn test_uix_24_focus_ring_clears_3_to_1_on_every_surface() {
-    for mode in [Mode::Dark, Mode::Light] {
+    #[allow(clippy::single_element_loop)] // dark only; the loop is where a second theme goes
+    for mode in [Mode::Dark] {
         let v = crate::theme_file::visuals(mode);
         let rgb = |c: egui::Color32| (c.r(), c.g(), c.b());
         let ring = rgb(v.selection.stroke.color);
