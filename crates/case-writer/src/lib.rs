@@ -15,6 +15,7 @@ pub mod heated_plate;
 pub mod ice_shape;
 pub mod icing;
 pub mod initial_conditions;
+pub mod les;
 pub mod linear_solvers;
 pub mod passive_scalar;
 pub mod physics;

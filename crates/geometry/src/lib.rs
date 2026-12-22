@@ -1,4 +1,5 @@
 pub mod domain;
+pub mod edit;
 pub mod features;
 pub mod fixtures;
 pub mod measure;
