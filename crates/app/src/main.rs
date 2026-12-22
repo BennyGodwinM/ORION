@@ -522,6 +522,31 @@ fn main() {
             }
             std::process::exit(cli::wedge_shock(&case, &spec, report));
         }
+        Some(Command::FanCurve {
+            cases,
+            inlet,
+            outlet,
+            density,
+            reference,
+            out,
+        }) => {
+            logging::init();
+            let out = out.unwrap_or_else(|| {
+                cases
+                    .first()
+                    .and_then(|c| c.parent())
+                    .map(std::path::Path::to_path_buf)
+                    .unwrap_or_default()
+            });
+            std::process::exit(cli::fan_curve(
+                &cases,
+                &inlet,
+                &outlet,
+                density,
+                reference.as_deref(),
+                &out,
+            ));
+        }
         Some(Command::MultiRotor {
             case,
             report,
@@ -531,6 +556,7 @@ fn main() {
             pitch,
             inflow,
             revolutions,
+            duct_iterations,
         }) => {
             logging::init();
             let mut spec = meshing::multi_rotor::MultiRotorSpec::default();
@@ -570,6 +596,7 @@ fn main() {
             if let Some(v) = revolutions {
                 spec.revolutions = v;
             }
+            spec.duct_iterations = duct_iterations;
             std::process::exit(cli::multi_rotor(&case, &spec, report));
         }
         Some(Command::BluntBody {

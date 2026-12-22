@@ -76,6 +76,12 @@ pub struct MultiRotorSpec {
     pub blade_level: u32,
     pub max_courant: f64,
     pub density_kg_m3: f64,
+    /// ADV-24: `Some(n)` makes the box a duct (walls on the four sides, 1.25 radii of room round
+    /// the rotors) and marches it steady with `simpleFoam` for `n` iterations, with the inlet and
+    /// outlet pressure averages written, so the rotor's pressure rise against the flow rate
+    /// (`inflow_m_s` times the duct's area) can be read. `None` is the open box of ADV-21.
+    #[serde(default)]
+    pub duct_iterations: Option<u32>,
 }
 
 impl Default for MultiRotorSpec {
@@ -96,6 +102,7 @@ impl Default for MultiRotorSpec {
             blade_level: 2,
             max_courant: 1.0,
             density_kg_m3: 1.2,
+            duct_iterations: None,
         }
     }
 }
@@ -198,16 +205,33 @@ impl MultiRotorSpec {
         if !(self.max_courant.is_finite() && self.max_courant > 0.0 && self.max_courant <= 5.0) {
             out.push("The Courant number must be greater than 0 and at most 5.".to_string());
         }
+        if self
+            .duct_iterations
+            .is_some_and(|n| !(10..=100_000).contains(&n))
+        {
+            out.push("Run a duct for 10 to 100000 iterations.".to_string());
+        }
         if !(self.density_kg_m3.is_finite() && self.density_kg_m3 > 0.0) {
             out.push("The air density must be greater than 0 (kg/m3, about 1.2).".to_string());
         }
         out
     }
 
+    /// ADV-24: the duct's cross-section area, m2 (the volume flow is the inflow speed times it).
+    pub fn duct_area_m2(&self) -> f64 {
+        let (lo, hi) = self.box_m();
+        (hi[1] - lo[1]) * (hi[2] - lo[2])
+    }
+
     /// The box the air is in: from 3 radii upstream to 5 radii downstream of the rotors, and 2
     /// radii past the outermost rotors on every other side.
     pub fn box_m(&self) -> ([f64; 3], [f64; 3]) {
         let rmax = self.rotors.iter().map(|r| r.radius_m).fold(0.0, f64::max);
+        let side = if self.duct_iterations.is_some() {
+            1.25
+        } else {
+            2.0
+        };
         let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
         for r in &self.rotors {
             for c in 0..3 {
@@ -216,8 +240,8 @@ impl MultiRotorSpec {
             }
         }
         (
-            [lo[0] - 3.0 * rmax, lo[1] - 2.0 * rmax, lo[2] - 2.0 * rmax],
-            [hi[0] + 5.0 * rmax, hi[1] + 2.0 * rmax, hi[2] + 2.0 * rmax],
+            [lo[0] - 3.0 * rmax, lo[1] - side * rmax, lo[2] - side * rmax],
+            [hi[0] + 5.0 * rmax, hi[1] + side * rmax, hi[2] + side * rmax],
         )
     }
 }
@@ -323,13 +347,14 @@ pub fn write_multi_rotor(dir: &Path, spec: &MultiRotorSpec) -> Result<(), Vec<St
         "system/blockMeshDict",
         "dictionary",
         &format!(
-            "scale 1;\nvertices\n(\n    ({x0} {y0} {z0})\n    ({x1} {y0} {z0})\n    ({x1} {y1} {z0})\n    ({x0} {y1} {z0})\n    ({x0} {y0} {z1})\n    ({x1} {y0} {z1})\n    ({x1} {y1} {z1})\n    ({x0} {y1} {z1})\n);\nblocks\n(\n    hex (0 1 2 3 4 5 6 7) ({nx} {ny} {nz}) simpleGrading (1 1 1)\n);\nedges\n(\n);\nboundary\n(\n    inlet {{ type patch; faces ((0 4 7 3)); }}\n    outlet {{ type patch; faces ((1 2 6 5)); }}\n    sides {{ type patch; faces ((0 1 5 4) (3 7 6 2) (0 3 2 1) (4 5 6 7)); }}\n);\n",
+            "scale 1;\nvertices\n(\n    ({x0} {y0} {z0})\n    ({x1} {y0} {z0})\n    ({x1} {y1} {z0})\n    ({x0} {y1} {z0})\n    ({x0} {y0} {z1})\n    ({x1} {y0} {z1})\n    ({x1} {y1} {z1})\n    ({x0} {y1} {z1})\n);\nblocks\n(\n    hex (0 1 2 3 4 5 6 7) ({nx} {ny} {nz}) simpleGrading (1 1 1)\n);\nedges\n(\n);\nboundary\n(\n    inlet {{ type patch; faces ((0 4 7 3)); }}\n    outlet {{ type patch; faces ((1 2 6 5)); }}\n    sides {{ type {side_type}; faces ((0 1 5 4) (3 7 6 2) (0 3 2 1) (4 5 6 7)); }}\n);\n",
             x0 = lo[0],
             y0 = lo[1],
             z0 = lo[2],
             x1 = hi[0],
             y1 = hi[1],
             z1 = hi[2],
+            side_type = if spec.duct_iterations.is_some() { "wall" } else { "patch" },
         ),
     ))?;
 
@@ -404,26 +429,49 @@ pub fn write_multi_rotor(dir: &Path, spec: &MultiRotorSpec) -> Result<(), Vec<St
             })
         })
         .collect();
-    one(write(
-        dir,
-        "system/controlDict",
-        "dictionary",
-        &format!(
-            "application     pimpleFoam;\nstartFrom       startTime;\nstartTime       0;\nstopAt          endTime;\nendTime         {end:e};\ndeltaT          1e-5;\nwriteControl    adjustableRunTime;\nwriteInterval   {end:e};\nadjustTimeStep  yes;\nmaxCo           {co};\nmaxDeltaT       1e-3;\npurgeWrite      2;\nwriteFormat     ascii;\ntimeFormat      general;\nrunTimeModifiable false;\nfunctions\n{{\n{forces}}}\n",
+    // ADV-24: a duct also writes the area-averaged p and U on the inlet and the outlet, the
+    // `surfaceAverage_<patch>` outputs the pressure rise is read from.
+    let averages: String = if spec.duct_iterations.is_some() {
+        ["inlet", "outlet"]
+            .iter()
+            .map(|p| {
+                format!(
+                    "    surfaceAverage_{p}\n    {{\n        type surfaceFieldValue;\n        libs (\"libfieldFunctionObjects.so\");\n        writeFields no;\n        log no;\n        regionType patch;\n        name {p};\n        operation areaAverage;\n        fields (p U);\n        writeControl timeStep;\n        writeInterval 1;\n    }}\n"
+                )
+            })
+            .collect()
+    } else {
+        String::new()
+    };
+    let control = match spec.duct_iterations {
+        Some(n) => format!(
+            "application     simpleFoam;\nstartFrom       startTime;\nstartTime       0;\nstopAt          endTime;\nendTime         {n};\ndeltaT          1;\nwriteControl    timeStep;\nwriteInterval   {n};\npurgeWrite      2;\nwriteFormat     ascii;\ntimeFormat      general;\nrunTimeModifiable false;\nfunctions\n{{\n{forces}{averages}}}\n"
+        ),
+        None => format!(
+            "application     pimpleFoam;\nstartFrom       startTime;\nstartTime       0;\nstopAt          endTime;\nendTime         {end:e};\ndeltaT          1e-5;\nwriteControl    adjustableRunTime;\nwriteInterval   {end:e};\nadjustTimeStep  yes;\nmaxCo           {co};\nmaxDeltaT       1e-3;\npurgeWrite      2;\nwriteFormat     ascii;\ntimeFormat      general;\nrunTimeModifiable false;\nfunctions\n{{\n{forces}{averages}}}\n",
             co = spec.max_courant
         ),
-    ))?;
+    };
+    one(write(dir, "system/controlDict", "dictionary", &control))?;
+    let steady = spec.duct_iterations.is_some();
     one(write(
         dir,
         "system/fvSchemes",
         "dictionary",
-        "ddtSchemes { default Euler; }\ngradSchemes { default Gauss linear; }\ndivSchemes\n{\n    default none;\n    div(phi,U) bounded Gauss linearUpwind grad(U);\n    div(phi,k) bounded Gauss upwind;\n    div(phi,epsilon) bounded Gauss upwind;\n    div((nuEff*dev2(T(grad(U))))) Gauss linear;\n}\nlaplacianSchemes { default Gauss linear corrected; }\ninterpolationSchemes { default linear; }\nsnGradSchemes { default corrected; }\nwallDist { method meshWave; }\n",
+        &format!(
+            "ddtSchemes {{ default {}; }}\ngradSchemes {{ default Gauss linear; }}\ndivSchemes\n{{\n    default none;\n    div(phi,U) bounded Gauss linearUpwind grad(U);\n    div(phi,k) bounded Gauss upwind;\n    div(phi,epsilon) bounded Gauss upwind;\n    div((nuEff*dev2(T(grad(U))))) Gauss linear;\n}}\nlaplacianSchemes {{ default Gauss linear corrected; }}\ninterpolationSchemes {{ default linear; }}\nsnGradSchemes {{ default corrected; }}\nwallDist {{ method meshWave; }}\n",
+            if steady { "steadyState" } else { "Euler" }
+        ),
     ))?;
     one(write(
         dir,
         "system/fvSolution",
         "dictionary",
-        "solvers\n{\n    p { solver GAMG; smoother GaussSeidel; tolerance 1e-7; relTol 0.01; }\n    pFinal { $p; relTol 0; }\n    \"(U|k|epsilon)\" { solver smoothSolver; smoother symGaussSeidel; tolerance 1e-8; relTol 0.01; }\n    \"(U|k|epsilon)Final\" { solver smoothSolver; smoother symGaussSeidel; tolerance 1e-8; relTol 0; }\n}\nPIMPLE { nOuterCorrectors 1; nCorrectors 2; nNonOrthogonalCorrectors 1; pRefCell 0; pRefValue 0; }\nrelaxationFactors { equations { \".*\" 1; } }\n",
+        if steady {
+            "solvers\n{\n    p { solver GAMG; smoother GaussSeidel; tolerance 1e-7; relTol 0.1; }\n    \"(U|k|epsilon)\" { solver smoothSolver; smoother symGaussSeidel; tolerance 1e-8; relTol 0.1; }\n}\nSIMPLE { nNonOrthogonalCorrectors 1; consistent yes; }\nrelaxationFactors { equations { U 0.9; \".*\" 0.9; } }\n"
+        } else {
+            "solvers\n{\n    p { solver GAMG; smoother GaussSeidel; tolerance 1e-7; relTol 0.01; }\n    pFinal { $p; relTol 0; }\n    \"(U|k|epsilon)\" { solver smoothSolver; smoother symGaussSeidel; tolerance 1e-8; relTol 0.01; }\n    \"(U|k|epsilon)Final\" { solver smoothSolver; smoother symGaussSeidel; tolerance 1e-8; relTol 0; }\n}\nPIMPLE { nOuterCorrectors 1; nCorrectors 2; nNonOrthogonalCorrectors 1; pRefCell 0; pRefValue 0; }\nrelaxationFactors { equations { \".*\" 1; } }\n"
+        },
     ))?;
     one(write(
         dir,
@@ -464,6 +512,7 @@ pub fn write_multi_rotor(dir: &Path, spec: &MultiRotorSpec) -> Result<(), Vec<St
             ),
         ))
     };
+    let duct = spec.duct_iterations.is_some();
     field(
         "U",
         "volVectorField",
@@ -472,7 +521,11 @@ pub fn write_multi_rotor(dir: &Path, spec: &MultiRotorSpec) -> Result<(), Vec<St
         &format!("{{ type fixedValue; value uniform ({u} 0 0); }}"),
         "{ type inletOutlet; inletValue uniform (0 0 0); value uniform (0 0 0); }",
         "{ type noSlip; }",
-        "{ type slip; }",
+        if duct {
+            "{ type noSlip; }"
+        } else {
+            "{ type slip; }"
+        },
     )?;
     field(
         "p",
@@ -492,7 +545,11 @@ pub fn write_multi_rotor(dir: &Path, spec: &MultiRotorSpec) -> Result<(), Vec<St
         "{ type fixedValue; value uniform 0.1; }",
         "{ type inletOutlet; inletValue uniform 0.1; value uniform 0.1; }",
         "{ type kqRWallFunction; value uniform 0.1; }",
-        "{ type zeroGradient; }",
+        if duct {
+            "{ type kqRWallFunction; value uniform 0.1; }"
+        } else {
+            "{ type zeroGradient; }"
+        },
     )?;
     field(
         "epsilon",
@@ -502,7 +559,11 @@ pub fn write_multi_rotor(dir: &Path, spec: &MultiRotorSpec) -> Result<(), Vec<St
         "{ type fixedValue; value uniform 1; }",
         "{ type inletOutlet; inletValue uniform 1; value uniform 1; }",
         "{ type epsilonWallFunction; value uniform 1; }",
-        "{ type zeroGradient; }",
+        if duct {
+            "{ type epsilonWallFunction; value uniform 1; }"
+        } else {
+            "{ type zeroGradient; }"
+        },
     )?;
     field(
         "nut",
@@ -512,7 +573,11 @@ pub fn write_multi_rotor(dir: &Path, spec: &MultiRotorSpec) -> Result<(), Vec<St
         "{ type calculated; value uniform 0; }",
         "{ type calculated; value uniform 0; }",
         "{ type nutkWallFunction; value uniform 0; }",
-        "{ type calculated; value uniform 0; }",
+        if duct {
+            "{ type nutkWallFunction; value uniform 0; }"
+        } else {
+            "{ type calculated; value uniform 0; }"
+        },
     )?;
     Ok(())
 }

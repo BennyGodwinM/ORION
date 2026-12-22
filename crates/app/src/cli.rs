@@ -945,6 +945,37 @@ pub enum Command {
         /// How long to run, in revolutions of the slowest rotor (default 1).
         #[arg(long)]
         revolutions: Option<f64>,
+        /// Make the box a duct and run it steady for this many iterations (a fan curve case).
+        #[arg(long)]
+        duct_iterations: Option<u32>,
+    },
+    /// ADV-24: print a fan curve from solved cases.
+    ///
+    /// Each CASE is one flow rate of a sweep. Gives the volume flow and the pressure rise
+    /// (total, static and total-to-static) between the inlet and outlet patches, writes
+    /// `fan-curve.csv` and `fan-curve.svg` into the output folder and, with `--reference fan-01`
+    /// (or a CSV file), the deviation from the published curve. The cases need the
+    /// `surfaceAverage_<patch>` outputs. Exit 0 on success, 1 when a case lacks them or no point
+    /// is inside the reference, 2 for a bad value.
+    FanCurve {
+        /// The solved case folders, one per flow rate.
+        #[arg(required = true)]
+        cases: Vec<std::path::PathBuf>,
+        /// The inlet patch (default `inlet`).
+        #[arg(long, default_value = "inlet")]
+        inlet: String,
+        /// The outlet patch (default `outlet`).
+        #[arg(long, default_value = "outlet")]
+        outlet: String,
+        /// The fluid density, kg/m3, for a solver whose pressure is kinematic (default 1.2).
+        #[arg(long, default_value_t = 1.2)]
+        density: f64,
+        /// The reference curve: `fan-01` (the benchmark fan) or a CSV file of flow and rise.
+        #[arg(long)]
+        reference: Option<String>,
+        /// Where `fan-curve.csv` and `fan-curve.svg` go (default: the first case's parent).
+        #[arg(long)]
+        out: Option<std::path::PathBuf>,
     },
     /// ADV-18: print a rotor's performance.
     ///
@@ -3032,6 +3063,98 @@ pub fn rotor_performance(
             EXIT_OPERATIONAL_FAILURE
         }
     }
+}
+
+/// ADV-24: `orion fan-curve` — see `Command::FanCurve`.
+pub fn fan_curve(
+    cases: &[std::path::PathBuf],
+    inlet: &str,
+    outlet: &str,
+    density: f64,
+    reference: Option<&str>,
+    out: &std::path::Path,
+) -> i32 {
+    use run_control::fan_curve::{
+        compare, curve_csv, curve_svg, parse_reference, point, FAN_01_CSV,
+    };
+    let reference = match reference {
+        None => None,
+        Some("fan-01") => parse_reference(FAN_01_CSV).ok(),
+        Some(file) => match std::fs::read_to_string(file)
+            .map_err(|e| {
+                format!(
+                    "The reference curve file could not be read ({}). Check the path.",
+                    e.kind()
+                )
+            })
+            .and_then(|t| parse_reference(&t))
+        {
+            Ok(r) => Some(r),
+            Err(e) => {
+                eprintln!("Error: {e}");
+                return EXIT_INVALID_INVOCATION;
+            }
+        },
+    };
+    let mut points = Vec::new();
+    for case in cases {
+        let label = case
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        match point(case, &label, inlet, outlet, density, true) {
+            Ok(p) => points.push(p),
+            Err(e) => {
+                eprintln!("Error: {label}: {e}");
+                return EXIT_OPERATIONAL_FAILURE;
+            }
+        }
+    }
+    points.sort_by(|a, b| a.flow_m3_s.total_cmp(&b.flow_m3_s));
+    for p in &points {
+        println!(
+            "fan-curve: {}: flow {:.4} m3/s, total rise {:.3} Pa, static rise {:.3} Pa, total-to-static rise {:.3} Pa",
+            p.case, p.flow_m3_s, p.total_rise_pa, p.static_rise_pa, p.total_to_static_rise_pa
+        );
+    }
+    let written = std::fs::create_dir_all(out)
+        .and_then(|()| std::fs::write(out.join("fan-curve.csv"), curve_csv(&points)))
+        .and_then(|()| {
+            std::fs::write(
+                out.join("fan-curve.svg"),
+                curve_svg(&points, reference.as_deref()),
+            )
+        });
+    if let Err(e) = written {
+        eprintln!(
+            "Error: the curve files could not be written ({}). Choose a folder you can write to with --out.",
+            e.kind()
+        );
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    println!("fan-curve: wrote fan-curve.csv and fan-curve.svg");
+    if let Some(r) = &reference {
+        match compare(&points, r) {
+            Ok(c) => {
+                for d in &c.rows {
+                    println!(
+                        "fan-curve: flow {:.4} m3/s: computed {:.2} Pa, published {:.2} Pa, {:+.1} percent",
+                        d.flow_m3_s, d.computed_pa, d.reference_pa, d.percent
+                    );
+                }
+                println!(
+                    "fan-curve: largest deviation {:.1} percent over {} points",
+                    c.max_abs_percent,
+                    c.rows.len()
+                );
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                return EXIT_OPERATIONAL_FAILURE;
+            }
+        }
+    }
+    EXIT_SUCCESS
 }
 
 /// ADV-21: `orion multi-rotor` — see `Command::MultiRotor`.
@@ -6045,6 +6168,34 @@ mod tests {
             EXIT_OPERATIONAL_FAILURE
         );
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// ADV-24: `orion fan-curve` reports a case with no result as 1 and a reference file that is
+    /// not numbers as 2.
+    #[test]
+    fn test_adv_24_fan_curve_command_errors() {
+        let dir = std::env::temp_dir().join(format!("orion-fan-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(dir.join("case")).unwrap();
+        let cases = [dir.join("case")];
+        assert_eq!(
+            fan_curve(&cases, "inlet", "outlet", 1.2, None, &dir),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        let bad = dir.join("ref.csv");
+        std::fs::write(&bad, "flow,rise\n1,2\n3,x\n").unwrap();
+        assert_eq!(
+            fan_curve(
+                &cases,
+                "inlet",
+                "outlet",
+                1.2,
+                Some(bad.to_str().unwrap()),
+                &dir
+            ),
+            EXIT_INVALID_INVOCATION
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// ADV-21: `orion multi-rotor` writes a two-rotor case, refuses a rotor with no rate, and

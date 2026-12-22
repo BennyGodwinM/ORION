@@ -64,13 +64,24 @@ fn real_adv_21_two_rotors_at_two_speeds_each_report_their_own_thrust() {
     }
     let (a, b) = (&rows[0], &rows[1]);
     // ADV-21.1: one revolution of the slower rotor, one and a half of the faster.
-    assert!((a.revolutions - 1.0).abs() < 0.02, "A made {}", a.revolutions);
-    assert!((b.revolutions - 1.5).abs() < 0.03, "B made {}", b.revolutions);
+    assert!(
+        (a.revolutions - 1.0).abs() < 0.02,
+        "A made {}",
+        a.revolutions
+    );
+    assert!(
+        (b.revolutions - 1.5).abs() < 0.03,
+        "B made {}",
+        b.revolutions
+    );
     // ADV-21.2: each thrust is its own, both push the air the same way, and thrust goes as
     // speed squared in still air.
     assert!(a.performance.thrust_n > 0.0 && b.performance.thrust_n > 0.0);
     let ratio = b.performance.thrust_n / a.performance.thrust_n;
-    assert!((ratio / 2.25 - 1.0).abs() < 0.10, "thrust ratio {ratio} against 2.25");
+    assert!(
+        (ratio / 2.25 - 1.0).abs() < 0.10,
+        "thrust ratio {ratio} against 2.25"
+    );
     // The fluid resists both turns, although they turn opposite ways.
     assert!(a.performance.torque_nm > 0.0 && b.performance.torque_nm > 0.0);
     // The rotor's own thrust is the sum over its own blades: the two blades of A alone.
