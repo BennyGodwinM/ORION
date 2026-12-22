@@ -1,0 +1,4 @@
+# OpenCASCADE's CMake files (built by the step-import crate) declare an old minimum CMake
+# version, which CMake 4 refuses. This lets them configure; it changes nothing else.
+[env]
+CMAKE_POLICY_VERSION_MINIMUM = "3.5"
