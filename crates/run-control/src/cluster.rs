@@ -147,8 +147,11 @@ pub fn script(scheduler: Scheduler, spec: &JobSpec) -> Result<String, String> {
             s.push_str("#PBS -j oe\n#PBS -o log.pbs\n");
         }
     }
-    s.push_str("# Written by ORION (INT-15). Run from the case folder.\nset -e\n");
+    // OpenFOAM's bashrc is not safe under `set -e` (it runs commands that may fail), so it is
+    // sourced first.
+    s.push_str("# Written by ORION (INT-15). Run from the case folder.\n");
     s.push_str(&format!("source {}\n", spec.bashrc));
+    s.push_str("set -e\n");
     s.push_str(match scheduler {
         Scheduler::Slurm => "cd \"$SLURM_SUBMIT_DIR\"\n",
         Scheduler::Pbs => "cd \"$PBS_O_WORKDIR\"\n",

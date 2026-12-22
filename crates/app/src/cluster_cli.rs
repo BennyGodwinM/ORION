@@ -158,6 +158,182 @@ pub fn submit(case_dir: &str, sched: &str, app_dir: Option<&Path>) -> Result<Str
     ))
 }
 
+/// The solver the case names (`application` in system/controlDict).
+fn case_application(case: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(case.join("system/controlDict")).ok()?;
+    text.lines().find_map(|l| {
+        let rest = l.trim().strip_prefix("application")?;
+        let word = rest.trim().trim_end_matches(';').trim();
+        (!word.is_empty() && word.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+            .then(|| word.to_string())
+    })
+}
+
+fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_tree(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
+/// What a remote run needs besides the case and the place.
+pub struct RunSettings {
+    pub scheduler: String,
+    pub spec: JobSpec,
+    /// Seconds between looks at the cluster.
+    pub poll_seconds: u64,
+}
+
+/// RUN-14: sends the case to the cluster, submits it, follows the job and the solver log until
+/// the job ends (`out` gets one line per new residual sample, `info` the progress), then copies
+/// the case back over the local folder. The solver log is mirrored to the case's own
+/// `log.<solver>`, so the Run screen's readers see it as they see a local run's.
+pub fn run(
+    case: &Path,
+    to: &str,
+    settings: &RunSettings,
+    transport: &dyn run_control::cluster_run::Transport,
+    app_dir: Option<&Path>,
+    out: &mut dyn FnMut(&str),
+    info: &mut dyn FnMut(&str),
+) -> Result<String, Failure> {
+    use run_control::cluster_run::{self as cr, Follower, JobState, RemoteRun};
+    let sched = scheduler(&settings.scheduler)?;
+    let to_t = target(to)?;
+    gate(app_dir, "cluster-run", &to_t)?;
+    let case_name = case
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .ok_or((true, "Give the case folder, not a drive root.".to_string()))?;
+    let remote = cr::remote_case(&to_t, &case_name).map_err(|e| (true, e))?;
+    let host = remote.host.clone().unwrap_or_default();
+    job(case, &settings.scheduler, &settings.spec)?;
+    push(case, to, None)?;
+    info(&format!("sent {case_name} to {}", to_t.scp_text()));
+    let submit_args = cluster::submit_args(sched, &remote).map_err(|e| (true, e))?;
+    let answer = transport
+        .ssh(&submit_args)
+        .map_err(|e| (false, format!("The submit failed: {e}")))?;
+    let job_id = cr::parse_job_id(sched, &answer).ok_or((
+        false,
+        "The scheduler did not give a job id. Check that the job script is valid on the host."
+            .to_string(),
+    ))?;
+    info(&format!("submitted job {job_id}"));
+    let log_name = format!("log.{}", settings.spec.solver);
+    let mut follower = Follower::new(RemoteRun {
+        scheduler: sched,
+        host: host.clone(),
+        dir: remote.dir.clone(),
+        job_id: job_id.clone(),
+        log_name: log_name.clone(),
+    });
+    let local_log = case.join(&log_name);
+    std::fs::write(&local_log, b"").map_err(|e| {
+        (
+            false,
+            format!("Could not write {log_name} ({e}). Check that you can write to the case."),
+        )
+    })?;
+    let mut log_file = std::fs::OpenOptions::new()
+        .append(true)
+        .open(&local_log)
+        .map_err(|e| (false, format!("Could not write {log_name} ({e}).")))?;
+    let mut accumulator = run_control::residual::ResidualAccumulator::default();
+    let mut last_state = None;
+    let final_state = loop {
+        let poll = follower
+            .poll(transport)
+            .map_err(|e| (false, format!("Lost the cluster: {e}")))?;
+        if !poll.new_log.is_empty() {
+            use std::io::Write;
+            let _ = log_file.write_all(poll.new_log.as_bytes());
+            let lines: Vec<String> = poll.new_log.lines().map(str::to_string).collect();
+            for sample in accumulator.feed(&lines) {
+                let mut line = format!("residual iteration={}", sample.iteration);
+                for (field, v) in &sample.fields {
+                    line.push_str(&format!(" {field}={v:e}"));
+                }
+                out(&line);
+            }
+        }
+        if last_state.as_ref() != Some(&poll.state) {
+            info(&format!("job {job_id} is {:?}", poll.state));
+            last_state = Some(poll.state.clone());
+        }
+        if poll.state.is_finished() {
+            break poll.state;
+        }
+        std::thread::sleep(std::time::Duration::from_secs(settings.poll_seconds.max(1)));
+    };
+    if let Some(sample) = accumulator.finish() {
+        let mut line = format!("residual iteration={}", sample.iteration);
+        for (field, v) in &sample.fields {
+            line.push_str(&format!(" {field}={v:e}"));
+        }
+        out(&line);
+    }
+    // Bring the case back, over the local one.
+    let parent = case.parent().unwrap_or(Path::new("."));
+    let scratch = parent.join(format!(".orion-cluster-pull-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&scratch);
+    std::fs::create_dir_all(&scratch).map_err(|e| {
+        (
+            false,
+            format!(
+                "Could not make a folder beside the case ({e}). Check that you can write there."
+            ),
+        )
+    })?;
+    let pulled = run_tool("scp", &cluster::pull_args(&remote, &scratch)).and_then(|()| {
+        copy_tree(&scratch.join(&case_name), case).map_err(|e| {
+            (
+                false,
+                format!("Could not copy the results into the case ({e})."),
+            )
+        })
+    });
+    let _ = std::fs::remove_dir_all(&scratch);
+    pulled?;
+    match final_state {
+        JobState::Completed | JobState::Gone => Ok(format!(
+            "cluster-run: job {job_id} finished and the case is back in the local folder"
+        )),
+        other => Err((
+            false,
+            format!(
+                "The cluster job ended as {other:?}. The case and log are copied back; read {log_name} for the cause."
+            ),
+        )),
+    }
+}
+
+/// Builds the settings of `cluster-run` from the command line values; the solver is the case's
+/// `application` when none is given.
+pub fn run_settings(
+    case: &Path,
+    scheduler: &str,
+    mut spec: JobSpec,
+    solver: Option<String>,
+    poll_seconds: u64,
+) -> RunSettings {
+    if let Some(s) = solver.or_else(|| case_application(case)) {
+        spec.solver = s;
+    }
+    RunSettings {
+        scheduler: scheduler.to_string(),
+        spec,
+        poll_seconds,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -36,6 +36,10 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
                 "Compare schemes or turbulence models on one case",
             ),
             ("cluster-job", "Write a Slurm or PBS job script into a case"),
+            (
+                "cluster-run",
+                "Run a case on a Slurm or PBS cluster over SSH",
+            ),
             ("cluster-push", "Copy a case to a cluster folder"),
             ("cluster-pull", "Copy a case back from a cluster"),
             ("cluster-submit", "Submit the job script of a cluster case"),
