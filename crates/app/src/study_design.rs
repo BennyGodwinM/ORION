@@ -295,6 +295,63 @@ pub fn run_evaluator(
     })
 }
 
+/// What `orion optimize` and the Study panel's Optimization section ask for.
+pub struct SearchRequest<'a> {
+    pub vars: &'a [String],
+    pub evaluator: &'a str,
+    pub evaluator_args: &'a [String],
+    pub evals: usize,
+    pub tolerance: f64,
+    pub tool: Option<&'a str>,
+    pub tool_args: &'a [String],
+}
+
+/// The message of a search stopped by its caller.
+pub const SEARCH_STOPPED: &str = "The search was stopped before it finished.";
+
+/// INT-12: runs the search `request` describes. `progress` is told each evaluation (its number
+/// and the objective or the problem); once `cancel` is set the next evaluation fails with
+/// [`SEARCH_STOPPED`] and the search ends. The error names the problem and the next action.
+pub fn search(
+    request: &SearchRequest<'_>,
+    cancel: &std::sync::atomic::AtomicBool,
+    progress: &mut dyn FnMut(usize, &Result<f64, String>),
+) -> Result<study::optimize::Optimum, String> {
+    use std::sync::atomic::Ordering;
+    let bounds = request
+        .vars
+        .iter()
+        .map(|v| parse_bound(v))
+        .collect::<Result<Vec<_>, String>>()?;
+    let mut count = 0usize;
+    let mut evaluate = |values: &BTreeMap<String, f64>| {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(SEARCH_STOPPED.to_string());
+        }
+        count += 1;
+        let result = run_evaluator(request.evaluator, request.evaluator_args, values);
+        progress(count, &result);
+        result
+    };
+    match request.tool {
+        Some(program) => study::optimize::run_external(
+            program,
+            request.tool_args,
+            &bounds,
+            request.evals,
+            std::time::Duration::from_secs(3600),
+            &mut evaluate,
+        ),
+        None => study::optimize::nelder_mead(
+            &bounds,
+            None,
+            request.evals,
+            request.tolerance,
+            &mut evaluate,
+        ),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
