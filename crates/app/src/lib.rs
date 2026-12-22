@@ -10,9 +10,9 @@ pub mod command_palette;
 pub mod compare_study;
 pub mod evidence_package;
 pub mod export_stamp;
-pub mod gui;
 #[cfg(test)]
 mod gpu_probe;
+pub mod gui;
 pub mod help_page;
 pub mod history_actions;
 pub mod history_requests;
