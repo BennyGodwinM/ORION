@@ -21548,6 +21548,7 @@ mod greyscale_audit;
 // REL-04: frame times while a 500 MB project autosaves (ignored; run in release).
 mod autosave_load;
 mod clip_plane;
+mod edit_geometry;
 
 // REL-06: Windows ending the session writes the recovery copy at once.
 mod button_audit;
@@ -21556,6 +21557,7 @@ mod graphics_contrast_scan;
 mod large_model;
 mod panel_options_audit;
 mod rebind_audit;
+mod run_pipeline_tests;
 mod session_end_audit;
 mod theme_switch_audit;
 

@@ -365,8 +365,8 @@ The specification and the reference cases give the limits. Where the specificati
 
 | Check | Quantity | Limit | Unit | Method | Done |
 | --- | --- | --- | --- | --- | --- |
-| RUN-01.1 | Manual steps needed on the pitzDaily template | equal to 0 | steps | Press Run and watch | \[ \] |
-| RUN-01.2 | Pipeline stages that fail to complete | equal to 0 of 5 | stages | Read the stage log | \[ \] |
+| RUN-01.1 | Manual steps needed on the pitzDaily template | equal to 0 | steps | Press Run and watch | \[x\] |
+| RUN-01.2 | Pipeline stages that fail to complete | equal to 0 of 5 | stages | Read the stage log | \[x\] |
 | RUN-02.1 | Stages that leave an invalid case when run alone | equal to 0 of 4 | stages | Validate after each | \[x\] |
 | RUN-03.1 | OpenFOAM versions detected correctly | equal to 2 of 2 | versions | v2406 and 11 machines | \[ \] |
 | RUN-04.1 | Lines for which pitzDaily fails to complete | equal to 0 of 2 | lines | Run on both lines | \[ \] |
@@ -690,8 +690,8 @@ In this section, a check marked with the word "published" uses the reference val
 | --- | --- | --- | --- | --- | --- |
 | INT-01.1 | Closed-source tools needed to finish the pitzDaily workflow | equal to 0 | tools | Bill of materials | \[ \] |
 | INT-01.2 | Core tools with no licence listed | equal to 0 | tools | Bill of materials | \[ \] |
-| INT-02.1 | Result difference between a script run and a GUI run | equal to 0 | values | Run both, compare | \[ \] |
-| INT-02.2 | GUI inputs needed by the script run | equal to 0 | inputs | Run with no display | \[ \] |
+| INT-02.1 | Result difference between a script run and a GUI run | equal to 0 | values | Run both, compare | \[x\] |
+| INT-02.2 | GUI inputs needed by the script run | equal to 0 | inputs | Run with no display | \[x\] |
 | INT-03.1 | Command-line pitzDaily runs that finish on a machine with no display | equal to 1 | runs | Run it | \[ \] |
 | INT-04.1 | Case file differences after replaying a 50-action recording | equal to 0 | files | Replay and compare | \[ \] |
 | INT-05.1 | Solver templates added by the sample plugin that show in the wizard | equal to 1 | templates | Install and open | \[ \] |

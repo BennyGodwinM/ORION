@@ -170,6 +170,37 @@ Where it is weak: it is a pressure-based solver for low-speed flow, so strong sh
 module: Case Setup
 keywords: limits, weak, interfoam, free surface, vof, water, air, multiphase, solver
 Where it is weak: it has no turbulence model, so the flow in each phase stays laminar. The two fluids are fixed as water and air at 20 degrees C, with a surface tension of 0.07 N/m. Other liquids need the properties edited by hand. The interface is smeared over two to three cells, and a coarse mesh near it loses small droplets and thin films. The interface Courant number must stay below 1, so the time step is small and long runs are slow. The case starts full of air and the water enters at an inlet, so a fill level needs a setFields step.
+
+# Limits: Transient incompressible LES (pimpleFoam)
+module: Case Setup
+keywords: limits, weak, les, large-eddy, pimplefoam, transient, incompressible, solver, sub-grid
+Where it is weak: large-eddy simulation resolves the large eddies in time and models only the small ones, so it needs a fine mesh in all three directions and a time step with a Courant number of 1 or less; a run to a long physical time on a mesh fine enough to be worth it is slow, often far slower than RANS. Near a wall the eddies are tiny: with wall functions the first cell should be at y+ of 30 or more and the near-wall layer is modelled, not resolved. The statistics (mean and fluctuation fields) are only meaningful after the flow has lost its start, so the averaging start time is yours to choose, and an average over too short a time is noisy. Inflow turbulence from random fluctuations has no spatial or time correlation, so it decays within a few boundary-layer thicknesses; a precursor run is needed where the inflow matters. The fluid is incompressible, so keep the Mach number below about 0.3.
+
+# Limits: Smagorinsky
+module: Case Setup
+keywords: limits, weak, smagorinsky, les, sub-grid, sgs, eddy viscosity
+Where it is weak: Smagorinsky uses one model constant for the whole flow. It is too dissipative near walls and in a laminar or transitional region, where it still adds eddy viscosity, so a boundary layer is thickened and transition is delayed unless the van Driest filter width is used. It cannot let energy flow back from the small to the large scales. It also gives a sub-grid viscosity in a laminar shear flow, where there is no turbulence to model.
+
+# Limits: WALE
+module: Case Setup
+keywords: limits, weak, wale, les, sub-grid, sgs, eddy viscosity
+Where it is weak: WALE (wall-adapting local eddy viscosity) goes to zero in a laminar shear flow and at a wall without a damping function, which suits transition and boundary layers better than Smagorinsky. It is still an algebraic model with one fixed constant, so it cannot let energy flow back to the large scales and it does not adapt its constant to the local flow. Its result depends on the filter width, and so on the mesh: refining the mesh changes the model as well as the numerics, which makes a grid-convergence check harder to read.
+
+# Limits: kEqn
+module: Case Setup
+keywords: limits, weak, keqn, les, sub-grid, sgs, one-equation, k
+Where it is weak: kEqn solves a transport equation for the sub-grid kinetic energy, so it needs a starting value and an inflow value for k from the turbulence intensity and length scale, and it adds one more equation to the run. Its constants are fixed, so it can be too dissipative or not dissipative enough where the flow differs from the one they were tuned for. The equation is unbounded without a limited convection scheme, so ORION writes a limited scheme for k. The result still depends on the filter width.
+
+# Limits: dynamicKEqn
+module: Case Setup
+keywords: limits, weak, dynamickeqn, dynamic, les, sub-grid, sgs, one-equation, k
+Where it is weak: dynamicKEqn computes its model constants from the smallest resolved scales, so the constants vary in space and time. The filtering this needs makes it sensitive to the mesh: it works best on a smooth, nearly uniform mesh, and a stretched or skewed mesh can give a noisy or even negative constant that is then clipped. It solves one more transport equation (k), and it costs more per step than the algebraic models. It still depends on the filter width, and a poorly resolved flow gives wrong constants rather than a warning.
+
+# Limits: Transient incompressible DES (pimpleFoam)
+module: Case Setup
+keywords: limits, weak, des, ddes, iddes, detached-eddy, hybrid, grey area, pimplefoam, transient, incompressible, solver
+Where it is weak: detached-eddy simulation uses a RANS model near the wall and resolves the large eddies away from it, so it needs a mesh that is fine enough in the separated region but not in the boundary layer. Between the two regions lies the grey area: where the cells are too coarse to resolve the shear layer yet fine enough for the model to switch, the eddy viscosity drops too early and the shear layer develops late or wrongly. Plain DES can also switch to LES inside a boundary layer if the mesh there is fine (grid-induced separation); DDES and IDDES shield it, and IDDES adds a wall-modelled LES branch. The cell size and shear-layer thickness inputs only warn: a cell over a twentieth of the layer is flagged, a rule of thumb chosen here, not a published limit. The model is limited to SpalartAllmaras and kOmegaSST, the time step needs a Courant number of 1 or less, and a run long enough to average is slow. The fluid is incompressible, so keep the Mach number below about 0.3.
+
 # How ORION works with OpenFOAM
 module: Architecture
 keywords: architecture, wsl2, openfoam, v2406, offline, network, telemetry, licence, license, gpl, external process

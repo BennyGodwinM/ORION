@@ -8,6 +8,7 @@ pub mod credibility_record;
 pub mod design_tools;
 pub mod droplet_tracking;
 pub mod general_settings;
+pub mod geometry_edit;
 pub mod geometry_transform;
 pub mod geometry_workspace;
 pub mod handling_marking;
