@@ -2,6 +2,7 @@
 name = "readme-status"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish = false
 description = "Regenerates the Project status and schedule section of README.md from the Gantt chart's data.json (a development tool, not part of the shipped build)."
 

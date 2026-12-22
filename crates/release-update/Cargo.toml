@@ -2,6 +2,7 @@
 name = "release-update"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 description = "ORION release manifest and update package: signing, verification, install with rollback (VER-17, VER-21)"
 
 [dependencies]

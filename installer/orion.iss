@@ -73,6 +73,7 @@ Source: "{#SourceExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceStepExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "openfoam-notice.txt"; DestDir: "{app}"; DestName: "OPENFOAM-NOTICE.txt"; Flags: ignoreversion
 Source: "..\crates\app\src\third_party_licences.txt"; DestDir: "{app}"; DestName: "THIRD-PARTY-LICENCES.txt"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\CHANGELOG.md"; DestDir: "{app}"; DestName: "RELEASE-NOTES.md"; Flags: ignoreversion
 
 [Icons]

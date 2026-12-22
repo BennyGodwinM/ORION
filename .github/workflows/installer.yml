@@ -117,7 +117,7 @@ jobs:
           if ($p.ExitCode) { throw "setup exited $($p.ExitCode)" }
           $dir = "$env:LOCALAPPDATA\Programs\ORION"
           "ORION_DIR=$dir" >> $env:GITHUB_ENV
-          foreach ($f in 'orion.exe','orion-step.exe','OPENFOAM-NOTICE.txt','THIRD-PARTY-LICENCES.txt','RELEASE-NOTES.md','unins000.exe') {
+          foreach ($f in 'orion.exe','orion-step.exe','OPENFOAM-NOTICE.txt','THIRD-PARTY-LICENCES.txt','LICENSE.txt','RELEASE-NOTES.md','unins000.exe') {
             if (-not (Test-Path "$dir\$f")) { throw "$f was not installed in $dir" }
           }
           if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\ORION.lnk")) { throw "no Start menu shortcut" }
@@ -183,6 +183,7 @@ jobs:
           Copy-Item target\release\orion.exe, target\release\orion-step.exe $pkg
           Copy-Item installer\openfoam-notice.txt "$pkg\OPENFOAM-NOTICE.txt"
           Copy-Item crates\app\src\third_party_licences.txt "$pkg\THIRD-PARTY-LICENCES.txt"
+          Copy-Item LICENSE "$pkg\LICENSE.txt"
           Copy-Item CHANGELOG.md "$pkg\RELEASE-NOTES.md"
           & $tool manifest $pkg $v CHANGELOG.md
           if ($LASTEXITCODE) { throw "orion-release manifest failed" }

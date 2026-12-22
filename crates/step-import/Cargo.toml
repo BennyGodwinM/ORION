@@ -2,6 +2,7 @@
 name = "step-import"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 description = "GEO-02: STEP (AP203/AP214/AP242) import through OpenCASCADE, run in a helper process"
 
 # The `orion-step` helper links OpenCASCADE (built from source by `occt-sys`, LGPL-2.1). It is a

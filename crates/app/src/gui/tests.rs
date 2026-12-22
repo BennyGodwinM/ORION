@@ -7778,6 +7778,20 @@ fn select_derived_field(ctx: &egui::Context, app: &mut OrionApp, label: &str) {
         .1;
     click_pos(ctx, app, TALL_WINDOW, entry.center());
     assert_eq!(app.post_processing.selected_field.label(), label);
+    // A derived field is computed on a background thread ("Computing <field> (n s so far)…");
+    // the readout appears only when it is done. A slow runner (a debug build on Windows CI) needs
+    // longer than the few frames the click returns after, so wait up to 30 s for it.
+    for _ in 0..3000 {
+        let output = frame_at(ctx, app, TALL_WINDOW, vec![]);
+        if !texts(&output)
+            .iter()
+            .any(|(t, _)| t.starts_with("Computing "))
+        {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("{label} was still computing after 30 s");
 }
 
 /// TOR-05-qfryvEN — Given a converged 10-cell reference case with a known analytic velocity

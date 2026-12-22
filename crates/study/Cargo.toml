@@ -2,6 +2,7 @@
 name = "study"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 case-writer = { path = "../case-writer" }
