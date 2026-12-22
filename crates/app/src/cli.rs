@@ -1123,6 +1123,13 @@ pub enum Command {
         #[arg(long, value_name = "SCHEDULER", value_parser = ["slurm", "pbs"])]
         scheduler: String,
     },
+    /// INT-24: print the last lines of the access log (`access.log` beside the settings): one
+    /// line per start and per cluster command, allowed or refused. Exit 0.
+    AccessLog {
+        /// How many lines to print.
+        #[arg(long, value_name = "N", default_value_t = 50)]
+        lines: usize,
+    },
     /// Initialize logging and exit — used by this epic's own tests to observe the startup
     /// log line and level formatting without launching the GUI or depending on run-script.
     #[command(hide = true)]

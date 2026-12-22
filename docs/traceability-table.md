@@ -508,7 +508,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | INT-21 | P1  | 8a  | I    | Two OpenFOAM installations            | In progress |
 | INT-22 | P0  | 9   | S    | pitzDaily with network off            | Passing |
 | INT-23 | P0  | 9   | A    | Network monitor during full workflow  | Passing |
-| INT-24 | P2  | 9   | A    | Locked mode                           | Not started |
+| INT-24 | P2  | 9   | A    | Locked mode                           | In progress |
 
 ### 6.4 Performance, Verification, and Release (VER)
 

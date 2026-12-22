@@ -1,3 +1,4 @@
+pub mod access_log;
 pub mod app_settings;
 pub mod branch_case;
 pub mod case_compression;
@@ -21,6 +22,7 @@ pub mod known_problems;
 pub mod logging;
 pub mod measured_data;
 pub mod mesh_currency;
+pub mod network_policy;
 pub mod option_help;
 pub mod option_panel;
 pub mod picking;

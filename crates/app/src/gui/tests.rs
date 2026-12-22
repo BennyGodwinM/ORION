@@ -18776,7 +18776,7 @@ fn test_uix_28_fifty_commands_and_the_new_ones_act() {
 
 /// UIX-27: the first start writes `settings.txt`; a change made in Settings > All settings is
 /// in the file and in the app; a change made in the file shows in the screen and takes effect;
-/// and Settings > General changes reach the file. 20 settings, same values in both places.
+/// and Settings > General changes reach the file. 21 settings, same values in both places.
 #[test]
 fn test_uix_27_the_settings_file_and_the_screen_hold_the_same_20_values() {
     use crate::app_settings as s;

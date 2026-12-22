@@ -476,20 +476,41 @@ fn main() {
         Some(Command::ClusterPush { case, to }) => {
             logging::init();
             std::process::exit(cli::print_cluster_result(app::cluster_cli::push(
-                &case, &to,
+                &case,
+                &to,
+                app::network_policy::Policy::default_dir().as_deref(),
             )));
         }
         Some(Command::ClusterPull { from, into }) => {
             logging::init();
             std::process::exit(cli::print_cluster_result(app::cluster_cli::pull(
-                &from, &into,
+                &from,
+                &into,
+                app::network_policy::Policy::default_dir().as_deref(),
             )));
         }
         Some(Command::ClusterSubmit { case, scheduler }) => {
             logging::init();
             std::process::exit(cli::print_cluster_result(app::cluster_cli::submit(
-                &case, &scheduler,
+                &case,
+                &scheduler,
+                app::network_policy::Policy::default_dir().as_deref(),
             )));
+        }
+        Some(Command::AccessLog { lines }) => {
+            logging::init();
+            match app::network_policy::Policy::default_dir() {
+                Some(dir) => {
+                    for line in app::access_log::tail(&dir, lines) {
+                        println!("{line}");
+                    }
+                    std::process::exit(EXIT_SUCCESS);
+                }
+                None => {
+                    eprintln!("Error: this account has no settings folder, so there is no access log. Sign in to a normal user account.");
+                    std::process::exit(cli::EXIT_OPERATIONAL_FAILURE);
+                }
+            }
         }
         Some(Command::StudyDerivatives {
             study,
