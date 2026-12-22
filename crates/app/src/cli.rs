@@ -660,6 +660,39 @@ pub enum Command {
         #[arg(long, value_name = "FILE")]
         out: std::path::PathBuf,
     },
+    /// INT-04: record the actions made in a project's GUI sessions as a script file. Every change
+    /// the GUI makes is in the project's change history with a snapshot of the case after it;
+    /// this writes them, in order, as one plain-text JSON file (the imported geometry goes in a
+    /// folder named like the file with `.objects` added). The file is replayed with
+    /// `replay-actions`. Exit 0 on success, 1 when the project has no recorded changes or one
+    /// was made before snapshots were kept, 2 for an existing output file.
+    RecordActions {
+        /// The folder that holds the project.
+        project_dir: std::path::PathBuf,
+        /// The project's name.
+        name: String,
+        /// The script file to write; an existing file is never overwritten.
+        #[arg(long, value_name = "FILE")]
+        out: std::path::PathBuf,
+    },
+    /// INT-04: replay an action script into a new project NAME in PROJECT_DIR: every recorded
+    /// action is applied in order, each result is checked against the recorded one, and the same
+    /// change history is recorded. With `--write-case CASE`, Case Setup's files are then written
+    /// into the case folder CASE (which needs the system/controlDict meshing writes), exactly as
+    /// the Solve button writes them. Exit 0 on success, 1 when an action does not give the
+    /// recorded case or a file cannot be written, 2 for an unreadable script or a project name
+    /// that is already used.
+    ReplayActions {
+        /// The script file written by `record-actions`.
+        script: std::path::PathBuf,
+        /// The folder to make the new project in.
+        project_dir: std::path::PathBuf,
+        /// The new project's name.
+        name: String,
+        /// Also write Case Setup's files into this case folder.
+        #[arg(long, value_name = "CASE")]
+        write_case: Option<std::path::PathBuf>,
+    },
     /// RUN-06: a preview of how CASE's mesh splits across CORES processors with a METHOD
     /// (scotch, simple or hierarchical): decomposes a scratch copy of the mesh (the case is not
     /// touched) and prints, on stdout, the cells on each processor, the load imbalance (the
@@ -2404,6 +2437,74 @@ pub fn periodicity_check(case: &std::path::Path, tolerance: f64, density: f64) -
             EXIT_OPERATIONAL_FAILURE
         }
     }
+}
+
+/// INT-04: `orion record-actions` — see `Command::RecordActions`.
+pub fn record_actions(project_dir: &std::path::Path, name: &str, out: &std::path::Path) -> i32 {
+    if out.exists() {
+        eprintln!("Error: the output file already exists. Choose a new --out file.");
+        return EXIT_INVALID_INVOCATION;
+    }
+    let (script, objects) = match crate::action_script::record(project_dir, name) {
+        Ok(r) => r,
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    if let Err(why) = crate::action_script::save(&script, &objects, out) {
+        eprintln!("Error: {why}.");
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    println!(
+        "recorded {} action(s) of project {name}",
+        script.actions.len()
+    );
+    EXIT_SUCCESS
+}
+
+/// INT-04: `orion replay-actions` — see `Command::ReplayActions`.
+pub fn replay_actions(
+    script: &std::path::Path,
+    project_dir: &std::path::Path,
+    name: &str,
+    write_case: Option<&std::path::Path>,
+) -> i32 {
+    let loaded = match crate::action_script::load(script) {
+        Ok(s) => s,
+        Err(why) => {
+            eprintln!("Error: {why}. Record the session again with 'orion record-actions'.");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    if project_store::project_file::project_exists(project_dir, name) {
+        eprintln!(
+            "Error: a project named '{name}' already exists in that folder. Choose another name."
+        );
+        return EXIT_INVALID_INVOCATION;
+    }
+    let objects = crate::action_script::objects_folder(script);
+    let replayed = match crate::action_script::replay(&loaded, &objects, project_dir, name) {
+        Ok(r) => r,
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    if let Some(case) = write_case {
+        if let Err(why) = crate::action_script::write_case_files(&replayed.state, case) {
+            eprintln!(
+                "Error: Case Setup's files could not be written ({why}). The project '{name}' \
+                 was made; fix the case folder and write the files from Case Setup."
+            );
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    }
+    println!(
+        "replayed {} action(s) into project {name}",
+        replayed.actions
+    );
+    EXIT_SUCCESS
 }
 
 /// INT-09: `orion export-mesh` — see `Command::ExportMesh`.

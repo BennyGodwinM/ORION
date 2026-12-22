@@ -161,6 +161,11 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
                 "Add or show a note or tags on a project, case or run",
             ),
             ("search", "Search projects, study cases and runs"),
+            ("record-actions", "Record a project's actions as a script"),
+            (
+                "replay-actions",
+                "Replay an action script into a new project",
+            ),
         ],
     ),
 ];
