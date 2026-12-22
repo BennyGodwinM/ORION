@@ -552,7 +552,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MIL-07 | P1  | 9   | A    | Test project marked Distribution D, export notice | Passing     |
 | MIL-08 | P1  | 7   | U    | Synthetic linear-coefficient sweep                 | Passing     |
 | MIL-09 | P1  | 7   | U    | Known force vector at alpha 10, beta 5             | Passing     |
-| MIL-10 | P2  | 4   | U    | MIL-HDBK-310 hot atmosphere, 5,000 m               | In progress |
+| MIL-10 | P2  | 4   | U    | MIL-HDBK-310 hot atmosphere, 5,000 m               | Passing     |
 | MIL-11 | P1  | 8b  | I    | Reference wing, 20 spanwise sections               | Passing     |
 | MIL-12 | P1  | 6   | U    | Exported study table                               | Passing     |
 | MIL-13 | P1  | 9   | A    | Hazard log review                                  | Passing     |
