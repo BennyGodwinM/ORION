@@ -119,7 +119,7 @@ impl GpuResources {
             label: Some("mesh_viewport_bind_group_layout"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
+                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
@@ -1069,6 +1069,18 @@ mod tests {
         mesh
     }
 
+    /// The mesh pipeline builds on a real `wgpu` device (validation errors, such as a uniform the
+    /// fragment shader reads but the bind group layout hides from that stage, panic only there).
+    /// Skipped where there is no Vulkan adapter (lavapipe in the cloud container).
+    #[test]
+    fn test_mesh_pipeline_builds_on_a_real_device() {
+        let Some(probe) = crate::gpu_probe::GpuProbe::new() else {
+            eprintln!("skipped: no Vulkan adapter");
+            return;
+        };
+        let _ = GpuResources::new(&probe.device, crate::gpu_probe::FORMAT);
+    }
+
     /// MON-20.2, opt-in (`ORION_REAL_GPU=1`, release build, `cargo test --release -p app --lib
     /// -- mon_20_gpu --nocapture`): the 3D view of a 10-million-cell block (215 cells a side) at
     /// full quality and in low quality, drawn by ORION's own mesh pipeline on a real `wgpu`
@@ -1110,6 +1122,7 @@ mod tests {
                     0,
                     bytemuck::bytes_of(&CameraUniform {
                         view_proj: camera.view_proj(aspect).to_cols_array_2d(),
+                        clip: [0.0; 4],
                     }),
                 );
                 let mut encoder = probe

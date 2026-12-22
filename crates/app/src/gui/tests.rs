@@ -21671,9 +21671,12 @@ mod autosave_load;
 mod clip_plane;
 
 // REL-06: Windows ending the session writes the recovery copy at once.
+#[cfg(debug_assertions)]
 mod button_audit;
+#[cfg(debug_assertions)]
 mod graphics_contrast_scan;
 mod large_model;
+#[cfg(debug_assertions)]
 mod panel_options_audit;
 mod rebind_audit;
 mod session_end_audit;
