@@ -850,6 +850,49 @@ impl FunctionObjectChoices {
     }
 }
 
+/// PHY-06: the time scheme of a transient family (`ddtSchemes default`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum TimeScheme {
+    /// First-order implicit Euler: bounded, the most numerical damping of time-resolved features.
+    #[default]
+    Euler,
+    /// Second-order backward differencing: more accurate, stable at moderate Courant numbers.
+    Backward,
+    /// Second-order Crank-Nicolson with a blending of 0.9 (1 is pure Crank-Nicolson, 0 Euler):
+    /// least damping, needs a small Courant number.
+    CrankNicolson,
+}
+
+impl TimeScheme {
+    pub const ALL: [TimeScheme; 3] = [
+        TimeScheme::Euler,
+        TimeScheme::Backward,
+        TimeScheme::CrankNicolson,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            TimeScheme::Euler => "Euler (first order)",
+            TimeScheme::Backward => "Backward (second order)",
+            TimeScheme::CrankNicolson => "Crank-Nicolson 0.9 (second order)",
+        }
+    }
+
+    /// The `ddtSchemes default` entry.
+    pub fn foam(self) -> &'static str {
+        match self {
+            TimeScheme::Euler => "Euler",
+            TimeScheme::Backward => "backward",
+            TimeScheme::CrankNicolson => "CrankNicolson 0.9",
+        }
+    }
+
+    /// The change-history text (the label).
+    pub fn from_history_value(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|t| t.label() == value)
+    }
+}
+
 /// PHY-07 / PHY-16: the flow angles and the steady pressure-velocity controls, as typed. Each is
 /// a declared default, prefilled visibly in the wizard, editable, and still validated.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -879,6 +922,8 @@ pub struct SolverControls {
     /// PHY-10: let the solver adjust the time step to keep the Courant number at `maxCo`
     /// (`adjustTimeStep yes`). Off: every step is `deltaT`.
     pub adjust_time_step: bool,
+    /// PHY-06: the time scheme of a transient family (`ddtSchemes`).
+    pub time_scheme: TimeScheme,
 }
 
 impl Default for SolverControls {
@@ -899,6 +944,7 @@ impl Default for SolverControls {
             max_courant_text: "1".into(),
             write_interval_text: "0.01".into(),
             adjust_time_step: true,
+            time_scheme: TimeScheme::Euler,
         }
     }
 }
@@ -2369,6 +2415,9 @@ pub const THERMO_HISTORY_FIELDS: [(FieldId, &str); 2] = [
 /// PHY-10: the change-history name of the adjustable time step choice.
 pub const ADJUST_TIME_STEP_FIELD: &str = "Adjust time step to the Courant limit";
 
+/// PHY-06: the change-history name of the time scheme choice.
+pub const TIME_SCHEME_FIELD: &str = "Time scheme";
+
 /// PHY-07: the change-history name of the SIMPLEC choice.
 pub const SIMPLEC_FIELD: &str = "SIMPLEC";
 
@@ -2537,6 +2586,10 @@ impl WizardState {
                 }
                 .to_string(),
             ));
+            values.push((
+                TIME_SCHEME_FIELD.to_string(),
+                self.controls.time_scheme.label().to_string(),
+            ));
         }
         if self.family().is_compressible() {
             for (id, name) in &THERMO_HISTORY_FIELDS {
@@ -2585,6 +2638,11 @@ impl WizardState {
             .find(|(_, name)| *name == field)
         {
             *self.field_text_mut(*id) = value.to_string();
+            return Ok(true);
+        }
+        if field == TIME_SCHEME_FIELD {
+            self.controls.time_scheme = TimeScheme::from_history_value(value)
+                .ok_or_else(|| format!("'{value}' is not a time scheme this wizard offers"))?;
             return Ok(true);
         }
         if field == ADJUST_TIME_STEP_FIELD {
