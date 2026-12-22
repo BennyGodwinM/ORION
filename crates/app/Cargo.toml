@@ -67,6 +67,8 @@ winresource = "0.1"
 assert_cmd = "2"
 predicates = "3"
 sha2 = "0.10"
+# GEO-14: checks the viewport shader is valid WGSL (the version wgpu uses).
+naga = { version = "0.20", features = ["wgsl-in"] }
 
 [target.'cfg(windows)'.dev-dependencies]
 # Issue #92 real test: sends Ctrl+Break to the headless run.

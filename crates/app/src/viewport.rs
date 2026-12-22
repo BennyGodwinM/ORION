@@ -25,11 +25,44 @@ pub(crate) struct Vertex {
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct CameraUniform {
     view_proj: [[f32; 4]; 4],
+    /// GEO-14: the clip plane as `(nx, ny, nz, d)`; a point `p` with `dot(n, p) > d` is not drawn.
+    /// All zero draws everything.
+    clip: [f32; 4],
+}
+
+/// GEO-14: a clipping plane perpendicular to one axis. Everything on its upper side (larger
+/// coordinate) is not drawn, or on the lower side when `flip` is set.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ClipPlane {
+    pub axis: usize,
+    pub offset: f32,
+    pub flip: bool,
+}
+
+impl ClipPlane {
+    /// The plane as the shader reads it: `(nx, ny, nz, d)`, a point `p` is cut away when
+    /// `dot(n, p) > d`.
+    pub fn uniform(plane: Option<ClipPlane>) -> [f32; 4] {
+        let Some(plane) = plane else {
+            return [0.0; 4];
+        };
+        let sign = if plane.flip { -1.0 } else { 1.0 };
+        let mut v = [0.0, 0.0, 0.0, sign * plane.offset];
+        v[plane.axis.min(2)] = sign;
+        v
+    }
+
+    /// Whether the plane cuts `point` away (what the shader decides per fragment).
+    pub fn cuts(plane: Option<ClipPlane>, point: [f32; 3]) -> bool {
+        let u = Self::uniform(plane);
+        u[0] * point[0] + u[1] * point[1] + u[2] * point[2] > u[3]
+    }
 }
 
 const SHADER_SOURCE: &str = r#"
 struct CameraUniform {
     view_proj: mat4x4<f32>,
+    clip: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
 
@@ -43,6 +76,7 @@ struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) normal: vec3<f32>,
     @location(1) color: vec3<f32>,
+    @location(2) world_position: vec3<f32>,
 };
 
 @vertex
@@ -51,11 +85,15 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     out.clip_position = camera.view_proj * vec4<f32>(in.position, 1.0);
     out.normal = in.normal;
     out.color = in.color;
+    out.world_position = in.position;
     return out;
 }
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    if (dot(camera.clip.xyz, in.world_position) > camera.clip.w) {
+        discard;
+    }
     let light_dir = normalize(vec3<f32>(0.4, 0.8, 0.5));
     let brightness = max(dot(normalize(in.normal), light_dir), 0.15);
     return vec4<f32>(in.color * brightness, 1.0);
@@ -285,6 +323,8 @@ pub struct MeshViewport {
     outlines: Vec<(Vec<[f32; 3]>, egui::Color32)>,
     /// UIX-36: what the view can pick from, the mode a click picks in, and the last pick.
     pick: PickState,
+    /// GEO-14: the clipping plane, if one is on.
+    clip: Option<ClipPlane>,
     /// UIX-34: the camera as `fit_camera` left it, for "Reset view" and "Zoom to fit".
     home: Option<OrbitCamera>,
     /// UIX-34: what the last right-click met; the menu lists commands for it.
@@ -317,6 +357,7 @@ impl MeshViewport {
             dirty: true,
             outlines: Vec::new(),
             pick: PickState::default(),
+            clip: None,
             home: None,
             context_object: crate::view_menu::ViewObject::Background,
         }
@@ -679,6 +720,15 @@ impl MeshViewport {
         self.outlines = outlines;
     }
 
+    /// GEO-14: cuts the model away on one side of a plane (`None` shows all of it again).
+    pub fn set_clip_plane(&mut self, plane: Option<ClipPlane>) {
+        self.clip = plane;
+    }
+
+    pub fn clip_plane(&self) -> Option<ClipPlane> {
+        self.clip
+    }
+
     /// GEO-13: the outlines `set_outlines` last set.
     pub fn outlines(&self) -> &[(Vec<[f32; 3]>, egui::Color32)] {
         &self.outlines
@@ -791,6 +841,7 @@ impl MeshViewport {
         let callback = MeshPaintCallback {
             viewport_id: self.id,
             view_proj,
+            clip: ClipPlane::uniform(self.clip),
             vertex_data,
             target_format: render_state.target_format,
         };
@@ -829,6 +880,7 @@ impl MeshViewport {
 struct MeshPaintCallback {
     viewport_id: u64,
     view_proj: [[f32; 4]; 4],
+    clip: [f32; 4],
     vertex_data: Option<Vec<Vertex>>,
     target_format: wgpu::TextureFormat,
 }
@@ -853,6 +905,7 @@ impl egui_wgpu::CallbackTrait for MeshPaintCallback {
             0,
             bytemuck::bytes_of(&CameraUniform {
                 view_proj: self.view_proj,
+                clip: self.clip,
             }),
         );
         if let Some(data) = &self.vertex_data {
@@ -1147,5 +1200,50 @@ mod tests {
             crate::theme::DARK.viewport_bg,
             crate::theme::LIGHT.viewport_bg
         );
+    }
+}
+
+#[cfg(test)]
+mod clip_tests {
+    use super::*;
+
+    /// GEO-14: the viewport's shader, with the clip plane, is valid WGSL (a mistake there would
+    /// only show when a GPU builds the pipeline).
+    #[test]
+    fn test_geo_14_the_viewport_shader_is_valid_wgsl() {
+        let module = naga::front::wgsl::parse_str(SHADER_SOURCE).expect("the shader parses");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::empty(),
+        )
+        .validate(&module)
+        .expect("the shader validates");
+    }
+
+    #[test]
+    fn test_geo_14_clip_plane_cuts_one_side_and_off_cuts_nothing() {
+        let up = Some(ClipPlane {
+            axis: 1,
+            offset: 2.0,
+            flip: false,
+        });
+        assert!(ClipPlane::cuts(up, [0.0, 3.0, 0.0]));
+        assert!(!ClipPlane::cuts(up, [0.0, 1.0, 0.0]));
+        assert!(!ClipPlane::cuts(up, [9.0, 2.0, 9.0]), "on the plane stays");
+        let down = Some(ClipPlane {
+            axis: 1,
+            offset: 2.0,
+            flip: true,
+        });
+        assert!(ClipPlane::cuts(down, [0.0, 1.0, 0.0]));
+        assert!(!ClipPlane::cuts(down, [0.0, 3.0, 0.0]));
+        assert_eq!(ClipPlane::uniform(None), [0.0; 4]);
+        assert!(!ClipPlane::cuts(None, [1e9, -1e9, 1e9]));
+    }
+
+    /// The uniform block is 80 bytes: the matrix, then the plane (std140 needs the vec4 on 16).
+    #[test]
+    fn test_geo_14_camera_uniform_layout_matches_the_shader() {
+        assert_eq!(std::mem::size_of::<CameraUniform>(), 80);
     }
 }
