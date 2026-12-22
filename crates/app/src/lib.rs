@@ -6,8 +6,10 @@ pub mod case_snapshots;
 pub mod case_templates;
 pub mod cell_query;
 pub mod cli;
+pub mod cli_help;
 pub mod command_palette;
 pub mod compare_study;
+pub mod console_attach;
 pub mod evidence_package;
 pub mod export_stamp;
 #[cfg(test)]

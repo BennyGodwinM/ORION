@@ -26,6 +26,7 @@ numerical-trust = { path = "../numerical-trust" }
 study = { path = "../study" }
 step-import = { path = "../step-import" }
 clap = { version = "4", features = ["derive"] }
+regex = "1"
 # Issue #92: Ctrl+C stops a headless sweep cleanly (its running OpenFOAM processes too).
 ctrlc = "3"
 tracing = "0.1"

@@ -260,7 +260,7 @@ pub fn grey_area_warning(cell_m: f64, thickness_m: f64) -> Option<String> {
     (cell_m > limit).then(|| {
         format!(
             "The separated-region cell size ({cell_m:e} m) is more than 1/{n} of the \
-             shear-layer thickness ({thickness_m:e} m): the cells are too coarse to resolve the \
+             shear-layer thickness ({thickness_m:e} m). The cells are too coarse to resolve the \
              shear layer, so the model stays in its RANS mode there (the grey area). Refine the \
              separated region to {limit:e} m or finer, or expect a URANS result.",
             n = DES_CELLS_ACROSS_SHEAR_LAYER as u32

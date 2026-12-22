@@ -124,7 +124,7 @@ pub struct QualityCheck {
     /// and "Override…" is not offered until the mesh passes it (the "Named patches" check).
     #[serde(default)]
     pub overridable_blocked: bool,
-    /// The failure's problem and next action, shown on the Mesh Workspace (S-02) — set by
+    /// The failure's problem and next action, shown on the Mesh Workspace — set by
     /// checks ORION computes itself (TOR-02-EioUsOx).
     #[serde(default)]
     pub problem: Option<String>,
