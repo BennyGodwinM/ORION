@@ -79,6 +79,14 @@ fn state_for(base: &Path, family: SolverFamily) -> WizardState {
         // Walls 20 K above the freestream air.
         state.wall_temperature_text = "308.15".into();
     }
+    if family.is_reacting() {
+        // Lean methane in air at 5 m/s into 1500 K gas; the chemistry is stiff, so a short run
+        // (about a sixth of a flow-through of the 0.3 m channel).
+        state.inlet_velocity_text = "5".into();
+        state.controls.end_time_text = REACTING_END_TIME.into();
+        state.controls.time_step_text = "1e-6".into();
+        state.controls.write_interval_text = "0.001".into();
+    }
     if !family.adjusts_time_step() {
         // icoFoam cannot adapt its step: the user's step is every step, so it is chosen for
         // the mesh (about 0.2 at 10 m/s on the 0.3 mm cells of the channel's step).
@@ -95,6 +103,9 @@ fn state_for(base: &Path, family: SolverFamily) -> WizardState {
     }
     state
 }
+
+/// The end time of the reacting family's run, s.
+const REACTING_END_TIME: &str = "0.005";
 
 /// The end time of the density-based family's run, s.
 const DENSITY_END_TIME: &str = "0.0002";
@@ -142,6 +153,25 @@ fn patch_average(bashrc: &str, case: &Path, patch: &str) -> f64 {
     line.rsplit('=').next().unwrap().trim().parse().unwrap()
 }
 
+/// The largest cell value of the scalar `field` at the latest time of `case` (ascii output).
+fn field_max(case: &Path, field: &str) -> Option<f64> {
+    let latest = std::fs::read_dir(case)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            name.parse::<f64>().ok().map(|t| (t, name))
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0))?
+        .1;
+    let text = std::fs::read_to_string(case.join(latest).join(field)).ok()?;
+    let body = text.split("internalField").nth(1)?;
+    let list = body.split_once("\n(\n")?.1.split_once("\n)\n")?.0;
+    list.split_whitespace()
+        .filter_map(|v| v.parse::<f64>().ok())
+        .reduce(f64::max)
+}
+
 #[test]
 #[ignore = "needs ORION_PHY10_BASE, ORION_PHY10_OUT and ORION_OPENFOAM_BASHRC"]
 fn real_phy_10_every_family_runs_unedited() {
@@ -179,6 +209,8 @@ fn real_phy_10_every_family_runs_unedited() {
             let t: f64 = last_time.trim_end_matches('s').trim().parse().unwrap();
             let end = if family.is_density_based() {
                 DENSITY_END_TIME.parse().unwrap()
+            } else if family.is_reacting() {
+                REACTING_END_TIME.parse().unwrap()
             } else {
                 0.01
             };
@@ -192,6 +224,21 @@ fn real_phy_10_every_family_runs_unedited() {
                 max_co > 0.0 && max_co < limit,
                 "Courant number {max_co} over the limit {limit}"
             );
+            if family.is_reacting() {
+                // The mixture lit: the gas reaches about the adiabatic flame temperature of
+                // lean methane in air, and the carbon dioxide made is what the methane fed in
+                // gives (one carbon each: 0.05 x 44.01 / 16.0428 = 0.1372).
+                let (t_max, co2_max) = (
+                    field_max(&case, "T").expect("T"),
+                    field_max(&case, "CO2").expect("CO2"),
+                );
+                println!("  flame: T max {t_max} K, CO2 max {co2_max}");
+                assert!(t_max > 2000.0, "no flame: T max {t_max} K");
+                assert!(
+                    (co2_max / 0.1372 - 1.0).abs() < 0.02,
+                    "CO2 max {co2_max} is not the 0.1372 the fuel burns to"
+                );
+            }
         } else {
             let inlet = patch_average(&bashrc, &case, "inlet");
             let outlet = patch_average(&bashrc, &case, "outlet");
@@ -208,12 +255,15 @@ fn real_phy_10_every_family_runs_unedited() {
     }
     // PHY-06.1 again at a tighter user limit: the limit is a ceiling for any value the user types.
     // (The density-based run keeps its own 0.2 limit above: it is stable to about 0.5.)
-    if only.is_some() {
+    // `ORION_PHY10_SCHEMES_ONLY=<app name>` runs only the second-order time-scheme loop below,
+    // for that one family.
+    let schemes_only = std::env::var("ORION_PHY10_SCHEMES_ONLY").ok();
+    if only.is_some() && schemes_only.is_none() {
         return;
     }
     for family in SolverFamily::ALL
         .into_iter()
-        .filter(|f| f.is_transient() && !f.is_density_based())
+        .filter(|f| f.is_transient() && !f.is_density_based() && schemes_only.is_none())
     {
         let case = out.join(format!("{}-co05", family.v2406_application()));
         let _ = std::fs::remove_dir_all(&case);
@@ -235,11 +285,20 @@ fn real_phy_10_every_family_runs_unedited() {
     }
     // PHY-06: every time scheme the wizard offers runs the transient families to their end time,
     // and the Courant limit still holds.
-    for family in SolverFamily::ALL.into_iter().filter(|f| f.is_transient()) {
+    for family in SolverFamily::ALL.into_iter().filter(|f| {
+        // The density-based and reacting families march with Euler whatever the user picks.
+        f.is_transient()
+            && !f.is_density_based()
+            && !f.is_reacting()
+            && schemes_only
+                .as_deref()
+                .is_none_or(|app| app == f.v2406_application())
+    }) {
         for scheme in [TimeScheme::Backward, TimeScheme::CrankNicolson] {
             let case = out.join(format!("{}-{:?}", family.v2406_application(), scheme));
             let _ = std::fs::remove_dir_all(&case);
             copy_dir(&base, &case);
+            strip_streamlines(&case);
             let mut state = state_for(&base, family);
             state.controls.time_scheme = scheme;
             write_case(&case, &state, Some(LengthUnit::Metre)).unwrap_or_else(|e| panic!("{e:?}"));
@@ -255,6 +314,9 @@ fn real_phy_10_every_family_runs_unedited() {
                 "Courant number {max_co} over the limit 1"
             );
         }
+    }
+    if only.is_some() {
+        return;
     }
     let (incompressible, compressible) = (drops[0], drops[1]);
     let diff = (compressible / incompressible - 1.0).abs();
