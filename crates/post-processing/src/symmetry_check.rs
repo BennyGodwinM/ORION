@@ -193,9 +193,9 @@ impl SymmetryCheck {
         } else {
             out.push_str(&format!(
                 "ASYMMETRIC: the force ratio or the mirrored force difference is not within {} \
-                 percent. A symmetric setup gave an asymmetric result. Check that the mesh and the boundary conditions are \
-                 symmetric, that the flow is steady (a wake that sheds vortices is not), and \
-                 that the solver converged.\n",
+                 percent. A symmetric setup gave an asymmetric result. Check that the mesh and \
+                 the boundary conditions are symmetric. Check that the flow is steady, as a wake \
+                 that sheds vortices is not. Check that the solver converged.\n",
                 self.tolerance_percent
             ));
         }
