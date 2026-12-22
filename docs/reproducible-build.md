@@ -26,3 +26,7 @@ The [Reproducible build workflow](../.github/workflows/reproducible.yml) (manual
 builds `orion.exe` on two `windows-latest` machines from different directories and fails if the
 SHA-256 values differ. Locally: run the script from two clones at different paths and compare
 the printed hashes.
+
+## Result on Windows (2026-12-22)
+
+The `Reproducible build` workflow built `orion.exe` twice on two `windows-latest` runner jobs from different checkout folders (`a1/orion` and `b2/deeper/src`) at commit 34d3d0e. Both gave SHA-256 `94544ea28ef6943ae6bfb8bca00978362bff58d78d6baf54f941911734d31dd7`, so the byte difference is 0 (VER-19.1). The two jobs ran on runner VMs of the same image; a build on a different Windows installation is not tested.
