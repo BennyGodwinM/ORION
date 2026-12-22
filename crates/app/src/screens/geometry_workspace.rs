@@ -521,6 +521,17 @@ pub const RECOVER_COMPARE_HEADING: &str = "What Recover restores, compared with 
 /// REL-05: shown by Compare when the recovered state matches the last save.
 pub const RECOVER_COMPARE_SAME: &str = "No differences: the recovered state matches the last save.";
 
+/// Height kept under the 3D view for the box-select preview and the selection controls.
+const PREVIEW_PANEL_RESERVE: f32 = 300.0;
+
+/// Which part of the imported-geometry screen to draw.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PopulatedPart {
+    All,
+    Viewport,
+    Tools,
+}
+
 pub struct GeometryWorkspace {
     pub state: ScreenState,
     pub new_project_dialog_open: bool,
@@ -2357,6 +2368,19 @@ impl GeometryWorkspace {
     /// form — called by `gui.rs` and by this crate's tests, so a test exercising this function
     /// is exercising the real rendering path. Replaces this epic's predecessor's demo stub.
     pub fn render_populated_state(&mut self, ui: &mut egui::Ui) {
+        self.render_populated(ui, PopulatedPart::All);
+    }
+
+    /// The imported-geometry screen in two parts, so the dock can give the 3D view the space and
+    /// put the tools beside it: `Viewport` is the 3D view with its picking aids, `Tools` is
+    /// everything else (summary, repair, wrap, transform, clip, measure, patches, domain).
+    pub fn render_populated(&mut self, ui: &mut egui::Ui, part: PopulatedPart) {
+        let tools = part != PopulatedPart::Viewport;
+        let viewport = part != PopulatedPart::Tools;
+        if !tools {
+            self.render_populated_viewport(ui);
+            return;
+        }
         // UIX-37: the tools are grouped in collapsible sections with a search box; each option is
         // listed in options.csv.
         const PANEL: &str = "Geometry";
@@ -2465,18 +2489,10 @@ impl GeometryWorkspace {
             }
         });
 
-        ui.separator();
-        self.render_3d_view(ui);
-
-        ui.separator();
-        ui.label("Drag a rectangle to box-select faces (top view); right-click to name them.");
-        self.render_preview(ui);
-        ui.label(format!(
-            "{} face(s) selected",
-            format_count(self.selected_faces.len())
-        ));
-        // GEO-09: how a click selects faces (one face, a connected surface, or by feature angle).
-        self.face_select_ui(ui);
+        if viewport {
+            ui.separator();
+            self.render_populated_viewport(ui);
+        }
 
         ui.separator();
         view.section(ui, PANEL, "Clip plane", |ui| self.render_clip_panel(ui));
@@ -2695,6 +2711,21 @@ impl GeometryWorkspace {
             });
         });
         self.options_view = view;
+    }
+
+    /// The 3D view, the box-select preview and the face-selection aids.
+    fn render_populated_viewport(&mut self, ui: &mut egui::Ui) {
+        self.render_3d_view(ui);
+
+        ui.separator();
+        ui.label("Drag a rectangle to box-select faces (top view); right-click to name them.");
+        self.render_preview(ui);
+        ui.label(format!(
+            "{} face(s) selected",
+            format_count(self.selected_faces.len())
+        ));
+        // GEO-09: how a click selects faces (one face, a connected surface, or by feature angle).
+        self.face_select_ui(ui);
     }
 
     /// GEO-11: the model's measurements, recomputed only when the mesh changes.
@@ -3054,6 +3085,8 @@ impl GeometryWorkspace {
             ));
         }
         let render_state = self.render_state.clone();
+        // The view takes the panel's height, leaving room for the box-select preview under it.
+        self.view.reserve_below = Some(PREVIEW_PANEL_RESERVE);
         self.view.ui_with_response(ui, render_state.as_ref());
         if self.view.pick_mode().is_none() {
             self.pick_armed = None;
@@ -3092,6 +3125,7 @@ impl GeometryWorkspace {
         ui.horizontal_wrapped(|ui| {
             ui.label("Face selection:");
             for m in FaceSelectMode::ALL {
+                crate::widgets::selectable::wrap_row_before(ui, m.label());
                 crate::widgets::selectable::selectable_value(ui, &mut mode, m, m.label())
                     .on_hover_text(m.hint());
             }
@@ -3199,7 +3233,7 @@ impl GeometryWorkspace {
         let Some(mesh) = &self.imported_mesh else {
             return;
         };
-        let size = egui::vec2(ui.available_width().clamp(200.0, 480.0), 220.0);
+        let size = egui::vec2(ui.available_width().clamp(200.0, 480.0), 150.0);
         let (response, painter) = ui.allocate_painter(size, egui::Sense::click_and_drag());
         let Some(bbox) = self.mesh_bounding_box() else {
             return;

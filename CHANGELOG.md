@@ -9,6 +9,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Geometry screen (AVIDES-style redesign): once a model is imported, the 3D view takes the left of its panel and the tools (summary, repair, wrap, transform, clip, edit, measure, patches, domain, material point) stand in a column on its right, each scrolling on its own, instead of one long form with the view in the middle of it. Rows of choices (Pick modes, Face selection, Scale/Move/Rotate/Mirror) move down whole when they do not fit; the New / Open / Save buttons stay on the start page only (they remain in the Project menu). Checked in the real app at 1024 by 768 and 1920 by 1080.
+
 ### Added
 - Study design and optimization buttons go through `widgets::skippable::add_enabled_skippable`, so a disabled one is not a Tab stop (fixes `no_raw_add_enabled` from PR 593).
 
@@ -18,6 +21,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - NUM-18 (periodicity half): `orion periodicity-check CASE [--tolerance 0.5] [--density 1]` and `post_processing::periodicity_check`. For each `cyclic` pair it compares the face count, the face area vectors (translational pairs), the net flux, and, when the result writes face values, the pressure force and the momentum flux; a pair outside the tolerance is reported `NOT PERIODIC` with the usual causes (exit 1). A rotational pair is checked for flux only; a `cyclicAMI` pair is listed as not checked. OpenFOAM v2406 writes no `p` or `U` values on cyclic patches, so on a real result the pressure force and momentum flux are reported as not checked rather than compared from the owner cells (which differ by the real gradient). Real v2406 (`real_num_18_periodic_channel_cyclic_pair_is_periodic_and_faults_are_found`, opt-in): a laminar periodic channel with a step, driven by meanVelocityForce, is periodic (flux -9.329744e-2 and 9.329744e-2, mismatch 0.0000 percent); a 3 percent leak in one patch's flux is found (2.91 percent) and a moved vertex on the right patch is found (10 percent face-area mismatch). Both faults are injected into copies of the written result. NUM-18 now covers both halves of its text.
 
 ### Fixed
+- The 3D view drew nothing for a model larger than about 400 units (any part in millimetres): the camera's far plane was fixed at 1000 units, so the model lay beyond it and was clipped away. The near and far planes now follow the distance to the model, and a test keeps a model of any size from 0.001 to 1,000,000 units inside the depth range. Found with the 3D view showing an empty dark area in the real GUI.
 - Importing a geometry closed the whole app: the GEO-14 clip plane made the 3D viewport's fragment shader read the camera uniform, but the bind group only exposed it to the vertex stage, so wgpu's validation panicked (`mesh_viewport_pipeline ... Visibility flags don't include the shader stage`) the first time the Geometry screen drew a model. The uniform is now visible to both stages. Found while taking screenshots of a loaded project for the AVIDES-style redesign; verified by importing the quick-start box in the real GUI.
 
 ### Added
