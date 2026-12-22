@@ -126,6 +126,10 @@ STEP files (AP203, AP214 and AP242) are read through OpenCASCADE, which runs in 
 
 If `model.design-point.json` (format `orion-design-point/1`, JSON) sits next to `model.stl`, ORION reads it on import. Its length unit becomes the file unit (unless you picked one under **File unit**) and its axes turn the geometry into ORION's axes. The screen says what it did. Without the file it says the file states no axes and asks you to check them. Case Setup can then fill the reference values from the same file (Chapter 22).
 
+### Linked CAD file
+
+The geometry stays linked to the file it was read from. The link (the file's place, size, time and a checksum) is saved beside the project file as `<project>.cad-link.json`. About once a second ORION looks at the file. When its content changes, the Geometry screen shows **The CAD file has changed** with two buttons. **Update geometry** reads the file again with the same import, so the new geometry and its size appear in the change history (Chapter 25); patches and refinement boxes you set on the old geometry are cleared, and Undo brings them back. **Keep current geometry** stops the offer until the file changes again. If the file is moved or deleted, the screen says **The CAD file cannot be found**; move it back, or import it again. A file that was only touched (same content) is not a change.
+
 ### Import messages
 
 | Message | Cause | What to do |

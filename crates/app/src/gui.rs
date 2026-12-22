@@ -3673,6 +3673,10 @@ impl OrionApp {
         // A loaded state is the starting point for change recording, not an edit.
         self.case_setup.rebaseline_history();
         self.open_project(dir.to_path_buf(), name.to_string());
+        // INT-07: the link to the CAD file the geometry was read from, saved beside the project.
+        self.geometry.cad_link = crate::cad_link::load(dir, name);
+        self.geometry.cad_check = crate::cad_link::Check::Unchanged;
+        self.geometry.cad_link_unsaved = false;
         self.undo = project_store::undo::UndoStack::new();
         self.resync_snapshot();
         // BAS-02: what was opened is what the project file holds.
@@ -5247,7 +5251,30 @@ impl OrionApp {
         }
     }
 
+    /// INT-07: writes the CAD link beside the project file once there is a project to hold it.
+    fn save_cad_link_if_unsaved(&mut self) {
+        if !self.geometry.cad_link_unsaved {
+            return;
+        }
+        let (Some(dir), Some(name), Some(link)) = (
+            self.open_project_dir.clone(),
+            self.open_project_name.clone(),
+            self.geometry.cad_link.clone(),
+        ) else {
+            return;
+        };
+        match crate::cad_link::save(&dir, &name, &link) {
+            Ok(()) => self.geometry.cad_link_unsaved = false,
+            Err(e) => {
+                tracing::warn!("the link to the CAD file could not be saved: {e}");
+                // Not retried every frame.
+                self.geometry.cad_link_unsaved = false;
+            }
+        }
+    }
+
     fn render_geometry_workspace(&mut self, ui: &mut egui::Ui) {
+        self.save_cad_link_if_unsaved();
         match self.geometry.state {
             ScreenState::Empty => {
                 let (_label, button) = GeometryWorkspace::render_empty_state(ui);
@@ -5295,6 +5322,31 @@ impl OrionApp {
                 }
             }
             ScreenState::Populated => {
+                // INT-07: the geometry's CAD file changed on disk (or went missing).
+                if self.geometry.look_at_cad_file() {
+                    ui.ctx().request_repaint();
+                }
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_secs(1));
+                let linked_name = self
+                    .geometry
+                    .cad_link
+                    .as_ref()
+                    .map(|l| l.file_name())
+                    .unwrap_or_default();
+                match crate::widgets::cad_link_notice::show(
+                    ui,
+                    &self.geometry.cad_check,
+                    &linked_name,
+                ) {
+                    Some(crate::widgets::cad_link_notice::Choice::Update) => {
+                        self.geometry.update_from_cad_file();
+                    }
+                    Some(crate::widgets::cad_link_notice::Choice::Keep) => {
+                        self.geometry.keep_geometry_over_cad_file();
+                    }
+                    None => {}
+                }
                 // The 3D view takes the panel; the tools stand in a column on its right. The
                 // view is laid out first, so Tab visits it before the tools.
                 let total = ui.available_rect_before_wrap().intersect(ui.clip_rect());

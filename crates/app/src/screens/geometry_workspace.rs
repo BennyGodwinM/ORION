@@ -57,6 +57,8 @@ pub struct ImportOutcome {
     /// ORN-C-002: what the design-point file next to the geometry says about its unit and axes
     /// (`None`: there is no such file).
     pub frame: Option<Result<SidecarFrame, String>>,
+    /// INT-07: the file's place and stamp when it was read.
+    pub source: Option<crate::cad_link::CadLink>,
 }
 
 /// ORN-C-002: the unit and axes a design-point file (`<stem>.design-point.json`) states for the
@@ -598,6 +600,12 @@ pub struct GeometryWorkspace {
     /// The imported geometry, once a `.stl` file has been read.
     pub imported_mesh: Option<TriangleMesh>,
     pub imported_file_name: Option<String>,
+    /// INT-07: the CAD file the geometry was read from, and what its last look found.
+    pub cad_link: Option<crate::cad_link::CadLink>,
+    pub cad_check: crate::cad_link::Check,
+    /// Set when the link changed and has not been saved beside the project yet.
+    pub cad_link_unsaved: bool,
+    pub cad_last_look: Option<std::time::Instant>,
     /// TOR-01-aTvQGp0: the number of open-edge loops the watertight check last found.
     pub watertight_loop_count: usize,
     /// GEO-06: non-manifold edges and self-intersections of the imported geometry (`None`
@@ -782,6 +790,10 @@ impl Default for GeometryWorkspace {
             project: None,
             imported_mesh: None,
             imported_file_name: None,
+            cad_link: None,
+            cad_check: crate::cad_link::Check::Unchanged,
+            cad_link_unsaved: false,
+            cad_last_look: None,
             watertight_loop_count: 0,
             geometry_defects: None,
             repair_report: None,
@@ -1032,6 +1044,10 @@ impl GeometryWorkspace {
                     .and_then(crate::screens::import_units::declared_unit)
             };
             let frame = read_sidecar_frame(&path);
+            // INT-07: the stamp is taken before the file is read again by the next check.
+            let source = crate::cad_link::stamp(&path)
+                .ok()
+                .map(|stamp| crate::cad_link::CadLink::new(path.clone(), stamp));
             // The receiver is gone if the user cancelled; nothing to report then.
             let _ = tx.send(ImportOutcome {
                 file_name,
@@ -1040,6 +1056,7 @@ impl GeometryWorkspace {
                 declared_unit,
                 defects,
                 frame,
+                source,
             });
         });
         self.pending_import = Some(rx);
@@ -1098,6 +1115,57 @@ impl GeometryWorkspace {
         }
     }
 
+    /// INT-07: looks at the linked CAD file at most once a second while the geometry is shown.
+    /// Returns `true` when the answer changed, so the screen repaints.
+    pub fn look_at_cad_file(&mut self) -> bool {
+        let Some(link) = self.cad_link.as_mut() else {
+            return false;
+        };
+        let linked_to_this_geometry = self
+            .imported_file_name
+            .as_deref()
+            .is_some_and(|n| n == link.file_name());
+        if !linked_to_this_geometry {
+            return false;
+        }
+        let now = std::time::Instant::now();
+        if self
+            .cad_last_look
+            .is_some_and(|t| now.duration_since(t) < std::time::Duration::from_secs(1))
+        {
+            return false;
+        }
+        self.cad_last_look = Some(now);
+        let found = link.check();
+        let changed = found != self.cad_check;
+        self.cad_check = found;
+        changed
+    }
+
+    /// Test hook: the next frame looks at the CAD file at once.
+    #[cfg(test)]
+    pub fn expire_cad_look_timer(&mut self) {
+        self.cad_last_look = None;
+    }
+
+    /// INT-07: reads the CAD file again ("Update geometry"). The same import as the first
+    /// one runs, so the change history shows the new geometry; a patch or box set on the old
+    /// geometry is not kept (they belong to its faces), and Undo brings the old geometry back.
+    pub fn update_from_cad_file(&mut self) {
+        if let Some(path) = self.cad_link.as_ref().map(|l| l.path.clone()) {
+            self.begin_import(&path);
+        }
+    }
+
+    /// INT-07: keeps the geometry as it is and stops asking about the file's current content.
+    pub fn keep_geometry_over_cad_file(&mut self) {
+        if let Some(link) = self.cad_link.as_mut() {
+            link.accept_current();
+            self.cad_check = crate::cad_link::Check::Unchanged;
+            self.cad_link_unsaved = true;
+        }
+    }
+
     fn finish_import(&mut self, outcome: ImportOutcome) {
         self.pending_import = None;
         self.import_started_at = None;
@@ -1136,6 +1204,18 @@ impl GeometryWorkspace {
                 self.transforms.clear();
                 self.measure_points = [None; 3];
                 self.imported_file_name = outcome.file_name;
+                // INT-07: the geometry is linked to the file it came from; reading the same
+                // file again counts as an update.
+                if let Some(mut link) = outcome.source {
+                    if let Some(old) = &self.cad_link {
+                        if old.path == link.path {
+                            link.updates = old.updates + 1;
+                        }
+                    }
+                    self.cad_link = Some(link);
+                    self.cad_check = crate::cad_link::Check::Unchanged;
+                    self.cad_link_unsaved = true;
+                }
                 self.repair_report = None;
                 self.patches = PatchSet::default();
                 // ORN-C-003: a STEP file with several bodies (an OpenVSP export has one per
