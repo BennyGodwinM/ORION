@@ -367,7 +367,7 @@ The specification and the reference cases give the limits. Where the specificati
 | --- | --- | --- | --- | --- | --- |
 | RUN-01.1 | Manual steps needed on the pitzDaily template | equal to 0 | steps | Press Run and watch | \[ \] |
 | RUN-01.2 | Pipeline stages that fail to complete | equal to 0 of 5 | stages | Read the stage log | \[ \] |
-| RUN-02.1 | Stages that leave an invalid case when run alone | equal to 0 of 4 | stages | Validate after each | \[ \] |
+| RUN-02.1 | Stages that leave an invalid case when run alone | equal to 0 of 4 | stages | Validate after each | \[x\] |
 | RUN-03.1 | OpenFOAM versions detected correctly | equal to 2 of 2 | versions | v2406 and 11 machines | \[ \] |
 | RUN-04.1 | Lines for which pitzDaily fails to complete | equal to 0 of 2 | lines | Run on both lines | \[ \] |
 | RUN-05.1 | Processors made by a 4-core decomposition | equal to 4 | processors | Count directories | \[ \] |
