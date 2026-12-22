@@ -11,6 +11,9 @@ case-writer = { path = "../case-writer" }
 post-processing = { path = "../post-processing" }
 serde = { version = "1", features = ["derive"] }
 project-store = { path = "../project-store" }
+# INT-09 / INT-10: the CGNS mesh and result files are HDF5; pure Rust, no C library.
+hdf5-writer = "0.13"
+hdf5-reader = "0.13"
 
 [dev-dependencies]
 stub-backend = { path = "../stub-backend" }

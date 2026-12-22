@@ -365,9 +365,20 @@ fn main() {
                 density,
             ));
         }
-        Some(Command::ExportMesh { case, format, out }) => {
+        Some(Command::ExportMesh {
+            case,
+            format,
+            out,
+            results,
+            time,
+        }) => {
             logging::init();
-            std::process::exit(cli::export_mesh(&case, &format, &out));
+            let wanted = time.or_else(|| results.then(String::new));
+            std::process::exit(cli::export_mesh(&case, &format, &out, wanted.as_deref()));
+        }
+        Some(Command::ImportMesh { case, format, from }) => {
+            logging::init();
+            std::process::exit(cli::import_mesh(&case, &format, &from));
         }
         Some(Command::PeriodicityCheck {
             case,
@@ -474,6 +485,25 @@ fn main() {
                 },
             ));
         }
+        Some(Command::GpuOptions {
+            distribution,
+            prefix,
+        }) => {
+            logging::init();
+            std::process::exit(app::gpu_option::cli(distribution.as_deref(), &prefix));
+        }
+        Some(Command::Su2Case { case }) => {
+            logging::init();
+            std::process::exit(app::su2_case::cli_case(&case));
+        }
+        Some(Command::Su2Run { case }) => {
+            logging::init();
+            std::process::exit(app::su2_case::cli_run(&case));
+        }
+        Some(Command::Su2Compare { case, limit }) => {
+            logging::init();
+            std::process::exit(app::su2_case::cli_compare(&case, limit));
+        }
         Some(Command::HypersonicPlate {
             case,
             report,
@@ -482,9 +512,13 @@ fn main() {
             transits,
             plate_cells,
             height_cells,
+            constant_properties,
         }) => {
             logging::init();
-            let mut spec = case_writer::hypersonic_plate::HypersonicPlateSpec::default();
+            let mut spec = case_writer::hypersonic_plate::HypersonicPlateSpec {
+                constant_properties,
+                ..Default::default()
+            };
             if let Some(v) = mach {
                 spec.mach = v;
             }

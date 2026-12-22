@@ -645,20 +645,48 @@ pub enum Command {
         #[arg(long, value_name = "KG_M3", default_value_t = 1.0)]
         density: f64,
     },
-    /// INT-09: writes CASE's OpenFOAM mesh as a Gmsh 2.2 ASCII `.msh` file, one physical surface per
+    /// INT-09 / INT-10: writes CASE's OpenFOAM mesh as a Gmsh 2.2 ASCII `.msh` file, one physical surface per
     /// patch (the patch names survive a read back with `gmshToFoam`) and one physical volume. Every
     /// cell must be a tetrahedron, hexahedron, prism or pyramid. Prints the cell and patch counts
     /// written to stdout. Exit 0 on success, 1 when the mesh is missing or has a cell Gmsh has no
     /// element for (stderr names the fix), 2 for an unknown format or an existing output file.
+    /// With `--format vtk` the output is a new folder in the layout `foamToVTK` writes (one
+    /// `internal.vtu` of the cells and one `boundary/<patch>.vtp` per patch) that ParaView opens
+    /// and `import-mesh` reads back with its patch names. With `--format cgns` the output is a
+    /// CGNS (HDF5) file of polyhedra with one boundary condition per patch; `--results` adds the
+    /// case's newest time folder (or `--time NAME`) as cell-centred solution data.
     ExportMesh {
         /// The meshed case folder.
         case: std::path::PathBuf,
-        /// The format: gmsh.
+        /// The format: gmsh, vtk or cgns.
         #[arg(long, default_value = "gmsh")]
         format: String,
-        /// The file to write; an existing file is never overwritten.
-        #[arg(long, value_name = "FILE")]
+        /// The file (gmsh, cgns) or new folder (vtk) to write; an existing one is never
+        /// overwritten.
+        #[arg(long, value_name = "PATH")]
         out: std::path::PathBuf,
+        /// CGNS: also write the fields of the newest time folder.
+        #[arg(long)]
+        results: bool,
+        /// CGNS: the time folder to write the fields of (implies --results).
+        #[arg(long, value_name = "NAME")]
+        time: Option<String>,
+    },
+    /// INT-09: reads a VTK folder (`foamToVTK -ascii` output or ORION's VTK export: an
+    /// `internal.vtu` and `boundary/*.vtp`) or a CGNS file of polyhedra (`--format cgns`, the
+    /// NGON_n and NFACE_n sections) into CASE's `constant/polyMesh`, keeping the patch
+    /// names. Faces that no patch file names go to the patch `defaultFaces`. Prints the cell and
+    /// patch counts. Exit 0 on success, 1 when the files cannot be read or are not a valid mesh
+    /// (stderr names the fix), 2 for an unknown format or a case that already has a mesh.
+    ImportMesh {
+        /// The case folder to put the mesh in.
+        case: std::path::PathBuf,
+        /// The format: vtk or cgns.
+        #[arg(long, default_value = "vtk")]
+        format: String,
+        /// The VTK folder or CGNS file to read.
+        #[arg(long, value_name = "PATH")]
+        from: std::path::PathBuf,
     },
     /// INT-16: run CASE inside the container image of the OpenFOAM environment instead of in
     /// WSL2: `blockMesh` when the case has no mesh, `checkMesh`, then the solver named by
@@ -828,6 +856,50 @@ pub enum Command {
         /// Cells across the height (default 100).
         #[arg(long)]
         height_cells: Option<u32>,
+        /// Air with constant viscosity (1.8e-5 Pa s) and Prandtl number 0.71 instead of
+        /// Sutherland's law, the same physics SU2 solves with a constant-viscosity model
+        /// (INT-11). Allows a Mach number down to 1.5.
+        #[arg(long)]
+        constant_properties: bool,
+    },
+    /// RUN-15: say whether a GPU solver option is available.
+    ///
+    /// It is available when a GPU answers `nvidia-smi` and the OpenFOAM installation has
+    /// an AmgX library (`libamgx*.so`). On a machine with no GPU the answer is "none" and the
+    /// application shows no GPU option. Exit 0.
+    GpuOptions {
+        /// The WSL2 distribution to look in (Windows); omit to look on this machine.
+        #[arg(long, value_name = "NAME")]
+        distribution: Option<String>,
+        /// The OpenFOAM installation folder to search for the library.
+        #[arg(long, value_name = "FOLDER", default_value = "/opt/openfoam2406")]
+        prefix: String,
+    },
+    /// INT-11: write an SU2 mesh and configuration from a meshed 2D OpenFOAM CASE into
+    /// `CASE/su2`, so the same project runs in SU2 (an interface to another open-source solver).
+    /// The case must use a perfect gas with constant viscosity (`transport const`), laminar flow,
+    /// and the patch types wall, symmetryPlane and patch. Prints the solver that will be used.
+    /// Exit 0 on success, 1 when the case cannot be read or converted (stderr names the fix).
+    Su2Case {
+        /// The meshed OpenFOAM case folder.
+        case: std::path::PathBuf,
+    },
+    /// INT-11: run SU2 (`SU2_CFD`, found on the PATH or in ORION_SU2) on the files written by
+    /// `su2-case`, log to `CASE/log.SU2_CFD` and print the drag and lift coefficients.
+    /// Exit 0 on success, 1 when SU2 is missing or stops with an error.
+    Su2Run {
+        /// The case folder.
+        case: std::path::PathBuf,
+    },
+    /// INT-11: print the drag coefficient of the OpenFOAM run and of the SU2 run of CASE side by
+    /// side, with the difference as a percentage. Exit 0 when they agree within `--limit`
+    /// percent (default 5), 1 when they differ more or a run is missing.
+    Su2Compare {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// The largest accepted difference, percent.
+        #[arg(long, value_name = "PERCENT", default_value_t = 5.0)]
+        limit: f64,
     },
     /// NUM-08 / NUM-10: a comparison study of a written, meshed CASE over one setting: `--vary
     /// schemes` (first-order upwind, second-order linearUpwind and limited limitedLinear: the
@@ -3750,17 +3822,71 @@ pub fn replay_actions(
 }
 
 /// INT-09: `orion export-mesh` — see `Command::ExportMesh`.
-pub fn export_mesh(case: &std::path::Path, format: &str, out: &std::path::Path) -> i32 {
-    if !format.eq_ignore_ascii_case("gmsh") {
+pub fn export_mesh(
+    case: &std::path::Path,
+    format: &str,
+    out: &std::path::Path,
+    results: Option<&str>,
+) -> i32 {
+    let vtk = format.eq_ignore_ascii_case("vtk");
+    let cgns = format.eq_ignore_ascii_case("cgns");
+    if !vtk && !cgns && !format.eq_ignore_ascii_case("gmsh") {
         eprintln!(
-            "Error: '{format}' is not a format ORION writes itself. Use --format gmsh, or run \
-             foamMeshToFluent or foamToVTK in the case for Fluent or VTK."
+            "Error: '{format}' is not a format ORION writes itself. Use --format gmsh, vtk or \
+             cgns, or run foamMeshToFluent in the case for Fluent."
         );
         return EXIT_INVALID_INVOCATION;
     }
     if out.exists() {
-        eprintln!("Error: the output file already exists. Choose a new --out file.");
+        eprintln!("Error: the output already exists. Choose a new --out path.");
         return EXIT_INVALID_INVOCATION;
+    }
+    if cgns {
+        let fields = match results {
+            None => None,
+            Some(time) => {
+                let time = if time.is_empty() {
+                    latest_time_folder(case)
+                } else {
+                    Some(time.to_string())
+                };
+                let loaded = time.and_then(|t| {
+                    post_processing::field_reader::read_result_fields(&case.join(t)).ok()
+                });
+                match loaded {
+                    Some(f) => Some(f),
+                    None => {
+                        eprintln!(
+                            "Error: the case has no readable results. Run the solver in it, or \
+                             leave out --results."
+                        );
+                        return EXIT_OPERATIONAL_FAILURE;
+                    }
+                }
+            }
+        };
+        return match meshing::cgns::export_cgns(case, fields.as_ref(), out) {
+            Ok(summary) => {
+                print_mesh_summary(&summary);
+                EXIT_SUCCESS
+            }
+            Err(why) => {
+                eprintln!("Error: {why}.");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    if vtk {
+        return match meshing::vtk_exchange::export_vtk_folder(case, out) {
+            Ok(summary) => {
+                print_mesh_summary(&summary);
+                EXIT_SUCCESS
+            }
+            Err(why) => {
+                eprintln!("Error: {why}.");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
     }
     let text = match meshing::mesh_formats::gmsh_text(case) {
         Ok(t) => t,
@@ -3783,11 +3909,46 @@ pub fn export_mesh(case: &std::path::Path, format: &str, out: &std::path::Path) 
         );
         return EXIT_OPERATIONAL_FAILURE;
     }
+    print_mesh_summary(&summary);
+    EXIT_SUCCESS
+}
+
+fn print_mesh_summary(summary: &meshing::mesh_formats::MeshSummary) {
     println!("cells {}", summary.cells);
     for (name, faces) in &summary.patches {
         println!("patch {name} {faces}");
     }
-    EXIT_SUCCESS
+}
+
+/// INT-09: `orion import-mesh` — see `Command::ImportMesh`.
+pub fn import_mesh(case: &std::path::Path, format: &str, from: &std::path::Path) -> i32 {
+    let cgns = format.eq_ignore_ascii_case("cgns");
+    if !cgns && !format.eq_ignore_ascii_case("vtk") {
+        eprintln!(
+            "Error: '{format}' is not a format ORION imports itself. Use --format vtk or cgns, \
+             or run gmshToFoam or fluentMeshToFoam for Gmsh or Fluent."
+        );
+        return EXIT_INVALID_INVOCATION;
+    }
+    if case.join("constant/polyMesh/points").exists() {
+        eprintln!("Error: the case already has a mesh. Choose an empty case folder.");
+        return EXIT_INVALID_INVOCATION;
+    }
+    let imported = if cgns {
+        meshing::cgns::import_cgns(from, case)
+    } else {
+        meshing::vtk_exchange::import_vtk(from, case)
+    };
+    match imported {
+        Ok(summary) => {
+            print_mesh_summary(&summary);
+            EXIT_SUCCESS
+        }
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
 }
 
 /// RUN-06: `orion decomposition-preview` — see `Command::DecompositionPreview`.
@@ -5854,10 +6015,24 @@ mod tests {
         let missing = std::path::Path::new("definitely-not-a-case-folder");
         let out = std::env::temp_dir().join(format!("orion-int09-{}.msh", std::process::id()));
         std::fs::remove_file(&out).ok();
-        assert_eq!(export_mesh(missing, "cgns", &out), EXIT_INVALID_INVOCATION);
-        assert_eq!(export_mesh(missing, "gmsh", &out), EXIT_OPERATIONAL_FAILURE);
+        assert_eq!(
+            export_mesh(missing, "fluent", &out, None),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            export_mesh(missing, "gmsh", &out, None),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert_eq!(
+            export_mesh(missing, "cgns", &out, None),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        std::fs::remove_file(&out).ok();
         std::fs::write(&out, "x").unwrap();
-        assert_eq!(export_mesh(missing, "gmsh", &out), EXIT_INVALID_INVOCATION);
+        assert_eq!(
+            export_mesh(missing, "gmsh", &out, None),
+            EXIT_INVALID_INVOCATION
+        );
         std::fs::remove_file(&out).ok();
         let cli = Cli::try_parse_from(["orion", "export-mesh", "case", "--out", "a.msh"]).unwrap();
         assert!(

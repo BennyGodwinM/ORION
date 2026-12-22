@@ -78,6 +78,12 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("actuator-disk", "Write an actuator disk case"),
             ("falling-sphere", "Write a sphere falling in still air case"),
             (
+                "su2-case",
+                "Write an SU2 mesh and configuration from a case",
+            ),
+            ("su2-run", "Run SU2 on a case written by su2-case"),
+            ("su2-compare", "Compare the SU2 and OpenFOAM drag of a case"),
+            (
                 "hypersonic-plate",
                 "Write the reference hypersonic flat plate case",
             ),
@@ -147,7 +153,8 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
         "Export and share",
         &[
             ("export-case", "Export a clean, portable copy of a case"),
-            ("export-mesh", "Write a case's mesh as a Gmsh file"),
+            ("export-mesh", "Write a case's mesh as a Gmsh or VTK file"),
+            ("import-mesh", "Read a VTK mesh folder into a case"),
             (
                 "export-polar",
                 "Export the drag polar of finished cases for AVIDES",
