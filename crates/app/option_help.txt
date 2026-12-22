@@ -698,7 +698,7 @@ risk: Entering a gauge pressure (0) gives zero density and the run fails at once
 
 [case.gravity] Gravity
 what: The gravity vector x y z in metres per second squared.
-does: Writes constant/g, which makes warm fluid rise and cold fluid sink and splits the pressure into p_rgh and the hydrostatic part.
+does: Writes constant/g. It makes warm fluid rise (buoyant case) or pulls the water down (free-surface case). The pressure is split into p_rgh and the hydrostatic part.
 normal: 0 -9.81 0 (standard gravity pulling toward -y); point it along the downward axis of your mesh.
 risk: A vector of all zeros removes buoyancy, and a vector along the wrong axis makes the fluid rise toward the floor.
 

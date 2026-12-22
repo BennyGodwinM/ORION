@@ -1244,21 +1244,21 @@ impl CaseSetupWizard {
             .into_iter()
             .flatten();
         // A buoyant family's gravity vector and (optional) wall temperature follow.
-        let buoyancy = self
-            .wizard
-            .family()
-            .is_buoyant()
-            .then(|| {
-                [
-                    (FieldId::Gravity, "Gravity (m/s^2, x y z)".to_string()),
-                    (
-                        FieldId::WallTemperature,
-                        "Wall temperature (K, blank: adiabatic walls)".to_string(),
-                    ),
-                ]
-            })
-            .into_iter()
-            .flatten();
+        let buoyancy = [
+            (
+                self.wizard.family().uses_gravity(),
+                FieldId::Gravity,
+                "Gravity (m/s^2, x y z)",
+            ),
+            (
+                self.wizard.family().is_buoyant(),
+                FieldId::WallTemperature,
+                "Wall temperature (K, blank: adiabatic walls)",
+            ),
+        ]
+        .into_iter()
+        .filter(|(shown, ..)| *shown)
+        .map(|(_, id, label)| (id, label.to_string()));
         let fields: Vec<(FieldId, String)> = fields[..4]
             .iter()
             .cloned()
@@ -1268,12 +1268,15 @@ impl CaseSetupWizard {
             .collect();
         // A laminar family (icoFoam) has no turbulence inputs.
         let laminar = self.wizard.family().is_laminar();
+        // A free-surface family (interFoam) uses water and air as they are.
+        let vof = self.wizard.family().is_vof();
         for (id, label) in fields.into_iter().filter(|(id, _)| {
             !(laminar
                 && matches!(
                     id,
                     FieldId::TurbulenceIntensity | FieldId::TurbulenceLengthScale
                 ))
+                && !(vof && *id == FieldId::KinematicViscosity)
         }) {
             let label = label.as_str();
             let location = ErrorLocation::Field(id);
@@ -2231,8 +2234,9 @@ impl CaseSetupWizard {
             (FieldId::Sideslip, "Sideslip angle", "deg"),
         ] {
             // Gravity and the wall temperature belong to a buoyant family only.
-            if matches!(id, FieldId::Gravity | FieldId::WallTemperature)
-                && !self.wizard.family().is_buoyant()
+            if (id == FieldId::Gravity && !self.wizard.family().uses_gravity())
+                || (id == FieldId::WallTemperature && !self.wizard.family().is_buoyant())
+                || (id == FieldId::KinematicViscosity && self.wizard.family().is_vof())
             {
                 continue;
             }
