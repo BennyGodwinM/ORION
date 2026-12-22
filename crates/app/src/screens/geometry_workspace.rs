@@ -2773,7 +2773,7 @@ impl GeometryWorkspace {
 
         ui.separator();
         view.section(ui, PANEL, "Material point", |ui| {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label("Material point (checked before meshing)");
                 crate::option_help::button(ui, "geo.material_point");
             });

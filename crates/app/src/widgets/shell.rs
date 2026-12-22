@@ -182,6 +182,85 @@ pub fn step(ui: &mut egui::Ui, look: &StepLook, tip: &str) -> egui::Response {
     response.on_hover_text(tip)
 }
 
+/// The button of the action that moves the work on: filled with the accent colour. Where the
+/// surrounding UI is disabled (behind a dialog) it is a plain button, because egui fades what is
+/// painted there.
+pub fn primary_button<'a>(ui: &egui::Ui, label: &'a str) -> egui::Button<'a> {
+    if !ui.is_enabled() {
+        return egui::Button::new(label);
+    }
+    let t = theme::tokens_for(ui.visuals());
+    egui::Button::new(egui::RichText::new(label).color(theme::color32(t.on_accent)))
+        .fill(theme::color32(t.accent))
+}
+
+/// A row of numbered steps for a wizard: the current one filled, finished ones marked "done" in
+/// words. It only shows where the user is (the steps are not controls). `steps` are the names;
+/// `current` is the index of the step being shown.
+pub fn stepper(ui: &mut egui::Ui, steps: &[&str], current: usize) {
+    let visuals = ui.visuals().clone();
+    let t = theme::tokens_for(&visuals);
+    let disabled_ui = !ui.is_enabled();
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        for (i, name) in steps.iter().enumerate() {
+            let state = match i.cmp(&current) {
+                std::cmp::Ordering::Less => "done",
+                std::cmp::Ordering::Equal => "current",
+                std::cmp::Ordering::Greater => "to do",
+            };
+            let text = format!("{}  {}", i + 1, name);
+            let font = egui::FontId::proportional(13.5);
+            let galley =
+                ui.painter()
+                    .layout_no_wrap(text.clone(), font.clone(), theme::color32(t.ink));
+            let state_font = egui::FontId::proportional(10.5);
+            let state_galley = ui.painter().layout_no_wrap(
+                state.to_string(),
+                state_font.clone(),
+                theme::color32(t.mid),
+            );
+            let width = 12.0 + galley.size().x + 8.0 + state_galley.size().x + 12.0;
+            let (rect, response) =
+                ui.allocate_exact_size(egui::vec2(width, 28.0), egui::Sense::hover());
+            let selected = i == current;
+            let fill = if disabled_ui {
+                egui::Color32::TRANSPARENT
+            } else if selected {
+                theme::color32(t.accent)
+            } else {
+                theme::color32(t.control)
+            };
+            let (main, sub) = if disabled_ui {
+                (theme::color32(t.ink), theme::color32(t.ink))
+            } else if selected {
+                (theme::color32(t.on_accent), theme::color32(t.on_accent))
+            } else {
+                (theme::color32(t.ink), theme::color32(t.mid))
+            };
+            let painter = ui.painter();
+            painter.rect_filled(rect, egui::Rounding::same(rect.height() / 2.0), fill);
+            painter.text(
+                egui::pos2(rect.left() + 12.0, rect.center().y),
+                egui::Align2::LEFT_CENTER,
+                text,
+                font,
+                main,
+            );
+            painter.text(
+                egui::pos2(rect.right() - 12.0, rect.center().y + 1.0),
+                egui::Align2::RIGHT_CENTER,
+                state,
+                state_font,
+                sub,
+            );
+            let name = format!("Step {} of {}: {}, {}", i + 1, steps.len(), name, state);
+            response
+                .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &name));
+        }
+    });
+}
+
 /// The command bar in the middle of the top bar: a field-shaped button that opens the palette.
 pub fn command_bar(ui: &mut egui::Ui, center_x: f32, width: f32, shortcut: &str) -> egui::Response {
     let bar = ui.max_rect();
