@@ -1373,6 +1373,49 @@ pub enum Command {
         #[arg(long, value_name = "NAME")]
         name: Option<String>,
     },
+    /// RUN-14: run a case on a Slurm or PBS cluster over SSH: write the job script, copy the case
+    /// to `HOST:FOLDER`, submit it, follow the job and print one `residual ...` line per
+    /// iteration as the solver log grows on the cluster (the log is mirrored to the case's
+    /// `log.<solver>`), then copy the case back. Exit 0 when the job completes, 1 when the
+    /// cluster or the job fails, 2 for an invalid value.
+    ClusterRun {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// The cluster folder the case goes into: `USER@HOST:FOLDER`.
+        #[arg(long, value_name = "HOST:FOLDER")]
+        to: String,
+        /// `slurm` or `pbs`.
+        #[arg(long, value_name = "SCHEDULER", value_parser = ["slurm", "pbs"])]
+        scheduler: String,
+        /// MPI ranks in all (the case's `decomposeParDict` must name the same number).
+        #[arg(long, value_name = "N", default_value_t = 1)]
+        ranks: u32,
+        /// Nodes the ranks are spread over.
+        #[arg(long, value_name = "N", default_value_t = 1)]
+        nodes: u32,
+        /// Wall time, `HH:MM:SS`.
+        #[arg(long, value_name = "HH:MM:SS", default_value = "01:00:00")]
+        wall_time: String,
+        /// The queue (Slurm: partition).
+        #[arg(long, value_name = "NAME")]
+        queue: Option<String>,
+        /// The account to charge.
+        #[arg(long, value_name = "NAME")]
+        account: Option<String>,
+        /// The solver application; the case's `application` when omitted.
+        #[arg(long, value_name = "APP")]
+        solver: Option<String>,
+        /// OpenFOAM's `etc/bashrc` on the cluster.
+        #[arg(
+            long,
+            value_name = "PATH",
+            default_value = "/opt/openfoam2406/etc/bashrc"
+        )]
+        bashrc: String,
+        /// Seconds between looks at the cluster.
+        #[arg(long, value_name = "SECONDS", default_value_t = 2)]
+        poll_seconds: u64,
+    },
     /// INT-15: copy a case folder to a cluster folder (`HOST:FOLDER`, with `scp`). Exit 0, 1
     /// when the copy fails, 2 for an invalid place.
     ClusterPush {

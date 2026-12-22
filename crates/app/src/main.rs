@@ -666,6 +666,47 @@ fn main() {
                 &case, &scheduler, &spec,
             )));
         }
+        Some(Command::ClusterRun {
+            case,
+            to,
+            scheduler,
+            ranks,
+            nodes,
+            wall_time,
+            queue,
+            account,
+            solver,
+            bashrc,
+            poll_seconds,
+        }) => {
+            logging::init();
+            let name = case
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let spec = run_control::cluster::JobSpec {
+                name,
+                ranks,
+                nodes,
+                wall_time,
+                queue,
+                account,
+                solver: String::new(),
+                bashrc,
+            };
+            let settings =
+                app::cluster_cli::run_settings(&case, &scheduler, spec, solver, poll_seconds);
+            let result = app::cluster_cli::run(
+                &case,
+                &to,
+                &settings,
+                &run_control::cluster_run::SshTransport,
+                app::network_policy::Policy::default_dir().as_deref(),
+                &mut |line| println!("{line}"),
+                &mut |line| eprintln!("{line}"),
+            );
+            std::process::exit(cli::print_cluster_result(result));
+        }
         Some(Command::ClusterPush { case, to }) => {
             logging::init();
             std::process::exit(cli::print_cluster_result(app::cluster_cli::push(
