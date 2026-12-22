@@ -3,6 +3,7 @@ pub mod advanced_templates;
 pub mod all_settings;
 pub mod ami_fields;
 pub mod case_setup_wizard;
+pub mod cluster_run_panel;
 pub mod convergence_study;
 pub mod credibility_record;
 pub mod design_tools;

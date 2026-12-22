@@ -184,11 +184,15 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 /// What a remote run needs besides the case and the place.
+#[derive(Debug)]
 pub struct RunSettings {
     pub scheduler: String,
     pub spec: JobSpec,
     /// Seconds between looks at the cluster.
     pub poll_seconds: u64,
+    /// RUN-14: set to ask the scheduler to cancel the job; the run then follows the job to its
+    /// end and copies the case back as usual.
+    pub cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
 }
 
 /// RUN-14: sends the case to the cluster, submits it, follows the job and the solver log until
@@ -248,7 +252,20 @@ pub fn run(
         .map_err(|e| (false, format!("Could not write {log_name} ({e}).")))?;
     let mut accumulator = run_control::residual::ResidualAccumulator::default();
     let mut last_state = None;
+    let mut cancel_sent = false;
     let final_state = loop {
+        if !cancel_sent
+            && settings
+                .cancel
+                .as_ref()
+                .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed))
+        {
+            cancel_sent = true;
+            match cr::cancel_args(follower.run()).map(|args| transport.ssh(&args)) {
+                Ok(Ok(_)) => info(&format!("asked the scheduler to cancel job {job_id}")),
+                Ok(Err(e)) | Err(e) => info(&format!("could not cancel job {job_id}: {e}")),
+            }
+        }
         let poll = follower
             .poll(transport)
             .map_err(|e| (false, format!("Lost the cluster: {e}")))?;
@@ -331,6 +348,7 @@ pub fn run_settings(
         scheduler: scheduler.to_string(),
         spec,
         poll_seconds,
+        cancel: None,
     }
 }
 

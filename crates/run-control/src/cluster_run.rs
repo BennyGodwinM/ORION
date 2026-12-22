@@ -205,6 +205,11 @@ impl Follower {
         }
     }
 
+    /// The job this follower watches.
+    pub fn run(&self) -> &RemoteRun {
+        &self.run
+    }
+
     pub fn bytes_taken(&self) -> u64 {
         self.taken
     }

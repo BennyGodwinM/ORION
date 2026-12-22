@@ -353,6 +353,8 @@ pub struct RunSettingsAction {
     pub apply_convergence_clicked: bool,
     /// RUN-06: "Preview decomposition" was clicked; the app starts the preview.
     pub preview_decomposition_clicked: bool,
+    /// RUN-14: "Run on cluster" was clicked; the app starts the cluster run.
+    pub cluster_run_clicked: bool,
 }
 
 /// RUN-06: what the decomposition preview area shows.
@@ -534,6 +536,10 @@ pub struct RunMonitoring {
     decomposition_case: Option<PathBuf>,
     /// RUN-06: what the "Preview decomposition" area shows.
     pub decomposition_preview: DecompositionPreviewState,
+    /// RUN-14: the cluster run section's values and progress.
+    pub cluster: crate::screens::cluster_run_panel::ClusterRunPanel,
+    /// Whether there is a case folder to send (set by the app each frame).
+    pub cluster_case_ready: bool,
     /// RUN-06: where a running preview sends its result.
     pub decomposition_preview_rx: Option<std::sync::mpsc::Receiver<DecompositionPreviewResult>>,
     /// TOR-04-vLvHbD1: the monitored-quantity convergence criterion the user has configured, if
@@ -700,6 +706,8 @@ impl Default for RunMonitoring {
             decomposition: Default::default(),
             decomposition_case: None,
             decomposition_preview: DecompositionPreviewState::Empty,
+            cluster: Default::default(),
+            cluster_case_ready: false,
             decomposition_preview_rx: None,
             convergence_criterion: None,
             convergence_quantity: MonitoredQuantity::Cd,
@@ -2921,6 +2929,10 @@ impl RunMonitoring {
         });
         view.section(ui, PANEL, "Convergence", |ui| {
             self.render_convergence_settings(ui, &mut action);
+        });
+        view.section(ui, PANEL, "Cluster run", |ui| {
+            let case_ready = self.cluster_case_ready;
+            action.cluster_run_clicked = self.cluster.render(ui, case_ready);
         });
         self.options_view = view;
         action

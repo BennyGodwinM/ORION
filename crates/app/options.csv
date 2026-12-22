@@ -32,6 +32,12 @@ run.stop_on_quantity,Run & Monitor,Convergence,Stop on monitored quantity,basic
 run.quantity,Run & Monitor,Convergence,Quantity,basic
 run.tolerance,Run & Monitor,Convergence,Tolerance (%),basic
 run.window,Run & Monitor,Convergence,Window (iterations),basic
+run.cluster_folder,Run & Monitor,Cluster run,Cluster folder (USER@HOST:FOLDER),basic
+run.cluster_scheduler,Run & Monitor,Cluster run,Scheduler,basic
+run.cluster_ranks,Run & Monitor,Cluster run,Ranks,basic
+run.cluster_wall_time,Run & Monitor,Cluster run,Cluster wall time (HH:MM:SS),basic
+run.cluster_bashrc,Run & Monitor,Cluster run,OpenFOAM bashrc on the cluster,basic
+run.cluster_start,Run & Monitor,Cluster run,Run on cluster,basic
 post.colour_by,Post-Processing,Colour,Colour by,basic
 post.colour_range,Post-Processing,Colour,Colour range,basic
 post.colour_map,Post-Processing,Colour,Colour map,basic

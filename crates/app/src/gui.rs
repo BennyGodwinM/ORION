@@ -6465,12 +6465,16 @@ impl OrionApp {
                 if run_button.clicked() {
                     self.press_run();
                 }
+                self.run_monitoring.cluster_case_ready = self.mesh.case_dir.join("system").is_dir();
                 let settings_action = self.run_monitoring.render_run_settings(ui);
                 if settings_action.apply_convergence_clicked {
                     self.run_monitoring.submit_convergence_criterion();
                 }
                 if settings_action.preview_decomposition_clicked {
                     self.start_decomposition_preview();
+                }
+                if settings_action.cluster_run_clicked {
+                    self.start_cluster_run();
                 }
                 history_action = Some(self.run_monitoring.render_run_history(ui));
             }
@@ -6500,12 +6504,16 @@ impl OrionApp {
                     }
                 }
                 // The settings a failed start may name as the fix (e.g. the core count).
+                self.run_monitoring.cluster_case_ready = self.mesh.case_dir.join("system").is_dir();
                 let settings_action = self.run_monitoring.render_run_settings(ui);
                 if settings_action.apply_convergence_clicked {
                     self.run_monitoring.submit_convergence_criterion();
                 }
                 if settings_action.preview_decomposition_clicked {
                     self.start_decomposition_preview();
+                }
+                if settings_action.cluster_run_clicked {
+                    self.start_cluster_run();
                 }
                 history_action = Some(self.run_monitoring.render_run_history(ui));
             }
@@ -7594,6 +7602,14 @@ impl OrionApp {
     /// `controlDict` already says `startFrom latestTime;`.
     /// RUN-06: "Preview decomposition" — splits a scratch copy of the mesh in the background and
     /// shows the balance. A missing installation or mesh is shown in the preview area.
+    /// RUN-14: sends the case to the cluster named in the Run settings and follows the job.
+    fn start_cluster_run(&mut self) {
+        let case = self.mesh.case_dir.clone();
+        self.run_monitoring
+            .cluster
+            .start(case, crate::network_policy::Policy::default_dir());
+    }
+
     fn start_decomposition_preview(&mut self) {
         use crate::screens::run_monitoring::DecompositionPreviewState;
         let installation = match self.openfoam.usable() {

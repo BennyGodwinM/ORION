@@ -426,6 +426,42 @@ does: Splits a scratch copy of the mesh, so your case is not changed. It shows t
 normal: An imbalance of a few percent or less; scotch usually gives it.
 risk: A high imbalance (more than about 10 percent) makes the other cores wait for the busiest one; try scotch, or fewer cores.
 
+[run.cluster_folder] Cluster folder (USER@HOST:FOLDER)
+what: The place on a cluster where the case is copied to run.
+does: The case folder is copied into this folder with scp, and the results are copied back to your case when the job ends.
+normal: A scratch folder on the cluster's fast disk, for example me@cluster:/scratch/orion.
+risk: A folder you cannot write to makes the copy fail before anything runs; a case with the same name already there is overwritten.
+
+[run.cluster_scheduler] Scheduler
+what: The job queue software the cluster uses.
+does: Slurm jobs are submitted with sbatch and PBS jobs with qsub; ORION writes the job script for the one you choose.
+normal: Slurm, which most clusters use; ask your cluster's help page if unsure.
+risk: The wrong choice makes the submit fail with a message from the cluster.
+
+[run.cluster_ranks] Ranks
+what: The number of MPI ranks (cores) the cluster job uses.
+does: The job script asks the scheduler for this many ranks on one node and the solver runs on all of them.
+normal: The cores of one cluster node or fewer; the mesh should have at least 10000 cells per rank.
+risk: More ranks than the node has makes the job wait in the queue or fail; too many for a small mesh slows it down.
+
+[run.cluster_wall_time] Cluster wall time (HH:MM:SS)
+what: The longest the scheduler lets the job run.
+does: Written into the job script; the scheduler stops the job when this time is up.
+normal: The expected run time plus some margin, for example 04:00:00.
+risk: Too short and the scheduler stops the run before it finishes; too long may keep the job waiting in the queue.
+
+[run.cluster_bashrc] OpenFOAM bashrc on the cluster
+what: The path of OpenFOAM's etc/bashrc file on the cluster.
+does: The job script loads it before the solver so the cluster finds OpenFOAM.
+normal: Something like /opt/openfoam/etc/bashrc; your cluster's help page names it.
+risk: A wrong path makes the job fail at once with a message in the solver log.
+
+[run.cluster_start] Run on cluster
+what: Runs this case on the cluster instead of on this computer.
+does: Copies the case, submits the job, follows the solver log and draws its residuals here, then copies the case back. Cancel asks the scheduler to stop the job; the case still comes back.
+normal: Use it when the case is too big for this computer.
+risk: Needs an SSH key login to the cluster that works without a password prompt; the network setting Settings > All settings > Network access can refuse the host.
+
 [run.divergence_guard] Stop if the run diverges
 what: A guard that stops the run when a residual grows past a limit.
 does: Stops the solver and keeps the last good time, so a diverging run does not use hours or fill the disk.

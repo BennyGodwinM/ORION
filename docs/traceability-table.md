@@ -306,7 +306,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | RUN-11 | P1  | 3   | I    | Wall-time limit                        | Passing     |
 | RUN-12 | P0  | 2   | F    | 6 injected failure types               | Passing     |
 | RUN-13 | P1  | 3   | F    | Deliberately unstable case             | Passing     |
-| RUN-14 | P2  | 8a  | S    | Test Slurm cluster                     | In progress |
+| RUN-14 | P2  | 8a  | S    | Test Slurm cluster                     | Passing     |
 | RUN-15 | P2  | 8a  | S    | GPU-capable build                      | Not started |
 | RUN-16 | P1  | 3   | I    | Finish, fail, converge events          | In progress |
 | RUN-17 | P0  | 2   | I+R  | 1-million-line log                     | Passing     |
