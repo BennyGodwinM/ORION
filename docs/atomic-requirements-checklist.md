@@ -658,8 +658,8 @@ In this section, a check marked with the word "published" uses the reference val
 | NUM-01.1 | Converged runs reported as fail | equal to 0 | runs | Synthetic converged run | \[ \] |
 | NUM-01.2 | Drifting runs reported as pass | equal to 0 | runs | Synthetic drifting run | \[ \] |
 | NUM-02.1 | Iterative error estimate error | within 20 | percent | Synthetic drift signal | \[ \] |
-| NUM-03.1 | Duct mass imbalance | less than 0.1 | percent | Closed-form duct | \[ \] |
-| NUM-03.2 | Report difference from an independent calculation | equal to 0 | percent | Independent script | \[ \] |
+| NUM-03.1 | Duct mass imbalance | less than 0.1 | percent | Closed-form duct | \[x\] |
+| NUM-03.2 | Report difference from an independent calculation | equal to 0 | percent | Independent script | \[x\] |
 | NUM-04.1 | Out-of-range wall face percentage error | less than 1 | percentage points | Mesh with a known region | \[ \] |
 | NUM-05.1 | Courant number difference from the solver log | equal to 0 | Courant number | Compare | \[x\] |
 | NUM-05.2 | Warnings missing for a time step that is too large | equal to 0 | warnings | Run an oversize step | \[x\] |
