@@ -910,16 +910,14 @@ impl DesignTools {
                         BRANCH_PARAMETERS[self.branch_parameter.min(BRANCH_PARAMETERS.len() - 1)].0,
                         &self.branch_value,
                     );
-                    field(
-                        ui,
-                        "Branch folder",
-                        &mut self.branch_target,
-                        &hint
-                            .file_name()
+                    let hint = if self.branch_value.trim().is_empty() {
+                        "beside the case, named for the change".to_string()
+                    } else {
+                        hint.file_name()
                             .map(|n| n.to_string_lossy().into_owned())
-                            .unwrap_or_default(),
-                        260.0,
-                    );
+                            .unwrap_or_default()
+                    };
+                    field(ui, "Branch folder", &mut self.branch_target, &hint, 260.0);
                     if ui
                         .button(BRANCH_CHOOSE_LABEL)
                         .on_hover_text("Choose a new or empty folder for the branch")
