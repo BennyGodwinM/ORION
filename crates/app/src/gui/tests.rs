@@ -13792,6 +13792,10 @@ fn test_issue_149_a_history_entry_the_project_never_got_is_noted() {
     let mut app = test_app();
     open_test_project(&mut app, &dir, name);
     app.with_undo_snapshot(|app| app.geometry.domain.downstream_chords = 25.0);
+    // The edit is saved, so the project is clean: only the entry added below is ahead of it.
+    // (Without the save the edit is really unsaved, and was taken as saved only when it fell
+    // in the same second as the open, which a slow machine misses.)
+    assert!(app.save_project(), "{:?}", app.project_banner);
     eframe::App::on_exit(&mut app, None);
     drop(app);
     let entries_before = change_history::ChangeLog::load(&dir, name)
