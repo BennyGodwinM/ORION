@@ -76,6 +76,7 @@ parts:
       - 36-example-design-iteration-with-history.md
       - 37-example-reproducible-study-headless.md
       - 38-downloads-and-videos.md
+      - 39-example-guides.md
   - title: Reference
     chapters:
       - 50-troubleshooting.md

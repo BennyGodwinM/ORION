@@ -1,0 +1,15 @@
+id = "heated-plate-conductive"
+title = "Heat through a conductive plate into air (OpenFOAM v2406)"
+goal = "Find how a plate that conducts heat well changes its highest temperature."
+catalogue = "Moving bodies and coupled physics"
+app_versions = ">=0.1.0, <1.0.0"
+openfoam = ["v2406"]
+options = []
+run = [["blockMesh"], ["splitMeshRegions", "-cellZones", "-overwrite"], ["chtMultiRegionSimpleFoam"]]
+
+[expected]
+field = "solid/T"
+reduce = "max"
+value = 376.5
+tolerance_percent = 1.0
+unit = "K"

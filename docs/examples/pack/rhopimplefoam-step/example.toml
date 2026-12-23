@@ -1,0 +1,15 @@
+id = "rhopimplefoam-step"
+title = "Compressible flow of air over a backward-facing step (OpenFOAM v2406)"
+goal = "Find the largest velocity of a compressible air flow over a backward-facing step."
+catalogue = "rhoPimpleFoam"
+app_versions = ">=0.1.0, <1.0.0"
+openfoam = ["v2406"]
+options = []
+run = [["blockMesh"], ["rhoPimpleFoam"]]
+
+[expected]
+field = "U"
+reduce = "max_magnitude"
+value = 62.96
+tolerance_percent = 5.0
+unit = "m/s"

@@ -1,0 +1,15 @@
+id = "reactingfoam-step"
+title = "Methane flame over a backward-facing step (OpenFOAM v2406)"
+goal = "Find the flame temperature of a lean methane flame over a backward-facing step."
+catalogue = "reactingFoam"
+app_versions = ">=0.1.0, <1.0.0"
+openfoam = ["v2406"]
+options = []
+run = [["blockMesh"], ["reactingFoam"]]
+
+[expected]
+field = "T"
+reduce = "max"
+value = 2167.0
+tolerance_percent = 2.0
+unit = "K"

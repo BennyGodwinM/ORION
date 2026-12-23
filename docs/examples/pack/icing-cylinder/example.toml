@@ -1,0 +1,15 @@
+id = "icing-cylinder"
+title = "Flow for icing on a cylinder (OpenFOAM v2406)"
+goal = "Find the largest velocity around a cylinder in icing conditions."
+catalogue = "Acoustics, icing, combustion, and particles"
+app_versions = ">=0.1.0, <1.0.0"
+openfoam = ["v2406"]
+options = []
+run = [["blockMesh"], ["simpleFoam"]]
+
+[expected]
+field = "U"
+reduce = "max_magnitude"
+value = 90.43
+tolerance_percent = 5.0
+unit = "m/s"

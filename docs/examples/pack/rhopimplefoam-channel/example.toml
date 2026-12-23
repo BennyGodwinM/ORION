@@ -1,0 +1,15 @@
+id = "rhopimplefoam-channel"
+title = "Compressible flow of air in a channel (OpenFOAM v2406)"
+goal = "Find the largest velocity of a compressible air flow in a channel."
+catalogue = "rhoPimpleFoam"
+app_versions = ">=0.1.0, <1.0.0"
+openfoam = ["v2406"]
+options = []
+run = [["blockMesh"], ["rhoPimpleFoam"]]
+
+[expected]
+field = "U"
+reduce = "max_magnitude"
+value = 51.33
+tolerance_percent = 5.0
+unit = "m/s"

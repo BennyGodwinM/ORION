@@ -1855,6 +1855,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "example-pack"
+version = "0.1.0"
+dependencies = [
+ "case-writer",
+ "meshing",
+ "serde",
+ "toml 0.8.2",
+]
+
+[[package]]
 name = "fastrand"
 version = "1.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -1,0 +1,15 @@
+id = "acoustic-pulse"
+title = "Pressure pulse leaving an outlet (OpenFOAM v2406)"
+goal = "Find the highest pressure left after a pulse has left through the outlet."
+catalogue = "Acoustics, icing, combustion, and particles"
+app_versions = ">=0.1.0, <1.0.0"
+openfoam = ["v2406"]
+options = []
+run = [["blockMesh"], ["rhoCentralFoam"]]
+
+[expected]
+field = "p"
+reduce = "max"
+value = 101325.015
+tolerance_percent = 0.01
+unit = "Pa"

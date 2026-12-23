@@ -1,0 +1,15 @@
+id = "actuator-disk"
+title = "Rotor as an actuator disk (OpenFOAM v2406)"
+goal = "Find the largest velocity around a rotor modelled as a disk."
+catalogue = "Rotors, propellers, wind turbines, and fans"
+app_versions = ">=0.1.0, <1.0.0"
+openfoam = ["v2406"]
+options = []
+run = [["blockMesh"], ["simpleFoam"]]
+
+[expected]
+field = "U"
+reduce = "max_magnitude"
+value = 10.54
+tolerance_percent = 5.0
+unit = "m/s"

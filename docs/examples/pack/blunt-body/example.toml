@@ -1,0 +1,15 @@
+id = "blunt-body"
+title = "Bow shock on a blunt body (OpenFOAM v2406)"
+goal = "Find the highest pressure in front of a blunt body at Mach 10."
+catalogue = "Hypersonic and high-speed flow"
+app_versions = ">=0.1.0, <1.0.0"
+openfoam = ["v2406"]
+options = []
+run = [["blockMesh"], ["rhoCentralFoam"]]
+
+[expected]
+field = "p"
+reduce = "max"
+value = 153900.0
+tolerance_percent = 5.0
+unit = "Pa"

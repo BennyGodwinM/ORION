@@ -1,0 +1,15 @@
+id = "simplefoam-step"
+title = "Steady turbulent flow over a backward-facing step (OpenFOAM v2406)"
+goal = "Find the largest velocity of a steady turbulent flow over a backward-facing step."
+catalogue = "simpleFoam"
+app_versions = ">=0.1.0, <1.0.0"
+openfoam = ["v2406"]
+options = []
+run = [["blockMesh"], ["simpleFoam"]]
+
+[expected]
+field = "U"
+reduce = "max_magnitude"
+value = 10.46
+tolerance_percent = 5.0
+unit = "m/s"

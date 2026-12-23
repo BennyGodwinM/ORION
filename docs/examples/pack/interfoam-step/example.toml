@@ -1,0 +1,15 @@
+id = "interfoam-step"
+title = "Water flowing into air over a backward-facing step (OpenFOAM v2406)"
+goal = "Find how much of the domain holds water after 0.1 s over a backward-facing step."
+catalogue = "interFoam"
+app_versions = ">=0.1.0, <1.0.0"
+openfoam = ["v2406"]
+options = []
+run = [["blockMesh"], ["interFoam"]]
+
+[expected]
+field = "alpha.water"
+reduce = "mean"
+value = 0.2
+tolerance_percent = 2.0
+unit = "(fraction)"

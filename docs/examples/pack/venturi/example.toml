@@ -1,0 +1,15 @@
+id = "venturi"
+title = "Cavitation in a venturi (OpenFOAM v2406)"
+goal = "Find the largest velocity in the throat of a venturi."
+catalogue = "Internal flow and pipes"
+app_versions = ">=0.1.0, <1.0.0"
+openfoam = ["v2406"]
+options = []
+run = [["blockMesh"], ["interPhaseChangeFoam"]]
+
+[expected]
+field = "U"
+reduce = "max_magnitude"
+value = 31.72
+tolerance_percent = 10.0
+unit = "m/s"

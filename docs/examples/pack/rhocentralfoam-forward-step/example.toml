@@ -1,0 +1,15 @@
+id = "rhocentralfoam-forward-step"
+title = "Supersonic flow over a forward-facing step (OpenFOAM v2406)"
+goal = "Find the highest pressure in a supersonic flow over a forward-facing step."
+catalogue = "rhoCentralFoam"
+app_versions = ">=0.1.0, <1.0.0"
+openfoam = ["v2406"]
+options = []
+run = [["blockMesh"], ["rhoCentralFoam"]]
+
+[expected]
+field = "p"
+reduce = "max"
+value = 837400.0
+tolerance_percent = 5.0
+unit = "Pa"

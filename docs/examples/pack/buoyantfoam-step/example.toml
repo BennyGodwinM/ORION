@@ -1,0 +1,15 @@
+id = "buoyantfoam-step"
+title = "Warm walls over a backward-facing step (OpenFOAM v2406)"
+goal = "Find the highest air temperature between warm walls over a backward-facing step."
+catalogue = "buoyantFoam"
+app_versions = ">=0.1.0, <1.0.0"
+openfoam = ["v2406"]
+options = []
+run = [["blockMesh"], ["buoyantPimpleFoam"]]
+
+[expected]
+field = "T"
+reduce = "max"
+value = 307.7
+tolerance_percent = 1.0
+unit = "K"

@@ -1,0 +1,15 @@
+id = "actuator-line"
+title = "Wing as an actuator line (OpenFOAM v2406)"
+goal = "Find the largest velocity around a wing modelled as a line of forces."
+catalogue = "Rotors, propellers, wind turbines, and fans"
+app_versions = ">=0.1.0, <1.0.0"
+openfoam = ["v2406"]
+options = []
+run = [["blockMesh"], ["topoSet"], ["simpleFoam"]]
+
+[expected]
+field = "U"
+reduce = "max_magnitude"
+value = 12.07
+tolerance_percent = 5.0
+unit = "m/s"
