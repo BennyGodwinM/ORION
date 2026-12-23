@@ -22267,5 +22267,29 @@ fn test_ver_23_ten_update_offers_during_a_run_warn_and_leave_it_running() {
         assert!(app.run_monitoring.is_running(), "trial {trial}");
         app.update.open = false;
     }
+/// PRJ-06 — Given a case folder of OpenFOAM files, When File > Import OpenFOAM Case… is chosen,
+/// Then the new project opens and a window says geometry, mesh and settings were found (3 of 3),
+/// and Run is open for the case as imported.
+#[test]
+fn test_prj_06_import_case_menu_opens_the_project_and_shows_what_was_found() {
+    let dir = std::env::temp_dir().join(format!("orion-prj06-gui-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut app = test_app();
+    let into = dir.clone();
+    app.case_import_dialog =
+        Box::new(move || Some((crate::case_import::tests::fixture(), into.clone())));
+    let ctx = egui::Context::default();
+    let id = app.native_menu.import_case_id.clone();
+    app.handle_menu_event(&id, false);
+    let _ = frames_until_visible(&ctx, &mut app, &["Imported OpenFOAM case"]);
+    let output = frames_until_visible(&ctx, &mut app, &["Recognised 3 of 3 parts.", "Close"]);
+    assert_eq!(app.open_project_name.as_deref(), Some("import_case"));
+    assert!(app.tab_enabled(3), "Run is open");
+    assert!(app.geometry.imported_mesh.is_some());
+    assert_eq!(app.case_setup.wizard.inlet_velocity_text, "20");
+    click(&ctx, &mut app, &output, "Close");
+    frame(&ctx, &mut app, vec![]);
+    assert!(app.case_import_report.is_none());
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -6,6 +6,7 @@ pub mod cad_link;
 pub mod case_compression;
 pub mod case_export;
 pub mod case_files;
+pub mod case_import;
 pub mod case_snapshots;
 pub mod case_templates;
 pub mod cell_query;

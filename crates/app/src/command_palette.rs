@@ -10,6 +10,8 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CommandId {
     OpenProject,
+    /// PRJ-06: File > Import OpenFOAM Case….
+    ImportCase,
     Save,
     SaveAs,
     Undo,
@@ -94,6 +96,12 @@ pub const COMMANDS: &[PaletteCommand] = &[
         "Open Project…",
         "Project",
         Some("Ctrl+O"),
+    ),
+    c(
+        CommandId::ImportCase,
+        crate::case_import::IMPORT_CASE_LABEL,
+        "Project",
+        None,
     ),
     c(CommandId::Save, "Save Project", "Project", Some("Ctrl+S")),
     c(

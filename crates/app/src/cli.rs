@@ -672,6 +672,21 @@ pub enum Command {
         #[arg(long, value_name = "NAME")]
         time: Option<String>,
     },
+    /// PRJ-06: makes an ORION project from the OpenFOAM case folder CASE, in the folder
+    /// given by --into: the case is copied verbatim, and its surfaces, mesh and settings are
+    /// read into the project. Prints what was recognised and what was kept as it is. Exit 0 on
+    /// success, 1 when the folder is not a case or the project cannot be written (stderr names
+    /// the fix).
+    ImportCase {
+        /// The OpenFOAM case folder (the one that holds system and constant).
+        case: std::path::PathBuf,
+        /// The folder to put the new project in.
+        #[arg(long, value_name = "DIR")]
+        into: std::path::PathBuf,
+        /// The project name; the case folder's name when omitted.
+        #[arg(long, value_name = "NAME")]
+        name: Option<String>,
+    },
     /// INT-09: reads a VTK folder (`foamToVTK -ascii` output or ORION's VTK export: an
     /// `internal.vtu` and `boundary/*.vtp`) or a CGNS file of polyhedra (`--format cgns`, the
     /// NGON_n and NFACE_n sections) into CASE's `constant/polyMesh`, keeping the patch
@@ -4764,6 +4779,27 @@ fn print_mesh_summary(summary: &meshing::mesh_formats::MeshSummary) {
     println!("cells {}", summary.cells);
     for (name, faces) in &summary.patches {
         println!("patch {name} {faces}");
+    }
+}
+
+/// PRJ-06: `orion import-case` — see `Command::ImportCase`.
+pub fn import_case(case: &std::path::Path, into: &std::path::Path, name: Option<&str>) -> i32 {
+    let name = match name {
+        Some(name) => name.to_string(),
+        None => crate::case_import::free_name(into, &crate::case_import::default_name(case)),
+    };
+    match crate::case_import::import_case(case, into, &name, Default::default()) {
+        Ok(report) => {
+            println!("project {}", report.project_name);
+            for line in report.lines() {
+                println!("{line}");
+            }
+            EXIT_SUCCESS
+        }
+        Err(problem) => {
+            eprintln!("Error: {problem}");
+            EXIT_OPERATIONAL_FAILURE
+        }
     }
 }
 

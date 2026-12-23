@@ -139,7 +139,7 @@ The specification and the reference cases give the limits. Where the specificati
 | PRJ-03.1 | Time to copy a 2 GB case | less than 10 | s | Timer | \[ \] |
 | PRJ-04.1 | Cases made by a 5-value sweep | equal to 5 | cases | Count the folders | \[ \] |
 | PRJ-05.1 | Run history values that differ from the logs after 3 runs | equal to 0 | values | Compare history and logs | \[ \] |
-| PRJ-06.1 | Recognized parts of the imported motorBike case | equal to 3 of 3 | parts | Check geometry, mesh, settings | \[ \] |
+| PRJ-06.1 | Recognized parts of the imported motorBike case | equal to 3 of 3 | parts | Check geometry, mesh, settings | \[x\] |
 | PRJ-07.1 | Residual difference between exported case and in-app run | equal to 0 | residual values | Run from a plain WSL terminal | \[ \] |
 | PRJ-08.1 | Project objects missing from the tree | equal to 0 | objects | Compare tree and project | \[ \] |
 | PRJ-08.2 | Right-click entries that fail | equal to 0 | entries | Scripted UI test | \[ \] |

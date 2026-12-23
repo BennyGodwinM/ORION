@@ -376,6 +376,9 @@ fn main() {
             let wanted = time.or_else(|| results.then(String::new));
             std::process::exit(cli::export_mesh(&case, &format, &out, wanted.as_deref()));
         }
+        Some(Command::ImportCase { case, into, name }) => {
+            std::process::exit(cli::import_case(&case, &into, name.as_deref()))
+        }
         Some(Command::ImportMesh { case, format, from }) => {
             logging::init();
             std::process::exit(cli::import_mesh(&case, &format, &from));

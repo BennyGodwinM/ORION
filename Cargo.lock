@@ -237,6 +237,7 @@ dependencies = [
  "egui-wgpu",
  "egui_dock",
  "egui_plot",
+ "flate2",
  "geometry",
  "glam",
  "glow",
