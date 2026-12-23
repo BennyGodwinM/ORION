@@ -22267,6 +22267,9 @@ fn test_ver_23_ten_update_offers_during_a_run_warn_and_leave_it_running() {
         assert!(app.run_monitoring.is_running(), "trial {trial}");
         app.update.open = false;
     }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PRJ-06 — Given a case folder of OpenFOAM files, When File > Import OpenFOAM Case… is chosen,
 /// Then the new project opens and a window says geometry, mesh and settings were found (3 of 3),
 /// and Run is open for the case as imported.
