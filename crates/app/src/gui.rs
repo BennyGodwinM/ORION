@@ -1045,6 +1045,8 @@ struct OrionApp {
     /// PST-05: the native Save dialog for a Plot Over Line CSV.
     line_csv_dialog: ReportPathPicker,
     vtk_save_dialog: ReportPathPicker,
+    /// INT-10: the Save dialog for Post-Processing's Export CGNS….
+    cgns_save_dialog: ReportPathPicker,
     /// INT-09 / INT-10: the Save dialog of Export mesh… (Gmsh or VTK).
     mesh_export_dialog: ReportPathPicker,
     mesh_export_rx: Option<std::sync::mpsc::Receiver<String>>,
@@ -1215,6 +1217,16 @@ fn save_vtk_dialog(default_name: &str) -> Option<PathBuf> {
         .set_title("Export VTK")
         .set_file_name(default_name)
         .add_filter("VTK unstructured grid (ParaView)", &["vtu"])
+        .save_file()
+}
+
+/// INT-10: the native Save dialog for Post-Processing's Export CGNS….
+fn save_cgns_dialog(default_name: &str) -> Option<PathBuf> {
+    let (name, extensions) = crate::mesh_export::CGNS_FILTER;
+    rfd::FileDialog::new()
+        .set_title("Export CGNS")
+        .set_file_name(default_name)
+        .add_filter(name, extensions)
         .save_file()
 }
 
@@ -1736,6 +1748,7 @@ impl OrionApp {
             vv_report_dialog: Box::new(save_vv_report_dialog),
             line_csv_dialog: Box::new(save_line_csv_dialog),
             vtk_save_dialog: Box::new(save_vtk_dialog),
+            cgns_save_dialog: Box::new(save_cgns_dialog),
             mesh_export_dialog: Box::new(save_mesh_dialog),
             mesh_export_rx: None,
             image_save_dialog: Box::new(save_image_dialog),
@@ -3546,6 +3559,8 @@ impl OrionApp {
         }
         // REL-07: the versions shown are this project's.
         self.versions = Default::default();
+        // INT-21: the project's own OpenFOAM installation becomes the one in use.
+        self.adopt_project_installation(&dir, &name);
         // MIL-07: the project's own handling marking. One that cannot be read is reported, so a
         // marked project is never taken for an unmarked one without the user knowing.
         self.marking = match project_store::marking::HandlingMarking::load(&dir, &name) {
@@ -3749,6 +3764,55 @@ impl OrionApp {
         tracing::info!("project opened");
         self.reattach_running_solver();
         Ok(())
+    }
+
+    /// INT-21: makes the installation saved with project `name` the one meshing, runs and
+    /// studies use (Settings > OpenFOAM shows it). A project with none saved (made before
+    /// projects kept one) is given the current choice.
+    fn adopt_project_installation(&mut self, dir: &Path, name: &str) {
+        match crate::project_openfoam::load(dir, name) {
+            Some(own) => {
+                if self.openfoam.choice.chosen.as_ref() != Some(&own) {
+                    tracing::info!(
+                        "project uses its own OpenFOAM installation ({} in {})",
+                        own.version.display_name(),
+                        own.distribution
+                    );
+                    self.openfoam.choice.chosen = Some(own.clone());
+                    self.openfoam.pending = Some(own);
+                }
+            }
+            None => {
+                if let Some(current) = self.openfoam.choice.chosen.clone() {
+                    if let Err(e) = crate::project_openfoam::save(dir, name, &current) {
+                        tracing::warn!("the project's OpenFOAM installation was not saved: {e}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// INT-21: Settings > OpenFOAM saved a choice; the open project keeps it.
+    fn save_project_installation(&mut self) {
+        let (Some(dir), Some(name), Some(chosen)) = (
+            self.open_project_dir.clone(),
+            self.open_project_name.clone(),
+            self.openfoam.choice.chosen.clone(),
+        ) else {
+            return;
+        };
+        if let Err(e) = crate::project_openfoam::save(&dir, &name, &chosen) {
+            tracing::warn!("the project's OpenFOAM installation was not saved: {e}");
+            self.project_banner = Some(ErrorBanner::new(
+                format!(
+                    "The OpenFOAM installation was not saved with project '{name}' ({}).",
+                    e.kind()
+                ),
+                "Check the project folder is writable, then save the choice again in Settings \
+                 > OpenFOAM.",
+                "Dismiss",
+            ));
+        }
     }
 
     /// REL-02: removes the open project's recovery segments (both generations, in the recovery
@@ -4736,7 +4800,11 @@ impl OrionApp {
             self.openfoam.open_screen(Some(invoker));
         }
         // S-07 is drawn over whichever tab is open. A changed choice is saved below.
-        let _settings_action = self.openfoam.render(ctx);
+        self.openfoam.project_name = self.open_project_name.clone();
+        let settings_action = self.openfoam.render(ctx);
+        if settings_action.choice_changed {
+            self.save_project_installation();
+        }
         // Settings pages: the tab strip on each page asks for another page; this page closes,
         // the other opens, and the control that opened Settings keeps the focus hand-over.
         let _general_action = self.general.render(ctx);
@@ -7470,6 +7538,15 @@ impl OrionApp {
                         self.post_processing.stamp =
                             self.export_stamp(&self.post_processing.case_dir.clone());
                         self.post_processing.export_vtk_to(&path);
+                    }
+                }
+                // INT-10: Export CGNS… writes the mesh and the shown results, stamped.
+                if std::mem::take(&mut self.post_processing.cgns_export_request) {
+                    let name = format!("{}.cgns", self.post_processing.case_name);
+                    if let Some(path) = (self.cgns_save_dialog)(&name) {
+                        self.post_processing.stamp =
+                            self.export_stamp(&self.post_processing.case_dir.clone());
+                        self.post_processing.export_cgns_to(&path);
                     }
                 }
                 if std::mem::take(&mut self.post_processing.image_export_request) {

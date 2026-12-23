@@ -24,6 +24,10 @@ pub struct ExportStamp {
 /// PNG text-chunk keywords.
 pub const PNG_IDENTITY_KEY: &str = "ORION-identity";
 pub const PNG_MARKING_KEY: &str = "ORION-marking";
+/// CGNS `Descriptor_t` node names (INT-10).
+pub const CGNS_MARKING_NODE: &str = "Marking";
+pub const CGNS_IDENTITY_NODE: &str = "Identity";
+pub const CGNS_IDENTITY_JSON_NODE: &str = "IdentityJson";
 
 const BANNER_PX: f32 = 13.0;
 const BANNER_PAD: usize = 6;
@@ -74,6 +78,23 @@ impl ExportStamp {
             }
             _ => format!("{comment}{text}"),
         }
+    }
+
+    /// INT-10: the stamp as named texts for a CGNS file's `Descriptor_t` nodes: the marking
+    /// lines, the identity lines and the identity as JSON. Empty for an empty stamp.
+    pub fn cgns(&self) -> Vec<(String, String)> {
+        let mut out = Vec::new();
+        if !self.marking.is_empty() {
+            out.push((
+                CGNS_MARKING_NODE.to_string(),
+                self.marking.lines().join("\n"),
+            ));
+        }
+        if let Some(identity) = &self.identity {
+            out.push((CGNS_IDENTITY_NODE.to_string(), identity.lines().join("\n")));
+            out.push((CGNS_IDENTITY_JSON_NODE.to_string(), identity.to_json()));
+        }
+        out
     }
 
     /// The lines under a picture: the marking first, then the identity.

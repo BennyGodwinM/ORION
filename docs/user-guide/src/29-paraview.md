@@ -18,6 +18,7 @@ ORION has no **Settings > ParaView** page, no **Open in ParaView** button and no
 
 | Button | File | Opens in ParaView as |
 |---|---|---|
+| **Export CGNS…** | A `.cgns` file (filter `CGNS mesh`) holding the mesh, the fields of the open result at the cell centres and the export stamp. | One unstructured zone; `U` arrives as one vector array. |
 | **Export VTK…** | A `.vtu` file (filter `VTK unstructured grid (ParaView)`) holding the mesh and the fields of the open result. | An unstructured grid with `p`, `U` and the other fields. |
 | **Export cell values…** | A CSV file with one row per cell. | A table; use **Table To Points** to turn it into points. |
 | **Export line (CSV)…** | The values along the line you probed. | A table. |

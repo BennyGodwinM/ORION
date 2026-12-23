@@ -39,6 +39,7 @@ pub mod parametric_cad;
 pub mod picking;
 pub mod plugins;
 pub mod project;
+pub mod project_openfoam;
 pub mod project_search;
 pub mod project_state;
 pub mod recent_projects;

@@ -938,8 +938,11 @@ impl ResolutionPanel {
             ami_zones: Vec::new(),
             // MSH-16: kept by the Mesh Workspace, set by its callers.
             adaptive: None,
-            legacy_level_min: None,
-            legacy_level_max: None,
+            // ARC-08.2: a pre-#55 level pair not yet carried over to the patches (the Mesh
+            // tab has not been shown since the project was opened) is saved again as it was,
+            // so a save in between loses nothing.
+            legacy_level_min: self.legacy_levels.map(|(min, _)| min),
+            legacy_level_max: self.legacy_levels.map(|(_, max)| max),
             // MSH-35 / MSH-34: kept by the Mesh Workspace, set by its callers.
             export_vtk: false,
             tuning: Default::default(),

@@ -285,10 +285,19 @@ pub struct MeshSettings {
     pub adaptive: Option<crate::adaptive::AdaptiveRefinement>,
     /// Project files written before issue #55 held one level pair for every surface. Read so
     /// the Mesh Workspace can carry those user-set levels over to each patch
-    /// (`MeshSettings::legacy_levels`); never written again.
-    #[serde(default, rename = "surface_level_min", skip_serializing)]
+    /// (`MeshSettings::legacy_levels`). Written again only while they have not been carried
+    /// over yet (ARC-08.2: a save before the Mesh tab is shown keeps them).
+    #[serde(
+        default,
+        rename = "surface_level_min",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub legacy_level_min: Option<u32>,
-    #[serde(default, rename = "surface_level_max", skip_serializing)]
+    #[serde(
+        default,
+        rename = "surface_level_max",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub legacy_level_max: Option<u32>,
     /// MSH-35: after the quality check, also write the mesh as VTK for ParaView with
     /// `foamToVTK` (`runner::MeshStage::FoamToVtk`). Off by default, which is also what an older

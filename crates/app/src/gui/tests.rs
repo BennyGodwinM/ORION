@@ -7081,6 +7081,56 @@ fn test_pst_13_export_vtk_and_cell_values_buttons_write_the_cases_cells() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// INT-10: Post-Processing's "Export CGNS…" asks where to save and writes the mesh and the
+/// shown time's cell fields as a CGNS file that reads back with the case's cell count, the
+/// results at the cell centres and the export stamp (identity and marking, MIL-03 / MIL-07).
+#[test]
+fn test_int_10_export_cgns_button_writes_the_cases_cells_results_and_stamp() {
+    use crate::screens::post_processing::CGNS_EXPORT_LABEL;
+    let (dir, case_dir, mut app, ctx) = s05_app("int10-cgns");
+    write_reference_case(&case_dir);
+    app.marking.saved.distribution = Some(project_store::marking::Distribution::A);
+    let output = open_s05(&ctx, &mut app, &[CGNS_EXPORT_LABEL]);
+    assert!(painted(&output, CGNS_EXPORT_LABEL));
+    let cells = fixtures::cell_centres().len();
+
+    let file = dir.join("out.cgns");
+    let f = file.clone();
+    app.cgns_save_dialog = Box::new(move |_| Some(f.clone()));
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, CGNS_EXPORT_LABEL);
+    let note = format!("Exported {cells} cells to out.cgns.");
+    let shown = settled_with(&ctx, &mut app, TALL_WINDOW, &[&note]);
+    assert!(painted(&shown, &note));
+
+    let mesh = meshing::cgns::read_cgns(&file).expect("the CGNS file reads back");
+    assert_eq!(mesh.owner.iter().max().map(|&c| c + 1), Some(cells));
+    let solution = meshing::cgns::read_cgns_solution(&file).unwrap();
+    assert!(solution.contains(&("p".to_string(), cells)), "{solution:?}");
+    assert!(
+        solution.contains(&("UX".to_string(), cells)),
+        "{solution:?}"
+    );
+
+    let stamp = meshing::cgns::read_cgns_stamp(&file).unwrap();
+    let get = |name: &str| {
+        stamp
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, t)| t.clone())
+            .unwrap_or_default()
+    };
+    assert!(
+        get(crate::export_stamp::CGNS_MARKING_NODE).contains("DISTRIBUTION STATEMENT A"),
+        "{stamp:?}"
+    );
+    assert!(
+        get(crate::export_stamp::CGNS_IDENTITY_NODE).contains("ORION"),
+        "{stamp:?}"
+    );
+    assert!(get(crate::export_stamp::CGNS_IDENTITY_JSON_NODE).starts_with('{'));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PST-13 / BAS-07, BAS-08: the VTK and CSV exports run on a background thread: a progress line
 /// and Cancel show while one runs, a second export cannot start, Cancel writes no file, and an
 /// uncancelled export finishes with the usual note.
@@ -8557,6 +8607,91 @@ fn test_tor_04_wjjeuwt_choice_survives_a_relaunch() {
         "OpenFOAM v2406   /usr/lib/openfoam/openfoam2406   (chosen)"
     ));
     force_stop_launch(app);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// INT-21 — Given two installations (v2406 and 11) and two projects, When the user chooses
+/// OpenFOAM 11 in Settings > OpenFOAM while project "Eleven" is open and v2406 while "Twenty"
+/// is open, Then reopening either project makes its own choice the one meshing and runs use,
+/// and the page says the choice is kept with the project.
+#[test]
+fn test_int_21_each_project_uses_the_installation_chosen_for_it() {
+    use crate::screens::openfoam_settings::SAVE_LABEL;
+    let dir = unique_dir("int21");
+    let (eleven, twenty) = (dir.join("eleven"), dir.join("twenty"));
+    std::fs::create_dir_all(&eleven).unwrap();
+    std::fs::create_dir_all(&twenty).unwrap();
+    let mut app = test_app();
+    with_installations(&mut app, &FixtureProbe::reference(), Some(v2406()));
+    let ctx = egui::Context::default();
+
+    // Project "Eleven": OpenFOAM 11 is chosen and saved while it is open.
+    project_in(&mut app, &eleven, "Eleven", crate::project::Units::Meters);
+    app.openfoam.open_screen(None);
+    let note = crate::project_openfoam::settings_note("Eleven");
+    let output = shown(
+        &ctx,
+        &mut app,
+        &[
+            "OpenFOAM v2406   /usr/lib/openfoam/openfoam2406   (chosen)",
+            note.as_str(),
+        ],
+    );
+    let output = click(&ctx, &mut app, &output, "OpenFOAM 11   /opt/openfoam11");
+    click(&ctx, &mut app, &output, SAVE_LABEL);
+    frame(&ctx, &mut app, vec![]);
+    assert_eq!(
+        crate::project_openfoam::load(&eleven, "Eleven"),
+        Some(v11())
+    );
+    app.openfoam.close_screen(&ctx);
+
+    // Project "Twenty": made while 11 is in use, then v2406 is chosen for it.
+    project_in(&mut app, &twenty, "Twenty", crate::project::Units::Meters);
+    assert_eq!(
+        crate::project_openfoam::load(&twenty, "Twenty"),
+        Some(v11())
+    );
+    app.openfoam.open_screen(None);
+    let note = crate::project_openfoam::settings_note("Twenty");
+    let output = shown(
+        &ctx,
+        &mut app,
+        &["OpenFOAM 11   /opt/openfoam11   (chosen)", note.as_str()],
+    );
+    let output = click(
+        &ctx,
+        &mut app,
+        &output,
+        "OpenFOAM v2406   /usr/lib/openfoam/openfoam2406",
+    );
+    click(&ctx, &mut app, &output, SAVE_LABEL);
+    frame(&ctx, &mut app, vec![]);
+    app.openfoam.close_screen(&ctx);
+    assert_eq!(
+        crate::project_openfoam::load(&twenty, "Twenty"),
+        Some(v2406())
+    );
+    assert_eq!(
+        crate::project_openfoam::load(&eleven, "Eleven"),
+        Some(v11())
+    );
+
+    // Reopening each project brings back its own installation as the one in use (meshing,
+    // runs and studies take `usable()`, test_tor_04_ypbpmsh).
+    for (folder, name, expected) in [
+        (&eleven, "Eleven", v11()),
+        (&twenty, "Twenty", v2406()),
+        (&eleven, "Eleven", v11()),
+    ] {
+        app.load_project(folder, name).expect("the project opens");
+        frame(&ctx, &mut app, vec![]);
+        assert_eq!(app.openfoam.usable().ok(), Some(expected), "{name}");
+        assert_eq!(
+            app.openfoam.choice.chosen.as_ref(),
+            app.openfoam.usable().ok().as_ref()
+        );
+    }
     let _ = std::fs::remove_dir_all(dir);
 }
 
