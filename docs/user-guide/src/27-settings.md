@@ -119,7 +119,7 @@ The interval bounds the work a crash can lose. A crash costs at most that many s
 
 ## Settings > All settings {#sec:settings-all}
 
-This page lists all 20 application settings, grouped as **General**, **Run & Monitor** and **Post-Processing**, with the same values as the other pages. Use it to reach a setting by name.
+This page lists all 24 application settings, grouped as **General**, **Run & Monitor**, **Post-Processing** and **Updates**, with the same values as the other pages. Use it to reach a setting by name.
 
 1. Open the **All settings** tab of any Settings page, or run **All Settings…** from the command palette.
 2. Type part of a name or a group in **Search settings**. With no match the page says `No setting matches that search. Clear the search box to see all.`
@@ -150,6 +150,10 @@ This page lists all 20 application settings, grouped as **General**, **Run & Mon
 | Post-Processing | **Colour map** | Viridis, Rainbow, Cool to warm, Grey, Heat | Viridis |
 | Post-Processing | **Colour range** | Latest, Automatic | Latest |
 | Post-Processing | **Contour levels** | 1 to 50 | 10 |
+| General | **Network access** | Open, Approved hosts only, No network | Open |
+| Updates | **Update source** | None, Local folder, URL | None |
+| Updates | **Update location** | a folder, a network share or an http:// address | empty |
+| Updates | **Update channel** | Stable, Preview | Stable |
 
 : Application settings. {#tbl:settings-all}
 
@@ -194,6 +198,25 @@ This page edits the interface colours as text. Every colour is one line of `them
 
 Settings that belong to one screen sit on that screen, not on the pages above. Each long screen has a **Show advanced options** check box that reveals less common options, and a **Search <screen> options** box (@sec:tour-advanced). The choice is per tab. **Toggle Advanced Options** in the command palette flips it for the open tab.
 
+## Updates {#sec:settings-updates}
+
+ORION looks for an update only when you ask. It never checks on its own.
+
+1. In **Settings > All settings**, under **Updates**, set **Update source**: **None** (the default), **Local folder** (a folder or network share) or **URL**.
+2. Set **Update location** to the folder, or to the `http://` address of the update feed. `https://` addresses are not supported.
+3. Leave **Update channel** at **Stable**, or choose **Preview** to be offered preview releases as well.
+4. Click **Save**, then open **Help > About ORION** and click **Check for Updates**.
+
+**Expected result.** A newer release signed with ORION's key is offered with its release notes. **Not now** (the default, or Escape) changes nothing. **Install update** installs it; close and reopen ORION to use it. If a solver run is active, the dialog warns you; installing does not stop the run.
+
+With **None**, and with a local folder, ORION makes no network request. With a URL, one check is one request that carries only the address: no version, project data or personal data. The package is downloaded after you choose **Install update**. **Network access** (@sec:settings-all) also applies to it.
+
+A local folder holds an unzipped update package (`manifest.json`, `manifest.sig` and the files), or one subfolder per release. For a URL, write the feed with `orion-release feed <feed.json> <package-folder>...` and serve the feed beside those folders.
+
+## Crash reports {#sec:settings-crash}
+
+If ORION crashes, it writes a report (the error, the recent log lines and the application state, which names your projects and folders) to `%APPDATA%\ORION\crash-pending\` on your computer. At the next start it asks: **Save report…** copies it to a file you choose, **Delete report** removes it, **Ask me later** (the default) keeps it. ORION never sends it. A crash inside a graphics driver or other native code may leave no report.
+
 ## About
 
 **Help > About ORION**, or the version button `ORION v0.1.0` on the workflow bar, opens the **About ORION** dialog. It shows `ORION v0.1.0`, the current theme, the OpenFOAM notice, the OpenCASCADE notice and a collapsible list of the open-source libraries ORION contains, with their licences. The OpenFOAM notice states that OpenFOAM is licensed under GPL-3.0-or-later, that it runs as a separate program and is not linked into ORION, that ORION is not approved or endorsed by OpenCFD Ltd or the OpenFOAM Foundation, and that OpenFOAM is a registered trademark of OpenCFD Ltd. The OpenCASCADE notice states that STEP import uses OpenCASCADE, licensed under the LGPL 2.1. Click **Close** or press Escape.
@@ -222,6 +245,7 @@ All files are in `%APPDATA%\ORION\`.
 | Interface colours | `theme.txt` |
 | Keyboard shortcuts | `shortcuts.txt` |
 | The application log | `logs\orion.log`, rotated, at most 100 MB in all |
+| A crash report you have not answered | `crash-pending\crash-report.txt` |
 
 : Application state. {#tbl:app-state}
 

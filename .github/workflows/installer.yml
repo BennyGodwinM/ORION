@@ -49,6 +49,17 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
 
+      - name: VER-22 public key for in-app updates (when a signing key is configured)
+        shell: pwsh
+        env:
+          ORION_RELEASE_KEY: ${{ secrets.ORION_RELEASE_KEY }}
+        run: |
+          if ($env:ORION_RELEASE_KEY) {
+            $pub = cargo run --release -q -p release-update -- public-key
+            if ($LASTEXITCODE) { throw "could not derive the update public key" }
+            "ORION_UPDATE_PUBLIC_KEY=$pub" >> $env:GITHUB_ENV
+          }
+
       - name: Build orion.exe
         env:
           ORION_BUILD_ID: ${{ github.sha }}

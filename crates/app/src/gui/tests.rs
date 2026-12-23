@@ -22209,3 +22209,63 @@ mod terminology_audit;
 // INT-07: the link to the CAD file and the offer to update the geometry.
 mod cad_link;
 mod mesh_export;
+
+/// VER-23: with a solver run active, the update offer warns in 10 of 10 trials, and installing
+/// does not stop the run.
+#[test]
+fn test_ver_23_ten_update_offers_during_a_run_warn_and_leave_it_running() {
+    use crate::screens::update_dialog::{Target, INSTALL_LABEL, RUN_ACTIVE_WARNING};
+    let (dir, _, _, mut app, ctx) = s04_app("ver23-run");
+    tall_window();
+    queue_stub_backends(&mut app, vec![StubBackend::new().with_keeps_running()]);
+    let output = frames_until_visible(&ctx, &mut app, &["Run"]);
+    press_and_release(&ctx, &mut app, &output, "Run");
+    assert!(app.run_monitoring.is_running());
+
+    for trial in 0..10 {
+        let root = dir.join(format!("update-{trial}"));
+        let (package, install) = (root.join("package"), root.join("install"));
+        std::fs::create_dir_all(&package).unwrap();
+        std::fs::create_dir_all(&install).unwrap();
+        std::fs::write(package.join("orion.exe"), "new").unwrap();
+        std::fs::write(install.join("orion.exe"), "old").unwrap();
+        let (secret, public) = release_update::generate_keypair();
+        release_update::write_signed_manifest(&package, "99.0.0", "What changed.", &secret)
+            .unwrap();
+        app.update.target = Target {
+            public_key: public,
+            installed_version: env!("CARGO_PKG_VERSION").to_string(),
+            program: Some(install.join("orion.exe")),
+            app_dir: Some(root.clone()),
+        };
+        use crate::app_settings::{UPDATE_LOCATION, UPDATE_SOURCE};
+        app.settings.set(UPDATE_SOURCE, "Local folder").unwrap();
+        app.settings
+            .set(UPDATE_LOCATION, package.to_str().unwrap())
+            .unwrap();
+        app.show_about = true;
+        let output = frames_until_visible(&ctx, &mut app, &["Check for Updates"]);
+        click(&ctx, &mut app, &output, "Check for Updates");
+        frames_until_visible(&ctx, &mut app, &[INSTALL_LABEL]);
+        // The dialog takes its final size over its first frames.
+        frame(&ctx, &mut app, vec![]);
+        let output = frame(&ctx, &mut app, vec![]);
+        assert!(painted(&output, RUN_ACTIVE_WARNING), "trial {trial}");
+        assert!(painted(&output, "What changed."), "trial {trial}");
+        click(&ctx, &mut app, &output, INSTALL_LABEL);
+        while app.update.busy() {
+            std::thread::sleep(Duration::from_millis(2));
+            frame(&ctx, &mut app, vec![]);
+        }
+        let after = frame(&ctx, &mut app, vec![]);
+        assert_eq!(
+            std::fs::read_to_string(install.join("orion.exe")).unwrap(),
+            "new",
+            "{:?}",
+            text_list(&after)
+        );
+        assert!(app.run_monitoring.is_running(), "trial {trial}");
+        app.update.open = false;
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

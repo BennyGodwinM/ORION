@@ -28,6 +28,8 @@ pub enum Kind {
     Positive,
     /// A number greater than 0, or `none`.
     PositiveOrNone,
+    /// One line of text; may be empty.
+    Text,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -60,9 +62,15 @@ pub const COLOUR_RANGE: &str = "Colour range";
 pub const CONTOUR_LEVELS: &str = "Contour levels";
 /// INT-24: whether ORION may open a network connection (`network_policy`).
 pub const NETWORK_MODE: &str = "Network access";
+/// VER-22: where an update check looks (`update_check`).
+pub const UPDATE_SOURCE: &str = "Update source";
+/// VER-22: the folder, share or URL of the update source.
+pub const UPDATE_LOCATION: &str = "Update location";
+/// VER-24: which releases are offered.
+pub const UPDATE_CHANNEL: &str = "Update channel";
 
 /// Every setting, in the order the screen and the file list them.
-pub const DEFS: [Def; 21] = [
+pub const DEFS: [Def; 24] = [
     Def {
         name: THEME,
         group: "General",
@@ -190,6 +198,24 @@ pub const DEFS: [Def; 21] = [
         kind: Kind::Choice(&["Open", "Approved hosts only", "No network"]),
         default: "Open",
     },
+    Def {
+        name: UPDATE_SOURCE,
+        group: "Updates",
+        kind: Kind::Choice(&["None", "Local folder", "URL"]),
+        default: "None",
+    },
+    Def {
+        name: UPDATE_LOCATION,
+        group: "Updates",
+        kind: Kind::Text,
+        default: "",
+    },
+    Def {
+        name: UPDATE_CHANNEL,
+        group: "Updates",
+        kind: Kind::Choice(&["Stable", "Preview"]),
+        default: "Stable",
+    },
 ];
 
 pub fn def(name: &str) -> Option<&'static Def> {
@@ -206,6 +232,7 @@ impl Kind {
             Kind::Whole(min, max) => format!("a whole number from {min} to {max}"),
             Kind::Positive => "a number greater than 0".to_string(),
             Kind::PositiveOrNone => "a number greater than 0, or none".to_string(),
+            Kind::Text => "a folder, a network share or an http:// address".to_string(),
         }
     }
 }
@@ -244,6 +271,8 @@ pub fn check(def: &Def, text: &str) -> Result<String, String> {
             .map(|n| n.to_string())
             .ok_or_else(problem),
         Kind::Positive => positive(text).map(|_| text.to_string()).ok_or_else(problem),
+        Kind::Text if text.chars().any(char::is_control) => Err(problem()),
+        Kind::Text => Ok(text.to_string()),
         Kind::PositiveOrNone => {
             if text.eq_ignore_ascii_case("none") || text.is_empty() {
                 Ok("none".to_string())
@@ -357,20 +386,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_uix_27_there_are_21_settings_with_valid_defaults() {
-        assert_eq!(DEFS.len(), 21);
+    fn test_uix_27_there_are_24_settings_with_valid_defaults() {
+        assert_eq!(DEFS.len(), 24);
         for d in &DEFS {
             assert_eq!(check(d, d.default).as_deref(), Ok(d.default), "{}", d.name);
         }
         let mut names: Vec<_> = DEFS.iter().map(|d| d.name).collect();
         names.sort_unstable();
         names.dedup();
-        assert_eq!(names.len(), 21, "names are unique");
+        assert_eq!(names.len(), 24, "names are unique");
     }
 
     #[test]
     fn test_uix_27_the_file_and_the_values_round_trip_for_every_setting() {
-        // Change each of the 21 settings, write the file, read it back: the same values.
+        // Change each of the settings, write the file, read it back: the same values.
         let changed = [
             "Dark",
             "in",
@@ -392,6 +421,10 @@ mod tests {
             "Heat",
             "Automatic",
             "20",
+            "No network",
+            "URL",
+            "http://updates.example/feed.json?a=b",
+            "Preview",
         ];
         let mut values = Values::default();
         for (d, new) in DEFS.iter().zip(changed) {

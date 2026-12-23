@@ -1014,6 +1014,10 @@ struct OrionApp {
     settings_problems: Vec<crate::app_settings::LineProblem>,
     /// Settings > All settings (UIX-27).
     all_settings: crate::screens::all_settings::AllSettingsScreen,
+    /// VER-22/23: Help > About > Check for Updates.
+    update: crate::screens::update_dialog::UpdateDialog,
+    /// VER-14: the consent prompt for the last crash's report.
+    crash_prompt: crate::screens::crash_prompt::CrashPrompt,
     /// UIX-25: Settings > Theme, the theme file (`theme.txt` beside `settings.txt`).
     theme_screen: crate::screens::theme_settings::ThemeScreen,
     theme_path: Option<PathBuf>,
@@ -1517,6 +1521,10 @@ impl OrionApp {
             .and_then(|f| f.path().parent())
             .map(|dir| dir.join(crate::app_settings::SETTINGS_FILE_NAME));
         app.load_settings_file();
+        if let Some(dir) = file.as_ref().and_then(|f| f.path().parent()) {
+            app.update.target.app_dir = Some(dir.to_path_buf());
+            app.crash_prompt.check(dir);
+        }
         app.theme_path = app
             .settings_path
             .as_ref()
@@ -1729,6 +1737,8 @@ impl OrionApp {
             settings_path: None,
             settings_problems: Vec::new(),
             all_settings: Default::default(),
+            update: Default::default(),
+            crash_prompt: Default::default(),
             theme_screen: Default::default(),
             theme_path: None,
             theme_problems: Vec::new(),
@@ -4057,6 +4067,8 @@ impl OrionApp {
     /// Keyboard & focus: any modal dialog open disables every other control.
     fn any_modal_open(&self) -> bool {
         self.openfoam.open
+            || self.update.open
+            || self.crash_prompt.open
             || self.general.open
             || self.shortcuts.open
             || self.mesh.modal_open()
@@ -4703,6 +4715,7 @@ impl OrionApp {
             // drawn after it does not close with it), and focus starts on its one button.
             let escape = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
             let first_frame = !self.about_focused;
+            let mut check_updates = false;
             egui::Window::new("About ORION")
                 .collapsible(false)
                 .resizable(false)
@@ -4757,6 +4770,13 @@ impl OrionApp {
                                 }
                             });
                     });
+                    if ui
+                        .button(CHECK_UPDATES_LABEL)
+                        .on_hover_text("Look for a newer version at the source set in Settings")
+                        .clicked()
+                    {
+                        check_updates = true;
+                    }
                     let close = ui
                         .button("Close")
                         .on_hover_text("Close the About window (Escape)");
@@ -4768,6 +4788,10 @@ impl OrionApp {
                     }
                 });
             self.about_focused = true;
+            if check_updates {
+                self.show_about = false;
+                self.update.check(&self.settings, ctx, None);
+            }
             if escape {
                 self.show_about = false;
             }
@@ -4820,6 +4844,21 @@ impl OrionApp {
             self.all_settings
                 .show_values(&self.settings, self.settings_problems.clone());
             self.all_settings.notice = Some("Settings reloaded from settings.txt.".to_string());
+        }
+        // VER-23: any solver run counts; installing does not stop it.
+        let run_active =
+            self.run_monitoring.is_running() || self.history_trust.convergence.is_running();
+        if self.update.render(ctx, run_active) {
+            self.open_all_settings_screen(None);
+        }
+        if self.crash_prompt.render(ctx) {
+            if let Some(dest) = rfd::FileDialog::new()
+                .set_file_name("orion-crash-report.txt")
+                .add_filter("Text", &["txt"])
+                .save_file()
+            {
+                self.crash_prompt.save_to(&dest);
+            }
         }
         let shortcuts_action = self.shortcuts.render(ctx);
         if let Some(keymap) = shortcuts_action.saved {
@@ -4962,6 +5001,8 @@ const ABOUT_LIBRARIES_HEADING: &str = "Open-source libraries and their licences"
 /// the dependency graph and checked by `spec-check`'s `third_party_licences` test.
 const THIRD_PARTY_LICENCES: &str = include_str!("third_party_licences.txt");
 
+/// VER-22: the About window's update button.
+const CHECK_UPDATES_LABEL: &str = "Check for Updates";
 /// UIX-29: the About window's heading for fonts and pictures.
 const ABOUT_ASSETS_HEADING: &str = "Fonts and pictures and their licences";
 
@@ -5204,6 +5245,8 @@ impl eframe::App for OrionApp {
         self.general.filter_modal_input(raw_input);
         self.shortcuts.filter_modal_input(raw_input);
         self.all_settings.filter_modal_input(raw_input);
+        self.update.filter_modal_input(raw_input);
+        self.crash_prompt.filter_modal_input(raw_input);
         self.theme_screen.filter_modal_input(raw_input);
         self.setup_guide.filter_modal_input(raw_input);
     }
@@ -10168,6 +10211,10 @@ pub fn run(app_data: Option<std::path::PathBuf>, backend: ExecutionBackend) {
             "gui",
             &format!("network-access={}", policy.mode.label()),
         );
+    }
+    // VER-14: a panic leaves a report on this computer; the next start asks what to do with it.
+    if let (Some(dir), Some(state)) = (policy_dir.as_deref(), state_file.as_ref()) {
+        crate::crash_report::install_hook(dir.to_path_buf(), state.path().to_path_buf());
     }
     let mut instance_guard = match single_instance::acquire_or_focus_with(
         &lock_name,

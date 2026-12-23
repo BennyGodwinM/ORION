@@ -14,11 +14,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - A roll-back or change suppression wrote the project file without its format version and checksum, so the next open made a needless migration backup and the file was not protected by the damage check.
 
 ### Added
-
 - ADV-02 (Passing): a chemistry and thermal nonequilibrium warning above a stagnation temperature of 2000 K, shown with the limit in the flow calculator and on a compressible case. `docs/nonequilibrium.md`.
 - ADV-05 (Passing): adiabatic, isothermal or radiative-equilibrium walls for compressible cases; the radiative wall is within 0.001 percent of the hand calculation on OpenFOAM v2406. `docs/wall-thermal.md`.
 - ADV-15 (Passing): a steady solver at an angle of attack of 12 degrees or more warns and offers the time-accurate family. `docs/separated-flow.md`.
 - ADV-16 (Passing): a `movingGround` velocity type for Wall patches. `docs/moving-ground.md`.
+- Help > About > Check for Updates: a signed update from a folder, network share or `http://` URL set in Settings > All settings > Updates (default: none), with release notes and confirmation before install, a warning while a solver runs, and stable or preview channel (VER-22..24).
+- After a crash, ORION asks at the next start whether to save or delete the report it wrote on this computer; it is never sent (VER-14).
 
 ### Changed
 - Case Setup (AVIDES-style redesign): a numbered step bar (1 Patch Roles, 2 Boundary Conditions, 3 Numerics, 4 Review) with each step marked done, current or to do in words; each step's form and the Physics and Solver family choices sit in cards; Next is the accent button; the page is at most 1100 px wide on large windows. The "Step 1 of 4" line is gone (the step bar says it, and the screen reader reads "Step 1 of 4: Patch Roles, current"). Nothing removed. Checked in the real app at 1024 by 768 and 1920 by 1080.

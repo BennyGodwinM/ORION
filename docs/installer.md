@@ -59,7 +59,9 @@ platform (notice text equals the About window's, no administrator-only paths, no
   `secret=` value as the repository secret `ORION_RELEASE_KEY`, and keep the `public=` value for
   the key built into ORION. Without the secret, a tag release fails on purpose and other runs sign
   with a throwaway key (the step summary says so).
-- The update check, source setting and install step inside the application (VER-17, VER-22):
-  `crates/release-update` verifies and applies a package and rolls back (`orion-release apply`,
-  `rollback`), but the app does not call it yet, and the public key is not built in yet.
+- The update check and install are in the application (Help > About > Check for Updates,
+  VER-22..24). The release build reads the public key from `ORION_UPDATE_PUBLIC_KEY`, which the
+  installer workflow derives from `ORION_RELEASE_KEY`; a build without it trusts no update. An
+  in-app install on a real Windows installation has not been tried, and a per-machine install
+  needs write access to the install folder.
 - The clean-machine MIL-15 run with a file-system monitor.

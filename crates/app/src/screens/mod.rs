@@ -46,3 +46,6 @@ pub mod study_validation;
 pub mod surface_averages;
 pub mod template_picker;
 pub mod theme_settings;
+
+pub mod crash_prompt;
+pub mod update_dialog;

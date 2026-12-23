@@ -26,6 +26,7 @@ post-processing = { path = "../post-processing" }
 numerical-trust = { path = "../numerical-trust" }
 study = { path = "../study" }
 step-import = { path = "../step-import" }
+release-update = { path = "../release-update" }
 clap = { version = "4", features = ["derive"] }
 regex = "1"
 # Issue #92: Ctrl+C stops a headless sweep cleanly (its running OpenFOAM processes too).
@@ -68,6 +69,7 @@ notify-rust = { version = "4", default-features = false }
 winresource = "0.1"
 
 [dev-dependencies]
+tempfile = "3"
 assert_cmd = "2"
 predicates = "3"
 # GEO-14: checks the viewport shader is valid WGSL (the version wgpu uses).

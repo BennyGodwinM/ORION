@@ -742,7 +742,7 @@ In this section, a check marked with the word "published" uses the reference val
 | VER-11.2 | Requirements with no priority or no pass criterion | equal to 0 | requirements | Document script | \[ \] |
 | VER-12.1 | Requirements with no test or code module in the traceability table | equal to 0 | requirements | Script over the table | \[ \] |
 | VER-13.1 | Releases with no release notes or no known-issues list | equal to 0 | releases | Check before publishing | \[ \] |
-| VER-14.1 | Crash reports sent with no consent | equal to 0 | reports | Force a crash | \[ \] |
+| VER-14.1 | Crash reports sent with no consent | equal to 0 | reports | Force a crash | \[x\] |
 | VER-15.1 | Libraries with an unapproved licence | equal to 0 | libraries | Licence scan | \[ \] |
 | VER-16.1 | Installer or executables with an invalid signature | equal to 0 | files | Windows signature check | \[ \] |
 | VER-16.2 | SmartScreen blocks on a clean machine | equal to 0 | blocks | Run the installer | \[ \] |
@@ -759,9 +759,9 @@ In this section, a check marked with the word "published" uses the reference val
 | VER-22.1 | Network requests in 24 hours with the update source set to none | equal to 0 | requests | A network trace of an idle and a working session | \[ \] |
 | VER-22.2 | Network requests when a local folder holds a newer signed package | equal to 0 | requests | A network trace while the update is offered and installed | \[ \] |
 | VER-22.3 | Bytes of project data or personal data sent in an update check to a URL | equal to 0 | bytes | A proxy records the request body of 10 checks | \[ \] |
-| VER-23.1 | Installs that start without a confirmation or without release notes shown first | equal to 0 | installs | 10 scripted updates | \[ \] |
-| VER-23.2 | Active solver runs stopped or not warned about during an update offer | equal to 0 | runs | 10 trials with a run active | \[ \] |
-| VER-24.1 | Preview releases offered with the stable channel chosen | equal to 0 | releases | A test feed of 5 stable and 5 preview releases | \[ \] |
+| VER-23.1 | Installs that start without a confirmation or without release notes shown first | equal to 0 | installs | 10 scripted updates | \[x\] |
+| VER-23.2 | Active solver runs stopped or not warned about during an update offer | equal to 0 | runs | 10 trials with a run active | \[x\] |
+| VER-24.1 | Preview releases offered with the stable channel chosen | equal to 0 | releases | A test feed of 5 stable and 5 preview releases | \[x\] |
 
 ### 7.3 Military Standards Alignment (MIL)
 
