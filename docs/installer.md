@@ -21,6 +21,13 @@ plus a Start menu shortcut (and a desktop shortcut when chosen) and a per-user A
 entry. OpenFOAM and WSL2 are not installed (ARC-02 excludes them); the notice page says how to get
 them.
 
+**Example cases** (UIX-21) are an optional component, selected by default in a full
+installation. Setup unpacks them into the `examples` folder of the installation from the pack file
+`orion-examples-<version>.7z` that ships beside the setup program; without that file the
+installation goes on without examples. The workflow builds the pack from `docs/examples/pack/`,
+checks it (`cargo run -p example-pack -- check`), and compares the installed files with it. Building
+the installer needs Inno Setup 6.5 or later (`extractarchive`).
+
 The uninstaller removes exactly those files. Projects, cases and `%APPDATA%\ORION` (settings,
 logs, recovery files) stay on the disk (VER-08).
 

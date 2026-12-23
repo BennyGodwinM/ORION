@@ -133,7 +133,10 @@ fn test_ver_08_uninstaller_keeps_user_projects_and_settings() {
     assert!(!code.contains("deltree") && !code.contains("deletefile"));
     // Every installed file goes to the program folder, never to a user-data folder.
     for line in section(&text, "Files") {
-        assert!(line.contains("DestDir: \"{app}\""), "{line}");
+        assert!(
+            line.contains("DestDir: \"{app}\"") || line.contains("DestDir: \"{app}\\examples\""),
+            "{line}"
+        );
     }
 }
 
@@ -156,7 +159,8 @@ fn test_ver_08_installer_sources_icon_and_version_resolve() {
             .strip_prefix("Source: \"")
             .and_then(|r| r.split('"').next())
             .unwrap();
-        if source.starts_with("{#") {
+        // `{src}`: a file beside the setup program (the example pack), not in the repository.
+        if source.starts_with("{#") || source.starts_with("{src}") {
             continue;
         }
         assert!(
@@ -225,4 +229,26 @@ fn test_the_mit_licence_file_is_declared_and_installed() {
     assert!(section(&iss(), "Files")
         .iter()
         .any(|l| l.contains("\"..\\LICENSE\"") && l.contains("DestName: \"LICENSE.txt\"")));
+}
+
+/// UIX-21: the examples are an optional component read from a pack file beside the installer.
+#[test]
+fn test_uix_21_examples_are_an_optional_component_from_a_pack_file() {
+    let text = iss();
+    assert!(section(&text, "Components")
+        .iter()
+        .any(|l| l.contains("Name: \"examples\"") && !l.contains("fixed")));
+    assert!(section(&text, "Files").iter().any(|l| {
+        l.contains("{src}\\orion-examples-{#AppVersion}.7z")
+            && l.contains("extractarchive")
+            && l.contains("Components: examples")
+    }));
+    let wf = read(".github/workflows/installer.yml");
+    for needle in [
+        "example-pack -- check",
+        "example-pack -- release-check",
+        "orion-examples-",
+    ] {
+        assert!(wf.contains(needle), "installer.yml lacks {needle}");
+    }
 }

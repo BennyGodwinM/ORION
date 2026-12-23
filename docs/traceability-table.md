@@ -387,8 +387,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-18 | P1  | 9   | A    | Grey-scale screenshots of workflow bar, mesh report, residual plot          | In progress |
 | UIX-19 | P1  | 9   | S    | Offline wiki open, page count, 20-term search                               | Not started |
 | UIX-20 | P1  | 9   | S    | Hover test on 200 links, link check                                         | Not started |
-| UIX-21 | P1  | 9   | A    | Example manifest check, 2 or more per solver type and application           | Not started |
-| UIX-22 | P1  | 9   | S    | 10 guides followed, 100 help buttons                                        | Not started |
+| UIX-21 | P1  | 9   | A    | Example manifest check, 2 or more per solver type and application. Manifest checks (UIX-21.1, .2, .4, .6) pass on 28 examples in docs/examples/pack/; runs took 2 to 320 s on a 4-core Linux machine, not the reference machine (.3); install with the pack (.5) awaits the Windows installer workflow | In progress |
+| UIX-22 | P1  | 9   | S    | 10 guides followed, 100 help buttons. Every example has a generated guide with expected result and tolerance (.1); guides cannot yet open their case in the application, 10 guides have not been followed by a tester, and the offline wiki and help-button links do not exist yet | In progress |
 | UIX-23 | P0  | 1   | S    | Theme switch timing, 10 OS theme changes                                    | Passing     |
 | UIX-24 | P1  | 7   | A    | Contrast scan of 20 screens (dark theme only since 22 Dec, see 7.4)         | Passing     |
 | UIX-25 | P1  | 7   | S    | 10-token theme file, 20 invalid theme files                                 | Passing     |
@@ -405,7 +405,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-36 | P0  | 2   | S    | Unit cube and sphere, 6 pick modes, box select                              | Passing     |
 | UIX-37 | P1  | 1   | A    | Panel audit, 20-option search                                               | Passing     |
 | UIX-38 | P1  | 9   | S    | Clean install, size script                                                  | In progress |
-| UIX-39 | P1  | 9   | S    | Example manifests, network trace of a full session                          | Not started |
+| UIX-39 | P1  | 9   | S    | Example manifests, network trace of a full session. Every manifest names the version range and OpenFOAM line (.1); the network trace of a session opening the wiki and 10 examples (.2) is not run | In progress |
 | UIX-40 | P1  | 7   | S    | Scripted monitor removal, scale-change test on 100 and 150 percent monitors | Not started |
 | UIX-41 | P1  | 1   | S    | Source scan, test-language audit of 20 screens, non-ASCII path run          | In progress |
 
@@ -533,7 +533,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | VER-17 | P1  | 9   | S    | Bad-signature update and rollback test                                                | In progress |
 | VER-18 | P0  | 9   | S    | One project per earlier released version, backup check                                | Passing     |
 | VER-19 | P1  | 0   | A    | Two builds on two machines, checksum compare                                          | Passing     |
-| VER-20 | P1  | 9   | A    | Release check of example results per solver type and application                      | Not started |
+| VER-20 | P1  | 9   | A    | Release check of example results per solver type and application                      | Passing     |
 | VER-21 | P1  | 9   | S    | Release script run on a clean runner from one tag                                     | In progress |
 | VER-22 | P1  | 9   | S    | 24-hour network trace with each of the 3 update sources                               | In progress |
 | VER-23 | P1  | 9   | S    | 10 scripted updates, with and without an active run                                   | Passing     |

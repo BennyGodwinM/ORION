@@ -67,6 +67,16 @@ CloseApplications=yes
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+; UIX-21: the example cases are an optional component, unpacked from the pack file that ships
+; beside the setup program (orion-examples-<version>.7z; needs Inno Setup 6.5 or later). Without
+; the pack file the installation goes on without them.
+[Types]
+Name: "full"; Description: "Full installation"
+Name: "custom"; Description: "Custom installation"; Flags: iscustom
+
+[Components]
+Name: "examples"; Description: "Example cases"; Types: full
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
@@ -86,6 +96,7 @@ Source: "licences\font-emoji-icon-font-MIT.txt"; DestDir: "{app}"; DestName: "LI
 Source: "licences\font-inter-OFL.txt"; DestDir: "{app}"; DestName: "LICENCE-font-inter-OFL.txt"; Flags: ignoreversion
 Source: "licences\font-jetbrains-mono-OFL.txt"; DestDir: "{app}"; DestName: "LICENCE-font-jetbrains-mono-OFL.txt"; Flags: ignoreversion
 Source: "..\CHANGELOG.md"; DestDir: "{app}"; DestName: "RELEASE-NOTES.md"; Flags: ignoreversion
+Source: "{src}\orion-examples-{#AppVersion}.7z"; DestDir: "{app}\examples"; Flags: external extractarchive recursesubdirs createallsubdirs ignoreversion skipifsourcedoesntexist; Components: examples
 
 [Icons]
 Name: "{autoprograms}\ORION"; Filename: "{app}\orion.exe"; Comment: "OpenFOAM Research and Integrated Optimization Navigator"

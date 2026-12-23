@@ -492,13 +492,13 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-20.1 | Time to show the preview box, for each of 200 random links | less than 300 | ms | Scripted hover test | \[ \] |
 | UIX-20.2 | Cross-references and citations with no summary | equal to 0 | links | Link check of all pages | \[ \] |
 | UIX-20.3 | Summaries longer than 40 words | equal to 0 | summaries | Word count of every summary | \[ \] |
-| UIX-21.1 | Solver types with fewer than 2 example cases | equal to 0 | solver types | Manifest check | \[ \] |
-| UIX-21.2 | Applications with fewer than 2 example cases | equal to 0 | applications | Manifest check | \[ \] |
+| UIX-21.1 | Solver types with fewer than 2 example cases | equal to 0 | solver types | Manifest check | \[x\] |
+| UIX-21.2 | Applications with fewer than 2 example cases | equal to 0 | applications | Manifest check | \[x\] |
 | UIX-21.3 | Run time of each example case on the reference machine | less than 10 | min | Timed run of every example | \[ \] |
-| UIX-21.4 | Advanced options used in an example case | equal to 0 | options | Scan of example settings against the advanced option list | \[ \] |
+| UIX-21.4 | Advanced options used in an example case | equal to 0 | options | Scan of example settings against the advanced option list | \[x\] |
 | UIX-21.5 | Listed examples missing from the disk after an install with the examples component | equal to 0 | files | Install with the component, then compare the disk with the manifest | \[ \] |
-| UIX-21.6 | Example cases with more than 1 goal | equal to 0 | examples | Manifest check of the goal field | \[ \] |
-| UIX-22.1 | Guides with no expected result and no tolerance | equal to 0 | guides | Guide scan | \[ \] |
+| UIX-21.6 | Example cases with more than 1 goal | equal to 0 | examples | Manifest check of the goal field | \[x\] |
+| UIX-22.1 | Guides with no expected result and no tolerance | equal to 0 | guides | Guide scan | \[x\] |
 | UIX-22.2 | Manual file edits needed to follow a guide, for each of 10 random guides | equal to 0 | edits | Tester follows the guide | \[ \] |
 | UIX-22.3 | Guides that do not open their example case in the application | equal to 0 | guides | Scripted open test of every guide | \[ \] |
 | UIX-22.4 | Help buttons that open the wrong wiki page, in a test of 100 | equal to 0 | buttons | Scripted click test | \[ \] |
@@ -558,7 +558,7 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-37.3 | Options, of 20 searched, that the panel search does not find | equal to 0 | options | Scripted search | \[ \] |
 | UIX-38.1 | Installed size of wiki, hover summaries, icons, and fonts | at most 60 | MB | A size script sums these files on a clean install | \[ \] |
 | UIX-38.2 | Installed size of the whole application | less than 300 | MB | A size script measures the folder of a clean install, without OpenFOAM and WSL | \[ \] |
-| UIX-39.1 | Examples without an application version range or an OpenFOAM line in the manifest | equal to 0 | examples | A manifest check reads every example | \[ \] |
+| UIX-39.1 | Examples without an application version range or an OpenFOAM line in the manifest | equal to 0 | examples | A manifest check reads every example | \[x\] |
 | UIX-39.2 | Network requests from the application while it opens the wiki and 10 examples | equal to 0 | requests | A network trace of one full session | \[ \] |
 | UIX-40.1 | Panels outside the visible area after removal of 1 of 2 monitors | equal to 0 | panels | A script removes a monitor and reads the panel positions | \[ \] |
 | UIX-40.2 | Icon size error after a move between a 100 percent and a 150 percent monitor | at most 1 | pixel | A screenshot measure before and after the move, with no restart | \[ \] |
@@ -752,8 +752,8 @@ In this section, a check marked with the word "published" uses the reference val
 | VER-18.1 | Earlier released versions whose projects fail to open | equal to 0 | versions | Open one per version | \[ \] |
 | VER-18.2 | Migrations with no backup file made first | equal to 0 | migrations | Check before each migration | \[ \] |
 | VER-19.1 | Checksum difference between two builds from the same source | equal to 0 | bytes | Build on two machines | \[ \] |
-| VER-20.1 | Solver types or applications released with fewer than 2 passing example cases | equal to 0 | items | Release check | \[ \] |
-| VER-20.2 | Failing example cases on the validation run | equal to 0 | examples | Validation run | \[ \] |
+| VER-20.1 | Solver types or applications released with fewer than 2 passing example cases | equal to 0 | items | Release check | \[x\] |
+| VER-20.2 | Failing example cases on the validation run | equal to 0 | examples | Validation run | \[x\] |
 | VER-21.1 | Manual steps to build the installer, update package, and manifest from one tag | equal to 0 | steps | Run the release script on a clean runner | \[ \] |
 | VER-21.2 | Files whose manifest hash differs from the file hash | equal to 0 | files | A script computes SHA-256 of each release file and compares it with the manifest | \[ \] |
 | VER-22.1 | Network requests in 24 hours with the update source set to none | equal to 0 | requests | A network trace of an idle and a working session | \[ \] |
