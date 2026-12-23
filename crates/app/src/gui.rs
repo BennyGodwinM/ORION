@@ -3682,6 +3682,12 @@ impl OrionApp {
                 tracing::error!("project file failed its checksum check");
                 return Err(self.damaged_project_banner(dir, name));
             }
+            // VER-18 / ARC-08: a file from a newer ORION is not read, so a save cannot drop
+            // the settings this build does not know.
+            Err(e) if project_store::autosave::newer_format(&e).is_some() => {
+                tracing::error!("project file refused: {e}");
+                return Err(newer_format_banner(name, &e));
+            }
             Err(e) => {
                 tracing::error!("project file could not be read: {e}");
                 // BAS-06: a file that is simply not there is said so, not as an OS error code.
@@ -5353,6 +5359,20 @@ fn lock_unreadable_banner(name: &str, error: &std::io::Error) -> ErrorBanner {
         ),
         "Check that the project folder is readable and writable, then open the project again. \
          Nothing was changed.",
+        "Dismiss",
+    )
+}
+
+/// VER-18 / ARC-08: the banner for a project file saved by a newer ORION (a format version
+/// above the one this build writes). The file is left as it is.
+fn newer_format_banner(name: &str, error: &std::io::Error) -> ErrorBanner {
+    ErrorBanner::new(
+        format!("Could not open project '{name}': {error}."),
+        format!(
+            "Open it in the newer ORION that saved it, or install that version (this is ORION \
+             v{}). Nothing was changed, so no setting of the newer version is lost.",
+            env!("CARGO_PKG_VERSION")
+        ),
         "Dismiss",
     )
 }

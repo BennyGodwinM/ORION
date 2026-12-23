@@ -20114,6 +20114,76 @@ fn test_rel_10_damaged_project_file_is_found_and_a_backup_is_offered() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// VER-18 / ARC-08: a project file saved by a newer ORION (format version above this build's,
+/// holding a setting this build does not know) is refused on open with a banner that names the
+/// newer format and the next action. Nothing opens, and the file keeps every byte, so the newer
+/// setting is never dropped by a save.
+#[test]
+fn test_ver_18_a_project_from_a_newer_orion_is_refused_and_left_whole() {
+    let dir = unique_dir("ver-18-newer");
+    let name = "From The Future";
+    let mut app = test_app();
+    open_test_project(&mut app, &dir, name);
+    assert!(app.save_project());
+    app.writer.flush();
+    eframe::App::on_exit(&mut app, None);
+    drop(app);
+
+    // What a newer ORION writes: a higher version, a key this build does not know, and a
+    // checksum that matches (so the refusal is about the version, not damage).
+    let newer = project_store::format_backup::CURRENT_FORMAT_VERSION + 1;
+    let file = project_store::project_file::project_file_path(&dir, name);
+    let mut doc: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    let object = doc.as_object_mut().unwrap();
+    object.remove(project_store::autosave::CHECKSUM_KEY);
+    object.insert("format_version".into(), newer.into());
+    object["state"]["setting_from_the_future"] = serde_json::json!({"kept": true});
+    let checksum = project_store::snapshots::sha256_hex(&serde_json::to_vec(&doc).unwrap());
+    doc[project_store::autosave::CHECKSUM_KEY] = checksum.into();
+    let bytes = serde_json::to_vec(&doc).unwrap();
+    std::fs::write(&file, &bytes).unwrap();
+
+    let mut app = test_app();
+    app.open_project_file(&file);
+    let banner = app.project_banner.clone().expect("refused with a banner");
+    let problem = format!(
+        "Could not open project '{name}': the file was saved by a newer ORION (project format \
+         {newer}; this ORION reads format {} and older).",
+        newer - 1
+    );
+    assert_eq!(banner.problem, problem);
+    assert!(
+        banner
+            .next_action
+            .starts_with("Open it in the newer ORION that saved it"),
+        "{banner:?}"
+    );
+    assert!(
+        banner.next_action.contains("Nothing was changed"),
+        "{banner:?}"
+    );
+    assert!(app.open_project_name.is_none(), "nothing opened");
+
+    // The user sees it: the banner is painted with the problem and the next action.
+    let ctx = egui::Context::default();
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[problem.as_str()]);
+    assert!(painted_containing(&output, &problem));
+    assert!(painted_containing(
+        &output,
+        "Open it in the newer ORION that saved it"
+    ));
+
+    app.writer.flush();
+    eframe::App::on_exit(&mut app, None);
+    assert_eq!(
+        std::fs::read(&file).unwrap(),
+        bytes,
+        "the file is left whole"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// UIX-35: a cell picked in the Mesh Workspace view with no input armed opens the query panel:
 /// the six items, read from the case's own mesh and boundary file.
 #[test]
