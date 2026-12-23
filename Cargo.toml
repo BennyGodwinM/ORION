@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/app",
+    "crates/wiki",
     "crates/wsl2-bridge",
     "crates/stub-backend",
     "crates/geometry",

@@ -73,6 +73,7 @@ pub mod view_menu;
 pub mod viewport;
 pub mod vv_inputs;
 pub mod widgets;
+pub mod wiki_link;
 pub mod window_close;
 pub mod window_min_size;
 pub mod window_placement;

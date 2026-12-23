@@ -1,0 +1,20 @@
+Reynolds number
+y+
+GCI
+Courant number
+Skewness
+Non-orthogonality
+Wall function
+Boundary layer
+k-omega SST
+Spalart–Allmaras
+Mach number
+Residual
+snappyHexMesh
+checkMesh
+Richardson extrapolation
+Moment centre
+Pressure coefficient
+Rollback
+PIMPLE
+Turbulent kinetic energy

@@ -484,14 +484,14 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-16.1 | Clipped labels at 200 percent text scaling | equal to 0 | labels | Screenshot test of 20 screens | \[x\] |
 | UIX-17.1 | Controls with no name or role for the screen reader | equal to 0 | controls | Accessibility scan | \[ \] |
 | UIX-18.1 | States a reviewer cannot identify in grey scale | equal to 0 | states | Grey-scale screenshots | \[ \] |
-| UIX-19.1 | Modules and terms with no wiki page | equal to 0 | pages | Page count check against the master list | \[ \] |
-| UIX-19.5 | Edit controls on wiki pages | equal to 0 | controls | Scan of all pages | \[ \] |
-| UIX-19.2 | Time to open the wiki with the network off | less than 2 | s | Timer with the network off | \[ \] |
-| UIX-19.3 | Time for a search to find the correct page, for each of 20 listed terms | less than 200 | ms | Scripted search test | \[ \] |
-| UIX-19.4 | Wiki pages that fail to load with the network off | equal to 0 | pages | Crawl of all pages with the network off | \[ \] |
-| UIX-20.1 | Time to show the preview box, for each of 200 random links | less than 300 | ms | Scripted hover test | \[ \] |
-| UIX-20.2 | Cross-references and citations with no summary | equal to 0 | links | Link check of all pages | \[ \] |
-| UIX-20.3 | Summaries longer than 40 words | equal to 0 | summaries | Word count of every summary | \[ \] |
+| UIX-19.1 | Modules and terms with no wiki page | equal to 0 | pages | Page count check against the master list | \[x\] |
+| UIX-19.5 | Edit controls on wiki pages | equal to 0 | controls | Scan of all pages | \[x\] |
+| UIX-19.2 | Time to open the wiki with the network off | less than 2 | s | Timer with the network off | \[x\] |
+| UIX-19.3 | Time for a search to find the correct page, for each of 20 listed terms | less than 200 | ms | Scripted search test | \[x\] |
+| UIX-19.4 | Wiki pages that fail to load with the network off | equal to 0 | pages | Crawl of all pages with the network off | \[x\] |
+| UIX-20.1 | Time to show the preview box, for each of 200 random links | less than 300 | ms | Scripted hover test | \[x\] |
+| UIX-20.2 | Cross-references and citations with no summary | equal to 0 | links | Link check of all pages | \[x\] |
+| UIX-20.3 | Summaries longer than 40 words | equal to 0 | summaries | Word count of every summary | \[x\] |
 | UIX-21.1 | Solver types with fewer than 2 example cases | equal to 0 | solver types | Manifest check | \[x\] |
 | UIX-21.2 | Applications with fewer than 2 example cases | equal to 0 | applications | Manifest check | \[x\] |
 | UIX-21.3 | Run time of each example case on the reference machine | less than 10 | min | Timed run of every example | \[ \] |
@@ -501,8 +501,8 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-22.1 | Guides with no expected result and no tolerance | equal to 0 | guides | Guide scan | \[x\] |
 | UIX-22.2 | Manual file edits needed to follow a guide, for each of 10 random guides | equal to 0 | edits | Tester follows the guide | \[ \] |
 | UIX-22.3 | Guides that do not open their example case in the application | equal to 0 | guides | Scripted open test of every guide | \[ \] |
-| UIX-22.4 | Help buttons that open the wrong wiki page, in a test of 100 | equal to 0 | buttons | Scripted click test | \[ \] |
-| UIX-22.5 | Guides with no link from the wiki | equal to 0 | guides | Link check from the wiki index | \[ \] |
+| UIX-22.4 | Help buttons that open the wrong wiki page, in a test of 100 | equal to 0 | buttons | Scripted click test | \[x\] |
+| UIX-22.5 | Guides with no link from the wiki | equal to 0 | guides | Link check from the wiki index | \[x\] |
 | UIX-23.1 | Time to switch between dark and light theme | less than 1 | s | Timer, no restart | \[ \] |
 | UIX-23.2 | Windows theme changes, of 10, that the application does not follow in follow-system mode | equal to 0 | changes | Scripted OS theme change | \[ \] |
 | UIX-24.1 | Text pairs under 4.5 to 1 contrast, 20 screens, both themes | equal to 0 | pairs | Automated contrast scan | \[ \] |

@@ -13,6 +13,7 @@ all-users install in the first dialog):
 | --- | --- |
 | `orion.exe` | the application (every resource, help page and icon is compiled into it, ARC-01) |
 | `OPENFOAM-NOTICE.txt` | the OpenFOAM licence and non-endorsement notice, also shown before installing (INT-20) |
+| `help\` | the offline help wiki (UIX-19): HTML pages, one style sheet and two scripts for the browser, built by `cargo run -p wiki -- build target\help` before the installer is compiled |
 | `THIRD-PARTY-LICENCES.txt` | the licence list the About window shows |
 | `RELEASE-NOTES.md` | `CHANGELOG.md` |
 | `unins000.exe`, `unins000.dat` | the uninstaller |

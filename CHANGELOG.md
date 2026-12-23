@@ -14,6 +14,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - A roll-back or change suppression wrote the project file without its format version and checksum, so the next open made a needless migration backup and the file was not protected by the damage check.
 
 ### Added
+- Offline help wiki (UIX-19, UIX-20 Passing; UIX-22 help buttons and guide links): one page for each of the 14 modules, 114 glossary terms (`docs/wiki/glossary.csv`), 28 example guides and each option with a help button, with search and a preview of every link. Built by `cargo run -p wiki -- build target/help`; the installer puts it in the `help` folder. Each help popup and each F1 help topic has an "Open in wiki" button that opens the matching page in the browser.
 - ADV-02 (Passing): a chemistry and thermal nonequilibrium warning above a stagnation temperature of 2000 K, shown with the limit in the flow calculator and on a compressible case. `docs/nonequilibrium.md`.
 - ADV-05 (Passing): adiabatic, isothermal or radiative-equilibrium walls for compressible cases; the radiative wall is within 0.001 percent of the hand calculation on OpenFOAM v2406. `docs/wall-thermal.md`.
 - ADV-15 (Passing): a steady solver at an angle of attack of 12 degrees or more warns and offers the time-accurate family. `docs/separated-flow.md`.
