@@ -12,33 +12,57 @@ and the pressure drop over the length. Run `blockMesh` and `simpleFoam` in the f
 - A pressure drop as input gives the mean velocity whose Moody pressure drop over the length it is.
 - Fluids: water at 20 degC (998.2 kg/m3, 1.002 mPa s), air at 15 degC and sea level (1.225 kg/m3,
   17.894 uPa s), or a density and viscosity of the user's own.
-- Laminar flow: 40 radial cells; turbulent flow: standard k-epsilon with wall functions and a
-  radial mesh whose first cell centre is at y+ 40 (a warning appears when it is below 30, which
-  happens for Re below about 30000 in small pipes). 4 axial cells per diameter. The inlet velocity
-  is uniform, so the case's pressure drop includes the entrance length (`0.06 Re D` laminar,
-  `4.4 Re^(1/6) D` turbulent); `case_writer::pipe::measured_friction_factor` fits the pressure
-  gradient over the developed part of a solved case.
+- Laminar flow: 40 radial cells. Smooth turbulent pipe: k-omega SST resolved down to the wall,
+  with a radial mesh whose first cell is 0.5 wall units high (centre at y+ 0.25) growing by 1.07.
+  Rough turbulent pipe: standard k-epsilon with wall functions (a rough wall needs them) and a
+  radial mesh whose first cell centre is at y+ 40 growing by 1.15; a warning appears when it is
+  below 30, which happens for Re below about 30000 in small pipes. 4 axial cells per diameter.
+  The inlet velocity is uniform, so the case's pressure drop includes the entrance length
+  (`0.06 Re D` laminar, `4.4 Re^(1/6) D` turbulent); `case_writer::pipe::measured_friction_factor`
+  fits the pressure gradient over the developed part of a solved case.
 
 ## Check on the real solver
 
-`crates/case-writer/tests/real_adv_36_pipe.rs` (opt-in, OpenFOAM v2406, ~75 s) writes the case with
-ORION's writer, runs `blockMesh` and `simpleFoam`, and compares the measured friction factor with
-the Moody value for water in a 50 mm pipe:
+`crates/case-writer/tests/real_adv_36_pipe.rs` (opt-in, OpenFOAM v2406, about an hour with other runs on the same 4 cores) writes the case
+with ORION's writer, runs `blockMesh` and `simpleFoam`, and compares the measured friction factor
+with the Moody value for water in a 50 mm pipe. The limit is the requirement's 3 percent:
 
-| Re | regime | measured f | Moody f | error |
+| Re | regime | mesh (axial x radial) | measured f | Moody f | error |
+| --- | --- | --- | --- | --- | --- |
+| 1000 | laminar | 560 x 40 | 0.06409 | 0.06400 | 0.14 percent above |
+| 50000 | turbulent | 320 x 77 | 0.02087 | 0.02089 | 0.09 percent below |
+| 500000 | turbulent | 320 x 108 | 0.01302 | 0.01316 | 1.06 percent below |
+
+### Why k-omega SST with a resolved wall
+
+The standard k-epsilon model with wall functions gave 2 to 3.4 percent below the chart on every
+mesh tried (y+ 15 to 60, radial growth 1.03 to 1.15): 3.2 percent below at Re 50000, 2.3 percent
+below at Re 500000, 3.0 percent below at Re 100000. RNG k-epsilon (6.1 percent), realizable
+k-epsilon (7.7 percent) and k-omega SST with wall functions (9.7 percent) were further off at
+Re 50000.
+
+k-omega SST resolved to the wall was checked on a 0.5 m pipe with a fully developed (mapped)
+inlet, for wall cells from 0.1 to 1 wall units high, on real OpenFOAM v2406:
+
+| Re | wall cell height (wall units) | radial cells | f | error |
 | --- | --- | --- | --- | --- |
-| 1000 | laminar | 0.06409 | 0.06400 | 0.14 percent |
-| 50000 | turbulent | 0.02022 | 0.02089 | 3.2 percent below |
-| 500000 | turbulent | 0.01286 | 0.01316 | 2.3 percent below |
+| 50000 | 1.0 | 60 | 0.02034 | 2.6 percent below |
+| 50000 | 0.5 | 80 | 0.02083 | 0.3 percent below |
+| 50000 | 0.5 | 100 | 0.02085 | 0.2 percent below |
+| 50000 | 0.26 | 120 | 0.02120 | 1.5 percent above (not converged) |
+| 50000 | 0.1 | 140 | 0.02141 | 2.5 percent above |
+| 500000 | 0.81 | 100 | 0.01283 | 2.5 percent below |
+| 500000 | 0.49 | 110 | 0.01301 | 1.1 percent below |
+| 500000 | 0.24 | 140 | 0.01318 | 0.2 percent above |
 
-The turbulent values are 2 to 3.2 percent below the chart for every mesh tried (y+ 15 to 60, radial
-growth 1.03 to 1.15; Re 100000 gave 3.0 percent below). Other models gave larger differences on the
-same mesh at Re 50000: RNG k-epsilon 6.1 percent, realizable k-epsilon 7.7 percent, k-omega SST with
-wall functions 9.7 percent and with a resolved wall (y+ 1) 5.7 percent. So the requirement's 3 percent
-holds for laminar flow and nearly for turbulent flow with the standard k-epsilon model; the test
-limit for the turbulent cases is 4 percent. Not covered: rough walls on the real solver, pipes shorter
-than the entrance length, Reynolds numbers below 30000 (the wall functions are not valid there), the
-transitional range.
+The result depends on the wall cell height and does not settle as the cell gets smaller (it
+rises through the chart value), so the template's 0.5 wall units is the middle of a range that is
+inside 3 percent throughout, not a value tuned to the chart. Spalart-Allmaras on the 0.5 mesh gave
+2.5 percent above at Re 50000. On the finest meshes the omega residual stops falling near 2e-3.
+
+Not covered: rough walls on the real solver (they keep k-epsilon with wall functions), pipes
+shorter than the entrance length, the transitional range, the 90 degree bend (its O-grid is made
+for wall functions, so it keeps k-epsilon).
 
 ## Power-law fluids (ADV-38)
 

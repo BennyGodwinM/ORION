@@ -269,17 +269,20 @@ impl PipeForm {
         if !self.problems().is_empty() {
             return None;
         }
-        let (spec, summary_pipe) = match self.shape {
+        // The bend's O-grid is made for wall functions, so its turbulent case keeps them.
+        let (spec, s) = match self.shape {
             Shape::Straight => {
                 let p = self.pipe().ok()?;
-                (p.clone(), p)
+                (p.clone(), p.summary())
             }
             Shape::Bend => {
                 let b = self.bend().ok()?;
-                (b.pipe.clone(), b.straight_equivalent())
+                let summary = b
+                    .straight_equivalent()
+                    .summary_for(case_writer::pipe::WallTreatment::WallFunctions);
+                (b.pipe.clone(), summary)
             }
         };
-        let s = summary_pipe.summary();
         let mut lines = vec![
             format!(
                 "Reynolds number {:.0} ({}), mean velocity {:.4} m/s",

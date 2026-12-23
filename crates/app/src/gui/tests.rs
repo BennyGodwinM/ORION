@@ -13792,6 +13792,10 @@ fn test_issue_149_a_history_entry_the_project_never_got_is_noted() {
     let mut app = test_app();
     open_test_project(&mut app, &dir, name);
     app.with_undo_snapshot(|app| app.geometry.domain.downstream_chords = 25.0);
+    // The edit is saved, so the project is clean: only the entry added below is ahead of it.
+    // (Without the save the edit is really unsaved, and was taken as saved only when it fell
+    // in the same second as the open, which a slow machine misses.)
+    assert!(app.save_project(), "{:?}", app.project_banner);
     eframe::App::on_exit(&mut app, None);
     drop(app);
     let entries_before = change_history::ChangeLog::load(&dir, name)
@@ -17975,6 +17979,9 @@ fn test_arc_06_stub_backend_by_setting_runs_the_case() {
     settle_detection(&mut app);
     app.openfoam.choice.chosen = Some(v2406());
     assert!(app.openfoam.usable().is_ok());
+    // UIX-18: a parallel run (the GUI's default is 3 cores) too: decomposePar used to take the
+    // test solver's residuals, so the plot stayed empty and the run "not converged".
+    app.run_monitoring.cores.set(3);
     app.start_solver_run();
     assert!(
         app.run_monitoring.error.is_none(),
@@ -17990,6 +17997,11 @@ fn test_arc_06_stub_backend_by_setting_runs_the_case() {
     assert_eq!(
         app.run_monitoring.history.records.last().map(|r| r.status),
         Some(run_control::history::RunStatusRecord::Converged)
+    );
+    assert_eq!(
+        app.run_monitoring.plotted_residual_fields(),
+        ["Ux", "Uy", "Uz", "p"],
+        "the residual plot has the solver's fields"
     );
 }
 

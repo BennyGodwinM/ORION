@@ -1118,18 +1118,22 @@ fn stub_solver_backend() -> stub_backend::StubBackend {
     let batches = (1..=5u32)
         .map(|i| {
             let r = 10f64.powi(-(i as i32 + 1));
+            // Each field its own level, so the plot shows four lines rather than one.
+            let (ux, uy, uz, p) = (r, r * 0.5, r * 0.25, r * 4.0);
             vec![
                 format!("Time = {i}"),
-                format!("smoothSolver:  Solving for Ux, Initial residual = {r}, Final residual = {r}, No Iterations 2"),
-                format!("smoothSolver:  Solving for Uy, Initial residual = {r}, Final residual = {r}, No Iterations 2"),
-                format!("smoothSolver:  Solving for Uz, Initial residual = {r}, Final residual = {r}, No Iterations 2"),
-                format!("GAMG:  Solving for p, Initial residual = {r}, Final residual = {r}, No Iterations 4"),
+                format!("smoothSolver:  Solving for Ux, Initial residual = {ux}, Final residual = {ux}, No Iterations 2"),
+                format!("smoothSolver:  Solving for Uy, Initial residual = {uy}, Final residual = {uy}, No Iterations 2"),
+                format!("smoothSolver:  Solving for Uz, Initial residual = {uz}, Final residual = {uz}, No Iterations 2"),
+                format!("GAMG:  Solving for p, Initial residual = {p}, Final residual = {p}, No Iterations 4"),
                 "ExecutionTime = 0.1 s  ClockTime = 0 s".to_string(),
             ]
         })
         .collect();
+    // UIX-18: solver runs only, so a parallel run's decomposePar does not swallow the
+    // residuals (the plot was empty and the run "not converged" with more than one core).
     stub_backend::StubBackend::new()
-        .with_output_per_poll(batches)
+        .with_solver_output_per_poll(batches)
         .with_exit_code(0)
 }
 

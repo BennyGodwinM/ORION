@@ -3354,7 +3354,11 @@ impl RunMonitoring {
             if !fields.is_empty() {
                 ui.horizontal_wrapped(|ui| {
                     ui.label("Show residuals:");
-                    for field in &fields {
+                    let dark = ui.visuals().dark_mode;
+                    for (i, field) in fields.iter().enumerate() {
+                        // UIX-18: the key, a sample of the field's line beside its name, so a
+                        // line is told apart by its lightness and dash, not by hover alone.
+                        crate::screens::plot_series::line_key(ui, i, dark);
                         let mut shown = !self.hidden_residuals.contains(field);
                         if ui
                             .checkbox(&mut shown, field)
@@ -3446,14 +3450,21 @@ impl RunMonitoring {
                 })
                 .show(ui, |plot_ui| {
                     let dark = plot_ui.ctx().style().visuals.dark_mode;
-                    for (i, field) in plotted.iter().enumerate() {
-                        let points = egui_plot::PlotPoints::from(
-                            crate::screens::plot_series::to_log10(series.plotted_kind(kind, field)),
-                        );
-                        // UIX-18: lines differ in style and lightness, not only in hue.
+                    // A field keeps its line (by its place among all the fields) when another
+                    // is hidden, so the key stays true.
+                    for field in plotted.iter() {
+                        let i = fields.iter().position(|f| f == field).unwrap_or(0);
+                        let log =
+                            crate::screens::plot_series::to_log10(series.plotted_kind(kind, field));
+                        // UIX-18: lines differ in style, lightness and marker shape, not only in
+                        // hue.
                         let (colour, style) = crate::screens::plot_series::residual_line(i, dark);
+                        plot_ui.points(
+                            crate::screens::plot_series::residual_markers(&log, i, dark)
+                                .name(field),
+                        );
                         plot_ui.line(
-                            egui_plot::Line::new(points)
+                            egui_plot::Line::new(egui_plot::PlotPoints::from(log))
                                 .name(field)
                                 .color(colour)
                                 .style(style),

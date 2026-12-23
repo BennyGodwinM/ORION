@@ -78,10 +78,11 @@ fn real_adv_36_water_pipe_friction_factor_is_within_3_percent_of_the_moody_chart
     let laminar = water_pipe(1000.0, 7.0, 0.0);
     assert_eq!(laminar.regime(), Regime::Laminar);
     check("laminar", laminar, 3.0);
-    // The standard k-epsilon model with wall functions gives a friction factor 2 to 4 percent
-    // below the Colebrook-White value; the limit is 4 percent.
-    check("turbulent-5e4", water_pipe(50_000.0, 4.0, 0.0), 4.0);
-    check("turbulent-5e5", water_pipe(500_000.0, 4.0, 0.0), 4.0);
+    // A smooth turbulent pipe resolves the wall with k-omega SST (the standard k-epsilon model
+    // with wall functions gave 2 to 3.4 percent below the chart); the limit is the
+    // requirement's 3 percent.
+    check("turbulent-5e4", water_pipe(50_000.0, 4.0, 0.0), 3.0);
+    check("turbulent-5e5", water_pipe(500_000.0, 4.0, 0.0), 3.0);
 }
 
 /// ADV-38: a shear-thinning power-law fluid (n = 0.6) in a laminar pipe: the developed velocity
@@ -236,7 +237,13 @@ fn real_adv_37_90_degree_bend_loss_coefficient() {
     );
     let (balance, bend_loss, bend_converged) = solve(&bend_dir);
     let straight_dir = root.join("straight");
-    write_pipe_case(&straight_dir, &bend.straight_equivalent()).expect("straight case");
+    // The same model as the bend (k-epsilon with wall functions), so the difference is the bend.
+    case_writer::pipe::write_pipe_case_with(
+        &straight_dir,
+        &bend.straight_equivalent(),
+        case_writer::pipe::WallTreatment::WallFunctions,
+    )
+    .expect("straight case");
     let (_, straight_loss, straight_converged) = solve(&straight_dir);
     let dynamic = 0.5 * density * u * u;
     let k = (bend_loss.total_drop_pa - straight_loss.total_drop_pa) / dynamic;

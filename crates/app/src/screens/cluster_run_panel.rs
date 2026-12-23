@@ -386,12 +386,13 @@ impl ClusterRunPanel {
             .show(ui, |plot_ui| {
                 let dark = plot_ui.ctx().style().visuals.dark_mode;
                 for (i, field) in self.series.fields().iter().enumerate() {
-                    let points = egui_plot::PlotPoints::from(
-                        crate::screens::plot_series::to_log10(self.series.plotted(field)),
-                    );
+                    let log = crate::screens::plot_series::to_log10(self.series.plotted(field));
                     let (colour, style) = crate::screens::plot_series::residual_line(i, dark);
+                    plot_ui.points(
+                        crate::screens::plot_series::residual_markers(&log, i, dark).name(field),
+                    );
                     plot_ui.line(
-                        egui_plot::Line::new(points)
+                        egui_plot::Line::new(egui_plot::PlotPoints::from(log))
                             .name(field)
                             .color(colour)
                             .style(style),
