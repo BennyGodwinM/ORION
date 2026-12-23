@@ -12,6 +12,10 @@
 
 use std::collections::BTreeMap;
 
+use crate::screens::run_monitoring::{
+    MAX_CONVERGENCE_WINDOW, MAX_MEMORY_CAP_GB, MAX_WALL_TIME_MINUTES, MIN_MEMORY_CAP_GB,
+};
+
 /// The settings file's name (beside the app state).
 pub const SETTINGS_FILE_NAME: &str = "settings.txt";
 
@@ -28,6 +32,10 @@ pub enum Kind {
     Positive,
     /// A number greater than 0, or `none`.
     PositiveOrNone,
+    /// A number greater than 0 and at most this, or `none`.
+    UpToOrNone(f64),
+    /// A number in this range (both ends included), or `none`.
+    RangeOrNone(f64, f64),
     /// One line of text; may be empty.
     Text,
 }
@@ -123,13 +131,13 @@ pub const DEFS: [Def; 24] = [
     Def {
         name: WALL_TIME,
         group: "Run & Monitor",
-        kind: Kind::PositiveOrNone,
+        kind: Kind::UpToOrNone(MAX_WALL_TIME_MINUTES),
         default: "none",
     },
     Def {
         name: MEMORY_CAP,
         group: "Run & Monitor",
-        kind: Kind::PositiveOrNone,
+        kind: Kind::RangeOrNone(MIN_MEMORY_CAP_GB, MAX_MEMORY_CAP_GB),
         default: "none",
     },
     Def {
@@ -159,7 +167,7 @@ pub const DEFS: [Def; 24] = [
     Def {
         name: WINDOW,
         group: "Run & Monitor",
-        kind: Kind::Whole(1, 1_000_000),
+        kind: Kind::Whole(1, MAX_CONVERGENCE_WINDOW),
         default: "100",
     },
     Def {
@@ -232,6 +240,8 @@ impl Kind {
             Kind::Whole(min, max) => format!("a whole number from {min} to {max}"),
             Kind::Positive => "a number greater than 0".to_string(),
             Kind::PositiveOrNone => "a number greater than 0, or none".to_string(),
+            Kind::UpToOrNone(max) => format!("a number greater than 0 and at most {max}, or none"),
+            Kind::RangeOrNone(min, max) => format!("a number from {min} to {max}, or none"),
             Kind::Text => "a folder, a network share or an http:// address".to_string(),
         }
     }
@@ -241,6 +251,16 @@ fn positive(text: &str) -> Option<f64> {
     text.parse::<f64>()
         .ok()
         .filter(|v| *v > 0.0 && v.is_finite())
+}
+
+/// `none` (or empty) as `none`; a positive number that `allowed` takes as typed.
+fn or_none(text: &str, allowed: impl Fn(f64) -> bool) -> Option<String> {
+    if text.eq_ignore_ascii_case("none") || text.is_empty() {
+        return Some("none".to_string());
+    }
+    positive(text)
+        .filter(|v| allowed(*v))
+        .map(|_| text.to_string())
 }
 
 /// The canonical text of `text` for `def`, or what is wrong with it and the fix.
@@ -273,12 +293,10 @@ pub fn check(def: &Def, text: &str) -> Result<String, String> {
         Kind::Positive => positive(text).map(|_| text.to_string()).ok_or_else(problem),
         Kind::Text if text.chars().any(char::is_control) => Err(problem()),
         Kind::Text => Ok(text.to_string()),
-        Kind::PositiveOrNone => {
-            if text.eq_ignore_ascii_case("none") || text.is_empty() {
-                Ok("none".to_string())
-            } else {
-                positive(text).map(|_| text.to_string()).ok_or_else(problem)
-            }
+        Kind::PositiveOrNone => or_none(text, |_| true).ok_or_else(problem),
+        Kind::UpToOrNone(max) => or_none(text, |v| v <= max).ok_or_else(problem),
+        Kind::RangeOrNone(min, max) => {
+            or_none(text, |v| (min..=max).contains(&v)).ok_or_else(problem)
         }
     }
 }

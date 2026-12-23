@@ -741,6 +741,23 @@ impl SchemeDefaults {
     }
 }
 
+/// Declares [`FieldId`] with the list of every variant (VER-09: the range test walks `ALL`, so
+/// a new field cannot be left out of it).
+macro_rules! field_ids {
+    ($(#[$meta:meta])* pub enum $name:ident { $($(#[$doc:meta])* $variant:ident,)* }) => {
+        $(#[$meta])*
+        pub enum $name {
+            $($(#[$doc])* $variant,)*
+        }
+
+        impl $name {
+            /// Every field.
+            pub const ALL: &[$name] = &[$($name::$variant,)*];
+        }
+    };
+}
+
+field_ids! {
 /// The wizard's individually validated, non-patch inputs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FieldId {
@@ -812,6 +829,7 @@ pub enum FieldId {
     /// resolve, in the project's length unit.
     SeparatedCellSize,
     ShearLayerThickness,
+}
 }
 
 /// PHY-13: what a solver-family change would do to the case (see

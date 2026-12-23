@@ -735,8 +735,8 @@ In this section, a check marked with the word "published" uses the reference val
 | VER-07.2 | Clean machines where the first-run check or tutorial fails | equal to 0 of 2 | machines | Windows 10 and 11 | \[ \] |
 | VER-08.1 | Test projects removed by uninstall | equal to 0 | projects | Uninstall and list | \[ \] |
 | VER-08.2 | Application files left after uninstall, outside user data | equal to 0 | files | Directory scan | \[ \] |
-| VER-09.1 | Out-of-range values accepted | equal to 0 | values | Range test | \[ \] |
-| VER-09.2 | Limit values rejected | equal to 0 | values | Range test | \[ \] |
+| VER-09.1 | Out-of-range values accepted | equal to 0 | values | Range test | \[x\] |
+| VER-09.2 | Limit values rejected | equal to 0 | values | Range test | \[x\] |
 | VER-10.1 | New users who finish a mesh and a run with no help from a person | at least 4 of 5 | users | Usability test | \[ \] |
 | VER-11.1 | Duplicate requirement IDs | equal to 0 | IDs | Document script | \[ \] |
 | VER-11.2 | Requirements with no priority or no pass criterion | equal to 0 | requirements | Document script | \[ \] |
