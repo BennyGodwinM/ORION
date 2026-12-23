@@ -37,6 +37,7 @@ pub fn file_url(folder: &Path, page: &str) -> String {
         Some((f, a)) => (f, Some(a)),
         None => (page, None),
     };
+    // path-ok: builds the file:// URL the browser opens, not a message.
     let path = folder.join(file).to_string_lossy().replace('\\', "/");
     let mut url = String::from("file://");
     if !path.starts_with('/') {

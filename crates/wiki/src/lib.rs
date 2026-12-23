@@ -602,7 +602,7 @@ pub fn build(pack: &Path) -> Result<BTreeMap<String, String>, String> {
             "<p class=\"lead\">{}</p>\n<p>The case is in the <code>examples</code> folder of the \
              installation when the Example cases component is installed. Copy its folder to a place \
              of your own before you run it. No file needs editing.</p>\n<ol>\n\
-             <li>In ORION, choose <strong>File &gt; Open</strong> and open <code>{id}/{id}.orion.json</code>.</li>\n",
+             <li>In ORION, choose <strong>File &gt; Import OpenFOAM Case…</strong> and pick the folder <code>{id}/{id}.case</code>.</li>\n",
             escape(&m.goal),
             id = escape(&m.id)
         );

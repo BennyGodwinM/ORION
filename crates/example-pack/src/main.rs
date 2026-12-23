@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 
 const PACK: &str = "docs/examples/pack";
 const GUIDES: &str = "docs/user-guide/src/39-example-guides.md";
-const USAGE: &str = "Use: example-pack check | release-check | generate --orion <program> | \
+const USAGE: &str =
+    "Use: example-pack check | release-check | generate --orion <program> | guides | \
 run --bashrc <etc/bashrc> --scratch <folder> [id...]";
 
 fn fail(code: i32, text: &str) -> ! {
@@ -65,6 +66,11 @@ fn main() {
                     .unwrap_or_else(|e| fail(1, &e));
                 eprintln!("wrote {}", spec.id);
             }
+            let manifests: Vec<_> = load().into_iter().map(|(_, m)| m).collect();
+            std::fs::write(GUIDES, generate::guides(&manifests))
+                .unwrap_or_else(|e| fail(1, &format!("could not write the guides ({})", e.kind())));
+        }
+        Some("guides") => {
             let manifests: Vec<_> = load().into_iter().map(|(_, m)| m).collect();
             std::fs::write(GUIDES, generate::guides(&manifests))
                 .unwrap_or_else(|e| fail(1, &format!("could not write the guides ({})", e.kind())));

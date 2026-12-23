@@ -4,9 +4,9 @@ title: "Example guides"
 
 # Example guides {#ch:example-guides}
 
-The example pack is a separate download from this guide: the installer offers it as the optional component **Example cases**, which puts it in the `examples` folder of the installation. Each example is a small case with one goal. Copy the example's folder to a place of your own before you run it.
+The example pack is a separate download from this guide. The installer offers it as the optional component **Example cases** and puts it in the `examples` folder of the installation. Each example is a small case with one goal. Copy the example's folder to a place of your own before you run it.
 
-To follow a guide: open the project file in ORION with **File > Open**, then run the commands listed, in that order, in the case folder in your OpenFOAM terminal (WSL2). No file needs editing.
+To follow a guide, open the example's case in ORION with **File > Import OpenFOAM Case…**. Then run the listed commands in order, in the case folder, in your OpenFOAM terminal (WSL2). No file needs editing.
 
 ## icoFoam
 
@@ -14,7 +14,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the largest velocity of a slow laminar flow in a channel.
 
-1. Open `icofoam-channel/icofoam-channel.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `icofoam-channel/icofoam-channel.case`.
 2. In `icofoam-channel.case`, run `blockMesh`.
 3. In `icofoam-channel.case`, run `icoFoam`.
 4. Look at the field `U` at the last time.
@@ -25,7 +25,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the largest velocity of a slow laminar flow over a backward-facing step.
 
-1. Open `icofoam-step/icofoam-step.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `icofoam-step/icofoam-step.case`.
 2. In `icofoam-step.case`, run `blockMesh`.
 3. In `icofoam-step.case`, run `icoFoam`.
 4. Look at the field `U` at the last time.
@@ -38,7 +38,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the largest velocity of a steady turbulent flow in a channel.
 
-1. Open `simplefoam-channel/simplefoam-channel.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `simplefoam-channel/simplefoam-channel.case`.
 2. In `simplefoam-channel.case`, run `blockMesh`.
 3. In `simplefoam-channel.case`, run `simpleFoam`.
 4. Look at the field `U` at the last time.
@@ -49,7 +49,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the largest velocity of a steady turbulent flow over a backward-facing step.
 
-1. Open `simplefoam-step/simplefoam-step.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `simplefoam-step/simplefoam-step.case`.
 2. In `simplefoam-step.case`, run `blockMesh`.
 3. In `simplefoam-step.case`, run `simpleFoam`.
 4. Look at the field `U` at the last time.
@@ -62,7 +62,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the largest velocity after three flow-through times in a channel.
 
-1. Open `pimplefoam-channel/pimplefoam-channel.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `pimplefoam-channel/pimplefoam-channel.case`.
 2. In `pimplefoam-channel.case`, run `blockMesh`.
 3. In `pimplefoam-channel.case`, run `pimpleFoam`.
 4. Look at the field `U` at the last time.
@@ -73,7 +73,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the largest velocity after three flow-through times over a backward-facing step.
 
-1. Open `pimplefoam-step/pimplefoam-step.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `pimplefoam-step/pimplefoam-step.case`.
 2. In `pimplefoam-step.case`, run `blockMesh`.
 3. In `pimplefoam-step.case`, run `pimpleFoam`.
 4. Look at the field `U` at the last time.
@@ -86,7 +86,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the largest velocity of a compressible air flow in a channel.
 
-1. Open `rhopimplefoam-channel/rhopimplefoam-channel.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `rhopimplefoam-channel/rhopimplefoam-channel.case`.
 2. In `rhopimplefoam-channel.case`, run `blockMesh`.
 3. In `rhopimplefoam-channel.case`, run `rhoPimpleFoam`.
 4. Look at the field `U` at the last time.
@@ -97,7 +97,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the largest velocity of a compressible air flow over a backward-facing step.
 
-1. Open `rhopimplefoam-step/rhopimplefoam-step.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `rhopimplefoam-step/rhopimplefoam-step.case`.
 2. In `rhopimplefoam-step.case`, run `blockMesh`.
 3. In `rhopimplefoam-step.case`, run `rhoPimpleFoam`.
 4. Look at the field `U` at the last time.
@@ -110,7 +110,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the highest pressure of the weak waves in a supersonic channel flow.
 
-1. Open `rhocentralfoam-channel/rhocentralfoam-channel.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `rhocentralfoam-channel/rhocentralfoam-channel.case`.
 2. In `rhocentralfoam-channel.case`, run `blockMesh`.
 3. In `rhocentralfoam-channel.case`, run `rhoCentralFoam`.
 4. Look at the field `p` at the last time.
@@ -121,7 +121,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the highest pressure in a supersonic flow over a forward-facing step.
 
-1. Open `rhocentralfoam-forward-step/rhocentralfoam-forward-step.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `rhocentralfoam-forward-step/rhocentralfoam-forward-step.case`.
 2. In `rhocentralfoam-forward-step.case`, run `blockMesh`.
 3. In `rhocentralfoam-forward-step.case`, run `rhoCentralFoam`.
 4. Look at the field `p` at the last time.
@@ -134,7 +134,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the highest air temperature between warm walls in a channel.
 
-1. Open `buoyantfoam-channel/buoyantfoam-channel.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `buoyantfoam-channel/buoyantfoam-channel.case`.
 2. In `buoyantfoam-channel.case`, run `blockMesh`.
 3. In `buoyantfoam-channel.case`, run `buoyantPimpleFoam`.
 4. Look at the field `T` at the last time.
@@ -145,7 +145,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the highest air temperature between warm walls over a backward-facing step.
 
-1. Open `buoyantfoam-step/buoyantfoam-step.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `buoyantfoam-step/buoyantfoam-step.case`.
 2. In `buoyantfoam-step.case`, run `blockMesh`.
 3. In `buoyantfoam-step.case`, run `buoyantPimpleFoam`.
 4. Look at the field `T` at the last time.
@@ -158,7 +158,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find how much of the domain holds water after 0.1 s in a channel.
 
-1. Open `interfoam-channel/interfoam-channel.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `interfoam-channel/interfoam-channel.case`.
 2. In `interfoam-channel.case`, run `blockMesh`.
 3. In `interfoam-channel.case`, run `interFoam`.
 4. Look at the field `alpha.water` at the last time.
@@ -169,7 +169,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find how much of the domain holds water after 0.1 s over a backward-facing step.
 
-1. Open `interfoam-step/interfoam-step.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `interfoam-step/interfoam-step.case`.
 2. In `interfoam-step.case`, run `blockMesh`.
 3. In `interfoam-step.case`, run `interFoam`.
 4. Look at the field `alpha.water` at the last time.
@@ -182,7 +182,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the flame temperature of a lean methane flame in a channel.
 
-1. Open `reactingfoam-channel/reactingfoam-channel.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `reactingfoam-channel/reactingfoam-channel.case`.
 2. In `reactingfoam-channel.case`, run `blockMesh`.
 3. In `reactingfoam-channel.case`, run `reactingFoam`.
 4. Look at the field `T` at the last time.
@@ -193,7 +193,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the flame temperature of a lean methane flame over a backward-facing step.
 
-1. Open `reactingfoam-step/reactingfoam-step.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `reactingfoam-step/reactingfoam-step.case`.
 2. In `reactingfoam-step.case`, run `blockMesh`.
 3. In `reactingfoam-step.case`, run `reactingFoam`.
 4. Look at the field `T` at the last time.
@@ -206,7 +206,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the highest pressure in front of a blunt body at Mach 10.
 
-1. Open `blunt-body/blunt-body.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `blunt-body/blunt-body.case`.
 2. In `blunt-body.case`, run `blockMesh`.
 3. In `blunt-body.case`, run `rhoCentralFoam`.
 4. Look at the field `p` at the last time.
@@ -217,7 +217,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the highest pressure behind the shock of a Mach 3 wedge.
 
-1. Open `wedge-shock/wedge-shock.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `wedge-shock/wedge-shock.case`.
 2. In `wedge-shock.case`, run `blockMesh`.
 3. In `wedge-shock.case`, run `rhoCentralFoam`.
 4. Look at the field `p` at the last time.
@@ -230,7 +230,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the largest velocity around a NACA 0012 airfoil at 4 degrees.
 
-1. Open `airfoil/airfoil.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `airfoil/airfoil.case`.
 2. In `airfoil.case`, run `blockMesh`.
 3. In `airfoil.case`, run `simpleFoam`.
 4. Look at the field `U` at the last time.
@@ -241,7 +241,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the largest velocity of the flow over a flat plate with transition.
 
-1. Open `flat-plate/flat-plate.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `flat-plate/flat-plate.case`.
 2. In `flat-plate.case`, run `blockMesh`.
 3. In `flat-plate.case`, run `simpleFoam`.
 4. Look at the field `U` at the last time.
@@ -254,7 +254,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the largest velocity around a rotor modelled as a disk.
 
-1. Open `actuator-disk/actuator-disk.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `actuator-disk/actuator-disk.case`.
 2. In `actuator-disk.case`, run `blockMesh`.
 3. In `actuator-disk.case`, run `simpleFoam`.
 4. Look at the field `U` at the last time.
@@ -265,7 +265,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the largest velocity around a wing modelled as a line of forces.
 
-1. Open `actuator-line/actuator-line.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `actuator-line/actuator-line.case`.
 2. In `actuator-line.case`, run `blockMesh`.
 3. In `actuator-line.case`, run `topoSet`.
 4. In `actuator-line.case`, run `simpleFoam`.
@@ -279,7 +279,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the highest plate temperature when heat crosses a plate into air.
 
-1. Open `heated-plate/heated-plate.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `heated-plate/heated-plate.case`.
 2. In `heated-plate.case`, run `blockMesh`.
 3. In `heated-plate.case`, run `splitMeshRegions -cellZones -overwrite`.
 4. In `heated-plate.case`, run `chtMultiRegionSimpleFoam`.
@@ -291,7 +291,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find how a plate that conducts heat well changes its highest temperature.
 
-1. Open `heated-plate-conductive/heated-plate-conductive.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `heated-plate-conductive/heated-plate-conductive.case`.
 2. In `heated-plate-conductive.case`, run `blockMesh`.
 3. In `heated-plate-conductive.case`, run `splitMeshRegions -cellZones -overwrite`.
 4. In `heated-plate-conductive.case`, run `chtMultiRegionSimpleFoam`.
@@ -305,7 +305,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the highest pressure left after a pulse has left through the outlet.
 
-1. Open `acoustic-pulse/acoustic-pulse.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `acoustic-pulse/acoustic-pulse.case`.
 2. In `acoustic-pulse.case`, run `blockMesh`.
 3. In `acoustic-pulse.case`, run `rhoCentralFoam`.
 4. Look at the field `p` at the last time.
@@ -316,7 +316,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the largest velocity around a cylinder in icing conditions.
 
-1. Open `icing-cylinder/icing-cylinder.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `icing-cylinder/icing-cylinder.case`.
 2. In `icing-cylinder.case`, run `blockMesh`.
 3. In `icing-cylinder.case`, run `simpleFoam`.
 4. Look at the field `U` at the last time.
@@ -329,7 +329,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the largest velocity in the throat of a venturi.
 
-1. Open `venturi/venturi.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `venturi/venturi.case`.
 2. In `venturi.case`, run `blockMesh`.
 3. In `venturi.case`, run `interPhaseChangeFoam`.
 4. Look at the field `U` at the last time.
@@ -340,7 +340,7 @@ To follow a guide: open the project file in ORION with **File > Open**, then run
 
 **Goal.** Find the largest velocity of water in a straight pipe.
 
-1. Open `water-pipe/water-pipe.orion.json`.
+1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `water-pipe/water-pipe.case`.
 2. In `water-pipe.case`, run `blockMesh`.
 3. In `water-pipe.case`, run `simpleFoam`.
 4. Look at the field `U` at the last time.

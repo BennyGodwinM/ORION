@@ -295,12 +295,12 @@ pub fn write_example(pack: &Path, spec: &Spec, orion: &Path) -> Result<(), Strin
 pub fn guides(manifests: &[Manifest]) -> String {
     let mut out = String::from(
         "---\ntitle: \"Example guides\"\n---\n\n# Example guides {#ch:example-guides}\n\n\
-         The example pack is a separate download from this guide: the installer offers it as the \
-         optional component **Example cases**, which puts it in the `examples` folder of the \
+         The example pack is a separate download from this guide. The installer offers it as the \
+         optional component **Example cases** and puts it in the `examples` folder of the \
          installation. Each example is a small case with one goal. Copy the example's folder to a \
          place of your own before you run it.\n\n\
-         To follow a guide: open the project file in ORION with **File > Open**, then run the \
-         commands listed, in that order, in the case folder in your OpenFOAM terminal (WSL2). No \
+         To follow a guide, open the example's case in ORION with **File > Import OpenFOAM Case…**. \
+         Then run the listed commands in order, in the case folder, in your OpenFOAM terminal (WSL2). No \
          file needs editing.\n",
     );
     for (entry, _) in crate::CATALOGUE {
@@ -314,7 +314,8 @@ pub fn guides(manifests: &[Manifest]) -> String {
                 Reduce::MaxMagnitude => "largest magnitude",
             };
             out.push_str(&format!(
-                "\n### {}\n\n**Goal.** {}\n\n1. Open `{}/{}.orion.json`.\n",
+                "\n### {}\n\n**Goal.** {}\n\n1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder \
+                 `{}/{}.case`.\n",
                 m.title, m.goal, m.id, m.id
             ));
             for (i, command) in m.run.iter().enumerate() {

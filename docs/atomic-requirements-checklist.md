@@ -500,7 +500,7 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-21.6 | Example cases with more than 1 goal | equal to 0 | examples | Manifest check of the goal field | \[x\] |
 | UIX-22.1 | Guides with no expected result and no tolerance | equal to 0 | guides | Guide scan | \[x\] |
 | UIX-22.2 | Manual file edits needed to follow a guide, for each of 10 random guides | equal to 0 | edits | Tester follows the guide | \[ \] |
-| UIX-22.3 | Guides that do not open their example case in the application | equal to 0 | guides | Scripted open test of every guide | \[ \] |
+| UIX-22.3 | Guides that do not open their example case in the application | equal to 0 | guides | Scripted open test of every guide | \[x\] |
 | UIX-22.4 | Help buttons that open the wrong wiki page, in a test of 100 | equal to 0 | buttons | Scripted click test | \[x\] |
 | UIX-22.5 | Guides with no link from the wiki | equal to 0 | guides | Link check from the wiki index | \[x\] |
 | UIX-23.1 | Time to switch between dark and light theme | less than 1 | s | Timer, no restart | \[ \] |

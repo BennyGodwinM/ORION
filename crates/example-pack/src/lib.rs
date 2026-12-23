@@ -169,6 +169,7 @@ pub fn files_under(dir: &Path) -> Vec<String> {
             if path.is_dir() {
                 walk(root, &path, out);
             } else if let Ok(rel) = path.strip_prefix(root) {
+                // path-ok: a pack-relative file name for the manifest, not a message.
                 out.push(rel.to_string_lossy().replace('\\', "/"));
             }
         }

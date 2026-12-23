@@ -1,7 +1,7 @@
 # The example pack (UIX-21, UIX-39, VER-20)
 
-One folder per example: `example.toml` (the manifest), `<id>.orion.json` (the project ORION
-opens) and `<id>.case/`. The folders and the user guide's "Example guides" chapter are written by
+One folder per example: `example.toml` (the manifest), `<id>.orion.json` (the headless project
+file) and `<id>.case/` (the case; in the GUI, open it with File > Import OpenFOAM Case…). The folders and the user guide's "Example guides" chapter are written by
 the generator from `crates/example-pack/src/specs.rs`; do not edit them by hand.
 
 From the repository root:
