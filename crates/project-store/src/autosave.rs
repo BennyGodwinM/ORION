@@ -1,7 +1,7 @@
-//! A 30-second-interval autosave writing the full project state to one of two rotating
-//! recovery-segment files on a background writer thread, and the recovery read that picks the
-//! newest readable candidate (either segment, or the project file itself), naming what could
-//! not be recovered when a newer candidate was damaged.
+//! An autosave at the set interval (60 seconds by default, REL-01) writing the full project
+//! state to one of two rotating recovery-segment files on a background writer thread, and the
+//! recovery read that picks the newest readable candidate (either segment, or the project file
+//! itself), naming what could not be recovered when a newer candidate was damaged.
 //! TOR-08-EV9wIAO / TOR-08-jXiRL4l / TOR-08-LkkHBWw.
 //!
 //! Every file this module writes is a [`Stamped`] document: the state plus the instant it was
@@ -99,6 +99,38 @@ impl std::fmt::Display for ChecksumMismatch {
 
 impl std::error::Error for ChecksumMismatch {}
 
+/// VER-18 / ARC-08: a project or recovery file written by a newer ORION, in a format version
+/// above [`crate::format_backup::CURRENT_FORMAT_VERSION`]. This build does not know every key
+/// such a file may hold, and a save would drop the ones it does not know, so the file is not
+/// read at all. Carried inside the `io::Error` that `load_stamped` returns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NewerFormat {
+    /// The format version the file says it is.
+    pub found: u64,
+}
+
+impl std::fmt::Display for NewerFormat {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "the file was saved by a newer ORION (project format {}; this ORION reads format {} \
+             and older)",
+            self.found,
+            crate::format_backup::CURRENT_FORMAT_VERSION
+        )
+    }
+}
+
+impl std::error::Error for NewerFormat {}
+
+/// The newer format version `error` names, when it is a [`NewerFormat`] error.
+pub fn newer_format(error: &io::Error) -> Option<u64> {
+    error
+        .get_ref()
+        .and_then(|inner| inner.downcast_ref::<NewerFormat>())
+        .map(|newer| newer.found)
+}
+
 /// REL-10: whether `error` is a checksum mismatch.
 pub fn is_checksum_mismatch(error: &io::Error) -> bool {
     error
@@ -153,6 +185,9 @@ pub fn stamped_bytes<T: Serialize>(state: &T, saved_at_unix_ns: u64) -> io::Resu
 /// document's checksum is checked; one that does not match (or a stamped document with a
 /// missing or extra key, as a damaged key name leaves) fails with [`ChecksumMismatch`].
 /// Documents written before checksums existed (exactly the two stamped keys) still load.
+/// VER-18 / ARC-08: a document whose `format_version` is above the current one fails with
+/// [`NewerFormat`] (see [`newer_format`]), so nothing reads, and then saves over, a file whose
+/// newer keys this build would drop.
 pub fn load_stamped<T: DeserializeOwned>(path: &Path) -> io::Result<(T, u64)> {
     let bytes = std::fs::read(path)?;
     let parsed: Option<serde_json::Value> = serde_json::from_slice(&bytes).ok();
@@ -174,6 +209,23 @@ pub fn load_stamped<T: DeserializeOwned>(path: &Path) -> io::Result<(T, u64)> {
                 // Written before checksums: only the two stamped keys.
                 None if object.len() == 2 => {}
                 None => return Err(damaged()),
+            }
+            // VER-18 / ARC-08: checked after the checksum, so a damaged version number reads
+            // as damage, not as a newer format. A file with no version is version 0.
+            match object.get(crate::format_backup::FORMAT_VERSION_KEY) {
+                None => {}
+                Some(version) => match version.as_u64() {
+                    Some(found)
+                        if found > u64::from(crate::format_backup::CURRENT_FORMAT_VERSION) =>
+                    {
+                        return Err(io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            NewerFormat { found },
+                        ));
+                    }
+                    Some(_) => {}
+                    None => return Err(damaged()),
+                },
             }
             let doc: Stamped<T> = serde_json::from_value(serde_json::Value::Object(object))
                 .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
@@ -1016,6 +1068,67 @@ mod tests {
         }
         assert!(found > 0 && found + same == good.len() * 8);
         assert!(same <= 8, "only meaning-preserving flips read back: {same}");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// Rewrites `path` (a stamped file) with `format_version` set to `version` and a key this
+    /// build does not know added to the state, with a checksum that matches: what a newer
+    /// ORION would write.
+    fn rewrite_as_version(path: &Path, version: serde_json::Value) {
+        let mut doc: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let object = doc.as_object_mut().unwrap();
+        object.remove(CHECKSUM_KEY);
+        object.insert(
+            crate::format_backup::FORMAT_VERSION_KEY.to_string(),
+            version,
+        );
+        object["state"]["setting_from_the_future"] = serde_json::Value::from(42);
+        let checksum = checksum_of(&doc).unwrap();
+        doc[CHECKSUM_KEY] = serde_json::Value::String(checksum);
+        std::fs::write(path, serde_json::to_vec(&doc).unwrap()).unwrap();
+    }
+
+    /// VER-18 / ARC-08: a whole file (checksum matches) from a newer format is refused with
+    /// `NewerFormat`, naming its version, so it is never read and then saved without the keys
+    /// this build does not know. The current version still loads, and a version that is not a
+    /// whole number reads as damage.
+    #[test]
+    fn test_ver_18_a_file_from_a_newer_format_is_refused_not_read() {
+        let path = temp_file("newer");
+        let current = crate::format_backup::CURRENT_FORMAT_VERSION;
+        save_stamped(&path, &project(), 10).unwrap();
+        let before = std::fs::read(&path).unwrap();
+
+        rewrite_as_version(&path, serde_json::Value::from(current + 1));
+        let newer_bytes = std::fs::read(&path).unwrap();
+        let error = load_stamped::<Project>(&path).unwrap_err();
+        assert_eq!(
+            newer_format(&error),
+            Some(u64::from(current + 1)),
+            "{error}"
+        );
+        assert!(!is_checksum_mismatch(&error));
+        assert!(
+            error
+                .to_string()
+                .contains(&format!("project format {}", current + 1)),
+            "{error}"
+        );
+        // Refusing reads nothing into a state and changes nothing on disk.
+        assert_eq!(std::fs::read(&path).unwrap(), newer_bytes);
+
+        // The current version (with the unknown key) still reads.
+        rewrite_as_version(&path, serde_json::Value::from(current));
+        assert_eq!(load_stamped::<Project>(&path).unwrap(), (project(), 10));
+
+        rewrite_as_version(&path, serde_json::Value::from("2"));
+        let error = load_stamped::<Project>(&path).unwrap_err();
+        assert!(is_checksum_mismatch(&error), "{error}");
+        assert_eq!(newer_format(&error), None);
+
+        std::fs::write(&path, before).unwrap();
+        assert_eq!(load_stamped::<Project>(&path).unwrap(), (project(), 10));
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 

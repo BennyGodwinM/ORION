@@ -251,7 +251,7 @@ period) before anything is written. What changes in Epic l44GpCB: the moment a p
 `project.rs` writes a full `project_state::ProjectState` through `project_store::atomic_write`
 (write-temp-then-rename, `sync_all` before rename, never a partial file). Every later edit, undo/redo,
 and autosave is queued on the one ordered `BackgroundWriter` worker, so writes never block the UI
-thread, and a 30-second autosave plus crash recovery exist on top (see decisions 28–30).
+thread, and an autosave (60 seconds by default, REL-01) plus crash recovery exist on top (see decisions 28–30).
 
 **Rationale:** The project name becoming part of a file path is still why `name_problem` exists
 (CLAUDE.md Security Baseline). TOR-01-SSU1p1F only ever required a project file to exist after

@@ -36,7 +36,7 @@ chain.
 ## Key Components
 
 ### Core (Rust)
-- `crates/project-store/` — atomic project-file writes, autosave scheduler (~30s, no UI interruption), crash/unclean-shutdown detection, recovery-segment application, run locking
+- `crates/project-store/` — atomic project-file writes, autosave scheduler (60 s by default per REL-01, no UI interruption), crash/unclean-shutdown detection, recovery-segment application, run locking
 - Fault-injection harness for the 1,000-simulated-power-cut and force-stop test batches (stub backend / test-only build)
 
 ### Frontend

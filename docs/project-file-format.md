@@ -51,7 +51,7 @@ The reader parses the JSON and serializes it again before hashing, so whitespace
 
 A file that is not such an envelope is read as a bare `state` object (the oldest form). Its save time is then the file's modification time.
 
-A file created by New Project holds only a bare `{"name": ..., "units": ...}` object until a save replaces it with the envelope.
+A file created by New Project is written in the same envelope, with the current format version and a checksum, holding the default state with the project's name and unit. It is complete before the first save.
 
 ## The state object
 
@@ -61,7 +61,7 @@ Lengths are in the project's length unit unless a field name says otherwise. Fie
 
 An enum value is written as its variant name string (for example `"Meters"`). A variant that carries data is written as an object with one key, the variant name.
 
-The reader ignores keys it does not know.
+The reader ignores keys it does not know within a file of the current format or older. A file of a newer format is refused (see "Newer files").
 
 After parsing, ORION validates the state and rejects the file if a check fails. The checks include: the project name is valid; history file names match the project name; patch names are valid OpenFOAM words; mesh indices are in range; patches exist only with a mesh; geometry numbers are finite; core counts are 1 to 256; `step_index` is 0 to 3; `chord_m` is positive.
 
@@ -542,9 +542,9 @@ Fields kept only for older files: `mesh.mesh_settings.surface_level_min` and `su
 
 ### Newer files
 
-The reader does not check `format_version` when it loads a file. A file from a future version is treated as follows:
+The reader checks `format_version` after the checksum. A file whose version is above the current one (above 1) was written by a newer ORION and is not read at all:
 
-- No backup is taken, because its version is not below 1.
-- Unknown keys inside `state` and unknown envelope keys are ignored. The checksum still covers them, so the file must pass the check.
-- A missing required field or an unknown enum value makes the file unreadable, and the project does not open.
-- If it opens, the next save writes version 1 and drops the unknown keys.
+- Opening the project is refused with a banner that names the file's format, the formats this build reads and the next action (open it in the newer ORION). The project does not open, and nothing is written, so a save cannot drop the settings this build does not know.
+- No backup is taken, because nothing is migrated.
+- A `format_version` that is not a whole number counts as damage, like a checksum mismatch.
+- The same check applies to recovery files and kept versions, which use the same envelope. Such a file is not offered for recovery or restore.

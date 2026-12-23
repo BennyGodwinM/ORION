@@ -268,7 +268,7 @@ A rollback or suppression can change what an existing mesh and its results were 
 
 - A project is a folder of plain-text files. The history is append-only JSON lines.
 - Every write is atomic: temporary file, flush, rename. A left-over lock marks an unclean shutdown.
-- Autosave alternates between two segments, every 30 s by default, and recovery chooses the newest readable state.
+- Autosave alternates between two segments, every 60 s by default, and recovery chooses the newest readable state.
 - The history records edits when they complete. Meta entries (suppression, rollback and their undo) are never replayed.
 - Suppression is derived by replay. Dependencies are found, named and resolved together, never dropped silently.
 - A snapshot holds case inputs, not results. Large files are stored once by their SHA-256 hash.
