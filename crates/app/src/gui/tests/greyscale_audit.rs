@@ -68,6 +68,14 @@ fn test_uix_18_the_residual_plot_uses_the_grey_scale_safe_lines_and_names_each()
     let source = include_str!("../../screens/run_monitoring.rs");
     assert!(source.contains("plot_series::residual_line(i, dark)"));
     assert!(
+        source.contains("plot_series::residual_markers(&log, i, dark)"),
+        "each residual line carries its marker shape"
+    );
+    assert!(
+        source.contains("plot_series::line_key(ui, i, dark)"),
+        "each field's name has its line's key beside it"
+    );
+    assert!(
         source.contains(".name(field)"),
         "each residual line carries its name"
     );
@@ -96,5 +104,28 @@ fn test_uix_18_the_mesh_check_report_says_pass_or_fail_in_words() {
     let source = include_str!("../../screens/mesh_workspace.rs");
     for word in ["\"Pass\"", "\"Fail\"", "\"Pass (advisory)\""] {
         assert!(source.contains(word), "the report has no {word} text");
+    }
+}
+
+/// UIX-18: the first four residual lines carry four different marker shapes (what tells them
+/// apart in a grey-scale copy besides their lightness), spread along each line and staggered
+/// so two lines' markers do not coincide.
+#[test]
+fn test_uix_18_residual_markers_differ_in_shape_and_are_staggered() {
+    use crate::screens::plot_series::{residual_marker, RESIDUAL_MARKERS};
+    let shapes: std::collections::BTreeSet<String> = (0..4)
+        .map(|i| format!("{:?}", residual_marker(i)))
+        .collect();
+    assert_eq!(shapes.len(), 4, "{shapes:?}");
+    let points: Vec<[f64; 2]> = (0..100).map(|i| [i as f64, -(i as f64)]).collect();
+    let at = |i: usize| crate::screens::plot_series::residual_marker_points(&points, i);
+    for i in 0..4 {
+        assert_eq!(at(i).len(), RESIDUAL_MARKERS);
+        for j in (i + 1)..4 {
+            assert!(
+                at(i).iter().all(|p| !at(j).contains(p)),
+                "lines {i} and {j}"
+            );
+        }
     }
 }

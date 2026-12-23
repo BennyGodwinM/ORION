@@ -10,6 +10,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- Run & Monitor with the test backend (`--backend stub`): a run on more than one core (the default is 3) showed an empty residual plot and "Finished (not converged)", because the parallel run's `decomposePar` took the test solver's output. The test backend now gives it to the solver only (`StubBackend::with_solver_output_per_poll`), and its four residual fields fall at different levels so the plot shows four lines.
+- UIX-18: the residual plot had no key: the lines were named only in the hover text. Each field's checkbox now has its line's sample beside it, and the first four lines carry different marker shapes (circle, square, diamond, triangle), so a grey-scale copy still tells them apart (the colours differ in lightness, but three of them were close in a grey copy).
 - A project from before per-patch refinement levels lost its surface level pair if it was saved before the Mesh tab was shown. The pair is now kept until it is carried over to the patches.
 - A roll-back or change suppression wrote the project file without its format version and checksum, so the next open made a needless migration backup and the file was not protected by the damage check.
 
