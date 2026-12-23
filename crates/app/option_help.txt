@@ -258,6 +258,24 @@ does: Sets the near-wall boundary conditions of the turbulence fields and the y+
 normal: Wall functions with y+ 30 to 300; wall resolved with y+ about 1.
 risk: A treatment that does not match the mesh's y+ gives wrong friction drag and wrong separation.
 
+[case.wall_thermal] Wall thermal condition
+what: What the walls of a compressible case do with heat.
+does: Sets T on every Wall patch: zeroGradient (adiabatic), fixedValue (isothermal) or externalWallHeatFluxTemperature radiating to the surroundings (radiative equilibrium).
+normal: Adiabatic for a first run; isothermal for a cooled or tunnel model; radiative equilibrium for a hot skin in flight.
+risk: The wrong choice changes the wall temperature and the heat flux by large amounts.
+
+[case.wall_emissivity] Wall emissivity
+what: The share of black-body radiation the wall surface emits, above 0 and at most 1.
+does: Sets the radiated heat, emissivity x 5.67e-8 x (Tw^4 - Ts^4), which the gas must conduct into the wall.
+normal: 0.8 to 0.9 for oxidised or coated skin; 0.1 to 0.3 for polished metal.
+risk: A low value gives a much hotter wall.
+
+[case.surroundings_temperature] Surroundings temperature
+what: The temperature, in kelvin, of what the wall radiates to.
+does: Sets Ts in the radiated heat.
+normal: About 250 K for the atmosphere and ground; 4 K for deep space.
+risk: A value near the wall temperature removes almost all the cooling.
+
 [case.reference_length] Reference length
 what: The length used to make moments into coefficients (lRef).
 does: Divides the moments to give the moment coefficients.

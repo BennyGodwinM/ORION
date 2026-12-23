@@ -150,6 +150,12 @@ fn test_uix_04_every_hard_option_shows_its_help_button() {
         settle_and_collect(&ctx, &mut app, &mut clock, &mut shown);
     }
 
+    // ADV-05: a radiative-equilibrium wall's emissivity and surroundings temperature.
+    app.case_setup.wizard.wall_thermal =
+        case_writer::wall_thermal::WallThermalKind::RadiativeEquilibrium;
+    app.case_setup.step_index = 1;
+    settle_and_collect(&ctx, &mut app, &mut clock, &mut shown);
+
     // PHY-10: a buoyant family's gravity and wall temperature.
     app.case_setup.wizard.solver_family = Some(SolverFamily::TransientBuoyantRans);
     app.case_setup.step_index = 1;

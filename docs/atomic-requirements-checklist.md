@@ -575,13 +575,13 @@ In this section, a check marked with the word "published" uses the reference val
 | Check | Quantity | Limit | Unit | Method | Done |
 | --- | --- | --- | --- | --- | --- |
 | ADV-01.1 | Real-gas stand-off distance difference from the perfect-gas result, in the published direction | equal to the published sign (sign match, 1 of 1) | direction | Mach 10 blunt body | \[x\] |
-| ADV-02.1 | Nonequilibrium warnings at Mach 12 and 30 km | equal to 1 | warnings | Run the case | \[ \] |
-| ADV-02.2 | Nonequilibrium warnings at Mach 2 | equal to 0 | warnings | Run the case | \[ \] |
+| ADV-02.1 | Nonequilibrium warnings at Mach 12 and 30 km | equal to 1 | warnings | Run the case | \[x\] |
+| ADV-02.2 | Nonequilibrium warnings at Mach 2 | equal to 0 | warnings | Run the case | \[x\] |
 | ADV-03.1 | Air viscosity error at 300 K | less than 0.5 | percent | Published values | \[ \] |
 | ADV-03.2 | Air viscosity error at 1000 K | less than 0.5 | percent | Published values | \[ \] |
 | ADV-04.1 | Flat plate heat flux error at Mach 6 | within 15 | percent | Eckert reference temperature method | \[x\] |
-| ADV-05.1 | Wall types that write the wrong boundary condition | equal to 0 of 3 | types | Read each file | \[ \] |
-| ADV-05.2 | Radiative-equilibrium wall temperature error | within 2 | percent | Hand calculation | \[ \] |
+| ADV-05.1 | Wall types that write the wrong boundary condition | equal to 0 of 3 | types | Read each file | \[x\] |
+| ADV-05.2 | Radiative-equilibrium wall temperature error | within 2 | percent | Hand calculation | \[x\] |
 | ADV-06.1 | Detected shock angle error on a Mach 3 wedge | less than 1 | degree | Oblique shock theory | \[x\] |
 | ADV-07.1 | Shock-region cell count reduction at the same shock thickness | at least 30 | percent | Before and after the aid | \[ \] |
 | ADV-08.1 | Carbuncle warnings on the known case | equal to 1 | warnings | Run the case | \[ \] |
@@ -599,9 +599,9 @@ In this section, a check marked with the word "published" uses the reference val
 | ADV-13.1 | Warnings for a compressible solver at Mach 0.1 | equal to 1 | warnings | Run the case | \[ \] |
 | ADV-13.2 | Incompressible solver offered in that warning | equal to 1 | offers | Read the warning | \[ \] |
 | ADV-14.1 | Transition point error on a flat plate | within 15 | percent | Empirical correlation | \[x\] |
-| ADV-15.1 | Steady-solver warnings on a stalled airfoil | equal to 1 | warnings | Run the case | \[ \] |
-| ADV-15.2 | Lift history samples with a defined mean in the transient option | at least 1 | mean value | Run the transient option | \[ \] |
-| ADV-16.1 | Relative velocity between moving ground and freestream | equal to 0 | m/s | Read the field | \[ \] |
+| ADV-15.1 | Steady-solver warnings on a stalled airfoil | equal to 1 | warnings | Run the case | \[x\] |
+| ADV-15.2 | Lift history samples with a defined mean in the transient option | at least 1 | mean value | Run the transient option | \[x\] |
+| ADV-16.1 | Relative velocity between moving ground and freestream | equal to 0 | m/s | Read the field | \[x\] |
 | ADV-17.1 | Inlet profile error against the log law at 10 heights | less than 1 | percent | Compare 10 points | \[ \] |
 
 ### 6.3 Rotors, Propellers, Wind Turbines, Fans (ADV-18 to ADV-24)

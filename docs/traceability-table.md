@@ -416,10 +416,10 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                         | Status      |
 |--------|-----|-----|------|----------------------------------------|-------------|
 | ADV-01 | P1  | 8b  | V    | Blunt body, Mach 10                    | Passing     |
-| ADV-02 | P1  | 8b  | U    | Mach 12 at 30 km, Mach 2               | Not started |
+| ADV-02 | P1  | 8b  | U    | Mach 12 at 30 km, Mach 2               | Passing     |
 | ADV-03 | P0  | 4   | V    | Air viscosity at 300 K and 1000 K      | Passing     |
 | ADV-04 | P0  | 8b  | V    | Flat plate, Mach 6                     | Passing |
-| ADV-05 | P1  | 8b  | V    | Radiative-equilibrium wall             | Not started |
+| ADV-05 | P1  | 8b  | V    | Radiative-equilibrium wall             | Passing     |
 | ADV-06 | P1  | 8b  | V    | Wedge, Mach 3                          | Passing |
 | ADV-07 | P2  | 8b  | V    | Blunt body shock-fitting aid           | Not started |
 | ADV-08 | P1  | 8b  | V    | Known carbuncle case                   | In progress |
@@ -429,8 +429,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ADV-12 | P0  | 8a  | V    | Transonic airfoil, both solver choices | Passing     |
 | ADV-13 | P1  | 8a  | U    | Mach 0.1 compressible case             | Passing     |
 | ADV-14 | P1  | 8a  | V    | Flat plate transition                  | Passing     |
-| ADV-15 | P1  | 8a  | S    | Stalled airfoil                        | Not started |
-| ADV-16 | P2  | 8a  | U    | Moving ground wall                     | Not started |
+| ADV-15 | P1  | 8a  | S    | Stalled airfoil                        | Passing     |
+| ADV-16 | P2  | 8a  | U    | Moving ground wall                     | Passing     |
 | ADV-17 | P1  | 8a  | U    | Log-law profile at 10 heights          | Passing     |
 | ADV-18 | P0  | 5   | V    | Reference propeller                    | In progress |
 | ADV-19 | P1  | 8a  | V    | Actuator disk                          | Passing |

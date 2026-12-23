@@ -1871,6 +1871,8 @@ fn velocity_entry(condition: FieldCondition, u: &str) -> String {
         FieldCondition::PressureInletOutletVelocity => {
             format!("        type {keyword};\n        value uniform {u};\n")
         }
+        // ADV-16: the ground moves with the freestream.
+        FieldCondition::MovingGround => format!("        type fixedValue;\n        value uniform {u};\n"),
         // Validation keeps pressure-only types off U; the rest need no value.
         _ => format!("        type {keyword};\n"),
     }
@@ -1985,15 +1987,18 @@ fn temperature_field_with_internal(state: &WizardState, t: f64, internal: f64) -
         .ok()
         .flatten()
         .and_then(|b| b.wall_temperature_k);
+    // ADV-05: a compressible family's chosen wall thermal condition.
+    let wall_thermal = state.wall_thermal_inputs().ok().flatten();
     let boundary = patch_boundary_entries(state, |role| {
         match role {
         PatchRole::Inlet => format!("        type fixedValue;\n        value uniform {t};\n"),
         PatchRole::Outlet | PatchRole::Freestream => format!(
             "        type inletOutlet;\n        inletValue uniform {t};\n        value uniform {t};\n"
         ),
-        PatchRole::Wall => match wall_temperature {
-            Some(w) => format!("        type fixedValue;\n        value uniform {w};\n"),
-            None => "        type zeroGradient;\n".to_string(),
+        PatchRole::Wall => match (wall_thermal, wall_temperature) {
+            (Some(thermal), _) => thermal.temperature_entry(t),
+            (None, Some(w)) => format!("        type fixedValue;\n        value uniform {w};\n"),
+            (None, None) => "        type zeroGradient;\n".to_string(),
         },
     }
     });
@@ -2428,6 +2433,113 @@ mod tests {
         assert!(boundary_entry(&u, "inlet")
             .unwrap()
             .starts_with("        type fixedValue;"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// ADV-05: the wall thermal choice writes each type's own `0/T` condition on the walls, and
+    /// a missing emissivity or surroundings temperature is refused naming the field.
+    #[test]
+    fn test_adv_05_wall_types_write_their_t_condition() {
+        use crate::wall_thermal::WallThermalKind;
+        let dir = meshed_case_dir("adv05-walls");
+        let mut state = family_state(SolverFamily::SteadyCompressibleRans);
+        let walls = |state: &WizardState| {
+            write_case(&dir, state, M).unwrap();
+            boundary_entry(&read(&dir, "0/T"), "walls").unwrap()
+        };
+        assert_eq!(walls(&state), "        type zeroGradient;");
+        state.wall_thermal = WallThermalKind::Isothermal;
+        state.wall_temperature_text = "400".into();
+        assert_eq!(
+            walls(&state),
+            "        type fixedValue;\n        value uniform 400;"
+        );
+        state.wall_thermal = WallThermalKind::RadiativeEquilibrium;
+        let errors = state.all_errors(M);
+        assert!(
+            errors.iter().any(|e| e.message.contains("Wall emissivity"))
+                && errors
+                    .iter()
+                    .any(|e| e.message.contains("Surroundings temperature")),
+            "{errors:?}"
+        );
+        state.wall_emissivity_text = "0.8".into();
+        state.surroundings_temperature_text = "250".into();
+        let radiative = walls(&state);
+        for needle in [
+            "type externalWallHeatFluxTemperature;",
+            "mode coefficient;",
+            "h uniform 0;",
+            "Ta uniform 250;",
+            "emissivity 0.8;",
+        ] {
+            assert!(
+                radiative.contains(needle),
+                "{needle} missing in {radiative}"
+            );
+        }
+        // The choice is recorded and replays.
+        let mut replayed = family_state(SolverFamily::SteadyCompressibleRans);
+        for (field, value) in state.history_field_values() {
+            if field.starts_with("Wall ") || field.starts_with("Surroundings") {
+                replayed.apply_history_field(&field, &value).unwrap();
+            }
+        }
+        assert_eq!(replayed.wall_thermal, WallThermalKind::RadiativeEquilibrium);
+        assert_eq!(replayed.wall_emissivity_text, "0.8");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// ADV-16: a moving-ground wall writes `U` = the freestream velocity (read back from the
+    /// written field: relative velocity between ground and freestream 0 m/s), with sideslip
+    /// too; an angle of attack or a non-wall patch is refused.
+    #[test]
+    fn test_adv_16_moving_ground_has_zero_relative_velocity() {
+        let dir = meshed_case_dir("adv16-ground");
+        let mut state = valid_state();
+        state.controls.sideslip_text = "5".into();
+        state
+            .patch_roles
+            .iter_mut()
+            .find(|p| p.patch_name == "walls")
+            .unwrap()
+            .velocity_condition = Some(FieldCondition::MovingGround);
+        write_case(&dir, &state, M).unwrap();
+        let u = read(&dir, "0/U");
+        let entry = boundary_entry(&u, "walls").unwrap();
+        assert!(entry.starts_with("        type fixedValue;"), "{entry}");
+        let vector = |text: &str, after: &str| -> Vec<f64> {
+            let rest = &text[text.find(after).unwrap() + after.len()..];
+            rest[rest.find('(').unwrap() + 1..rest.find(')').unwrap()]
+                .split_whitespace()
+                .map(|c| c.parse().unwrap())
+                .collect()
+        };
+        let ground = vector(&entry, "value uniform");
+        let freestream = vector(&u, "internalField uniform");
+        let relative = ground
+            .iter()
+            .zip(&freestream)
+            .map(|(g, f)| (g - f).powi(2))
+            .sum::<f64>()
+            .sqrt();
+        assert_eq!(relative, 0.0);
+        assert!(freestream[0] > 0.0 && freestream[1] > 0.0);
+
+        state.controls.angle_of_attack_text = "3".into();
+        let errors = state.all_errors(M);
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.message.contains("angle of attack of 0")),
+            "{errors:?}"
+        );
+        state.controls.angle_of_attack_text = "0".into();
+        state.patch_roles[1].velocity_condition = Some(FieldCondition::MovingGround);
+        assert!(state
+            .all_errors(M)
+            .iter()
+            .any(|e| e.message.contains("Wall patches only")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

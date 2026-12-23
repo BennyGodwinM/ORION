@@ -196,6 +196,15 @@ impl SolverFamily {
         )
     }
 
+    /// ADV-15: the time-accurate family for a steady one (itself when already transient).
+    pub fn transient_counterpart(self) -> SolverFamily {
+        match self {
+            SolverFamily::SteadyIncompressibleRans => SolverFamily::TransientIncompressibleRans,
+            SolverFamily::SteadyCompressibleRans => SolverFamily::TransientCompressibleRans,
+            other => other,
+        }
+    }
+
     /// ADV-13: the incompressible family with the same time treatment (itself when already
     /// incompressible).
     pub fn incompressible_counterpart(self) -> SolverFamily {
@@ -404,10 +413,14 @@ pub enum FieldCondition {
     FreestreamPressure,
     /// `totalPressure` with `p0` 0 gauge.
     TotalPressure,
+    /// ADV-16: a wall that moves with the freestream (velocity only, Wall patches only),
+    /// written as `fixedValue` at the inflow velocity, so the ground and the freestream have no
+    /// relative velocity.
+    MovingGround,
 }
 
 impl FieldCondition {
-    pub const ALL: [FieldCondition; 8] = [
+    pub const ALL: [FieldCondition; 9] = [
         FieldCondition::FixedValue,
         FieldCondition::ZeroGradient,
         FieldCondition::NoSlip,
@@ -416,13 +429,15 @@ impl FieldCondition {
         FieldCondition::FreestreamVelocity,
         FieldCondition::FreestreamPressure,
         FieldCondition::TotalPressure,
+        FieldCondition::MovingGround,
     ];
 
     pub fn from_keyword(keyword: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|c| c.keyword() == keyword)
     }
 
-    /// The OpenFOAM `type` keyword.
+    /// The OpenFOAM `type` keyword (`movingGround` is ORION's own name; it is written as
+    /// `fixedValue`).
     pub fn keyword(self) -> &'static str {
         match self {
             FieldCondition::FixedValue => "fixedValue",
@@ -433,6 +448,7 @@ impl FieldCondition {
             FieldCondition::FreestreamVelocity => "freestreamVelocity",
             FieldCondition::FreestreamPressure => "freestreamPressure",
             FieldCondition::TotalPressure => "totalPressure",
+            FieldCondition::MovingGround => "movingGround",
         }
     }
 }
@@ -474,6 +490,7 @@ impl BoundaryField {
                 FieldCondition::Slip,
                 FieldCondition::PressureInletOutletVelocity,
                 FieldCondition::FreestreamVelocity,
+                FieldCondition::MovingGround,
             ],
             BoundaryField::Pressure if family.is_compressible() => &[
                 FieldCondition::FixedValue,
@@ -779,9 +796,13 @@ pub enum FieldId {
     /// PHY-10: a compressible family's freestream temperature (K) and pressure.
     FreestreamTemperature,
     FreestreamPressure,
-    /// A buoyant family's gravity vector (m/s^2) and optional wall temperature (K).
+    /// A buoyant family's gravity vector (m/s^2) and optional wall temperature (K); the wall
+    /// temperature is also an ADV-05 isothermal wall's.
     Gravity,
     WallTemperature,
+    /// ADV-05: a radiative-equilibrium wall's emissivity and surroundings temperature (K).
+    WallEmissivity,
+    SurroundingsTemperature,
     /// A reacting family's inlet fuel mass fraction and initial (ignition) temperature (K).
     FuelMassFraction,
     IgnitionTemperature,
@@ -1013,6 +1034,18 @@ pub struct WizardState {
     /// A buoyant family's wall temperature in K; blank leaves the walls adiabatic.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub wall_temperature_text: String,
+    /// ADV-05: a compressible family's wall thermal condition. Not saved while adiabatic.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::wall_thermal::WallThermalKind::is_adiabatic"
+    )]
+    pub wall_thermal: crate::wall_thermal::WallThermalKind,
+    /// ADV-05: the radiative wall's emissivity as typed.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub wall_emissivity_text: String,
+    /// ADV-05: the temperature of the radiative wall's surroundings, K, as typed.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub surroundings_temperature_text: String,
     /// A reacting family's methane mass fraction in the inflow, as typed (0 to 0.3).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub fuel_mass_fraction_text: String,
@@ -1256,6 +1289,20 @@ pub struct LowMachWarning {
     /// The incompressible family offered instead.
     pub offer: SolverFamily,
     /// The warning, naming the Mach number and the offered solver.
+    pub message: String,
+}
+
+/// ADV-15: the angle of attack at and above which a steady solve gets the separated-flow
+/// warning. Most airfoils stall between 12 and 18 degrees at flight Reynolds numbers (NACA 0012
+/// near 16 degrees at Re 6e6, Abbott and von Doenhoff, *Theory of Wing Sections*); 12 degrees
+/// warns early.
+pub const STALL_WARNING_ANGLE_DEG: f64 = 12.0;
+
+/// ADV-15: a steady family at a high angle of attack.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SeparatedFlowWarning {
+    /// The time-accurate family offered instead.
+    pub offer: SolverFamily,
     pub message: String,
 }
 
@@ -1920,6 +1967,19 @@ impl WizardState {
                 }),
                 _ => {}
             }
+            // ADV-16: the moving ground is a wall condition.
+            if p.velocity_condition == Some(FieldCondition::MovingGround)
+                && p.role != Some(PatchRole::Wall)
+            {
+                errors.push(FieldError {
+                    location: ErrorLocation::Patch(p.patch_name.clone()),
+                    message: format!(
+                        "Patch '{}' uses movingGround, which is for Wall patches only. Set its \
+                         role to Wall or choose another velocity type.",
+                        p.patch_name
+                    ),
+                });
+            }
             // PHY-14: a loaded project can still name a type the field may not use.
             let family = self
                 .solver_family
@@ -1957,6 +2017,8 @@ impl WizardState {
         errors.extend(self.wall_treatment_error());
         errors.extend(self.thermo_inputs().err().unwrap_or_default());
         errors.extend(self.buoyancy_inputs().err().unwrap_or_default());
+        errors.extend(self.wall_thermal_inputs().err().unwrap_or_default());
+        errors.extend(self.moving_ground_error());
         errors.extend(self.reacting_inputs().err().unwrap_or_default());
         errors
     }
@@ -2030,6 +2092,141 @@ impl WizardState {
             })),
             (g, w) => Err([g.err(), w.err()].into_iter().flatten().collect()),
         }
+    }
+
+    /// ADV-05: whether this family offers the wall thermal condition: compressible, and not a
+    /// buoyant one (which has its own optional wall temperature).
+    pub fn has_wall_thermal_choice(&self) -> bool {
+        let family = self.family();
+        family.is_compressible() && !family.is_buoyant()
+    }
+
+    /// ADV-05: the validated wall thermal condition; `Ok(None)` for a family without the choice.
+    pub fn wall_thermal_inputs(
+        &self,
+    ) -> Result<Option<crate::wall_thermal::WallThermal>, Vec<FieldError>> {
+        use crate::wall_thermal::{WallThermal, WallThermalKind};
+        if !self.has_wall_thermal_choice() {
+            return Ok(None);
+        }
+        match self.wall_thermal {
+            WallThermalKind::Adiabatic => Ok(Some(WallThermal::Adiabatic)),
+            WallThermalKind::Isothermal => parse_positive(
+                &self.wall_temperature_text,
+                FieldId::WallTemperature,
+                "Wall temperature",
+                "K",
+                "300",
+                None,
+            )
+            .map(|temperature_k| Some(WallThermal::Isothermal { temperature_k }))
+            .map_err(|e| vec![e]),
+            WallThermalKind::RadiativeEquilibrium => {
+                let emissivity = parse_positive(
+                    &self.wall_emissivity_text,
+                    FieldId::WallEmissivity,
+                    "Wall emissivity",
+                    "(no unit)",
+                    "0.8",
+                    Some(1.0),
+                );
+                let surroundings = parse_positive(
+                    &self.surroundings_temperature_text,
+                    FieldId::SurroundingsTemperature,
+                    "Surroundings temperature",
+                    "K",
+                    "250",
+                    None,
+                );
+                match (emissivity, surroundings) {
+                    (Ok(emissivity), Ok(surroundings_k)) => {
+                        Ok(Some(WallThermal::RadiativeEquilibrium {
+                            emissivity,
+                            surroundings_k,
+                        }))
+                    }
+                    (e, s) => Err([e.err(), s.err()].into_iter().flatten().collect()),
+                }
+            }
+        }
+    }
+
+    /// ADV-16: a moving ground slides along the wall, so the freestream may not have an angle
+    /// of attack (that would blow through the ground).
+    fn moving_ground_error(&self) -> Option<FieldError> {
+        let moving = self
+            .patch_roles
+            .iter()
+            .any(|p| p.velocity_condition == Some(FieldCondition::MovingGround));
+        let alpha = self
+            .controls
+            .angle_of_attack_text
+            .trim()
+            .parse::<f64>()
+            .unwrap_or(0.0);
+        (moving && alpha != 0.0).then(|| {
+            FieldError::field(
+                FieldId::AngleOfAttack,
+                "A moving ground needs an angle of attack of 0, or the freestream would pass \
+                 through the ground. Set it to 0 and rotate the body in the geometry instead."
+                    .to_string(),
+            )
+        })
+    }
+
+    /// ADV-02: the warning for a compressible family whose stagnation temperature is above the
+    /// limit, once the inlet speed and the freestream temperature are valid.
+    pub fn nonequilibrium_warning(&self) -> Option<String> {
+        if !self.family().is_compressible() {
+            return None;
+        }
+        let speed = self.physical_inputs().ok()?.inlet_velocity_mps;
+        let thermo = self.thermo_inputs().ok()??;
+        let gamma = AIR_CP / (AIR_CP - UNIVERSAL_GAS_CONSTANT / AIR_MOLAR_MASS);
+        crate::nonequilibrium::nonequilibrium_warning(
+            speed / thermo.speed_of_sound(),
+            thermo.temperature_k,
+            gamma,
+            AIR_CP,
+        )
+    }
+
+    /// ADV-15: the warning for a steady family at a high angle of attack, where the flow
+    /// separates and a steady solver may not converge.
+    pub fn separated_flow_warning(&self) -> Option<SeparatedFlowWarning> {
+        let family = self.family();
+        if family.is_transient() {
+            return None;
+        }
+        let offer = family.transient_counterpart();
+        if offer == family {
+            return None;
+        }
+        let alpha = self
+            .controls
+            .angle_of_attack_text
+            .trim()
+            .parse::<f64>()
+            .ok()?;
+        if alpha.abs() < STALL_WARNING_ANGLE_DEG || alpha.is_nan() {
+            return None;
+        }
+        Some(SeparatedFlowWarning {
+            offer,
+            message: format!(
+                "Angle of attack {alpha} deg is {STALL_WARNING_ANGLE_DEG} deg or more: the flow \
+                 is likely separated (stall), so the steady solver {} may not converge. Use the \
+                 time-accurate {} and average the lift over time.",
+                family.v2406_application(),
+                offer.v2406_application()
+            ),
+        })
+    }
+
+    /// ADV-15: takes the offered time-accurate family.
+    pub fn switch_to_transient(&mut self) {
+        let offer = self.family().transient_counterpart();
+        self.apply_family_change(offer, None);
     }
 
     /// ADV-13: the warning for a compressible family below Mach 0.3, once the inlet speed and
@@ -2957,6 +3154,18 @@ pub const BUOYANT_HISTORY_FIELDS: [(FieldId, &str); 2] = [
     (FieldId::WallTemperature, "Wall temperature (K)"),
 ];
 
+/// ADV-05: the change-history name of the wall thermal condition, and of its inputs; recorded
+/// only for a family that offers the choice.
+pub const WALL_THERMAL_FIELD: &str = "Wall thermal condition";
+pub const WALL_THERMAL_HISTORY_FIELDS: [(FieldId, &str); 3] = [
+    (FieldId::WallTemperature, "Wall temperature (K)"),
+    (FieldId::WallEmissivity, "Wall emissivity"),
+    (
+        FieldId::SurroundingsTemperature,
+        "Surroundings temperature (K)",
+    ),
+];
+
 /// Water at 20 C: kinematic viscosity (m^2/s), density (kg/m^3) and, with air's, the surface
 /// tension (N/m) of the free-surface (interFoam) case.
 pub const VOF_WATER_NU: f64 = 1e-6;
@@ -3371,6 +3580,15 @@ impl WizardState {
                 values.push((name.to_string(), self.field_text(*id).to_string()));
             }
         }
+        if self.has_wall_thermal_choice() {
+            values.push((
+                WALL_THERMAL_FIELD.to_string(),
+                self.wall_thermal.label().to_string(),
+            ));
+            for (id, name) in &WALL_THERMAL_HISTORY_FIELDS {
+                values.push((name.to_string(), self.field_text(*id).to_string()));
+            }
+        }
         if self.family().is_reacting() {
             for (id, name) in &REACTING_HISTORY_FIELDS {
                 values.push((name.to_string(), self.field_text(*id).to_string()));
@@ -3416,6 +3634,7 @@ impl WizardState {
             .iter()
             .chain(THERMO_HISTORY_FIELDS.iter())
             .chain(BUOYANT_HISTORY_FIELDS.iter())
+            .chain(WALL_THERMAL_HISTORY_FIELDS.iter())
             .chain(REACTING_HISTORY_FIELDS.iter())
             .chain(LES_HISTORY_FIELDS.iter())
             .chain(DES_HISTORY_FIELDS.iter())
@@ -3549,6 +3768,13 @@ impl WizardState {
                 .ok_or_else(|| format!("'{value}' is not a wall treatment this wizard offers"))?;
             return Ok(true);
         }
+        if field == WALL_THERMAL_FIELD {
+            self.wall_thermal = crate::wall_thermal::WallThermalKind::from_label(value)
+                .ok_or_else(|| {
+                    format!("'{value}' is not a wall thermal condition this wizard offers")
+                })?;
+            return Ok(true);
+        }
         if field == TURBULENCE_MODEL_FIELD {
             self.schemes.turbulence_model = TurbulenceModel::from_name(value)
                 .ok_or_else(|| format!("'{value}' is not a turbulence model this wizard offers"))?;
@@ -3636,6 +3862,8 @@ impl WizardState {
             FieldId::FreestreamPressure => &self.freestream_pressure_text,
             FieldId::Gravity => &self.gravity_text,
             FieldId::WallTemperature => &self.wall_temperature_text,
+            FieldId::WallEmissivity => &self.wall_emissivity_text,
+            FieldId::SurroundingsTemperature => &self.surroundings_temperature_text,
             FieldId::FuelMassFraction => &self.fuel_mass_fraction_text,
             FieldId::IgnitionTemperature => &self.ignition_temperature_text,
             FieldId::AveragingStart => &self.les.averaging_start_text,
@@ -3681,6 +3909,8 @@ impl WizardState {
             FieldId::FreestreamPressure => &mut self.freestream_pressure_text,
             FieldId::Gravity => &mut self.gravity_text,
             FieldId::WallTemperature => &mut self.wall_temperature_text,
+            FieldId::WallEmissivity => &mut self.wall_emissivity_text,
+            FieldId::SurroundingsTemperature => &mut self.surroundings_temperature_text,
             FieldId::FuelMassFraction => &mut self.fuel_mass_fraction_text,
             FieldId::IgnitionTemperature => &mut self.ignition_temperature_text,
             FieldId::AveragingStart => &mut self.les.averaging_start_text,

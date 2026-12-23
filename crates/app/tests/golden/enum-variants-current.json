@@ -22,7 +22,8 @@
     "PressureInletOutletVelocity",
     "Slip",
     "TotalPressure",
-    "ZeroGradient"
+    "ZeroGradient",
+    "MovingGround"
   ],
   "GeometryTransform": [
     "Mirror",
@@ -122,6 +123,11 @@
   "UnitSystem": [
     "Imperial",
     "Si"
+  ],
+  "WallThermalKind": [
+    "Adiabatic",
+    "Isothermal",
+    "RadiativeEquilibrium"
   ],
   "WallTreatment": [
     "ResolveWall",
