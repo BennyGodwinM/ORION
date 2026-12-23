@@ -44,6 +44,15 @@ pub struct HoverSpec {
     pub iterations: u32,
     /// `linearUpwind` for the momentum equation (second order) instead of `upwind`.
     pub second_order: bool,
+    /// Chord at the tip, m. The chord is `chord_m` out to `taper_start` and tapers linearly to
+    /// this value at the tip (equal to `chord_m`: no taper).
+    pub tip_chord_m: f64,
+    /// Where the taper starts, as a fraction of the radius (1 = no taper).
+    pub taper_start: f64,
+    /// Linear twist, degrees: the pitch at the tip minus the pitch at a quarter of the radius,
+    /// the pitch changing in proportion to the radius between them. The collective pitch is the
+    /// pitch at three quarters of the radius (0 = untwisted).
+    pub twist_deg: f64,
 }
 
 impl Default for HoverSpec {
@@ -65,7 +74,173 @@ impl Default for HoverSpec {
             first_layer_m: 4.0e-4,
             iterations: 2500,
             second_order: true,
+            tip_chord_m: 0.1905,
+            taper_start: 1.0,
+            twist_deg: 0.0,
         }
+    }
+}
+
+impl HoverSpec {
+    /// The baseline NACA 0012 rotor of Althoff (NASA TP-2832, 1988): four blades of radius
+    /// 0.8255 m (32.5 in), chord 0.097 R out to three quarters of the radius and then tapering 3
+    /// to 1 to 0.032 R at the tip, minus 13 degrees of linear twist, at 2000 rpm (tip speed 173 m/s,
+    /// tip Mach number 0.512, the report's 567 ft/s). The blade is modelled from 0.2 R, a little
+    /// inside the 0.25 R where its full chord starts (the report's figure 3 shows a root fairing
+    /// there that is not modelled). The collective is that of CT 0.005 (see
+    /// `ALTHOFF_COLLECTIVE_DEG`).
+    pub fn althoff_baseline() -> Self {
+        let radius = 0.8255;
+        HoverSpec {
+            radius_m: radius,
+            chord_m: 0.097 * radius,
+            tip_chord_m: 0.032 * radius,
+            taper_start: 0.75,
+            twist_deg: -13.0,
+            root_fraction: 0.2,
+            blades: 4,
+            collective_deg: ALTHOFF_COLLECTIVE_DEG,
+            precone_deg: 0.0,
+            rpm: 2000.0,
+            ..HoverSpec::default()
+        }
+    }
+
+    /// Chord at radius `r` (m).
+    pub fn chord_at(&self, r: f64) -> f64 {
+        let f = r / self.radius_m;
+        if f <= self.taper_start || self.taper_start >= 1.0 {
+            self.chord_m
+        } else {
+            self.chord_m
+                + (self.tip_chord_m - self.chord_m) * (f - self.taper_start)
+                    / (1.0 - self.taper_start)
+        }
+    }
+
+    /// Pitch at radius `r` (degrees): the collective plus the twist.
+    pub fn pitch_at_deg(&self, r: f64) -> f64 {
+        self.collective_deg + self.twist_deg * (r / self.radius_m - 0.75) / 0.75
+    }
+}
+
+/// The collective pitch used for the Althoff rotor, degrees at three quarters of the radius.
+/// A start value for CT near 0.005 from blade-element theory (lift slope 5.7 per radian);
+/// the comparison is at the measured CT, whatever the collective.
+pub const ALTHOFF_COLLECTIVE_DEG: f64 = 9.0;
+
+/// Althoff (1988), table IV, the baseline rotor at tip speed 567 ft/s (tip Mach number 0.512):
+/// `(CT, CQ)` of every measured point. `CQ = Q / (rho pi R^2 (Omega R)^2 R)`.
+pub const ALTHOFF_CT_CQ: [(f64, f64); 35] = [
+    (0.00072, 0.000128),
+    (0.00074, 0.000125),
+    (0.00123, 0.000143),
+    (0.00123, 0.000147),
+    (0.00124, 0.000146),
+    (0.00176, 0.000174),
+    (0.00178, 0.000169),
+    (0.00188, 0.000175),
+    (0.00238, 0.000202),
+    (0.00242, 0.000205),
+    (0.00247, 0.000210),
+    (0.00313, 0.000249),
+    (0.00320, 0.000254),
+    (0.00320, 0.000260),
+    (0.00411, 0.000322),
+    (0.00412, 0.000321),
+    (0.00416, 0.000331),
+    (0.00505, 0.000402),
+    (0.00510, 0.000411),
+    (0.00524, 0.000422),
+    (0.00597, 0.000482),
+    (0.00604, 0.000496),
+    (0.00606, 0.000497),
+    (0.00674, 0.000570),
+    (0.00677, 0.000582),
+    (0.00679, 0.000579),
+    (0.00790, 0.000728),
+    (0.00807, 0.000746),
+    (0.00814, 0.000758),
+    (0.00859, 0.000853),
+    (0.00876, 0.000870),
+    (0.00879, 0.000873),
+    (0.00946, 0.001048),
+    (0.00976, 0.001073),
+    (0.00980, 0.001128),
+];
+
+/// The tolerance on the torque coefficient, as a fraction of the measured value: 5 percent. The
+/// report gives a measurement precision of 3e-6 in `CQ` (under 1 percent at `CQ` 4e-4) and the
+/// points scatter by about 2 percent about a smooth curve; the three tip Mach numbers it tested
+/// differ by up to 3 percent at the same `CT`, and the case is incompressible. Fixed before the
+/// first run of this rotor.
+pub const ALTHOFF_CQ_TOLERANCE: f64 = 0.05;
+
+/// The measured torque coefficient at thrust coefficient `ct`: a least-squares parabola through
+/// the points of `ALTHOFF_CT_CQ` within 0.002 of `ct` (at least three points are always found
+/// from 0.0007 to 0.0098), evaluated at `ct`.
+pub fn althoff_cq(ct: f64) -> f64 {
+    // Normal equations for cq = a0 + a1 x + a2 x^2 in x = (c - ct) * 1000 (conditioning).
+    let mut m = [[0.0f64; 4]; 3];
+    let mut near: Vec<(f64, f64)> = ALTHOFF_CT_CQ
+        .iter()
+        .copied()
+        .filter(|p| (p.0 - ct).abs() <= 0.002)
+        .collect();
+    if near.len() < 4 {
+        near = ALTHOFF_CT_CQ.to_vec();
+    }
+    for &(c, q) in &near {
+        let x = (c - ct) * 1000.0;
+        let pw = [1.0, x, x * x];
+        for i in 0..3 {
+            for j in 0..3 {
+                m[i][j] += pw[i] * pw[j];
+            }
+            m[i][3] += pw[i] * q * 1e3;
+        }
+    }
+    for i in 0..3 {
+        let piv = (i..3)
+            .max_by(|&a, &b| m[a][i].abs().total_cmp(&m[b][i].abs()))
+            .unwrap_or(i);
+        m.swap(i, piv);
+        for r in 0..3 {
+            if r != i {
+                let f = m[r][i] / m[i][i];
+                let pivot_row = m[i];
+                for (dst, src) in m[r].iter_mut().zip(pivot_row).skip(i) {
+                    *dst -= f * src;
+                }
+            }
+        }
+    }
+    // At x = 0 the value is the constant term.
+    m[0][3] / m[0][0] * 1e-3
+}
+
+/// The torque against the published one at the same thrust coefficient.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TorqueComparison {
+    pub ct: f64,
+    pub cq: f64,
+    pub reference_cq: f64,
+    /// `cq / reference - 1`, percent.
+    pub error_percent: f64,
+    /// `|error| / tolerance`: ADV-18.2 is met when this is at most 1.
+    pub error_over_tolerance: f64,
+}
+
+/// Compares a torque coefficient with the Althoff curve at the case's own thrust coefficient.
+pub fn compare_althoff_cq(ct: f64, cq: f64) -> TorqueComparison {
+    let reference = althoff_cq(ct);
+    let error = cq / reference - 1.0;
+    TorqueComparison {
+        ct,
+        cq,
+        reference_cq: reference,
+        error_percent: 100.0 * error,
+        error_over_tolerance: error.abs() / ALTHOFF_CQ_TOLERANCE,
     }
 }
 
@@ -183,29 +358,26 @@ fn naca0012(x: f64) -> f64 {
             - 0.1036 * x.powi(4))
 }
 
-/// Closed ascii STL of blade `index` (0-based): the blade's quarter-chord line lies on the
-/// radial line at azimuth `index * 360 / blades`, it turns about it by the collective pitch
-/// (leading edge up for positive thrust along +z) and is coned up by the precone angle about the
-/// hub. The rotor turns about +z, leading edges first.
-pub fn blade_stl(spec: &HoverSpec, index: u32) -> String {
-    const N_CHORD: usize = 70;
-    const N_SPAN: usize = 24;
+const N_CHORD: usize = 70;
+const N_SPAN: usize = 24;
+
+/// The blade's section rings from the root to the tip (each from the leading edge over the top
+/// to the trailing edge and back underneath), in case coordinates.
+fn blade_rings(spec: &HoverSpec, index: u32) -> Vec<Vec<[f64; 3]>> {
     let x_of = |i: usize| 0.5 * (1.0 - (PI * i as f64 / N_CHORD as f64).cos());
     // Section loop: leading edge to trailing edge over the top, then back underneath.
     let mut loop_pts: Vec<(f64, f64)> = (0..=N_CHORD)
         .map(|i| (x_of(i), naca0012(x_of(i))))
         .collect();
     loop_pts.extend((1..N_CHORD).rev().map(|i| (x_of(i), -naca0012(x_of(i)))));
-    let m = loop_pts.len();
-    let (th, pc) = (
-        spec.collective_deg.to_radians(),
-        spec.precone_deg.to_radians(),
-    );
+    let pc = spec.precone_deg.to_radians();
     let psi = 2.0 * PI * f64::from(index) / f64::from(spec.blades);
     let (r0, r1) = (spec.root_fraction * spec.radius_m, spec.radius_m);
     let point = |r: f64, (x, y): (f64, f64)| -> [f64; 3] {
-        let xc = (0.25 - x) * spec.chord_m;
-        let yy = y * spec.chord_m;
+        let th = spec.pitch_at_deg(r).to_radians();
+        let chord = spec.chord_at(r);
+        let xc = (0.25 - x) * chord;
+        let yy = y * chord;
         let tangential = xc * th.cos() - yy * th.sin();
         let z = xc * th.sin() + yy * th.cos();
         let radial = r * pc.cos() - z * pc.sin();
@@ -222,6 +394,16 @@ pub fn blade_stl(spec: &HoverSpec, index: u32) -> String {
             loop_pts.iter().map(|&p| point(r, p)).collect()
         })
         .collect();
+    rings
+}
+
+/// Closed ascii STL of blade `index` (0-based): the blade's quarter-chord line lies on the
+/// radial line at azimuth `index * 360 / blades`, it turns about it by the collective pitch
+/// (leading edge up for positive thrust along +z) and is coned up by the precone angle about the
+/// hub. The rotor turns about +z, leading edges first.
+pub fn blade_stl(spec: &HoverSpec, index: u32) -> String {
+    let rings = blade_rings(spec, index);
+    let m = rings[0].len();
     let mut tris: Vec<[[f64; 3]; 3]> = Vec::new();
     for i in 0..N_SPAN {
         for j in 0..m {
@@ -259,6 +441,45 @@ pub fn blade_stl(spec: &HoverSpec, index: u32) -> String {
     s
 }
 
+/// Wavefront OBJ of the blade's feature lines: the leading edge, the trailing edge and the root
+/// and tip section outlines. `surfaceFeatureExtract` finds only the sharp ones from the surface
+/// (the trailing edge and the cap corners); the leading edge of a smooth section has no crease,
+/// but its suction peak needs the finest cells (see `docs/hover-rotor.md`).
+pub fn blade_edges_obj(spec: &HoverSpec, index: u32) -> String {
+    let rings = blade_rings(spec, index);
+    let mut verts: Vec<[f64; 3]> = Vec::new();
+    let mut lines: Vec<Vec<usize>> = Vec::new();
+    let mut add_line = |pts: Vec<[f64; 3]>, closed: bool| {
+        let first = verts.len() + 1;
+        let n = pts.len();
+        verts.extend(pts);
+        let mut idx: Vec<usize> = (first..first + n).collect();
+        if closed {
+            idx.push(first);
+        }
+        lines.push(idx);
+    };
+    add_line(rings.iter().map(|r| r[0]).collect(), false);
+    add_line(rings.iter().map(|r| r[N_CHORD]).collect(), false);
+    add_line(rings[0].clone(), true);
+    add_line(rings[N_SPAN].clone(), true);
+    let mut s = String::new();
+    for v in &verts {
+        s.push_str(&format!("v {:.7e} {:.7e} {:.7e}\n", v[0], v[1], v[2]));
+    }
+    for l in &lines {
+        s.push_str("l ");
+        s.push_str(
+            &l.iter()
+                .map(|i| i.to_string())
+                .collect::<Vec<_>>()
+                .join(" "),
+        );
+        s.push('\n');
+    }
+    s
+}
+
 /// Writes the case into `dir` (SI units). Run `blockMesh`, `surfaceFeatureExtract`,
 /// `snappyHexMesh -overwrite`, `topoSet`, then `simpleFoam` (serial or after `decomposePar`).
 pub fn write_case(dir: &Path, spec: &HoverSpec) -> Result<(), Vec<String>> {
@@ -293,10 +514,22 @@ pub fn write_case(dir: &Path, spec: &HoverSpec) -> Result<(), Vec<String>> {
     let names: Vec<String> = (1..=spec.blades).map(|k| format!("blade{k}")).collect();
     let stl_list: String = names.iter().map(|n| format!("\"{n}.stl\" ")).collect();
     let mut feat = String::new();
-    for n in &names {
-        feat.push_str(&format!(
-            "{n}.stl\n{{\n    extractionMethod extractFromSurface;\n    includedAngle 150;\n    writeObj no;\n}}\n"
-        ));
+    for (k, n) in names.iter().enumerate() {
+        if spec.edge_levels > 0 {
+            // Feature lines from a file: they include the leading edge.
+            one(crate::case_io::write_raw(
+                dir,
+                &format!("constant/triSurface/{n}_edges.obj"),
+                &blade_edges_obj(spec, k as u32),
+            ))?;
+            feat.push_str(&format!(
+                "{n}.stl\n{{\n    extractionMethod extractFromFile;\n    featureEdgeFile \"constant/triSurface/{n}_edges.obj\";\n    writeObj no;\n}}\n"
+            ));
+        } else {
+            feat.push_str(&format!(
+                "{n}.stl\n{{\n    extractionMethod extractFromSurface;\n    includedAngle 150;\n    writeObj no;\n}}\n"
+            ));
+        }
     }
     let _ = stl_list;
     one(write(
@@ -386,7 +619,7 @@ pub fn write_case(dir: &Path, spec: &HoverSpec) -> Result<(), Vec<String>> {
         "system/controlDict",
         "dictionary",
         &format!(
-            "application     simpleFoam;\nstartFrom       latestTime;\nstartTime       0;\nstopAt          endTime;\nendTime         {};\ndeltaT          1;\nwriteControl    timeStep;\nwriteInterval   500;\npurgeWrite      2;\nwriteFormat     binary;\ntimeFormat      general;\ntimePrecision   6;\nrunTimeModifiable false;\nfunctions\n{{\n{forces}}}\n",
+            "application     simpleFoam;\nstartFrom       latestTime;\nstartTime       0;\nstopAt          endTime;\nendTime         {};\ndeltaT          1;\nwriteControl    timeStep;\nwriteInterval   100;\npurgeWrite      2;\nwriteFormat     binary;\ntimeFormat      general;\ntimePrecision   6;\nrunTimeModifiable false;\nfunctions\n{{\n{forces}}}\n",
             spec.iterations
         ),
     ))?;
@@ -535,6 +768,83 @@ mod tests {
             assert!((r.2 / mean - 1.0).abs() < REFERENCE_TOLERANCE, "{r:?}");
         }
         assert!(s.problems().is_empty());
+    }
+
+    #[test]
+    fn adv_18_althoff_rotor_is_the_published_geometry() {
+        let s = HoverSpec::althoff_baseline();
+        // Radius 32.5 in, 2000 rpm: tip speed 567 ft/s (172.8 m/s), tip Mach number 0.51.
+        assert!((s.radius_m - 0.8255).abs() < 1e-9);
+        assert!(
+            (s.tip_speed_m_s() / 0.3048 - 567.0).abs() < 2.0,
+            "{}",
+            s.tip_speed_m_s()
+        );
+        // Chord 0.097 R out to 0.75 R, 0.032 R at the tip: taper 3 to 1.
+        assert!((s.chord_at(0.5 * s.radius_m) / s.radius_m - 0.097).abs() < 1e-9);
+        assert!((s.chord_at(0.75 * s.radius_m) / s.radius_m - 0.097).abs() < 1e-9);
+        assert!((s.chord_at(s.radius_m) / s.radius_m - 0.032).abs() < 1e-9);
+        assert!((s.chord_at(0.875 * s.radius_m) / s.radius_m - 0.0645).abs() < 1e-9);
+        // Thrust-weighted solidity 0.0977 is close to the geometric one of four such blades.
+        let sigma = 4.0 * (0.5 * (0.097 + 0.097) * 0.5 + 0.5 * (0.097 + 0.032) * 0.25)
+            / std::f64::consts::PI;
+        assert!(sigma > 0.07 && sigma < 0.1, "{sigma}");
+        // Linear twist of -13 degrees from a quarter of the radius to the tip.
+        let (a, b) = (
+            s.pitch_at_deg(0.25 * s.radius_m),
+            s.pitch_at_deg(s.radius_m),
+        );
+        assert!((b - a + 13.0).abs() < 1e-9);
+        assert!((s.pitch_at_deg(0.75 * s.radius_m) - s.collective_deg).abs() < 1e-12);
+        assert!(s.problems().is_empty());
+    }
+
+    #[test]
+    fn adv_18_althoff_torque_curve_follows_the_table() {
+        // The fit passes within 3 percent of every measured point above CT 0.0015.
+        for &(ct, cq) in ALTHOFF_CT_CQ.iter().filter(|p| p.0 > 0.0015) {
+            let f = althoff_cq(ct);
+            assert!((f / cq - 1.0).abs() < 0.03, "CT {ct}: fit {f} table {cq}");
+        }
+        // CT 0.005: CQ about 4.05e-4, figure of merit 0.63 (the report's plot).
+        let cq = althoff_cq(0.005);
+        assert!((cq - 4.05e-4).abs() < 1.2e-5, "{cq}");
+        let fm = 0.005f64.powf(1.5) / 2f64.sqrt() / cq;
+        assert!((fm - 0.62).abs() < 0.03, "{fm}");
+        let c = compare_althoff_cq(0.005, cq * 1.04);
+        assert!(c.error_over_tolerance < 1.0 && (c.error_percent - 4.0).abs() < 1e-6);
+        assert!(compare_althoff_cq(0.005, cq * 1.08).error_over_tolerance > 1.0);
+        assert!(compare_althoff_cq(0.005, cq * 1.6).error_over_tolerance > 1.0);
+    }
+
+    #[test]
+    fn adv_18_althoff_blade_taper_and_twist_reach_the_stl() {
+        let s = HoverSpec::althoff_baseline();
+        let stl = blade_stl(&s, 0);
+        let verts: Vec<[f64; 3]> = stl
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix("vertex "))
+            .map(|l| {
+                let v: Vec<f64> = l.split_whitespace().map(|x| x.parse().unwrap()).collect();
+                [v[0], v[1], v[2]]
+            })
+            .collect();
+        // Blade 1 lies along +x; its tangential extent (y) is the chord times the pitch cosine,
+        // so the tip section is much narrower than the 0.75 R section.
+        let width = |r0: f64| {
+            let sel: Vec<f64> = verts
+                .iter()
+                .filter(|p| (p[0] - r0).abs() < 0.004)
+                .map(|p| p[1])
+                .collect();
+            sel.iter().cloned().fold(f64::MIN, f64::max)
+                - sel.iter().cloned().fold(f64::MAX, f64::min)
+        };
+        let w_mid = width(0.6 * s.radius_m);
+        let w_tip = width(0.99 * s.radius_m);
+        assert!(w_mid > 2.0 * w_tip, "mid {w_mid} tip {w_tip}");
+        let rmax = verts.iter().map(|p| p[0].hypot(p[1])).fold(0.0, f64::max);
+        assert!((rmax - s.radius_m).abs() < 0.01);
     }
 
     #[test]
