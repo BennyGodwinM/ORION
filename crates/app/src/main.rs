@@ -776,8 +776,19 @@ fn main() {
             radius,
             wind_tunnel,
             refine,
+            blade_element,
+            cell_size,
+            pitch,
         }) => {
             logging::init();
+            if blade_element {
+                let mut rotor = meshing::wind_tunnel_rotor::TunnelRotorSpec::default();
+                if let Some(v) = cell_size {
+                    rotor.cell_m = v;
+                }
+                rotor.fixed_theta0_deg = pitch;
+                std::process::exit(cli::wind_tunnel_rotor(&case, &rotor, report));
+            }
             let mut spec = if wind_tunnel {
                 meshing::wind_tunnel_wake::tunnel_spec()
             } else {
@@ -890,9 +901,14 @@ fn main() {
             edge_levels,
             iterations,
             first_order,
+            althoff,
         }) => {
             logging::init();
-            let mut spec = meshing::hover_rotor::HoverSpec::default();
+            let mut spec = if althoff {
+                meshing::hover_rotor::HoverSpec::althoff_baseline()
+            } else {
+                meshing::hover_rotor::HoverSpec::default()
+            };
             if let Some(v) = layers {
                 spec.layers = v;
             }

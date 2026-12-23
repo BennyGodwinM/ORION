@@ -1181,6 +1181,17 @@ pub enum Command {
         /// a mesh check.
         #[arg(long, value_name = "N")]
         refine: Option<u32>,
+        /// With `--wind-tunnel`: the rotor as blade elements (the real NTNU blade, chord and
+        /// twist, with its airfoil's lift and drag) in the tunnel's own box instead of an
+        /// actuator disk; the pitch is trimmed to the measured thrust.
+        #[arg(long)]
+        blade_element: bool,
+        /// With `--blade-element`: the cell size around the rotor and wake, m (default 0.036).
+        #[arg(long, value_name = "M")]
+        cell_size: Option<f64>,
+        /// With `--blade-element`: a fixed collective pitch in degrees instead of the trim.
+        #[arg(long, value_name = "DEG")]
+        pitch: Option<f64>,
     },
     #[command(hide = true)]
     /// ADV-19: write an actuator line (a straight lifting line of body force with an elliptic
@@ -1322,6 +1333,11 @@ pub enum Command {
         /// First-order upwind momentum scheme (default is second-order `linearUpwind`).
         #[arg(long)]
         first_order: bool,
+        /// The Althoff baseline rotor instead (NASA TP-2832: four tapered, twisted NACA 0012 blades,
+        /// radius 0.8255 m, 2000 rpm): `--report` compares its torque coefficient with the
+        /// measured one at the same thrust coefficient. `--collective` is the pitch at 0.75 R.
+        #[arg(long)]
+        althoff: bool,
     },
     /// ADV-11: write a converging-diverging nozzle (planar half-nozzle, inviscid rhoCentralFoam,
     /// total-pressure inlet, supersonic exit) into CASE from the nozzle pressure ratio and the
@@ -3495,8 +3511,12 @@ pub fn hover_rotor(
     spec: &meshing::hover_rotor::HoverSpec,
     report: bool,
 ) -> i32 {
-    use meshing::hover_rotor::{compare_ct, write_case, REFERENCE_CT, REFERENCE_TOLERANCE};
+    use meshing::hover_rotor::{
+        compare_althoff_cq, compare_ct, write_case, ALTHOFF_CQ_TOLERANCE, REFERENCE_CT,
+        REFERENCE_TOLERANCE,
+    };
     use post_processing::rotor_performance::{case_performance, report_rows, RotorSetup};
+    let althoff = spec.blades == 4 && spec.taper_start < 1.0;
     if report {
         let rotor = RotorSetup {
             radius_m: spec.radius_m,
@@ -3516,7 +3536,18 @@ pub fn hover_rotor(
                     }
                 }
                 let reference = meshing::hover_rotor::HoverSpec::default();
-                if (spec.collective_deg - reference.collective_deg).abs() < 1e-9
+                if althoff {
+                    let c = compare_althoff_cq(p.thrust_coefficient, p.power_coefficient);
+                    println!(
+                        "hover-rotor: CQ {:.4e} against the measured {:.4e} at CT {:.5} (Althoff, NASA TP-2832, tip Mach 0.512): {:+.2} percent; error over tolerance ({:.1} percent) {:.2}",
+                        c.cq,
+                        c.reference_cq,
+                        c.ct,
+                        c.error_percent,
+                        100.0 * ALTHOFF_CQ_TOLERANCE,
+                        c.error_over_tolerance
+                    );
+                } else if (spec.collective_deg - reference.collective_deg).abs() < 1e-9
                     && (spec.rpm / reference.rpm - 1.0).abs() < 0.2
                 {
                     let c = compare_ct(p.thrust_coefficient);
@@ -3673,6 +3704,67 @@ pub fn flat_plate(
                 spec.k_inlet(),
                 spec.omega_inlet(),
                 spec.reynolds_length()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-20: `orion actuator-disk --wind-tunnel --blade-element` — the blade-element rotor.
+pub fn wind_tunnel_rotor(
+    case: &std::path::Path,
+    spec: &meshing::wind_tunnel_rotor::TunnelRotorSpec,
+    report: bool,
+) -> i32 {
+    use meshing::wind_tunnel_rotor::{wake_report, write_case};
+    use meshing::wind_tunnel_wake::{TOLERANCE_PERCENT, WAKE_DISTANCE_DIAMETERS};
+    if report {
+        let Ok(time) = meshing::actuator_disk::solved_time(case) else {
+            eprintln!(
+                "Error: the case has no solved time folder. Run blockMesh, topoSet and simpleFoam in it first."
+            );
+            return EXIT_OPERATIONAL_FAILURE;
+        };
+        return match wake_report(case, &time, spec) {
+            Ok(r) => {
+                println!(
+                    "actuator-disk: blade-element rotor, wake {WAKE_DISTANCE_DIAMETERS} diameters behind it (x {:.3} m): mean u/U over the rotor disk {:.4} against the measured {:.4}; deficit {:.4} against {:.4}: {:+.1} percent (limit {TOLERANCE_PERCENT}, error over tolerance {:.2})",
+                    r.plane_x_m,
+                    r.sim_disk_mean,
+                    r.measured_disk_mean,
+                    1.0 - r.sim_disk_mean,
+                    1.0 - r.measured_disk_mean,
+                    r.deficit_error_percent(),
+                    r.error_over_tolerance()
+                );
+                let rows: Vec<String> = r
+                    .profile
+                    .iter()
+                    .map(|(mm, sim, exp)| format!("{mm:.0} mm: {sim:.3} against {exp:.3}"))
+                    .collect();
+                println!("actuator-disk: u/U by radius: {}", rows.join("; "));
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_case(case, spec) {
+        Ok(()) => {
+            println!(
+                "actuator-disk: blade-element rotor at {:.0} rpm, thrust over density {:.2} m4/s2 (Ct {}), cells of {} m",
+                spec.rpm(),
+                spec.target_thrust(),
+                meshing::wind_tunnel_wake::MEASURED_CT,
+                spec.cell_m
             );
             EXIT_SUCCESS
         }

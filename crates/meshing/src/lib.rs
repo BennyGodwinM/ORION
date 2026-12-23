@@ -42,6 +42,7 @@ pub mod transonic_airfoil;
 pub mod vtk_exchange;
 pub mod vtk_mesh;
 pub mod wedge_shock;
+pub mod wind_tunnel_rotor;
 pub mod wind_tunnel_wake;
 pub mod yplus;
 pub mod zone_outline;

@@ -109,3 +109,58 @@ several times the mean. That is a physical effect in part, and it is the next th
 finer tip region, the blade tip's shape (a flat cap here), and whether a steady
 multiple-reference-frame run holds the tip vortex's strength. The question that decides ADV-18.2
 is the reference, not the mesh: the report publishes no torque.
+
+## Torque against measured data: the Althoff rotor (part 6)
+
+Caradonna-Tung publishes no torque, so ADV-18.2 needed another rotor. **Reference chosen:**
+Althoff, S. L. (1988), *Effect of advanced rotorcraft airfoil sections on the hover performance of
+a small-scale rotor model*, NASA TP-2832 (NTRS 19890014893, open access). Its table IV lists every
+measured point of the baseline NACA 0012 rotor: thrust coefficient `CT`, torque coefficient `CQ`
+and figure of merit, at three tip speeds. The geometry is printed (figure 3): four blades of radius
+32.5 in (0.8255 m), chord 0.097 R out to 0.75 R and then tapering 3 to 1 to 0.032 R, minus 13
+degrees of linear twist, NACA 0012 throughout. `orion hover-rotor CASE --althoff` writes it
+(`HoverSpec::althoff_baseline`: 2000 rpm, tip speed 173 m/s, Mach 0.512 at the report's 567 ft/s,
+the lowest speed and so the one an incompressible solver can answer); `--report` compares `CQ` with
+the measured curve at the case's own `CT` (the 35 points of the 567 ft/s column, `ALTHOFF_CT_CQ`,
+a local parabola through the points within 0.002 of `CT`). The comparison is at equal thrust
+because the report does not list the collective; the collective of the case only sets where on the
+curve it lands. **The tolerance, fixed before the first run: 5 percent** (the report's precision is
+3e-6 in `CQ`, under 1 percent; the points scatter about 2 percent about a curve; the three tip speeds
+differ by up to 3 percent at one `CT`). Assumptions: the blade is modelled from 0.2 R (the report's
+root fairing inside 0.25 R is left out), the twist is linear from 0.25 R to the tip and the
+collective is the pitch at 0.75 R, the pitch axis is at the quarter chord, air at 1.2 kg/m3.
+
+### Result: NOT met
+
+OpenFOAM v2406, steady MRF `simpleFoam`, `kOmegaSST`, wall functions, the same setup as above with
+the blade surface at level 6 (2.8 mm cells, 28 over the chord and 9 at the tip), 975 000 cells, 9
+degrees collective, second-order momentum:
+
+| Mesh | CT | CQ | Measured CQ at that CT | Error | FM |
+| --- | --- | --- | --- | --- | --- |
+| Level 6, 975 000 cells, 1500 iterations | 0.00594 | 7.23e-4 | 4.85e-4 | **+49.0 percent** | 0.447 |
+| Level 6 and leading and trailing edges 2 levels finer (0.7 mm), 1.5 million cells, mapped from the first and run 1200 iterations | 0.00603 | 7.13e-4 | 4.95e-4 | **+43.9 percent** | 0.465 |
+
+The measured figure of merit at this thrust is 0.66 to 0.68. Both are far outside the 5 percent
+tolerance (error over tolerance 9.8 and 8.8).
+
+This is a failure of the method and not of the reference: a blade-element estimate (induced power
+with a factor 1.15 plus a profile drag coefficient of 0.0095) gives `CQ` 4.9e-4 at this thrust,
+the measured value. What was tested, with the effect on the torque:
+
+* Wall treatment and trailing edge (part 5, Caradonna-Tung rotor): none.
+* Mesh level 6 against the leading edge refined to 0.7 mm (this part, `--edge-levels`; the
+  leading edge of a smooth section is not a sharp edge, so `surfaceFeatureExtract` was given the
+  leading and trailing edges and the root and tip outlines as a file, `blade_edges_obj`): 5
+  points of the 49.
+* Energy balance on the level 6 solution: the total pressure flux through a plane 0.6 R below
+  the rotor is 6.3 kW (4.7e-4 as a coefficient) of the 9.6 kW shaft power. The wake therefore carries
+  1.47 times the ideal induced power (a real rotor 1.15) **and** a further 2.6e-4 (three
+  tenths of the power) is lost within the blade's own boundary layer and the near wake, against
+  about 1.2e-4 for the profile drag. Both are too large.
+
+Not tried: prism layers with the Althoff blade (they changed the torque by 1 percent on the
+Caradonna-Tung rotor), a finer wake mesh (the wake is 22 to 45 mm cells, the tip chord is 26 mm,
+so the tip vortex is unresolved), transition (the real boundary layers are laminar over much of
+the chord at Reynolds numbers of 0.4 to 0.9 million; `kOmegaSST` is fully turbulent), and a time
+accurate sliding mesh run. The next experiment is a wake mesh of 11 mm around the blade tips.
