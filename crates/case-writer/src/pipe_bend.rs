@@ -246,7 +246,13 @@ pub fn write_bend_case(
     if !problems.is_empty() {
         return Err(problems);
     }
-    let summary = crate::pipe::write_pipe_case(case_dir, &spec.straight_equivalent())?;
+    // The bend's O-grid is made for wall functions (its own grading), so its turbulent files
+    // are the k-epsilon ones.
+    let summary = crate::pipe::write_pipe_case_with(
+        case_dir,
+        &spec.straight_equivalent(),
+        crate::pipe::WallTreatment::WallFunctions,
+    )?;
     let header = "FoamFile\n{\n    version     2.0;\n    format      ascii;\n    class       dictionary;\n    object      blockMeshDict;\n}\n\n";
     std::fs::write(
         case_dir.join("system/blockMeshDict"),
