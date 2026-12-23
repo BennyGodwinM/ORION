@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-22T20:11:54Z",
+ "generated": "2026-12-23T00:14:18Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "1b356fa",
+ "develop_sha": "eff554f",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -973,12 +973,12 @@
   "rows": 390,
   "status": {
    "In progress": 41,
-   "Not started": 32,
-   "Passing": 313,
+   "Not started": 31,
+   "Passing": 314,
    "In progress (MSH-17.1 literal limit unreachable, see 7.4)": 1,
    "In progress (RUN-15.1 met on a CPU-only machine; no GPU or AmgX build to run a case, see 7.4)": 1,
    "In progress (CGNS and VTK files read with the same cell count; results to CGNS only on the command line, see 7.4)": 1,
-   "In progress (built and run against real SU2 v8.1.0; drag 10 percent apart on the refined mesh, see 7.4)": 1
+   "In progress (built and run against real SU2 v8.1.0; drag 5.87 percent apart on 400 x 200, limit 5, see 7.4)": 1
   },
   "families": {
    "ADV": {
@@ -9334,6 +9334,36 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 633,
+   "title": "ADV validation part 5: 3D spin-down (ADV-25), NTNU wake (ADV-20), hover torque findings (ADV-18)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/633",
+   "created": "2026-12-22T20:12:35Z",
+   "merged": "2026-12-22T20:49:54Z",
+   "closed": "2026-12-22T20:49:54Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-c1f0ik",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 634,
+   "title": "docs: INT-11 400x200 result (5.87 percent apart)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/634",
+   "created": "2026-12-22T21:26:42Z",
+   "merged": "2026-12-22T21:27:07Z",
+   "closed": "2026-12-22T21:27:07Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-c1f0ik",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -11583,7 +11613,7 @@
   "2026-12-18": 34,
   "2026-12-19": 86,
   "2026-12-21": 85,
-  "2026-12-22": 368
+  "2026-12-22": 372
  },
  "annotations": [
   {
@@ -11631,12 +11661,12 @@
   {
    "title": "Refresh Gantt, README and contracts",
    "state": "working",
-   "updated": "2026-12-22T20:11:26Z"
+   "updated": "2026-12-23T00:13:49Z"
   },
   {
-   "title": "Validate advanced flow cases (part 5)",
+   "title": "Resolve open rotor and wake validation",
    "state": "working",
-   "updated": "2026-12-22T20:09:08Z"
+   "updated": "2026-12-23T00:04:48Z"
   }
  ]
 }
