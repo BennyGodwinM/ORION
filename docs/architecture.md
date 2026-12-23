@@ -60,7 +60,7 @@ from a plain WSL terminal reads identically to one solved through the GUI. It ad
 a field value at a picked point, offers five derived fields (total pressure, vorticity, Q-criterion,
 wall shear stress, y+), shows a per-wall-patch Force Breakdown table, and exports a short text report.
 A project now saves and reopens exactly, including case setup, mesh settings, and both histories (atomic
-writes, a 30-second autosave with crash recovery, real undo/redo, and a relaunch that reloads the last
+writes, an autosave every 60 seconds by default with crash recovery, real undo/redo, and a relaunch that reloads the last
 project) — Epic l44GpCB.
 
 Later epics extended the same screens rather than adding new ones. The Geometry Workspace gained
@@ -88,7 +88,7 @@ area, and drag and lift directions, and Post-Processing reports moments about th
 | Layer | Technology | Status | Purpose |
 | --- | --- | --- | --- |
 | Application & job orchestration | Rust | Built (mesh runner, parallel run/mesh sequencing, project reliability); `rayon` planned | GUI logic, project/case model, run queue, change history |
-| Project reliability | Rust (`crates/project-store`, no FFI) | Built | Crash-atomic writes, 30s autosave with rotating recovery segments, unclean-shutdown lock-file detection, a snapshot undo/redo stack, persisted run locks (Lock/Re-run/Delete in Run History), and one ordered `BackgroundWriter` worker that performs every project and autosave write. Generic over the caller's own state type — depends on nothing app-specific |
+| Project reliability | Rust (`crates/project-store`, no FFI) | Built | Crash-atomic writes, autosave (60 s by default) with rotating recovery segments, unclean-shutdown lock-file detection, a snapshot undo/redo stack, persisted run locks (Lock/Re-run/Delete in Run History), and one ordered `BackgroundWriter` worker that performs every project and autosave write. Generic over the caller's own state type — depends on nothing app-specific |
 | WSL2 bridge | Rust (`crates/wsl2-bridge`) | Built (start/poll/wait/cancel; installation detection, Epic 5VCJdAl) | Drives OpenFOAM via `wsl.exe -d <dist> --exec bash -c <fixed script> …` with every user value passed as a separate argument. Each `Wsl2Bridge` is built for one explicit `OpenFoamInstallation` (`for_installation`); there is no default installation anywhere. Installations are found by fixed probe scripts (`installation.rs`, `WslProbe`), and the version comes from each installation's own `WM_PROJECT_VERSION` (only v2406 and 11 are accepted). Windows→WSL path translation (`windows_to_wsl_path`); OpenFOAM environment sourced per program; default core count = physical cores − 1, where the physical count comes from Windows `GetLogicalProcessorInformationEx` (`physical_core_count()`), and a failed detection is shown with its reason rather than defaulted. Stub backend implements the same trait |
 | Geometry core | Rust (`crates/geometry`, no FFI) | Built (STL only) | STL parsing/writing (ASCII/binary, vertex welding), open-edge-loop watertight check, fan-triangulation repair, voxel-band surface wrap (`wrap.rs`: uniform-grid triangle index, multi-threaded, progress and cancel, two-way Hausdorff deviation report) for surfaces repair cannot close, patch naming, box-select, domain/refinement boxes, material-point check (`point_in_mesh`, `check_material_point`). STEP is not parsed |
 | Meshing core | Rust (`crates/meshing`, no FFI) | Built | Minimal OpenFOAM case-dict generation (`blockMeshDict`/`snappyHexMeshDict`), the `blockMesh` → `snappyHexMesh` → `checkMesh` runner (with optional decompose/reconstruct around a parallel `snappyHexMesh`), real `checkMesh`-output quality parsing, polyMesh-based failed-cell topology, parsing of snappyHexMesh's own `printLayerInfo` table for Layer Coverage (average layers and achieved thickness as % of requested), boundary-layer settings (`LayerSettings`), y+ first-layer-thickness calculator, a documented suggested-fix rule table |
@@ -251,7 +251,7 @@ full clone or compare); if the state changed, it pushes the pre-edit snapshot on
 and redo also save the project file. Every project-file and autosave-segment write goes through one
 `project_store::autosave::BackgroundWriter`, a single ordered worker, so the UI frame never blocks on disk.
 Each file records its write time, and recovery orders by that rather than by file mtime. `maybe_autosave`
-checks every 30 seconds and queues a full `ProjectState` write to one of two rotating recovery-segment files;
+checks once the autosave interval (60 s by default, REL-01; 1 to 60 s in Settings > General) has passed and queues a full `ProjectState` write to one of two rotating recovery-segment files;
 autosave is suspended while a recovery decision is pending. A `<name>.lock` file is created whenever a project
 opens (a relaunch reloads the last project and re-takes its lock) and removed only in `on_exit` (never called
 on a force-kill), so its presence at the next launch means the previous shutdown was unclean. `OrionApp::new`

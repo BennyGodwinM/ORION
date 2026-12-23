@@ -24,6 +24,9 @@ pub struct StubBackend {
     /// returning `output` all at once — simulates residual lines streaming in over several
     /// frames. `try_wait` reports "still running" until every batch has been popped.
     output_per_poll: Option<VecDeque<Vec<String>>>,
+    /// UIX-18: the per-poll batches go to solver runs only (`with_solver_output_per_poll`), so
+    /// the `decomposePar` of a parallel run does not take them.
+    per_poll_solver_only: bool,
     /// MON-09: when set, each `poll_output` call returns `generator(n)` for n = 0, 1, 2, ... and
     /// the run never ends by itself — a long run without holding every batch in memory.
     output_generator: Option<(OutputGenerator, u64)>,
@@ -140,6 +143,7 @@ impl StubBackend {
             force_unreachable: None,
             output: Vec::new(),
             output_per_poll: None,
+            per_poll_solver_only: false,
             output_generator: None,
             exit_code: 0,
             program_exit_codes: HashMap::new(),
@@ -340,6 +344,14 @@ impl StubBackend {
         self
     }
 
+    /// UIX-18: as `with_output_per_poll`, but only solver runs (`simpleFoam`, `foamRun`, also
+    /// under `mpirun`) take the batches; any other program (a parallel run's `decomposePar` or
+    /// `reconstructPar`) prints nothing and exits at once.
+    pub fn with_solver_output_per_poll(mut self, batches: Vec<Vec<String>>) -> Self {
+        self.per_poll_solver_only = true;
+        self.with_output_per_poll(batches)
+    }
+
     /// MON-09: every `poll_output` call returns `generator(n)`, n counting from 0, for as long as
     /// the run lasts (it ends only when cancelled).
     pub fn with_output_generator(mut self, generator: OutputGenerator) -> Self {
@@ -443,6 +455,13 @@ fn latest_time_dir(root: &std::path::Path, except: &str) -> Option<PathBuf> {
 
 /// Whether `program` is a solver that iterates until its controlDict says stop: a classic
 /// `<name>Foam` solver, or OpenFOAM 11's modular `foamRun` / `foamMultiRun`.
+impl StubBackend {
+    /// Whether the running program takes the per-poll batches (see `per_poll_solver_only`).
+    fn takes_batches(&self) -> bool {
+        !self.per_poll_solver_only || is_solver_program(&self.current_program)
+    }
+}
+
 fn is_solver_program(program: &str) -> bool {
     program.ends_with("Foam") || program == "foamRun" || program == "foamMultiRun"
 }
@@ -612,7 +631,8 @@ impl Backend for StubBackend {
             *next += 1;
             return generator(*next - 1);
         }
-        if let Some(batches) = &mut self.output_per_poll {
+        let takes_batches = self.takes_batches();
+        if let Some(batches) = self.output_per_poll.as_mut().filter(|_| takes_batches) {
             return batches.pop_front().unwrap_or_default();
         }
         if self.cancelled {
@@ -706,9 +726,11 @@ impl Backend for StubBackend {
             self.running.store(false, Ordering::SeqCst);
             return Some(Ok(-1));
         }
+        let takes_batches = self.takes_batches();
         let still_producing = match &self.output_per_poll {
             _ if self.output_generator.is_some() => true,
-            Some(batches) => !batches.is_empty(),
+            Some(batches) if takes_batches => !batches.is_empty(),
+            Some(_) => false,
             None if self.polls_so_far < self.delay_polls => {
                 self.polls_so_far += 1;
                 true
@@ -851,6 +873,26 @@ mod tests {
         backend.cancel().unwrap();
         assert_eq!(backend.try_wait(), Some(Ok(-1)));
         assert_eq!(backend.poll_output(), Vec::<String>::new());
+    }
+
+    /// UIX-18: solver-only batches pass over a parallel run's decomposePar and reach the
+    /// solver under mpirun.
+    #[test]
+    fn test_uix_18_solver_batches_skip_decompose_par() {
+        let mut backend = StubBackend::new()
+            .with_solver_output_per_poll(vec![vec!["Time = 1".to_string()]])
+            .with_exit_code(0);
+        backend.start("Ubuntu", "decomposePar", &[]).unwrap();
+        assert_eq!(backend.poll_output(), Vec::<String>::new());
+        assert_eq!(backend.try_wait(), Some(Ok(0)));
+        let args: Vec<String> = ["-np", "3", "simpleFoam", "-parallel"]
+            .iter()
+            .map(|a| a.to_string())
+            .collect();
+        backend.start("Ubuntu", "mpirun", &args).unwrap();
+        assert_eq!(backend.try_wait(), None, "the solver has output to give");
+        assert_eq!(backend.poll_output(), vec!["Time = 1".to_string()]);
+        assert_eq!(backend.try_wait(), Some(Ok(0)));
     }
 
     /// TOR-04-J9U9MFT / TOR-04-g5MAzhl: a run can keep going after its output until cancelled

@@ -86,8 +86,8 @@ The specification and the reference cases give the limits. Where the specificati
 | BAS-07.1 | Operations over 1 s with no progress indicator | equal to 0 | operations | Scripted run of import, meshing, solving | \[ \] |
 | BAS-07.2 | Time for Cancel to stop an operation | less than 3 | s | Timer from click to stop | \[ \] |
 | BAS-08.1 | Maximum UI frame time during import, meshing, and solving | less than 50 | ms | Profiler | \[ \] |
-| BAS-09.1 | Numeric fields with no unit shown | equal to 0 | fields | UI audit script | \[ \] |
-| BAS-09.2 | SI to Imperial conversion error | less than 0.001 | percent | Table-driven test | \[ \] |
+| BAS-09.1 | Numeric fields with no unit shown | equal to 0 | fields | UI audit script | \[x\] |
+| BAS-09.2 | SI to Imperial conversion error | less than 0.001 | percent | Table-driven test | \[x\] |
 | BAS-10.1 | Invalid inputs accepted | equal to 0 of 30 | inputs | Invalid-input test run | \[x\] |
 | BAS-10.2 | Files written after a rejected input | equal to 0 | files | Directory comparison | \[x\] |
 | BAS-11.1 | Total log size after rotation | at most 100 | MB | Generate logs until rotation | \[ \] |

@@ -232,7 +232,7 @@ impl TransformPanel {
     }
 
     /// Draws the panel. Returns the transform to apply when Apply was pressed with valid numbers.
-    pub fn ui(&mut self, ui: &mut egui::Ui) -> Option<GeometryTransform> {
+    pub fn ui(&mut self, ui: &mut egui::Ui, unit: &str) -> Option<GeometryTransform> {
         ui.label("Transform geometry");
         ui.horizontal_wrapped(|ui| {
             for kind in TransformKind::ALL {
@@ -269,18 +269,20 @@ impl TransformPanel {
         }
         match self.kind {
             TransformKind::Scale => {
-                self.vector_row(ui, "Factor", TransformField::Vector);
-                self.vector_row(ui, "About point", TransformField::Pivot);
+                self.vector_row(ui, "Factor (-)", TransformField::Vector);
+                self.vector_row(ui, &format!("About point ({unit})"), TransformField::Pivot);
             }
-            TransformKind::Move => self.vector_row(ui, "Move by", TransformField::Vector),
+            TransformKind::Move => {
+                self.vector_row(ui, &format!("Move by ({unit})"), TransformField::Vector)
+            }
             TransformKind::Rotate => {
                 ui.horizontal_wrapped(|ui| {
                     self.text_field(ui, TransformField::Single, "Angle (degrees)")
                 });
-                self.vector_row(ui, "About point", TransformField::Pivot);
+                self.vector_row(ui, &format!("About point ({unit})"), TransformField::Pivot);
             }
             TransformKind::Mirror => {
-                let label = format!("Plane at {} =", self.axis.label());
+                let label = format!("Plane at {} ({unit}) =", self.axis.label());
                 ui.horizontal_wrapped(|ui| {
                     self.text_field(ui, TransformField::Single, &label);
                     self.pick_button(ui, crate::picking::PickTarget::MirrorPlane);

@@ -141,11 +141,21 @@ pub fn create(dir: &Path, name: &str, units: Units) -> std::io::Result<PathBuf> 
             leftovers.join(", ")
         )));
     }
-    let json = serde_json::to_string_pretty(&project)
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+    // ARC-08 / VER-18 / REL-10: the file is a full project file from the start, in the same
+    // envelope every later save writes (format version and checksum), so a project that is
+    // never saved again (a crash, a script) still opens as the current format.
+    let state = crate::project_state::ProjectState {
+        project: Some(project),
+        ..Default::default()
+    };
+    let saved_at_unix_ns = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| u64::try_from(d.as_nanos()).unwrap_or(u64::MAX))
+        .unwrap_or(0);
+    let json = project_store::autosave::stamped_bytes(&state, saved_at_unix_ns)?;
     // Issue #149: the name is reserved and written in one step. `create_new` fails if the file
     // appeared since the check above, so a project made in between is never replaced (a
-    // temp-file rename silently replaced it). The file is tiny; a crash mid-write leaves a
+    // temp-file rename silently replaced it). The file is small; a crash mid-write leaves a
     // truncated file that the next Create refuses as an existing name.
     let mut file = std::fs::OpenOptions::new()
         .write(true)
@@ -159,10 +169,7 @@ pub fn create(dir: &Path, name: &str, units: Units) -> std::io::Result<PathBuf> 
             }
         })?;
     use std::io::Write;
-    if let Err(e) = file
-        .write_all(json.as_bytes())
-        .and_then(|()| file.sync_all())
-    {
+    if let Err(e) = file.write_all(&json).and_then(|()| file.sync_all()) {
         drop(file);
         let _ = std::fs::remove_file(&path);
         return Err(e);
@@ -339,6 +346,53 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// ARC-08 / VER-18 / REL-10: a project file is in the current format from the moment it is
+    /// created, before any save: it carries the current format version and a checksum that
+    /// matches, it needs no migration (no backup is made on open), and it reads back as a valid
+    /// project state.
+    #[test]
+    fn test_arc_08_a_new_project_file_has_the_format_version_and_checksum() {
+        let dir = std::env::temp_dir().join(format!("orion-test-arc08-new-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = create(&dir, "Fresh", Units::Inches).unwrap();
+
+        let doc: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let current = project_store::format_backup::CURRENT_FORMAT_VERSION;
+        assert_eq!(
+            doc["format_version"],
+            serde_json::Value::from(current),
+            "{doc}"
+        );
+        let checksum = doc[project_store::autosave::CHECKSUM_KEY]
+            .as_str()
+            .expect("a checksum");
+        assert_eq!(checksum.len(), 64);
+        assert_eq!(
+            project_store::format_backup::file_format_version(&path).unwrap(),
+            current
+        );
+        assert_eq!(
+            project_store::format_backup::backup_before_migration(&dir, "Fresh").unwrap(),
+            None,
+            "a new file needs no migration"
+        );
+        let (state, saved_at) =
+            project_store::autosave::load_stamped::<crate::project_state::ProjectState>(&path)
+                .expect("the new file reads back with its checksum checked");
+        assert!(saved_at > 0);
+        state.validate().expect("a valid project state");
+        assert_eq!(
+            state.project,
+            Some(Project {
+                name: "Fresh".into(),
+                units: Units::Inches
+            })
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// TOR-01-SSU1p1F: creating a project writes a file with the chosen name, whose contents
     /// round-trip the name and unit system.
     #[test]
@@ -350,8 +404,10 @@ mod tests {
         assert!(path.exists());
         assert_eq!(path.file_name().unwrap(), "External Aero Study.orion.json");
 
-        let contents = std::fs::read_to_string(&path).unwrap();
-        let project: Project = serde_json::from_str(&contents).unwrap();
+        let (state, _) =
+            project_store::autosave::load_stamped::<crate::project_state::ProjectState>(&path)
+                .unwrap();
+        let project = state.project.expect("the project");
         assert_eq!(project.name, "External Aero Study");
         assert_eq!(project.units, Units::Millimeters);
 
@@ -426,12 +482,13 @@ mod tests {
                     "round {round}"
                 );
             }
-            let stored: Project = serde_json::from_str(
-                &std::fs::read_to_string(dir.join(format!("{name}.orion.json"))).unwrap(),
-            )
+            let (stored, _) = project_store::autosave::load_stamped::<
+                crate::project_state::ProjectState,
+            >(&dir.join(format!("{name}.orion.json")))
             .unwrap();
             assert_eq!(
-                stored.units, winners[0].0,
+                stored.project.expect("the project").units,
+                winners[0].0,
                 "round {round}: the winner's content"
             );
         }

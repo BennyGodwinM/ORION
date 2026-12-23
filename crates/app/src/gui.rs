@@ -1138,18 +1138,22 @@ fn stub_solver_backend() -> stub_backend::StubBackend {
     let batches = (1..=5u32)
         .map(|i| {
             let r = 10f64.powi(-(i as i32 + 1));
+            // Each field its own level, so the plot shows four lines rather than one.
+            let (ux, uy, uz, p) = (r, r * 0.5, r * 0.25, r * 4.0);
             vec![
                 format!("Time = {i}"),
-                format!("smoothSolver:  Solving for Ux, Initial residual = {r}, Final residual = {r}, No Iterations 2"),
-                format!("smoothSolver:  Solving for Uy, Initial residual = {r}, Final residual = {r}, No Iterations 2"),
-                format!("smoothSolver:  Solving for Uz, Initial residual = {r}, Final residual = {r}, No Iterations 2"),
-                format!("GAMG:  Solving for p, Initial residual = {r}, Final residual = {r}, No Iterations 4"),
+                format!("smoothSolver:  Solving for Ux, Initial residual = {ux}, Final residual = {ux}, No Iterations 2"),
+                format!("smoothSolver:  Solving for Uy, Initial residual = {uy}, Final residual = {uy}, No Iterations 2"),
+                format!("smoothSolver:  Solving for Uz, Initial residual = {uz}, Final residual = {uz}, No Iterations 2"),
+                format!("GAMG:  Solving for p, Initial residual = {p}, Final residual = {p}, No Iterations 4"),
                 "ExecutionTime = 0.1 s  ClockTime = 0 s".to_string(),
             ]
         })
         .collect();
+    // UIX-18: solver runs only, so a parallel run's decomposePar does not swallow the
+    // residuals (the plot was empty and the run "not converged" with more than one core).
     stub_backend::StubBackend::new()
-        .with_output_per_poll(batches)
+        .with_solver_output_per_poll(batches)
         .with_exit_code(0)
 }
 
@@ -3722,6 +3726,12 @@ impl OrionApp {
                 tracing::error!("project file failed its checksum check");
                 return Err(self.damaged_project_banner(dir, name));
             }
+            // VER-18 / ARC-08: a file from a newer ORION is not read, so a save cannot drop
+            // the settings this build does not know.
+            Err(e) if project_store::autosave::newer_format(&e).is_some() => {
+                tracing::error!("project file refused: {e}");
+                return Err(newer_format_banner(name, &e));
+            }
             Err(e) => {
                 tracing::error!("project file could not be read: {e}");
                 // BAS-06: a file that is simply not there is said so, not as an OS error code.
@@ -5429,6 +5439,20 @@ fn lock_unreadable_banner(name: &str, error: &std::io::Error) -> ErrorBanner {
         ),
         "Check that the project folder is readable and writable, then open the project again. \
          Nothing was changed.",
+        "Dismiss",
+    )
+}
+
+/// VER-18 / ARC-08: the banner for a project file saved by a newer ORION (a format version
+/// above the one this build writes). The file is left as it is.
+fn newer_format_banner(name: &str, error: &std::io::Error) -> ErrorBanner {
+    ErrorBanner::new(
+        format!("Could not open project '{name}': {error}."),
+        format!(
+            "Open it in the newer ORION that saved it, or install that version (this is ORION \
+             v{}). Nothing was changed, so no setting of the newer version is lost.",
+            env!("CARGO_PKG_VERSION")
+        ),
         "Dismiss",
     )
 }

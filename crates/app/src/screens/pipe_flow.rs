@@ -269,17 +269,20 @@ impl PipeForm {
         if !self.problems().is_empty() {
             return None;
         }
-        let (spec, summary_pipe) = match self.shape {
+        // The bend's O-grid is made for wall functions, so its turbulent case keeps them.
+        let (spec, s) = match self.shape {
             Shape::Straight => {
                 let p = self.pipe().ok()?;
-                (p.clone(), p)
+                (p.clone(), p.summary())
             }
             Shape::Bend => {
                 let b = self.bend().ok()?;
-                (b.pipe.clone(), b.straight_equivalent())
+                let summary = b
+                    .straight_equivalent()
+                    .summary_for(case_writer::pipe::WallTreatment::WallFunctions);
+                (b.pipe.clone(), summary)
             }
         };
-        let s = summary_pipe.summary();
         let mut lines = vec![
             format!(
                 "Reynolds number {:.0} ({}), mean velocity {:.4} m/s",
@@ -559,7 +562,11 @@ impl PipeForm {
                     .response
                     .labelled_by(l.id);
                 crate::option_help::button(ui, "study.pipe_drive");
-                field(ui, "Value", &mut self.drive_value, "0.002", 70.0);
+                let value = match self.drive {
+                    DriveChoice::FlowRate => "Value (m3/s)",
+                    DriveChoice::PressureDrop => "Value (Pa)",
+                };
+                field(ui, value, &mut self.drive_value, "0.002", 70.0);
             });
             if self.shape == Shape::Straight {
                 ui.horizontal(|ui| {

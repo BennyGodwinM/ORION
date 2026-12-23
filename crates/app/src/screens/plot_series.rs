@@ -464,6 +464,97 @@ pub fn residual_line(index: usize, dark: bool) -> (egui::Color32, egui_plot::Lin
     (egui::Color32::from_rgb(r, g, b), style)
 }
 
+/// UIX-18: the marker shape of residual line `index`: circle, square, diamond, triangle, so the
+/// first four lines differ in shape as well as in lightness, which a grey-scale copy keeps.
+pub fn residual_marker(index: usize) -> egui_plot::MarkerShape {
+    match index % 4 {
+        0 => egui_plot::MarkerShape::Circle,
+        1 => egui_plot::MarkerShape::Square,
+        2 => egui_plot::MarkerShape::Diamond,
+        _ => egui_plot::MarkerShape::Up,
+    }
+}
+
+/// UIX-18: how many markers each residual line carries.
+pub const RESIDUAL_MARKERS: usize = 6;
+
+/// UIX-18: line `index`'s markers: `RESIDUAL_MARKERS` of its `points` (already on the plot's
+/// axes), evenly spread and staggered by line so two lines' markers do not sit on each other.
+pub fn residual_markers(points: &[[f64; 2]], index: usize, dark: bool) -> egui_plot::Points {
+    let (colour, _) = residual_line(index, dark);
+    egui_plot::Points::new(residual_marker_points(points, index))
+        .shape(residual_marker(index))
+        .radius(4.0_f32)
+        .filled(true)
+        .color(colour)
+}
+
+/// UIX-18: the points of line `index` that carry its markers (see `residual_markers`).
+pub fn residual_marker_points(points: &[[f64; 2]], index: usize) -> Vec<[f64; 2]> {
+    let n = points.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    let offset = (index % 4) as f64 / 4.0;
+    (0..RESIDUAL_MARKERS)
+        .map(|j| {
+            let at = (j as f64 + 0.125 + offset) / RESIDUAL_MARKERS as f64;
+            points[((at * n as f64) as usize).min(n - 1)]
+        })
+        .collect()
+}
+
+/// UIX-18: a short sample of residual line `index` (its colour, dash and marker), drawn as the
+/// key beside the field's name.
+pub fn line_key(ui: &mut egui::Ui, index: usize, dark: bool) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(26.0, 12.0), egui::Sense::hover());
+    let (colour, style) = residual_line(index, dark);
+    let y = rect.center().y;
+    let path = [egui::pos2(rect.left(), y), egui::pos2(rect.right(), y)];
+    let stroke = egui::Stroke::new(2.0_f32, colour);
+    let painter = ui.painter();
+    match style {
+        egui_plot::LineStyle::Solid => {
+            painter.line_segment(path, stroke);
+        }
+        egui_plot::LineStyle::Dashed { length } => {
+            painter.extend(egui::Shape::dashed_line(&path, stroke, length * 0.5, 3.0));
+        }
+        egui_plot::LineStyle::Dotted { spacing } => {
+            painter.extend(egui::Shape::dotted_line(&path, colour, spacing * 0.6, 1.2));
+        }
+    }
+    let c = rect.center();
+    let r = 4.0;
+    match residual_marker(index) {
+        egui_plot::MarkerShape::Circle => painter.circle_filled(c, r, colour),
+        egui_plot::MarkerShape::Square => painter.rect_filled(
+            egui::Rect::from_center_size(c, egui::vec2(r * 1.6, r * 1.6)),
+            0.0,
+            colour,
+        ),
+        egui_plot::MarkerShape::Diamond => painter.add(egui::Shape::convex_polygon(
+            vec![
+                c + egui::vec2(0.0, -r),
+                c + egui::vec2(r, 0.0),
+                c + egui::vec2(0.0, r),
+                c + egui::vec2(-r, 0.0),
+            ],
+            colour,
+            egui::Stroke::NONE,
+        )),
+        _ => painter.add(egui::Shape::convex_polygon(
+            vec![
+                c + egui::vec2(0.0, -r),
+                c + egui::vec2(r, r * 0.8),
+                c + egui::vec2(-r, r * 0.8),
+            ],
+            colour,
+            egui::Stroke::NONE,
+        )),
+    };
+}
+
 /// Light lines for the dark plot (lightness .88, .68, .52, .38 of white).
 pub const RESIDUAL_PALETTE_DARK: [[u8; 3]; 4] = [
     [255, 230, 77],

@@ -314,15 +314,25 @@ impl PipeSpec {
     /// The wall distance of the first cell centre in wall units, for a turbulent mesh (`None` for
     /// laminar flow).
     pub fn first_cell_y_plus(&self) -> Option<f64> {
+        self.first_cell_y_plus_for(self.wall_treatment())
+    }
+
+    /// `first_cell_y_plus` of the mesh for a given wall treatment.
+    pub fn first_cell_y_plus_for(&self, wall: WallTreatment) -> Option<f64> {
         if self.regime() == Regime::Laminar {
             return None;
         }
         let u_tau = self.mean_velocity() * (self.friction_factor() / 8.0).sqrt();
-        Some(self.mesh().first_cell_m / 2.0 * u_tau / self.fluid.kinematic_viscosity())
+        Some(self.mesh_for(wall).first_cell_m / 2.0 * u_tau / self.fluid.kinematic_viscosity())
     }
 
     /// Notes the user should read before running the case.
     pub fn warnings(&self) -> Vec<String> {
+        self.warnings_for(self.wall_treatment())
+    }
+
+    /// `warnings` for a case written with a given wall treatment.
+    pub fn warnings_for(&self, wall: WallTreatment) -> Vec<String> {
         let mut out = Vec::new();
         if self.regime() == Regime::Transitional {
             out.push(format!(
@@ -340,7 +350,10 @@ impl PipeSpec {
                 self.entrance_length_m()
             ));
         }
-        if let Some(y) = self.first_cell_y_plus().filter(|y| *y < 30.0) {
+        if let Some(y) = self
+            .first_cell_y_plus_for(wall)
+            .filter(|y| *y < 30.0 && wall == WallTreatment::WallFunctions)
+        {
             out.push(format!(
                 "The first cell of the wall mesh sits at y+ {y:.0}, below the 30 the wall \
                  functions need. The friction factor of the case is unreliable. Use a larger \
@@ -365,15 +378,52 @@ pub struct PipeMesh {
 /// The wall distance of the first cell centre in wall units the mesh aims for (wall functions).
 pub const Y_PLUS_TARGET: f64 = 40.0;
 
+/// The wall distance of the first cell centre in wall units of a resolved wall mesh (the cell
+/// is 0.5 wall units high, the middle of the range checked). On real OpenFOAM v2406 every wall
+/// cell from 0.1 to 1 wall units high gave a friction factor within 3 percent of the chart, at
+/// Re 50000 (2.6 percent below at 1, 0.3 below at 0.5, 2.5 above at 0.1) and at Re 500000 (2.5
+/// percent below at 0.8, 1.1 below at 0.5, 0.2 above at 0.24); see `docs/pipe-flow.md`.
+pub const Y_PLUS_RESOLVED: f64 = 0.25;
+
+/// How the turbulent wall is modelled.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WallTreatment {
+    /// Laminar flow: no turbulence model.
+    Laminar,
+    /// ADV-36: a smooth turbulent pipe: `kOmegaSST` down to the wall, first cell centre at
+    /// `y+` [`Y_PLUS_RESOLVED`] (k-epsilon with wall functions gives friction factors 2 to 3.4
+    /// percent below the Moody chart on every mesh tried, see `docs/pipe-flow.md`).
+    Resolved,
+    /// A rough pipe, or a mesh the template does not make (the bend): standard `kEpsilon` with
+    /// wall functions, first cell centre at `y+` [`Y_PLUS_TARGET`].
+    WallFunctions,
+}
+
 impl PipeSpec {
+    /// How the wall is modelled: resolved for a smooth turbulent pipe, wall functions for a
+    /// rough one.
+    pub fn wall_treatment(&self) -> WallTreatment {
+        match self.regime() {
+            Regime::Laminar => WallTreatment::Laminar,
+            _ if self.roughness_m > 0.0 => WallTreatment::WallFunctions,
+            _ => WallTreatment::Resolved,
+        }
+    }
+
     /// The mesh the case is written with: 4 cells per diameter along the pipe; radially a
-    /// geometric progression from the wall (first cell centre at `y+` 40 for turbulent flow,
-    /// 40 even-ish cells for laminar flow).
+    /// geometric progression from the wall (first cell centre at `y+` 0.25 for a smooth
+    /// turbulent pipe with ratio 1.07, at `y+` 40 with ratio 1.15 for wall functions, 40
+    /// even-ish cells for laminar flow).
     pub fn mesh(&self) -> PipeMesh {
+        self.mesh_for(self.wall_treatment())
+    }
+
+    /// The mesh for a given wall treatment.
+    pub fn mesh_for(&self, wall: WallTreatment) -> PipeMesh {
         let r = self.diameter_m / 2.0;
         let axial = ((4.0 * self.length_m / self.diameter_m).ceil() as usize).clamp(8, 4000);
-        let (first, ratio, cells) = match self.regime() {
-            Regime::Laminar => {
+        let (first, ratio, cells) = match wall {
+            WallTreatment::Laminar => {
                 let n = 40usize;
                 let ratio = 1.1f64;
                 // Geometric sum of n cells with ratio 1.1 is the radius.
@@ -383,9 +433,12 @@ impl PipeSpec {
             _ => {
                 let u = self.mean_velocity();
                 let u_tau = u * (self.friction_factor() / 8.0).sqrt();
-                let first =
-                    (2.0 * Y_PLUS_TARGET * self.fluid.kinematic_viscosity() / u_tau).min(r / 10.0);
-                let ratio = 1.15f64;
+                let (target, ratio) = if wall == WallTreatment::Resolved {
+                    (Y_PLUS_RESOLVED, 1.07f64)
+                } else {
+                    (Y_PLUS_TARGET, 1.15f64)
+                };
+                let first = (2.0 * target * self.fluid.kinematic_viscosity() / u_tau).min(r / 10.0);
                 // Smallest n whose geometric sum reaches the radius.
                 let n = ((1.0 - r * (1.0 - ratio) / first).ln() / ratio.ln()).ceil() as usize;
                 (first, ratio, n.max(10))
@@ -413,7 +466,11 @@ pub const WEDGE_HALF_ANGLE_DEG: f64 = 2.5;
 
 /// `system/blockMeshDict` of the wedge pipe: the axis along x.
 pub fn block_mesh_dict(spec: &PipeSpec) -> String {
-    let mesh = spec.mesh();
+    block_mesh_dict_for(spec, &spec.mesh())
+}
+
+/// `block_mesh_dict` with a given mesh.
+pub fn block_mesh_dict_for(spec: &PipeSpec, mesh: &PipeMesh) -> String {
     let r = spec.diameter_m / 2.0;
     let a = WEDGE_HALF_ANGLE_DEG.to_radians();
     let (yc, zs) = (r * a.cos(), r * a.sin());
@@ -472,14 +529,24 @@ pub struct PipeSummary {
 
 impl PipeSpec {
     pub fn summary(&self) -> PipeSummary {
+        self.summary_for(self.wall_treatment())
+    }
+
+    /// `summary` of the case written with a given wall treatment (its mesh and warnings).
+    pub fn summary_for(&self, wall: WallTreatment) -> PipeSummary {
+        let wall = if self.turbulent() {
+            wall
+        } else {
+            WallTreatment::Laminar
+        };
         PipeSummary {
             mean_velocity_m_s: self.mean_velocity(),
             reynolds: self.reynolds(),
             regime: self.regime(),
             friction_factor: self.friction_factor(),
             pressure_drop_pa: self.pressure_drop_pa(),
-            mesh: self.mesh(),
-            warnings: self.warnings(),
+            mesh: self.mesh_for(wall),
+            warnings: self.warnings_for(wall),
         }
     }
 
@@ -503,21 +570,44 @@ impl PipeSpec {
 /// `constant/momentumTransport`, `constant/turbulenceProperties` and `pipe-template.json`. Run
 /// `blockMesh` and `simpleFoam` there.
 pub fn write_pipe_case(case_dir: &Path, spec: &PipeSpec) -> Result<PipeSummary, Vec<String>> {
+    write_pipe_case_with(case_dir, spec, spec.wall_treatment())
+}
+
+/// `write_pipe_case` with the wall modelled as `wall` (the bend, whose own mesh is made for
+/// wall functions, writes the turbulent files with [`WallTreatment::WallFunctions`]).
+pub fn write_pipe_case_with(
+    case_dir: &Path,
+    spec: &PipeSpec,
+    wall: WallTreatment,
+) -> Result<PipeSummary, Vec<String>> {
     let problems = spec.problems();
     if !problems.is_empty() {
         return Err(problems);
     }
-    let summary = spec.summary();
-    write_files(case_dir, spec, &summary).map_err(|e| vec![e])?;
+    let wall = if spec.turbulent() {
+        wall
+    } else {
+        WallTreatment::Laminar
+    };
+    let summary = spec.summary_for(wall);
+    write_files(case_dir, spec, &summary, wall).map_err(|e| vec![e])?;
     Ok(summary)
 }
 
-fn write_files(dir: &Path, spec: &PipeSpec, summary: &PipeSummary) -> Result<(), String> {
+fn write_files(
+    dir: &Path,
+    spec: &PipeSpec,
+    summary: &PipeSummary,
+    wall: WallTreatment,
+) -> Result<(), String> {
     let u = summary.mean_velocity_m_s;
     let turbulent = spec.turbulent();
+    let resolved = wall == WallTreatment::Resolved;
+    // The second turbulence field: omega for k-omega SST, epsilon for k-epsilon.
+    let second = if resolved { "omega" } else { "epsilon" };
     let nu = spec.fluid.kinematic_viscosity();
     foam_file(dir, "system/blockMeshDict", "dictionary", &{
-        let text = block_mesh_dict(spec);
+        let text = block_mesh_dict_for(spec, &summary.mesh);
         text[text.find("scale").unwrap_or(0)..].to_string()
     })?;
     // ADV-37: the area-averaged pressure at the inlet and the outlet, for the pressure drop and
@@ -544,19 +634,26 @@ fn write_files(dir: &Path, spec: &PipeSpec, summary: &PipeSummary) -> Result<(),
         dir,
         "system/fvSchemes",
         "dictionary",
-        "ddtSchemes { default steadyState; }\ngradSchemes { default Gauss linear; }\ndivSchemes\n{\n    default none;\n    div(phi,U) bounded Gauss linearUpwind grad(U);\n    div(phi,k) bounded Gauss upwind;\n    div(phi,epsilon) bounded Gauss upwind;\n    div((nuEff*dev2(T(grad(U))))) Gauss linear;\n}\nlaplacianSchemes { default Gauss linear corrected; }\ninterpolationSchemes { default linear; }\nsnGradSchemes { default corrected; }\nwallDist { method meshWave; }\n",
+        &format!(
+            "ddtSchemes {{ default steadyState; }}\ngradSchemes {{ default Gauss linear; }}\ndivSchemes\n{{\n    default none;\n    div(phi,U) bounded Gauss linearUpwind grad(U);\n{turbulence}    div((nuEff*dev2(T(grad(U))))) Gauss linear;\n}}\nlaplacianSchemes {{ default Gauss linear corrected; }}\ninterpolationSchemes {{ default linear; }}\nsnGradSchemes {{ default corrected; }}\nwallDist {{ method meshWave; }}\n",
+            turbulence = if resolved {
+                "    div(phi,k) bounded Gauss linearUpwind grad(k);\n    div(phi,omega) bounded Gauss linearUpwind grad(omega);\n"
+            } else {
+                "    div(phi,k) bounded Gauss upwind;\n    div(phi,epsilon) bounded Gauss upwind;\n"
+            }
+        ),
     )?;
     let residuals = if turbulent {
-        "p 1e-6; \"(k|epsilon)\" 1e-6;"
+        format!("p 1e-6; \"(k|{second})\" 1e-6;")
     } else {
-        "p 1e-7;"
+        "p 1e-7;".to_string()
     };
     foam_file(
         dir,
         "system/fvSolution",
         "dictionary",
         &format!(
-            "solvers\n{{\n    p {{ solver GAMG; smoother GaussSeidel; tolerance 1e-10; relTol 0.01; }}\n    \"(U|k|epsilon)\" {{ solver smoothSolver; smoother symGaussSeidel; tolerance 1e-10; relTol 0.01; }}\n}}\nSIMPLE\n{{\n    nNonOrthogonalCorrectors 0;\n    consistent yes;\n    residualControl {{ {residuals} }}\n}}\nrelaxationFactors\n{{\n    equations {{ U 0.9; \".*\" 0.9; }}\n}}\n"
+            "solvers\n{{\n    p {{ solver GAMG; smoother GaussSeidel; tolerance 1e-10; relTol 0.01; }}\n    \"(U|k|{second})\" {{ solver smoothSolver; smoother symGaussSeidel; tolerance 1e-10; relTol 0.01; }}\n}}\nSIMPLE\n{{\n    nNonOrthogonalCorrectors 0;\n    consistent yes;\n    residualControl {{ {residuals} }}\n}}\nrelaxationFactors\n{{\n    equations {{ U 0.9; \".*\" 0.9; }}\n}}\n"
         ),
     )?;
     let transport = match spec.fluid.power_law {
@@ -581,12 +678,20 @@ fn write_files(dir: &Path, spec: &PipeSpec, summary: &PipeSummary) -> Result<(),
         &transport,
     )?;
     let momentum = if turbulent {
-        "simulationType RAS;\nRAS\n{\n    model           kEpsilon;\n    turbulence      on;\n    printCoeffs     on;\n}\n"
+        format!(
+            "simulationType RAS;\nRAS\n{{\n    model           {};\n    turbulence      on;\n    printCoeffs     on;\n}}\n",
+            if resolved { "kOmegaSST" } else { "kEpsilon" }
+        )
     } else {
-        "simulationType laminar;\n"
+        "simulationType laminar;\n".to_string()
     };
-    foam_file(dir, "constant/momentumTransport", "dictionary", momentum)?;
-    foam_file(dir, "constant/turbulenceProperties", "dictionary", momentum)?;
+    foam_file(dir, "constant/momentumTransport", "dictionary", &momentum)?;
+    foam_file(
+        dir,
+        "constant/turbulenceProperties",
+        "dictionary",
+        &momentum,
+    )?;
 
     let wedges_and_axis =
         "    front { type wedge; }\n    back { type wedge; }\n    axis { type empty; }\n";
@@ -621,28 +726,53 @@ fn write_files(dir: &Path, spec: &PipeSpec, summary: &PipeSummary) -> Result<(),
     if turbulent {
         let (k, epsilon, nut) = spec.inlet_turbulence();
         let (ik, ie) = (inlet_scalar("k", k), inlet_scalar("epsilon", epsilon));
+        // Resolved wall: k is zero at the wall, omega has its wall function (which blends the
+        // viscous and log-layer values, right at y+ below 1), nut its low-Reynolds form.
+        let omega = epsilon / (0.09 * k);
+        let io = inlet_scalar("omega", omega);
+        let k_wall = if resolved {
+            "type fixedValue; value uniform 0;".to_string()
+        } else {
+            format!("type kqRWallFunction; value uniform {k:e};")
+        };
+        let nut_wall = if resolved {
+            "nutLowReWallFunction"
+        } else {
+            "nutkWallFunction"
+        };
         foam_file(
             dir,
             "0/k",
             "volScalarField",
             &format!(
-                "dimensions      [0 2 -2 0 0 0 0];\ninternalField   uniform {k:e};\nboundaryField\n{{\n    inlet {{ {ik} }}\n    outlet {{ type zeroGradient; }}\n    wall {{ type kqRWallFunction; value uniform {k:e}; }}\n{wedges_and_axis}}}\n"
+                "dimensions      [0 2 -2 0 0 0 0];\ninternalField   uniform {k:e};\nboundaryField\n{{\n    inlet {{ {ik} }}\n    outlet {{ type zeroGradient; }}\n    wall {{ {k_wall} }}\n{wedges_and_axis}}}\n"
             ),
         )?;
-        foam_file(
-            dir,
-            "0/epsilon",
-            "volScalarField",
-            &format!(
-                "dimensions      [0 2 -3 0 0 0 0];\ninternalField   uniform {epsilon:e};\nboundaryField\n{{\n    inlet {{ {ie} }}\n    outlet {{ type zeroGradient; }}\n    wall {{ type epsilonWallFunction; value uniform {epsilon:e}; }}\n{wedges_and_axis}}}\n"
-            ),
-        )?;
+        if resolved {
+            foam_file(
+                dir,
+                "0/omega",
+                "volScalarField",
+                &format!(
+                    "dimensions      [0 0 -1 0 0 0 0];\ninternalField   uniform {omega:e};\nboundaryField\n{{\n    inlet {{ {io} }}\n    outlet {{ type zeroGradient; }}\n    wall {{ type omegaWallFunction; value uniform {omega:e}; }}\n{wedges_and_axis}}}\n"
+                ),
+            )?;
+        } else {
+            foam_file(
+                dir,
+                "0/epsilon",
+                "volScalarField",
+                &format!(
+                    "dimensions      [0 2 -3 0 0 0 0];\ninternalField   uniform {epsilon:e};\nboundaryField\n{{\n    inlet {{ {ie} }}\n    outlet {{ type zeroGradient; }}\n    wall {{ type epsilonWallFunction; value uniform {epsilon:e}; }}\n{wedges_and_axis}}}\n"
+                ),
+            )?;
+        }
         foam_file(
             dir,
             "0/nut",
             "volScalarField",
             &format!(
-                "dimensions      [0 2 -1 0 0 0 0];\ninternalField   uniform {nut:e};\nboundaryField\n{{\n    inlet {{ type calculated; value uniform {nut:e}; }}\n    outlet {{ type calculated; value uniform {nut:e}; }}\n    wall {{ type nutkWallFunction; value uniform 0; }}\n{wedges_and_axis}}}\n"
+                "dimensions      [0 2 -1 0 0 0 0];\ninternalField   uniform {nut:e};\nboundaryField\n{{\n    inlet {{ type calculated; value uniform {nut:e}; }}\n    outlet {{ type calculated; value uniform {nut:e}; }}\n    wall {{ type {nut_wall}; value uniform 0; }}\n{wedges_and_axis}}}\n"
             ),
         )?;
     }
@@ -941,7 +1071,7 @@ mod tests {
         for (file, key) in [
             ("U", "field U; setAverage yes;"),
             ("k", "field k; setAverage no;"),
-            ("epsilon", "field epsilon; setAverage no;"),
+            ("omega", "field omega; setAverage no;"),
         ] {
             let text = std::fs::read_to_string(dir.join("0").join(file)).unwrap();
             assert!(
@@ -1081,9 +1211,30 @@ mod tests {
                 .unwrap()
                 .contains("laminar")
         );
+        // ADV-36: a smooth turbulent pipe resolves the wall with k-omega SST.
         let s = write_pipe_case(&turb, &water_pipe(50_000.0)).unwrap();
-        assert!(s.mesh.first_cell_m < 0.002, "{}", s.mesh.first_cell_m);
-        assert!(std::fs::read_to_string(turb.join("0/epsilon"))
+        let y_plus = water_pipe(50_000.0).first_cell_y_plus().unwrap();
+        assert!(y_plus < 1.0, "first cell centre at y+ {y_plus}");
+        assert!(s.mesh.first_cell_m < 1e-4, "{}", s.mesh.first_cell_m);
+        assert!(std::fs::read_to_string(turb.join("0/omega"))
+            .unwrap()
+            .contains("omegaWallFunction"));
+        assert!(!turb.join("0/epsilon").exists());
+        assert!(
+            std::fs::read_to_string(turb.join("constant/momentumTransport"))
+                .unwrap()
+                .contains("kOmegaSST")
+        );
+        assert!(std::fs::read_to_string(turb.join("0/nut"))
+            .unwrap()
+            .contains("nutLowReWallFunction"));
+        // A rough pipe keeps k-epsilon with wall functions at y+ 40.
+        let rough_dir = root.join("rough");
+        let mut rough = water_pipe(50_000.0);
+        rough.roughness_m = 5e-5;
+        assert_eq!(rough.wall_treatment(), WallTreatment::WallFunctions);
+        write_pipe_case(&rough_dir, &rough).unwrap();
+        assert!(std::fs::read_to_string(rough_dir.join("0/epsilon"))
             .unwrap()
             .contains("epsilonWallFunction"));
         let dict = std::fs::read_to_string(turb.join("system/blockMeshDict")).unwrap();

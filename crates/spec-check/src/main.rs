@@ -141,8 +141,69 @@ fn p0_coverage() -> ! {
     std::process::exit(i32::from(!missing.is_empty()));
 }
 
+/// `traceability [--out FILE] [--check]` (VER-12): the table from each requirement to its tests
+/// and code modules, on stdout or in FILE. With `--check`, lists the Passing rows that lack a test
+/// or a code module and exits 1 if there are any. Exit 1 when a file cannot be read or written,
+/// 2 for a bad argument.
+fn traceability(args: &[String]) -> ! {
+    let usage = |what: String| -> ! {
+        eprintln!("Error: {what}. Use: spec-check traceability [--out <file.md>] [--check]");
+        std::process::exit(2);
+    };
+    let mut out_path = None;
+    let mut check = false;
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--out" => match it.next() {
+                Some(path) => out_path = Some(path),
+                None => usage("--out needs a file".to_string()),
+            },
+            "--check" => check = true,
+            other => usage(format!("unknown argument '{other}'")),
+        }
+    }
+    let cannot_read = |what: &str, e: std::io::Error| -> ! {
+        eprintln!(
+            "Error: could not read {what} ({}). Run from the repository root.",
+            e.kind()
+        );
+        std::process::exit(1);
+    };
+    let table = std::fs::read_to_string("docs/traceability-table.md")
+        .unwrap_or_else(|e| cannot_read("the traceability table", e));
+    let files = spec_check::traceability::read_tree(std::path::Path::new("."))
+        .unwrap_or_else(|e| cannot_read("the source files in crates/", e));
+    let rows = spec_check::traceability::build(&table, &files);
+    if let Some(path) = out_path {
+        if let Err(e) = std::fs::write(path, spec_check::traceability::render(&rows)) {
+            eprintln!(
+                "Error: could not write the table ({}). Check that the folder of the --out file exists.",
+                e.kind()
+            );
+            std::process::exit(1);
+        }
+        eprintln!("Wrote the requirement-to-test table ({} rows).", rows.len());
+    } else if !check {
+        print!("{}", spec_check::traceability::render(&rows));
+    }
+    let mut failed = false;
+    if check {
+        for r in rows.iter().filter(|r| r.is_passing()) {
+            if let Some(gap) = r.gap() {
+                println!("{}: {gap}", r.id);
+                failed = true;
+            }
+        }
+    }
+    std::process::exit(i32::from(failed));
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("traceability") {
+        traceability(&args[1..]);
+    }
     if args.first().map(String::as_str) == Some("p0-coverage") {
         p0_coverage();
     }
