@@ -1,0 +1,68 @@
+# The validation library (NUM-13, VER-03). Read by `orion validate` and embedded in the binary.
+# The published value and the tolerance of each case were set before the first library run.
+# Do not widen a tolerance to make a case pass.
+
+[[case]]
+id = "flat-plate"
+kind = "flat-plate"
+name = "Laminar flat plate"
+solver = "simpleFoam"
+quantity = "Local skin friction coefficient Cf at x = 0.5 m (Re_x = 5e4)"
+published = 0.0029696
+tolerance = 1.0
+tolerance_unit = "percent"
+tolerance_basis = "The 1 percent limit of PHY-20 and PST-08 against analytic values."
+source = "Blasius solution of the laminar boundary layer: Cf = 0.664 / sqrt(Re_x)."
+citation = "Blasius, H. (1908), Z. Math. Phys. 56, 1-37. Schlichting, H., Boundary-Layer Theory, McGraw-Hill."
+
+[[case]]
+id = "cylinder"
+kind = "cylinder"
+name = "Circular cylinder in cross flow, Re = 100"
+solver = "pimpleFoam"
+quantity = "Strouhal number of the vortex shedding, from the lift history"
+published = 0.1643
+tolerance = 3.0
+tolerance_unit = "percent"
+tolerance_basis = "Scatter between measurements and two-dimensional computations at Re = 100."
+source = "Williamson's Strouhal-Reynolds fit: St = -3.3265/Re + 0.1816 + 1.6e-4 Re."
+citation = "Williamson, C. H. K. (1996), Annual Review of Fluid Mechanics 28, 477-539."
+
+[[case]]
+id = "airfoil"
+kind = "airfoil"
+name = "NACA 0012 airfoil, Re = 6e6, 10.12 degrees"
+solver = "simpleFoam"
+quantity = "Lift coefficient Cl at 10.12 degrees angle of attack"
+published = 1.0707
+tolerance = 3.0
+tolerance_unit = "percent"
+tolerance_basis = "Ladson's three transition-grit data sets differ by about 1 percent; 3 percent allows for that."
+source = "Ladson wind tunnel data, 80 grit, M = 0.15, as tabulated by the NASA Turbulence Modeling Resource."
+citation = "Ladson, C. L. (1988), NASA TM-4074."
+
+[[case]]
+id = "backward-step"
+kind = "backward-step"
+name = "Laminar backward-facing step, Re = 800"
+solver = "simpleFoam"
+quantity = "Lower-wall reattachment length in step heights (x1 / S)"
+published = 12.2
+tolerance = 2.0
+tolerance_unit = "percent"
+tolerance_basis = "The benchmark states x1 = 6.10 channel heights; independent solutions agree within about 1 percent."
+source = "Gartling's numerical benchmark: x1 = 6.10 channel heights, with step height 0.5 channel height."
+citation = "Gartling, D. K. (1990), Int. J. Numer. Methods Fluids 11, 953-967."
+
+[[case]]
+id = "wedge"
+kind = "wedge"
+name = "Supersonic wedge, Mach 3, 15 degrees"
+solver = "rhoCentralFoam"
+quantity = "Oblique shock angle, degrees"
+published = 32.24
+tolerance = 1.0
+tolerance_unit = "degree"
+tolerance_basis = "The 1 degree limit of ADV-06."
+source = "Oblique shock theory (theta-beta-Mach relation, weak solution, gamma = 1.4)."
+citation = "Ames Research Staff (1953), NACA Report 1135."

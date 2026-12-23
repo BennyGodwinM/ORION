@@ -69,6 +69,8 @@ pub mod theme;
 pub mod theme_file;
 pub mod tour;
 pub mod update_http;
+pub mod validation;
+pub mod validation_cases;
 pub mod version_description;
 pub mod view_menu;
 pub mod viewport;

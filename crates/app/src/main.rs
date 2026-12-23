@@ -343,6 +343,22 @@ fn main() {
                 openfoam.as_deref(),
             ));
         }
+        Some(Command::Validate {
+            case_id,
+            all,
+            list,
+            into,
+            openfoam,
+        }) => {
+            logging::init();
+            std::process::exit(cli::validate(
+                case_id.as_deref(),
+                all,
+                list,
+                into.as_deref(),
+                openfoam.as_deref(),
+            ));
+        }
         Some(Command::CheckReferences { phase }) => {
             logging::init();
             std::process::exit(cli::check_references(phase.as_deref()));

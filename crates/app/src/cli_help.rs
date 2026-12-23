@@ -20,6 +20,10 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
                 "Run a case in the OpenFOAM container image",
             ),
             (
+                "validate",
+                "Run a validation case and compare with published data",
+            ),
+            (
                 "check-references",
                 "Check the written definition of each reference case",
             ),

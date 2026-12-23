@@ -672,7 +672,7 @@ In this section, a check marked with the word "published" uses the reference val
 | NUM-11.2 | Output variance error on a linear test function | less than 2 | percent | Analytic value | \[ \] |
 | NUM-12.1 | Measured points that fail to load from a 100-point CSV | equal to 0 | points | Load and count | \[ \] |
 | NUM-12.2 | Difference table values that differ from a hand calculation | equal to 0 | values | Compare | \[ \] |
-| NUM-13.1 | Library cases that fail to run and compare in one step | equal to 0 | cases | Run the library | \[ \] |
+| NUM-13.1 | Library cases that fail to run and compare in one step | equal to 0 | cases | Run the library | \[x\] |
 | NUM-14.1 | Solvers and models with no limits section in help | equal to 0 | entries | Help text audit | \[x\] |
 | NUM-15.1 | Credibility record items missing or not marked | equal to 0 of 4 | items | Read a record | \[x\] |
 | NUM-16.1 | Momentum-balance drag difference from surface-integrated drag | within 3 | percent | Flat plate | \[x\] |
@@ -726,7 +726,7 @@ In this section, a check marked with the word "published" uses the reference val
 | VER-01.1 | Tutorial cases whose results differ from a manual run beyond solver tolerance | equal to 0 of 10 | cases | Run both ways | \[ \] |
 | VER-02.1 | P0 requirements with no test in the suite | equal to 0 | requirements | Traceability script | \[ \] |
 | VER-02.2 | CI suite run time | less than 60 | min | Build server timer | \[ \] |
-| VER-03.1 | Validation cases outside the published tolerance | equal to 0 of 5 | cases | Run the set | \[ \] |
+| VER-03.1 | Validation cases outside the published tolerance | equal to 0 of 5 | cases | Run the set | \[x\] |
 | VER-04.1 | Trials where the recovered project loses more than the limits | equal to 0 of 1,000 | trials | Random stop test | \[ \] |
 | VER-05.1 | Memory growth over 72 hours | less than 5 | percent | Soak test | \[ \] |
 | VER-05.2 | Crashes or freezes over 72 hours | equal to 0 | events | Soak test | \[ \] |

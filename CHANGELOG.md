@@ -14,6 +14,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - A roll-back or change suppression wrote the project file without its format version and checksum, so the next open made a needless migration backup and the file was not protected by the damage check.
 
 ### Added
+- NUM-13 and VER-03 (Passing): a validation library of five reference cases with published data. `orion validate <case-id>`, `--all` or `--list` writes, meshes, solves and compares in one step on OpenFOAM v2406. `docs/validation-library.md`.
 - Offline help wiki (UIX-19, UIX-20 Passing; UIX-22 help buttons and guide links): one page for each of the 14 modules, 114 glossary terms (`docs/wiki/glossary.csv`), 28 example guides and each option with a help button, with search and a preview of every link. Built by `cargo run -p wiki -- build target/help`; the installer puts it in the `help` folder. Each help popup and each F1 help topic has an "Open in wiki" button that opens the matching page in the browser.
 - ADV-02 (Passing): a chemistry and thermal nonequilibrium warning above a stagnation temperature of 2000 K, shown with the limit in the flow calculator and on a compressible case. `docs/nonequilibrium.md`.
 - ADV-05 (Passing): adiabatic, isothermal or radiative-equilibrium walls for compressible cases; the radiative wall is within 0.001 percent of the hand calculation on OpenFOAM v2406. `docs/wall-thermal.md`.
