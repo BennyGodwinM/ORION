@@ -10,6 +10,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- BAS-09: numeric fields that showed no unit now show one, among them the study parameter rows, the live run parameters, geometry transform and material point fields, mesh guidance lengths, branch and pipe flow values; a dimensionless number says so with "(-)" or "(count)". A test audits the screens.
 - Opening a project saved by a newer ORION (a project format above this build's) read it and ignored the settings it did not know, so the next save dropped them. Such a file is now refused with a banner that names its format and says to open it in the newer ORION; nothing is read or written. Recovery files and kept versions get the same check.
 - A new project's file held only its name and unit (no format version, no checksum) until the first save, so a project made by a script, or one left by a crash before that save, read as an older format and was not covered by the damage check. New Project now writes the full project file with the current format version and checksum.
 - The code comment, architecture notes, design notes and user guide said autosave runs every 30 seconds; REL-01 sets 60 seconds as the default, which the app uses. They now say 60 seconds (1 to 60 in Settings > General).

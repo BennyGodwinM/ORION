@@ -222,19 +222,27 @@ impl StudyParameters {
                                         DragValue::new(&mut e.value).speed(step).max_decimals(6),
                                     )
                                     .labelled_by(name_label.id);
-                                    if !p.unit().is_empty() {
-                                        ui.label(p.unit());
-                                    }
+                                    ui.label(shown_unit(p.unit()));
                                 }
                             });
                             ui.label(p.range_text());
                             let step = ((p.max - p.min) / 200.0).max(1e-6);
-                            ui.add(DragValue::new(&mut e.min).speed(step).max_decimals(6))
-                                .labelled_by(name_label.id)
-                                .on_hover_text(format!("Lowest value of {}", p.name));
-                            ui.add(DragValue::new(&mut e.max).speed(step).max_decimals(6))
-                                .labelled_by(name_label.id)
-                                .on_hover_text(format!("Highest value of {}", p.name));
+                            ui.add(
+                                DragValue::new(&mut e.min)
+                                    .speed(step)
+                                    .max_decimals(6)
+                                    .suffix(format!(" {}", shown_unit(p.unit()))),
+                            )
+                            .labelled_by(name_label.id)
+                            .on_hover_text(format!("Lowest value of {}", p.name));
+                            ui.add(
+                                DragValue::new(&mut e.max)
+                                    .speed(step)
+                                    .max_decimals(6)
+                                    .suffix(format!(" {}", shown_unit(p.unit()))),
+                            )
+                            .labelled_by(name_label.id)
+                            .on_hover_text(format!("Highest value of {}", p.name));
                             if advanced {
                                 let id = egui::Id::new(("study_parameter_expression", &p.name));
                                 let mut text = ui
@@ -323,9 +331,7 @@ impl StudyParameters {
                 .on_hover_text("The parameter's starting value")
                 .labelled_by(l.id);
             submit |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if !self.draft.kind.unit().is_empty() {
-                ui.label(self.draft.kind.unit());
-            }
+            ui.label(shown_unit(self.draft.kind.unit()));
 
             if self.options_view.show_advanced {
                 let l = ui.label("Parameter expression (optional)");
@@ -360,6 +366,15 @@ pub const NO_PATCHES_TEXT: &str =
     "Name the control surface's patch on the Geometry tab, then set its hinge here.";
 
 /// PHY-25: the hinge point's label, naming the project's length unit it is typed in.
+/// BAS-09: the unit written beside a parameter's number; "(-)" for a dimensionless one.
+fn shown_unit(unit: &str) -> &str {
+    if unit.is_empty() {
+        "(-)"
+    } else {
+        unit
+    }
+}
+
 pub fn hinge_point_label(unit: case_writer::units::LengthUnit) -> String {
     format!("Hinge point ({})", unit.label())
 }
@@ -459,7 +474,7 @@ fn render_hinge_row(
                     h.point_m[i] = unit.to_metres(shown);
                 }
             }
-            let l = ui.label("Hinge axis");
+            let l = ui.label("Hinge axis (-)");
             for (i, axis) in ["x", "y", "z"].iter().enumerate() {
                 ui.add(DragValue::new(&mut h.axis[i]).speed(0.01).max_decimals(6))
                     .labelled_by(l.id)
@@ -513,7 +528,7 @@ fn render_rotor_row(
                 h.rotor_point_m[i] = unit.to_metres(shown);
             }
         }
-        let l = ui.label("Rotor axis");
+        let l = ui.label("Rotor axis (-)");
         for (i, axis) in ["x", "y", "z"].iter().enumerate() {
             ui.add(
                 DragValue::new(&mut h.rotor_axis[i])

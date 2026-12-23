@@ -562,7 +562,11 @@ impl PipeForm {
                     .response
                     .labelled_by(l.id);
                 crate::option_help::button(ui, "study.pipe_drive");
-                field(ui, "Value", &mut self.drive_value, "0.002", 70.0);
+                let value = match self.drive {
+                    DriveChoice::FlowRate => "Value (m3/s)",
+                    DriveChoice::PressureDrop => "Value (Pa)",
+                };
+                field(ui, value, &mut self.drive_value, "0.002", 70.0);
             });
             if self.shape == Shape::Straight {
                 ui.horizontal(|ui| {

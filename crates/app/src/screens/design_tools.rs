@@ -57,6 +57,20 @@ pub const BRANCH_PARAMETERS: [(&str, &str); 7] = [
     ("kinematic_viscosity", "Kinematic viscosity (m²/s)"),
 ];
 
+/// BAS-09: the unit of the branch's "New value" for the parameter chosen (`BRANCH_PARAMETERS`
+/// index); the three run controls take the source case's.
+fn branch_unit(parameter: usize, case_dir: &std::path::Path) -> &'static str {
+    let run = || crate::screens::run_monitoring::live_parameter_units(case_dir);
+    match BRANCH_PARAMETERS[parameter.min(BRANCH_PARAMETERS.len() - 1)].0 {
+        "speed" => "m/s",
+        "alpha" | "beta" => "deg",
+        "end_time" => run()[0],
+        "write_interval" => run()[1],
+        "delta_t" => run()[2],
+        _ => "m²/s",
+    }
+}
+
 /// Background work: one result comes back, `progress` is a line the worker updates, `cancel` is
 /// set by the user's Stop.
 struct Job<T> {
@@ -678,7 +692,7 @@ impl DesignTools {
                 );
                 ui.horizontal_wrapped(|ui| {
                     field(ui, "Samples", &mut self.lhs_samples, "20", 60.0);
-                    field(ui, "Seed", &mut self.lhs_seed, "1", 60.0);
+                    field(ui, "Seed (-)", &mut self.lhs_seed, "1", 60.0);
                 });
                 ui.horizontal_wrapped(|ui| {
                     if ui
@@ -825,7 +839,7 @@ impl DesignTools {
                 );
                 ui.horizontal_wrapped(|ui| {
                     field(ui, "Evaluations", &mut self.opt_evals, "20", 60.0);
-                    field(ui, "Stop tolerance", &mut self.opt_tolerance, "0", 60.0);
+                    field(ui, "Stop tolerance (-)", &mut self.opt_tolerance, "0", 60.0);
                 });
                 field(
                     ui,
@@ -915,6 +929,7 @@ impl DesignTools {
                         .response
                         .labelled_by(l.id);
                     field(ui, "New value", &mut self.branch_value, "40", 80.0);
+                    ui.label(branch_unit(self.branch_parameter, inputs.case_dir));
                 });
                 ui.horizontal_wrapped(|ui| {
                     let hint = Self::default_branch_folder(

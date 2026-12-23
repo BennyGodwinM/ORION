@@ -1979,7 +1979,7 @@ impl MeshWorkspace {
             if layers.first_layer_thickness_m.is_some() {
                 return;
             }
-            let label = ui.label("Final layer thickness (relative to cell)");
+            let label = ui.label("Final layer thickness (ratio to cell)");
             ui.horizontal(|ui| {
                 ui.add(
                     egui::DragValue::new(&mut layers.final_layer_thickness)
@@ -1993,7 +1993,7 @@ impl MeshWorkspace {
                 crate::option_help::button(ui, "mesh.layer_final");
             });
             ui.end_row();
-            let label = ui.label("Minimum thickness (relative to cell)");
+            let label = ui.label("Minimum thickness (ratio to cell)");
             let max_min = layers.final_layer_thickness;
             ui.horizontal(|ui| {
                 ui.add(
@@ -2212,6 +2212,7 @@ impl MeshWorkspace {
                 for (i, caption) in FIELD_LABELS.iter().enumerate() {
                     let caption = match i {
                         1..=3 | 7 | 8 if !unit.is_empty() => format!("{caption} ({unit})"),
+                        4..=6 => format!("{caption} (-)"),
                         9 => format!(
                             "{caption} ({})",
                             self.ami_fields.rows[r].fields.unit.label()
@@ -2393,6 +2394,7 @@ impl MeshWorkspace {
         for (i, caption) in FIELD_LABELS.iter().enumerate() {
             let caption = match i {
                 1..=3 | 7 | 8 if !unit.is_empty() => format!("{caption} ({unit})"),
+                4..=6 => format!("{caption} (-)"),
                 9 => format!("{caption} ({})", self.rotor_fields.unit.label()),
                 _ => caption.to_string(),
             };
@@ -2531,9 +2533,15 @@ impl MeshWorkspace {
     }
 
     /// One labelled single-line field with its error (UX Baseline "Forms").
-    fn guidance_field(ui: &mut egui::Ui, label: &str, text: &mut String, error: Option<&String>) {
+    fn guidance_field(
+        ui: &mut egui::Ui,
+        label: &str,
+        unit: &str,
+        text: &mut String,
+        error: Option<&String>,
+    ) {
         ui.horizontal(|ui| {
-            let l = ui.label(label);
+            let l = ui.label(format!("{label} ({unit})"));
             ui.add(egui::TextEdit::singleline(text).desired_width(80.0))
                 .labelled_by(l.id);
             if let Some(error) = error {
@@ -2558,7 +2566,8 @@ impl MeshWorkspace {
             ui.label(line);
         }
         let error = self.leading_edge_lines().err();
-        Self::guidance_field(ui, CHORD_LABEL, &mut self.chord, error.as_ref());
+        let unit = self.length_unit.map_or("model units", |u| u.label());
+        Self::guidance_field(ui, CHORD_LABEL, unit, &mut self.chord, error.as_ref());
         if let Ok(lines) = self.leading_edge_lines() {
             for line in lines {
                 ui.label(line);
@@ -2570,6 +2579,7 @@ impl MeshWorkspace {
                 Self::guidance_field(
                     ui,
                     INTERFACE_BAND_LABEL,
+                    unit,
                     &mut self.interface_band,
                     error.as_ref(),
                 );
@@ -2584,12 +2594,14 @@ impl MeshWorkspace {
                 Self::guidance_field(
                     ui,
                     INTERFACE_FLUID_CELL_LABEL,
+                    unit,
                     &mut self.interface_fluid_cell,
                     error.as_ref(),
                 );
                 Self::guidance_field(
                     ui,
                     INTERFACE_SOLID_CELL_LABEL,
+                    unit,
                     &mut self.interface_solid_cell,
                     error.as_ref(),
                 );
@@ -2630,7 +2642,8 @@ impl MeshWorkspace {
                 ui.separator();
                 ui.label(egui::RichText::new("LES and DES").strong());
                 ui.horizontal(|ui| {
-                    let label = ui.label(LES_LENGTH_SCALE_LABEL);
+                    let unit = self.length_unit.map_or("model units", |u| u.label());
+                    let label = ui.label(format!("{LES_LENGTH_SCALE_LABEL} ({unit})"));
                     let response = ui
                         .add(
                             egui::TextEdit::singleline(&mut self.les_length_scale)
