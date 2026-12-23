@@ -811,7 +811,7 @@
 <ul>
 <li>A project is a folder of plain-text files. The history is append-only JSON lines.</li>
 <li>Every write is atomic: temporary file, flush, rename. A left-over lock marks an unclean shutdown.</li>
-<li>Autosave alternates between two segments, every 30 s by default, and recovery chooses the newest readable state.</li>
+<li>Autosave alternates between two segments, every 60 s by default, and recovery chooses the newest readable state.</li>
 <li>The history records edits when they complete. Meta entries (suppression, rollback and their undo) are never replayed.</li>
 <li>Suppression is derived by replay. Dependencies are found, named and resolved together, never dropped silently.</li>
 <li>A snapshot holds case inputs, not results. Large files are stored once by their SHA-256 hash.</li>
@@ -874,7 +874,7 @@
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>7c0b32fbd</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>0c761e868</code></p>
   </div>
 </footer>
 
