@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-23T12:17:57Z",
+ "generated": "2026-12-23T20:20:04Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "e0f8c62",
+ "develop_sha": "e10b21d",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,13 +972,15 @@
  "trace": {
   "rows": 390,
   "status": {
-   "In progress": 41,
+   "In progress": 39,
    "Not started": 31,
    "Passing": 314,
+   "Passing (spec in docs/project-file-format.md; version 0 files round trip with no value lost, see 7.4)": 1,
    "In progress (MSH-17.1 literal limit unreachable, see 7.4)": 1,
    "In progress (RUN-15.1 met on a CPU-only machine; no GPU or AmgX build to run a case, see 7.4)": 1,
-   "In progress (CGNS and VTK files read with the same cell count; results to CGNS only on the command line, see 7.4)": 1,
-   "In progress (built and run against real SU2 v8.1.0; drag 5.87 percent apart on 400 x 200, limit 5, see 7.4)": 1
+   "Passing (CGNS and VTK files read with the same cell count by ParaView's readers; Post-Processing exports both, stamped, see 7.4)": 1,
+   "In progress (built and run against real SU2 v8.1.0; drag 5.87 percent apart on 400 x 200, limit 5, see 7.4)": 1,
+   "Passing (the choice is kept per project, see 7.4)": 1
   },
   "families": {
    "ADV": {
@@ -9394,6 +9396,36 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 637,
+   "title": "INT-10 CGNS export, INT-21 per-project OpenFOAM, ARC-08 format spec",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/637",
+   "created": "2026-12-23T17:49:18Z",
+   "merged": "2026-12-23T18:24:17Z",
+   "closed": "2026-12-23T18:24:17Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-bovrbw",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 638,
+   "title": "ADV-36 SST pipe within 3% of Moody; UIX-18 residual plot key and markers",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/638",
+   "created": "2026-12-23T19:20:03Z",
+   "merged": null,
+   "closed": null,
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-bovrbw",
+   "author": "BennyGodwinM",
+   "state": "open",
+   "kind": "mvp",
+   "landed": null
   }
  ],
  "issues": [
@@ -11644,7 +11676,7 @@
   "2026-12-19": 86,
   "2026-12-21": 85,
   "2026-12-22": 373,
-  "2026-12-23": 3
+  "2026-12-23": 5
  },
  "annotations": [
   {
@@ -11692,7 +11724,17 @@
   {
    "title": "Refresh Gantt, README and contracts",
    "state": "working",
-   "updated": "2026-12-23T12:17:18Z"
+   "updated": "2026-12-23T20:19:28Z"
+  },
+  {
+   "title": "Start not-started requirements",
+   "state": "working",
+   "updated": "2026-12-23T20:15:15Z"
+  },
+  {
+   "title": "Finish fine-mesh SU2 comparison",
+   "state": "working",
+   "updated": "2026-12-23T20:12:50Z"
   }
  ]
 }
