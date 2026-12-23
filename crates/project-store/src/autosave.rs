@@ -118,6 +118,13 @@ fn checksum_of(doc: &serde_json::Value) -> io::Result<String> {
 
 /// Writes `state` atomically as a [`Stamped`] document carrying its checksum (REL-10).
 pub fn save_stamped<T: Serialize>(path: &Path, state: &T, saved_at_unix_ns: u64) -> io::Result<()> {
+    atomic_write(path, &stamped_bytes(state, saved_at_unix_ns)?)
+}
+
+/// The bytes [`save_stamped`] writes: the [`Stamped`] document with the format version
+/// (VER-18, ARC-08) and its checksum (REL-10). Every writer of a project file uses this, so no
+/// path writes a file that later reads as an older format or carries no checksum.
+pub fn stamped_bytes<T: Serialize>(state: &T, saved_at_unix_ns: u64) -> io::Result<Vec<u8>> {
     let doc = Stamped {
         saved_at_unix_ns,
         state,
@@ -138,9 +145,7 @@ pub fn save_stamped<T: Serialize>(path: &Path, state: &T, saved_at_unix_ns: u64)
             serde_json::Value::String(checksum),
         );
     }
-    let json =
-        serde_json::to_vec(&value).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-    atomic_write(path, &json)
+    serde_json::to_vec(&value).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
 
 /// Reads a project/segment file: a [`Stamped`] document, or (for files written before stamps

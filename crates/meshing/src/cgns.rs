@@ -100,6 +100,21 @@ fn id(v: usize, what: &str) -> Result<i32, String> {
 
 /// The CGNS file's bytes for the case's mesh, with `fields` as cell-centred solution data.
 pub fn cgns_bytes(case_dir: &Path, fields: Option<&ResultFields>) -> Result<Vec<u8>, String> {
+    cgns_bytes_stamped(case_dir, fields, &[])
+}
+
+/// The node under the base that carries an export's stamp (MIL-03 / MIL-07).
+pub const STAMP_NODE: &str = "OrionExportStamp";
+
+/// `cgns_bytes` with `stamp` (name and text pairs, for instance the handling marking and the
+/// configuration identity) kept as `Descriptor_t` nodes in a `UserDefinedData_t` node named
+/// [`STAMP_NODE`] under the base, where ParaView and the CGNS tools leave it alone and
+/// `cgnslist`/`h5dump` show it. An empty `stamp` writes no node.
+pub fn cgns_bytes_stamped(
+    case_dir: &Path,
+    fields: Option<&ResultFields>,
+    stamp: &[(String, String)],
+) -> Result<Vec<u8>, String> {
     let topology = PolyTopology::load(case_dir)?;
     let patches = read_boundary(case_dir)?;
     let (n_points, n_faces, n_cells) = (
@@ -133,6 +148,18 @@ pub fn cgns_bytes(case_dir: &Path, fields: Option<&ResultFields>) -> Result<Vec<
         Data::R4(vec![4.2], vec![1]),
     )?;
     tree.node("Base", "CGNSBase_t", one(vec![3, 3]))?;
+    let stamp: Vec<&(String, String)> = stamp.iter().filter(|(_, t)| !t.is_empty()).collect();
+    if !stamp.is_empty() {
+        let node = format!("Base/{STAMP_NODE}");
+        tree.node(&node, "UserDefinedData_t", Data::None)?;
+        for (name, text) in stamp {
+            tree.node(
+                &format!("{node}/{name}"),
+                "Descriptor_t",
+                Data::Text(text.clone()),
+            )?;
+        }
+    }
     let zone = "Base/Zone";
     tree.node(
         zone,
@@ -311,6 +338,56 @@ pub fn cgns_bytes(case_dir: &Path, fields: Option<&ResultFields>) -> Result<Vec<
         .finish(plan)
         .map_err(|e| format!("the CGNS file could not be written ({e})"))?;
     Ok(cursor.into_inner())
+}
+
+/// The stamp a CGNS file carries (the `Descriptor_t` nodes under [`STAMP_NODE`]), in name
+/// order; empty when the file has none.
+pub fn read_cgns_stamp(path: &Path) -> Result<Vec<(String, String)>, String> {
+    let file = Hdf5File::open(path)
+        .map_err(|_| "the file is not a CGNS (HDF5) file. Choose a .cgns file".to_string())?;
+    let root = file
+        .root_group()
+        .map_err(|e| format!("the CGNS file cannot be read ({e})"))?;
+    let mut out = Vec::new();
+    for base in child_with_label(&root, "CGNSBase_t")? {
+        for node in child_with_label(&base, "UserDefinedData_t")? {
+            if node.name().rsplit('/').next() != Some(STAMP_NODE) {
+                continue;
+            }
+            for d in child_with_label(&node, "Descriptor_t")? {
+                let name = d.name().rsplit('/').next().unwrap_or_default().to_string();
+                out.push((name, text(&d)));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The cell-centred solution arrays of a CGNS file (name and length, in name order), as a
+/// reader such as ParaView lists them.
+pub fn read_cgns_solution(path: &Path) -> Result<Vec<(String, usize)>, String> {
+    let file = Hdf5File::open(path)
+        .map_err(|_| "the file is not a CGNS (HDF5) file. Choose a .cgns file".to_string())?;
+    let root = file
+        .root_group()
+        .map_err(|e| format!("the CGNS file cannot be read ({e})"))?;
+    let mut out = Vec::new();
+    for base in child_with_label(&root, "CGNSBase_t")? {
+        for zone in child_with_label(&base, "Zone_t")? {
+            for solution in child_with_label(&zone, "FlowSolution_t")? {
+                for array in child_with_label(&solution, "DataArray_t")? {
+                    let name = array
+                        .name()
+                        .rsplit('/')
+                        .next()
+                        .unwrap_or_default()
+                        .to_string();
+                    out.push((name, reals(&array)?.len()));
+                }
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// Writes the case's mesh (and `fields`, when given) as the new file `out`.
@@ -645,6 +722,44 @@ mod tests {
         let h5 = Hdf5File::open(&file).unwrap();
         let solution = h5.dataset("/Base/Zone/FlowSolution/p/ data").unwrap();
         assert_eq!(solution.shape(), &[2]);
+    }
+
+    /// INT-10: the stamp comes back as written; a file without one reads as empty, and the
+    /// solution arrays are listed with the cell count.
+    #[test]
+    fn test_int_10_the_stamp_and_the_solution_read_back() {
+        let case = temp_case("cgns-stamp-source");
+        write_case(&case);
+        let mut fields = ResultFields::default();
+        fields.fields.insert(
+            "p".into(),
+            post_processing::field_reader::FieldData::Uniform(
+                post_processing::field_reader::FieldValue::Scalar(1.0),
+            ),
+        );
+        let stamp = vec![
+            ("Marking".to_string(), "CUI".to_string()),
+            ("Identity".to_string(), "ORION v0".to_string()),
+            ("Empty".to_string(), String::new()),
+        ];
+        let file = temp_case("cgns-stamp-file").join("mesh.cgns");
+        let bytes = cgns_bytes_stamped(&case, Some(&fields), &stamp).unwrap();
+        std::fs::write(&file, bytes).unwrap();
+        let mut written = stamp[..2].to_vec();
+        written.sort();
+        assert_eq!(read_cgns_stamp(&file).unwrap(), written);
+        assert_eq!(
+            read_cgns_solution(&file).unwrap(),
+            vec![("p".to_string(), 2)]
+        );
+        assert!(
+            read_cgns(&file).is_ok(),
+            "the stamp does not break the mesh reader"
+        );
+
+        let plain = temp_case("cgns-stamp-plain").join("mesh.cgns");
+        export_cgns(&case, None, &plain).unwrap();
+        assert!(read_cgns_stamp(&plain).unwrap().is_empty());
     }
 
     /// INT-09: a file that is not HDF5 is refused with the way out.

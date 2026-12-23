@@ -81,7 +81,7 @@ From top to bottom:
 
 1. When the mesh is out of date, the notice `Mesh out of date` (Chapter 25).
 2. The time controls: **Step back**, **Play** / **Pause**, **Step forward** and the **Time** slider over the stored times, with `Time <t> (<n> of <N>)`.
-3. Buttons **Add Cut Plane**, **Export Report…** (hover text `Ctrl+E`), **Pick plane centre**, **Export VTK…**, **Export cell values…**, **Export image (PNG)…**, **Export animation…**, **Export study animation…**, **Reload Results**.
+3. Buttons **Add Cut Plane**, **Export Report…** (hover text `Ctrl+E`), **Pick plane centre**, **Export VTK…**, **Export CGNS…**, **Export cell values…**, **Export image (PNG)…**, **Export animation…**, **Export study animation…**, **Reload Results**.
 4. The fold **Compare with another run**.
 5. The run line, for example `Run 1 · Converged at iteration 312`, then any warning or report status.
 6. The view options, under a search box (**Show advanced options** reveals more): **Colour** (**Colour by**, **Colour range**, **Colour map**), **Cut plane**, **Iso-surface**, **Volume rendering** and **Streamlines**.
@@ -209,6 +209,7 @@ Open **Compare with another run**, choose the **Other run (case folder)** with *
 | Button | Writes |
 |---|---|
 | **Export VTK…** | The mesh and the shown time's cell fields as `<case>.vtu`, for ParaView. |
+| **Export CGNS…** | The mesh and the shown time's cell fields as `<case>.cgns` (cell-centred solution, a vector as X, Y and Z parts), for ParaView, Fluent and other CGNS tools. The project's marking and the configuration identity go into the file as an `OrionExportStamp` node. |
 | **Export cell values…** | One row per cell: centre and every field. |
 | **Export image (PNG)…** | The 3D view as a picture; if the capture fails, use the Windows Snipping Tool (Win+Shift+S). |
 | **Export animation…** | One PNG per stored time, to a folder you choose. Needs at least two stored times. |

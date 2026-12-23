@@ -101,6 +101,8 @@ pub const LINE_PLOT_BUTTON: &str = "Plot";
 pub const LINE_EXPORT_LABEL: &str = "Export line (CSV)…";
 /// PST-13: export the mesh and the shown time's cell fields to VTK, and the cell values to CSV.
 pub const VTK_EXPORT_LABEL: &str = "Export VTK…";
+/// INT-10: export the mesh and the shown time's cell fields to a CGNS file, with the stamp.
+pub const CGNS_EXPORT_LABEL: &str = "Export CGNS…";
 /// The Cancel button beside a running export's progress bar.
 pub const EXPORT_CANCEL_LABEL: &str = "Cancel";
 const NO_CASE_FOR_EXPORT: &str = "Load a case first, then export again.";
@@ -1017,6 +1019,9 @@ pub struct PostProcessing {
     /// PST-13: "Export VTK…" / "Export cell values…" was clicked; the app asks where to
     /// save, then calls `export_vtk_to` / `export_cell_values_to`.
     pub vtk_export_request: bool,
+    /// INT-10: "Export CGNS…" was clicked; the app asks where to save, then calls
+    /// `export_cgns_to`.
+    pub cgns_export_request: bool,
     pub cell_csv_export_request: bool,
     /// PST-13: "Export image (PNG)…" was clicked; the app asks where to save, then calls
     /// `begin_image_export`.
@@ -1167,6 +1172,7 @@ impl Default for PostProcessing {
             line_samples: None,
             line_export_request: false,
             vtk_export_request: false,
+            cgns_export_request: false,
             cell_csv_export_request: false,
             image_export_request: false,
             pending_image: None,
@@ -4369,6 +4375,10 @@ impl PostProcessing {
             {
                 self.vtk_export_request = true;
             }
+            if add_enabled_skippable(ui, !exporting, egui::Button::new(CGNS_EXPORT_LABEL)).clicked()
+            {
+                self.cgns_export_request = true;
+            }
             if add_enabled_skippable(ui, !exporting, egui::Button::new(CELL_CSV_EXPORT_LABEL))
                 .clicked()
             {
@@ -4547,6 +4557,39 @@ impl PostProcessing {
         let stamp = self.stamp.clone();
         self.spawn_export("VTK", name, move |progress| {
             vtk_export::export_vtk_stamped(&case_dir, &fields, &path, progress, |t| stamp.vtu(t))
+        });
+    }
+
+    /// INT-10: starts writing the mesh and the shown time's cell fields to `path` as a CGNS file
+    /// (cell-centred `FlowSolution_t`, the stamp as `Descriptor_t` nodes) on a background
+    /// thread; `poll_export` finishes it.
+    pub fn export_cgns_to(&mut self, path: &Path) {
+        if self.export_job.is_some() {
+            return;
+        }
+        let Some(fields) = self.fields.clone() else {
+            self.finish_export(
+                "CGNS",
+                Err(ExportError::Failed(NO_CASE_FOR_EXPORT.into())),
+                "",
+            );
+            return;
+        };
+        let case_dir = self.case_dir.clone();
+        let path = path.to_path_buf();
+        let name = Self::export_name(&path);
+        let stamp = self.stamp.cgns();
+        self.spawn_export("CGNS", name, move |progress| {
+            let cells = meshing::mesh_formats::MeshSummary::of_case(&case_dir)?.cells;
+            if progress.cancel.load(Ordering::SeqCst) {
+                return Err(ExportError::Cancelled);
+            }
+            let bytes = meshing::cgns::cgns_bytes_stamped(&case_dir, Some(&fields), &stamp)
+                .map_err(|why| {
+                    format!("Could not export CGNS: {why}. Reload the results, then export again.")
+                })?;
+            vtk_export::write_atomic_bytes_with_progress(&path, &bytes, progress)?;
+            Ok(cells)
         });
     }
 

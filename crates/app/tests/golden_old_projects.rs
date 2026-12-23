@@ -370,3 +370,124 @@ fn test_issue_118_7c0afdb_first_format_project_loads_with_every_field_intact() {
     assert_eq!(state.history_files, None);
     let _ = open(&state);
 }
+
+/// Every leaf of `old` (by JSON path) that is missing from `new` or has another value there.
+fn lost_values(
+    old: &serde_json::Value,
+    new: &serde_json::Value,
+    path: &str,
+    out: &mut Vec<String>,
+) {
+    match (old, new) {
+        (serde_json::Value::Object(a), serde_json::Value::Object(b)) => {
+            for (key, value) in a {
+                let at = format!("{path}.{key}");
+                match b.get(key) {
+                    Some(other) => lost_values(value, other, &at, out),
+                    None if value.is_null() => {}
+                    None => out.push(format!("{at} is gone")),
+                }
+            }
+        }
+        (serde_json::Value::Array(a), serde_json::Value::Array(b)) if a.len() == b.len() => {
+            for (i, (x, y)) in a.iter().zip(b).enumerate() {
+                lost_values(x, y, &format!("{path}[{i}]"), out);
+            }
+        }
+        (serde_json::Value::Number(a), serde_json::Value::Number(b)) => {
+            // An `f32` field is written through `serde_json::Value`, which widens it to `f64`:
+            // "0.1" comes back as 0.10000000149011612, the exact value of 0.1_f32. That is the
+            // same stored value, so it counts as kept; any other change is a loss.
+            let (x, y) = (a.as_f64(), b.as_f64());
+            let same_f32 = matches!((x, y), (Some(x), Some(y)) if f64::from(x as f32) == y);
+            if x != y && !same_f32 {
+                out.push(format!("{path}: {a} became {b}"));
+            }
+        }
+        (a, b) if a == b => {}
+        (a, b) => out.push(format!("{path}: {a} became {b}")),
+    }
+}
+
+/// ARC-08.2: a project file written by format version N (here 0, every golden project file)
+/// opens in version N+1 (the current build), is saved by it, and opens again with no data
+/// lost: every value of the old file's state is in the new file, unchanged, and the new file
+/// says it is the current format version.
+#[test]
+fn test_arc_08_version_n_files_open_and_save_in_n_plus_1_with_no_data_loss() {
+    let current = project_store::format_backup::CURRENT_FORMAT_VERSION;
+    let scratch = std::env::temp_dir().join(format!("orion-arc08-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&scratch);
+    std::fs::create_dir_all(&scratch).unwrap();
+    let mut checked = 0;
+    for (commit, name) in [
+        ("7c0afdb", "Wing Study"),
+        ("e6505f1", "Wing Study"),
+        ("e6505f1", "Failed Mesh"),
+        ("e6505f1", "Unreachable Mesh"),
+    ] {
+        let old_path = golden_dir(commit).join(format!("{name}.stokesfoam.json"));
+        let old_version = project_store::format_backup::file_format_version(&old_path).unwrap();
+        assert!(
+            old_version < current,
+            "{commit}/{name} is version {old_version}"
+        );
+        let old: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&old_path).unwrap()).unwrap();
+        let old_state = old.get("state").unwrap_or(&old).clone();
+
+        // Open (what the app does), then save with this build's writer.
+        let state = load_project(commit, name);
+        let (geometry, mesh, case_setup, run) = open(&state);
+        let saved = ProjectState::capture(Screens {
+            geometry: &geometry,
+            mesh: &mesh,
+            case_setup: &case_setup,
+            run: &run,
+        });
+        let new_path = scratch.join(format!("{commit}-{name}.orion.json"));
+        project_store::autosave::save_stamped(&new_path, &saved, 1).unwrap();
+        assert_eq!(
+            project_store::format_backup::file_format_version(&new_path).unwrap(),
+            current
+        );
+
+        let new: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&new_path).unwrap()).unwrap();
+        let mut lost = Vec::new();
+        lost_values(&old_state, &new["state"], "state", &mut lost);
+        assert!(lost.is_empty(), "{commit}/{name} lost data: {lost:#?}");
+
+        // And the saved file opens again to the same state.
+        let (again, _) = project_store::autosave::load_stamped::<ProjectState>(&new_path).unwrap();
+        assert_eq!(again, saved, "{commit}/{name}");
+        checked += 1;
+    }
+    assert_eq!(checked, 4);
+    let _ = std::fs::remove_dir_all(&scratch);
+}
+
+/// ARC-08.1: the published format specification (`docs/project-file-format.md`) names the
+/// current format version and every key of the project state (the recorded key tree).
+#[test]
+fn test_arc_08_the_published_format_spec_names_the_version_and_every_key() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let spec = std::fs::read_to_string(root.join("docs/project-file-format.md"))
+        .expect("the format specification is in docs/");
+    let version = project_store::format_backup::CURRENT_FORMAT_VERSION;
+    assert!(
+        spec.contains(&format!("The current format version is **{version}**")),
+        "the spec does not state format version {version}"
+    );
+    let keys = std::fs::read_to_string(golden_dir("schema").join("ProjectState.keys.txt")).unwrap();
+    let missing: Vec<&str> = keys
+        .lines()
+        .filter_map(|l| l.split(':').next())
+        .map(str::trim)
+        .filter(|p| !p.is_empty() && !spec.contains(p))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "keys missing from the spec: {missing:?}"
+    );
+}

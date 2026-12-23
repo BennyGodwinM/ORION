@@ -379,6 +379,15 @@ pub fn write_atomic_with_progress(
     text: &str,
     progress: &ExportProgress,
 ) -> Result<(), ExportError> {
+    write_atomic_bytes_with_progress(path, text.as_bytes(), progress)
+}
+
+/// `write_atomic_with_progress` for a binary file (a CGNS file, INT-10).
+pub fn write_atomic_bytes_with_progress(
+    path: &Path,
+    bytes: &[u8],
+    progress: &ExportProgress,
+) -> Result<(), ExportError> {
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -397,7 +406,7 @@ pub fn write_atomic_with_progress(
             return Ok(false);
         }
         let mut file = std::fs::File::create(&tmp)?;
-        for chunk in text.as_bytes().chunks(8 << 20) {
+        for chunk in bytes.chunks(8 << 20) {
             if progress.cancelled() {
                 return Ok(false);
             }

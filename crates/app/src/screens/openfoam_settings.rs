@@ -184,6 +184,8 @@ pub struct OpenFoamSettings {
     pub checking_folder: bool,
     /// Whether the screen is open.
     pub open: bool,
+    /// INT-21: the open project's name; the page says the choice is kept with it.
+    pub project_name: Option<String>,
     /// The selection on screen, committed by Save.
     pub pending: Option<OpenFoamInstallation>,
     /// The added list on screen, committed by Save.
@@ -212,6 +214,7 @@ impl OpenFoamSettings {
             worker: None,
             checking_folder: false,
             open: false,
+            project_name: None,
             notice: None,
             verified: Vec::new(),
             folder_picker: Box::new(native_folder_picker),
@@ -580,6 +583,9 @@ impl OpenFoamSettings {
                 "Choose the OpenFOAM installation that meshing, solver runs, convergence studies \
                  and headless runs use.",
             );
+            if let Some(project) = &self.project_name {
+                ui.label(crate::project_openfoam::settings_note(project));
+            }
             ui.add_space(6.0);
             self.render_states(ui, &mut order);
             ui.add_space(8.0);

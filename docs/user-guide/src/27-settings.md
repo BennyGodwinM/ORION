@@ -22,7 +22,7 @@ The application also provides **Help > About ORION**, described at the end of th
 
 ## Settings > OpenFOAM {#sec:settings-openfoam}
 
-This page chooses the OpenFOAM installation that meshing, solver runs, convergence studies and headless runs use. The choice is kept between sessions.
+This page chooses the OpenFOAM installation that meshing, solver runs, convergence studies and headless runs use. The choice is kept between sessions. While a project is open, the choice you save is also kept with that project (in `<project>.openfoam.json` beside the project file), and the page says so: `The installation you save here is kept with project '<name>'. Other projects keep their own.` Opening a project switches to the installation saved with it, so two projects can use v2406 and OpenFOAM 11 side by side. A project made before this was kept takes the current choice the first time it is opened.
 
 ![Settings > OpenFOAM.](img/screens/settings-openfoam-dark.png){#fig:settings-openfoam width=90%}
 

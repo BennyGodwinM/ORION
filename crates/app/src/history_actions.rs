@@ -708,10 +708,9 @@ pub fn carry_out_with(
             Err(e) => return Err(abandon(log, format!("an entry could not be written ({e})"))),
         }
     }
-    let new_project_bytes = match serde_json::to_vec(&project_store::autosave::Stamped {
-        saved_at_unix_ns: now_ns(),
-        state: &performed.state,
-    }) {
+    // ARC-08 / REL-10: the same envelope as every other save (format version and checksum).
+    let new_project_bytes = match project_store::autosave::stamped_bytes(&performed.state, now_ns())
+    {
         Ok(bytes) => bytes,
         Err(e) => {
             return Err(abandon(
