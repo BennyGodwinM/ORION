@@ -245,6 +245,10 @@ fn test_uix_21_examples_are_an_optional_component_from_a_pack_file() {
             && l.contains("extractarchive")
             && l.contains("Components: examples")
     }));
+    // Inno Setup 6.7 refuses extractarchive with the basic decoder.
+    assert!(section(&text, "Setup")
+        .iter()
+        .any(|l| l.trim() == "ArchiveExtraction=enhanced/nopassword"));
     let wf = read(".github/workflows/installer.yml");
     for needle in [
         "example-pack -- check",

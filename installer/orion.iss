@@ -63,6 +63,9 @@ OutputDir={#OutputDir}
 OutputBaseFilename=orion-{#AppVersion}-setup
 Compression=lzma2/max
 SolidCompression=yes
+; The examples pack is a .7z extracted at install (Files: extractarchive). Inno Setup 6.7
+; refuses the default basic decoder with that flag; enhanced/nopassword uses its is7zxr.dll.
+ArchiveExtraction=enhanced/nopassword
 WizardStyle=modern
 ; UIX-29: ORION's own wizard pictures, so the installer shows no Inno Setup artwork.
 WizardImageFile=..\assets\brand\installer\orion-wizard-164.bmp,..\assets\brand\installer\orion-wizard-328.bmp
