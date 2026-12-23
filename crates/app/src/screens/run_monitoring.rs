@@ -91,6 +91,27 @@ pub fn is_transient_case(case_dir: &std::path::Path) -> bool {
     !block.contains("steadyState")
 }
 
+/// BAS-09: the units of the end time, write interval and time step of the case in `case_dir`
+/// (`LiveParameter::ALL` order). A steady solver counts iterations; a write interval counts
+/// steps unless controlDict writes by run time.
+pub(crate) fn live_parameter_units(case_dir: &std::path::Path) -> [&'static str; 3] {
+    let steady = !is_transient_case(case_dir);
+    let time = if steady { "iterations" } else { "s" };
+    let by_step = std::fs::read_to_string(case_dir.join("system").join("controlDict"))
+        .ok()
+        .and_then(|text| {
+            text.lines()
+                .find_map(|line| line.trim().strip_prefix("writeControl").map(str::to_string))
+        })
+        .is_some_and(|value| value.trim().trim_end_matches(';') == "timeStep");
+    let write = match (by_step, steady) {
+        (true, true) => "iterations",
+        (true, false) => "steps",
+        (false, _) => "s",
+    };
+    [time, write, time]
+}
+
 /// NUM-07: when the case's `fieldAverage` function object starts averaging: its `timeStart`, or
 /// `Some(None)` when it has none (it averages from the run's first step); `None` when the case
 /// does not average fields.
@@ -630,6 +651,8 @@ pub struct RunMonitoring {
     /// RUN-08: the end time, write interval and time step fields shown while a run runs, in
     /// `LiveParameter::ALL` order, as typed.
     pub live_values: [String; 3],
+    /// BAS-09: the unit of each of `live_values`, read from the case with them.
+    live_units: [&'static str; 3],
     /// RUN-08: the last Apply's validation or write error, shown under the fields.
     pub live_error: Option<String>,
     /// RUN-08: applied changes still to be written to the change history (`take_pending_history`).
@@ -752,6 +775,7 @@ impl Default for RunMonitoring {
             disk_warning: None,
             disk_paused: false,
             live_values: Default::default(),
+            live_units: ["s"; 3],
             live_error: None,
             pending_history: Vec::new(),
             hidden_residuals: Default::default(),
@@ -1393,6 +1417,7 @@ impl RunMonitoring {
         for (slot, parameter) in self.live_values.iter_mut().zip(LiveParameter::ALL) {
             *slot = live_parameters::current_value(&self.case_dir, parameter).unwrap_or_default();
         }
+        self.live_units = live_parameter_units(&self.case_dir);
         self.live_error = None;
     }
 
@@ -1441,7 +1466,11 @@ impl RunMonitoring {
             |ui| {
                 egui::Grid::new("live_run_parameters").show(ui, |ui| {
                     for (index, parameter) in LiveParameter::ALL.into_iter().enumerate() {
-                        let label = ui.label(parameter.label());
+                        let label = ui.label(format!(
+                            "{} ({})",
+                            parameter.label(),
+                            self.live_units[index]
+                        ));
                         ui.add(
                             egui::TextEdit::singleline(&mut self.live_values[index])
                                 .id(live_field_id(parameter))
@@ -2689,9 +2718,7 @@ impl RunMonitoring {
                                         format!("Residual target of {}", row.name)
                                     },
                                 );
-                                if row.is_coefficient {
-                                    ui.label("%");
-                                }
+                                ui.label(if row.is_coefficient { "%" } else { "(-)" });
                             });
                             let state = row.state.label();
                             match row.state {

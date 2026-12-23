@@ -2757,7 +2757,8 @@ impl GeometryWorkspace {
         ui.separator();
         view.section(ui, PANEL, "Transform", |ui| {
             if self.pending_repair.is_none() && self.pending_wrap.is_none() {
-                if let Some(transform) = self.transform_panel.ui(ui) {
+                let unit = self.length_units().map_or("model units", units_symbol);
+                if let Some(transform) = self.transform_panel.ui(ui, unit) {
                     self.apply_transform(transform);
                 }
                 for (i, t) in self.transforms.iter().enumerate() {
@@ -3018,6 +3019,8 @@ impl GeometryWorkspace {
                     ui.add(egui::DragValue::new(&mut self.material_point[axis]).speed(0.1))
                         .labelled_by(label.id);
                 }
+                let unit = self.length_units().map_or("model units", units_symbol);
+                ui.label(format!("({unit})"));
                 self.pick_button(ui, crate::picking::PickTarget::MaterialPoint);
             });
         });

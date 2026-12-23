@@ -79,7 +79,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | BAS-06 | P0  | 1   | F    | 20 injected faults                         | Passing     |
 | BAS-07 | P0  | 1   | I    | Stub backend with long operations          | Passing     |
 | BAS-08 | P0  | 1   | R    | Profiler during import, meshing, solving   | In progress |
-| BAS-09 | P0  | 1   | U    | SI to Imperial conversion table            | In progress |
+| BAS-09 | P0  | 1   | U    | SI to Imperial conversion table            | Passing (every numeric field shows its unit, `test_bas_09_every_numeric_field_shows_its_unit`; conversion, `test_bas_09_*`; see 7.4) |
 | BAS-10 | P0  | 1   | U    | 30 invalid-input cases                     | Passing     |
 | BAS-11 | P1  | 1   | I    | Log rotation at 100 MB                     | Passing     |
 | BAS-12 | P1  | 1   | S    | Settings restart test                      | Passing     |
@@ -622,8 +622,8 @@ Every row's status was checked against the code and tests on `develop` after the
 
 | Status      | Count   |
 |-------------|---------|
-| Passing     | 172     |
-| In progress | 119     |
+| Passing     | 173     |
+| In progress | 118     |
 | Not started | 99      |
 | **Total**   | **390** |
 
@@ -633,6 +633,7 @@ Choices made by a session that could not ask, so work could go on. Each can be r
 
 | Requirement | Question | Choice made (22 December 2026) | To reverse |
 |-------------|----------|--------------------------------|------------|
+| BAS-09.1 | The check counts numeric fields with no unit shown, but does not say what a dimensionless number shows, or how close to the field the unit must be. | A dimensionless number names its kind: "(-)", "(ratio)" or "(count)", a count word (iterations, cells, cores, layers, level, ranks, evaluations), or a name that is itself a pure number (Mach number, Courant number, y-plus, ratio, fraction, factor, residual). The unit is in the field's own label or just after the field; only X, Y and Z fields take it from their row. The audit reads the screen states it lists, not every state the app can reach. | Edit the lists in `gui/tests/unit_audit.rs`. |
 | MSH-17.1 | The second run's first residual must be under 10 times the first run's final residual. After refinement the mapped coarse solution is not a solution on the finer mesh, so the ratio is 1e6 on a 10 x 10 cavity (Ux 4.3e-2 against a final 4e-8); even a restart on the same mesh gives 1e5 because the first run stopped at 1e-7. No mapping can reach it. | Row stays In progress. The test asserts what is reachable: the mapped start is below a cold start on the same refined mesh (Ux 23 times, Uy 5 times, p 1.7 times lower) and the second run converges. | Benny to say whether the criterion should be relative to a cold start (then Passing) or dropped. |
 | MSH-13 | Calculator y-plus is at the outer face of the first layer (TOR value 7.69e-6 m); OpenFOAM's `yPlus` reads at the cell centre and shows half. | Kept the TOR value and the convention; the Mesh Workspace tells the user that OpenFOAM's yPlus shows half. Passing as measured from the wall shear at the outer face. | To make the solver's yPlus equal the target, change `meshing::yplus` to `2 * y_plus * nu / u_tau` and the TOR value. |
 | MSH-03.2 | The tutorial's own v2406 mesh fails plain `checkMesh` (14 boundary faces of skewness up to 8.8, limit 4). | The quality gate holds boundary faces to 20 and internal faces to 4, as snappyHexMesh's own controls do (`maxBoundarySkewness 20`). | Remove `runner::accept_boundary_skewness`; MSH-03.2 then cannot pass on the tutorial. |

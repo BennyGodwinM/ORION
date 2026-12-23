@@ -32,6 +32,18 @@ thread_local! {
     static OPEN_BODIES: std::cell::RefCell<Vec<egui::Rect>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+#[cfg(test)]
+thread_local! {
+    /// BAS-09 audit: draw every group open, so the fields inside closed ones are read too.
+    static FORCE_OPEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Holds every group open (or stops holding them) on this thread (tests only).
+#[cfg(test)]
+pub fn force_open_groups(on: bool) {
+    FORCE_OPEN.with(|f| f.set(on));
+}
+
 /// The bodies of the open groups drawn since the last call (tests only).
 #[cfg(test)]
 pub fn take_open_bodies() -> Vec<egui::Rect> {
@@ -83,6 +95,13 @@ impl GroupExt for egui::CollapsingHeader {
         // the `id_source` once more. The twenty-group test fails if this ever drifts.
         let id = ui.id().with("child").with(egui::Id::new(salt));
         let ctx = ui.ctx().clone();
+        #[cfg(test)]
+        if FORCE_OPEN.with(|f| f.get()) {
+            let mut state = CollapsingState::load_with_default_open(&ctx, id, true);
+            state.set_open(true);
+            state.store(&ctx);
+            return self.id_source(salt).show(ui, add_body);
+        }
         let store = if remember { store(&ctx) } else { None };
         if let Some(store) = &store {
             let kept = store.lock().ok().and_then(|s| s.get(key).copied());

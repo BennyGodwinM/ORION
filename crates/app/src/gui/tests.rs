@@ -21814,9 +21814,9 @@ fn test_adv_22_blade_pitch_shows_its_rotor_row_inside_the_window() {
     let output = frames_until_visible(
         &ctx,
         &mut app,
-        &["Number of blades", "Rotor axis", "Blade patch name"],
+        &["Number of blades", "Rotor axis (-)", "Blade patch name"],
     );
-    for label in ["Number of blades", "Rotor axis", "Blade patch name"] {
+    for label in ["Number of blades", "Rotor axis (-)", "Blade patch name"] {
         let r = rect_of(&output, label);
         assert!(
             r.min.x >= 0.0 && r.max.x <= SCREEN.x,
@@ -22146,10 +22146,13 @@ mod graphics_contrast_scan;
 mod large_model;
 #[cfg(debug_assertions)]
 mod panel_options_audit;
+// BAS-09: every numeric field shows its unit.
 mod rebind_audit;
 mod run_pipeline_tests;
 mod session_end_audit;
 mod theme_switch_audit;
+#[cfg(debug_assertions)]
+mod unit_audit;
 
 /// INT-05: a solver template a plugin adds is in the New Project dialog's "Start from" list, and
 /// a project started from it has the template's case folder, with the note that names the steps.

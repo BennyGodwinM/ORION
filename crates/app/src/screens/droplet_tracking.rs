@@ -389,7 +389,7 @@ impl DropletForm {
             {
                 ui.horizontal_wrapped(|ui| {
                     field(ui, "Free-stream speed (m/s)", &mut self.speed, "50", 60.0);
-                    field(ui, "Flow direction", &mut self.direction, "1 0 0", 80.0);
+                    field(ui, "Flow direction (-)", &mut self.direction, "1 0 0", 80.0);
                     field(
                         ui,
                         "Static pressure (Pa)",
@@ -409,7 +409,13 @@ impl DropletForm {
                         100.0,
                     );
                     field(ui, "First side (m)", &mut self.u_extent, "0 0.2 0", 100.0);
-                    field(ui, "Droplets along it", &mut self.u_count, "20", 40.0);
+                    field(
+                        ui,
+                        "Droplets along it (count)",
+                        &mut self.u_count,
+                        "20",
+                        40.0,
+                    );
                     crate::option_help::button(ui, "study.droplet_window");
                 });
                 ui.horizontal_wrapped(|ui| {
@@ -420,7 +426,13 @@ impl DropletForm {
                         "0 0 0.2",
                         100.0,
                     );
-                    field(ui, "Droplets along it", &mut self.v_count, "1", 40.0);
+                    field(
+                        ui,
+                        "Droplets along it (count)",
+                        &mut self.v_count,
+                        "1",
+                        40.0,
+                    );
                     field(ui, "Case depth (m, 2D)", &mut self.depth, "1", 40.0);
                 });
                 ui.horizontal_wrapped(|ui| {
