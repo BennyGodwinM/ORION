@@ -4,7 +4,7 @@
 //! caller runs the commands (`Transport`) and feeds the log text on to the residual reader, so
 //! a remote run shows the same live residuals a local one does.
 
-use crate::cluster::{Scheduler, Target};
+use crate::cluster::{quoted_dir, Scheduler, Target};
 
 /// Where a submitted job is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -111,6 +111,20 @@ pub fn state_args(run: &RemoteRun) -> Result<Vec<String>, String> {
     Ok(ssh_prefix(&run.host, remote))
 }
 
+/// Whether the answer is about the job: its state, or that the scheduler no longer has it.
+/// Anything else (the controller cannot be reached, the command is not there) says nothing
+/// about the job, which may still be running.
+pub fn answers_state(scheduler: Scheduler, output: &str) -> bool {
+    let (state, unknown) = match scheduler {
+        Scheduler::Slurm => ("JobState=", "Invalid job id"),
+        Scheduler::Pbs => ("job_state", "Unknown Job Id"),
+    };
+    output.contains(state) || output.contains(unknown)
+}
+
+/// Looks in a row without an answer about the job before the run is given up.
+pub const UNANSWERED_LIMIT: u32 = 60;
+
 /// The state in the scheduler's answer.
 pub fn parse_state(scheduler: Scheduler, output: &str) -> JobState {
     match scheduler {
@@ -155,8 +169,8 @@ pub fn tail_args(run: &RemoteRun, offset: u64) -> Result<Vec<String>, String> {
     Ok(ssh_prefix(
         &run.host,
         format!(
-            "cd '{}' || exit 3; tail -c +{} '{}' 2>/dev/null; true",
-            run.dir,
+            "cd {} || exit 3; tail -c +{} '{}' 2>/dev/null; true",
+            quoted_dir(&run.dir),
             offset + 1,
             run.log_name
         ),
@@ -194,6 +208,7 @@ pub struct Follower {
     pub run: RemoteRun,
     taken: u64,
     last: JobState,
+    unanswered: u32,
 }
 
 impl Follower {
@@ -202,6 +217,7 @@ impl Follower {
             run,
             taken: 0,
             last: JobState::Pending,
+            unanswered: 0,
         }
     }
 
@@ -220,6 +236,18 @@ impl Follower {
     pub fn poll(&mut self, t: &dyn Transport) -> Result<Poll, String> {
         let state_text = t.ssh(&state_args(&self.run)?)?;
         let mut state = parse_state(self.run.scheduler, &state_text);
+        if !answers_state(self.run.scheduler, &state_text) {
+            self.unanswered += 1;
+            if self.unanswered >= UNANSWERED_LIMIT {
+                return Err(format!(
+                    "the scheduler gave no answer about job {}. It may still be running: check it on the cluster, then copy the case back with cluster-pull",
+                    self.run.job_id
+                ));
+            }
+            state = self.last.clone();
+        } else {
+            self.unanswered = 0;
+        }
         if state == JobState::Gone && self.last == JobState::Pending {
             // Not known yet (a submit that has not shown up): keep waiting.
             state = JobState::Pending;
@@ -389,6 +417,49 @@ mod tests {
         assert_eq!(d.state, JobState::Completed);
         assert_eq!(d.new_log, "");
         assert_eq!(f.bytes_taken(), 32);
+    }
+
+    /// A scheduler that cannot be reached says nothing about the job: it is not finished.
+    #[test]
+    fn test_int_15_an_unreachable_scheduler_does_not_finish_the_job() {
+        struct Down(RefCell<u32>);
+        impl Transport for Down {
+            fn ssh(&self, args: &[String]) -> Result<String, String> {
+                if !args[6].starts_with("scontrol") {
+                    return Ok(String::new());
+                }
+                let mut n = self.0.borrow_mut();
+                *n += 1;
+                Ok(if *n == 1 {
+                    "JobId=42 JobState=RUNNING".into()
+                } else {
+                    "slurm_load_jobs error: Unable to contact slurm controller".into()
+                })
+            }
+        }
+        let t = Down(RefCell::new(0));
+        let mut f = Follower::new(run(Scheduler::Slurm));
+        for _ in 0..UNANSWERED_LIMIT {
+            assert_eq!(f.poll(&t).unwrap().state, JobState::Running);
+        }
+        assert!(f.poll(&t).unwrap_err().contains("may still be running"));
+        assert!(answers_state(
+            Scheduler::Pbs,
+            "qstat: Unknown Job Id 7.server"
+        ));
+        assert!(!answers_state(Scheduler::Pbs, "Connection refused"));
+    }
+
+    #[test]
+    fn test_int_15_a_home_folder_is_read_by_the_cluster_shell() {
+        let mut r = run(Scheduler::Slurm);
+        r.dir = "~/cases/cavity".into();
+        assert!(tail_args(&r, 0).unwrap()[6].starts_with("cd ~/'cases/cavity' ||"));
+        let to = Target::parse("node1:~/cases").unwrap();
+        assert_eq!(
+            crate::cluster::make_dir_args(&to).unwrap()[4],
+            "mkdir -p -- ~/'cases'"
+        );
     }
 
     #[test]
