@@ -48,3 +48,51 @@ is smooth (0 carbuncles; the largest dip was 0.4 cell). rhoCentralFoam's only fl
 Kurganov and Tadmor central schemes, which are the carbuncle-resistant kind (Roe and HLLC are the
 ones that carbuncle). So ADV-08.1 (a warning on a known case) has no known case here to test. What
 is built is the detector, the warning and the advice; what is missing is a case that triggers it.
+
+## ADV-07: the shock-fitting aid (Passing)
+
+`orion blunt-body CASE --shock-fit-from SOLVED` reads the bow shock of a solved blunt-body case
+(run `postProcess -func writeCellCentres -latestTime` in it first) and writes CASE as a mesh fitted
+to that shock, with the same gas, Mach number and schemes. Run `blockMesh`, `rhoCentralFoam` and
+`postProcess -func writeCellCentres -latestTime` in CASE as usual; `--report` reads it with its own
+cell counts. `orion blunt-body CASE --report --compare REFINED` compares it with a case of the
+same body refined both ways. Code: `meshing::shock_fit`; real test (opt-in, about 6 minutes):
+`crates/meshing/tests/real_adv_07_shock_fit.rs`.
+
+A captured shock is smeared over two or three cells across it, so its thickness is set by the cell
+size across the shock. Splitting the cells near the shock both ways (what a uniform refinement,
+`refineMesh` or `dynamicRefineFvMesh` do) also splits them along it, which does not make the
+shock thinner. The aid instead:
+
+1. reads the shock curve from the solved pressure: on each grid line round the body, the outermost
+   point where the pressure is halfway between the freestream and the line's peak, with the solved
+   cell size there;
+2. writes three blocks whose faces follow that curve: body to the band, a band of four solved
+   cells each side of the shock, and a margin of three solved cells to an outer boundary that is
+   fitted to the shock too;
+3. splits the solved cells in two across the band only, and keeps the tangential count.
+
+The check (ADV-07.1) counts the cells whose centres lie within four solved cells of the solved
+shock curve on both meshes. The shock thickness is the maximum-slope thickness on the stagnation
+line: the normal-shock density jump over the steepest density slope. The cell count must fall by
+at least 30 percent while the thickness grows by no more than 10 percent (both limits fixed
+before the first run).
+
+### Measured on OpenFOAM v2406 (perfect gas, Mach 10)
+
+| Mesh | Cells | Cells in the shock region | Thickness (radii) | Stand-off (radii) |
+|---|---|---|---|---|
+| solved coarse case | 60 x 40 = 2400 | | | |
+| refined both ways | 120 x 80 = 9600 | 1958 | 0.01553 | 0.4036 |
+| fitted (aid) | 60 x (14 + 16 + 3) = 1980 | 960 (-51.0 %) | 0.01554 (+0.1 %) | 0.4031 |
+
+Averaged over the grid lines within 60 degrees of the stagnation line, the fitted shock is thinner
+(0.02159 against 0.02288 radii): the band follows the solved cells, and the fitted grid lines meet
+the shock more squarely. FINDING from the first run: a band of fixed width (the stagnation-line
+cell size all round) gave only 28.8 percent fewer cells, because the refined mesh's radial cells
+grow to more than twice the stagnation-line size at the shoulder while the fixed band kept them
+small; the band now follows the solved cell size.
+
+Limits: the aid works on the blunt-body case ORION writes (one block, or a fitted case), perfect
+gas for the check. It does not move the mesh while the solver runs (that is `dynamicRefineFvMesh`,
+MSH-15).

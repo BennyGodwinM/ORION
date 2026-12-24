@@ -219,11 +219,6 @@ pub fn write_blunt_body(dir: &Path, spec: &BluntSpec) -> Result<(), Vec<String>>
             .collect::<Vec<_>>()
             .join(" ")
     };
-    let u = spec.speed_m_s();
-    let (p, t) = (spec.pressure_pa, spec.temperature_k);
-    let end = spec.end_time_s();
-    let gas = spec.gas.model();
-    let dt0 = 0.01 * spec.max_courant * spec.axis_cell_m() / (u + gas.speed_of_sound(t));
     one(write(
         dir,
         "system/blockMeshDict",
@@ -243,6 +238,22 @@ pub fn write_blunt_body(dir: &Path, spec: &BluntSpec) -> Result<(), Vec<String>>
             e1 = ellipse(w),
         ),
     ))?;
+    write_flow_files(dir, spec, spec.axis_cell_m())
+}
+
+/// Writes everything but the mesh: controls, schemes, gas and the 0/ fields. `axis_cell_m` is
+/// the smallest radial cell size (it sets the first time step).
+pub(crate) fn write_flow_files(
+    dir: &Path,
+    spec: &BluntSpec,
+    axis_cell_m: f64,
+) -> Result<(), Vec<String>> {
+    let one = |r: Result<(), String>| r.map_err(|e| vec![e]);
+    let u = spec.speed_m_s();
+    let (p, t) = (spec.pressure_pa, spec.temperature_k);
+    let end = spec.end_time_s();
+    let gas = spec.gas.model();
+    let dt0 = 0.01 * spec.max_courant * axis_cell_m / (u + gas.speed_of_sound(t));
     one(write(
         dir,
         "system/controlDict",
