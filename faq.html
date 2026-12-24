@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>37 FAQ - ORION User Guide</title>
+<title>38 FAQ - ORION User Guide</title>
 <meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
 <meta name="generator" content="ORION guide build">
-<meta property="og:title" content="37 FAQ - ORION User Guide">
+<meta property="og:title" content="38 FAQ - ORION User Guide">
 <meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
 <meta property="og:type" content="article">
 <link rel="canonical" href="https://bennygodwinm.github.io/ORION/faq.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
@@ -161,6 +161,8 @@
   <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
 </li><li class="nav-chapter">
   <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-guides.html"><span class="num">36</span><span class="label">Example guides</span></a>
 </li></ul>
           </details>
         </li>
@@ -168,19 +170,19 @@
           <details open>
             <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
             <ul><li class="nav-chapter">
-  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+  <a class="nav-link" href="troubleshooting.html"><span class="num">37</span><span class="label">Troubleshooting</span></a>
 </li><li class="nav-chapter">
-  <a class="nav-link" href="faq.html" aria-current="page"><span class="num">37</span><span class="label">FAQ</span></a>
+  <a class="nav-link" href="faq.html" aria-current="page"><span class="num">38</span><span class="label">FAQ</span></a>
   <ul class="nav-sections">
 <li><a href="#faq-about-the-program">About the program</a></li><li><a href="#faq-geometry-and-mesh">Geometry and mesh</a></li><li><a href="#faq-case-setup-and-runs">Case Setup and runs</a></li><li><a href="#faq-history-undo-and-trust">History, undo and trust</a></li><li><a href="#faq-files-settings-and-automation">Files, settings and automation</a></li>  </ul>
 </li><li class="nav-chapter">
-  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+  <a class="nav-link" href="reference-settings.html"><span class="num">39</span><span class="label">Reference: settings and fields</span></a>
 </li><li class="nav-chapter">
-  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+  <a class="nav-link" href="file-formats.html"><span class="num">40</span><span class="label">File formats</span></a>
 </li><li class="nav-chapter">
-  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">41</span><span class="label">Limitations and roadmap</span></a>
 </li><li class="nav-chapter">
-  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+  <a class="nav-link" href="style-sample.html"><span class="num">42</span><span class="label">Authoring reference</span></a>
 </li></ul>
           </details>
         </li>
@@ -204,7 +206,7 @@
   <main id="content" class="main" tabindex="-1">
 <article class="article">
   <header class="article-head">
-    <p class="eyebrow"><span>Part V</span><span class="sep" aria-hidden="true">/</span><span>Chapter 37</span></p>
+    <p class="eyebrow"><span>Part V</span><span class="sep" aria-hidden="true">/</span><span>Chapter 38</span></p>
     <h1 id="faq">FAQ</h1>
   </header>
 
@@ -216,7 +218,7 @@
   <div class="prose">
 
 <p>Short answers, grouped by topic. Each points to the chapter that has the detail.</p>
-<h2 data-number="37.1" id="faq-about-the-program"><span class="header-section-number">37.1</span> About the program<a aria-label="Link to this section" class="headerlink" href="#faq-about-the-program">#</a></h2>
+<h2 data-number="38.1" id="faq-about-the-program"><span class="header-section-number">38.1</span> About the program<a aria-label="Link to this section" class="headerlink" href="#faq-about-the-program">#</a></h2>
 <p><strong>Which solvers does ORION run?</strong></p>
 <p>Five solver families, chosen in Case Setup under <strong>Solver family</strong>: steady incompressible RANS (<code>simpleFoam</code>), transient incompressible RANS (<code>pimpleFoam</code>), steady compressible RANS (<code>rhoSimpleFoam</code>), transient compressible RANS (<code>rhoPimpleFoam</code>) and transient incompressible laminar (<code>icoFoam</code>). On OpenFOAM 11 the case is run through <code>foamRun</code> with the matching solver module.</p>
 <p><strong>Does it run without WSL2?</strong></p>
@@ -224,12 +226,12 @@
 <p><strong>Which OpenFOAM versions work?</strong></p>
 <p>v2406 and OpenFOAM 11. Other versions are refused with <code>That folder holds &lt;version&gt;, which ORION does not drive.</code></p>
 <p><strong>Is there an installer?</strong></p>
-<p>Yes: a per-user installer (<code>orion-&lt;version&gt;-setup.exe</code>, no administrator rights needed, installs to <code>%LOCALAPPDATA%\Programs\ORION</code>) is built by the project’s installer workflow. It does not install OpenFOAM or WSL2. Code signing is planned (<a class="xref xref-ch" href="limitations-and-roadmap.html">Chapter 40</a>); until then Windows may warn about an unsigned installer.</p>
+<p>Yes: a per-user installer (<code>orion-&lt;version&gt;-setup.exe</code>, no administrator rights needed, installs to <code>%LOCALAPPDATA%\Programs\ORION</code>) is built by the project’s installer workflow. It does not install OpenFOAM or WSL2. Code signing is planned (<a class="xref xref-ch" href="limitations-and-roadmap.html">Chapter 41</a>); until then Windows may warn about an unsigned installer.</p>
 <p><strong>Does it send data anywhere?</strong></p>
 <p>The project states that the workflow completes with the network off and that it has no telemetry or update check. This guide did not audit network traffic.</p>
 <p><strong>What version is this guide for?</strong></p>
 <p>The version of ORION you have: <code>orion --version</code> prints <code>orion v&lt;version&gt;</code> and <strong>Help &gt; About ORION</strong> shows the same version.</p>
-<h2 data-number="37.2" id="faq-geometry-and-mesh"><span class="header-section-number">37.2</span> Geometry and mesh<a aria-label="Link to this section" class="headerlink" href="#faq-geometry-and-mesh">#</a></h2>
+<h2 data-number="38.2" id="faq-geometry-and-mesh"><span class="header-section-number">38.2</span> Geometry and mesh<a aria-label="Link to this section" class="headerlink" href="#faq-geometry-and-mesh">#</a></h2>
 <p><strong>Which geometry formats are read?</strong></p>
 <p>STL (ASCII and binary) and STEP (<code>step</code>, <code>stp</code>). STEP is converted to a surface by the <code>orion-step</code> helper; “STEP tolerance” (default 0.1 mm) sets the tessellation. Anything else is refused with <code>Could not import this file: unsupported format. Choose an STL or STEP file.</code> Use <strong>Transform geometry</strong> (Scale, Move, Rotate, Mirror) after import.</p>
 <p><strong>Can I import a second geometry into the same project?</strong></p>
@@ -248,7 +250,7 @@
 <p>Yes, with a written justification. The override is recorded in the change history as <code>mesh_quality_override</code>.</p>
 <p><strong>How many cores should I use?</strong></p>
 <p>Any number from 1 to 256. With 1 core the mesher runs serially. A higher count decomposes the case with <code>decomposePar</code> and reconstructs it afterwards. A sweep file can set <code>cores_per_case</code> for headless runs.</p>
-<h2 data-number="37.3" id="faq-case-setup-and-runs"><span class="header-section-number">37.3</span> Case Setup and runs<a aria-label="Link to this section" class="headerlink" href="#faq-case-setup-and-runs">#</a></h2>
+<h2 data-number="38.3" id="faq-case-setup-and-runs"><span class="header-section-number">38.3</span> Case Setup and runs<a aria-label="Link to this section" class="headerlink" href="#faq-case-setup-and-runs">#</a></h2>
 <p><strong>Where are the OpenFOAM files?</strong></p>
 <p>In the project’s case folder, <code>&lt;project name&gt;.case</code>, next to the project file (a project never saved uses a temporary folder). They are rewritten at each Solve. <strong>File &gt; Export Case…</strong> writes a clean copy with an <code>Allrun</code> script for running elsewhere.</p>
 <p><strong>Can I edit the OpenFOAM dictionaries by hand?</strong></p>
@@ -265,7 +267,7 @@
 <p>The tab opens for a <code>Converged</code> run, or for results on disk with no run record (shown as “Run outside ORION”). After <code>Finished (not converged)</code> it shows no converged run to inspect.</p>
 <p><strong>Can I move the cut plane?</strong></p>
 <p>Yes. <strong>Add Cut Plane</strong> takes a normal and a position, and <strong>Pick plane centre</strong> reads the values there. For other slices, export the result to VTK and open it in ParaView (<a href="paraview.html">ParaView and VTK export</a>).</p>
-<h2 data-number="37.4" id="faq-history-undo-and-trust"><span class="header-section-number">37.4</span> History, undo and trust<a aria-label="Link to this section" class="headerlink" href="#faq-history-undo-and-trust">#</a></h2>
+<h2 data-number="38.4" id="faq-history-undo-and-trust"><span class="header-section-number">38.4</span> History, undo and trust<a aria-label="Link to this section" class="headerlink" href="#faq-history-undo-and-trust">#</a></h2>
 <p><strong>How do I undo?</strong></p>
 <p>Press Ctrl+Z or choose <strong>Edit &gt; Undo</strong>. Redo is Ctrl+Y, Ctrl+Shift+Z or <strong>Edit &gt; Redo</strong>. Undo is refused while meshing or the solver runs, if the mesh on disk is from a different run, and if the case files were edited outside the program.</p>
 <p><strong>What can I suppress in History &amp; Trust?</strong></p>
@@ -276,7 +278,7 @@
 <p>A three-mesh study that estimates discretisation error with the Grid Convergence Index of Celik et al. <span class="citation" data-cites="celik2008">(<a href="bibliography.html#ref-celik2008" role="doc-biblioref">Celik et al. 2008</a>)</span>, with the safety factor 1.25.</p>
 <p><strong>Which tolerance does the study use?</strong></p>
 <p>Your choice, default 3 %, any value above 0 and up to 100.</p>
-<h2 data-number="37.5" id="faq-files-settings-and-automation"><span class="header-section-number">37.5</span> Files, settings and automation<a aria-label="Link to this section" class="headerlink" href="#faq-files-settings-and-automation">#</a></h2>
+<h2 data-number="38.5" id="faq-files-settings-and-automation"><span class="header-section-number">38.5</span> Files, settings and automation<a aria-label="Link to this section" class="headerlink" href="#faq-files-settings-and-automation">#</a></h2>
 <p><strong>Is there a Save command?</strong></p>
 <p>Yes. <strong>File &gt; Save</strong> (Ctrl+S) and <strong>Save As…</strong> (Ctrl+Shift+S). Between saves the program autosaves every autosave interval (Settings &gt; General, default 60 s, 1 to 60 s) and offers <strong>Recover Project?</strong> after a crash. The last 10 autosaves and 5 explicit saves can be restored.</p>
 <p><strong>Where are the settings stored?</strong></p>
@@ -298,7 +300,7 @@
 
   <footer class="article-foot">
 <p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/51-faq.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
-<a class="pager-prev" rel="prev" href="troubleshooting.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 36: Troubleshooting</span></a><a class="pager-next" rel="next" href="reference-settings.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 38: Reference: settings and fields</span></a>    </nav>
+<a class="pager-prev" rel="prev" href="troubleshooting.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 37: Troubleshooting</span></a><a class="pager-next" rel="next" href="reference-settings.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 39: Reference: settings and fields</span></a>    </nav>
   </footer>
 </article>
   </main>
@@ -321,7 +323,7 @@
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>0c761e868</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>6dc3dd657</code></p>
   </div>
 </footer>
 

@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>41 Authoring reference - ORION User Guide</title>
+<title>42 Authoring reference - ORION User Guide</title>
 <meta name="description" content="How to write a chapter - file layout, Markdown conventions, figures, cross-references, callouts, math, code, citations and the index. This page is also the style guide.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
 <meta name="generator" content="ORION guide build">
-<meta property="og:title" content="41 Authoring reference - ORION User Guide">
+<meta property="og:title" content="42 Authoring reference - ORION User Guide">
 <meta property="og:description" content="How to write a chapter - file layout, Markdown conventions, figures, cross-references, callouts, math, code, citations and the index. This page is also the style guide.">
 <meta property="og:type" content="article">
 <link rel="canonical" href="https://bennygodwinm.github.io/ORION/style-sample.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
@@ -161,6 +161,8 @@
   <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
 </li><li class="nav-chapter">
   <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-guides.html"><span class="num">36</span><span class="label">Example guides</span></a>
 </li></ul>
           </details>
         </li>
@@ -168,17 +170,17 @@
           <details open>
             <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
             <ul><li class="nav-chapter">
-  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+  <a class="nav-link" href="troubleshooting.html"><span class="num">37</span><span class="label">Troubleshooting</span></a>
 </li><li class="nav-chapter">
-  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+  <a class="nav-link" href="faq.html"><span class="num">38</span><span class="label">FAQ</span></a>
 </li><li class="nav-chapter">
-  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+  <a class="nav-link" href="reference-settings.html"><span class="num">39</span><span class="label">Reference: settings and fields</span></a>
 </li><li class="nav-chapter">
-  <a class="nav-link" href="file-formats.html"><span class="num">39</span><span class="label">File formats</span></a>
+  <a class="nav-link" href="file-formats.html"><span class="num">40</span><span class="label">File formats</span></a>
 </li><li class="nav-chapter">
-  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">41</span><span class="label">Limitations and roadmap</span></a>
 </li><li class="nav-chapter">
-  <a class="nav-link" href="style-sample.html" aria-current="page"><span class="num">41</span><span class="label">Authoring reference</span></a>
+  <a class="nav-link" href="style-sample.html" aria-current="page"><span class="num">42</span><span class="label">Authoring reference</span></a>
   <ul class="nav-sections">
 <li><a href="#sec:style-structure">Chapter structure</a></li><li><a href="#sec:style-figures">Figures and screenshots</a></li><li><a href="#sec:style-callouts">Callouts</a></li><li><a href="#sec:style-xref">Cross-references and links</a></li><li><a href="#sec:style-tables">Tables</a></li><li><a href="#sec:style-math">Mathematics</a></li><li><a href="#sec:style-code">Code</a></li><li><a href="#sec:style-refs">Footnotes, citations and index terms</a></li><li><a href="#sec:style-status">Status tags</a></li><li><a href="#sec:style-a11y">Accessibility checklist</a></li><li><a href="#sec:style-build">Building and checking</a></li>  </ul>
 </li></ul>
@@ -204,7 +206,7 @@
   <main id="content" class="main" tabindex="-1">
 <article class="article">
   <header class="article-head">
-    <p class="eyebrow"><span>Part V</span><span class="sep" aria-hidden="true">/</span><span>Chapter 41</span><span class="status-tag" data-status="REV A">REV A</span></p>
+    <p class="eyebrow"><span>Part V</span><span class="sep" aria-hidden="true">/</span><span>Chapter 42</span><span class="status-tag" data-status="REV A">REV A</span></p>
     <h1 id="style-sample">Authoring reference</h1>
 <p class="lede">How to write a chapter - file layout, Markdown conventions, figures, cross-references, callouts, math, code, citations and the index. This page is also the style guide.</p>  </header>
 
@@ -220,7 +222,7 @@
 <p class="admonition-title">Tip</p>
 <p>Build the guide locally while you write: <code>python3 docs/user-guide/build.py --html --serve</code>, then open the address it prints. The build stops with a message naming the file whenever an image, cross-reference, link or citation cannot be resolved.</p>
 </div>
-<h2 data-number="41.1" id="sec:style-structure"><span class="header-section-number">41.1</span> Chapter structure<a aria-label="Link to this section" class="headerlink" href="#sec:style-structure">#</a></h2>
+<h2 data-number="42.1" id="sec:style-structure"><span class="header-section-number">42.1</span> Chapter structure<a aria-label="Link to this section" class="headerlink" href="#sec:style-structure">#</a></h2>
 <p>Every chapter is one Markdown file in <code>docs/user-guide/src/</code>, named <code>NN-slug.md</code> (the number orders the files in a directory listing; the order in the book is set by <code>guide.yaml</code>). The file starts with YAML front matter:</p>
 <div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">YAML</span></div><div class="sourceCode" id="cb1"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb1-1"><a aria-hidden="true" href="#cb1-1" tabindex="-1"></a><span class="pp">---</span></span>
 <span id="cb1-2"><a aria-hidden="true" href="#cb1-2" tabindex="-1"></a><span class="fu">title</span><span class="kw">:</span><span class="at"> Geometry import and repair</span></span>
@@ -228,20 +230,20 @@
 <span id="cb1-4"><a aria-hidden="true" href="#cb1-4" tabindex="-1"></a><span class="pp">---</span></span></code></pre></div></div>
 <p>The <code>title</code> becomes the chapter heading, so <strong>do not</strong> write a <code>#</code> heading for it. Inside the file, <code>#</code> starts a <em>section</em> (numbered 3.1), <code>##</code> a subsection (3.1.1) and <code>###</code> a sub-subsection. Number headings are added by the build; never type numbers into headings.</p>
 <p>Give a heading an explicit identifier, <code># Meshing {#sec:meshing}</code>, when other pages link to it. Headings without one get a stable identifier made from the chapter and the heading text.</p>
-<h3 data-number="41.1.1" id="sec:style-voice"><span class="header-section-number">41.1.1</span> Voice and style<a aria-label="Link to this section" class="headerlink" href="#sec:style-voice">#</a></h3>
+<h3 data-number="42.1.1" id="sec:style-voice"><span class="header-section-number">42.1.1</span> Voice and style<a aria-label="Link to this section" class="headerlink" href="#sec:style-voice">#</a></h3>
 <p>Write to one reader (“you”), in the present tense, in short sentences. Name controls exactly as they appear on screen, in <em>italics</em>: <em>Mesh &gt; Run snappyHexMesh</em>. Say what to do before explaining why. Prefer a worked sentence to an abstract one: “set the end time to 0.05 s”, not “configure the temporal extent”. Spell out an abbreviation the first time it appears in a chapter.</p>
 <p>Every statement of a number needs its unit. Keep a figure’s meaning in the text as well as in the picture: a reader using a screen reader receives the caption and the alternative text, not the image.</p>
-<h2 data-number="41.2" id="sec:style-figures"><span class="header-section-number">41.2</span> Figures and screenshots<a aria-label="Link to this section" class="headerlink" href="#sec:style-figures">#</a></h2>
+<h2 data-number="42.2" id="sec:style-figures"><span class="header-section-number">42.2</span> Figures and screenshots<a aria-label="Link to this section" class="headerlink" href="#sec:style-figures">#</a></h2>
 <p>A figure is an image in a paragraph of its own, with a caption in the brackets and an identifier in braces:</p>
 <div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Markdown</span></div><div class="sourceCode" id="cb2"><pre class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb2-1"><a aria-hidden="true" href="#cb2-1" tabindex="-1"></a><span class="al">![The Geometry screen with a repaired model loaded.](img/screens/s01-geometry-populated-dark.png)</span>{#fig:s01-populated width=90% fig-alt="The Geometry screen: the model tree on the left, the repaired model in the viewport, the repair report below." source="Case: cylinder-2d, v0.1.0"}</span></code></pre></div></div>
-<p>The caption is required and the build refuses a figure without one. <code>fig-alt</code> is the longer description for people who cannot see the image; when you leave it out, the caption is used. Add <code>source="..."</code> to print a mono <em>Source:</em> line under the caption for the case, data or assumptions behind the picture. Captions are labelled FIG 1.1 in the guide. Refer to a figure with <code>@fig:s01-populated</code>, which becomes a numbered link such as <a class="xref xref-fig" href="style-sample.html#fig:style-screenshot">Figure 41.1</a>. Figures are numbered per chapter.</p>
+<p>The caption is required and the build refuses a figure without one. <code>fig-alt</code> is the longer description for people who cannot see the image; when you leave it out, the caption is used. Add <code>source="..."</code> to print a mono <em>Source:</em> line under the caption for the case, data or assumptions behind the picture. Captions are labelled FIG 1.1 in the guide. Refer to a figure with <code>@fig:s01-populated</code>, which becomes a numbered link such as <a class="xref xref-fig" href="style-sample.html#fig:style-screenshot">Figure 42.1</a>. Figures are numbered per chapter.</p>
 <p>Screenshots are stored as <code>img/screens/&lt;screen&gt;-&lt;state&gt;-&lt;theme&gt;.png</code>, once for the dark and once for the light theme. In the web edition the page shows the one matching the reader’s theme (and changes when they switch it); in the PDF the build always uses the <code>-light</code> variant. Write the path of either variant in the Markdown; the build finds the other.</p>
-<figure data-num="41.1" id="fig:style-screenshot">
+<figure data-num="42.1" id="fig:style-screenshot">
 <a class="figure-link" data-themed-link="1" href="img/screens/style-sample-demo-light.png"><picture data-themed="1"><source data-theme-source="dark" media="(prefers-color-scheme: dark)" srcset="img/screens/style-sample-demo-dark.png"/><source data-theme-source="light" media="(prefers-color-scheme: light)" srcset="img/screens/style-sample-demo-light.png"/><img alt="A mock application window with a workflow bar across the top, a model tree on the left, a dark viewport containing a grey cylinder, and a status bar." decoding="async" height="900" loading="lazy" src="img/screens/style-sample-demo-light.png" style="width:80.0%" width="1600"/></picture></a>
-<figcaption><span class="caption-label">FIG 41.1</span> A sample screenshot, shown in the reader’s theme: this is a stand-in drawn to the application’s palette, not a real screen.<span class="fig-source">Source: Mock-up drawn to the brand palette for this guide</span></figcaption>
+<figcaption><span class="caption-label">FIG 42.1</span> A sample screenshot, shown in the reader’s theme: this is a stand-in drawn to the application’s palette, not a real screen.<span class="fig-source">Source: Mock-up drawn to the brand palette for this guide</span></figcaption>
 </figure>
 <p>Diagrams are drawn as SVG and stored in <code>img/figures/</code>. Use the palette variables of the guide (<code>currentColor</code> for lines and text, the brand blue <code>#2F6FEB</code> for emphasis) so the drawing reads in both themes, and give it a <code>&lt;title&gt;</code>. The PDF build converts the SVG to PDF.</p>
-<figure class="svg-figure" data-num="41.2" id="fig:style-pipeline">
+<figure class="svg-figure" data-num="42.2" id="fig:style-pipeline">
 <svg aria-label="Four boxes joined by arrows: Case, Mesh check, Solver, Results." class="figure-svg" focusable="false" role="img" style="width:100.0%" viewbox="0 0 720 140" xmlns="http://www.w3.org/2000/svg">
 
 <defs>
@@ -265,9 +267,9 @@
 </g>
 </g>
 </svg>
-<figcaption><span class="caption-label">FIG 41.2</span> The path from a case on disk to a solver run, drawn as an SVG diagram.</figcaption>
+<figcaption><span class="caption-label">FIG 42.2</span> The path from a case on disk to a solver run, drawn as an SVG diagram.</figcaption>
 </figure>
-<h2 data-number="41.3" id="sec:style-callouts"><span class="header-section-number">41.3</span> Callouts<a aria-label="Link to this section" class="headerlink" href="#sec:style-callouts">#</a></h2>
+<h2 data-number="42.3" id="sec:style-callouts"><span class="header-section-number">42.3</span> Callouts<a aria-label="Link to this section" class="headerlink" href="#sec:style-callouts">#</a></h2>
 <p>Use a fenced div. There are seven kinds; give any of them a custom title with <code>title=</code>.</p>
 <div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Markdown</span></div><div class="sourceCode" id="cb3"><pre class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb3-1"><a aria-hidden="true" href="#cb3-1" tabindex="-1"></a>::: warning</span>
 <span id="cb3-2"><a aria-hidden="true" href="#cb3-2" tabindex="-1"></a>Overwriting a case deletes its <span class="in">`0/`</span> fields. Export the case first.</span>
@@ -304,18 +306,18 @@
 <p class="admonition-title">Related reading</p>
 <p><strong>See also</strong> points to another chapter, for example <a href="#sec:style-structure">Chapter structure</a>.</p>
 </div>
-<h2 data-number="41.4" id="sec:style-xref"><span class="header-section-number">41.4</span> Cross-references and links<a aria-label="Link to this section" class="headerlink" href="#sec:style-xref">#</a></h2>
-<p>Four kinds of target can be referenced by prefix: <code>@fig:id</code> (figures), <code>@tbl:id</code> (tables), <code>@eq:id</code> (equations), <code>@sec:id</code> (headings with an identifier) and <code>@ch:slug</code> (a chapter, by its file slug). The build numbers them and turns each into a link, as in “see <a class="xref xref-tbl" href="style-sample.html#tbl:style-callouts">Table 41.1</a>, <a class="xref xref-eq" href="style-sample.html#eq:style-reynolds">Equation (41.1)</a> and <a class="xref xref-sec" href="style-sample.html#sec:style-figures">Section 41.2</a>, or the whole of <a class="xref xref-ch" href="preface.html">Preface</a>”. Write <code>[-@fig:id]</code> for the bare number. An unresolved reference stops the build.</p>
+<h2 data-number="42.4" id="sec:style-xref"><span class="header-section-number">42.4</span> Cross-references and links<a aria-label="Link to this section" class="headerlink" href="#sec:style-xref">#</a></h2>
+<p>Four kinds of target can be referenced by prefix: <code>@fig:id</code> (figures), <code>@tbl:id</code> (tables), <code>@eq:id</code> (equations), <code>@sec:id</code> (headings with an identifier) and <code>@ch:slug</code> (a chapter, by its file slug). The build numbers them and turns each into a link, as in “see <a class="xref xref-tbl" href="style-sample.html#tbl:style-callouts">Table 42.1</a>, <a class="xref xref-eq" href="style-sample.html#eq:style-reynolds">Equation (42.1)</a> and <a class="xref xref-sec" href="style-sample.html#sec:style-figures">Section 42.2</a>, or the whole of <a class="xref xref-ch" href="preface.html">Preface</a>”. Write <code>[-@fig:id]</code> for the bare number. An unresolved reference stops the build.</p>
 <p>Link to another chapter with a relative Markdown link, <code>[the preface](00-preface.md)</code>, or to a heading in it with <code>[text](00-preface.md#sec:conventions)</code>. Both work in the web edition and the PDF. Link to an external page with a normal URL; it is marked as external in the web edition.</p>
-<h2 data-number="41.5" id="sec:style-tables"><span class="header-section-number">41.5</span> Tables<a aria-label="Link to this section" class="headerlink" href="#sec:style-tables">#</a></h2>
+<h2 data-number="42.5" id="sec:style-tables"><span class="header-section-number">42.5</span> Tables<a aria-label="Link to this section" class="headerlink" href="#sec:style-tables">#</a></h2>
 <p>Tables use pipe syntax, with the caption on the line after and an identifier in braces.</p>
 <div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Markdown</span></div><div class="sourceCode" id="cb4"><pre class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb4-1"><a aria-hidden="true" href="#cb4-1" tabindex="-1"></a><span class="pp">|</span> Kind      <span class="pp">|</span> Colour <span class="pp">|</span> Use                    <span class="pp">|</span></span>
 <span id="cb4-2"><a aria-hidden="true" href="#cb4-2" tabindex="-1"></a><span class="pp">|:----------|:-------|:-----------------------|</span></span>
 <span id="cb4-3"><a aria-hidden="true" href="#cb4-3" tabindex="-1"></a><span class="pp">|</span> Note      <span class="pp">|</span> blue   <span class="pp">|</span> Neutral information    <span class="pp">|</span></span>
 <span id="cb4-4"><a aria-hidden="true" href="#cb4-4" tabindex="-1"></a></span>
 <span id="cb4-5"><a aria-hidden="true" href="#cb4-5" tabindex="-1"></a>Table: Callout kinds and the colour each is drawn with. {#tbl:style-callouts}</span></code></pre></div></div>
-<div class="table-wrap"><table data-num="41.1" id="tbl:style-callouts">
-<caption><span class="caption-label">TBL 41.1</span> Callout kinds and the colour each is drawn with.</caption>
+<div class="table-wrap"><table data-num="42.1" id="tbl:style-callouts">
+<caption><span class="caption-label">TBL 42.1</span> Callout kinds and the colour each is drawn with.</caption>
 <thead>
 <tr class="header">
 <th scope="col" style="text-align: left;">Kind</th>
@@ -352,15 +354,15 @@
 </tbody>
 </table></div>
 <p>Keep tables narrow enough for a phone: three or four columns. A wider table scrolls sideways in the web edition and is set in a smaller type in the PDF.</p>
-<h2 data-number="41.6" id="sec:style-math"><span class="header-section-number">41.6</span> Mathematics<a aria-label="Link to this section" class="headerlink" href="#sec:style-math">#</a></h2>
+<h2 data-number="42.6" id="sec:style-math"><span class="header-section-number">42.6</span> Mathematics<a aria-label="Link to this section" class="headerlink" href="#sec:style-math">#</a></h2>
 <p>Inline math sits between single dollar signs, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><mi class="v">e</mi><mo>=</mo><mi class="v">ρ</mi><mi class="v">U</mi><mi class="v">L</mi><mi>/</mi><mi class="v">μ</mi></mrow><annotation encoding="application/x-tex">Re = \rho U L / \mu</annotation></semantics></math>, and display math between double dollar signs. Add <code>{#eq:id}</code> after a display equation to number and label it:</p>
 <div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Markdown</span></div><div class="sourceCode" id="cb5"><pre class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb5-1"><a aria-hidden="true" href="#cb5-1" tabindex="-1"></a>$$ Re = \frac{\rho U L}{\mu} $$ {#eq:style-reynolds}</span></code></pre></div></div>
-<div class="equation" data-num="41.1" id="eq:style-reynolds">
+<div class="equation" data-num="42.1" id="eq:style-reynolds">
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">R</mi><mi class="v">e</mi><mo>=</mo><mfrac><mrow><mi class="v">ρ</mi><mi class="v">U</mi><mi class="v">L</mi></mrow><mi class="v">μ</mi></mfrac></mrow><annotation encoding="application/x-tex"> Re = \frac{\rho U L}{\mu} </annotation></semantics></math></p>
-<span class="eq-number">(41.1)</span>
+<span class="eq-number">(42.1)</span>
 </div>
 <p>For several aligned lines use the <code>aligned</code> environment, which the build passes to both the web renderer and LaTeX unchanged. The incompressible momentum and continuity equations are:</p>
-<div class="equation" data-num="41.2" id="eq:style-ns">
+<div class="equation" data-num="42.2" id="eq:style-ns">
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right"><mfrac><mrow><mi>∂</mi><mi class="v">𝐮</mi></mrow><mrow><mi>∂</mi><mi class="v">t</mi></mrow></mfrac><mo>+</mo><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">𝐮</mi><mo>⋅</mo><mi>∇</mi><mo form="postfix" stretchy="true">)</mo></mrow><mi class="v">𝐮</mi></mtd><mtd columnalign="left" style="text-align: left"><mo>=</mo><mi>−</mi><mfrac><mn>1</mn><mi class="v">ρ</mi></mfrac><mi>∇</mi><mi class="v">p</mi><mo>+</mo><mi class="v">ν</mi><msup><mi>∇</mi><mn>2</mn></msup><mi class="v">𝐮</mi><mo>+</mo><mi class="v">𝐟</mi><mo>,</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right"><mi>∇</mi><mo>⋅</mo><mi class="v">𝐮</mi></mtd><mtd columnalign="left" style="text-align: left"><mo>=</mo><mn>0</mn><mi>.</mi></mtd></mtr></mtable><annotation encoding="application/x-tex">
 \begin{aligned}
 \frac{\partial \mathbf{u}}{\partial t} + (\mathbf{u}\cdot\nabla)\mathbf{u}
@@ -368,10 +370,10 @@
 \nabla\cdot\mathbf{u} &amp;= 0 .
 \end{aligned}
 </annotation></semantics></math></p>
-<span class="eq-number">(41.2)</span>
+<span class="eq-number">(42.2)</span>
 </div>
-<p><a class="xref xref-eq" href="style-sample.html#eq:style-ns">Equation (41.2)</a> is the system the solvers in Part III discretise; the first line balances local acceleration, convection, pressure, viscous diffusion and body force.</p>
-<h2 data-number="41.7" id="sec:style-code"><span class="header-section-number">41.7</span> Code<a aria-label="Link to this section" class="headerlink" href="#sec:style-code">#</a></h2>
+<p><a class="xref xref-eq" href="style-sample.html#eq:style-ns">Equation (42.2)</a> is the system the solvers in Part III discretise; the first line balances local acceleration, convection, pressure, viscous diffusion and body force.</p>
+<h2 data-number="42.7" id="sec:style-code"><span class="header-section-number">42.7</span> Code<a aria-label="Link to this section" class="headerlink" href="#sec:style-code">#</a></h2>
 <p>Fenced code blocks always name a language, so they are highlighted and labelled. Every block in the web edition has a <em>Copy</em> button.</p>
 <div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">C++</span></div><div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a aria-hidden="true" href="#cb6-1" tabindex="-1"></a><span class="co">// system/controlDict - write results every 0.01 s of simulated time</span></span>
 <span id="cb6-2"><a aria-hidden="true" href="#cb6-2" tabindex="-1"></a>application     simpleFoam<span class="op">;</span></span>
@@ -385,7 +387,7 @@
 <span id="cb7-5"><a aria-hidden="true" href="#cb7-5" tabindex="-1"></a>    <span class="cf">return</span> subprocess.run([<span class="st">"simpleFoam"</span>, <span class="st">"-case"</span>, case], check<span class="op">=</span><span class="va">False</span>).returncode</span></code></pre></div></div>
 <div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">PowerShell</span></div><div class="sourceCode" id="cb8"><pre class="sourceCode powershell"><code class="sourceCode powershell"><span id="cb8-1"><a aria-hidden="true" href="#cb8-1" tabindex="-1"></a>orion <span class="op">--</span>version</span></code></pre></div></div>
 <p>Use <code>inline code</code> for file names, dictionary keys, values and anything the reader types. Show shell sessions without a prompt character so that <em>Copy</em> gives a runnable command. Keyboard shortcuts are written <kbd>Ctrl</kbd>+<kbd>S</kbd>.</p>
-<h2 data-number="41.8" id="sec:style-refs"><span class="header-section-number">41.8</span> Footnotes, citations and index terms<a aria-label="Link to this section" class="headerlink" href="#sec:style-refs">#</a></h2>
+<h2 data-number="42.8" id="sec:style-refs"><span class="header-section-number">42.8</span> Footnotes, citations and index terms<a aria-label="Link to this section" class="headerlink" href="#sec:style-refs">#</a></h2>
 <p>A footnote<a class="footnote-ref" href="#fn1" id="fnref1" role="doc-noteref"><sup>1</sup></a> is written with <code>[^name]</code> and defined anywhere in the file. A citation is written <code>[@key]</code> against an entry in <code>bibliography.bib</code>: grid-convergence practice follows Roache <span class="citation" data-cites="roache1998">(<a href="bibliography.html#ref-roache1998" role="doc-biblioref">1998</a>)</span>, and the finite-volume method is treated in depth in <span class="citation" data-cites="ferziger2020">(<a href="bibliography.html#ref-ferziger2020" role="doc-biblioref">Ferziger, Perić, and Street 2020</a>, ch. 4)</span>. The bibliography is generated at the end of the book; a key that is not in the file stops the build.</p>
 <p>Mark a term for the index by wrapping it: the <span class="idx" data-term="mesh quality" id="idx-style-sample-69">mesh quality</span> checks, the <span class="idx" data-term="Courant number" id="idx-style-sample-70">Courant number</span>, the <span class="idx" data-term="grid convergence index" id="idx-style-sample-71">grid convergence index</span>. The term appears in the generated index with a link back to this place. Use <code>[text]{.idx term="entry!sub-entry"}</code> to file it under a different entry or beneath another one: <span class="idx" data-term="grid convergence index!abbreviation" id="idx-style-sample-72">GCI</span>.</p>
 <p>Definitions (a glossary) use the definition-list syntax:</p>
@@ -399,9 +401,9 @@ The ratio of the distance a signal travels in one time step to the cell size.
 The imbalance left in an equation after the solver’s latest iteration.
 </dd>
 </dl>
-<h2 data-number="41.9" id="sec:style-status"><span class="header-section-number">41.9</span> Status tags<a aria-label="Link to this section" class="headerlink" href="#sec:style-status">#</a></h2>
+<h2 data-number="42.9" id="sec:style-status"><span class="header-section-number">42.9</span> Status tags<a aria-label="Link to this section" class="headerlink" href="#sec:style-status">#</a></h2>
 <p>Add <code>status: DRAFT</code>, <code>status: REV A</code> or <code>status: VERIFIED</code> to a chapter’s front matter to show a status tag beside its chapter label (this chapter is <code>REV A</code>). Use <code>DRAFT</code> while a chapter is being written, <code>REV A</code>, <code>REV B</code>, … once reviewed, and <code>VERIFIED</code> only when every worked number has been reproduced in the application.</p>
-<h2 data-number="41.10" id="sec:style-a11y"><span class="header-section-number">41.10</span> Accessibility checklist<a aria-label="Link to this section" class="headerlink" href="#sec:style-a11y">#</a></h2>
+<h2 data-number="42.10" id="sec:style-a11y"><span class="header-section-number">42.10</span> Accessibility checklist<a aria-label="Link to this section" class="headerlink" href="#sec:style-a11y">#</a></h2>
 <ol type="1">
 <li>Every image has a caption and, where the picture carries information the text does not, a <code>fig-alt</code>.</li>
 <li>Colour is never the only carrier of meaning: say “the red cells” <em>and</em> describe where they are.</li>
@@ -409,7 +411,7 @@ The imbalance left in an equation after the solver’s latest iteration.
 <li>Tables have a header row and a caption.</li>
 <li>Headings are not skipped: a <code>##</code> always sits under a <code>#</code>.</li>
 </ol>
-<h2 data-number="41.11" id="sec:style-build"><span class="header-section-number">41.11</span> Building and checking<a aria-label="Link to this section" class="headerlink" href="#sec:style-build">#</a></h2>
+<h2 data-number="42.11" id="sec:style-build"><span class="header-section-number">42.11</span> Building and checking<a aria-label="Link to this section" class="headerlink" href="#sec:style-build">#</a></h2>
 <p>The build command takes one or more of <code>--html</code>, <code>--latex</code>, <code>--pdf</code> or <code>--all</code>. It exits non-zero and names the file when it finds a missing image, an unresolved cross-reference, a chapter listed in <code>guide.yaml</code> but absent, a broken internal link, a figure without a caption or a citation key that is not in the bibliography. Run it before you push; the same checks run in the repository’s CI.</p>
 <section aria-label="Footnotes" class="footnotes footnotes-end-of-document" id="footnotes" role="doc-endnotes">
 <hr/>
@@ -422,7 +424,7 @@ The imbalance left in an equation after the solver’s latest iteration.
 
   <footer class="article-foot">
 <p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/99-style-sample.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
-<a class="pager-prev" rel="prev" href="limitations-and-roadmap.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 40: Limitations and roadmap</span></a><a class="pager-next" rel="next" href="license.html"><span class="pager-dir">Next</span><span class="pager-title">Appendix A: License</span></a>    </nav>
+<a class="pager-prev" rel="prev" href="limitations-and-roadmap.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 41: Limitations and roadmap</span></a><a class="pager-next" rel="next" href="license.html"><span class="pager-dir">Next</span><span class="pager-title">Appendix A: License</span></a>    </nav>
   </footer>
 </article>
   </main>
@@ -445,7 +447,7 @@ The imbalance left in an equation after the solver’s latest iteration.
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>0c761e868</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>6dc3dd657</code></p>
   </div>
 </footer>
 

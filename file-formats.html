@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>39 File formats - ORION User Guide</title>
+<title>40 File formats - ORION User Guide</title>
 <meta name="description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
 <meta name="generator" content="ORION guide build">
-<meta property="og:title" content="39 File formats - ORION User Guide">
+<meta property="og:title" content="40 File formats - ORION User Guide">
 <meta property="og:description" content="The user guide for ORION, the Windows-native graphical front end for OpenFOAM: geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.">
 <meta property="og:type" content="article">
 <link rel="canonical" href="https://bennygodwinm.github.io/ORION/file-formats.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
@@ -161,6 +161,8 @@
   <a class="nav-link" href="example-reproducible-study-headless.html"><span class="num">34</span><span class="label">Example 6: A Reproducible Study Run Headless</span></a>
 </li><li class="nav-chapter">
   <a class="nav-link" href="downloads-and-videos.html"><span class="num">35</span><span class="label">Downloadable examples and video tutorials</span></a>
+</li><li class="nav-chapter">
+  <a class="nav-link" href="example-guides.html"><span class="num">36</span><span class="label">Example guides</span></a>
 </li></ul>
           </details>
         </li>
@@ -168,19 +170,19 @@
           <details open>
             <summary><span class="part-num">Part V</span><span class="part-title">Reference</span></summary>
             <ul><li class="nav-chapter">
-  <a class="nav-link" href="troubleshooting.html"><span class="num">36</span><span class="label">Troubleshooting</span></a>
+  <a class="nav-link" href="troubleshooting.html"><span class="num">37</span><span class="label">Troubleshooting</span></a>
 </li><li class="nav-chapter">
-  <a class="nav-link" href="faq.html"><span class="num">37</span><span class="label">FAQ</span></a>
+  <a class="nav-link" href="faq.html"><span class="num">38</span><span class="label">FAQ</span></a>
 </li><li class="nav-chapter">
-  <a class="nav-link" href="reference-settings.html"><span class="num">38</span><span class="label">Reference: settings and fields</span></a>
+  <a class="nav-link" href="reference-settings.html"><span class="num">39</span><span class="label">Reference: settings and fields</span></a>
 </li><li class="nav-chapter">
-  <a class="nav-link" href="file-formats.html" aria-current="page"><span class="num">39</span><span class="label">File formats</span></a>
+  <a class="nav-link" href="file-formats.html" aria-current="page"><span class="num">40</span><span class="label">File formats</span></a>
   <ul class="nav-sections">
 <li><a href="#file-formats-where-files-live">Where files live</a></li><li><a href="#file-formats-application-state-app-state-json">Application state: app-state.json</a></li><li><a href="#file-formats-project-file-orion-json">Project file: .orion.json</a></li><li><a href="#file-formats-recovery-copies">Recovery copies</a></li><li><a href="#file-formats-lock-file-orion-json-lock">Lock file: .orion.json.lock</a></li><li><a href="#file-formats-change-history-history-jsonl">Change history: .history.jsonl</a></li><li><a href="#file-formats-run-history-runs-json">Run history: .runs.json</a></li><li><a href="#file-formats-convergence-studies-convergence-json">Convergence studies: .convergence.json</a></li><li><a href="#file-formats-credibility-bases-credibility-json">Credibility bases: .credibility.json</a></li><li><a href="#file-formats-snapshot-store-snapshots">Snapshot store: .snapshots/</a></li><li><a href="#file-formats-undo">Undo</a></li><li><a href="#file-formats-the-openfoam-case-tree">The OpenFOAM case tree</a></li><li><a href="#file-formats-headless-sweep-files">Headless sweep files</a></li><li><a href="#file-formats-other-files-orion-writes">Other files ORION writes</a></li><li><a href="#file-formats-report-file">Report file</a></li>  </ul>
 </li><li class="nav-chapter">
-  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">40</span><span class="label">Limitations and roadmap</span></a>
+  <a class="nav-link" href="limitations-and-roadmap.html"><span class="num">41</span><span class="label">Limitations and roadmap</span></a>
 </li><li class="nav-chapter">
-  <a class="nav-link" href="style-sample.html"><span class="num">41</span><span class="label">Authoring reference</span></a>
+  <a class="nav-link" href="style-sample.html"><span class="num">42</span><span class="label">Authoring reference</span></a>
 </li></ul>
           </details>
         </li>
@@ -204,7 +206,7 @@
   <main id="content" class="main" tabindex="-1">
 <article class="article">
   <header class="article-head">
-    <p class="eyebrow"><span>Part V</span><span class="sep" aria-hidden="true">/</span><span>Chapter 39</span></p>
+    <p class="eyebrow"><span>Part V</span><span class="sep" aria-hidden="true">/</span><span>Chapter 40</span></p>
     <h1 id="file-formats">File formats</h1>
   </header>
 
@@ -220,9 +222,9 @@
 <p class="admonition-title">Note</p>
 <p>The formats are internal. They can change between versions. Do not edit them by hand while the program has the project open.</p>
 </div>
-<h2 data-number="39.1" id="file-formats-where-files-live"><span class="header-section-number">39.1</span> Where files live<a aria-label="Link to this section" class="headerlink" href="#file-formats-where-files-live">#</a></h2>
-<div class="table-wrap"><table data-num="39.1" id="tbl:file-locations">
-<caption><span class="caption-label">TBL 39.1</span> File locations.</caption>
+<h2 data-number="40.1" id="file-formats-where-files-live"><span class="header-section-number">40.1</span> Where files live<a aria-label="Link to this section" class="headerlink" href="#file-formats-where-files-live">#</a></h2>
+<div class="table-wrap"><table data-num="40.1" id="tbl:file-locations">
+<caption><span class="caption-label">TBL 40.1</span> File locations.</caption>
 
 <thead>
 <tr class="header">
@@ -257,10 +259,10 @@
 </tr>
 </tbody>
 </table></div>
-<h2 data-number="39.2" id="file-formats-application-state-app-state-json"><span class="header-section-number">39.2</span> Application state: app-state.json<a aria-label="Link to this section" class="headerlink" href="#file-formats-application-state-app-state-json">#</a></h2>
+<h2 data-number="40.2" id="file-formats-application-state-app-state-json"><span class="header-section-number">40.2</span> Application state: app-state.json<a aria-label="Link to this section" class="headerlink" href="#file-formats-application-state-app-state-json">#</a></h2>
 <p><code>%APPDATA%\ORION\app-state.json</code> holds the window, the OpenFOAM choice and the settings. Each save writes <code>app-state.json.bak</code> first and then the main file, so both are whole. If the main file is unreadable the backup is read. The <code>--app-data &lt;DIR&gt;</code> option moves the folder (GUI only).</p>
-<div class="table-wrap"><table data-num="39.2" id="tbl:app-state-keys">
-<caption><span class="caption-label">TBL 39.2</span> Keys of app-state.json.</caption>
+<div class="table-wrap"><table data-num="40.2" id="tbl:app-state-keys">
+<caption><span class="caption-label">TBL 40.2</span> Keys of app-state.json.</caption>
 
 <thead>
 <tr class="header">
@@ -316,14 +318,14 @@
 </tbody>
 </table></div>
 <p><em>Source: <code>PersistedState</code> in <code>crates/app/src/gui.rs</code> and <code>GeneralSettings</code> in <code>crates/app/src/screens/general_settings.rs</code>.</em></p>
-<h2 data-number="39.3" id="file-formats-project-file-orion-json"><span class="header-section-number">39.3</span> Project file: <name>.orion.json</name><a aria-label="Link to this section" class="headerlink" href="#file-formats-project-file-orion-json">#</a></h2>
+<h2 data-number="40.3" id="file-formats-project-file-orion-json"><span class="header-section-number">40.3</span> Project file: <name>.orion.json</name><a aria-label="Link to this section" class="headerlink" href="#file-formats-project-file-orion-json">#</a></h2>
 <p>When you create a project the file holds only <code>name</code> and <code>units</code>. After that, each save overwrites it with a stamped document:</p>
 <div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">JSON</span></div><div class="sourceCode" id="cb1"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb1-1"><a aria-hidden="true" href="#cb1-1" tabindex="-1"></a><span class="fu">{</span> <span class="dt">"saved_at_unix_ns"</span><span class="fu">:</span> <span class="dv">1700000000000000000</span><span class="fu">,</span></span>
 <span id="cb1-2"><a aria-hidden="true" href="#cb1-2" tabindex="-1"></a>  <span class="dt">"state"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"project"</span><span class="fu">:</span> <span class="fu">{</span><span class="er">...</span><span class="fu">},</span> <span class="dt">"geometry"</span><span class="fu">:</span> <span class="fu">{</span><span class="er">...</span><span class="fu">},</span> <span class="dt">"mesh"</span><span class="fu">:</span> <span class="fu">{</span><span class="er">...</span><span class="fu">},</span></span>
 <span id="cb1-3"><a aria-hidden="true" href="#cb1-3" tabindex="-1"></a>             <span class="dt">"case_setup"</span><span class="fu">:</span> <span class="fu">{</span><span class="er">...</span><span class="fu">},</span> <span class="dt">"run"</span><span class="fu">:</span> <span class="fu">{</span><span class="er">...</span><span class="fu">},</span> <span class="dt">"history_files"</span><span class="fu">:</span> <span class="fu">{</span><span class="er">...</span><span class="fu">}</span> <span class="fu">}</span> <span class="fu">}</span></span></code></pre></div></div>
 <p><code>saved_at_unix_ns</code> is strictly increasing per writer. Recovery orders candidates by it, not by file time. A file written before stamps existed (a bare state) is still read; its time is then the file modification time.</p>
-<div class="table-wrap"><table data-num="39.3" id="tbl:project-sections">
-<caption><span class="caption-label">TBL 39.3</span> Sections of the project state.</caption>
+<div class="table-wrap"><table data-num="40.3" id="tbl:project-sections">
+<caption><span class="caption-label">TBL 40.3</span> Sections of the project state.</caption>
 
 <thead>
 <tr class="header">
@@ -364,14 +366,14 @@
 </table></div>
 <p>A loaded project is validated before use. For example, <code>num_cores</code> must be from 1 to 256 or absent, mesh indices must be in range and coordinates must be finite. An invalid file is refused with <code>Could not open project '&lt;name&gt;': the file is invalid — &lt;problem&gt;.</code></p>
 <p><code>disk_stamp</code> and <code>written_stamp</code> identify the mesh files and Case Setup files on disk. Undo and redo compare them to the disk before restoring a state.</p>
-<h2 data-number="39.4" id="file-formats-recovery-copies"><span class="header-section-number">39.4</span> Recovery copies<a aria-label="Link to this section" class="headerlink" href="#file-formats-recovery-copies">#</a></h2>
+<h2 data-number="40.4" id="file-formats-recovery-copies"><span class="header-section-number">40.4</span> Recovery copies<a aria-label="Link to this section" class="headerlink" href="#file-formats-recovery-copies">#</a></h2>
 <p><code>recovery/&lt;name&gt;.recovery-a.json</code> and <code>recovery/&lt;name&gt;.recovery-b.json</code> hold the same stamped document as the project file. The autosave writes them alternately, and never writes the project file itself. Recovery reads the three files (and any copy a legacy build left beside the project) and applies the newest readable one. A checksum, <code>sha256</code>, in each file detects damage.</p>
-<h2 data-number="39.5" id="file-formats-lock-file-orion-json-lock"><span class="header-section-number">39.5</span> Lock file: <name>.orion.json.lock</name><a aria-label="Link to this section" class="headerlink" href="#file-formats-lock-file-orion-json-lock">#</a></h2>
+<h2 data-number="40.5" id="file-formats-lock-file-orion-json-lock"><span class="header-section-number">40.5</span> Lock file: <name>.orion.json.lock</name><a aria-label="Link to this section" class="headerlink" href="#file-formats-lock-file-orion-json-lock">#</a></h2>
 <p>An exclusive operating-system lock is held on the file while the project is open. The file contains the process id of the holder. A clean exit removes the file. A file nobody holds is a stale lock.</p>
-<h2 data-number="39.6" id="file-formats-change-history-history-jsonl"><span class="header-section-number">39.6</span> Change history: <name>.history.jsonl</name><a aria-label="Link to this section" class="headerlink" href="#file-formats-change-history-history-jsonl">#</a></h2>
+<h2 data-number="40.6" id="file-formats-change-history-history-jsonl"><span class="header-section-number">40.6</span> Change history: <name>.history.jsonl</name><a aria-label="Link to this section" class="headerlink" href="#file-formats-change-history-history-jsonl">#</a></h2>
 <p>One JSON object per line, appended in order. Entries are never rewritten. The row number shown in History &amp; Trust is the 1-based line number.</p>
-<div class="table-wrap"><table data-num="39.4" id="tbl:hist-fields">
-<caption><span class="caption-label">TBL 39.4</span> History entry fields.</caption>
+<div class="table-wrap"><table data-num="40.4" id="tbl:hist-fields">
+<caption><span class="caption-label">TBL 40.4</span> History entry fields.</caption>
 
 <thead>
 <tr class="header">
@@ -386,7 +388,7 @@
 </tr>
 <tr class="even">
 <td><code>kind</code></td>
-<td>The entry kind (<a class="xref xref-tbl" href="file-formats.html#tbl:hist-kinds">Table 39.5</a>).</td>
+<td>The entry kind (<a class="xref xref-tbl" href="file-formats.html#tbl:hist-kinds">Table 40.5</a>).</td>
 </tr>
 <tr class="odd">
 <td><code>description</code></td>
@@ -451,8 +453,8 @@
 </tbody>
 </table></div>
 <p>Optional fields are omitted when empty (<code>snapshot</code>, <code>before_snapshot</code>, <code>category</code>, <code>touches</code>, <code>rolls_back_to</code>, <code>undoes_rollback</code>) or read as absent.</p>
-<div class="table-wrap"><table data-num="39.5" id="tbl:hist-kinds">
-<caption><span class="caption-label">TBL 39.5</span> Entry kinds.</caption>
+<div class="table-wrap"><table data-num="40.5" id="tbl:hist-kinds">
+<caption><span class="caption-label">TBL 40.5</span> Entry kinds.</caption>
 
 <thead>
 <tr class="header">
@@ -503,12 +505,12 @@
 <div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">JSON</span></div><div class="sourceCode" id="cb2"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb2-1"><a aria-hidden="true" href="#cb2-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"timestamp"</span><span class="fu">:</span><span class="st">"2026-12-01T10:15:00Z"</span><span class="fu">,</span><span class="dt">"kind"</span><span class="fu">:</span><span class="st">"field_edit"</span><span class="fu">,</span></span>
 <span id="cb2-2"><a aria-hidden="true" href="#cb2-2" tabindex="-1"></a> <span class="dt">"description"</span><span class="fu">:</span><span class="st">"Inlet velocity (m/s): 20 -&gt; 30"</span><span class="fu">,</span><span class="dt">"field"</span><span class="fu">:</span><span class="st">"Inlet velocity (m/s)"</span><span class="fu">,</span></span>
 <span id="cb2-3"><a aria-hidden="true" href="#cb2-3" tabindex="-1"></a> <span class="dt">"old_value"</span><span class="fu">:</span><span class="st">"20"</span><span class="fu">,</span><span class="dt">"new_value"</span><span class="fu">:</span><span class="st">"30"</span><span class="fu">,</span><span class="dt">"patch_referenced"</span><span class="fu">:</span><span class="st">"inlet"</span><span class="fu">}</span></span></code></pre></div></div>
-<h3 data-number="39.6.1" id="file-formats-the-history-behind-marker"><span class="header-section-number">39.6.1</span> The history-behind marker<a aria-label="Link to this section" class="headerlink" href="#file-formats-the-history-behind-marker">#</a></h3>
+<h3 data-number="40.6.1" id="file-formats-the-history-behind-marker"><span class="header-section-number">40.6.1</span> The history-behind marker<a aria-label="Link to this section" class="headerlink" href="#file-formats-the-history-behind-marker">#</a></h3>
 <p><code>&lt;name&gt;.history-behind.json</code> exists when the history lacks edits that the project holds, for example because the history file was not writable. It lists the missing edits so they can be added later. The screen offers <strong>Hide for now</strong> and <strong>Discard the record…</strong>.</p>
-<h2 data-number="39.7" id="file-formats-run-history-runs-json"><span class="header-section-number">39.7</span> Run history: <name>.runs.json</name><a aria-label="Link to this section" class="headerlink" href="#file-formats-run-history-runs-json">#</a></h2>
+<h2 data-number="40.7" id="file-formats-run-history-runs-json"><span class="header-section-number">40.7</span> Run history: <name>.runs.json</name><a aria-label="Link to this section" class="headerlink" href="#file-formats-run-history-runs-json">#</a></h2>
 <p><code>{ "records": [ ... ] }</code>. Each record:</p>
-<div class="table-wrap"><table data-num="39.6" id="tbl:run-fields">
-<caption><span class="caption-label">TBL 39.6</span> Run record fields.</caption>
+<div class="table-wrap"><table data-num="40.6" id="tbl:run-fields">
+<caption><span class="caption-label">TBL 40.6</span> Run record fields.</caption>
 
 <thead>
 <tr class="header">
@@ -552,25 +554,25 @@
 </tbody>
 </table></div>
 <p>The GUI and a headless sweep that name the same project share this file.</p>
-<h2 data-number="39.8" id="file-formats-convergence-studies-convergence-json"><span class="header-section-number">39.8</span> Convergence studies: <name>.convergence.json</name><a aria-label="Link to this section" class="headerlink" href="#file-formats-convergence-studies-convergence-json">#</a></h2>
+<h2 data-number="40.8" id="file-formats-convergence-studies-convergence-json"><span class="header-section-number">40.8</span> Convergence studies: <name>.convergence.json</name><a aria-label="Link to this section" class="headerlink" href="#file-formats-convergence-studies-convergence-json">#</a></h2>
 <p><code>{ "studies": [ ... ] }</code>. Each study has <code>id</code>, <code>base_case</code>, <code>ratio</code>, <code>quantities</code>, <code>tolerance_percent</code>, <code>dimension</code> (2 or 3), <code>cases</code>, <code>results</code>, <code>failure</code> and <code>run_id</code>. A case has <code>name</code>, <code>dir</code>, <code>status</code> (<code>Queued</code>, <code>Meshing</code>, <code>Solving</code>, <code>Done</code>, <code>Failed(&lt;reason&gt;)</code>), <code>cell_count</code> and <code>final_values</code> (<code>cd</code>, <code>cl</code>, <code>cm</code>). Cases are ordered coarse to fine. A result has <code>quantity</code>, <code>gci</code>, <code>verdict</code> and <code>asymptotic</code>. <code>run_id</code> ties the study to the run it covers.</p>
-<h2 data-number="39.9" id="file-formats-credibility-bases-credibility-json"><span class="header-section-number">39.9</span> Credibility bases: <name>.credibility.json</name><a aria-label="Link to this section" class="headerlink" href="#file-formats-credibility-bases-credibility-json">#</a></h2>
+<h2 data-number="40.9" id="file-formats-credibility-bases-credibility-json"><span class="header-section-number">40.9</span> Credibility bases: <name>.credibility.json</name><a aria-label="Link to this section" class="headerlink" href="#file-formats-credibility-bases-credibility-json">#</a></h2>
 <p><code>{ "runs": { "&lt;run-id&gt;": { "code_verification": "&lt;reference key or null&gt;", "validation": "&lt;text or null&gt;" } } }</code>. The credibility record itself is computed from this file, the studies and the run history.</p>
-<h2 data-number="39.10" id="file-formats-snapshot-store-snapshots"><span class="header-section-number">39.10</span> Snapshot store: <name>.snapshots/</name><a aria-label="Link to this section" class="headerlink" href="#file-formats-snapshot-store-snapshots">#</a></h2>
+<h2 data-number="40.10" id="file-formats-snapshot-store-snapshots"><span class="header-section-number">40.10</span> Snapshot store: <name>.snapshots/</name><a aria-label="Link to this section" class="headerlink" href="#file-formats-snapshot-store-snapshots">#</a></h2>
 <p>Written after every recorded change; used by roll-back and by the suppression of project edits.</p>
 <div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>&lt;name&gt;.snapshots/
   objects/&lt;sha256&gt;        content-addressed blobs; the name is the SHA-256 of the bytes
   entries/&lt;n&gt;.json        the case after change n (large parts refer to objects)
   deltas/&lt;n&gt;.json         the typed change that entry n made, for replay</code></pre></div>
 <p>Every write is atomic. A read of an object verifies the hash.</p>
-<h3 data-number="39.10.1" id="file-formats-rollback-journal-rollback-journal-json"><span class="header-section-number">39.10.1</span> Rollback journal: <name>.rollback-journal.json</name><a aria-label="Link to this section" class="headerlink" href="#file-formats-rollback-journal-rollback-journal-json">#</a></h3>
+<h3 data-number="40.10.1" id="file-formats-rollback-journal-rollback-journal-json"><span class="header-section-number">40.10.1</span> Rollback journal: <name>.rollback-journal.json</name><a aria-label="Link to this section" class="headerlink" href="#file-formats-rollback-journal-rollback-journal-json">#</a></h3>
 <p>Written before an all-or-nothing roll-back or suppression and removed last. It holds <code>prior_project_object</code> (the object with the project file’s earlier bytes), <code>history_lines</code> (the history length before) and <code>entries_before</code> (the highest snapshot entry before). If it exists at open, the program restores all three. The five steps are: journal written, snapshot entry and delta written, history entry appended, project file replaced, journal removed.</p>
-<h2 data-number="39.11" id="file-formats-undo"><span class="header-section-number">39.11</span> Undo<a aria-label="Link to this section" class="headerlink" href="#file-formats-undo">#</a></h2>
+<h2 data-number="40.11" id="file-formats-undo"><span class="header-section-number">40.11</span> Undo<a aria-label="Link to this section" class="headerlink" href="#file-formats-undo">#</a></h2>
 <p>Undo and redo hold in-memory snapshots of the whole project state. They write no file.</p>
-<h2 data-number="39.12" id="file-formats-the-openfoam-case-tree"><span class="header-section-number">39.12</span> The OpenFOAM case tree<a aria-label="Link to this section" class="headerlink" href="#file-formats-the-openfoam-case-tree">#</a></h2>
+<h2 data-number="40.12" id="file-formats-the-openfoam-case-tree"><span class="header-section-number">40.12</span> The OpenFOAM case tree<a aria-label="Link to this section" class="headerlink" href="#file-formats-the-openfoam-case-tree">#</a></h2>
 <p>The case in <code>&lt;project&gt;.case</code> is a normal OpenFOAM case.</p>
-<div class="table-wrap"><table data-num="39.7" id="tbl:case-tree">
-<caption><span class="caption-label">TBL 39.7</span> The case tree.</caption>
+<div class="table-wrap"><table data-num="40.7" id="tbl:case-tree">
+<caption><span class="caption-label">TBL 40.7</span> The case tree.</caption>
 
 <thead>
 <tr class="header">
@@ -658,17 +660,17 @@
 <tr class="even">
 <td><code>.orion-unconfirmed-process</code></td>
 <td>Run, Mesh</td>
-<td>Marker (<a class="xref xref-sec" href="file-formats.html#sec:marker">Section 39.12.1</a>).</td>
+<td>Marker (<a class="xref xref-sec" href="file-formats.html#sec:marker">Section 40.12.1</a>).</td>
 </tr>
 </tbody>
 </table></div>
-<h3 data-number="39.12.1" id="sec:marker"><span class="header-section-number">39.12.1</span> The unconfirmed-process marker<a aria-label="Link to this section" class="headerlink" href="#sec:marker">#</a></h3>
+<h3 data-number="40.12.1" id="sec:marker"><span class="header-section-number">40.12.1</span> The unconfirmed-process marker<a aria-label="Link to this section" class="headerlink" href="#sec:marker">#</a></h3>
 <p>When a stopped mesher or solver cannot be confirmed ended, the program writes <code>.orion-unconfirmed-process</code> in the case folder with the text <code>a stopped process could not be confirmed ended</code>. While it exists nothing may start in, copy or mesh the case. Run <code>wsl --shutdown</code> in a terminal, then click <strong>Solver is gone</strong> on Run &amp; Monitor or Mesh, or delete the file.</p>
-<h2 data-number="39.13" id="file-formats-headless-sweep-files"><span class="header-section-number">39.13</span> Headless sweep files<a aria-label="Link to this section" class="headerlink" href="#file-formats-headless-sweep-files">#</a></h2>
+<h2 data-number="40.13" id="file-formats-headless-sweep-files"><span class="header-section-number">40.13</span> Headless sweep files<a aria-label="Link to this section" class="headerlink" href="#file-formats-headless-sweep-files">#</a></h2>
 <p>The TOML script is documented in <a class="xref xref-sec" href="projects-files.html#sec:headless">Section 19.6</a>. A sweep writes, for each combination, <code>&lt;sweep-stem&gt;-variants/case-NNNN/</code> as a copy of the base case with <code>sweep_params.json</code> (the combination as JSON), <code>mesh.log</code> and <code>run.log</code>. Valid parameters are <code>end_time</code> (<code>endTime</code>), <code>delta_t</code> (<code>deltaT</code>), <code>write_interval</code>, <code>kinematic_viscosity</code> (set in <code>transportProperties</code> or <code>physicalProperties</code>, whichever the base case has), <code>alpha_deg</code>, <code>beta_deg</code> and <code>inlet_speed</code>. Values must be numbers, positive except the two angles, which must be below 90 degrees in size.</p>
-<h2 data-number="39.14" id="file-formats-other-files-orion-writes"><span class="header-section-number">39.14</span> Other files ORION writes<a aria-label="Link to this section" class="headerlink" href="#file-formats-other-files-orion-writes">#</a></h2>
-<div class="table-wrap"><table data-num="39.8" id="tbl:other-files">
-<caption><span class="caption-label">TBL 39.8</span> Other files.</caption>
+<h2 data-number="40.14" id="file-formats-other-files-orion-writes"><span class="header-section-number">40.14</span> Other files ORION writes<a aria-label="Link to this section" class="headerlink" href="#file-formats-other-files-orion-writes">#</a></h2>
+<div class="table-wrap"><table data-num="40.8" id="tbl:other-files">
+<caption><span class="caption-label">TBL 40.8</span> Other files.</caption>
 
 <thead>
 <tr class="header">
@@ -731,14 +733,14 @@
 </tr>
 </tbody>
 </table></div>
-<h2 data-number="39.15" id="file-formats-report-file"><span class="header-section-number">39.15</span> Report file<a aria-label="Link to this section" class="headerlink" href="#file-formats-report-file">#</a></h2>
+<h2 data-number="40.15" id="file-formats-report-file"><span class="header-section-number">40.15</span> Report file<a aria-label="Link to this section" class="headerlink" href="#file-formats-report-file">#</a></h2>
 <p>A report is a PDF or a plain text file, chosen in the file dialog (<strong>PDF report</strong> or <strong>Text report</strong>). The text version, <code>&lt;project&gt;-report.txt</code>, is plain text: the case line (case name, solver, cell count), the run line, the final time, the cut plane, the field summary, the point readout and, when attached, the credibility record (<code>Credibility record — run &lt;run-id&gt;</code> and one line per item).</p>
 
   </div>
 
   <footer class="article-foot">
 <p class="edit-link"><a href="https://github.com/BennyGodwinM/ORION/edit/develop/docs/user-guide/src/53-file-formats.md">Edit this page on GitHub</a></p>    <nav class="pager" aria-label="Previous and next page">
-<a class="pager-prev" rel="prev" href="reference-settings.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 38: Reference: settings and fields</span></a><a class="pager-next" rel="next" href="limitations-and-roadmap.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 40: Limitations and roadmap</span></a>    </nav>
+<a class="pager-prev" rel="prev" href="reference-settings.html"><span class="pager-dir">Previous</span><span class="pager-title">Chapter 39: Reference: settings and fields</span></a><a class="pager-next" rel="next" href="limitations-and-roadmap.html"><span class="pager-dir">Next</span><span class="pager-title">Chapter 41: Limitations and roadmap</span></a>    </nav>
   </footer>
 </article>
   </main>
@@ -761,7 +763,7 @@
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>0c761e868</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>6dc3dd657</code></p>
   </div>
 </footer>
 
