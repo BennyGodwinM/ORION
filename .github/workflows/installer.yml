@@ -85,6 +85,12 @@ jobs:
           }
           "version=$v" >> $env:GITHUB_OUTPUT
 
+      - name: VER-13 release notes and known-issues list (a tag needs both for its version)
+        run: |
+          $mode = if ($env:GITHUB_REF_TYPE -eq 'tag') { '--release' } else { '--development' }
+          cargo run -q --release -p spec-check -- release-docs '${{ steps.version.outputs.version }}' $mode
+          if ($LASTEXITCODE) { throw "release refused: release notes or known issues missing for this version" }
+
       - name: Sign orion.exe (when a certificate is configured, VER-16)
         if: env.HAS_CERT == 'true'
         env:
@@ -154,7 +160,7 @@ jobs:
           if ($p.ExitCode) { throw "setup exited $($p.ExitCode)" }
           $dir = "$env:LOCALAPPDATA\Programs\ORION"
           "ORION_DIR=$dir" >> $env:GITHUB_ENV
-          foreach ($f in 'orion.exe','orion-step.exe','OPENFOAM-NOTICE.txt','THIRD-PARTY-LICENCES.txt','LICENSE.txt','RELEASE-NOTES.md','unins000.exe') {
+          foreach ($f in 'orion.exe','orion-step.exe','OPENFOAM-NOTICE.txt','THIRD-PARTY-LICENCES.txt','LICENSE.txt','RELEASE-NOTES.md','KNOWN-ISSUES.md','unins000.exe') {
             if (-not (Test-Path "$dir\$f")) { throw "$f was not installed in $dir" }
           }
           if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\ORION.lnk")) { throw "no Start menu shortcut" }
@@ -236,6 +242,7 @@ jobs:
           Copy-Item crates\app\src\bundled_assets.txt "$pkg\THIRD-PARTY-ASSETS.txt"
           foreach ($l in Get-ChildItem installer\licences -File) { Copy-Item $l.FullName "$pkg\LICENCE-$($l.Name)" }
           Copy-Item CHANGELOG.md "$pkg\RELEASE-NOTES.md"
+          Copy-Item KNOWN-ISSUES.md "$pkg\KNOWN-ISSUES.md"
           Copy-Item -Recurse target\help "$pkg\help"
           & $tool manifest $pkg $v CHANGELOG.md
           if ($LASTEXITCODE) { throw "orion-release manifest failed" }
@@ -273,6 +280,8 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target\installer\orion-$v-setup.exe dist\
           Copy-Item target\installer\orion-examples-$v.7z dist\
+          Copy-Item CHANGELOG.md "dist\ORION-$v-release-notes.md"
+          Copy-Item KNOWN-ISSUES.md "dist\ORION-$v-known-issues.md"
           # orion.exe and orion-step.exe are delivered inside the installer; their hashes are listed too.
           & target\release\orion.exe version-description dist\orion-$v-setup.exe target\release\orion.exe target\release\orion-step.exe dist\ORION-$v-tool-qualification-kit.md dist\ORION-$v-test-results.txt --out dist\ORION-$v-version-description.md 2>&1 | Out-String | Write-Host
           if ($LASTEXITCODE) { throw "version-description failed" }

@@ -104,6 +104,7 @@ Source: "licences\font-emoji-icon-font-MIT.txt"; DestDir: "{app}"; DestName: "LI
 Source: "licences\font-inter-OFL.txt"; DestDir: "{app}"; DestName: "LICENCE-font-inter-OFL.txt"; Flags: ignoreversion
 Source: "licences\font-jetbrains-mono-OFL.txt"; DestDir: "{app}"; DestName: "LICENCE-font-jetbrains-mono-OFL.txt"; Flags: ignoreversion
 Source: "..\CHANGELOG.md"; DestDir: "{app}"; DestName: "RELEASE-NOTES.md"; Flags: ignoreversion
+Source: "..\KNOWN-ISSUES.md"; DestDir: "{app}"; DestName: "KNOWN-ISSUES.md"; Flags: ignoreversion
 ; UIX-19: the help wiki, opened by the help buttons as local files.
 Source: "{#HelpDir}\*"; DestDir: "{app}\help"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{src}\orion-examples-{#AppVersion}.7z"; DestDir: "{app}\examples"; Flags: external extractarchive recursesubdirs createallsubdirs ignoreversion skipifsourcedoesntexist; Components: examples

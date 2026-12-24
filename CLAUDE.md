@@ -332,6 +332,8 @@ git add <files> && git commit -m "feat: ..."       # Commit after verification
 **Steps:**
 
 1. **Finalize CHANGELOG** — Change `## [X.Y.Z] — UNDER DEVELOPMENT` → `## [X.Y.Z] — YYYY-MM-DD` in `CHANGELOG.md`
+   - Rename `## [Unreleased]` → `## [X.Y.Z]` in `KNOWN-ISSUES.md` (VER-13; `- None known.` if there are none). Check with
+     `cargo run -p spec-check -- release-docs X.Y.Z --release`; the installer workflow refuses a tag without both.
    - Commit: `chore: release vX.Y.Z`
 
 2. **Merge to `main`**

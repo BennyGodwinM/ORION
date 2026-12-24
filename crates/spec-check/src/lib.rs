@@ -11,6 +11,7 @@ pub mod hazard_log;
 pub mod install_size;
 pub mod p0_coverage;
 pub mod qualification_kit;
+pub mod release_docs;
 pub mod traceability;
 
 /// The priorities the specification defines.

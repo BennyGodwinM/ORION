@@ -199,6 +199,41 @@ fn traceability(args: &[String]) -> ! {
     std::process::exit(i32::from(failed));
 }
 
+/// VER-13: `release-docs <version> [--release]` checks that the release notes and the
+/// known-issues list both have a section for the version (see `spec_check::release_docs`).
+fn release_docs(args: &[String]) -> ! {
+    let release = args.iter().any(|a| a == "--release");
+    let Some(version) = args.iter().find(|a| !a.starts_with("--")) else {
+        eprintln!(
+            "Error: release-docs needs a version, for example 'release-docs 0.1.0 --release'."
+        );
+        std::process::exit(2);
+    };
+    let read = |file: &str| match std::fs::read_to_string(file) {
+        Ok(text) => text,
+        Err(e) => {
+            eprintln!(
+                "Error: could not read {file} ({}). Run from the repository root.",
+                e.kind()
+            );
+            std::process::exit(1);
+        }
+    };
+    let found = spec_check::release_docs::problems(
+        version.trim_start_matches('v'),
+        &read("CHANGELOG.md"),
+        &read("KNOWN-ISSUES.md"),
+        release,
+    );
+    for p in &found {
+        eprintln!("Error: {p}");
+    }
+    if found.is_empty() {
+        eprintln!("Release notes and known issues are present for {version}.");
+    }
+    std::process::exit(i32::from(!found.is_empty()));
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("traceability") {
@@ -212,6 +247,9 @@ fn main() {
     }
     if args.first().map(String::as_str) == Some("dependency-scan") {
         dependency_scan(&args[1..]);
+    }
+    if args.first().map(String::as_str) == Some("release-docs") {
+        release_docs(&args[1..]);
     }
     if args.first().map(String::as_str) == Some("qualification-kit") {
         qualification_kit(&args[1..]);

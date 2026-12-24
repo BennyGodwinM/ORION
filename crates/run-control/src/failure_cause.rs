@@ -1,5 +1,6 @@
 //! RUN-12: finds why a solver run failed from its log and exit code, and says it in plain words
-//! with a suggested fix — instead of only "simpleFoam exited with code N".
+//! with a suggested fix — instead of only "simpleFoam exited with code N". Like all user text
+//! (UIX-14), each explanation is plain sentences of at most 25 words (`app/tests/sentence_length.rs`).
 //!
 //! The causes the specification names (floating-point exception, diverged residuals, negative
 //! cell volume, out of memory) plus three more that read the same way in an OpenFOAM log: a full

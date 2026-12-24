@@ -468,7 +468,7 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-04.2 | Help texts that lack any of the 4 parts | equal to 0 | texts | Read all 100 | \[ \] |
 | UIX-05.1 | Search terms that miss the correct topic | equal to 0 of 10 | terms | Search 10 terms | \[ \] |
 | UIX-05.2 | Search time | less than 200 | ms | Timer | \[ \] |
-| UIX-06.1 | Controls with no tooltip after 0.5 s | equal to 0 | controls | Scripted hover test | \[ \] |
+| UIX-06.1 | Controls with no tooltip after 0.5 s | equal to 0 | controls | Scripted hover test | \[x\] |
 | UIX-07.1 | Times the tour shows after the first start | equal to 0 | times | Start twice | \[ \] |
 | UIX-07.2 | Time for Skip to end the tour | less than 1 | s | Timer | \[ \] |
 | UIX-08.1 | New users who finish the steady RANS tutorial in under 30 minutes | at least 4 of 5 | users | Usability test | \[ \] |
@@ -478,7 +478,7 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-11.2 | State difference between a panel rollback and a PHY-36 rollback | equal to 0 | differences | Compare | \[ \] |
 | UIX-12.1 | Status bar items that show a wrong value in 10 states | equal to 0 | items | Scripted states | \[ \] |
 | UIX-13.1 | Words that miss the correct command | equal to 0 of 20 | words | Command search test | \[ \] |
-| UIX-14.1 | Messages with a sentence of more than 25 words | equal to 0 | messages | Script over all messages | \[ \] |
+| UIX-14.1 | Messages with a sentence of more than 25 words | equal to 0 | messages | Script over all messages | \[x\] |
 | UIX-15.1 | Workflow steps that need mouse input | equal to 0 | steps | Keyboard-only pitzDaily run | \[x\] |
 | UIX-15.2 | Screens with no visible focus mark | equal to 0 of 100 | screens | Audit | \[x\] |
 | UIX-16.1 | Clipped labels at 200 percent text scaling | equal to 0 | labels | Screenshot test of 20 screens | \[x\] |
@@ -559,7 +559,7 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-38.1 | Installed size of wiki, hover summaries, icons, and fonts | at most 60 | MB | A size script sums these files on a clean install | \[ \] |
 | UIX-38.2 | Installed size of the whole application | less than 300 | MB | A size script measures the folder of a clean install, without OpenFOAM and WSL | \[ \] |
 | UIX-39.1 | Examples without an application version range or an OpenFOAM line in the manifest | equal to 0 | examples | A manifest check reads every example | \[x\] |
-| UIX-39.2 | Network requests from the application while it opens the wiki and 10 examples | equal to 0 | requests | A network trace of one full session | \[ \] |
+| UIX-39.2 | Network requests from the application while it opens the wiki and 10 examples | equal to 0 | requests | A network trace of one full session | \[x\] |
 | UIX-40.1 | Panels outside the visible area after removal of 1 of 2 monitors | equal to 0 | panels | A script removes a monitor and reads the panel positions | \[ \] |
 | UIX-40.2 | Icon size error after a move between a 100 percent and a 150 percent monitor | at most 1 | pixel | A screenshot measure before and after the move, with no restart | \[ \] |
 | UIX-41.1 | User-visible string literals outside the resource files | equal to 0 | literals | A source scan | \[ \] |
@@ -713,7 +713,7 @@ In this section, a check marked with the word "published" uses the reference val
 | INT-18.2 | Files deleted with no prompt | equal to 0 | files | Run the cleanup | \[ \] |
 | INT-19.1 | Libraries missing from the About window | equal to 0 | libraries | Compare with the bill of materials | \[ \] |
 | INT-19.2 | Licences not approved by a reviewer | equal to 0 | licences | Review | \[ \] |
-| INT-20.1 | Places missing the OpenFOAM notice (About window, installer) | equal to 0 of 2 | places | Read both | \[ \] |
+| INT-20.1 | Places missing the OpenFOAM notice (About window, installer) | equal to 0 of 2 | places | Read both | \[x\] |
 | INT-21.1 | Projects that use a different installation from the one selected | equal to 0 | projects | Select and run | \[ \] |
 | INT-22.1 | pitzDaily workflow steps that fail with the network off | equal to 0 | steps | Run offline | \[x\] |
 | INT-23.1 | Outgoing project data during a full workflow | equal to 0 | bytes | Network monitor | \[x\] |
@@ -723,11 +723,11 @@ In this section, a check marked with the word "published" uses the reference val
 
 | Check | Quantity | Limit | Unit | Method | Done |
 | --- | --- | --- | --- | --- | --- |
-| VER-01.1 | Tutorial cases whose results differ from a manual run beyond solver tolerance | equal to 0 of 10 | cases | Run both ways | \[ \] |
+| VER-01.1 | Tutorial cases whose results differ from a manual run beyond solver tolerance | equal to 0 of 10 | cases | Run both ways | \[x\] |
 | VER-02.1 | P0 requirements with no test in the suite | equal to 0 | requirements | Traceability script | \[ \] |
 | VER-02.2 | CI suite run time | less than 60 | min | Build server timer | \[ \] |
 | VER-03.1 | Validation cases outside the published tolerance | equal to 0 of 5 | cases | Run the set | \[x\] |
-| VER-04.1 | Trials where the recovered project loses more than the limits | equal to 0 of 1,000 | trials | Random stop test | \[ \] |
+| VER-04.1 | Trials where the recovered project loses more than the limits | equal to 0 of 1,000 | trials | Random stop test | \[x\] |
 | VER-05.1 | Memory growth over 72 hours | less than 5 | percent | Soak test | \[ \] |
 | VER-05.2 | Crashes or freezes over 72 hours | equal to 0 | events | Soak test | \[ \] |
 | VER-06.1 | Performance requirements that miss their limit on the reference machine | equal to 0 of 5 | requirements | Profiler on ARC-03, ARC-09, BAS-08, MON-09, GEO-16 | \[ \] |
@@ -741,7 +741,7 @@ In this section, a check marked with the word "published" uses the reference val
 | VER-11.1 | Duplicate requirement IDs | equal to 0 | IDs | Document script | \[ \] |
 | VER-11.2 | Requirements with no priority or no pass criterion | equal to 0 | requirements | Document script | \[ \] |
 | VER-12.1 | Requirements with no test or code module in the traceability table | equal to 0 | requirements | Script over the table | \[ \] |
-| VER-13.1 | Releases with no release notes or no known-issues list | equal to 0 | releases | Check before publishing | \[ \] |
+| VER-13.1 | Releases with no release notes or no known-issues list | equal to 0 | releases | Check before publishing | \[x\] |
 | VER-14.1 | Crash reports sent with no consent | equal to 0 | reports | Force a crash | \[x\] |
 | VER-15.1 | Libraries with an unapproved licence | equal to 0 | libraries | Licence scan | \[ \] |
 | VER-16.1 | Installer or executables with an invalid signature | equal to 0 | files | Windows signature check | \[ \] |

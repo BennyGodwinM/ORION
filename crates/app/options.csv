@@ -13,6 +13,10 @@ mesh.polyhedral,Mesh Workspace,snappyHexMesh stages,Polyhedral mesh,basic
 mesh.rotor_zone,Mesh Workspace,Rotor zone,Rotor zone (MRF),basic
 mesh.rotor_fields,Mesh Workspace,Rotor zone,Rotor origin and axis,basic
 mesh.rotor_rate,Mesh Workspace,Rotor zone,Rotation rate,basic
+mesh.ami_zones,Mesh Workspace,Rotating zones (AMI),Add AMI zone,advanced
+mesh.ami_level,Mesh Workspace,Rotating zones (AMI),Interface refinement level,advanced
+mesh.adaptive_refinement,Mesh Workspace,Adaptive refinement,Refine the mesh while the solver runs,advanced
+mesh.adaptive_unrefine,Mesh Workspace,Adaptive refinement,Unrefine where the field is smooth,advanced
 mesh.layer_count,Mesh Workspace,Boundary layers,Layers per wall patch,basic
 mesh.layer_expansion,Mesh Workspace,Boundary layers,Expansion ratio,basic
 mesh.layer_final,Mesh Workspace,Boundary layers,Final layer thickness,basic
