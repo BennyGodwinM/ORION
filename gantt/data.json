@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-24T08:06:09Z",
+ "generated": "2026-12-24T16:08:01Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "611e7c0",
+ "develop_sha": "12fb76d",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,14 +972,17 @@
  "trace": {
   "rows": 390,
   "status": {
-   "In progress": 39,
+   "In progress": 32,
    "Not started": 8,
-   "Passing": 327,
+   "Passing": 328,
    "Passing (spec in docs/project-file-format.md; version 0 files round trip with no value lost, see 7.4)": 1,
    "In progress (Linux, 10 minutes idle: 175 MB with an 8-triangle project, 514 MB with a 358,800-triangle surface; not measured on Windows, see 7.4)": 1,
    "Passing (every numeric field shows its unit, `test_bas_09_every_numeric_field_shows_its_unit`; conversion, `test_bas_09_*`; see 7.4)": 1,
    "In progress (MSH-17.1 literal limit unreachable, see 7.4)": 1,
    "In progress (RUN-15.1 met on a CPU-only machine; no GPU or AmgX build to run a case, see 7.4)": 1,
+   "Passing (hover audit of 175 screen states, 7,372 controls, 1,966 popups and the dialogs, disabled controls included; tooltip delay at most 0.5 s)": 1,
+   "Passing (script over every shipped string stands in for the writer, see 7.4)": 1,
+   "Passing (manifest check .1; network trace of 10 examples opened and 304 wiki pages, 0 requests, docs/verification/uix-39-network-trace.md)": 1,
    "Passing (51.0 percent fewer shock-region cells at +0.1 percent thickness, real v2406; see 7.4)": 1,
    "Passing (Eglin wing/pylon/store, real v2406 moving mesh: path miss 2.68 percent of travel; see 7.4)": 1,
    "Passing (preCICE: OpenFOAM v2406 + CalculiX, tip swing -0.40 percent; see 7.4)": 1,
@@ -988,9 +991,12 @@
    "Passing (CGNS and VTK files read with the same cell count by ParaView's readers; Post-Processing exports both, stamped, see 7.4)": 1,
    "Passing (real SU2 v8.1.0 against real OpenFOAM v2406 on 800 x 400: drag 4.09 percent apart, limit 5, see 7.4)": 1,
    "Passing (the choice is kept per project, see 7.4)": 1,
+   "Passing (10 OpenFOAM v2406 tutorials, ORION run and manual run give identical final residuals and force coefficients, docs/verification/ver-01-tutorials.md; Linux host, see 7.4)": 1,
    "Passing (five of five within tolerance on OpenFOAM v2406; the step is a numerical benchmark, see 7.4)": 1,
+   "Passing (1,194 kills, 0 over the limits: 1,000 editing, 64 real GUI, 60 simpleFoam, 30 blockMesh, 40 snappyHexMesh; Linux, see 7.4)": 1,
    "Passing (`ver_09_range_test`: 387 limit values refused 0, 1,315 out-of-range values accepted 0; scope in 7.4)": 1,
-   "In progress (tests and modules per row in traceability-tests.md; rows with a gap not yet 0)": 1
+   "In progress (tests and modules per row in traceability-tests.md; rows with a gap not yet 0)": 1,
+   "Passing (KNOWN-ISSUES.md; the installer workflow refuses a tag without both documents)": 1
   },
   "families": {
    "ADV": {
@@ -9541,6 +9547,51 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 646,
+   "title": "docs: refresh README status (develop 611e7c0)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/646",
+   "created": "2026-12-24T08:06:27Z",
+   "merged": "2026-12-24T08:06:35Z",
+   "closed": "2026-12-24T08:06:35Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/readme-status-1224b",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 647,
+   "title": "Close VER-01, VER-04, VER-13, UIX-06, UIX-39, INT-20, UIX-14; fix solver choice, autosave, hidden mesh sections",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/647",
+   "created": "2026-12-24T08:44:20Z",
+   "merged": "2026-12-24T10:03:42Z",
+   "closed": "2026-12-24T10:03:42Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-k8khuo",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 648,
+   "title": "INT-15, BAS-08, ARC-10 Passing; one vector icon set (UIX-31); cluster copy-back fixes",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/648",
+   "created": "2026-12-24T12:53:47Z",
+   "merged": null,
+   "closed": null,
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-k8khuo",
+   "author": "BennyGodwinM",
+   "state": "open",
+   "kind": "mvp",
+   "landed": null
   }
  ],
  "issues": [
@@ -11792,7 +11843,7 @@
   "2026-12-21": 85,
   "2026-12-22": 373,
   "2026-12-23": 30,
-  "2026-12-24": 6
+  "2026-12-24": 24
  },
  "annotations": [
   {
@@ -11840,12 +11891,7 @@
   {
    "title": "Refresh Gantt, README and contracts",
    "state": "working",
-   "updated": "2026-12-24T08:05:29Z"
-  },
-  {
-   "title": "Finish remaining in-progress requirements",
-   "state": "working",
-   "updated": "2026-12-24T07:57:15Z"
+   "updated": "2026-12-24T16:07:25Z"
   }
  ]
 }
