@@ -169,7 +169,11 @@ impl DerivativePanel {
                         request.alpha0_deg,
                         request.beta0_deg
                     ));
-                    if ui.button(EXPORT_LABEL).clicked() {
+                    if ui
+                        .button(EXPORT_LABEL)
+                        .on_hover_text("Save the derivatives table as a CSV file")
+                        .clicked()
+                    {
                         self.export_request = true;
                     }
                     Self::render_groups(ui, groups);
@@ -193,12 +197,15 @@ impl DerivativePanel {
                     value,
                     String::new(),
                     NO_PARAMETER,
-                );
+                )
+                .on_hover_text("Use no parameter for this angle");
                 for p in &r.parameter_names {
-                    crate::widgets::selectable::selectable_value(ui, value, p.clone(), p.as_str());
+                    crate::widgets::selectable::selectable_value(ui, value, p.clone(), p.as_str())
+                        .on_hover_text(format!("Read the angle from the parameter {p}"));
                 }
             })
             .response
+            .on_hover_text(format!("{label}: the parameter that holds this angle"))
             .labelled_by(l.id);
     }
 
@@ -214,10 +221,12 @@ impl DerivativePanel {
                             &mut self.sweep,
                             p.clone(),
                             p.as_str(),
-                        );
+                        )
+                        .on_hover_text(format!("Take derivatives along the parameter {p}"));
                     }
                 })
                 .response
+                .on_hover_text("The swept parameter the derivatives are taken against")
                 .labelled_by(l.id);
             Self::param_combo(
                 ui,
@@ -237,17 +246,26 @@ impl DerivativePanel {
         ui.horizontal_wrapped(|ui| {
             let l = ui.label("Reference alpha0 (deg)");
             ui.add(egui::DragValue::new(&mut self.alpha0_deg).speed(0.1))
-                .labelled_by(l.id);
+                .labelled_by(l.id)
+                .on_hover_text("Angle of attack at which derivatives are taken");
             let l = ui.label("beta0 (deg)");
             ui.add(egui::DragValue::new(&mut self.beta0_deg).speed(0.1))
-                .labelled_by(l.id);
+                .labelled_by(l.id)
+                .on_hover_text("Sideslip angle at which derivatives are taken");
             ui.label("Axes");
-            ui.checkbox(&mut self.body, "Body");
-            ui.checkbox(&mut self.stability, "Stability");
-            ui.checkbox(&mut self.wind, "Wind");
+            ui.checkbox(&mut self.body, "Body")
+                .on_hover_text("Report forces and moments in body axes");
+            ui.checkbox(&mut self.stability, "Stability")
+                .on_hover_text("Report forces and moments in stability axes");
+            ui.checkbox(&mut self.wind, "Wind")
+                .on_hover_text("Report forces and moments in wind axes");
         });
         ui.horizontal(|ui| {
-            if ui.button(COMPUTE_LABEL).clicked() {
+            if ui
+                .button(COMPUTE_LABEL)
+                .on_hover_text("Work out the stability derivatives from the finished cases")
+                .clicked()
+            {
                 self.compute(r);
             }
             crate::option_help::button(ui, "study.derivatives");

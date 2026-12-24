@@ -195,6 +195,7 @@ impl AllSettingsScreen {
                             .id(Self::search_id())
                             .desired_width(240.0),
                     )
+                    .on_hover_text("Type to show only the matching settings")
                     .labelled_by(label.id);
                 order.push(search.id);
             });
@@ -220,6 +221,7 @@ impl AllSettingsScreen {
                                                 .max(130.0),
                                         ),
                                 )
+                                .on_hover_text("Type the value of this setting")
                                 .labelled_by(label.id);
                             order.push(field.id);
                             if self.focus_first_refused
@@ -254,10 +256,16 @@ impl AllSettingsScreen {
                 });
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                let s = ui.button(SAVE_LABEL);
-                let c = ui.button(CLOSE_LABEL);
-                let r = ui.button(RESET_ALL_LABEL);
-                let f = ui.button(RELOAD_LABEL);
+                let s = ui.button(SAVE_LABEL).on_hover_text("Keep these settings");
+                let c = ui
+                    .button(CLOSE_LABEL)
+                    .on_hover_text("Close without saving these settings (Escape)");
+                let r = ui
+                    .button(RESET_ALL_LABEL)
+                    .on_hover_text("Return every setting to its default");
+                let f = ui
+                    .button(RELOAD_LABEL)
+                    .on_hover_text("Read the settings from the file again");
                 order.extend([s.id, c.id, r.id, f.id]);
                 if self.needs_initial_focus {
                     // The safe control first: closing changes nothing.

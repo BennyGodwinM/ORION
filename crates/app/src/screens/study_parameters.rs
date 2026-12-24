@@ -221,7 +221,8 @@ impl StudyParameters {
                                     ui.add(
                                         DragValue::new(&mut e.value).speed(step).max_decimals(6),
                                     )
-                                    .labelled_by(name_label.id);
+                                    .labelled_by(name_label.id)
+                                    .on_hover_text(format!("Value of {} in the case", p.name));
                                     ui.label(shown_unit(p.unit()));
                                 }
                             });
@@ -317,7 +318,8 @@ impl StudyParameters {
                             &mut self.draft.kind,
                             kind,
                             kind.label(),
-                        );
+                        )
+                        .on_hover_text(crate::option_hints::parameter_kind(kind));
                     }
                 })
                 .response
@@ -448,7 +450,8 @@ fn render_hinge_row(
                                 &mut h.patch,
                                 patch.clone(),
                                 patch.as_str(),
-                            );
+                            )
+                            .on_hover_text(format!("Turn the patch {patch} about the hinge"));
                         }
                     })
                     .response

@@ -54,7 +54,7 @@ mod force_comparison;
 pub use force_comparison::{
     comparison_lines, ForceComparisonPanel, FORCE_COMPARISON_BUTTON, FORCE_COMPARISON_TITLE,
 };
-mod volume;
+pub(crate) mod volume;
 pub use volume::{
     VolumeDetail, VolumeState, SHOW_VOLUME_LABEL, VOLUME_DETAIL_LABEL, VOLUME_FIELD_LABEL,
     VOLUME_OPACITY_LABEL, VOLUME_STRENGTH_LABEL,
@@ -2549,7 +2549,8 @@ impl PostProcessing {
                 .selected_text(mode.label())
                 .show_ui(ui, |ui| {
                     for m in ColourRangeMode::ALL {
-                        crate::widgets::selectable::selectable_value(ui, &mut mode, m, m.label());
+                        crate::widgets::selectable::selectable_value(ui, &mut mode, m, m.label())
+                            .on_hover_text(crate::option_hints::colour_range(m));
                     }
                 })
                 .response
@@ -2563,7 +2564,8 @@ impl PostProcessing {
                 .selected_text(map.label())
                 .show_ui(ui, |ui| {
                     for m in theme::ColourMap::ALL {
-                        crate::widgets::selectable::selectable_value(ui, &mut map, m, m.label());
+                        crate::widgets::selectable::selectable_value(ui, &mut map, m, m.label())
+                            .on_hover_text(crate::option_hints::colour_map(m));
                     }
                 })
                 .response
@@ -2749,7 +2751,8 @@ impl PostProcessing {
                 .selected_text(normal.label())
                 .show_ui(ui, |ui| {
                     for n in PlaneNormal::ALL {
-                        crate::widgets::selectable::selectable_value(ui, &mut normal, n, n.label());
+                        crate::widgets::selectable::selectable_value(ui, &mut normal, n, n.label())
+                            .on_hover_text(crate::option_hints::plane_normal(n));
                     }
                 })
                 .response
@@ -3485,7 +3488,8 @@ impl PostProcessing {
                             &mut chosen,
                             name.clone(),
                             name,
-                        );
+                        )
+                        .on_hover_text(format!("Draw arrows from the field {name}"));
                     }
                 })
                 .response
@@ -3592,7 +3596,8 @@ impl PostProcessing {
                             &mut chosen,
                             name.clone(),
                             shown,
-                        );
+                        )
+                        .on_hover_text(format!("Draw contour lines of the field {name}"));
                     }
                 })
                 .response
@@ -3766,7 +3771,8 @@ impl PostProcessing {
                             &mut chosen,
                             name.clone(),
                             shown,
-                        );
+                        )
+                        .on_hover_text(format!("Draw the iso-surface of the field {name}"));
                     }
                 })
                 .response
@@ -3993,7 +3999,8 @@ impl PostProcessing {
                             &mut chosen,
                             name.clone(),
                             shown,
-                        );
+                        )
+                        .on_hover_text(format!("Trace streamlines of the field {name}"));
                     }
                 })
                 .response
@@ -4227,7 +4234,8 @@ impl PostProcessing {
                         &mut color_field,
                         name.clone(),
                         shown,
-                    );
+                    )
+                    .on_hover_text(format!("Colour the view by the field {name}"));
                 }
             })
             .response
@@ -5145,7 +5153,8 @@ impl PostProcessing {
                                     &mut self.line.variable,
                                     Some(v.clone()),
                                     label.as_str(),
-                                );
+                                )
+                                .on_hover_text(format!("Plot {label} along the line"));
                             }
                         })
                         .response
@@ -5399,7 +5408,8 @@ impl PostProcessing {
                         &mut self.selected_field,
                         field,
                         field.label(),
-                    );
+                    )
+                    .on_hover_text(crate::option_hints::derived_field(field));
                 }
             })
             .response
@@ -5539,7 +5549,8 @@ impl PostProcessing {
                             &mut frame.system,
                             system,
                             system.label(),
-                        );
+                        )
+                        .on_hover_text(crate::option_hints::axis_system(system));
                     }
                 })
                 .response

@@ -73,9 +73,15 @@ impl CrashPrompt {
             }
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                let l = ui.button(LATER_LABEL);
-                let s = ui.button(SAVE_LABEL);
-                let d = ui.button(DELETE_LABEL);
+                let l = ui
+                    .button(LATER_LABEL)
+                    .on_hover_text("Keep the report and ask at the next start");
+                let s = ui
+                    .button(SAVE_LABEL)
+                    .on_hover_text("Save a copy of the report where you choose");
+                let d = ui
+                    .button(DELETE_LABEL)
+                    .on_hover_text("Delete the report without saving a copy");
                 order.extend([l.id, s.id, d.id]);
                 if focus {
                     l.request_focus();

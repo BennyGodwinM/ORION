@@ -504,6 +504,34 @@ pub fn residual_marker_points(points: &[[f64; 2]], index: usize) -> Vec<[f64; 2]
         .collect()
 }
 
+/// A plot's legend, drawn above it: one key and switch per series, in `names` order, so that
+/// each entry carries a tooltip (UIX-06), which the plot library's own legend cannot. Returns
+/// the names switched off, which the plot then leaves out.
+pub fn toggle_legend(ui: &mut egui::Ui, id: &str, names: &[String]) -> BTreeSet<String> {
+    let id = egui::Id::new(("plot_legend", id));
+    let mut hidden: BTreeSet<String> = ui.data_mut(|d| d.get_temp(id)).unwrap_or_default();
+    let dark = ui.visuals().dark_mode;
+    ui.horizontal_wrapped(|ui| {
+        for (index, name) in names.iter().enumerate() {
+            line_key(ui, index, dark);
+            let mut shown = !hidden.contains(name);
+            if ui
+                .checkbox(&mut shown, name)
+                .on_hover_text(format!("Show or hide {name} in the plot"))
+                .changed()
+            {
+                if shown {
+                    hidden.remove(name);
+                } else {
+                    hidden.insert(name.clone());
+                }
+            }
+        }
+    });
+    ui.data_mut(|d| d.insert_temp(id, hidden.clone()));
+    hidden
+}
+
 /// UIX-18: a short sample of residual line `index` (its colour, dash and marker), drawn as the
 /// key beside the field's name.
 pub fn line_key(ui: &mut egui::Ui, index: usize, dark: bool) {

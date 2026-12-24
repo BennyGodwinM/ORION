@@ -44,12 +44,55 @@ pub(super) fn controls(ctx: &egui::Context) -> Vec<Control> {
 /// [`controls`] and the disabled ones, with the disabled labels that stand in for controls.
 fn all_controls(ctx: &egui::Context) -> Vec<Control> {
     use egui::WidgetType as T;
+    // The areas of the windows, read first: the context's lock cannot be taken twice.
+    let layers: Vec<egui::LayerId> = ctx.viewport(|v| v.prev_frame.widgets.layer_ids().collect());
+    let areas: std::collections::HashMap<egui::LayerId, egui::Rect> = ctx.memory(|m| {
+        layers
+            .iter()
+            .filter_map(|l| Some((*l, m.area_rect(l.id)?)))
+            .collect()
+    });
     ctx.viewport(|v| {
         let widgets = &v.prev_frame.widgets;
         let mut out = Vec::new();
         for layer in widgets.layer_ids() {
             for w in widgets.get_layer(layer) {
                 let Some(info) = widgets.info(w.id) else {
+                    // A hand-made control that egui knows nothing about (a panel's tab, its
+                    // close button, a tree's fold triangle): anything small that takes a click.
+                    // Larger or thinner surfaces are views, splitters, backdrops and window
+                    // frames, which are not controls.
+                    let size = w.interact_rect.size();
+                    // A window's title bar moves the window: not a control.
+                    let title_bar = layer.order != egui::Order::Background
+                        && areas.get(&layer).is_some_and(|area| {
+                            w.interact_rect.top() - area.top() < 14.0
+                                && w.interact_rect.width() > area.width() * 0.6
+                        });
+                    // The further rows of a wrapped label: egui gives each row an id of its own
+                    // with no type. It starts where the label's row above it ends.
+                    let label_row = w.sense.drag
+                        && widgets.get_layer(layer).any(|above| {
+                            widgets.info(above.id).is_some_and(|i| i.typ == T::Label)
+                                && (above.rect.left() - w.rect.left()).abs() < 1.0
+                                && (above.rect.bottom() - w.rect.top()).abs() < 1.0
+                        });
+                    if w.enabled
+                        && !title_bar
+                        && !label_row
+                        && w.sense.click
+                        && (10.0..=400.0).contains(&size.x)
+                        && (10.0..=40.0).contains(&size.y)
+                    {
+                        out.push(Control {
+                            id: w.id,
+                            rect: w.interact_rect,
+                            kind: "Surface".to_string(),
+                            label: String::new(),
+                            enabled: true,
+                            layer,
+                        });
+                    }
                     continue;
                 };
                 let interactive = matches!(
@@ -92,28 +135,45 @@ fn all_controls(ctx: &egui::Context) -> Vec<Control> {
     })
 }
 
-/// Whether a tooltip layer is showing.
-fn tooltip_showing(ctx: &egui::Context) -> bool {
+/// The layers drawn at the tooltip level: tooltips, and the modal dialog windows, which use the
+/// same level so that they sit above their backdrop.
+fn tooltip_layers(ctx: &egui::Context) -> Vec<egui::LayerId> {
     ctx.memory(|m| {
         m.areas()
             .visible_layer_ids()
-            .iter()
-            .any(|l| l.order == egui::Order::Tooltip)
+            .into_iter()
+            .filter(|l| l.order == egui::Order::Tooltip)
+            .collect()
     })
 }
 
 /// UIX-06.1: the pointer has rested this long, in seconds, when a tooltip must be showing.
 const UIX_06_DELAY: f64 = 0.5;
 
-/// Hovers `control` for [`UIX_06_DELAY`]. `Some(hit)` is whether it showed a tooltip by then;
-/// `None` when the pointer did not land on that control (covered, or clipped).
+/// [`hover_once`], again while the pointer misses: a window still taking its place on a small
+/// screen moves its rows between the aim and the hover.
 fn hover(
     ctx: &egui::Context,
     app: &mut OrionApp,
     control: &Control,
     clock: &mut f64,
 ) -> Option<bool> {
-    let at = control.rect.center();
+    // The middle first, then near the top: a scroll bar that floats over the last row of a
+    // scrolling table covers the lower half of its controls.
+    [0.5, 0.5, 0.2]
+        .into_iter()
+        .find_map(|height| hover_once(ctx, app, control, height, clock))
+}
+
+/// Hovers `control` for [`UIX_06_DELAY`]. `Some(hit)` is whether it showed a tooltip by then;
+/// `None` when the pointer did not land on that control (covered, or clipped).
+fn hover_once(
+    ctx: &egui::Context,
+    app: &mut OrionApp,
+    control: &Control,
+    height: f32,
+    clock: &mut f64,
+) -> Option<bool> {
     // Away first, so the tooltip delay starts afresh.
     *clock += 1.0;
     frame_at(ctx, app, vec![egui::Event::PointerGone], *clock);
@@ -121,8 +181,26 @@ fn hover(
     // would cover a neighbour from the pointer.
     *clock += 0.05;
     frame_at(ctx, app, vec![], *clock);
-    *clock += 0.05;
-    frame_at(ctx, app, vec![egui::Event::PointerMoved(at)], *clock);
+    // Where the control is now: a window still taking its size moves its rows.
+    let rect = ctx
+        .viewport(|v| {
+            v.prev_frame
+                .widgets
+                .get(control.id)
+                .map(|w| w.interact_rect)
+        })
+        .filter(|r| r.area() >= 1.0)
+        .unwrap_or(control.rect);
+    let at = egui::pos2(rect.center().x, rect.min.y + rect.height() * height);
+    // What is at the tooltip level before the pointer arrives is no tooltip of this control.
+    let before = tooltip_layers(ctx);
+    // Three positions close together, so egui sees the pointer move and then rest: a pointer
+    // that only appears counts as never having moved, which after any click suppresses every
+    // tooltip.
+    for pos in [at + egui::vec2(1.0, 0.0), at + egui::vec2(0.5, 0.0), at] {
+        *clock += 0.02;
+        frame_at(ctx, app, vec![egui::Event::PointerMoved(pos)], *clock);
+    }
     // A disabled control takes no click or drag: egui shows its hover text when the pointer is
     // in its rectangle and nothing covers it.
     let landed = if control.enabled {
@@ -131,14 +209,14 @@ fn hover(
                 || v.hits.drag.as_ref().is_some_and(|w| w.id == control.id)
         })
     } else {
-        ctx.rect_contains_pointer(control.layer, control.rect)
+        ctx.rect_contains_pointer(control.layer, rect)
     };
     let arrived = *clock;
     let mut shown = false;
     for rested in [UIX_06_DELAY / 2.0, UIX_06_DELAY] {
         *clock = arrived + rested;
         frame_at(ctx, app, vec![], *clock);
-        shown |= tooltip_showing(ctx);
+        shown |= tooltip_layers(ctx).iter().any(|l| !before.contains(l));
     }
     landed.then_some(shown)
 }
@@ -161,14 +239,17 @@ fn missing_on_active_screen(
         f64::from(delay) <= UIX_06_DELAY,
         "the tooltip delay is {delay} s"
     );
+    // Every option of a long drop-down list shows at once, so none is scrolled out of reach.
+    ctx.style_mut(|s| s.spacing.combo_height = 4000.0);
     let mut list = all_controls(ctx);
-    // Behind a modal dialog the whole window is disabled and out of reach.
+    // A dialog's own window is walked; the screen behind it is walked on its own.
     if dialog {
-        list.retain(|c| c.enabled || c.layer.order != egui::Order::Background);
+        list.retain(|c| c.layer.order != egui::Order::Background);
     }
     // A group's header names what it holds: it needs no tooltip (it is in the keyboard audit).
     list.retain(|c| c.kind != "CollapsingHeader");
     list.sort_by(|a, b| a.rect.min.y.total_cmp(&b.rect.min.y));
+    let openable: Vec<Control> = list.iter().filter(|c| c.enabled).cloned().collect();
     let total = list.len();
     let disabled = list.iter().filter(|c| !c.enabled).count();
     let mut missing = Vec::new();
@@ -176,7 +257,10 @@ fn missing_on_active_screen(
         let shown = hover(ctx, app, &c, clock);
         let state = if c.enabled { "" } else { "disabled " };
         if shown.is_none() {
-            missing.push(format!("UNREACHED {state}{} '{}'", c.kind, c.label));
+            missing.push(format!(
+                "UNREACHED {state}{} '{}' {:?} {:?}",
+                c.kind, c.label, c.rect, c.layer.order
+            ));
         }
         if shown == Some(false) {
             // A control with no label of its own is named by the closest text before it on its row.
@@ -194,10 +278,140 @@ fn missing_on_active_screen(
             } else {
                 String::new()
             };
-            missing.push(format!("{state}{} '{}'{near}", c.kind, c.label));
+            missing.push(format!(
+                "{state}{} '{}'{near} {:?} {:?}",
+                c.kind, c.label, c.rect, c.layer.order
+            ));
         }
     }
+    missing_in_popups(ctx, app, clock, &openable, dialog, &mut missing);
     (total, disabled, missing)
+}
+
+thread_local! {
+    /// The popups the audit opened and the controls it hovered inside them.
+    static POPUPS: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
+}
+
+/// The buttons that open a menu. `test_uix_06_menu_openers_are_listed` holds this list to the
+/// source. Option help buttons ("Help on ...") open a popup and are opened too.
+const MENU_BUTTONS: [&str; 2] = ["Project", "Add Zone"];
+
+/// A press and release of `button` on `at`, then the frames a popup needs to take its size.
+fn click_on(
+    ctx: &egui::Context,
+    app: &mut OrionApp,
+    clock: &mut f64,
+    at: egui::Pos2,
+    button: egui::PointerButton,
+) {
+    let press = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    // Well apart from the last click, so that two never make a double click.
+    *clock += 1.0;
+    frame_at(ctx, app, vec![egui::Event::PointerMoved(at)], *clock);
+    *clock += 0.05;
+    frame_at(ctx, app, vec![press(true)], *clock);
+    *clock += 0.05;
+    frame_at(ctx, app, vec![press(false)], *clock);
+    for _ in 0..2 {
+        *clock += 0.05;
+        frame_at(ctx, app, vec![], *clock);
+    }
+}
+
+/// Closes the open popup: Escape on a screen; in a dialog, where Escape would also cancel the
+/// dialog, a click on the dimmed corner outside it.
+fn close_popups(ctx: &egui::Context, app: &mut OrionApp, clock: &mut f64, dialog: bool) {
+    ctx.memory_mut(|m| m.close_popup());
+    if dialog {
+        let at = ctx.screen_rect().max - egui::vec2(2.0, 2.0);
+        click_on(ctx, app, clock, at, egui::PointerButton::Primary);
+        return;
+    }
+    for pressed in [true, false] {
+        *clock += 0.1;
+        let escape = egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frame_at(ctx, app, vec![escape], *clock);
+    }
+    *clock += 0.1;
+    frame_at(ctx, app, vec![], *clock);
+}
+
+/// Opens every drop-down list, menu and right-click menu of the screen and hovers each control
+/// inside it.
+fn missing_in_popups(
+    ctx: &egui::Context,
+    app: &mut OrionApp,
+    clock: &mut f64,
+    openers: &[Control],
+    dialog: bool,
+    missing: &mut Vec<String>,
+) {
+    let ids = |ctx: &egui::Context| -> std::collections::HashSet<egui::Id> {
+        all_controls(ctx).iter().map(|c| c.id).collect()
+    };
+    for opener in openers {
+        let primary = opener.kind == "ComboBox"
+            || MENU_BUTTONS.contains(&opener.label.as_str())
+            || (opener.kind == "Button" && opener.label.starts_with("Help on "));
+        let buttons: &[egui::PointerButton] = if primary {
+            &[egui::PointerButton::Primary, egui::PointerButton::Secondary]
+        } else {
+            &[egui::PointerButton::Secondary]
+        };
+        for &button in buttons {
+            let before = ids(ctx);
+            click_on(ctx, app, clock, opener.rect.center(), button);
+            let inside: Vec<Control> = all_controls(ctx)
+                .into_iter()
+                .filter(|c| c.layer.order == egui::Order::Foreground && !before.contains(&c.id))
+                .filter(|c| c.kind != "Surface" && c.kind != "CollapsingHeader")
+                .collect();
+            let what = format!("{button:?} on {} '{}'", opener.kind, opener.label);
+            if inside.is_empty() {
+                // A list with nothing to choose from opens empty.
+                if opener.kind == "ComboBox"
+                    && button == egui::PointerButton::Primary
+                    && !ctx.memory(|m| m.any_popup_open())
+                {
+                    missing.push(format!(
+                        "UNOPENED {what} {:?} {:?}",
+                        opener.rect, opener.layer.order
+                    ));
+                } else if ctx.memory(|m| m.any_popup_open()) {
+                    close_popups(ctx, app, clock, dialog);
+                }
+                continue;
+            }
+            POPUPS.with(|p| {
+                let (popups, items) = p.get();
+                p.set((popups + 1, items + inside.len()));
+            });
+            for item in &inside {
+                match hover(ctx, app, item, clock) {
+                    Some(true) => {}
+                    shown => missing.push(format!(
+                        "{}{what} > {} '{}'",
+                        if shown.is_none() { "UNREACHED " } else { "" },
+                        item.kind,
+                        item.label
+                    )),
+                }
+            }
+            close_popups(ctx, app, clock, dialog);
+        }
+    }
 }
 
 /// Every screen state the audits visit, in the order the report lists them.
@@ -375,8 +589,13 @@ fn audit_everything() -> Vec<String> {
         };
     walk_screens(&mut visit);
     result_states::walk(&mut visit);
+    dialog_states::walk(&mut visit);
     report
 }
+
+/// The confirmation, recovery and other dialogs, and the finished states of the optional tools.
+#[path = "tooltip_dialogs.rs"]
+mod dialog_states;
 
 /// The screen states with results, locked controls and opened groups.
 #[path = "tooltip_states.rs"]
@@ -403,7 +622,14 @@ fn test_uix_06_every_control_shows_a_tooltip() {
     let screens = counts.len();
     let controls: usize = counts.iter().map(|c| c.0).sum();
     let disabled: usize = counts.iter().map(|c| c.1).sum();
+    let (popups, items) = POPUPS.with(|p| p.get());
     println!("audited {screens} states, {controls} controls, {disabled} disabled");
+    println!("opened {popups} popups, {items} controls inside them");
+    assert!(popups >= 400, "only {popups} popups were opened");
+    assert!(
+        items >= 2000,
+        "only {items} controls inside popups were hovered"
+    );
     assert!(screens >= 90, "only {screens} screens were audited");
     assert!(controls >= 2000, "only {controls} controls were audited");
     assert!(
@@ -413,13 +639,89 @@ fn test_uix_06_every_control_shows_a_tooltip() {
     let bad: Vec<&String> = report
         .iter()
         .filter(|l| !l.ends_with(" disabled"))
-        .filter(|l| !(l.starts_with("dialog ") && l.contains(": UNREACHED")))
         .collect();
     assert!(
         bad.is_empty(),
         "{} controls without a tooltip: {bad:#?}",
         bad.len()
     );
+}
+
+/// UIX-06: the audit opens the menus named in [`MENU_BUTTONS`]; a new `menu_button` in the
+/// app has to be added there.
+#[test]
+fn test_uix_06_menu_openers_are_listed() {
+    let mut dirs = vec![std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src")];
+    let mut found = std::collections::BTreeSet::new();
+    let call = concat!("menu_", "button(\"");
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                let text = std::fs::read_to_string(&path).unwrap();
+                for rest in text.split(call).skip(1) {
+                    found.insert(rest.split('"').next().unwrap().to_string());
+                }
+            }
+        }
+    }
+    let listed: std::collections::BTreeSet<String> =
+        MENU_BUTTONS.iter().map(|s| s.to_string()).collect();
+    assert_eq!(found, listed);
+}
+
+/// UIX-06: the native menu bar is drawn by Windows, where the harness cannot hover and no item
+/// takes a tooltip. Each of ORION's own items therefore runs a command that the command palette
+/// lists, and the hover audit walks the palette's rows. The rest of the bar is Windows' own
+/// standard items (Close, Undo, Redo, Cut, Copy, Paste, Select All, Minimize).
+#[test]
+fn test_uix_06_every_native_menu_item_has_a_palette_command() {
+    use crate::command_palette::{CommandId as C, COMMANDS};
+    let _menu_lock = lock_native_menu();
+    let m = build_native_menu_unlocked();
+    let pairs = [
+        (&m.about_id, C::About),
+        (&m.help_id, C::Help),
+        (&m.new_project_id, C::NewProject),
+        (&m.open_project_id, C::OpenProject),
+        (&m.import_case_id, C::ImportCase),
+        (&m.save_id, C::Save),
+        (&m.save_as_id, C::SaveAs),
+        (&m.export_report_id, C::ExportReport),
+        (&m.settings_id, C::Settings),
+        (&m.export_case_id, C::ExportCase),
+        (&m.run_id, C::Run),
+        (&m.stop_id, C::Stop),
+        (&m.quit_id, C::Quit),
+        (&m.reset_layout_id, C::ResetLayout),
+        (&m.layouts_id, C::Layouts),
+        (&m.compact_toolbar_id, C::CompactToolbar),
+    ];
+    fn own(items: Vec<muda::MenuItemKind>, out: &mut Vec<muda::MenuId>) {
+        for item in items {
+            match item {
+                muda::MenuItemKind::MenuItem(i) => out.push(i.id().clone()),
+                muda::MenuItemKind::Submenu(sub) => own(sub.items(), out),
+                _ => {}
+            }
+        }
+    }
+    let mut items = Vec::new();
+    own(m.menu.items(), &mut items);
+    assert_eq!(
+        items.len(),
+        pairs.len(),
+        "a menu item has no palette command"
+    );
+    for id in items {
+        let command = pairs.iter().find(|(i, _)| **i == id).map(|(_, c)| *c);
+        assert!(
+            command.is_some_and(|c| COMMANDS.iter().any(|p| p.id == c)),
+            "menu item {id:?} has no palette command"
+        );
+    }
 }
 
 /// What the keyboard walk found on one screen.

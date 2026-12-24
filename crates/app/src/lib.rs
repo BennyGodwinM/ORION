@@ -36,6 +36,7 @@ pub mod mesh_currency;
 pub mod mesh_export;
 pub mod network_policy;
 pub mod option_help;
+pub mod option_hints;
 pub mod option_panel;
 pub mod parametric_cad;
 pub mod picking;

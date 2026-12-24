@@ -772,7 +772,8 @@ impl TemplateForm {
                                     &mut self.pulse_outlet,
                                     o,
                                     o.label(),
-                                );
+                                )
+                                .on_hover_text(crate::option_hints::pulse_outlet(o));
                             }
                         })
                         .response
@@ -843,7 +844,8 @@ impl TemplateForm {
                                     &mut self.gas,
                                     g,
                                     g.label(),
-                                );
+                                )
+                                .on_hover_text(crate::option_hints::gas(g));
                             }
                         })
                         .response
@@ -853,7 +855,8 @@ impl TemplateForm {
                     ui.checkbox(
                         &mut self.gas_internal_energy,
                         "Internal energy (rhoCentralFoam) instead of enthalpy",
-                    );
+                    )
+                    .on_hover_text("Solve for internal energy rather than enthalpy");
                 });
                 ui.horizontal_wrapped(|ui| {
                     field(
@@ -901,7 +904,8 @@ impl TemplateForm {
                                     &mut self.template,
                                     t,
                                     t.label(),
-                                );
+                                )
+                                .on_hover_text(crate::option_hints::template(t));
                             }
                         })
                         .response

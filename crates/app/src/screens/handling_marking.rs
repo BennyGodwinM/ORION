@@ -102,14 +102,19 @@ impl MarkingEditor {
                         &mut self.draft.distribution,
                         None,
                         NO_STATEMENT,
-                    );
+                    )
+                    .on_hover_text("Put no distribution statement on this project");
                     for d in Distribution::ALL {
                         crate::widgets::selectable::selectable_value(
                             ui,
                             &mut self.draft.distribution,
                             Some(d),
                             format!("Statement {}", d.letter()),
-                        );
+                        )
+                        .on_hover_text(format!(
+                            "Mark the project with distribution statement {}",
+                            d.letter()
+                        ));
                     }
                 })
                 .response

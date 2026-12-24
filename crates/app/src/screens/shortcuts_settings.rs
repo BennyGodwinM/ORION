@@ -223,6 +223,7 @@ impl ShortcutsScreen {
                             .id(Self::search_id())
                             .desired_width(240.0),
                     )
+                    .on_hover_text("Type to show only the matching commands")
                     .labelled_by(label.id);
                 order.push(search.id);
             });
@@ -256,6 +257,9 @@ impl ShortcutsScreen {
                                                     .id(Self::field_id(e.name))
                                                     .desired_width(180.0),
                                             )
+                                            .on_hover_text(
+                                                "Type the key combination for this command",
+                                            )
                                             .labelled_by(label.id);
                                         order.push(field.id);
                                         if self.focus_first_refused
@@ -265,7 +269,9 @@ impl ShortcutsScreen {
                                             self.focus_first_refused = false;
                                             self.needs_initial_focus = false;
                                         }
-                                        let reset = ui.button(RESET_LABEL);
+                                        let reset = ui.button(RESET_LABEL).on_hover_text(
+                                            "Return this command to its usual shortcut",
+                                        );
                                         order.push(reset.id);
                                         if reset.clicked() {
                                             reset_one = Some(e.name);
@@ -308,10 +314,16 @@ impl ShortcutsScreen {
                 });
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                let s = ui.button(SAVE_LABEL);
-                let c = ui.button(CLOSE_LABEL);
-                let r = ui.button(RESET_ALL_LABEL);
-                let f = ui.button(RELOAD_LABEL);
+                let s = ui.button(SAVE_LABEL).on_hover_text("Keep these shortcuts");
+                let c = ui
+                    .button(CLOSE_LABEL)
+                    .on_hover_text("Close this page (Escape)");
+                let r = ui
+                    .button(RESET_ALL_LABEL)
+                    .on_hover_text("Return every command to its usual shortcut");
+                let f = ui
+                    .button(RELOAD_LABEL)
+                    .on_hover_text("Read the shortcuts from the file again");
                 order.extend([s.id, c.id, r.id, f.id]);
                 if self.needs_initial_focus {
                     // The safe control first: closing changes nothing.

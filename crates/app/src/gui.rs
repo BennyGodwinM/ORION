@@ -1427,27 +1427,57 @@ impl<'a> TabViewer for GeometryDockViewer<'a> {
         tab.clone().into()
     }
 
-    /// UIX-26: right-click a panel's tab to float it, dock it back, or hide it (the tab's close
-    /// button hides it too; View > Layouts… shows it again).
-    fn context_menu(
-        &mut self,
-        ui: &mut egui::Ui,
-        tab: &mut Self::Tab,
-        surface: egui_dock::SurfaceIndex,
-        _node: NodeIndex,
-    ) {
-        let floating = surface != egui_dock::SurfaceIndex::main();
-        let choice = if floating {
-            ("Dock panel", layouts::PanelAction::Dock)
+    /// UIX-06 / UIX-26: a panel's tab and its close button say what they do, and a right-click
+    /// on the tab floats, docks or hides the panel. This menu stands in for egui_dock's own
+    /// (`tab_context_menus(false)`), whose entries take no hover text.
+    fn on_tab_button(&mut self, tab: &mut Self::Tab, response: &egui::Response) {
+        // egui_dock puts the close button in the square at the tab's right end.
+        let close_from = response.rect.right() - response.rect.height();
+        let on_close = response.contains_pointer()
+            && response
+                .ctx
+                .pointer_hover_pos()
+                .is_some_and(|p| p.x >= close_from);
+        if on_close {
+            egui::show_tooltip_text(
+                &response.ctx,
+                response.layer_id,
+                response.id.with("close-hint"),
+                "Hide this panel; View > Layouts shows it again",
+            );
         } else {
-            ("Float panel", layouts::PanelAction::Float)
-        };
-        for (label, action) in [choice, ("Hide panel", layouts::PanelAction::Hide)] {
-            if ui.button(label).clicked() {
-                self.app.pending_panel_action = Some((tab.clone(), action));
-                ui.close_menu();
-            }
+            response
+                .clone()
+                .on_hover_text("Show this panel; drag to move it, right-click for more");
         }
+        // A panel outside the main surface is drawn in a window above the background.
+        let floating = response.layer_id.order != egui::Order::Background;
+        response.context_menu(|ui| {
+            let choice = if floating {
+                (
+                    "Dock panel",
+                    "Put this panel back in the main window",
+                    layouts::PanelAction::Dock,
+                )
+            } else {
+                (
+                    "Float panel",
+                    "Move this panel into a window of its own",
+                    layouts::PanelAction::Float,
+                )
+            };
+            let hide = (
+                "Hide panel",
+                "Close this panel; View > Layouts shows it again",
+                layouts::PanelAction::Hide,
+            );
+            for (label, hint, action) in [choice, hide] {
+                if ui.button(label).on_hover_text(hint).clicked() {
+                    self.app.pending_panel_action = Some((tab.clone(), action));
+                    ui.close_menu();
+                }
+            }
+        });
     }
 
     /// The panels wrap their text to their width and scroll down, never sideways.
@@ -2158,16 +2188,36 @@ impl OrionApp {
     fn project_menu(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         use crate::command_palette::CommandId as C;
         let items = [
-            ("New project", C::NewProject),
-            ("Open project", C::OpenProject),
-            ("Save", C::Save),
-            ("Save as", C::SaveAs),
-            ("Import geometry", C::ImportGeometry),
-            ("Export case", C::ExportCase),
+            (
+                "New project",
+                C::NewProject,
+                "Start a new project, empty or from a template",
+            ),
+            (
+                "Open project",
+                C::OpenProject,
+                "Choose a saved project and open it",
+            ),
+            ("Save", C::Save, "Write the project to its folder"),
+            (
+                "Save as",
+                C::SaveAs,
+                "Copy the project to another folder and work there",
+            ),
+            (
+                "Import geometry",
+                C::ImportGeometry,
+                "Read a geometry file into the project",
+            ),
+            (
+                "Export case",
+                C::ExportCase,
+                "Copy the OpenFOAM case to a folder you choose",
+            ),
         ];
         let mut chosen = None;
         let menu = ui.menu_button("Project", |ui| {
-            for (label, id) in items {
+            for (label, id, hint) in items {
                 let why = self.palette_unavailable(id);
                 let shortcut = self
                     .keymap
@@ -2181,7 +2231,7 @@ impl OrionApp {
                     crate::widgets::skippable::add_enabled_skippable(ui, why.is_none(), button);
                 let response = match why {
                     Some(why) => response.on_disabled_hover_text(why),
-                    None => response,
+                    None => response.on_hover_text(hint),
                 };
                 if response.clicked() {
                     chosen = Some(id);
@@ -4675,6 +4725,10 @@ impl OrionApp {
                         );
                         DockArea::new(&mut dock_state)
                             .style(dock_style)
+                            .tab_context_menus(false)
+                            // A floating window's close button takes no hover text; each
+                            // panel keeps its tab's close button, which has one.
+                            .show_window_close_buttons(false)
                             .show_inside(ui, &mut GeometryDockViewer { app });
                         if let Some((panel, action)) = app.pending_panel_action.take() {
                             layouts::apply_panel_action(&mut dock_state, &panel, action);
@@ -8838,7 +8892,9 @@ impl OrionApp {
                     ));
                 }
                 ui.horizontal(|ui| {
-                    let cancel = ui.button("Cancel");
+                    let cancel = ui
+                        .button("Cancel")
+                        .on_hover_text("Keep the record of these edits (Escape)");
                     if self.unrecorded_confirm_needs_focus {
                         cancel.request_focus();
                         self.unrecorded_confirm_needs_focus = false;
@@ -8846,7 +8902,9 @@ impl OrionApp {
                     if cancel.clicked() {
                         cancelled = true;
                     }
-                    let discard = ui.button(UNRECORDED_CONFIRM_LABEL);
+                    let discard = ui
+                        .button(UNRECORDED_CONFIRM_LABEL)
+                        .on_hover_text("Delete the record of these edits for good");
                     order = vec![cancel.id, discard.id];
                     if discard.clicked() {
                         confirmed = true;
@@ -8926,7 +8984,9 @@ impl OrionApp {
                  the window open and the solve running.",
             );
             ui.horizontal_wrapped(|ui| {
-                let cancel = ui.button("Cancel");
+                let cancel = ui
+                    .button("Cancel")
+                    .on_hover_text("Keep ORION open and the solve running (Escape)");
                 if self.close_confirm_needs_focus {
                     cancel.request_focus();
                     self.close_confirm_needs_focus = false;
@@ -8936,16 +8996,22 @@ impl OrionApp {
                 }
                 order = vec![cancel.id];
                 if can_leave {
-                    let leave = ui.button(CLOSE_CONFIRM_KEEP);
+                    let leave = ui
+                        .button(CLOSE_CONFIRM_KEEP)
+                        .on_hover_text("Close ORION and let the solver run on");
                     order.push(leave.id);
                     keep = leave.clicked();
                 }
-                let stop = ui.button(CLOSE_CONFIRM_STOP);
+                let stop = ui
+                    .button(CLOSE_CONFIRM_STOP)
+                    .on_hover_text("Ask the solver to stop, then close ORION");
                 order.push(stop.id);
                 if stop.clicked() {
                     confirmed = true;
                 }
-                let now = ui.button(CLOSE_CONFIRM_STOP_NOW);
+                let now = ui
+                    .button(CLOSE_CONFIRM_STOP_NOW)
+                    .on_hover_text("End the solver at once and close ORION");
                 order.push(now.id);
                 stop_now = now.clicked();
             });
@@ -8994,7 +9060,9 @@ impl OrionApp {
                      keeps '{current}' open and changes nothing."
                 ));
                 ui.horizontal(|ui| {
-                    let cancel = ui.button("Cancel");
+                    let cancel = ui
+                        .button("Cancel")
+                        .on_hover_text("Keep this project open and change nothing (Escape)");
                     if self.switch_confirm_needs_focus {
                         cancel.request_focus();
                         self.switch_confirm_needs_focus = false;
@@ -9002,7 +9070,9 @@ impl OrionApp {
                     if cancel.clicked() {
                         cancelled = true;
                     }
-                    let save = ui.button("Save anyway and switch");
+                    let save = ui.button("Save anyway and switch").on_hover_text(
+                        "Save without the missing history and open the other project",
+                    );
                     order = vec![cancel.id, save.id];
                     if save.clicked() {
                         confirmed = true;
@@ -9303,7 +9373,7 @@ impl OrionApp {
                             ui.label(line);
                         }
                     });
-                let button = ui.button("Close");
+                let button = ui.button("Close").on_hover_text("Close this report");
                 if std::mem::take(&mut self.case_import_report_needs_focus) {
                     button.request_focus();
                 }
@@ -9369,7 +9439,9 @@ impl OrionApp {
                  saved; Cancel keeps it open with the changes."
             ));
             ui.horizontal(|ui| {
-                let cancel = ui.button("Cancel");
+                let cancel = ui
+                    .button("Cancel")
+                    .on_hover_text("Stay here and keep the changes (Escape)");
                 if self.unsaved_confirm_needs_focus {
                     cancel.request_focus();
                     self.unsaved_confirm_needs_focus = false;
@@ -9377,11 +9449,15 @@ impl OrionApp {
                 if cancel.clicked() {
                     choice = Some(UnsavedChoice::Cancel);
                 }
-                let save = ui.button(UNSAVED_SAVE);
+                let save = ui
+                    .button(UNSAVED_SAVE)
+                    .on_hover_text("Save the changes, then carry on");
                 if save.clicked() {
                     choice = Some(UnsavedChoice::Save);
                 }
-                let discard = ui.button(UNSAVED_DISCARD);
+                let discard = ui
+                    .button(UNSAVED_DISCARD)
+                    .on_hover_text("Carry on and lose the unsaved changes");
                 if discard.clicked() {
                     choice = Some(UnsavedChoice::Discard);
                 }
@@ -9604,7 +9680,9 @@ impl OrionApp {
                         total as f64 / 1e6
                     )),
             );
-            let button = ui.button("Cancel");
+            let button = ui
+                .button("Cancel")
+                .on_hover_text("Stop copying and keep the project where it is");
             button.request_focus();
             if button.clicked() {
                 cancel = true;

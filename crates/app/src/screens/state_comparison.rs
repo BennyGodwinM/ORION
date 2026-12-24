@@ -189,13 +189,15 @@ impl ComparePanel {
                         &mut self.what,
                         What::States,
                         "Two history states",
-                    );
+                    )
+                    .on_hover_text("Compare two states from the change history");
                     crate::widgets::selectable::selectable_value(
                         ui,
                         &mut self.what,
                         What::Runs,
                         "Two runs",
-                    );
+                    )
+                    .on_hover_text("Compare the inputs of two runs");
                 })
                 .response
                 .labelled_by(label.id)
@@ -236,7 +238,8 @@ impl ComparePanel {
                                 &mut chosen,
                                 i,
                                 self.label_of(i),
-                            );
+                            )
+                            .on_hover_text("Use this item in the comparison");
                         }
                     })
                     .response

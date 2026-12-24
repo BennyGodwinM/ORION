@@ -471,7 +471,8 @@ impl PipeForm {
                                 &mut self.shape,
                                 s,
                                 s.label(),
-                            );
+                            )
+                            .on_hover_text(crate::option_hints::pipe_shape(s));
                         }
                     })
                     .response
@@ -492,7 +493,8 @@ impl PipeForm {
                                 &mut self.fluid,
                                 f,
                                 f.label(),
-                            );
+                            )
+                            .on_hover_text(crate::option_hints::pipe_fluid(f));
                         }
                     })
                     .response
@@ -553,13 +555,15 @@ impl PipeForm {
                             &mut self.drive,
                             DriveChoice::FlowRate,
                             "Flow rate (m3/s)",
-                        );
+                        )
+                        .on_hover_text("Type the flow rate and get the pressure drop");
                         crate::widgets::selectable::selectable_value(
                             ui,
                             &mut self.drive,
                             DriveChoice::PressureDrop,
                             "Pressure drop (Pa)",
-                        );
+                        )
+                        .on_hover_text("Type the pressure drop and get the flow rate");
                     })
                     .response
                     .on_hover_text("Choose which quantity sets the flow")

@@ -1382,8 +1382,9 @@ impl RunMonitoring {
                                 ui,
                                 &mut self.restart_time,
                                 time.clone(),
-                                time,
-                            );
+                                time.clone(),
+                            )
+                            .on_hover_text(format!("Restart the run from time {time}"));
                         }
                     })
                     .response
@@ -2269,8 +2270,14 @@ impl RunMonitoring {
                 plan.join(", ")
             ));
             ui.horizontal(|ui| {
-                cancel = Some(ui.button("Cancel"));
-                remove = Some(ui.button("Remove"));
+                cancel = Some(
+                    ui.button("Cancel")
+                        .on_hover_text("Keep the result folders (Escape)"),
+                );
+                remove = Some(
+                    ui.button("Remove")
+                        .on_hover_text("Delete the listed result folders for good"),
+                );
             });
         });
         let (Some(cancel), Some(remove)) = (cancel, remove) else {
@@ -3053,7 +3060,8 @@ impl RunMonitoring {
                             &mut self.decomposition,
                             method,
                             method.label(),
-                        );
+                        )
+                        .on_hover_text(crate::option_hints::decomposition(method));
                     }
                 })
                 .response
@@ -3247,7 +3255,8 @@ impl RunMonitoring {
                                 &mut self.convergence_quantity,
                                 q,
                                 q.label(),
-                            );
+                            )
+                            .on_hover_text(crate::option_hints::monitored(q));
                         }
                     })
                     .response
@@ -3461,7 +3470,8 @@ impl RunMonitoring {
                 .selected_text(kind.label())
                 .show_ui(ui, |ui| {
                     for k in crate::screens::plot_series::ResidualKind::ALL {
-                        crate::widgets::selectable::selectable_value(ui, &mut kind, k, k.label());
+                        crate::widgets::selectable::selectable_value(ui, &mut kind, k, k.label())
+                            .on_hover_text(crate::option_hints::residual_kind(k));
                     }
                 })
                 .response
@@ -4046,8 +4056,14 @@ impl RunMonitoring {
                  cannot be undone."
             ));
             ui.horizontal(|ui| {
-                cancel = Some(ui.button("Cancel"));
-                clear = Some(ui.button("Clear and restart"));
+                cancel = Some(
+                    ui.button("Cancel")
+                        .on_hover_text("Keep the results and do not restart (Escape)"),
+                );
+                clear = Some(
+                    ui.button("Clear and restart")
+                        .on_hover_text("Delete the later results and restart the run"),
+                );
             });
         });
         let (Some(cancel), Some(clear)) = (cancel, clear) else {
@@ -4087,8 +4103,11 @@ impl RunMonitoring {
                 "Delete {id} from the Run History? This cannot be undone."
             ));
             ui.horizontal(|ui| {
-                cancel = Some(ui.button("Cancel"));
-                delete = Some(ui.button("Delete run"));
+                cancel = Some(ui.button("Cancel").on_hover_text("Keep the run (Escape)"));
+                delete = Some(
+                    ui.button("Delete run")
+                        .on_hover_text("Delete this run from the history for good"),
+                );
             });
         });
         let (Some(cancel), Some(delete)) = (cancel, delete) else {

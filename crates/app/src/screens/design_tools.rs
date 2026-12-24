@@ -245,6 +245,13 @@ fn show_note(ui: &mut Ui, note: &Option<Result<String, String>>) {
 }
 
 impl DesignTools {
+    /// The tables a finished fit and search leave, so their export buttons are on.
+    #[cfg(test)]
+    pub(crate) fn tables_for_test(&mut self, csv: &str) {
+        self.surrogate_table = Some(csv.to_string());
+        self.opt_csv = Some(csv.to_string());
+    }
+
     /// Reads a count field, or the sentence that names the fix.
     fn count(text: &str, what: &str, default: usize) -> Result<usize, String> {
         let t = text.trim();
@@ -765,7 +772,8 @@ impl DesignTools {
                                     &mut self.coefficient,
                                     n.clone(),
                                     n.as_str(),
-                                );
+                                )
+                                .on_hover_text(format!("Study the coefficient {n}"));
                             }
                         })
                         .response
@@ -932,7 +940,8 @@ impl DesignTools {
                                     &mut self.branch_parameter,
                                     i,
                                     *text,
-                                );
+                                )
+                                .on_hover_text(format!("Change {text} in the new branch"));
                             }
                         })
                         .response
@@ -1005,7 +1014,7 @@ impl DesignTools {
                                 &mut chosen,
                                 k,
                                 k.title(),
-                            );
+                            ).on_hover_text(crate::option_hints::compare_kind(k));
                             if chosen != kind {
                                 self.compare_kind = Some(chosen);
                             }

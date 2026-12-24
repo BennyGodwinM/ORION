@@ -2246,6 +2246,7 @@ impl MeshWorkspace {
                                             u,
                                             u.label(),
                                         )
+                                        .on_hover_text(crate::option_hints::rate_unit(u))
                                         .changed();
                                     }
                                 })
@@ -2299,6 +2300,7 @@ impl MeshWorkspace {
             room,
             egui::Button::new(AMI_ADD_LABEL),
         )
+        .on_hover_text("Add another rotating zone to the mesh")
         .clicked()
         {
             let n = self.ami_fields.rows.len() + 1;
@@ -2427,6 +2429,7 @@ impl MeshWorkspace {
                                     u,
                                     u.label(),
                                 )
+                                .on_hover_text(crate::option_hints::rate_unit(u))
                                 .changed();
                             }
                         })
@@ -2935,6 +2938,7 @@ impl MeshWorkspace {
                     None,
                     NO_CELL_SET,
                 )
+                .on_hover_text("Show no set of failed cells")
                 .changed();
                 for name in &sets {
                     changed |= crate::widgets::selectable::selectable_value(
@@ -2943,10 +2947,12 @@ impl MeshWorkspace {
                         Some(name.clone()),
                         name,
                     )
+                    .on_hover_text(format!("Show the cells of the {name} set"))
                     .changed();
                 }
             })
             .response
+            .on_hover_text("Choose a saved set of cells to show in the 3D view")
             .labelled_by(label.id);
         if !sets.is_empty()
             && crate::picking::pick_button(ui, crate::picking::PickTarget::CellSet, self.pick_armed)
@@ -2974,6 +2980,7 @@ impl MeshWorkspace {
                 for (i, check) in checks.iter().enumerate() {
                     let selected = self.highlighted_check == Some(i);
                     if crate::widgets::selectable::selectable_label(ui, selected, &check.name)
+                        .on_hover_text("Show the cells that fail this check")
                         .clicked()
                     {
                         action.row_clicked = Some(i);
@@ -3104,7 +3111,10 @@ impl MeshWorkspace {
             ui.label("Case Setup stays locked until every named patch has faces in the mesh.");
         } else {
             let response = ui
-                .push_id("mesh_override_open_button", |ui| ui.button("Override…"))
+                .push_id("mesh_override_open_button", |ui| {
+                    ui.button("Override…")
+                        .on_hover_text("Give a reason and continue with this mesh anyway")
+                })
                 .inner;
             self.override_button_id = Some(response.id);
             if response.clicked() {
@@ -3180,6 +3190,7 @@ impl MeshWorkspace {
                         egui::TextEdit::singleline(&mut self.override_justification)
                             .id(override_justification_field_id()),
                     )
+                    .on_hover_text("Why you accept the failed checks")
                     .labelled_by(label.id);
                 if self.override_focus_field {
                     field.request_focus();
@@ -3193,14 +3204,18 @@ impl MeshWorkspace {
                     ui.label(&banner.next_action);
                 }
                 ui.horizontal(|ui| {
-                    let cancel_button = ui.button("Cancel");
+                    let cancel_button = ui
+                        .button("Cancel")
+                        .on_hover_text("Keep the mesh blocked (Escape)");
                     cancel_id = Some(cancel_button.id);
                     if self.override_needs_initial_focus {
                         cancel_button.request_focus();
                         self.override_needs_initial_focus = false;
                     }
                     cancel = cancel_button.clicked();
-                    let submit_button = ui.button("Override and Solve");
+                    let submit_button = ui
+                        .button("Override and Solve")
+                        .on_hover_text("Record your reason and allow the solve");
                     submit_id = Some(submit_button.id);
                     submit = submit_button.clicked();
                 });

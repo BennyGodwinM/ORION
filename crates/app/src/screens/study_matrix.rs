@@ -442,7 +442,7 @@ impl StudyMatrixEditor {
                 .show_ui(ui, |ui| {
                     let mut kind = self.kind;
                     for k in MatrixKind::ALL {
-                        crate::widgets::selectable::selectable_value(ui, &mut kind, k, k.label());
+                        crate::widgets::selectable::selectable_value(ui, &mut kind, k, k.label()).on_hover_text(crate::option_hints::matrix_kind(k));
                     }
                     if kind != self.kind {
                         new_kind = Some(kind);
@@ -491,7 +491,8 @@ impl StudyMatrixEditor {
                                 &mut row.parameter,
                                 p.name.clone(),
                                 p.name.clone(),
-                            );
+                            )
+                            .on_hover_text(format!("Vary the parameter {}", p.name));
                         }
                     })
                     .response

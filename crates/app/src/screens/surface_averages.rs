@@ -154,8 +154,10 @@ impl SurfaceAverages {
             ui.colored_label(ui.visuals().error_fg_color, problem);
         }
         ui.horizontal(|ui| {
-            ui.radio_value(&mut self.field, SurfaceField::Pressure, "p");
-            ui.radio_value(&mut self.field, SurfaceField::Velocity, "U (magnitude)");
+            ui.radio_value(&mut self.field, SurfaceField::Pressure, "p")
+                .on_hover_text("Average the pressure");
+            ui.radio_value(&mut self.field, SurfaceField::Velocity, "U (magnitude)")
+                .on_hover_text("Average the speed");
         });
         let shown = self.field;
         let lines = self
