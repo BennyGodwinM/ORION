@@ -660,6 +660,8 @@ fn main() {
             mach,
             round_cells,
             outward_cells,
+            shock_fit_from,
+            compare,
         }) => {
             logging::init();
             let gas = match gas.as_str() {
@@ -692,7 +694,45 @@ fn main() {
             if let Some(v) = outward_cells {
                 spec.radial_cells = v;
             }
-            std::process::exit(cli::blunt_body(&case, &spec, report));
+            std::process::exit(cli::blunt_body(
+                &case,
+                &spec,
+                report,
+                shock_fit_from.as_deref(),
+                compare.as_deref(),
+            ));
+        }
+        Some(Command::PulsatingSphere {
+            case,
+            report,
+            ka,
+            periods,
+            observer,
+        }) => {
+            logging::init();
+            let mut spec = meshing::pulsating_sphere::PulsatingSpec::default();
+            if let Some(v) = ka {
+                spec.ka = v;
+            }
+            if let Some(v) = periods {
+                spec.periods = v;
+            }
+            if let Some(v) = observer {
+                spec.observer_radii = v;
+            }
+            std::process::exit(cli::pulsating_sphere(&case, &spec, report));
+        }
+        Some(Command::FsiFlap {
+            case,
+            report,
+            end_time,
+        }) => {
+            logging::init();
+            let mut spec = meshing::fsi_flap::FlapSpec::default();
+            if let Some(v) = end_time {
+                spec.end_time_s = v;
+            }
+            std::process::exit(cli::fsi_flap(&case, &spec, report));
         }
         Some(Command::RotorPerformance {
             case,

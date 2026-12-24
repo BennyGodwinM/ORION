@@ -171,16 +171,11 @@ impl SpinSpec {
     }
 }
 
-/// Writes the case into `dir`; nothing is written on invalid input. Run `blockMesh` and
-/// `pimpleFoam` afterwards; the motion is in `postProcessing/sixDoFRigidBodyState`.
-pub fn write_spin(dir: &Path, spec: &SpinSpec) -> Result<(), Vec<String>> {
-    let problems = spec.problems();
-    if !problems.is_empty() {
-        return Err(problems);
-    }
-    let one = |r: Result<(), String>| r.map_err(|e| vec![e]);
-    let a = spec.radius_m();
-    let rout = spec.domain_radii * a;
+/// The cubed-sphere O-grid `blockMeshDict` between a sphere of radius `a` (patch `sphere`, a
+/// wall) and a spherical outer boundary of radius `rout` (patch `farField`): six blocks of
+/// `n` x `n` cells each way and `nr` radial cells graded by `ey` (a blockMesh grading: one
+/// expansion ratio, or multi-grading `((0.5 0.6 1) (0.5 0.4 10))`).
+pub(crate) fn cubed_sphere_block_mesh(a: f64, rout: f64, n: u32, nr: u32, ey: &str) -> String {
     // Eight corners of the cube, in the order x fastest; inner vertices 0..8, outer 8..16.
     let corner = |k: usize| -> [f64; 3] {
         let s = |bit: usize| if k >> bit & 1 == 1 { 1.0 } else { -1.0 };
@@ -204,8 +199,6 @@ pub fn write_spin(dir: &Path, spec: &SpinSpec) -> Result<(), Vec<String>> {
     let mut inner_faces = String::new();
     let mut outer_faces = String::new();
     let mut face_proj = String::new();
-    let (n, nr) = (spec.angular_cells, spec.radial_cells);
-    let ey = expansion_ratio(spec.first_cell_fraction * a, rout - a, nr);
     let mut block = 0usize;
     for axis in 0..3usize {
         for sign in [0usize, 1] {
@@ -292,12 +285,31 @@ pub fn write_spin(dir: &Path, spec: &SpinSpec) -> Result<(), Vec<String>> {
             }
         }
     }
+    format!(
+            "scale 1;\ngeometry\n{{\n    innerSphere {{ type sphere; origin (0 0 0); radius {a:e}; }}\n    outerSphere {{ type sphere; origin (0 0 0); radius {rout:e}; }}\n}}\nvertices\n(\n{verts});\nblocks\n(\n{blocks});\nedges\n(\n{edges});\nfaces\n(\n{face_proj});\nboundary\n(\n    sphere {{ type wall; faces ({inner_faces}); }}\n    farField {{ type patch; faces ({outer_faces}); }}\n);\n")
+}
+
+/// Writes the case into `dir`; nothing is written on invalid input. Run `blockMesh` and
+/// `pimpleFoam` afterwards; the motion is in `postProcessing/sixDoFRigidBodyState`.
+pub fn write_spin(dir: &Path, spec: &SpinSpec) -> Result<(), Vec<String>> {
+    let problems = spec.problems();
+    if !problems.is_empty() {
+        return Err(problems);
+    }
+    let one = |r: Result<(), String>| r.map_err(|e| vec![e]);
+    let a = spec.radius_m();
+    let rout = spec.domain_radii * a;
+    let ey = expansion_ratio(spec.first_cell_fraction * a, rout - a, spec.radial_cells);
     one(write(
         dir,
         "system/blockMeshDict",
         "dictionary",
-        &format!(
-            "scale 1;\ngeometry\n{{\n    innerSphere {{ type sphere; origin (0 0 0); radius {a:e}; }}\n    outerSphere {{ type sphere; origin (0 0 0); radius {rout:e}; }}\n}}\nvertices\n(\n{verts});\nblocks\n(\n{blocks});\nedges\n(\n{edges});\nfaces\n(\n{face_proj});\nboundary\n(\n    sphere {{ type wall; faces ({inner_faces}); }}\n    farField {{ type patch; faces ({outer_faces}); }}\n);\n"
+        &cubed_sphere_block_mesh(
+            a,
+            rout,
+            spec.angular_cells,
+            spec.radial_cells,
+            &ey.to_string(),
         ),
     ))?;
     let dt = spec.time_step_s();

@@ -1022,6 +1022,60 @@ pub enum Command {
         /// Cells outward from the body (default 80).
         #[arg(long)]
         outward_cells: Option<u32>,
+        /// ADV-07, the shock-fitting aid: read the bow shock of this solved blunt-body case (run
+        /// `postProcess -func writeCellCentres -latestTime` there first) and write CASE as a mesh
+        /// fitted to it, with fine cells only across the shock.
+        #[arg(long, value_name = "SOLVED_CASE")]
+        shock_fit_from: Option<std::path::PathBuf>,
+        /// With `--report` on a fitted case: compare its shock region with this solved case of
+        /// the same body refined both ways (cell count and shock thickness, ADV-07).
+        #[arg(long, value_name = "REFINED_CASE", requires = "report")]
+        compare: Option<std::path::PathBuf>,
+    },
+    /// ADV-31: write the pulsating sphere far-field noise case.
+    ///
+    /// A sphere in still air pulses its surface in and out (inviscid rhoPimpleFoam, 3D), and
+    /// OpenFOAM's surfaces function object writes the pressure, velocity and density on the
+    /// sphere every time step. Run `blockMesh` and `rhoPimpleFoam` in CASE, then the same command
+    /// with `--report` carries the surface data to a far observer with the Ffowcs Williams-Hawkings
+    /// integral and prints the pressure against the analytic result. Exit 0 on success, 1 when an
+    /// input is invalid or the run is missing (stderr names the fix).
+    #[command(hide = true)]
+    PulsatingSphere {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Read the solved case and print the far-field pressure instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// Helmholtz number k a, which sets the frequency (default 1).
+        #[arg(long)]
+        ka: Option<f64>,
+        /// Run length in periods (default 8; the first 3 are left out of the comparison).
+        #[arg(long)]
+        periods: Option<f64>,
+        /// Observer distance from the centre, in sphere radii (default 100).
+        #[arg(long, value_name = "RADII")]
+        observer: Option<f64>,
+    },
+    /// ADV-28: write the flexible flap fluid-structure interaction case (preCICE).
+    ///
+    /// Writes the coupled case into CASE: `precice-config.xml`, an OpenFOAM pimpleFoam moving-mesh
+    /// case in `fluid/` and a CalculiX model of the flap in `solid/`. Run `blockMesh` then
+    /// `pimpleFoam` in `fluid/` and, at the same time, `ccx_preCICE -i flap
+    /// -precice-participant Solid` in `solid/` (preCICE, the OpenFOAM adapter and the CalculiX
+    /// adapter must be installed), then the same command with `--report` prints the flap tip's
+    /// swing against the published reference. Exit 0 on success, 1 when an input is invalid or the
+    /// run is missing (stderr names the fix).
+    #[command(hide = true)]
+    FsiFlap {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Read the coupled run's flap-tip watch point instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// Run length, s (default 5).
+        #[arg(long, value_name = "S")]
+        end_time: Option<f64>,
     },
     /// ADV-21: write a case with several rotors at their own speeds.
     ///
@@ -3629,14 +3683,267 @@ pub fn hover_rotor(
     }
 }
 
+/// ADV-07: `orion blunt-body CASE --shock-fit-from SOLVED` — the shock-fitting aid.
+fn shock_fit_write(
+    case: &std::path::Path,
+    flow: &meshing::blunt_body::BluntSpec,
+    solved: &std::path::Path,
+) -> i32 {
+    use meshing::shock_fit::{
+        case_spec, detect_shock_curve, write_fitted_blunt_body, ShockFitSpec,
+    };
+    let fail = |e: String| {
+        eprintln!("Error: {e}");
+        EXIT_OPERATIONAL_FAILURE
+    };
+    let coarse = match case_spec(solved, flow) {
+        Ok(s) => s,
+        Err(e) => return fail(e),
+    };
+    let Some(time) = latest_time_folder(solved) else {
+        return fail(
+            "the solved case has no time folder. Run blockMesh, rhoCentralFoam and `postProcess -func writeCellCentres -latestTime` in it first.".into(),
+        );
+    };
+    let read = |f: &str| {
+        std::fs::read_to_string(solved.join(&time).join(f)).map_err(|e| {
+            format!(
+                "could not read {time}/{f} of the solved case ({}). Run `postProcess -func writeCellCentres -latestTime` in it first.",
+                e.kind()
+            )
+        })
+    };
+    let curve = read("C")
+        .and_then(|c| meshing::transonic_airfoil::internal_vectors(&c))
+        .and_then(|c| {
+            let p = meshing::transonic_airfoil::internal_scalars(&read("p")?)?;
+            detect_shock_curve(coarse.tangential_cells as usize, &c, &p, coarse.pressure_pa)
+        });
+    let curve = match curve {
+        Ok(c) => c,
+        Err(e) => return fail(e),
+    };
+    let fit = ShockFitSpec::for_coarse(&coarse);
+    match write_fitted_blunt_body(case, flow, &curve, &fit) {
+        Ok(mesh) => {
+            println!(
+                "shock-fit: mesh fitted to the shock of the solved case: {} cells round, {} + {} + {} outward ({} across the shock band of {} solved cells each side), {} cells in all",
+                mesh.tangential_cells,
+                mesh.radial_cells[0],
+                mesh.radial_cells[1],
+                mesh.radial_cells[2],
+                mesh.radial_cells[1],
+                fit.band_half_width_cells,
+                mesh.cells()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-07: `orion blunt-body FITTED --report --compare REFINED`.
+fn shock_fit_compare(
+    case: &std::path::Path,
+    flow: &meshing::blunt_body::BluntSpec,
+    refined: &std::path::Path,
+) -> i32 {
+    use meshing::shock_fit::{
+        case_spec, read_shock_region, AidComparison, ShockCurve, ShockFitSpec, CURVE_FILE,
+        REQUIRED_REDUCTION_PERCENT, SAME_THICKNESS_PERCENT,
+    };
+    let run = || -> Result<AidComparison, String> {
+        let curve = ShockCurve::from_text(
+            &std::fs::read_to_string(case.join(CURVE_FILE)).map_err(|e| {
+                format!(
+                "could not read {CURVE_FILE} ({}). Compare a case written with --shock-fit-from.",
+                e.kind()
+            )
+            })?,
+        )?;
+        let w = ShockFitSpec::for_coarse(flow).band_half_width_cells;
+        let side = |dir: &std::path::Path| -> Result<_, String> {
+            let spec = case_spec(dir, flow)?;
+            let time = latest_time_folder(dir).ok_or(
+                "a case has no solved time folder. Run blockMesh, rhoCentralFoam and `postProcess -func writeCellCentres -latestTime` in both.",
+            )?;
+            read_shock_region(dir, &time, &spec, &curve, w)
+        };
+        Ok(AidComparison {
+            before: side(refined)?,
+            after: side(case)?,
+        })
+    };
+    match run() {
+        Ok(c) => {
+            let r = flow.radius_m;
+            println!(
+                "shock-fit: shock region cells {} refined both ways, {} fitted: {:.1} percent fewer (at least {REQUIRED_REDUCTION_PERCENT} needed)",
+                c.before.cells_in_region,
+                c.after.cells_in_region,
+                c.reduction_percent()
+            );
+            println!(
+                "shock-fit: stagnation-line shock thickness {:.5} radii refined, {:.5} fitted ({:+.1} percent, at most +{SAME_THICKNESS_PERCENT} allowed); stand-off {:.4} and {:.4} radii",
+                c.before.thickness_m / r,
+                c.after.thickness_m / r,
+                c.thickness_change_percent(),
+                c.before.standoff_m / r,
+                c.after.standoff_m / r
+            );
+            println!(
+                "shock-fit: {}",
+                if c.passes() {
+                    "pass: fewer cells in the shock region at the same shock thickness"
+                } else {
+                    "not met"
+                }
+            );
+            EXIT_SUCCESS
+        }
+        Err(e) => {
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-31: `orion pulsating-sphere` — see `Command::PulsatingSphere`.
+pub fn pulsating_sphere(
+    case: &std::path::Path,
+    spec: &meshing::pulsating_sphere::PulsatingSpec,
+    report: bool,
+) -> i32 {
+    use meshing::pulsating_sphere::{sphere_report, write_pulsating_sphere, TOLERANCE_PERCENT};
+    if report {
+        return match sphere_report(case, spec) {
+            Ok(r) => {
+                println!(
+                    "pulsating-sphere: far-field pressure amplitude {:.5} Pa at {:.2} m from the Ffowcs Williams-Hawkings integral of the sphere's surface data; analytic {:.5} Pa ({:+.2} percent, within {TOLERANCE_PERCENT} needed); phase {:+.4} rad",
+                    r.fwh_amplitude_pa,
+                    r.observer_m,
+                    r.analytic_amplitude_pa,
+                    r.error_percent(),
+                    r.phase_error_rad
+                );
+                println!(
+                    "pulsating-sphere: surface pressure amplitude {:+.2} percent against the analytic one; {} observer samples after the start-up periods; {}",
+                    r.surface_error_percent,
+                    r.samples,
+                    if r.passes() { "pass" } else { "not met" }
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_pulsating_sphere(case, spec) {
+        Ok(()) => {
+            println!(
+                "pulsating-sphere: {:.1} Hz (ka {}), time step {:.4e} s, end time {:.4e} s, {:.0} cells a wavelength; analytic far-field amplitude {:.5} Pa at {} radii",
+                spec.frequency_hz(),
+                spec.ka,
+                spec.time_step_s(),
+                spec.end_time_s(),
+                spec.cells_per_wavelength(),
+                spec.analytic_amplitude_pa(spec.observer_radii * spec.radius_m),
+                spec.observer_radii
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-28: `orion fsi-flap` — see `Command::FsiFlap`.
+pub fn fsi_flap(case: &std::path::Path, spec: &meshing::fsi_flap::FlapSpec, report: bool) -> i32 {
+    use meshing::fsi_flap::{
+        flap_report, write_flap_case, REFERENCE_PEAK_M, REFERENCE_PEAK_TIME_S, TOLERANCE_PERCENT,
+    };
+    if report {
+        return match flap_report(case) {
+            Ok(r) => {
+                println!(
+                    "fsi-flap: flap tip first swing {:.5} m at {:.2} s; reference {REFERENCE_PEAK_M} m at {REFERENCE_PEAK_TIME_S} s (preCICE tutorials, OpenFOAM with deal.II): {:+.2} percent, within {TOLERANCE_PERCENT} needed; {}",
+                    r.peak_m,
+                    r.peak_time_s,
+                    r.error_percent(),
+                    if r.passes() { "pass" } else { "not met" }
+                );
+                println!(
+                    "fsi-flap: {} coupling windows to {:.2} s",
+                    r.windows, r.end_time_s
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_flap_case(case, spec) {
+        Ok(()) => {
+            println!(
+                "fsi-flap: coupled case written ({} s, time window {} s). Run blockMesh and pimpleFoam in fluid/. At the same time, run ccx_preCICE -i flap -precice-participant Solid in solid/.",
+                spec.end_time_s, spec.time_window_s
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
 /// ADV-01: `orion blunt-body` — see `Command::BluntBody`.
 pub fn blunt_body(
     case: &std::path::Path,
     spec: &meshing::blunt_body::BluntSpec,
     report: bool,
+    shock_fit_from: Option<&std::path::Path>,
+    compare: Option<&std::path::Path>,
 ) -> i32 {
     use meshing::blunt_body::{billig_cylinder_standoff, case_report, write_blunt_body};
+    if let Some(solved) = shock_fit_from {
+        return shock_fit_write(case, spec, solved);
+    }
     if report {
+        if let Some(refined) = compare {
+            return shock_fit_compare(case, spec, refined);
+        }
+        // A fitted case reads back with its own cell counts.
+        let fitted;
+        let spec = if case.join(meshing::shock_fit::FIT_FILE).exists() {
+            match meshing::shock_fit::case_spec(case, spec) {
+                Ok(s) => {
+                    fitted = s;
+                    &fitted
+                }
+                Err(e) => {
+                    eprintln!("Error: {e}");
+                    return EXIT_OPERATIONAL_FAILURE;
+                }
+            }
+        } else {
+            spec
+        };
         let Some(time) = latest_time_folder(case) else {
             eprintln!(
                 "Error: the case has no solved time folder. Run blockMesh and rhoCentralFoam in it first."
@@ -7429,14 +7736,17 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("orion-blunt-cli-{}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
         let spec = BluntSpec::default();
-        assert_eq!(blunt_body(&dir, &spec, false), EXIT_SUCCESS);
+        assert_eq!(blunt_body(&dir, &spec, false, None, None), EXIT_SUCCESS);
         assert!(dir.join("system/blockMeshDict").exists());
-        assert_eq!(blunt_body(&dir, &spec, true), EXIT_OPERATIONAL_FAILURE);
+        assert_eq!(
+            blunt_body(&dir, &spec, true, None, None),
+            EXIT_OPERATIONAL_FAILURE
+        );
         let real = BluntSpec {
             gas: BluntGas::VariableCp,
             ..BluntSpec::default()
         };
-        assert_eq!(blunt_body(&dir, &real, false), EXIT_SUCCESS);
+        assert_eq!(blunt_body(&dir, &real, false, None, None), EXIT_SUCCESS);
         let thermo =
             std::fs::read_to_string(dir.join("constant/thermophysicalProperties")).unwrap();
         assert!(thermo.contains("janaf"));
@@ -7444,8 +7754,63 @@ mod tests {
             mach: 2.0,
             ..BluntSpec::default()
         };
-        assert_eq!(blunt_body(&dir, &bad, false), EXIT_OPERATIONAL_FAILURE);
+        assert_eq!(
+            blunt_body(&dir, &bad, false, None, None),
+            EXIT_OPERATIONAL_FAILURE
+        );
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// ADV-07: `--shock-fit-from` refuses an unsolved case and `--compare` a case that was not
+    /// fitted, both with 1.
+    #[test]
+    fn test_adv_07_shock_fit_refusals() {
+        use meshing::blunt_body::BluntSpec;
+        let base = std::env::temp_dir().join(format!("orion-shockfit-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&base).ok();
+        let (solved, fitted) = (base.join("solved"), base.join("fitted"));
+        let spec = BluntSpec::default();
+        assert_eq!(blunt_body(&solved, &spec, false, None, None), EXIT_SUCCESS);
+        assert_eq!(
+            blunt_body(&fitted, &spec, false, Some(&solved), None),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert!(!fitted.join("system/blockMeshDict").exists());
+        assert_eq!(
+            blunt_body(&solved, &spec, true, None, Some(&solved)),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    /// ADV-31 and ADV-28: `orion pulsating-sphere` and `orion fsi-flap` write their cases and
+    /// report a missing run as 1.
+    #[test]
+    fn test_adv_31_adv_28_commands() {
+        let base = std::env::temp_dir().join(format!("orion-adv31-28-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&base).ok();
+        let sphere = base.join("sphere");
+        let spec = meshing::pulsating_sphere::PulsatingSpec::default();
+        assert_eq!(pulsating_sphere(&sphere, &spec, false), EXIT_SUCCESS);
+        assert!(sphere.join("system/blockMeshDict").exists());
+        assert_eq!(
+            pulsating_sphere(&sphere, &spec, true),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        let flap = base.join("flap");
+        let spec = meshing::fsi_flap::FlapSpec::default();
+        assert_eq!(fsi_flap(&flap, &spec, false), EXIT_SUCCESS);
+        assert!(flap.join("precice-config.xml").exists());
+        assert_eq!(fsi_flap(&flap, &spec, true), EXIT_OPERATIONAL_FAILURE);
+        let bad = meshing::fsi_flap::FlapSpec {
+            end_time_s: 0.0,
+            ..spec
+        };
+        assert_eq!(
+            fsi_flap(&base.join("bad"), &bad, false),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        std::fs::remove_dir_all(&base).ok();
     }
 
     /// ADV-14: `orion flat-plate` writes the case, reports a missing run as 1 and a turbulence

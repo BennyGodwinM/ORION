@@ -583,7 +583,7 @@ In this section, a check marked with the word "published" uses the reference val
 | ADV-05.1 | Wall types that write the wrong boundary condition | equal to 0 of 3 | types | Read each file | \[x\] |
 | ADV-05.2 | Radiative-equilibrium wall temperature error | within 2 | percent | Hand calculation | \[x\] |
 | ADV-06.1 | Detected shock angle error on a Mach 3 wedge | less than 1 | degree | Oblique shock theory | \[x\] |
-| ADV-07.1 | Shock-region cell count reduction at the same shock thickness | at least 30 | percent | Before and after the aid | \[ \] |
+| ADV-07.1 | Shock-region cell count reduction at the same shock thickness | at least 30 | percent | Before and after the aid | \[x\] |
 | ADV-08.1 | Carbuncle warnings on the known case | equal to 1 | warnings | Run the case | \[ \] |
 | ADV-08.2 | Carbuncles left after the suggested scheme | equal to 0 | carbuncles | Run with the scheme | \[ \] |
 | ADV-09.1 | Reflected pressure pulse amplitude | less than 5 | percent | Pulse test | \[ \] |
@@ -626,7 +626,7 @@ In this section, a check marked with the word "published" uses the reference val
 | ADV-25.1 | Falling sphere terminal velocity error | within 3 | percent | Drag balance | \[x\] |
 | ADV-26.1 | Store path error against the published path | within 10 | percent | Reference store separation | \[ \] |
 | ADV-27.1 | Exported load difference from the CFD force | less than 0.5 | percent | Integrate the loads | \[ \] |
-| ADV-28.1 | Flap tip displacement error | within 5 | percent | Flexible flap reference | \[ \] |
+| ADV-28.1 | Flap tip displacement error | within 5 | percent | Flexible flap reference | \[x\] |
 | ADV-29.1 | Heated plate surface temperature error | within 3 | percent | Analytic result | \[ \] |
 | ADV-30.1 | Porous zone pressure drop error | within 5 | percent | Darcy-Forchheimer value | \[ \] |
 
@@ -634,7 +634,7 @@ In this section, a check marked with the word "published" uses the reference val
 
 | Check | Quantity | Limit | Unit | Method | Done |
 | --- | --- | --- | --- | --- | --- |
-| ADV-31.1 | Far-field pressure error for a pulsating sphere | within 5 | percent | Analytic result | \[ \] |
+| ADV-31.1 | Far-field pressure error for a pulsating sphere | within 5 | percent | Analytic result | \[x\] |
 | ADV-32.1 | Cylinder collection efficiency error | within 10 | percent | Published data | \[ \] |
 | ADV-33.1 | Particle relaxation time error | within 5 | percent | Uniform flow test | \[ \] |
 | ADV-34.1 | Flame speed error | within 10 | percent | Published value | \[ \] |
