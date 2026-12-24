@@ -14,6 +14,7 @@ use crate::widgets::core_count::CoreCountField;
 use crate::widgets::error_banner::ErrorBanner;
 use crate::widgets::group::GroupExt;
 use crate::widgets::skippable::add_enabled_skippable;
+use crate::widgets::tool_button::{self, Icon};
 use run_control::convergence::ConvergenceCriterion;
 use run_control::force_coeffs::MonitoredQuantity;
 use run_control::history::{RunHistory, RunRecord, RunSource, RunStatusRecord};
@@ -1818,8 +1819,7 @@ impl RunMonitoring {
                 {
                     load = Some(name.clone());
                 }
-                if ui
-                    .button(format!("Delete layout {name}"))
+                if tool_button::action_button(ui, Icon::Delete, &format!("Delete layout {name}"))
                     .on_hover_text("Remove this saved layout")
                     .clicked()
                 {
@@ -1842,8 +1842,7 @@ impl RunMonitoring {
                     self.layout_panel.focus_keep_delete = false;
                 }
                 keep_layout = k.clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
-                delete = ui
-                    .button(ml::DELETE_LABEL)
+                delete = tool_button::action_button(ui, Icon::Delete, ml::DELETE_LABEL)
                     .on_hover_text("Delete the layout for good")
                     .clicked();
             });
@@ -1858,8 +1857,7 @@ impl RunMonitoring {
             )
             .labelled_by(label.id)
             .on_hover_text("Type a name for this set of views");
-            save = ui
-                .button(ml::SAVE_LABEL)
+            save = tool_button::action_button(ui, Icon::Save, ml::SAVE_LABEL)
                 .on_hover_text("Save the current views under this name")
                 .clicked();
         });
@@ -2875,11 +2873,9 @@ impl RunMonitoring {
     /// TOR-04-62vW5Nx: the Empty state's text and its one action.
     pub fn render_empty_state(ui: &mut egui::Ui, enabled: bool) -> egui::Response {
         ui.label(EMPTY_STATE_TEXT);
-        add_enabled_skippable(
-            ui,
-            enabled,
-            crate::widgets::shell::primary_button(ui, RUN_BUTTON),
-        )
+        crate::widgets::shell::primary_action(ui, Icon::Run, RUN_BUTTON, |ui, button| {
+            add_enabled_skippable(ui, enabled, button)
+        })
         .on_hover_text("Start the solver on the case set up in Case Setup (F5)")
     }
 
@@ -3335,12 +3331,13 @@ impl RunMonitoring {
             match self.run_status() {
                 Some(RunStatus::Running) => {
                     // Issue #101: Stop is not offered again while the solver is already stopping.
-                    let stop = add_enabled_skippable(
-                        ui,
-                        !self.is_stopping(),
-                        egui::Button::new(STOP_BUTTON),
-                    )
-                    .on_hover_text("Stop the solver after it writes its final results (Shift+F5)");
+                    let stop =
+                        tool_button::with_icon(ui, Icon::Stop, STOP_BUTTON, None, |ui, text| {
+                            add_enabled_skippable(ui, !self.is_stopping(), egui::Button::new(text))
+                        })
+                        .on_hover_text(
+                            "Stop the solver after it writes its final results (Shift+F5)",
+                        );
                     if stop.clicked() {
                         action.stop_clicked = true;
                     }
@@ -3357,15 +3354,19 @@ impl RunMonitoring {
                                 "Freeze the solver where it is, without stopping it",
                             )
                         };
-                        if ui.button(label).on_hover_text(hint).clicked() {
+                        let toggle = if self.is_paused() {
+                            ui.button(label)
+                        } else {
+                            tool_button::action_button(ui, Icon::Pause, label)
+                        };
+                        if toggle.on_hover_text(hint).clicked() {
                             action.pause_toggle_clicked = true;
                         }
                     }
                     // Issue #101 review / RUN-07: Stop waits for the solver's final write; it can be
                     // cut short with an immediate stop.
                     if self.can_kill_now() {
-                        let kill_now = ui
-                            .button(KILL_NOW_BUTTON)
+                        let kill_now = tool_button::action_button(ui, Icon::Stop, KILL_NOW_BUTTON)
                             .on_hover_text("Stop the solver at once, without a final write");
                         // #169 review (#177 rule): Stop disables itself once pressed; a keyboard
                         // user's focus moves on to Stop now instead of being lost.
@@ -3387,9 +3388,11 @@ impl RunMonitoring {
                 }
                 _ => {
                     self.render_restart_options(ui);
-                    if add_enabled_skippable(ui, !unconfirmed, egui::Button::new(RUN_BUTTON))
-                        .on_hover_text("Start the solver again on this case (F5)")
-                        .clicked()
+                    if tool_button::with_icon(ui, Icon::Run, RUN_BUTTON, None, |ui, text| {
+                        add_enabled_skippable(ui, !unconfirmed, egui::Button::new(text))
+                    })
+                    .on_hover_text("Start the solver again on this case (F5)")
+                    .clicked()
                         && self.request_restart()
                     {
                         action.run_clicked = true;
@@ -3799,7 +3802,7 @@ impl RunMonitoring {
                                 clicked = Some((i, RowControl::Rerun));
                             }
                             let delete = ui
-                                .push_id(("run_delete", i), |ui| ui.button("Delete"))
+                                .push_id(("run_delete", i), |ui| tool_button::action_button(ui, Icon::Delete, "Delete"))
                                 .inner
                                 .on_hover_text("Delete this run from the history, after asking");
                             // BAS-05: the Delete key on a focused row control asks to delete that run
@@ -4105,7 +4108,7 @@ impl RunMonitoring {
             ui.horizontal(|ui| {
                 cancel = Some(ui.button("Cancel").on_hover_text("Keep the run (Escape)"));
                 delete = Some(
-                    ui.button("Delete run")
+                    tool_button::action_button(ui, Icon::Delete, "Delete run")
                         .on_hover_text("Delete this run from the history for good"),
                 );
             });

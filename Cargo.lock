@@ -3016,6 +3016,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "log-parser"
+version = "0.1.0"
+dependencies = [
+ "case-writer",
+]
+
+[[package]]
 name = "lru"
 version = "0.19.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4285,6 +4292,7 @@ version = "0.1.0"
 dependencies = [
  "case-writer",
  "flate2",
+ "log-parser",
  "meshing",
  "post-processing",
  "project-store",

@@ -10,14 +10,19 @@ use super::*;
 
 /// The limit on one frame (BAS-08).
 fn frame_limit() -> Duration {
-    if cfg!(debug_assertions) && cfg!(windows) {
+    // An optimized build of the tests needs egui's debug features (debug assertions on), so it
+    // reports `debug_assertions` too; `ORION_BAS08_RELEASE=1` says the binary was built with
+    // `--release` and applies the requirement's own limit:
+    // `CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true ORION_BAS08_RELEASE=1 cargo test -p app
+    // --release --lib frame_time_audit -- --nocapture`. The extra assertions only slow it down.
+    if std::env::var_os("ORION_BAS08_RELEASE").is_some() || !cfg!(debug_assertions) {
+        Duration::from_millis(50)
+    } else if cfg!(windows) {
         // The GitHub Windows runner's debug build: the first frame after the import took 266 ms
         // there. The 50 ms limit is a release-build requirement; this only catches a freeze.
         Duration::from_millis(600)
-    } else if cfg!(debug_assertions) {
-        Duration::from_millis(250)
     } else {
-        Duration::from_millis(50)
+        Duration::from_millis(250)
     }
 }
 

@@ -3,6 +3,7 @@
 //! the OpenFOAM dictionary syntax check first: a syntax error blocks the save and names the line.
 //! A saved edit replaces the generated text whenever the case is written, until reverted.
 
+use crate::widgets::tool_button::{self, Icon};
 use case_writer::dict_syntax;
 use case_writer::wizard_state::WizardState;
 use meshing::case_writer::LengthUnit;
@@ -168,7 +169,7 @@ impl RawFileEditor {
                     ui.label("Unsaved changes.");
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("Save edit").clicked() {
+                    if tool_button::action_button(ui, Icon::Save, "Save edit").clicked() {
                         action = self.try_save();
                         if self.error.is_some() {
                             response.request_focus();

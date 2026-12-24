@@ -9,6 +9,7 @@
 use crate::keymap::{entries, Keymap, LineProblem, Shortcut};
 use crate::widgets::group::GroupExt;
 use crate::widgets::modal::{self, ModalFocus};
+use crate::widgets::tool_button::{self, Icon};
 use std::collections::BTreeMap;
 
 pub const SHORTCUTS_TITLE: &str = "Settings > Shortcuts";
@@ -216,6 +217,7 @@ impl ShortcutsScreen {
             }
             ui.add_space(4.0);
             ui.horizontal(|ui| {
+                tool_button::icon_mark(ui, Icon::Search, SEARCH_LABEL);
                 let label = ui.label(SEARCH_LABEL);
                 let search = ui
                     .add(
@@ -314,7 +316,8 @@ impl ShortcutsScreen {
                 });
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                let s = ui.button(SAVE_LABEL).on_hover_text("Keep these shortcuts");
+                let s = tool_button::action_button(ui, Icon::Save, SAVE_LABEL)
+                    .on_hover_text("Keep these shortcuts");
                 let c = ui
                     .button(CLOSE_LABEL)
                     .on_hover_text("Close this page (Escape)");

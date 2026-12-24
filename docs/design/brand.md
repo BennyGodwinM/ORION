@@ -66,3 +66,34 @@ parentheses for key quantities in the user guide; the app's SI/Imperial switch i
 Contrast (4.5:1 text, 3:1 large marks and UI), palette and font audit, render and look at it,
 tone read-through. The app's existing contrast tests (`theme.rs`) must keep passing with the new
 tokens.
+
+## Icons
+
+One icon set, ORION's own, drawn as vectors by `crates/app/src/widgets/tool_button.rs` (MIT, as
+the rest of ORION). Every icon is designed on a 24-unit grid and drawn 16 points square with one
+1.5-point stroke. Colours come from the theme tokens. No emoji, symbol-font character or raster
+picture is used as an icon; the ORION mark (window icon, `.exe` icon, installer, top bar) is the
+product's identity and not part of the set.
+
+The 12 common actions of UIX-31 and the symbol of each. A button or menu item inside the window
+that offers one of them shows that symbol before its label. The Windows menu bar is drawn by the
+system and shows text only.
+
+| Action | Icon | Symbol |
+| --- | --- | --- |
+| new | `New` | page with a plus |
+| open | `Open` | folder |
+| save | `Save` | floppy disk |
+| undo | `Undo` | arrow turning left |
+| redo | `Redo` | arrow turning right |
+| run | `Run` | play triangle |
+| pause | `Pause` | two bars |
+| stop | `Stop` | square |
+| delete | `Delete` | bin |
+| search | `Search` | magnifying glass |
+| settings | `Settings` | gear |
+| help | `Help` | question mark in a circle |
+
+UIX-31 and A.4 of the requirements list different sets of 12. This table follows the requirement
+UIX-31; A.4 names zoom to fit, import and export in place of new, pause and help. Those three
+have text buttons only today.
