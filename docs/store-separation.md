@@ -69,7 +69,19 @@ from the same start) misses by 19 percent on this measure.
 
 ## Result (real OpenFOAM v2406)
 
-RESULT_PLACEHOLDER
+Fixed before the runs: 10 percent of the published travel. Both runs on 4 cores.
+
+| Mesh | Cells | Largest path miss | Miss at 0.33 s | Run time |
+| --- | --- | --- | --- | --- |
+| Trial (`--coarsen 1`) | 80 570 | 3.37 percent | 0.130 ft | about 35 minutes |
+| Default | 353 893 | 2.68 percent | 0.097 ft | about 3.5 hours |
+
+Gravity alone from the same start misses by 19.4 percent. At 0.33 s on the default mesh the
+centre of gravity is at X -0.88, Y -0.23, Z +4.11 ft against the published -0.83, -0.31, +4.14.
+The path passes; the attitude does not track as well. Yaw (9.4 against 12.4 degrees) and roll
+(5.1 against 6.5) follow the published trend but lag it. Pitch matches to 0.12 s and then turns
+nose down: -6.6 against +1.8 degrees at 0.33 s. The pitch history needs the real pylon, fin and
+boattail shapes (here read off drawings), and possibly viscous flow, before it can be checked.
 
 ## Settings found on v2406
 
