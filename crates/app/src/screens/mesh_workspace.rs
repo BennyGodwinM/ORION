@@ -3762,11 +3762,21 @@ pub(crate) mod tests {
         ] {
             assert!(shown.iter().any(|t| t == section), "{section}: {shown:?}");
         }
-        // No advanced toggle on this panel: it has no advanced option.
+        // Rotating zones (AMI) and adaptive refinement are advanced options: hidden until the
+        // panel's advanced toggle is on, then shown.
         assert!(
-            !shown.iter().any(|t| t == "Show advanced options"),
+            shown.iter().any(|t| t == "Show advanced options"),
             "{shown:?}"
         );
+        for section in ["Rotating zones (AMI)", "Adaptive refinement"] {
+            assert!(!shown.iter().any(|t| t == section), "{section}: {shown:?}");
+        }
+        screen.options_view.show_advanced = true;
+        let shown = frame(&mut screen);
+        for section in ["Rotating zones (AMI)", "Adaptive refinement"] {
+            assert!(shown.iter().any(|t| t == section), "{section}: {shown:?}");
+        }
+        screen.options_view.show_advanced = false;
 
         screen.options_view.query = "expansion".into();
         let shown = frame(&mut screen);
