@@ -3948,15 +3948,10 @@ impl OrionApp {
         if !self.autosave_active() {
             return;
         }
-        // An edit still going on has not reached the change history: a recovery segment now
-        // would put the recovered project ahead of its history. It is autosaved a moment later.
-        // Issue #149: not while the history cannot be written at all — recovery copies must keep
-        // being written then (a crash would otherwise lose everything since the last project
-        // save); the note a recovery adds names the edits the history never got.
-        if !self.pending_state_edits.is_empty() && !self.history_hold {
-            return;
-        }
-        let (Some(dir), Some(name)) = (&self.open_project_dir, &self.open_project_name) else {
+        let (Some(dir), Some(name)) = (
+            self.open_project_dir.clone(),
+            self.open_project_name.clone(),
+        ) else {
             return;
         };
         // Issue #73 (TOR-08-UzI6Vgm): the interval is the one set in Settings > General.
@@ -3964,6 +3959,15 @@ impl OrionApp {
             < self.general.saved.autosave_interval()
         {
             return;
+        }
+        // VER-04 / REL-01: an edit still going on has not reached the change history, and a
+        // recovery segment ahead of the history is not wanted — so its entries are written
+        // first. The autosave never waits for the edit to end: typing or dragging that goes on
+        // longer than the interval would otherwise hold it off and lose all of it in a crash.
+        // Issue #149: while the history cannot be written at all, recovery copies are written
+        // anyway; the note a recovery adds names the edits the history never got.
+        if !self.pending_state_edits.is_empty() && !self.history_hold {
+            self.flush_state_history();
         }
         self.last_autosave = now;
         // REL-01: an unchanged state is already in a segment.
@@ -3976,7 +3980,7 @@ impl OrionApp {
         // tick's state, the older-but-valid fallback TOR-08-LkkHBWw's recovery needs if this
         // tick's write is itself the damaged one.
         self.writer
-            .write_recovery_segment(dir, name, state, self.recovery_generation);
+            .write_recovery_segment(&dir, &name, state, self.recovery_generation);
         self.recovery_generation = self.recovery_generation.next();
     }
 

@@ -768,6 +768,33 @@ fn test_frames_without_edits_do_not_capture_or_save() {
     ));
 }
 
+// ---- VER-04 / REL-01 ----------------------------------------------------------------
+
+/// A drag or typed value that goes on past the autosave interval does not hold the autosave
+/// off (found by the VER-04 kills of the real GUI).
+#[test]
+fn test_ver_04_an_edit_still_going_on_is_autosaved_when_the_interval_is_up() {
+    let dir = unique_dir("ver04-long-edit");
+    let name = "Long Edit";
+    let mut app = test_app();
+    open_test_project(&mut app, &dir, name);
+    app.interaction_active = true;
+    app.with_undo_snapshot(|app| app.geometry.domain.downstream_chords = 25.0);
+    assert!(!app.pending_state_edits.is_empty(), "the edit is going on");
+    autosave_now(&mut app);
+    let recovered =
+        project_store::autosave::recover::<ProjectState>(&dir, name, &project_path(&dir, name));
+    assert_eq!(
+        recovered.state.unwrap().geometry.domain.downstream_chords,
+        25.0
+    );
+    assert!(
+        app.pending_state_edits.is_empty(),
+        "and it is in the history"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 // ---- TOR-08-9pSr1Ek -----------------------------------------------------------------
 
 /// Leaves `dir`/`name` force-stopped mid-edit, persisted with `active_tab`.
