@@ -231,7 +231,8 @@ impl PostProcessing {
                             &mut chosen,
                             name.clone(),
                             shown,
-                        );
+                        )
+                        .on_hover_text(format!("Draw the volume from the field {name}"));
                     }
                 })
                 .response
@@ -251,7 +252,8 @@ impl PostProcessing {
                                 &mut mode,
                                 m,
                                 m.label(),
-                            );
+                            )
+                            .on_hover_text(crate::option_hints::opacity(m));
                         }
                     })
                     .response
@@ -280,7 +282,8 @@ impl PostProcessing {
                                 &mut detail,
                                 d,
                                 d.label(),
-                            );
+                            )
+                            .on_hover_text(crate::option_hints::volume_detail(d));
                         }
                     })
                     .response

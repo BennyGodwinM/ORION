@@ -252,7 +252,8 @@ impl GeneralSettingsScreen {
                         ui,
                         self.pending_unit == unit,
                         unit.to_string(),
-                    );
+                    )
+                    .on_hover_text(crate::option_hints::units(unit));
                     order.push(row.id);
                     if row.clicked() {
                         self.pending_unit = unit;
@@ -269,6 +270,7 @@ impl GeneralSettingsScreen {
                             .id(Self::interval_field_id())
                             .desired_width(56.0),
                     )
+                    .on_hover_text("Seconds between autosaves of the open project")
                     .labelled_by(label.id);
                 order.push(field.id);
                 if self.focus_interval {
@@ -286,13 +288,17 @@ impl GeneralSettingsScreen {
                 );
             }
             ui.add_space(6.0);
-            let sound = ui.checkbox(&mut self.pending_sound, NOTIFICATION_SOUND_LABEL);
+            let sound = ui
+                .checkbox(&mut self.pending_sound, NOTIFICATION_SOUND_LABEL)
+                .on_hover_text("Play a sound when a run finishes or fails");
             order.push(sound.id);
             ui.add_space(8.0);
 
             ui.horizontal(|ui| {
-                let s = ui.button(SAVE_LABEL);
-                let c = ui.button(CLOSE_LABEL);
+                let s = ui.button(SAVE_LABEL).on_hover_text("Keep these settings");
+                let c = ui
+                    .button(CLOSE_LABEL)
+                    .on_hover_text("Close without saving these settings (Escape)");
                 order.extend([s.id, c.id]);
                 if self.needs_initial_focus {
                     // The safe control first: closing changes nothing.

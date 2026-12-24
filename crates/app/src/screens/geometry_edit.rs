@@ -313,7 +313,8 @@ impl GeometryWorkspace {
                             &mut self.edit_panel.shape,
                             shape,
                             shape.label(),
-                        );
+                        )
+                        .on_hover_text(crate::option_hints::tool_shape(shape));
                     }
                 })
                 .response
@@ -364,7 +365,8 @@ impl GeometryWorkspace {
                                     &mut panel.axis,
                                     axis,
                                     name,
-                                );
+                                )
+                                .on_hover_text(format!("Run the body along the {name} axis"));
                             }
                         })
                         .response

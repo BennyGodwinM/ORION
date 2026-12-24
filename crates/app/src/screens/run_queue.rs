@@ -159,6 +159,7 @@ impl RunQueuePanel {
                                         entry.priority == priority,
                                         priority.label(),
                                     )
+                                    .on_hover_text(crate::option_hints::priority(priority))
                                     .clicked()
                                     {
                                         self.queue.set_priority(entry.id, priority);

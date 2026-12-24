@@ -129,6 +129,7 @@ impl RawFileEditor {
                         };
                         let selected = self.selected.as_deref() == Some(*path);
                         if crate::widgets::selectable::selectable_label(ui, selected, label)
+                            .on_hover_text("Open this file in the editor")
                             .clicked()
                             && !selected
                         {

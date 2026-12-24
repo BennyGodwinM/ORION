@@ -167,9 +167,14 @@ impl SetupGuide {
                     ui,
                     !checking,
                     egui::Button::new(CHECK_AGAIN_LABEL),
-                );
-                let settings = ui.button(OPEN_SETTINGS_LABEL);
-                let not_now = ui.button(NOT_NOW_LABEL);
+                )
+                .on_hover_text("Look for OpenFOAM again");
+                let settings = ui
+                    .button(OPEN_SETTINGS_LABEL)
+                    .on_hover_text("Choose the OpenFOAM installation yourself");
+                let not_now = ui
+                    .button(NOT_NOW_LABEL)
+                    .on_hover_text("Close this guide and set up later (Escape)");
                 buttons = Some((check, settings, not_now));
             });
         });

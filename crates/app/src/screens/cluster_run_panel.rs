@@ -281,7 +281,8 @@ impl ClusterRunPanel {
                                 &mut self.scheduler,
                                 name.to_string(),
                                 name,
-                            );
+                            )
+                            .on_hover_text(format!("Submit the run to the {name} scheduler"));
                         }
                     })
                     .response
@@ -381,12 +382,21 @@ impl ClusterRunPanel {
         start_clicked
     }
 
+    /// Tests: residuals as a cluster run would have reported them, so the plot shows.
+    #[cfg(test)]
+    pub(crate) fn residuals_for_test(&mut self, samples: Vec<ResidualSample>) {
+        self.series.sync(&samples);
+        self.samples = samples;
+    }
+
     fn plot(&self, ui: &mut egui::Ui) {
         ui.label("Cluster residuals");
         let axis = crate::screens::plot_series::XAxis::residuals(false);
+        let fields: Vec<String> = self.series.fields().into_iter().collect();
+        let hidden =
+            crate::screens::plot_series::toggle_legend(ui, "cluster_residual_plot", &fields);
         egui_plot::Plot::new("cluster_residual_plot")
             .height(180.0)
-            .legend(egui_plot::Legend::default())
             .y_axis_label("Residual (log scale)")
             .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
             .x_grid_spacer(axis.grid_spacer())
@@ -402,7 +412,10 @@ impl ClusterRunPanel {
             })
             .show(ui, |plot_ui| {
                 let dark = plot_ui.ctx().style().visuals.dark_mode;
-                for (i, field) in self.series.fields().iter().enumerate() {
+                for (i, field) in fields.iter().enumerate() {
+                    if hidden.contains(field) {
+                        continue;
+                    }
                     let log = crate::screens::plot_series::to_log10(self.series.plotted(field));
                     let (colour, style) = crate::screens::plot_series::residual_line(i, dark);
                     plot_ui.points(

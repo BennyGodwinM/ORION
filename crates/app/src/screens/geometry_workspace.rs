@@ -1555,14 +1555,16 @@ impl GeometryWorkspace {
                         &mut self.import_unit,
                         None,
                         "Automatic (file, else project)",
-                    );
+                    )
+                    .on_hover_text("Use the unit in the file, else the unit of the project");
                     for unit in Units::ALL {
                         crate::widgets::selectable::selectable_value(
                             ui,
                             &mut self.import_unit,
                             Some(unit),
                             unit.to_string(),
-                        );
+                        )
+                        .on_hover_text(format!("Read the file's lengths in {unit}"));
                     }
                 })
                 .response
@@ -2287,7 +2289,8 @@ impl GeometryWorkspace {
                         &mut self.new_project_units,
                         unit,
                         unit.to_string(),
-                    );
+                    )
+                    .on_hover_text(crate::option_hints::units(unit));
                 }
             })
             .response
@@ -2387,7 +2390,7 @@ impl GeometryWorkspace {
                     ui.label(format!("  {file}"));
                 }
                 ui.horizontal(|ui| {
-                    let cancel = ui.button("Cancel");
+                    let cancel = ui.button("Cancel").on_hover_text("Keep the files (Escape)");
                     if self.clear_leftovers_needs_focus {
                         cancel.request_focus();
                         self.clear_leftovers_needs_focus = false;
@@ -2395,7 +2398,11 @@ impl GeometryWorkspace {
                     if cancel.clicked() {
                         cancelled = true;
                     }
-                    if ui.button("Clear leftovers").clicked() {
+                    if ui
+                        .button("Clear leftovers")
+                        .on_hover_text("Delete the leftover files")
+                        .clicked()
+                    {
                         confirmed = true;
                     }
                 });
@@ -2523,11 +2530,20 @@ impl GeometryWorkspace {
                 }
             }
             ui.horizontal(|ui| {
-                discard = Some(ui.button("Discard"));
-                compare = Some(ui.button("Compare"));
+                discard = Some(
+                    ui.button("Discard")
+                        .on_hover_text("Close the project and leave its files as they are"),
+                );
+                compare = Some(
+                    ui.button("Compare")
+                        .on_hover_text("List what the autosave differs in from the last save"),
+                );
                 recover = Some(
-                    ui.push_id(recover_button_id(), |ui| ui.button("Recover"))
-                        .inner,
+                    ui.push_id(recover_button_id(), |ui| {
+                        ui.button("Recover")
+                            .on_hover_text("Open the project from the newest autosave")
+                    })
+                    .inner,
                 );
             });
         });
@@ -2737,7 +2753,9 @@ impl GeometryWorkspace {
                 .show(ui.ctx(), |ui| {
                     ui.label(REPAIR_CONFIRM_TEXT);
                     ui.horizontal(|ui| {
-                        let cancel = ui.button("Cancel");
+                        let cancel = ui
+                            .button("Cancel")
+                            .on_hover_text("Leave the mesh as it is (Escape)");
                         if self.repair_confirm_needs_initial_focus {
                             cancel.request_focus();
                             self.repair_confirm_needs_initial_focus = false;
@@ -2745,7 +2763,11 @@ impl GeometryWorkspace {
                         if cancel.clicked() {
                             self.repair_confirm_open = false;
                         }
-                        if ui.button("Repair").clicked() {
+                        if ui
+                            .button("Repair")
+                            .on_hover_text("Change the mesh to close its gaps and overlaps")
+                            .clicked()
+                        {
                             self.repair_confirm_open = false;
                             self.begin_repair();
                         }
@@ -2887,15 +2909,25 @@ impl GeometryWorkspace {
                 .show(ui.ctx(), |ui| {
                     ui.label(format!("{} face(s) selected", self.selected_faces.len()));
                     ui.label("Patch name");
-                    ui.text_edit_singleline(&mut self.new_patch_name);
+                    ui.text_edit_singleline(&mut self.new_patch_name)
+                        .on_hover_text("The name the selected faces get");
                     ui.horizontal(|ui| {
-                        if ui.button("Create").clicked() && !self.new_patch_name.trim().is_empty() {
+                        if ui
+                            .button("Create")
+                            .on_hover_text("Make a patch from the selected faces")
+                            .clicked()
+                            && !self.new_patch_name.trim().is_empty()
+                        {
                             let name = self.new_patch_name.clone();
                             self.name_selected_as_patch(&name);
                             self.new_patch_name.clear();
                             self.patch_naming_dialog_open = false;
                         }
-                        if ui.button("Cancel").clicked() {
+                        if ui
+                            .button("Cancel")
+                            .on_hover_text("Close without naming a patch (Escape)")
+                            .clicked()
+                        {
                             self.patch_naming_dialog_open = false;
                         }
                     });
@@ -2921,7 +2953,8 @@ impl GeometryWorkspace {
                                     &mut patch.kind,
                                     kind,
                                     kind.label(),
-                                );
+                                )
+                                .on_hover_text(crate::option_hints::patch_kind(kind));
                             }
                         })
                         .response
@@ -2952,7 +2985,7 @@ impl GeometryWorkspace {
                                 &mut self.domain.shape,
                                 shape,
                                 shape.label(),
-                            );
+                            ).on_hover_text(crate::option_hints::domain_shape(shape));
                         }
                     })
                     .response
@@ -3372,7 +3405,8 @@ impl GeometryWorkspace {
                             &mut self.clip_axis,
                             axis,
                             name,
-                        );
+                        )
+                        .on_hover_text(format!("Cut the view across the {name} axis"));
                     }
                 })
                 .response

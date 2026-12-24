@@ -163,11 +163,12 @@ fn show(
     let mut state =
         egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, true);
     state.set_open(!collapsed.contains(&key));
-    state.show_header(ui, |ui| item(ui, chosen)).body(|ui| {
+    let (fold, _, _) = state.show_header(ui, |ui| item(ui, chosen)).body(|ui| {
         for child in &node.children {
             show(ui, child, chosen, depth + 1, &key, collapsed);
         }
     });
+    fold.on_hover_text("Show or hide the items under this one");
     let open =
         egui::collapsing_header::CollapsingState::load(ui.ctx(), id).is_none_or(|s| s.is_open());
     if open {

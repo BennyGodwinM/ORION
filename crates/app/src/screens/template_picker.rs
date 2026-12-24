@@ -41,6 +41,7 @@ pub fn show(
                 selected.is_none() && plugin_selected.is_none(),
                 EMPTY_LABEL,
             )
+            .on_hover_text("Start with an empty project")
             .clicked()
             {
                 *selected = None;
@@ -52,6 +53,7 @@ pub fn show(
                     plugin_selected.is_none() && *selected == Some(t),
                     t.label(),
                 )
+                .on_hover_text(crate::option_hints::case_template(t))
                 .clicked()
                 {
                     *selected = Some(t);
@@ -65,6 +67,7 @@ pub fn show(
                     plugin_selected.as_ref() == Some(p),
                     text,
                 )
+                .on_hover_text("Start with this plug-in template")
                 .clicked()
                 {
                     *selected = None;

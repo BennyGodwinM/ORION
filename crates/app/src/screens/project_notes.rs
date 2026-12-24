@@ -169,7 +169,8 @@ impl NotesPanel {
                             &mut chosen,
                             i,
                             describe(&self.items[i]),
-                        );
+                        )
+                        .on_hover_text("Attach the note to this item");
                     }
                 })
                 .response
@@ -274,14 +275,16 @@ impl NotesPanel {
                         &mut self.query_kind,
                         None,
                         "Any",
-                    );
+                    )
+                    .on_hover_text("Search notes on every kind of item");
                     for k in [Kind::Project, Kind::Case, Kind::Run] {
                         crate::widgets::selectable::selectable_value(
                             ui,
                             &mut self.query_kind,
                             Some(k),
                             k.label(),
-                        );
+                        )
+                        .on_hover_text(crate::option_hints::search_kind(k));
                     }
                 })
                 .response

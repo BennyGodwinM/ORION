@@ -366,7 +366,8 @@ impl DropletForm {
                                     &mut self.envelope,
                                     e,
                                     e.label(),
-                                );
+                                )
+                                .on_hover_text(crate::option_hints::icing_envelope(e));
                             }
                         })
                         .response

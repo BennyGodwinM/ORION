@@ -114,7 +114,8 @@ impl CommentsPanel {
                             &mut target,
                             id,
                             describe(id),
-                        );
+                        )
+                        .on_hover_text("Comment on or bookmark this change");
                     }
                 })
                 .response

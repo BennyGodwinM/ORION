@@ -651,7 +651,8 @@ impl CredibilityPanel {
                         .desired_width(420.0)
                         .hint_text("e.g. cruise drag of the baseline wing for trade studies"),
                 )
-                .labelled_by(label.id);
+                .labelled_by(label.id)
+                .on_hover_text("The decision the results are meant to support");
             if field.lost_focus() {
                 let text = self.intended_use_text.clone();
                 self.set_intended_use(&text);
@@ -671,7 +672,10 @@ impl CredibilityPanel {
                     ui.label(result.line());
                 }
                 if ui
-                    .push_id(("remove_criterion", i), |ui| ui.small_button("Remove"))
+                    .push_id(("remove_criterion", i), |ui| {
+                        ui.small_button("Remove")
+                            .on_hover_text("Delete this acceptability criterion")
+                    })
                     .inner
                     .clicked()
                 {
@@ -701,10 +705,12 @@ impl CredibilityPanel {
                             &mut self.criterion_form.quantity,
                             q,
                             q.label(),
-                        );
+                        )
+                        .on_hover_text(crate::option_hints::criterion_quantity(q));
                     }
                 })
                 .response
+                .on_hover_text("The result the criterion judges")
                 .labelled_by(q_label.id);
             let r_label = ui.label(REFERENCE_LABEL);
             let reference = ui
@@ -712,14 +718,16 @@ impl CredibilityPanel {
                     egui::TextEdit::singleline(&mut self.criterion_form.reference)
                         .desired_width(80.0),
                 )
-                .labelled_by(r_label.id);
+                .labelled_by(r_label.id)
+                .on_hover_text("The value the result is compared with");
             let t_label = ui.label(TOLERANCE_LABEL);
             let tolerance = ui
                 .add(
                     egui::TextEdit::singleline(&mut self.criterion_form.tolerance)
                         .desired_width(60.0),
                 )
-                .labelled_by(t_label.id);
+                .labelled_by(t_label.id)
+                .on_hover_text("How far the result may differ from the reference");
             let u_label = ui.label("Tolerance unit");
             egui::ComboBox::from_id_source("criterion_unit")
                 .selected_text(self.criterion_form.unit.label())
@@ -730,12 +738,17 @@ impl CredibilityPanel {
                             &mut self.criterion_form.unit,
                             u,
                             u.label(),
-                        );
+                        )
+                        .on_hover_text(crate::option_hints::tolerance_unit(u));
                     }
                 })
                 .response
+                .on_hover_text("Read the tolerance as a percentage or an absolute value")
                 .labelled_by(u_label.id);
-            if ui.button(ADD_CRITERION_LABEL).clicked() && !self.add_criterion() {
+            let add = ui
+                .button(ADD_CRITERION_LABEL)
+                .on_hover_text("Record this criterion for the intended use");
+            if add.clicked() && !self.add_criterion() {
                 first_bad = self.criterion_form.errors.first().map(|(f, _)| match f {
                     CriterionField::Reference => reference.id,
                     CriterionField::Tolerance => tolerance.id,
@@ -844,7 +857,10 @@ impl CredibilityPanel {
                 if entry.added_by_user {
                     let index = user_index;
                     if ui
-                        .push_id(("remove_assumption", i), |ui| ui.small_button("Remove"))
+                        .push_id(("remove_assumption", i), |ui| {
+                            ui.small_button("Remove")
+                                .on_hover_text("Delete this assumption from the register")
+                        })
                         .inner
                         .clicked()
                     {
@@ -863,9 +879,13 @@ impl CredibilityPanel {
             let label = ui.label(ADD_ASSUMPTION_LABEL);
             let field = ui
                 .add(egui::TextEdit::singleline(&mut self.new_assumption).desired_width(320.0))
-                .labelled_by(label.id);
+                .labelled_by(label.id)
+                .on_hover_text("An assumption the results depend on, in your own words");
             let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if ui.button("Add").clicked() || enter {
+            let add = ui
+                .button("Add")
+                .on_hover_text("Add the text to the assumptions register");
+            if add.clicked() || enter {
                 let text = self.new_assumption.clone();
                 if !self.add_assumption(&text) {
                     field.request_focus();
@@ -989,10 +1009,12 @@ impl CredibilityPanel {
                         &mut selected,
                         Some(run.id.clone()),
                         &run.id,
-                    );
+                    )
+                    .on_hover_text("Show the credibility record of this run");
                 }
             })
             .response
+            .on_hover_text("The run this record describes")
             .labelled_by(run_label.id);
         if selected != self.selected_run {
             self.selected_run = selected;
@@ -1058,15 +1080,31 @@ impl CredibilityPanel {
         ui.label(egui::RichText::new(COMPLIANCE_HEADING).strong());
         let error_color = ui.visuals().error_fg_color;
         let mut first_bad: Option<egui::Response> = None;
-        for (label, hint, field) in [
+        for (label, hint, field, tip) in [
             (
                 "14 CFR section and paragraph",
                 "e.g. 14 CFR 25.301(b)",
                 0usize,
+                "The regulation this run's result supports",
             ),
-            ("Means of compliance", "analysis", 1),
-            ("Plan or checklist item", "e.g. CP-4.2 Wing loads", 2),
-            ("Statement", "what the result shows", 3),
+            (
+                "Means of compliance",
+                "analysis",
+                1,
+                "How compliance is shown, such as analysis or test",
+            ),
+            (
+                "Plan or checklist item",
+                "e.g. CP-4.2 Wing loads",
+                2,
+                "The plan entry this claim answers",
+            ),
+            (
+                "Statement",
+                "what the result shows",
+                3,
+                "What the result shows about the requirement",
+            ),
         ] {
             ui.horizontal(|ui| {
                 let l = ui.label(label);
@@ -1082,19 +1120,27 @@ impl CredibilityPanel {
                             .desired_width(360.0)
                             .hint_text(hint),
                     )
-                    .labelled_by(l.id);
+                    .labelled_by(l.id)
+                    .on_hover_text(tip);
                 if first_bad.is_none() && field != 1 && text.trim().is_empty() {
                     first_bad = Some(response);
                 }
             });
         }
         ui.horizontal(|ui| {
-            if ui.button("Link to claim").clicked() && !self.save_compliance() {
+            let link = ui
+                .button("Link to claim")
+                .on_hover_text("Attach this compliance claim to the selected run");
+            if link.clicked() && !self.save_compliance() {
                 if let Some(r) = first_bad.take() {
                     r.request_focus();
                 }
             }
-            if ui.button("Remove claim").clicked() {
+            if ui
+                .button("Remove claim")
+                .on_hover_text("Detach the compliance claim from the selected run")
+                .clicked()
+            {
                 self.clear_compliance();
             }
         });
@@ -1113,18 +1159,31 @@ impl CredibilityPanel {
             let l = ui.label(AUTHOR_LABEL);
             let field = ui
                 .add(egui::TextEdit::singleline(&mut self.author_text).desired_width(240.0))
-                .labelled_by(l.id);
+                .labelled_by(l.id)
+                .on_hover_text("Your name as it appears in the V&V report");
             if field.lost_focus() {
                 let text = self.author_text.clone();
                 self.set_author(&text);
             }
-            if ui.button(VV_EXPORT_LABEL).clicked() {
+            if ui
+                .button(VV_EXPORT_LABEL)
+                .on_hover_text("Save a verification and validation report of this run")
+                .clicked()
+            {
                 self.vv_export_request = true;
             }
-            if ui.button(FAA_EXPORT_LABEL).clicked() {
+            if ui
+                .button(FAA_EXPORT_LABEL)
+                .on_hover_text("Save a report of this run for an FAA submission")
+                .clicked()
+            {
                 self.faa_export_request = true;
             }
-            if ui.button(EVIDENCE_EXPORT_LABEL).clicked() {
+            if ui
+                .button(EVIDENCE_EXPORT_LABEL)
+                .on_hover_text("Save this run's evidence files as one package")
+                .clicked()
+            {
                 self.evidence_export_request = true;
             }
         });
@@ -1152,17 +1211,23 @@ fn basis_picker(ui: &mut egui::Ui, label: &str, id: &str, value: &mut Option<Str
         egui::ComboBox::from_id_source(id)
             .selected_text(current)
             .show_ui(ui, |ui| {
-                crate::widgets::selectable::selectable_value(ui, value, None, "None");
+                crate::widgets::selectable::selectable_value(ui, value, None, "None")
+                    .on_hover_text("Use no library reference");
                 for r in LIBRARY {
                     crate::widgets::selectable::selectable_value(
                         ui,
                         value,
                         Some(r.id.to_string()),
                         r.name,
-                    );
+                    )
+                    .on_hover_text(format!("Compare with the reference {}", r.name));
                 }
             })
             .response
+            .on_hover_text(format!(
+                "Choose the reference for the {}",
+                label.to_lowercase()
+            ))
             .labelled_by(l.id);
     });
 }

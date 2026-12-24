@@ -1172,8 +1172,12 @@ impl HistoryTrust {
                     });
             }
             ui.horizontal(|ui| {
-                let cancel = ui.button("Cancel");
-                let confirm = ui.button(spec.confirm_label);
+                let cancel = ui
+                    .button("Cancel")
+                    .on_hover_text("Keep the history as it is (Escape)");
+                let confirm = ui
+                    .button(spec.confirm_label)
+                    .on_hover_text("Go ahead with the change described above");
                 buttons = Some((cancel, confirm));
             });
         });

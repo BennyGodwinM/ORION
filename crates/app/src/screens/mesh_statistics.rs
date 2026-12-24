@@ -104,6 +104,7 @@ impl MeshStatistics {
                     !running,
                     egui::Button::new(COMPUTE_LABEL),
                 )
+                .on_hover_text("Measure the quality of every cell of the mesh")
                 .clicked()
                 {
                     compute = true;
@@ -114,7 +115,11 @@ impl MeshStatistics {
                         ui.label(LOADING_TEXT);
                         // Progress feedback: a long analysis can be cancelled (its thread
                         // finishes on its own; the result is dropped).
-                        if ui.button("Cancel").clicked() {
+                        if ui
+                            .button("Cancel")
+                            .on_hover_text("Stop waiting for the statistics")
+                            .clicked()
+                        {
                             self.running = None;
                         }
                     });
