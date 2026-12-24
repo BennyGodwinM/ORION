@@ -12,6 +12,8 @@ pub(super) struct Control {
     pub(super) rect: egui::Rect,
     pub(super) kind: String,
     pub(super) label: String,
+    pub(super) enabled: bool,
+    pub(super) layer: egui::LayerId,
 }
 
 /// A frame at a given time (seconds), so a test can let the tooltip delay pass.
@@ -34,6 +36,13 @@ pub(super) fn frame_at(
 
 /// The interactive standard widgets of the last frame that are enabled and have a visible centre.
 pub(super) fn controls(ctx: &egui::Context) -> Vec<Control> {
+    let mut list = all_controls(ctx);
+    list.retain(|c| c.enabled);
+    list
+}
+
+/// [`controls`] and the disabled ones, with the disabled labels that stand in for controls.
+fn all_controls(ctx: &egui::Context) -> Vec<Control> {
     use egui::WidgetType as T;
     ctx.viewport(|v| {
         let widgets = &v.prev_frame.widgets;
@@ -58,7 +67,8 @@ pub(super) fn controls(ctx: &egui::Context) -> Vec<Control> {
                         | T::ImageButton
                         | T::CollapsingHeader
                 );
-                if !interactive || !w.enabled || w.interact_rect.area() < 1.0 {
+                let stands_in = !w.enabled && crate::widgets::skippable::is_disabled_label(w.id);
+                if !(interactive || stands_in) || w.interact_rect.area() < 1.0 {
                     continue;
                 }
                 out.push(Control {
@@ -73,6 +83,8 @@ pub(super) fn controls(ctx: &egui::Context) -> Vec<Control> {
                         .chars()
                         .take(40)
                         .collect(),
+                    enabled: w.enabled,
+                    layer,
                 });
             }
         }
@@ -90,8 +102,11 @@ fn tooltip_showing(ctx: &egui::Context) -> bool {
     })
 }
 
-/// Hovers `control` for longer than the tooltip delay. `Some(hit)` is whether it showed a
-/// tooltip; `None` when the pointer did not land on that control (covered, or clipped).
+/// UIX-06.1: the pointer has rested this long, in seconds, when a tooltip must be showing.
+const UIX_06_DELAY: f64 = 0.5;
+
+/// Hovers `control` for [`UIX_06_DELAY`]. `Some(hit)` is whether it showed a tooltip by then;
+/// `None` when the pointer did not land on that control (covered, or clipped).
 fn hover(
     ctx: &egui::Context,
     app: &mut OrionApp,
@@ -102,15 +117,26 @@ fn hover(
     // Away first, so the tooltip delay starts afresh.
     *clock += 1.0;
     frame_at(ctx, app, vec![egui::Event::PointerGone], *clock);
+    // A second idle frame: the last control's tooltip is still a layer in the first, and it
+    // would cover a neighbour from the pointer.
+    *clock += 0.05;
+    frame_at(ctx, app, vec![], *clock);
     *clock += 0.05;
     frame_at(ctx, app, vec![egui::Event::PointerMoved(at)], *clock);
-    let landed = ctx.viewport(|v| {
-        v.hits.click.as_ref().is_some_and(|w| w.id == control.id)
-            || v.hits.drag.as_ref().is_some_and(|w| w.id == control.id)
-    });
+    // A disabled control takes no click or drag: egui shows its hover text when the pointer is
+    // in its rectangle and nothing covers it.
+    let landed = if control.enabled {
+        ctx.viewport(|v| {
+            v.hits.click.as_ref().is_some_and(|w| w.id == control.id)
+                || v.hits.drag.as_ref().is_some_and(|w| w.id == control.id)
+        })
+    } else {
+        ctx.rect_contains_pointer(control.layer, control.rect)
+    };
+    let arrived = *clock;
     let mut shown = false;
-    for _ in 0..3 {
-        *clock += 0.2;
+    for rested in [UIX_06_DELAY / 2.0, UIX_06_DELAY] {
+        *clock = arrived + rested;
         frame_at(ctx, app, vec![], *clock);
         shown |= tooltip_showing(ctx);
     }
@@ -122,23 +148,35 @@ fn missing_on_active_screen(
     ctx: &egui::Context,
     app: &mut OrionApp,
     clock: &mut f64,
-) -> (usize, Vec<String>) {
+    dialog: bool,
+) -> (usize, usize, Vec<String>) {
     let mut out = frame_at(ctx, app, vec![], *clock);
     for _ in 0..4 {
         *clock += 0.1;
         out = frame_at(ctx, app, vec![], *clock);
     }
     let all_texts = texts(&out);
-    let mut list = controls(ctx);
+    let delay = ctx.style().interaction.tooltip_delay;
+    assert!(
+        f64::from(delay) <= UIX_06_DELAY,
+        "the tooltip delay is {delay} s"
+    );
+    let mut list = all_controls(ctx);
+    // Behind a modal dialog the whole window is disabled and out of reach.
+    if dialog {
+        list.retain(|c| c.enabled || c.layer.order != egui::Order::Background);
+    }
     // A group's header names what it holds: it needs no tooltip (it is in the keyboard audit).
     list.retain(|c| c.kind != "CollapsingHeader");
     list.sort_by(|a, b| a.rect.min.y.total_cmp(&b.rect.min.y));
     let total = list.len();
+    let disabled = list.iter().filter(|c| !c.enabled).count();
     let mut missing = Vec::new();
     for c in list {
         let shown = hover(ctx, app, &c, clock);
+        let state = if c.enabled { "" } else { "disabled " };
         if shown.is_none() {
-            missing.push(format!("UNREACHED {} '{}'", c.kind, c.label));
+            missing.push(format!("UNREACHED {state}{} '{}'", c.kind, c.label));
         }
         if shown == Some(false) {
             // A control with no label of its own is named by the closest text before it on its row.
@@ -156,10 +194,10 @@ fn missing_on_active_screen(
             } else {
                 String::new()
             };
-            missing.push(format!("{} '{}'{near}", c.kind, c.label));
+            missing.push(format!("{state}{} '{}'{near}", c.kind, c.label));
         }
     }
-    (total, missing)
+    (total, disabled, missing)
 }
 
 /// Every screen state the audits visit, in the order the report lists them.
@@ -322,53 +360,66 @@ pub(super) fn walk_screens(
     }
 }
 
-/// The report of the tooltip audit: one `<screen>: <n> controls` line per screen, then one line
-/// per control without a tooltip.
+/// The report of the tooltip audit: one `<screen>: <n> controls, <m> disabled` line per screen,
+/// then one line per control without a tooltip.
 fn audit_everything() -> Vec<String> {
     let mut report = Vec::new();
-    walk_screens(&mut |name, _dialog, ctx, app, clock| {
-        let (total, missing) = missing_on_active_screen(ctx, app, clock);
-        report.push(format!("{name}: {total} controls"));
-        report.extend(missing.into_iter().map(|m| format!("{name}: {m}")));
-    });
+    let mut visit =
+        |name: &str, dialog: bool, ctx: &egui::Context, app: &mut OrionApp, clock: &mut f64| {
+            let (total, disabled, missing) = missing_on_active_screen(ctx, app, clock, dialog);
+            report.push(format!("{name}: {total} controls, {disabled} disabled"));
+            report.extend(missing.into_iter().map(|m| {
+                let kind = if dialog { "dialog " } else { "" };
+                format!("{kind}{name}: {m}")
+            }));
+        };
+    walk_screens(&mut visit);
+    result_states::walk(&mut visit);
     report
 }
 
-/// UIX-06 / BAS-13 / UIX-32: on every main screen (advanced options off and on, with and without
-/// geometry and a started Case Setup, each Case Setup step) and in every dialog, each control the
-/// pointer can reach shows a tooltip within the delay, and no control of a main screen is out of
-/// the pointer's reach. A control behind a modal dialog is not reachable, so dialogs skip those.
+/// The screen states with results, locked controls and opened groups.
+#[path = "tooltip_states.rs"]
+mod result_states;
+
+/// UIX-06 / UIX-06.1 / BAS-13 / UIX-32: on every walked screen state (main screens with advanced
+/// options off and on, each Case Setup step, every dialog, groups open, mesh check results, a
+/// loaded result, run data, locked controls), each control the pointer can reach, enabled or
+/// disabled, shows a tooltip once the pointer has rested on it for 0.5 seconds, and no control
+/// of a main screen is out of the pointer's reach. A control behind a modal dialog is not
+/// reachable, so dialogs skip those.
 #[test]
 fn test_uix_06_every_control_shows_a_tooltip() {
     let report = audit_everything();
-    let screens = report.iter().filter(|l| l.contains(" controls")).count();
-    assert!(screens >= 30, "only {screens} screens were audited");
-    let controls: usize = report
+    let counts: Vec<(usize, usize)> = report
         .iter()
         .filter_map(|l| {
-            l.split_once(": ")?
-                .1
-                .strip_suffix(" controls")?
-                .parse::<usize>()
-                .ok()
+            let (_, tail) = l.rsplit_once(": ")?;
+            let (total, rest) = tail.split_once(" controls, ")?;
+            let disabled = rest.strip_suffix(" disabled")?;
+            Some((total.parse().ok()?, disabled.parse().ok()?))
         })
-        .sum();
-    assert!(controls >= 500, "only {controls} controls were audited");
+        .collect();
+    let screens = counts.len();
+    let controls: usize = counts.iter().map(|c| c.0).sum();
+    let disabled: usize = counts.iter().map(|c| c.1).sum();
+    println!("audited {screens} states, {controls} controls, {disabled} disabled");
+    assert!(screens >= 90, "only {screens} screens were audited");
+    assert!(controls >= 2000, "only {controls} controls were audited");
+    assert!(
+        disabled >= 20,
+        "only {disabled} disabled controls were audited"
+    );
     let bad: Vec<&String> = report
         .iter()
-        .filter(|l| !l.contains(" controls"))
-        .filter(|l| !(l.contains("UNREACHED") && is_dialog_line(l)))
+        .filter(|l| !l.ends_with(" disabled"))
+        .filter(|l| !(l.starts_with("dialog ") && l.contains(": UNREACHED")))
         .collect();
     assert!(
         bad.is_empty(),
         "{} controls without a tooltip: {bad:#?}",
         bad.len()
     );
-}
-
-/// Whether a report line comes from a dialog (the lines of a main screen start with `tab`).
-fn is_dialog_line(line: &str) -> bool {
-    !(line.starts_with("tab ") || line.starts_with("populated tab "))
 }
 
 /// What the keyboard walk found on one screen.

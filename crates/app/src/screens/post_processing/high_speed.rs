@@ -397,12 +397,17 @@ impl PostProcessing {
         let mut quantity = self.high_speed.wall_quantity;
         let mut flux = quantity == Some(WallHeatQuantity::HeatFlux);
         let mut stanton = quantity == Some(WallHeatQuantity::Stanton);
-        if ui.checkbox(&mut flux, COLOUR_WALLS_BY_FLUX_LABEL).changed() {
+        if ui
+            .checkbox(&mut flux, COLOUR_WALLS_BY_FLUX_LABEL)
+            .on_hover_text("Colour the walls by the heat flux into them")
+            .changed()
+        {
             quantity = flux.then_some(WallHeatQuantity::HeatFlux);
             changed = true;
         }
         if ui
             .checkbox(&mut stanton, COLOUR_WALLS_BY_STANTON_LABEL)
+            .on_hover_text("Colour the walls by Stanton number")
             .changed()
         {
             quantity = stanton.then_some(WallHeatQuantity::Stanton);
@@ -415,15 +420,18 @@ impl PostProcessing {
         ui.separator();
         changed |= ui
             .checkbox(&mut self.high_speed.show_shock, SHOW_SHOCK_LABEL)
+            .on_hover_text("Draw where shocks sit in the flow")
             .changed();
         if self.high_speed.show_shock {
             ui.horizontal(|ui| {
                 let l = ui.label("Shock threshold");
-                let edit = ui.add(
-                    egui::TextEdit::singleline(&mut self.high_speed.shock_threshold_text)
-                        .hint_text("0.2")
-                        .desired_width(60.0),
-                );
+                let edit = ui
+                    .add(
+                        egui::TextEdit::singleline(&mut self.high_speed.shock_threshold_text)
+                            .hint_text("0.2")
+                            .desired_width(60.0),
+                    )
+                    .on_hover_text("Set how sharp a jump counts as a shock");
                 let edited = edit.changed();
                 edit.labelled_by(l.id);
                 if edited {

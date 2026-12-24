@@ -1482,14 +1482,19 @@ impl RunMonitoring {
                                 .id(live_field_id(parameter))
                                 .desired_width(100.0),
                         )
-                        .labelled_by(label.id);
+                        .labelled_by(label.id)
+                        .on_hover_text(crate::widgets::enter_hover(parameter.label()));
                         ui.end_row();
                     }
                 });
                 if let Some(error) = &self.live_error {
                     ui.colored_label(ui.visuals().error_fg_color, error);
                 }
-                if ui.button("Apply to solver").clicked() {
+                if ui
+                    .button("Apply to solver")
+                    .on_hover_text("Write the new values for the running solver to read")
+                    .clicked()
+                {
                     self.apply_live_parameters();
                 }
                 ui.weak("The solver reads the new values at its next time step.");
@@ -1805,10 +1810,18 @@ impl RunMonitoring {
         let mut ask_delete: Option<String> = None;
         for name in self.saved_layouts.keys() {
             ui.horizontal(|ui| {
-                if ui.button(format!("Load layout {name}")).clicked() {
+                if ui
+                    .button(format!("Load layout {name}"))
+                    .on_hover_text("Show the views saved in this layout")
+                    .clicked()
+                {
                     load = Some(name.clone());
                 }
-                if ui.button(format!("Delete layout {name}")).clicked() {
+                if ui
+                    .button(format!("Delete layout {name}"))
+                    .on_hover_text("Remove this saved layout")
+                    .clicked()
+                {
                     ask_delete = Some(name.clone());
                 }
             });
@@ -1820,13 +1833,18 @@ impl RunMonitoring {
                 format!("Delete the layout '{name}'? It cannot be brought back."),
             );
             ui.horizontal(|ui| {
-                let k = ui.button(ml::KEEP_DELETE_LABEL);
+                let k = ui
+                    .button(ml::KEEP_DELETE_LABEL)
+                    .on_hover_text("Keep the layout");
                 if self.layout_panel.focus_keep_delete {
                     k.request_focus();
                     self.layout_panel.focus_keep_delete = false;
                 }
                 keep_layout = k.clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
-                delete = ui.button(ml::DELETE_LABEL).clicked();
+                delete = ui
+                    .button(ml::DELETE_LABEL)
+                    .on_hover_text("Delete the layout for good")
+                    .clicked();
             });
         }
         let (mut save, mut replace, mut keep) = (false, false, false);
@@ -1837,8 +1855,12 @@ impl RunMonitoring {
                     .id(egui::Id::new("monitor_layout_name"))
                     .desired_width(180.0),
             )
-            .labelled_by(label.id);
-            save = ui.button(ml::SAVE_LABEL).clicked();
+            .labelled_by(label.id)
+            .on_hover_text("Type a name for this set of views");
+            save = ui
+                .button(ml::SAVE_LABEL)
+                .on_hover_text("Save the current views under this name")
+                .clicked();
         });
         if let Some(problem) = &self.layout_panel.error {
             ui.colored_label(ui.visuals().error_fg_color, problem);
@@ -1851,13 +1873,18 @@ impl RunMonitoring {
                 ),
             );
             ui.horizontal(|ui| {
-                let k = ui.button(ml::KEEP_LABEL);
+                let k = ui
+                    .button(ml::KEEP_LABEL)
+                    .on_hover_text("Keep the layout already saved");
                 if self.layout_panel.focus_keep {
                     k.request_focus();
                     self.layout_panel.focus_keep = false;
                 }
                 keep = k.clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
-                replace = ui.button(ml::REPLACE_LABEL).clicked();
+                replace = ui
+                    .button(ml::REPLACE_LABEL)
+                    .on_hover_text("Overwrite the saved layout with the current views")
+                    .clicked();
             });
         }
         if let Some(note) = &self.layout_panel.note {
@@ -1904,7 +1931,11 @@ impl RunMonitoring {
         for (i, p) in points.iter().enumerate() {
             ui.horizontal(|ui| {
                 ui.label(format!("Probe {i}: ({} {} {})", p[0], p[1], p[2]));
-                if ui.button(format!("Remove probe {i}")).clicked() {
+                if ui
+                    .button(format!("Remove probe {i}"))
+                    .on_hover_text("Stop recording values at this point")
+                    .clicked()
+                {
                     remove = Some(i);
                 }
             });
@@ -1918,8 +1949,15 @@ impl RunMonitoring {
                     .desired_width(160.0),
             );
             let enter = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            response.labelled_by(label.id);
-            if ui.button("Add probe").clicked() || enter {
+            response
+                .labelled_by(label.id)
+                .on_hover_text("Type a point as three numbers, then press Enter");
+            if ui
+                .button("Add probe")
+                .on_hover_text("Record values at the typed point")
+                .clicked()
+                || enter
+            {
                 add = Some(self.probe_text.clone());
             }
         });
@@ -1930,8 +1968,10 @@ impl RunMonitoring {
             ui.weak("The solver reads a probe change at its next step; the new probe shows data from then on.");
         }
         ui.horizontal(|ui| {
-            ui.radio_value(&mut self.probe_field, ProbeField::Pressure, "p");
-            ui.radio_value(&mut self.probe_field, ProbeField::Velocity, "U (magnitude)");
+            ui.radio_value(&mut self.probe_field, ProbeField::Pressure, "p")
+                .on_hover_text("Plot the pressure at each probe");
+            ui.radio_value(&mut self.probe_field, ProbeField::Velocity, "U (magnitude)")
+                .on_hover_text("Plot the flow speed at each probe");
         });
         let current = points.clone();
         let probe_history = self.probe_history();
@@ -3229,7 +3269,12 @@ impl RunMonitoring {
                     let label = ui.label(caption);
                     ui.horizontal(|ui| {
                         let response = ui
-                            .add(egui::TextEdit::singleline(text).id(convergence_field_id(field)))
+                            .add(
+                                egui::TextEdit::singleline(text)
+                                    .id(convergence_field_id(field))
+                                    // Narrow, so the help button beside it is not drawn over it.
+                                    .desired_width(120.0),
+                            )
                             .on_hover_text(format!(
                                 "{caption}: a number; a problem with it shows beside the field"
                             ))
@@ -3731,17 +3776,22 @@ impl RunMonitoring {
                             let lock_label = if record.locked { "Unlock" } else { "Lock" };
                             let lock = ui
                                 .push_id(("run_lock", i), |ui| ui.button(lock_label))
-                                .inner;
+                                .inner
+                                .on_hover_text("Protect this run from deletion, or allow it again");
                             if lock.clicked() {
                                 clicked = Some((i, RowControl::ToggleLock));
                             }
-                            let rerun = ui.push_id(("run_rerun", i), |ui| ui.button("Re-run")).inner;
+                            let rerun = ui
+                                .push_id(("run_rerun", i), |ui| ui.button("Re-run"))
+                                .inner
+                                .on_hover_text("Solve this run's case again");
                             if rerun.clicked() {
                                 clicked = Some((i, RowControl::Rerun));
                             }
                             let delete = ui
                                 .push_id(("run_delete", i), |ui| ui.button("Delete"))
-                                .inner;
+                                .inner
+                                .on_hover_text("Delete this run from the history, after asking");
                             // BAS-05: the Delete key on a focused row control asks to delete that run
                             // (the same "Delete run?" confirmation as the button).
                             let row_focused = lock.has_focus() || rerun.has_focus() || delete.has_focus();

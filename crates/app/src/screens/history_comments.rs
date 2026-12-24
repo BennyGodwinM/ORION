@@ -118,7 +118,8 @@ impl CommentsPanel {
                     }
                 })
                 .response
-                .labelled_by(label.id);
+                .labelled_by(label.id)
+                .on_hover_text("Choose the change to comment on or bookmark");
         });
         let mut comment_text = std::mem::take(&mut self.comment);
         ui.horizontal(|ui| {
@@ -129,12 +130,16 @@ impl CommentsPanel {
                     .desired_width(420.0)
                     .char_limit(MAX_COMMENT_CHARS),
             )
-            .labelled_by(label.id);
+            .labelled_by(label.id)
+            .on_hover_text("Type a comment on the chosen change");
         });
         if let Some(e) = &self.comment_error {
             ui.colored_label(ui.visuals().error_fg_color, e);
         }
-        let add_comment = ui.button(ADD_COMMENT_BUTTON).clicked();
+        let add_comment = ui
+            .button(ADD_COMMENT_BUTTON)
+            .on_hover_text("Save the comment on the chosen change")
+            .clicked();
         let mut bookmark_text = std::mem::take(&mut self.bookmark);
         ui.horizontal(|ui| {
             let label = ui.label(BOOKMARK_LABEL);
@@ -143,12 +148,16 @@ impl CommentsPanel {
                     .desired_width(240.0)
                     .char_limit(MAX_BOOKMARK_CHARS),
             )
-            .labelled_by(label.id);
+            .labelled_by(label.id)
+            .on_hover_text("Type a name for a bookmark at this change");
         });
         if let Some(e) = &self.bookmark_error {
             ui.colored_label(ui.visuals().error_fg_color, e);
         }
-        let add_bookmark = ui.button(ADD_BOOKMARK_BUTTON).clicked();
+        let add_bookmark = ui
+            .button(ADD_BOOKMARK_BUTTON)
+            .on_hover_text("Name this point so it is easy to find")
+            .clicked();
         if let Some(s) = &self.status {
             ui.label(s);
         }

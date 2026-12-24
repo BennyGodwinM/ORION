@@ -53,7 +53,11 @@ impl VersionsPanel {
                     ui.ctx().request_repaint();
                     return;
                 }
-                if ui.button(REFRESH_LABEL).clicked() {
+                if ui
+                    .button(REFRESH_LABEL)
+                    .on_hover_text("Read the list of saved versions again")
+                    .clicked()
+                {
                     self.refresh(dir, name);
                 }
                 match &self.listed {
@@ -74,7 +78,11 @@ impl VersionsPanel {
                                     ui.push_id(
                                         ("restore_version", version.saved_at_unix_ns),
                                         |ui| {
-                                            if ui.button(RESTORE_LABEL).clicked() {
+                                            if ui
+.button(RESTORE_LABEL)
+.on_hover_text("Bring back the project as it was in this version")
+.clicked()
+{
                                                 restore = Some(version.clone());
                                             }
                                         },

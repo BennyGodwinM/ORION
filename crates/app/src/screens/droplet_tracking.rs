@@ -370,7 +370,8 @@ impl DropletForm {
                             }
                         })
                         .response
-                        .labelled_by(l.id);
+                        .labelled_by(l.id)
+                        .on_hover_text(crate::widgets::choose_hover("Icing envelope"));
                     crate::option_help::button(ui, "study.droplet_condition");
                 });
                 ui.horizontal_wrapped(|ui| {
@@ -481,7 +482,11 @@ impl DropletForm {
             });
             ui.horizontal_wrapped(|ui| {
                 field(ui, "Case folder", &mut self.target, "", 320.0);
-                if ui.button(CHOOSE_LABEL).clicked() {
+                if ui
+                    .button(CHOOSE_LABEL)
+                    .on_hover_text("Choose the case folder to write into")
+                    .clicked()
+                {
                     self.choose_request = true;
                 }
             });
@@ -534,7 +539,8 @@ fn field(ui: &mut Ui, label: &str, text: &mut String, hint: &str, width: f32) {
             .desired_width(width)
             .hint_text(hint),
     )
-    .labelled_by(l.id);
+    .labelled_by(l.id)
+    .on_hover_text(crate::widgets::enter_hover(label));
 }
 
 #[cfg(test)]

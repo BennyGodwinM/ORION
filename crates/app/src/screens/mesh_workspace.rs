@@ -2543,7 +2543,8 @@ impl MeshWorkspace {
         ui.horizontal(|ui| {
             let l = ui.label(format!("{label} ({unit})"));
             ui.add(egui::TextEdit::singleline(text).desired_width(80.0))
-                .labelled_by(l.id);
+                .labelled_by(l.id)
+                .on_hover_text(crate::widgets::enter_hover(label));
             if let Some(error) = error {
                 ui.colored_label(ui.visuals().error_fg_color, error);
             }
@@ -2649,7 +2650,10 @@ impl MeshWorkspace {
                             egui::TextEdit::singleline(&mut self.les_length_scale)
                                 .desired_width(80.0),
                         )
-                        .labelled_by(label.id);
+                        .labelled_by(label.id)
+                        .on_hover_text(
+                            "Enter the size of the large eddies, to check the mesh resolves them",
+                        );
                     if response.changed() {
                         self.les_length_scale_error = self.les_guidance_lines().err();
                     }

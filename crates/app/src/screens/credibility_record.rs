@@ -933,6 +933,8 @@ impl CredibilityPanel {
                 can_attach,
                 egui::Button::new("Attach to Report"),
             )
+            .on_hover_text("Add this record to the Post-Processing report")
+            .on_disabled_hover_text("View a credibility record first, then attach it")
             .clicked()
             {
                 self.attach_to_report(now);

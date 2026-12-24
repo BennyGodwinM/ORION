@@ -2600,7 +2600,8 @@ impl GeometryWorkspace {
                             egui::TextEdit::singleline(&mut self.wrap_resolution_mm)
                                 .id(wrap_resolution_field_id()),
                         )
-                        .labelled_by(label.id);
+                        .labelled_by(label.id)
+                        .on_hover_text("Enter the size of the smallest detail the wrap keeps");
                     crate::option_help::button(ui, "geo.wrap_resolution");
                     field
                 })
@@ -2613,11 +2614,19 @@ impl GeometryWorkspace {
                 ui.colored_label(ui.visuals().error_fg_color, err);
             }
             ui.horizontal(|ui| {
-                if ui.button("Cancel").clicked() {
+                if ui
+                    .button("Cancel")
+                    .on_hover_text("Close without wrapping")
+                    .clicked()
+                {
                     self.wrap_dialog_open = false;
                     self.wrap_resolution_error = None;
                 }
-                if ui.button("Confirm").clicked() {
+                if ui
+                    .button("Confirm")
+                    .on_hover_text("Wrap the surface at this resolution")
+                    .clicked()
+                {
                     self.submit_wrap();
                 }
             });
@@ -2811,7 +2820,8 @@ impl GeometryWorkspace {
                         ui,
                         selected,
                         format!("face {face}"),
-                    );
+                    )
+                    .on_hover_text("Select this face; hold Ctrl to add more");
                     if self.face_list_goto == Some(face) {
                         response.request_focus();
                         self.face_list_goto = None;
@@ -2840,7 +2850,11 @@ impl GeometryWorkspace {
                         if !self.selected_faces.contains(&face) {
                             self.select_face(face, false);
                         }
-                        if ui.button("Name as patch…").clicked() {
+                        if ui
+                            .button("Name as patch…")
+                            .on_hover_text("Give the selected faces a patch name")
+                            .clicked()
+                        {
                             self.patch_naming_dialog_open = true;
                             ui.close_menu();
                         }
@@ -2855,6 +2869,8 @@ impl GeometryWorkspace {
                 !self.selected_faces.is_empty(),
                 egui::Button::new("Name as patch…"),
             )
+            .on_hover_text("Give the selected faces a patch name")
+            .on_disabled_hover_text("Select one or more faces first")
             .clicked()
             {
                 self.patch_naming_dialog_open = true;
@@ -2940,14 +2956,16 @@ impl GeometryWorkspace {
                         }
                     })
                     .response
-                    .labelled_by(label.id);
+                    .labelled_by(label.id)
+                    .on_hover_text("Choose the shape of the flow domain");
             });
             ui.label(self.domain.shape.hint());
             ui.horizontal(|ui| {
                 let label = ui.label("Upstream (chords)");
                 let response = ui
                     .add(egui::DragValue::new(&mut self.domain.upstream_chords))
-                    .labelled_by(label.id);
+                    .labelled_by(label.id)
+                    .on_hover_text("Set how far the domain reaches ahead of the body");
                 crate::option_help::button(ui, "geo.upstream");
                 if self.focus_request == Some(S01Field::Upstream) && self.can_take_focus(ui) {
                     response.request_focus();
@@ -2961,7 +2979,8 @@ impl GeometryWorkspace {
                 let label = ui.label("Downstream (chords)");
                 let response = ui
                     .add(egui::DragValue::new(&mut self.domain.downstream_chords))
-                    .labelled_by(label.id);
+                    .labelled_by(label.id)
+                    .on_hover_text("Set how far the domain reaches behind the body");
                 crate::option_help::button(ui, "geo.downstream");
                 if self.focus_request == Some(S01Field::Downstream) && self.can_take_focus(ui) {
                     response.request_focus();
@@ -2990,7 +3009,10 @@ impl GeometryWorkspace {
             }
             let add_box = ui
                 .horizontal(|ui| {
-                    let clicked = ui.button("Add Refinement Box").clicked();
+                    let clicked = ui
+                        .button("Add Refinement Box")
+                        .on_hover_text("Add a box where the mesh is made finer")
+                        .clicked();
                     crate::option_help::button(ui, "geo.refinement_box");
                     clicked
                 })
@@ -3017,7 +3039,8 @@ impl GeometryWorkspace {
                 for (axis, name) in ["X", "Y", "Z"].into_iter().enumerate() {
                     let label = ui.label(name);
                     ui.add(egui::DragValue::new(&mut self.material_point[axis]).speed(0.1))
-                        .labelled_by(label.id);
+                        .labelled_by(label.id)
+                        .on_hover_text(format!("Set the {name} position of the material point"));
                 }
                 let unit = self.length_units().map_or("model units", units_symbol);
                 ui.label(format!("({unit})"));

@@ -113,7 +113,8 @@ impl MarkingEditor {
                     }
                 })
                 .response
-                .labelled_by(label.id);
+                .labelled_by(label.id)
+                .on_hover_text("Choose the distribution statement for this project");
         });
         let needs_reason = self.draft.distribution.is_some_and(|d| d.needs_reason());
         let needs_office = self.draft.distribution.is_some_and(|d| d.needs_office());
@@ -158,6 +159,7 @@ impl MarkingEditor {
                             .hint_text(hint),
                     )
                     .labelled_by(label.id)
+                    .on_hover_text(crate::widgets::enter_hover(label_text))
                 })
                 .inner;
             if let Some(error) = error {
@@ -169,8 +171,10 @@ impl MarkingEditor {
             }
         }
         self.focus_first_invalid = false;
-        ui.checkbox(&mut self.draft.export_control, EXPORT_CONTROL_LABEL);
-        ui.checkbox(&mut self.draft.cui, CUI_LABEL);
+        ui.checkbox(&mut self.draft.export_control, EXPORT_CONTROL_LABEL)
+            .on_hover_text("Mark the project as holding export-controlled data");
+        ui.checkbox(&mut self.draft.cui, CUI_LABEL)
+            .on_hover_text("Mark the project as holding controlled unclassified information");
         if let Some(text) = self.draft.distribution_text() {
             ui.label(egui::RichText::new(text).small());
         }
@@ -182,6 +186,8 @@ impl MarkingEditor {
                 changed,
                 egui::Button::new(SAVE_MARKING_LABEL),
             )
+            .on_hover_text("Save the marking with the project")
+            .on_disabled_hover_text("Change the marking first, then save it")
             .clicked()
             {
                 save = self.validate_draft();
