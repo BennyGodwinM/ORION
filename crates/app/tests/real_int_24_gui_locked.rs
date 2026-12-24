@@ -46,10 +46,16 @@ fn test_int_24_locked_gui_session_opens_no_socket() {
     )
     .unwrap();
     let trace = root.join("strace.txt");
+    // Wait for the project open in the access log (up to 90 s, so a loaded machine is not a
+    // failure), keep the window up 3 s more for the settings screen, then stop the app.
+    let access_log = data.join("access.log");
     let script = format!(
-        "{bin} --app-data {data} --backend stub & app=$!; sleep 12; kill -INT $app; sleep 1; kill $app 2>/dev/null; true",
+        "'{bin}' --app-data '{data}' --backend stub & app=$!; i=0; \
+         while [ $i -lt 180 ] && kill -0 $app 2>/dev/null && ! grep -q ' local project-open ' '{access}' 2>/dev/null; \
+         do sleep 0.5; i=$((i+1)); done; sleep 3; kill -INT $app 2>/dev/null; sleep 1; kill $app 2>/dev/null; true",
         bin = env!("CARGO_BIN_EXE_orion"),
-        data = data.display()
+        data = data.display(),
+        access = access_log.display()
     );
     // The single-instance port file goes in a folder of this test, so another ORION on this
     // machine (or a killed one) cannot be mistaken for a running window.
@@ -84,7 +90,11 @@ fn test_int_24_locked_gui_session_opens_no_socket() {
         access.contains(" started gui network-access=No network"),
         "{access}"
     );
-    assert!(access.contains(" local project-open "), "{access}");
+    assert!(
+        access.contains(" local project-open "),
+        "the GUI did not open the project within 90 s. If it panicked above, the display \
+         libraries are missing (for example libxkbcommon-x11-0). Access log:\n{access}"
+    );
     assert!(!access.contains("Wing Study") && !access.contains(project.to_str().unwrap()));
     let _ = std::fs::remove_dir_all(&root);
 }
