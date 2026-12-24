@@ -37,6 +37,7 @@ pub mod runner;
 pub mod shock_fit;
 pub mod shock_zone;
 pub mod spinning_sphere;
+pub mod store_separation;
 pub mod su2_mesh;
 pub mod suggested_fix;
 #[cfg(test)]
