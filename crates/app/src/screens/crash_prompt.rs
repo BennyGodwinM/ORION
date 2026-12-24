@@ -4,6 +4,7 @@
 
 use crate::crash_report::pending_report;
 use crate::widgets::modal::{self, ModalFocus};
+use crate::widgets::tool_button::{self, Icon};
 use std::path::{Path, PathBuf};
 
 pub const TITLE: &str = "Crash report";
@@ -76,11 +77,9 @@ impl CrashPrompt {
                 let l = ui
                     .button(LATER_LABEL)
                     .on_hover_text("Keep the report and ask at the next start");
-                let s = ui
-                    .button(SAVE_LABEL)
+                let s = tool_button::action_button(ui, Icon::Save, SAVE_LABEL)
                     .on_hover_text("Save a copy of the report where you choose");
-                let d = ui
-                    .button(DELETE_LABEL)
+                let d = tool_button::action_button(ui, Icon::Delete, DELETE_LABEL)
                     .on_hover_text("Delete the report without saving a copy");
                 order.extend([l.id, s.id, d.id]);
                 if focus {

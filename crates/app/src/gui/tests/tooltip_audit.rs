@@ -587,10 +587,18 @@ fn audit_everything() -> Vec<String> {
                 format!("{kind}{name}: {m}")
             }));
         };
-    walk_screens(&mut visit);
-    result_states::walk(&mut visit);
-    dialog_states::walk(&mut visit);
+    walk_everything(&mut visit);
     report
+}
+
+/// Every screen state the audit reads: the main screens, the states with results and the
+/// dialogs.
+pub(super) fn walk_everything(
+    visit: &mut dyn FnMut(&str, bool, &egui::Context, &mut OrionApp, &mut f64),
+) {
+    walk_screens(visit);
+    result_states::walk(visit);
+    dialog_states::walk(visit);
 }
 
 /// The confirmation, recovery and other dialogs, and the finished states of the optional tools.

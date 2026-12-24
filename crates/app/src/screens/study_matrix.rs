@@ -4,6 +4,7 @@
 //! project state (`ProjectState::study_matrix`); this holds the typed text of its rows.
 
 use crate::widgets::group::GroupExt;
+use crate::widgets::tool_button::{self, Icon};
 use egui::Ui;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -636,11 +637,14 @@ impl StudyMatrixEditor {
                         .or_else(|| crate::study_run::parameter_blocker(set, cases))
                 };
                 ui.horizontal(|ui| {
-                    let mut button = crate::widgets::skippable::add_enabled_skippable(
-                        ui,
-                        blocker.is_none(),
-                        egui::Button::new(RUN_LABEL),
-                    );
+                    let mut button =
+                        tool_button::with_icon(ui, Icon::Run, RUN_LABEL, None, |ui, text| {
+                            crate::widgets::skippable::add_enabled_skippable(
+                                ui,
+                                blocker.is_none(),
+                                egui::Button::new(text),
+                            )
+                        });
                     if let Some(reason) = &blocker {
                         button = button.on_disabled_hover_text(reason.as_str());
                     }

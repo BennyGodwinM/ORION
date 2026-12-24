@@ -8,6 +8,8 @@
 //!
 //! UIX-10: the registry gives each action one name, used by every module that lists it.
 
+use crate::widgets::tool_button;
+
 /// A command the palette can run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CommandId {
@@ -422,12 +424,25 @@ impl PaletteState {
                     if reason.is_some() {
                         text.push_str("  ·  not available now");
                     }
-                    let response =
-                        crate::widgets::selectable::selectable_label(ui, i == self.selected, text)
-                            .on_hover_text(match reason {
-                                Some(why) => format!("{}: not available now. {why}", cmd.name),
-                                None => format!("Run {} (Enter)", cmd.name),
+                    let selected = i == self.selected;
+                    let row = |ui: &mut egui::Ui, text: egui::WidgetText| {
+                        crate::widgets::selectable::selectable_label(ui, selected, text)
+                    };
+                    // UIX-31: a command that is one of the common actions shows its symbol.
+                    let response = match tool_button::action_icon(cmd.name) {
+                        Some(icon) => {
+                            let color = selected.then(|| {
+                                let t = crate::theme::tokens_for(ui.visuals());
+                                crate::theme::color32(t.on_accent)
                             });
+                            tool_button::with_icon(ui, icon, &text, color, row)
+                        }
+                        None => row(ui, text.into()),
+                    }
+                    .on_hover_text(match reason {
+                        Some(why) => format!("{}: not available now. {why}", cmd.name),
+                        None => format!("Run {} (Enter)", cmd.name),
+                    });
                     if response.clicked() {
                         self.selected = i;
                         chosen = Some(cmd.id);

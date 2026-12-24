@@ -33,6 +33,7 @@ use crate::view_menu::ViewCommand;
 use crate::viewport::MeshViewport;
 use crate::widgets::error_banner::{take_open_settings_request, ErrorBanner};
 use crate::widgets::group::GroupExt;
+use crate::widgets::tool_button::{self, Icon};
 use crate::window_placement;
 use egui_dock::{DockArea, DockState, Node, NodeIndex, TabViewer};
 use muda::accelerator::{Accelerator, Code, Modifiers};
@@ -1401,6 +1402,10 @@ fn dock_style(
     // focus colour (`theme::gutter_focus_color`), so keyboard focus on a gutter is visible.
     dock_style.separator.color_hovered = focus_color;
     dock_style.separator.color_dragged = focus_color;
+    // UIX-31: egui_dock's own close cross (1 pt strokes) is not drawn; `on_tab_button` draws the
+    // Close icon of ORION's set in its place.
+    dock_style.buttons.close_tab_color = egui::Color32::TRANSPARENT;
+    dock_style.buttons.close_tab_active_color = egui::Color32::TRANSPARENT;
     dock_style
 }
 
@@ -1438,6 +1443,27 @@ impl<'a> TabViewer for GeometryDockViewer<'a> {
                 .ctx
                 .pointer_hover_pos()
                 .is_some_and(|p| p.x >= close_from);
+        let visuals = response.ctx.style().visuals.clone();
+        let color = if on_close {
+            visuals.strong_text_color()
+        } else {
+            visuals.text_color()
+        };
+        let centre = egui::pos2(
+            response.rect.right() - response.rect.height() / 2.0,
+            response.rect.center().y,
+        );
+        let painter = response
+            .ctx
+            .layer_painter(response.layer_id)
+            .with_clip_rect(response.interact_rect);
+        tool_button::overlay_icon(
+            &painter,
+            Icon::Close,
+            egui::Rect::from_center_size(centre, egui::Vec2::splat(tool_button::ICON_SIZE)),
+            color,
+            "Close",
+        );
         if on_close {
             egui::show_tooltip_text(
                 &response.ctx,
@@ -2223,12 +2249,18 @@ impl OrionApp {
                     .keymap
                     .display_of(crate::keymap::Bound::Command(id))
                     .unwrap_or_default();
-                let mut button = egui::Button::new(label);
-                if !shortcut.is_empty() {
-                    button = button.shortcut_text(shortcut);
-                }
-                let response =
-                    crate::widgets::skippable::add_enabled_skippable(ui, why.is_none(), button);
+                let add = |ui: &mut egui::Ui, mut button: egui::Button<'static>| {
+                    if !shortcut.is_empty() {
+                        button = button.shortcut_text(shortcut.clone());
+                    }
+                    crate::widgets::skippable::add_enabled_skippable(ui, why.is_none(), button)
+                };
+                let response = match tool_button::action_icon(label) {
+                    Some(icon) => tool_button::with_icon(ui, icon, label, None, |ui, text| {
+                        add(ui, egui::Button::new(text))
+                    }),
+                    None => add(ui, egui::Button::new(label)),
+                };
                 let response = match why {
                     Some(why) => response.on_disabled_hover_text(why),
                     None => response.on_hover_text(hint),
@@ -4434,8 +4466,7 @@ impl OrionApp {
                         let right_width = estimate + 8.0;
                         ui.add_space((ui.available_width() - right_width).max(8.0));
                         if !wide
-                            && ui
-                                .button("Search")
+                            && tool_button::action_button(ui, Icon::Search, "Search")
                                 .on_hover_text(format!(
                                     "Search or run a command ({palette_shortcut})"
                                 ))
@@ -4456,8 +4487,7 @@ impl OrionApp {
                         {
                             self.layouts_window.open();
                         }
-                        if ui
-                            .button("Help")
+                        if tool_button::action_button(ui, Icon::Help, "Help")
                             .on_hover_text("Open the searchable help (F1)")
                             .clicked()
                         {
@@ -4549,7 +4579,7 @@ impl OrionApp {
                          keeps the edits its history is missing in a file beside it.",
                         self.history_hold_reason
                     ));
-                    if ui.button(SAVE_ANYWAY_LABEL).clicked() {
+                    if tool_button::action_button(ui, Icon::Save, SAVE_ANYWAY_LABEL).clicked() {
                         self.save_project();
                     }
                 });
@@ -8648,7 +8678,7 @@ impl OrionApp {
         // in the same frame.
         let new_project_button = ui
             .push_id(new_project_open_button_id(), |ui| {
-                ui.button("New Project")
+                tool_button::action_button(ui, Icon::New, "New Project")
                     .on_hover_text("Create a new project: a name, a folder and the length units")
             })
             .inner;
@@ -8657,23 +8687,20 @@ impl OrionApp {
             self.new_project_command();
         }
         // TOR-08-YN7t1Kz: the same action as File > Open Project… (Ctrl+O).
-        if ui
-            .button(OPEN_PROJECT_MENU_TEXT)
+        if tool_button::action_button(ui, Icon::Open, OPEN_PROJECT_MENU_TEXT)
             .on_hover_text("Open an existing project file (Ctrl+O)")
             .clicked()
         {
             self.open_existing_project();
         }
         // BAS-01: the same actions as File > Save (Ctrl+S) and File > Save As… (Ctrl+Shift+S).
-        if ui
-            .button(SAVE_PROJECT_BUTTON)
+        if tool_button::action_button(ui, Icon::Save, SAVE_PROJECT_BUTTON)
             .on_hover_text("Save the project (Ctrl+S)")
             .clicked()
         {
             self.save_project();
         }
-        if ui
-            .button(SAVE_PROJECT_AS_BUTTON)
+        if tool_button::action_button(ui, Icon::Save, SAVE_PROJECT_AS_BUTTON)
             .on_hover_text("Save a copy of the project under a new name (Ctrl+Shift+S)")
             .clicked()
         {
@@ -9004,15 +9031,13 @@ impl OrionApp {
                     order.push(leave.id);
                     keep = leave.clicked();
                 }
-                let stop = ui
-                    .button(CLOSE_CONFIRM_STOP)
+                let stop = tool_button::action_button(ui, Icon::Stop, CLOSE_CONFIRM_STOP)
                     .on_hover_text("Ask the solver to stop, then close ORION");
                 order.push(stop.id);
                 if stop.clicked() {
                     confirmed = true;
                 }
-                let now = ui
-                    .button(CLOSE_CONFIRM_STOP_NOW)
+                let now = tool_button::action_button(ui, Icon::Stop, CLOSE_CONFIRM_STOP_NOW)
                     .on_hover_text("End the solver at once and close ORION");
                 order.push(now.id);
                 stop_now = now.clicked();
@@ -9072,9 +9097,10 @@ impl OrionApp {
                     if cancel.clicked() {
                         cancelled = true;
                     }
-                    let save = ui.button("Save anyway and switch").on_hover_text(
-                        "Save without the missing history and open the other project",
-                    );
+                    let save = tool_button::action_button(ui, Icon::Save, "Save anyway and switch")
+                        .on_hover_text(
+                            "Save without the missing history and open the other project",
+                        );
                     order = vec![cancel.id, save.id];
                     if save.clicked() {
                         confirmed = true;
@@ -9451,8 +9477,7 @@ impl OrionApp {
                 if cancel.clicked() {
                     choice = Some(UnsavedChoice::Cancel);
                 }
-                let save = ui
-                    .button(UNSAVED_SAVE)
+                let save = tool_button::action_button(ui, Icon::Save, UNSAVED_SAVE)
                     .on_hover_text("Save the changes, then carry on");
                 if save.clicked() {
                     choice = Some(UnsavedChoice::Save);
