@@ -4,7 +4,7 @@
 
 use crate::network_policy::Policy;
 use run_control::cluster::{self, JobSpec, Scheduler, Target};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// `Err((true, ..))` is an invalid invocation (exit 2), `Err((false, ..))` an operational one.
@@ -105,6 +105,10 @@ pub fn push(case: &Path, to: &str, app_dir: Option<&Path>) -> Result<String, Fai
                 .into(),
         ));
     }
+    if let Some(args) = cluster::make_dir_args(&to) {
+        let args: Vec<std::ffi::OsString> = args.into_iter().map(Into::into).collect();
+        run_tool("ssh", &args)?;
+    }
     run_tool("scp", &cluster::push_args(case, &to))?;
     Ok(format!(
         "cluster-push: copied {} to {}",
@@ -183,6 +187,59 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// The files under `dir`, relative to it. Links are not followed or listed, so nothing outside
+/// the folder is ever named.
+fn files_in(dir: &Path, rel: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(dir.join(rel))? {
+        let entry = entry?;
+        let path = rel.join(entry.file_name());
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            files_in(dir, &path, out)?;
+        } else if kind.is_file() {
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+/// INT-15.1: the job may remove files (old `processor*` folders, purged time folders). Files
+/// that were sent and are not in the copy from the cluster are moved out of the case into
+/// `aside`, so the case equals the cluster's and nothing is deleted. Returns how many moved.
+fn set_aside(case: &Path, pulled: &Path, sent: &[PathBuf], aside: &Path) -> std::io::Result<usize> {
+    let mut moved = 0;
+    for rel in sent {
+        if pulled.join(rel).exists() || !case.join(rel).is_file() {
+            continue;
+        }
+        let to = aside.join(rel);
+        std::fs::create_dir_all(to.parent().unwrap_or(aside))?;
+        std::fs::rename(case.join(rel), to)?;
+        moved += 1;
+        // Folders that are now empty and not on the cluster go too.
+        for dir in rel.ancestors().skip(1) {
+            if dir.as_os_str().is_empty()
+                || pulled.join(dir).exists()
+                || std::fs::remove_dir(case.join(dir)).is_err()
+            {
+                break;
+            }
+        }
+    }
+    Ok(moved)
+}
+
+/// A folder beside the case that is not there yet.
+fn free_folder(parent: &Path, name: &str) -> PathBuf {
+    let mut path = parent.join(name);
+    let mut n = 1;
+    while path.exists() {
+        n += 1;
+        path = parent.join(format!("{name}-{n}"));
+    }
+    path
+}
+
 /// What a remote run needs besides the case and the place.
 #[derive(Debug)]
 pub struct RunSettings {
@@ -219,6 +276,9 @@ pub fn run(
     let remote = cr::remote_case(&to_t, &case_name).map_err(|e| (true, e))?;
     let host = remote.host.clone().unwrap_or_default();
     job(case, &settings.scheduler, &settings.spec)?;
+    let mut sent = Vec::new();
+    files_in(case, Path::new(""), &mut sent)
+        .map_err(|e| (false, format!("Could not list the case's files ({e}).")))?;
     push(case, to, None)?;
     info(&format!("sent {case_name} to {}", to_t.scp_text()));
     let submit_args = cluster::submit_args(sched, &remote).map_err(|e| (true, e))?;
@@ -310,12 +370,22 @@ pub fn run(
         )
     })?;
     let pulled = run_tool("scp", &cluster::pull_args(&remote, &scratch)).and_then(|()| {
-        copy_tree(&scratch.join(&case_name), case).map_err(|e| {
+        let pulled = scratch.join(&case_name);
+        let failed = |e| {
             (
                 false,
                 format!("Could not copy the results into the case ({e})."),
             )
-        })
+        };
+        let aside = free_folder(parent, &format!("{case_name}.removed-by-job-{job_id}"));
+        let moved = set_aside(case, &pulled, &sent, &aside).map_err(failed)?;
+        if moved > 0 {
+            info(&format!(
+                "{moved} file(s) that the job removed on the cluster were moved to the folder {} beside the case",
+                aside.file_name().unwrap_or_default().to_string_lossy()
+            ));
+        }
+        copy_tree(&pulled, case).map_err(failed)
     });
     let _ = std::fs::remove_dir_all(&scratch);
     pulled?;
@@ -454,6 +524,36 @@ mod tests {
             "{log:?}"
         );
         let _ = std::fs::remove_dir_all(&app);
+    }
+
+    /// Files the job removed are moved beside the case, never deleted; files made locally
+    /// during the run, and files the cluster has, stay.
+    #[test]
+    fn test_int_15_files_the_job_removed_are_set_aside() {
+        let root = std::env::temp_dir().join(format!("orion-int15c-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (case, pulled) = (root.join("case"), root.join("pulled"));
+        for (dir, file) in [
+            (&case, "system/controlDict"),
+            (&case, "processor7/0/p"),
+            (&case, "100/U"),
+            (&pulled, "system/controlDict"),
+            (&pulled, "300/U"),
+        ] {
+            std::fs::create_dir_all(dir.join(file).parent().unwrap()).unwrap();
+            std::fs::write(dir.join(file), file).unwrap();
+        }
+        let mut sent = Vec::new();
+        files_in(&case, Path::new(""), &mut sent).unwrap();
+        std::fs::write(case.join("made-during-the-run"), "x").unwrap();
+        let aside = free_folder(&root, "aside");
+        assert_eq!(set_aside(&case, &pulled, &sent, &aside).unwrap(), 2);
+        assert!(!case.join("processor7").exists() && !case.join("100").exists());
+        assert!(aside.join("processor7/0/p").is_file() && aside.join("100/U").is_file());
+        assert!(case.join("system/controlDict").is_file());
+        assert!(case.join("made-during-the-run").is_file());
+        assert_eq!(free_folder(&root, "aside"), root.join("aside-2"));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
