@@ -36,9 +36,17 @@ fn test_uix_01_every_icon_shows_its_label_by_default() {
         icons >= screens * 7,
         "only {icons} icons drawn on {screens} screens"
     );
-    // Every icon the main window uses was seen (About is an icon of the set kept for the About
-    // window's future toolbar entry; it is not drawn anywhere today).
-    for icon in Icon::ALL.iter().filter(|i| **i != Icon::About) {
+    // Every icon of the toolbar and the workflow bar was seen. The icons of ordinary buttons
+    // are audited by `icon_set_audit`.
+    for icon in [
+        Icon::Geometry,
+        Icon::Mesh,
+        Icon::CaseSetup,
+        Icon::Run,
+        Icon::Results,
+        Icon::History,
+        Icon::Layouts,
+    ] {
         assert!(kinds.contains(&format!("{icon:?}")), "{icon:?} never drawn");
     }
     assert!(problems.is_empty(), "{problems:#?}");
@@ -75,8 +83,8 @@ fn test_uix_01_labels_on_by_default_and_hideable() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// No source file paints an icon except tool_button.rs, whose two drawing functions record each
-/// icon for the audit above. The project tree draws no icons (text rows only).
+/// No source file paints an icon except tool_button.rs, whose drawing functions record each
+/// icon for this audit and `icon_set_audit`. The project tree draws no icons (text rows only).
 #[test]
 fn test_uix_01_icons_are_only_drawn_by_the_tool_buttons() {
     fn rs_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {

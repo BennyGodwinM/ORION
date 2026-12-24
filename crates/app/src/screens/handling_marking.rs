@@ -3,6 +3,7 @@
 //! section), shown above every tab while set, and put on every exported report and data file.
 
 use crate::widgets::group::GroupExt;
+use crate::widgets::tool_button::{self, Icon};
 use project_store::marking::{Distribution, HandlingMarking, MarkingField};
 
 pub const MARKING_HEADING: &str = "Handling marking";
@@ -186,11 +187,13 @@ impl MarkingEditor {
         let mut save = None;
         ui.horizontal(|ui| {
             let changed = self.draft != self.saved;
-            if crate::widgets::skippable::add_enabled_skippable(
-                ui,
-                changed,
-                egui::Button::new(SAVE_MARKING_LABEL),
-            )
+            if tool_button::with_icon(ui, Icon::Save, SAVE_MARKING_LABEL, None, |ui, text| {
+                crate::widgets::skippable::add_enabled_skippable(
+                    ui,
+                    changed,
+                    egui::Button::new(text),
+                )
+            })
             .on_hover_text("Save the marking with the project")
             .on_disabled_hover_text("Change the marking first, then save it")
             .clicked()

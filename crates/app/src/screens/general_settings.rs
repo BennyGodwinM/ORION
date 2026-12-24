@@ -10,6 +10,7 @@
 use crate::project::Units;
 use crate::theme::Mode;
 use crate::widgets::modal::{self, ModalFocus};
+use crate::widgets::tool_button::{self, Icon};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
@@ -295,7 +296,8 @@ impl GeneralSettingsScreen {
             ui.add_space(8.0);
 
             ui.horizontal(|ui| {
-                let s = ui.button(SAVE_LABEL).on_hover_text("Keep these settings");
+                let s = tool_button::action_button(ui, Icon::Save, SAVE_LABEL)
+                    .on_hover_text("Keep these settings");
                 let c = ui
                     .button(CLOSE_LABEL)
                     .on_hover_text("Close without saving these settings (Escape)");

@@ -6,6 +6,7 @@
 use crate::screens::post_processing::format_significant;
 use crate::widgets::error_banner::ErrorBanner;
 use crate::widgets::modal::{self, ModalFocus};
+use crate::widgets::tool_button::{self, Icon};
 use numerical_trust::study::{
     planned_case_dirs, prepare_study_cancellable, run_study, CaseStatus, ConvergenceStudy,
     MeshLink, OutputQuantity, QuantityResult, RefinementRatio, StudyStore,
@@ -573,10 +574,18 @@ impl ConvergenceStudyPanel {
             let running = self.is_running();
             let start = ui
                 .push_id(open_button_id(), |ui| {
-                    crate::widgets::skippable::add_enabled_skippable(
+                    tool_button::with_icon(
                         ui,
-                        !running,
-                        egui::Button::new("New Convergence Study…"),
+                        Icon::New,
+                        "New Convergence Study…",
+                        None,
+                        |ui, text| {
+                            crate::widgets::skippable::add_enabled_skippable(
+                                ui,
+                                !running,
+                                egui::Button::new(text),
+                            )
+                        },
                     )
                     .on_hover_text(
                         "Run the case on finer and finer meshes to see how the result changes \

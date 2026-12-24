@@ -1,5 +1,6 @@
 //! A generic on-screen error banner: every instance names the problem AND the next user
 //! action (CLAUDE.md Tool Hygiene "Error message standard"; TOR-01-zunCHHB).
+use crate::widgets::tool_button::{self, Icon};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ErrorBanner {
@@ -141,16 +142,17 @@ impl ErrorBanner {
     pub fn ui(&self, ui: &mut egui::Ui) -> egui::Response {
         ui.colored_label(ui.visuals().error_fg_color, &self.problem);
         ui.label(&self.next_action);
-        let action = ui
-            .button(&self.action_label)
-            .on_hover_text(&self.next_action);
+        let action = match tool_button::action_icon(&self.action_label) {
+            Some(icon) => tool_button::action_button(ui, icon, &self.action_label),
+            None => ui.button(&self.action_label),
+        }
+        .on_hover_text(&self.next_action);
         if self.opens_settings() {
             if action.clicked() {
                 request_open_settings(ui.ctx(), action.id);
             }
         } else if self.names_openfoam_settings() {
-            let open = ui
-                .button(OPEN_SETTINGS_LABEL)
+            let open = tool_button::action_button(ui, Icon::Settings, OPEN_SETTINGS_LABEL)
                 .on_hover_text("Open Settings > OpenFOAM to choose the OpenFOAM installation");
             if open.clicked() {
                 request_open_settings(ui.ctx(), open.id);

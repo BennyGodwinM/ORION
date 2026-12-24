@@ -10,6 +10,7 @@
 
 use crate::widgets::error_banner::ErrorBanner;
 use crate::widgets::modal::{self, ModalFocus};
+use crate::widgets::tool_button::{self, Icon};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
@@ -603,11 +604,13 @@ impl OpenFoamSettings {
                     egui::Button::new(REFRESH_LABEL),
                 )
                 .on_hover_text("Look for OpenFOAM installations again");
-                let s = crate::widgets::skippable::add_enabled_skippable(
-                    ui,
-                    !busy,
-                    egui::Button::new(SAVE_LABEL),
-                )
+                let s = tool_button::with_icon(ui, Icon::Save, SAVE_LABEL, None, |ui, text| {
+                    crate::widgets::skippable::add_enabled_skippable(
+                        ui,
+                        !busy,
+                        egui::Button::new(text),
+                    )
+                })
                 .on_hover_text("Keep the chosen installation");
                 let c = ui
                     .button(CLOSE_LABEL)

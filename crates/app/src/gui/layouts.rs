@@ -5,6 +5,7 @@
 //! 3D Viewport taking more than half the window at 1920 by 1080.
 
 use super::{blank_measurements, default_dock_layout, layout_is_usable, DOCK_PANELS};
+use crate::widgets::tool_button::{self, Icon};
 use egui_dock::{DockState, NodeIndex};
 
 /// The most named layouts kept; saving past it asks the user to reuse a name.
@@ -348,8 +349,7 @@ impl LayoutsWindow {
                 }
                 ui.horizontal(|ui| {
                     let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                    let save = ui
-                        .button("Save")
+                    let save = tool_button::action_button(ui, Icon::Save, "Save")
                         .on_hover_text("Save the current panel layout under this name (Enter)");
                     if save.clicked() || enter {
                         match save_named(saved, &self.name, current) {

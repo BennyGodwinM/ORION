@@ -5,6 +5,7 @@
 
 use crate::cluster_cli;
 use crate::screens::plot_series::ResidualSeries;
+use crate::widgets::tool_button::{self, Icon};
 use run_control::cluster::JobSpec;
 use run_control::residual::ResidualSample;
 use std::path::{Path, PathBuf};
@@ -324,11 +325,9 @@ impl ClusterRunPanel {
         }
         ui.horizontal(|ui| {
             let ready = case_ready && !running;
-            let start = crate::widgets::skippable::add_enabled_skippable(
-                ui,
-                ready,
-                egui::Button::new(START_LABEL),
-            )
+            let start = tool_button::with_icon(ui, Icon::Run, START_LABEL, None, |ui, text| {
+                crate::widgets::skippable::add_enabled_skippable(ui, ready, egui::Button::new(text))
+            })
             .on_hover_text("Copies the case to the cluster, submits the job and follows it.")
             .on_disabled_hover_text("Write the case first, or wait for this run to end");
             if start.clicked() && ready {
