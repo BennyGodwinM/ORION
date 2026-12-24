@@ -300,7 +300,9 @@ fn test_ver_13_release_notes_and_known_issues_ship_with_every_release() {
     let files = section(&iss(), "Files");
     for name in ["RELEASE-NOTES.md", "KNOWN-ISSUES.md"] {
         assert!(
-            files.iter().any(|l| l.contains(&format!("DestName: \"{name}\""))),
+            files
+                .iter()
+                .any(|l| l.contains(&format!("DestName: \"{name}\""))),
             "orion.iss does not install {name}"
         );
     }

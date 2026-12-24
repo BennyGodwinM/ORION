@@ -28,6 +28,7 @@ impl std::fmt::Display for StlError {
 
 /// Parses a binary or ASCII STL file into a `TriangleMesh`, welding duplicate vertex positions
 /// so shared edges are detectable by the watertight check.
+/// (GEO-01: imports ASCII and binary STL.)
 pub fn parse(path: &Path) -> Result<TriangleMesh, StlError> {
     parse_cancelable(path, &AtomicBool::new(false))
 }

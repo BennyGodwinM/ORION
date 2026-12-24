@@ -44,6 +44,7 @@ pub fn validate_tolerance(tolerance_percent: f64) -> Result<f64, InvalidToleranc
 }
 
 /// Pass when the fine-mesh GCI (a fraction) is at or below the stated tolerance (a percent).
+/// (MSH-43: pass or fail against the user's tolerance.)
 pub fn verdict(gci_fine21: f64, tolerance_percent: f64) -> Result<Verdict, InvalidTolerance> {
     let tolerance_percent = validate_tolerance(tolerance_percent)?;
     let gci_percent = gci_fine21 * 100.0;

@@ -400,6 +400,7 @@ fn accept_boundary_skewness(case_dir: &Path, checks: &mut [QualityCheck]) {
 /// at stage boundaries. A `num_cores` of 1 runs serially instead (issue #80): blockMesh →
 /// `snappyHexMesh -overwrite` → checkMesh, with no decomposePar, mpirun, `-parallel` or
 /// reconstruct, because real v2406 aborts a one-process `mpirun … -parallel` run.
+/// (MSH-31: checkMesh runs after every mesh generation.)
 pub fn run_mesh_sequence(
     backend: &mut (impl Backend + ?Sized),
     installation: &OpenFoamInstallation,
@@ -466,6 +467,7 @@ pub fn run_mesh_sequence_with_kill(
 
 /// MSH-04: `polyDualMesh`'s feature angle, degrees: edges whose faces meet more sharply stay
 /// as edges of the dual (polyhedral) mesh. 80 is the value OpenFOAM's own examples use.
+/// (MSH-01: the polyhedral mesh type.)
 pub const POLY_DUAL_FEATURE_ANGLE_DEG: u32 = 80;
 
 /// Optional stages of a full mesh run.

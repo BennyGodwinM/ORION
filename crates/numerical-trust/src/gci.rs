@@ -111,6 +111,7 @@ pub fn cell_size(cells: usize, dimension: u8) -> f64 {
     (cells as f64).powf(-1.0 / dimension as f64)
 }
 
+/// (MSH-39: Richardson extrapolation, the GCI and the observed order of convergence.)
 pub fn compute_gci(input: &GciInput, safety_factor: f64) -> Result<GciResult, GciError> {
     if input.dimension != 2 && input.dimension != 3 {
         return Err(GciError::InvalidDimension(input.dimension));

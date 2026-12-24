@@ -333,6 +333,7 @@ enum Job {
 /// The UI thread only hands over an already-captured snapshot; serializing and writing happen
 /// here, one job at a time and in submission order, so two writes never race and a frame never
 /// waits on the disk. Dropping the writer finishes every queued write first.
+/// (REL-04: autosave runs off the UI thread.)
 pub struct BackgroundWriter {
     tx: Option<mpsc::Sender<Job>>,
     reports: mpsc::Receiver<WriteReport>,

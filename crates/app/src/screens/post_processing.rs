@@ -3658,6 +3658,7 @@ impl PostProcessing {
     }
 
     /// PST-03: (re)computes the iso-surface when its field, level, time or mesh changed.
+    /// MON-19: iso-surfaces, also in the live view.
     fn recompute_iso(&mut self) {
         if !self.show_iso_surface || self.low_quality {
             if self.iso.is_some() || self.iso_key.is_some() {
@@ -3865,6 +3866,7 @@ impl PostProcessing {
     }
 
     /// PST-03: (re)computes the streamlines when their field, seeds, time or mesh changed.
+    /// MON-19: streamlines, also in the live view.
     fn recompute_streamlines(&mut self) {
         if !self.show_streamlines || self.low_quality {
             if self.streamlines.is_some() || self.streamline_key.is_some() {
@@ -4116,6 +4118,7 @@ impl PostProcessing {
     }
 
     /// PST-03: draws the arrows, the longest being a twentieth of the mesh's diagonal.
+    /// MON-19: vector arrows, also in the live view.
     fn draw_vector_arrows(
         &self,
         painter: &egui::Painter,

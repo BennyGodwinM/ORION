@@ -108,6 +108,7 @@ impl RestartWritePolicy {
 /// `system/controlDict` the meshing step writes. `unit` is the project's length unit — the
 /// unit the moment centre and reference lengths were entered in (TOR-03-vR41Xtr,
 /// TOR-03-M4puXO2); they are written in metres.
+/// FAA-05: the same project gives byte-identical case files.
 pub fn write_case(
     case_dir: &Path,
     state: &WizardState,
@@ -2298,6 +2299,7 @@ pub struct ForceCoeffsConfig {
 /// object), `forceCoeffs1` is inserted inside it rather than appending a second, sibling
 /// `functions {}` block — OpenFOAM would not merge two of those, only read one. Returns `Err`
 /// with no file changed when any patch name is not a valid OpenFOAM word.
+/// (PHY-20: writes the user's reference area, length, moment centre and freestream values.)
 pub fn append_force_coeffs_function_object(
     case_dir: &Path,
     config: &ForceCoeffsConfig,

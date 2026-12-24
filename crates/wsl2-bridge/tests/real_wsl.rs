@@ -63,6 +63,7 @@ fn banner_number(version: OpenFoamVersion) -> &'static str {
 
 /// TOR-04-pSBKRkN (real WSL2): detection lists "Ubuntu" with OpenFOAM v2406 at
 /// /usr/lib/openfoam/openfoam2406 and OpenFOAM 11 at /opt/openfoam11, with no path typed.
+/// RUN-03: on a real WSL2 machine with v2406 and 11.
 #[test]
 #[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11"]
 fn test_tor_04_psbkrkn_real_detection_finds_both_installations() {

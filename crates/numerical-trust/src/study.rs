@@ -858,6 +858,7 @@ fn read_mesh_labels(path: &Path) -> Option<Vec<usize>> {
     post_processing::poly_mesh::parse_owner_or_neighbour(&text).ok()
 }
 
+/// (MSH-38: the quantities collected for each study mesh, exactly as the case wrote them.)
 pub(crate) fn read_final_values(case_dir: &Path) -> Result<ForceValues, String> {
     let path =
         find_force_coeffs_file(case_dir).ok_or_else(|| "wrote no forceCoeffs file".to_string())?;

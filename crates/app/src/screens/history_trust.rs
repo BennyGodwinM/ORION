@@ -2097,6 +2097,7 @@ mod czhzi0d_tests {
     /// change that a later change depends on, When the user opens History & Trust, Then every row
     /// shows either "Can be suppressed" or "Cannot be suppressed: " followed by a reason, And a
     /// reason names a dependent change or a running job, and is never blank.
+    /// UIX-11: the panel lists all changes, each with its text labels.
     #[test]
     fn test_tor_06_cbtxgnl_every_row_says_whether_it_can_be_suppressed() {
         let mut entries = vec![
@@ -2220,6 +2221,8 @@ mod czhzi0d_tests {
     /// here" on change #4 and confirms, Then the application is asked to roll back to #4 (the
     /// screen asks and shows; the application restores the case), And changes #5 to #10 stay
     /// listed, each marked "Rolled back" in text.
+    /// PHY-36: the user rolls back to any point.
+    /// UIX-11: the roll-back is made from the history panel.
     #[test]
     fn test_tor_06_emazp5m_roll_back_to_4_confirms_then_marks_5_to_10_rolled_back() {
         let mut h = Harness::open("emazp5m", &ten_changes(), big());

@@ -782,6 +782,8 @@ pub const SOLVER_EXIT_FILE: &str = ".orion-solver-exit";
 
 /// REL-11: where the solver's output (`log.<solver>`, OpenFOAM's own naming) and exit code go,
 /// as WSL2 paths inside the case folder `case_dir_arg`.
+/// (REL-13: the solver log these name is on disk from the first iteration, so the
+/// residual history survives a GUI crash.)
 pub fn solver_run_files(case_dir_arg: &str, solver_program: &str) -> RunFiles {
     let dir = case_dir_arg.trim_end_matches('/');
     RunFiles {

@@ -22,6 +22,8 @@
 //! Never a silent pass: missing any of the three required rows (non-orthogonality, skewness,
 //! aspect ratio), an unreadable value, or a missing summary line is a `QualityParseError`, and
 //! the screen shows it as an error — zero parsed checks can never be read as "all passed".
+//!
+//! MSH-31: the checkMesh report shown after each mesh generation is read here.
 
 /// `primitiveMesh::nonOrthThreshold_` (primitiveMeshCheck.C): faces above 70 degrees are
 /// "severely non-orthogonal" and written to the `nonOrthoFaces` set.
