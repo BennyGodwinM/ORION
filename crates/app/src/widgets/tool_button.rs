@@ -165,7 +165,8 @@ pub fn disabled_tool(ui: &mut egui::Ui, icon: Icon, label: &str, compact: bool) 
         if compact {
             response.on_hover_text(format!("{label} (not available yet)"));
         } else {
-            crate::widgets::skippable::add_disabled_label(ui, label);
+            let hover = format!("{label} (not available yet)");
+            crate::widgets::skippable::add_disabled_label(ui, label, &hover);
         }
     });
 }

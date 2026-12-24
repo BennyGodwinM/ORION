@@ -179,6 +179,8 @@ impl RunQueuePanel {
                                     !first,
                                     egui::Button::new("Move up"),
                                 )
+                                .on_hover_text("Run this case sooner")
+                                .on_disabled_hover_text("This case is already first in the queue")
                                 .clicked()
                                 {
                                     self.queue.move_entry(entry.id, true);
@@ -188,6 +190,8 @@ impl RunQueuePanel {
                                     !last,
                                     egui::Button::new("Move down"),
                                 )
+                                .on_hover_text("Run this case later")
+                                .on_disabled_hover_text("This case is already last in the queue")
                                 .clicked()
                                 {
                                     self.queue.move_entry(entry.id, false);
@@ -249,7 +253,8 @@ impl RunQueuePanel {
                 has_queued && !running,
                 egui::Button::new(START_LABEL),
             )
-            .on_hover_text("Run the queued cases, as many at once as set below");
+            .on_hover_text("Run the queued cases, as many at once as set below")
+            .on_disabled_hover_text("Add a case first, or wait for the queue to finish");
             if start.clicked() {
                 match parse_cases_at_once(&self.cases_at_once) {
                     Some(n) => {
@@ -272,6 +277,7 @@ impl RunQueuePanel {
                 egui::Button::new("Clear finished"),
             )
             .on_hover_text("Remove the finished and cancelled cases from the list")
+            .on_disabled_hover_text("No case in the queue has finished yet")
             .clicked()
             {
                 self.queue.clear_finished();
@@ -322,7 +328,7 @@ impl RunQueuePanel {
                 idle,
                 egui::Button::new(REFINE_LABEL),
             )
-            .on_hover_text("Split the cells where the velocity changes most and map the result onto the finer mesh");
+            .on_hover_text("Split the cells where the velocity changes most and map the result onto the finer mesh").on_disabled_hover_text("A refinement is already running");
             if button.clicked() {
                 match parse_refine_percent(&self.refine_percent) {
                     Some(fraction) => {

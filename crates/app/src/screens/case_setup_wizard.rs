@@ -975,7 +975,8 @@ impl CaseSetupWizard {
                 can_import,
                 egui::Button::new(SETUP_IMPORT_LABEL),
             )
-            .on_hover_text("Read every Case Setup input from a text file written by Export");
+            .on_hover_text("Read every Case Setup input from a text file written by Export")
+            .on_disabled_hover_text("Start Case Setup first, then import a file");
             if import.clicked() {
                 self.setup_import_request = true;
             }
@@ -987,7 +988,8 @@ impl CaseSetupWizard {
             .on_hover_text(
                 "Fill the reference area, chord, moment centre, speed, density and angles from a \
                  design-point file (for example one AVIDES writes next to its geometry)",
-            );
+            )
+            .on_disabled_hover_text("Start Case Setup first, then import a design point");
             if design_point.clicked() {
                 self.design_point_request = true;
             }
@@ -1185,6 +1187,7 @@ impl CaseSetupWizard {
                         egui::Button::new(CHEMISTRY_BUILTIN_LABEL),
                     )
                     .on_hover_text("Go back to the built-in one-step methane chemistry")
+                    .on_disabled_hover_text("The built-in chemistry is already in use")
                     .clicked()
                     {
                         self.set_chemistry(None, "built-in chemistry");
@@ -3043,7 +3046,8 @@ impl CaseSetupWizard {
             egui::Button::new("Solve")
         };
         let solve = crate::widgets::skippable::add_enabled_skippable(ui, all_valid, solve_button)
-            .on_hover_text("Write the case and start the solver");
+            .on_hover_text("Write the case and start the solver")
+            .on_disabled_hover_text("Fix the fields marked with a problem, then solve");
         self.solve_button_id = Some(solve.id);
         solve.clicked() && all_valid
     }

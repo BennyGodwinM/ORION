@@ -1644,7 +1644,11 @@ impl PostProcessing {
         }
         let shown = self.time_index();
         ui.horizontal(|ui| {
-            if ui.button(STEP_BACK_LABEL).clicked() {
+            if ui
+                .button(STEP_BACK_LABEL)
+                .on_hover_text("Show the previous stored time")
+                .clicked()
+            {
                 self.playing = false;
                 self.step_time(-1, now);
             }
@@ -1653,10 +1657,18 @@ impl PostProcessing {
             } else {
                 PLAY_LABEL
             };
-            if ui.button(play).clicked() {
+            if ui
+                .button(play)
+                .on_hover_text("Step through the stored times, or stop")
+                .clicked()
+            {
                 self.toggle_play(now);
             }
-            if ui.button(STEP_FORWARD_LABEL).clicked() {
+            if ui
+                .button(STEP_FORWARD_LABEL)
+                .on_hover_text("Show the next stored time")
+                .clicked()
+            {
                 self.playing = false;
                 self.step_time(1, now);
             }
@@ -1673,6 +1685,7 @@ impl PostProcessing {
                         .show_value(false)
                         .step_by(1.0),
                 )
+                .on_hover_text("Drag to choose which stored time to show")
                 .labelled_by(label.id);
             if slider.changed() {
                 self.playing = false;
@@ -1981,6 +1994,7 @@ impl PostProcessing {
                         .range(0.1..=50.0)
                         .speed(0.1),
                 )
+                .on_hover_text("Set the Mach number above which cells are flagged")
                 .labelled_by(label.id);
             if response.changed() && limit != self.mach_limit {
                 self.mach_limit = limit;
@@ -1988,7 +2002,8 @@ impl PostProcessing {
             }
         });
         if !report.is_clean() {
-            ui.checkbox(&mut self.show_nonphysical_cells, SHOW_FLAGGED_CELLS_LABEL);
+            ui.checkbox(&mut self.show_nonphysical_cells, SHOW_FLAGGED_CELLS_LABEL)
+                .on_hover_text("Highlight the flagged cells in the view");
             let flagged = report.all_cells().len();
             if self.show_nonphysical_cells {
                 ui.label(if flagged > MAX_FLAG_MARKERS {
@@ -2536,7 +2551,9 @@ impl PostProcessing {
                     for m in ColourRangeMode::ALL {
                         crate::widgets::selectable::selectable_value(ui, &mut mode, m, m.label());
                     }
-                });
+                })
+                .response
+                .on_hover_text("Choose how the colour scale limits are set");
             crate::option_help::button(ui, "post.colour_range");
         });
         let mut changed = false;
@@ -2548,7 +2565,9 @@ impl PostProcessing {
                     for m in theme::ColourMap::ALL {
                         crate::widgets::selectable::selectable_value(ui, &mut map, m, m.label());
                     }
-                });
+                })
+                .response
+                .on_hover_text("Choose the colours used to draw values");
             crate::option_help::button(ui, "post.colour_map");
         });
         if map != self.colour_map {
@@ -2573,11 +2592,13 @@ impl PostProcessing {
                 let label = ui.label(RANGE_MIN_LABEL);
                 changed |= ui
                     .add(egui::TextEdit::singleline(&mut self.fixed_min).desired_width(90.0))
+                    .on_hover_text("Set the value at the low end of the colour scale")
                     .labelled_by(label.id)
                     .changed();
                 let label = ui.label(RANGE_MAX_LABEL);
                 changed |= ui
                     .add(egui::TextEdit::singleline(&mut self.fixed_max).desired_width(90.0))
+                    .on_hover_text("Set the value at the high end of the colour scale")
                     .labelled_by(label.id)
                     .changed();
             });
@@ -2730,7 +2751,9 @@ impl PostProcessing {
                     for n in PlaneNormal::ALL {
                         crate::widgets::selectable::selectable_value(ui, &mut normal, n, n.label());
                     }
-                });
+                })
+                .response
+                .on_hover_text("Choose which way the cut plane faces");
             crate::option_help::button(ui, "post.plane_normal");
         });
         if normal != before.normal {
@@ -2783,6 +2806,7 @@ impl PostProcessing {
                         .id(plane_position_field_id())
                         .desired_width(90.0),
                 )
+                .on_hover_text("Set where the plane sits along its normal")
                 .labelled_by(l.id);
                 crate::option_help::button(ui, "post.plane_origin");
             });
@@ -3446,6 +3470,7 @@ impl PostProcessing {
     pub fn render_vector_inputs(&mut self, ui: &mut egui::Ui) {
         let mut changed = ui
             .checkbox(&mut self.show_vectors, SHOW_VECTORS_LABEL)
+            .on_hover_text("Draw arrows that show flow direction and speed")
             .changed();
         let names = self.vector_field_names();
         if self.show_vectors && !names.is_empty() {
@@ -3462,7 +3487,9 @@ impl PostProcessing {
                             name,
                         );
                     }
-                });
+                })
+                .response
+                .on_hover_text("Choose the field drawn as arrows");
             if chosen != current {
                 self.vector_field = chosen;
                 changed = true;
@@ -3549,6 +3576,7 @@ impl PostProcessing {
     pub fn render_contour_inputs(&mut self, ui: &mut egui::Ui) {
         let mut changed = ui
             .checkbox(&mut self.show_contours, SHOW_CONTOURS_LABEL)
+            .on_hover_text("Draw lines of equal value on the plane")
             .changed();
         if self.show_contours {
             let names = self.field_names();
@@ -3566,18 +3594,22 @@ impl PostProcessing {
                             shown,
                         );
                     }
-                });
+                })
+                .response
+                .on_hover_text("Choose the field the contour lines show");
             if chosen != current {
                 self.contour_field = chosen;
                 changed = true;
             }
             ui.horizontal(|ui| {
                 let l = ui.label(CONTOUR_LEVELS_LABEL);
-                let edit = ui.add(
-                    egui::TextEdit::singleline(&mut self.contour_levels_text)
-                        .id(contour_levels_field_id())
-                        .desired_width(50.0),
-                );
+                let edit = ui
+                    .add(
+                        egui::TextEdit::singleline(&mut self.contour_levels_text)
+                            .id(contour_levels_field_id())
+                            .desired_width(50.0),
+                    )
+                    .on_hover_text("Set how many contour lines to draw");
                 changed |= edit.changed();
                 edit.labelled_by(l.id);
                 crate::option_help::button(ui, "post.contour_levels");
@@ -3718,6 +3750,7 @@ impl PostProcessing {
     pub fn render_iso_inputs(&mut self, ui: &mut egui::Ui) {
         let mut changed = ui
             .checkbox(&mut self.show_iso_surface, SHOW_ISO_SURFACE_LABEL)
+            .on_hover_text("Draw the surface where a field has one value")
             .changed();
         if self.show_iso_surface {
             let names = self.field_names();
@@ -3735,18 +3768,22 @@ impl PostProcessing {
                             shown,
                         );
                     }
-                });
+                })
+                .response
+                .on_hover_text("Choose the field for the iso-surface");
             if chosen != current {
                 self.iso_field = chosen;
                 changed = true;
             }
             ui.horizontal(|ui| {
                 let l = ui.label(ISO_VALUE_LABEL);
-                let edit = ui.add(
-                    egui::TextEdit::singleline(&mut self.iso_level_text)
-                        .id(iso_level_field_id())
-                        .desired_width(90.0),
-                );
+                let edit = ui
+                    .add(
+                        egui::TextEdit::singleline(&mut self.iso_level_text)
+                            .id(iso_level_field_id())
+                            .desired_width(90.0),
+                    )
+                    .on_hover_text("Set the value the surface is drawn at");
                 changed |= edit.changed();
                 edit.labelled_by(l.id);
                 crate::option_help::button(ui, "post.iso_value");
@@ -3940,6 +3977,7 @@ impl PostProcessing {
     pub fn render_streamline_inputs(&mut self, ui: &mut egui::Ui) {
         let mut changed = ui
             .checkbox(&mut self.show_streamlines, SHOW_STREAMLINES_LABEL)
+            .on_hover_text("Draw the paths the flow follows from a seed line")
             .changed();
         if self.show_streamlines {
             let names = self.vector_field_names();
@@ -3957,7 +3995,9 @@ impl PostProcessing {
                             shown,
                         );
                     }
-                });
+                })
+                .response
+                .on_hover_text("Choose the velocity field to trace");
             if chosen != current {
                 self.streamline_field = chosen;
                 changed = true;
@@ -3989,12 +4029,14 @@ impl PostProcessing {
                     } else {
                         &mut self.seed_end_text
                     };
-                    let edit = ui.add(
-                        egui::TextEdit::singleline(text)
-                            .id(id)
-                            .hint_text(hint)
-                            .desired_width(180.0),
-                    );
+                    let edit = ui
+                        .add(
+                            egui::TextEdit::singleline(text)
+                                .id(id)
+                                .hint_text(hint)
+                                .desired_width(180.0),
+                        )
+                        .on_hover_text("Set an end of the line the streamlines start from");
                     changed |= edit.changed();
                     edit.labelled_by(l.id);
                     if let Err(e) = parse_seed_point(
@@ -4011,11 +4053,13 @@ impl PostProcessing {
             }
             ui.horizontal(|ui| {
                 let l = ui.label(SEED_COUNT_LABEL);
-                let edit = ui.add(
-                    egui::TextEdit::singleline(&mut self.seed_count_text)
-                        .id(seed_count_field_id())
-                        .desired_width(50.0),
-                );
+                let edit = ui
+                    .add(
+                        egui::TextEdit::singleline(&mut self.seed_count_text)
+                            .id(seed_count_field_id())
+                            .desired_width(50.0),
+                    )
+                    .on_hover_text("Set how many streamlines start on the line");
                 changed |= edit.changed();
                 edit.labelled_by(l.id);
                 crate::option_help::button(ui, "post.seeds");
@@ -4185,7 +4229,9 @@ impl PostProcessing {
                         shown,
                     );
                 }
-            });
+            })
+            .response
+            .on_hover_text("Choose the field that colours the view");
         if color_field != self.color_field {
             self.color_field = color_field;
             self.mesh_dirty = true;
@@ -4355,7 +4401,11 @@ impl PostProcessing {
         let mut action = PopulatedAction::default();
         // Nine buttons do not fit a narrow window in one row: they wrap rather than run off it.
         ui.horizontal_wrapped(|ui| {
-            if ui.button(ADD_CUT_PLANE_LABEL).clicked() {
+            if ui
+                .button(ADD_CUT_PLANE_LABEL)
+                .on_hover_text("Add a flat slice through the result")
+                .clicked()
+            {
                 self.add_cut_plane();
             }
             if ui
@@ -4367,24 +4417,40 @@ impl PostProcessing {
             }
             // Always enabled: a disabled button would break Tab traversal in egui 0.28
             // (see the workflow bar); without a cut plane it says what to do instead.
-            if ui.button(PICK_CENTRE_LABEL).clicked() {
+            if ui
+                .button(PICK_CENTRE_LABEL)
+                .on_hover_text("Use the next point clicked in the view as the plane centre")
+                .clicked()
+            {
                 self.pick_plane_centre();
             }
             let exporting = self.export_job.is_some();
-            if add_enabled_skippable(ui, !exporting, egui::Button::new(VTK_EXPORT_LABEL)).clicked()
+            if add_enabled_skippable(ui, !exporting, egui::Button::new(VTK_EXPORT_LABEL))
+                .on_hover_text("Save the result as VTK files")
+                .on_disabled_hover_text("Wait for the current export to finish")
+                .clicked()
             {
                 self.vtk_export_request = true;
             }
-            if add_enabled_skippable(ui, !exporting, egui::Button::new(CGNS_EXPORT_LABEL)).clicked()
+            if add_enabled_skippable(ui, !exporting, egui::Button::new(CGNS_EXPORT_LABEL))
+                .on_hover_text("Save the result as a CGNS file")
+                .on_disabled_hover_text("Wait for the current export to finish")
+                .clicked()
             {
                 self.cgns_export_request = true;
             }
             if add_enabled_skippable(ui, !exporting, egui::Button::new(CELL_CSV_EXPORT_LABEL))
+                .on_hover_text("Save the value in every cell as a table")
+                .on_disabled_hover_text("Wait for the current export to finish")
                 .clicked()
             {
                 self.cell_csv_export_request = true;
             }
-            if ui.button(IMAGE_EXPORT_LABEL).clicked() {
+            if ui
+                .button(IMAGE_EXPORT_LABEL)
+                .on_hover_text("Save a picture of the view as a PNG file")
+                .clicked()
+            {
                 self.image_export_request = true;
             }
             if add_enabled_skippable(
@@ -4392,6 +4458,8 @@ impl PostProcessing {
                 self.animation.is_none(),
                 egui::Button::new(ANIMATION_EXPORT_LABEL),
             )
+            .on_hover_text("Save the stored times as an animation")
+            .on_disabled_hover_text("Not available for this result, or an export is running")
             .clicked()
             {
                 self.animation_request = true;
@@ -4401,11 +4469,17 @@ impl PostProcessing {
                 self.animation.is_none(),
                 egui::Button::new(STUDY_ANIMATION_EXPORT_LABEL),
             )
+            .on_hover_text("Save an animation across the study cases")
+            .on_disabled_hover_text("Not available for this result, or an export is running")
             .clicked()
             {
                 self.study_animation_request = true;
             }
-            if ui.button(RELOAD_LABEL).clicked() {
+            if ui
+                .button(RELOAD_LABEL)
+                .on_hover_text("Read the case results from disk again")
+                .clicked()
+            {
                 action.reload = true;
             }
         });
@@ -4857,11 +4931,18 @@ impl PostProcessing {
                             .id(compare_path_field_id())
                             .desired_width(280.0),
                     )
+                    .on_hover_text("Enter the folder of the run to compare with")
                     .labelled_by(label.id);
-                    if ui.button(COMPARE_BROWSE_LABEL).clicked() {
+                    if ui
+                        .button(COMPARE_BROWSE_LABEL)
+                        .on_hover_text("Choose the folder of the other run")
+                        .clicked()
+                    {
                         self.compare_browse_request = true;
                     }
                     if add_enabled_skippable(ui, !running, egui::Button::new(COMPARE_LABEL))
+                        .on_hover_text("Compare this result with the other run")
+                        .on_disabled_hover_text("A comparison is already running")
                         .clicked()
                     {
                         self.start_compare();
@@ -4875,7 +4956,10 @@ impl PostProcessing {
                     ui.horizontal(|ui| {
                         ui.spinner();
                         ui.label(format!("Loading {} to compare…", job.name));
-                        cancel = ui.button(COMPARE_CANCEL_LABEL).clicked();
+                        cancel = ui
+                            .button(COMPARE_CANCEL_LABEL)
+                            .on_hover_text("Stop the comparison")
+                            .clicked();
                     });
                     if cancel {
                         job.cancel.store(true, Ordering::SeqCst);
@@ -4886,7 +4970,11 @@ impl PostProcessing {
                     for line in &lines {
                         ui.label(line);
                     }
-                    if ui.button(COMPARE_CLEAR_LABEL).clicked() {
+                    if ui
+                        .button(COMPARE_CLEAR_LABEL)
+                        .on_hover_text("Remove the comparison from the view")
+                        .clicked()
+                    {
                         self.clear_comparison();
                     }
                 }
@@ -4907,7 +4995,10 @@ impl PostProcessing {
                     .desired_width(240.0)
                     .text(text),
             );
-            cancel = ui.button(EXPORT_CANCEL_LABEL).clicked();
+            cancel = ui
+                .button(EXPORT_CANCEL_LABEL)
+                .on_hover_text("Stop the export")
+                .clicked();
         });
         if cancel {
             self.cancel_export();
@@ -5034,6 +5125,7 @@ impl PostProcessing {
                     }
                     let l = ui.label("Points");
                     ui.add(egui::TextEdit::singleline(&mut self.line.points).desired_width(70.0))
+                        .on_hover_text("Set how many points to sample along the line")
                         .labelled_by(l.id);
                     ui.end_row();
                     let l = ui.label("Variable");
@@ -5057,15 +5149,22 @@ impl PostProcessing {
                             }
                         })
                         .response
+                        .on_hover_text("Choose the field to plot along the line")
                         .labelled_by(l.id);
                     ui.end_row();
                 });
                 let mut plot = false;
                 let mut export = false;
                 ui.horizontal(|ui| {
-                    plot = ui.button(LINE_PLOT_BUTTON).clicked();
+                    plot = ui
+                        .button(LINE_PLOT_BUTTON)
+                        .on_hover_text("Plot the field along the line")
+                        .clicked();
                     if matches!(self.line_samples, Some(Ok(_))) {
-                        export = ui.button(LINE_EXPORT_LABEL).clicked();
+                        export = ui
+                            .button(LINE_EXPORT_LABEL)
+                            .on_hover_text("Save the plotted values as a table")
+                            .clicked();
                     }
                 });
                 if plot {
@@ -5302,7 +5401,9 @@ impl PostProcessing {
                         field.label(),
                     );
                 }
-            });
+            })
+            .response
+            .on_hover_text("Choose a field worked out from the results");
         if self.selected_field != before {
             self.cell_cancelled_field = None;
             self.ensure_selected_cell_field();
@@ -5317,7 +5418,9 @@ impl PostProcessing {
                         "Computing {} ({seconds} s so far)…",
                         cell_field_label(field)
                     ));
-                    ui.button(CANCEL_CELL_FIELD_LABEL).clicked()
+                    ui.button(CANCEL_CELL_FIELD_LABEL)
+                        .on_hover_text("Stop working out this field")
+                        .clicked()
                 })
                 .inner;
             ui.ctx().request_repaint_after(Duration::from_millis(100));
@@ -5358,7 +5461,10 @@ impl PostProcessing {
                     Some(ForceBreakdownState::Unavailable(message)) => {
                         ui.colored_label(ui.visuals().error_fg_color, message);
                         reload = ui
-                            .push_id("force_breakdown_reload", |ui| ui.button(RELOAD_LABEL))
+                            .push_id("force_breakdown_reload", |ui| {
+                                ui.button(RELOAD_LABEL)
+                                    .on_hover_text("Read the case results from disk again")
+                            })
                             .inner
                             .clicked();
                     }
@@ -5437,6 +5543,7 @@ impl PostProcessing {
                     }
                 })
                 .response
+                .on_hover_text("Choose the axes the forces are given in")
                 .labelled_by(l.id);
             ui.end_row();
             if frame.system.uses_angles() {
@@ -5454,8 +5561,14 @@ impl PostProcessing {
         });
         let mut clicked = (false, false);
         ui.horizontal(|ui| {
-            clicked.0 = ui.button(FORCE_FRAME_APPLY_LABEL).clicked();
-            clicked.1 = ui.button(FORCE_FRAME_RESET_LABEL).clicked();
+            clicked.0 = ui
+                .button(FORCE_FRAME_APPLY_LABEL)
+                .on_hover_text("Recompute the forces in these axes")
+                .clicked();
+            clicked.1 = ui
+                .button(FORCE_FRAME_RESET_LABEL)
+                .on_hover_text("Go back to the case's own force axes")
+                .clicked();
         });
         if let Some(e) = &frame.error {
             ui.colored_label(ui.visuals().error_fg_color, e);
