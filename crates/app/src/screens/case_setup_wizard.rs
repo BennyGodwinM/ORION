@@ -1539,6 +1539,7 @@ impl CaseSetupWizard {
     }
 
     /// TOR-03-tJKl1WO: the inflow and fluid values, each required, with inline errors.
+    /// PHY-09: heat-transfer and free-surface options show only for the chosen physics.
     fn render_boundary_conditions_step(&mut self, ui: &mut egui::Ui) {
         self.render_unit_system_switch(ui);
         let errors = WizardStep::BoundaryConditions.errors(&self.wizard, self.length_unit);

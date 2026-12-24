@@ -594,6 +594,7 @@ mod tests {
 
     /// TOR-04-pSBKRkN: the probe's lines give each installation's version and folder; only
     /// v2406 and 11 are supported.
+    /// RUN-03: each installation's version and folder are found automatically.
     #[test]
     fn test_tor_04_psbkrkn_parses_probe_lines_and_supported_versions() {
         let found = parse_probe_output(

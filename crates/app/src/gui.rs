@@ -2482,6 +2482,7 @@ impl OrionApp {
         }
     }
 
+    /// BAS-03: one step back through the setup edits; `do_redo` steps forward again.
     fn do_undo(&mut self) {
         if self.history_job.is_some() {
             return;
@@ -5104,6 +5105,7 @@ const ABOUT_LIBRARIES_HEADING: &str = "Open-source libraries and their licences"
 
 /// INT-19: the libraries the shipped build uses (name, version, SPDX licence), generated from
 /// the dependency graph and checked by `spec-check`'s `third_party_licences` test.
+/// VER-15: the recorded licence of every third-party library; reviewer approval is separate.
 const THIRD_PARTY_LICENCES: &str = include_str!("third_party_licences.txt");
 
 /// VER-22: the About window's update button.

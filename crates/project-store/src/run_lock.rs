@@ -2,6 +2,8 @@
 //! locked run," but no run/solver-execution model exists anywhere yet — Run Control &
 //! Monitoring (Epic YptOlU9) owns that. This is deliberately just the lock semantics: Epic
 //! YptOlU9 attaches real solver-run content to this same `Run` type later.
+//!
+//! PRJ-12: a locked run is not overwritten or deleted by accident.
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Run {
@@ -41,6 +43,7 @@ mod tests {
     use super::*;
 
     /// TOR-08-HqCeiax: a locked run refuses both actions, naming the exact reason.
+    /// PRJ-12: a locked run refuses a re-run and a delete.
     #[test]
     fn test_locked_run_refuses_rerun_and_delete_with_named_reason() {
         let run = Run {

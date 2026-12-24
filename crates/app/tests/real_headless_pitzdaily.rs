@@ -74,6 +74,7 @@ fn relative_l2(a: &[f64], b: &[f64]) -> f64 {
 /// tutorial, Then each run exits 0 and prints "case-0001: completed", each case's solver log ends
 /// with "End", And each run's p and U differ from the same tutorial run by hand with that
 /// version's own solver at the same iteration by at most 1e-6 relative L2.
+/// RUN-04: pitzDaily runs to the end on both lines.
 #[test]
 #[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
 fn test_tor_04_3mogcal_real_headless_pitzdaily_on_both_versions() {

@@ -2,6 +2,7 @@
 //! correct for a project this size, unlike a diff/patch scheme that would need its own
 //! correctness proof. TOR-08-DCa18VD.
 
+/// (BAS-03: multi-level undo and redo of setup edits.)
 #[derive(Debug, Default)]
 pub struct UndoStack<T> {
     past: Vec<T>,
@@ -55,6 +56,7 @@ mod tests {
     /// TOR-08-DCa18VD: 100 scripted edits, each producing a distinguishable state; undoing all
     /// 100 restores exactly the state recorded before each edit, in order, and redoing all 100
     /// restores exactly the state recorded after each edit.
+    /// BAS-03: 100 edits undone and redone in sequence.
     #[test]
     fn test_100_edits_undo_all_then_redo_all_matches_recorded_state_at_each_step() {
         let mut stack = UndoStack::<u32>::new();

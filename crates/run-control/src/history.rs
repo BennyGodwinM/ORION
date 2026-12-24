@@ -342,6 +342,7 @@ impl RunHistory {
     }
 
     /// TOR-08-HqCeiax: sets run `id`'s lock flag. Returns `false` if no such run exists.
+    /// (PRJ-12: the user locks or unlocks the results of a completed run.)
     pub fn set_locked(&mut self, id: &str, locked: bool) -> bool {
         match self.records.iter_mut().find(|r| r.id == id) {
             Some(record) => {
@@ -354,6 +355,7 @@ impl RunHistory {
 
     /// TOR-08-HqCeiax: removes run `id` from the history — refused (nothing removed) when the
     /// run is locked. Removing an id that does not exist is a no-op.
+    /// (PRJ-12: a locked run is kept.)
     pub fn delete(&mut self, id: &str) -> Result<(), project_store::run_lock::RunLockedError> {
         if let Some(record) = self.records.iter().find(|r| r.id == id) {
             record.lock_state().attempt_delete()?;
@@ -561,6 +563,7 @@ mod tests {
     }
 
     /// TOR-08-HqCeiax: a locked run is not deleted; an unlocked one is.
+    /// PRJ-12: a locked run is not deleted.
     #[test]
     fn test_delete_refuses_locked_run() {
         let mut history = RunHistory::default();

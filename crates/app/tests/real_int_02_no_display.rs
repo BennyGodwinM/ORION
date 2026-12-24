@@ -27,6 +27,7 @@ fn orion(dir: &std::path::Path) -> Command {
 /// --headless` runs with no display and no stdin, Then it exits 0 and prints "case-0001:
 /// completed", the case holds a mesh, a solver log ending "End" and final p and U, And `orion
 /// export-case` and `orion compare` run with no display too.
+/// INT-03: a command-line run with no display completes pitzDaily.
 #[test]
 #[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 (nightly validation)"]
 fn test_int_02_2_a_script_run_needs_no_display_and_no_input() {

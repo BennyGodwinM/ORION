@@ -34,6 +34,7 @@ fn power_cut() -> io::Error {
     io::Error::new(io::ErrorKind::Interrupted, "simulated power cut")
 }
 
+/// (REL-03: write a temporary file, flush it to disk, then rename it.)
 pub fn atomic_write(path: &Path, contents: &[u8]) -> io::Result<()> {
     atomic_write_with_cut(path, contents, None)
 }
@@ -201,6 +202,7 @@ mod tests {
     /// complete JSON document of a different length, so a torn file can never pass for a whole
     /// one. After every trial the destination must parse and equal either the complete old
     /// file or the complete new one — exactly the one the cut point implies.
+    /// REL-03: 1000 simulated power cuts leave no half-written file.
     #[test]
     fn test_tor_08_4ignfbl_1000_power_cuts_during_save_never_leave_half_written_file() {
         let path = unique_path("power-cut");
