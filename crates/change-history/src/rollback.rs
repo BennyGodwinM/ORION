@@ -221,6 +221,7 @@ impl ChangeLog {
     /// Every live change that depends on change `id`, directly or through another (change #5 on
     /// the geometry #3 imported, and #8 on the patch #5 made): what a suppression of `id` must
     /// name before it goes ahead (TOR-06-kfpL0JN, TOR-06-saEGFwr).
+    /// (PHY-37: every dependent is named, so nothing is dropped without a message.)
     pub fn dependents_closure(&self, id: u64) -> Vec<u64> {
         let mut seen: Vec<u64> = Vec::new();
         let mut queue = vec![id];
@@ -373,6 +374,7 @@ impl ChangeLog {
 
     /// Records "Undo rollback" for roll-back `rollback_id`: a `"rollback_undo"` entry, after
     /// which the changes it marked are no longer marked "Rolled back" (TOR-06-q2GCtyK).
+    /// (PHY-38: a roll-back can be undone.)
     pub fn undo_rollback(&mut self, rollback_id: u64) -> Result<u64, String> {
         if self.undoable_rollback() != Some(rollback_id) {
             return Err(

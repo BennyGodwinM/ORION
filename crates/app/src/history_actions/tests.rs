@@ -198,6 +198,8 @@ fn field_names(applied: &Applied) -> Vec<String> {
 
 // ---- TOR-06-emazp5M / nwapp4B / 9hxOvqI / q2GCtyK -----------------------------------------
 
+/// PHY-36: roll back to any point.
+/// UIX-11: the panel's roll-back request gives the PHY-36 result.
 #[test]
 fn test_tor_06_emazp5m_rolling_back_to_change_4_of_10_equals_the_state_after_it() {
     let mut p = Project::new("rollback", with_mesh(30));
@@ -286,6 +288,7 @@ fn test_tor_06_sbcgu8z_the_rollback_diff_lists_exactly_the_fields_that_changed()
     assert_eq!(boxes.after.as_deref(), Some("—"));
 }
 
+/// PHY-38: each roll-back is recorded in the history.
 #[test]
 fn test_tor_06_nwapp4b_the_rollback_is_its_own_entry_with_a_time() {
     let mut p = Project::new("rollback-entry", with_mesh(30));
@@ -299,6 +302,7 @@ fn test_tor_06_nwapp4b_the_rollback_is_its_own_entry_with_a_time() {
     assert_eq!(entry.rolls_back_to, Some(4));
 }
 
+/// PHY-38: undoing a roll-back gives the exact state from before it.
 #[test]
 fn test_tor_06_q2gctyk_undoing_the_rollback_restores_the_exact_state_before_it() {
     let mut p = Project::new("undo", with_mesh(30));
@@ -392,6 +396,7 @@ fn downstream() -> Edit {
     edit(|s| s.geometry.domain.downstream_chords = 33.0)
 }
 
+/// PHY-36: the result equals the case built by hand without the change.
 #[test]
 fn test_tor_06_suppressing_each_kind_of_change_equals_the_case_built_by_hand() {
     struct Kind {
@@ -572,6 +577,7 @@ fn geometry_patch_condition() -> Project {
     p
 }
 
+/// PHY-37: later changes that depend on a suppressed change are named; nothing is dropped.
 #[test]
 fn test_tor_06_kfpl0jn_a_geometry_import_with_dependents_names_them_and_changes_nothing() {
     let mut p = geometry_patch_condition();
@@ -673,6 +679,7 @@ fn test_tor_06_kfpl0jn_suppressing_with_dependents_names_every_other_change_it_a
     assert!(applied.mesh_change.is_some());
 }
 
+/// PHY-37: a dependent mesh setting is named before anything changes.
 #[test]
 fn test_tor_06_saegfwr_a_refinement_box_with_a_level_change_names_it() {
     let mut p = Project::new("box-level", with_mesh(30));

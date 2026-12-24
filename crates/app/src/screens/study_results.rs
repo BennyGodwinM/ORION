@@ -172,6 +172,18 @@ impl StudyResultsView {
         }
     }
 
+    /// Opens the Remake confirmation as the Remake button would.
+    #[cfg(test)]
+    pub(crate) fn populate_for_test(&mut self, dir: &Path, results: StudyResults) {
+        self.dir = Some(dir.to_path_buf());
+        self.state = ResultsState::Populated(results);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn ask_remake_for_test(&mut self, folders: &[&str]) {
+        self.remake_confirm = Some(folders.iter().map(|f| f.to_string()).collect());
+    }
+
     /// PHY-34: whether the Remake confirmation is open.
     pub fn remake_confirm_open(&self) -> bool {
         self.remake_confirm.is_some()
@@ -808,7 +820,8 @@ impl StudyResultsView {
                                 &mut self.y,
                                 c.clone(),
                                 c.as_str(),
-                            );
+                            )
+                            .on_hover_text(format!("Plot {c} on the vertical axis"));
                         }
                     })
                     .response
@@ -824,7 +837,8 @@ impl StudyResultsView {
                                 &mut self.x,
                                 p.clone(),
                                 p.as_str(),
-                            );
+                            )
+                            .on_hover_text(format!("Plot against {p}"));
                         }
                     })
                     .response
@@ -844,9 +858,14 @@ impl StudyResultsView {
                 },
                 _ => String::new(),
             };
+            let mut names: Vec<String> = lines.iter().map(|s| s.name.clone()).collect();
+            if measured_points.is_some() {
+                names.push(measured_name.clone());
+            }
+            let hidden =
+                crate::screens::plot_series::toggle_legend(ui, "study_results_plot", &names);
             egui_plot::Plot::new("study_results_plot")
                 .height(240.0)
-                .legend(egui_plot::Legend::default())
                 .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
                     ui,
                     self.x.as_str(),
@@ -854,24 +873,37 @@ impl StudyResultsView {
                 .y_axis_label(self.y.as_str())
                 .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
                 .show(ui, |plot| {
-                    for s in &lines {
+                    let dark = plot.ctx().style().visuals.dark_mode;
+                    for (i, s) in lines.iter().enumerate() {
+                        if hidden.contains(&s.name) {
+                            continue;
+                        }
+                        let (colour, style) = crate::screens::plot_series::residual_line(i, dark);
                         plot.line(
                             egui_plot::Line::new(egui_plot::PlotPoints::from(s.points.clone()))
-                                .name(&s.name),
+                                .name(&s.name)
+                                .color(colour)
+                                .style(style),
                         );
                         plot.points(
                             egui_plot::Points::new(egui_plot::PlotPoints::from(s.points.clone()))
+                                .shape(crate::screens::plot_series::residual_marker(i))
                                 .radius(3.5_f32)
-                                .name(&s.name),
+                                .name(&s.name)
+                                .color(colour),
                         );
                     }
                     if let Some(points) = &measured_points {
-                        plot.points(
-                            egui_plot::Points::new(egui_plot::PlotPoints::from(points.clone()))
-                                .shape(egui_plot::MarkerShape::Diamond)
-                                .radius(4.0_f32)
-                                .name(&measured_name),
-                        );
+                        if !hidden.contains(&measured_name) {
+                            let i = lines.len();
+                            plot.points(
+                                egui_plot::Points::new(egui_plot::PlotPoints::from(points.clone()))
+                                    .shape(crate::screens::plot_series::residual_marker(i))
+                                    .radius(4.0_f32)
+                                    .name(&measured_name)
+                                    .color(crate::screens::plot_series::residual_line(i, dark).0),
+                            );
+                        }
                     }
                 });
             self.render_measured(ui, comparison, error);

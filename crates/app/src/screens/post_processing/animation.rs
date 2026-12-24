@@ -406,7 +406,10 @@ impl PostProcessing {
                     .desired_width(320.0)
                     .text(text),
             );
-            cancel = ui.button(ANIMATION_CANCEL_LABEL).clicked();
+            cancel = ui
+                .button(ANIMATION_CANCEL_LABEL)
+                .on_hover_text("Stop the animation export")
+                .clicked();
         });
         if cancel {
             self.cancel_animation(now);

@@ -132,6 +132,7 @@ impl SolverFamily {
     }
 
     /// A gravity vector is an input (constant/g).
+    /// (PHY-09: Case Setup shows gravity only for a family that uses it.)
     pub fn uses_gravity(self) -> bool {
         self.is_buoyant() || self.is_vof()
     }

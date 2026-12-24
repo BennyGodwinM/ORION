@@ -251,6 +251,7 @@ fn assert_size(bounds: &([f64; 3], [f64; 3]), want: [f64; 3], what: &str) {
 /// TOR-02-lPT1Yub / TOR-02-92ZLqEt: base 250 mm and `wing` at Min/Max level 5. Every cell that
 /// owns a `wing` face in the castellated mesh is at level 5 in `cellLevel`, with edges within
 /// 1% of 7.8125 / 7.7546 / 7.7932 mm.
+/// MSH-09: the measured surface cell size is the base size divided by 2^level.
 #[test]
 #[ignore = "needs WSL2 with OpenFOAM v2406 and OpenFOAM 11"]
 fn real_tor_02_lpt1yub_wing_level_5_castellated_cell_size() {
@@ -448,6 +449,7 @@ fn real_issue_95_parallel_mesh_reaches_the_case_root_on_both_versions() {
 /// one S-01 box around the wing at level 3. Castellated cells whose centres lie inside each zone
 /// measure the achieved size ÷ 2^level within 1%; cells more than 1000 mm from every zone and
 /// from the wing measure the achieved base size.
+/// MSH-10: each zone's cells have the requested size; cells outside keep the base size.
 #[test]
 #[ignore = "needs WSL2 with OpenFOAM v2406 and OpenFOAM 11"]
 fn real_tor_02_mjcfhfs_zones_refine_to_their_levels() {

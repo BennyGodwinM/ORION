@@ -322,7 +322,8 @@ impl UpdateDialog {
                     View::Offer(_) => NOT_NOW_LABEL,
                     View::Checking | View::Installing => CANCEL_LABEL,
                     _ => CLOSE_LABEL,
-                });
+                })
+                .on_hover_text("Leave the installed version as it is (Escape)");
                 order.push(safe.id);
                 if focus {
                     safe.request_focus();
@@ -330,12 +331,12 @@ impl UpdateDialog {
                 close |= safe.clicked();
                 match view {
                     View::Offer(_) => {
-                        let install = ui.button(INSTALL_LABEL);
+                        let install = ui.button(INSTALL_LABEL).on_hover_text("Install the new version over this one");
                         order.push(install.id);
                         confirmed = install.clicked();
                     }
                     View::NoSource | View::Failed(_) => {
-                        let open = ui.button(SETTINGS_LABEL);
+                        let open = ui.button(SETTINGS_LABEL).on_hover_text("Choose where ORION looks for updates");
                         order.push(open.id);
                         settings = open.clicked();
                     }
@@ -363,7 +364,7 @@ impl UpdateDialog {
 
 /// VER-22 / VER-23: the update dialog driven through egui, as a user sees it.
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use release_update::{generate_keypair, write_signed_manifest};
 

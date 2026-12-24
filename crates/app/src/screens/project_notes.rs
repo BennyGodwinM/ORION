@@ -169,11 +169,13 @@ impl NotesPanel {
                             &mut chosen,
                             i,
                             describe(&self.items[i]),
-                        );
+                        )
+                        .on_hover_text("Attach the note to this item");
                     }
                 })
                 .response
-                .labelled_by(label.id);
+                .labelled_by(label.id)
+                .on_hover_text("Choose what the note is about");
             if chosen != self.target {
                 self.target = chosen;
                 self.load_target();
@@ -186,7 +188,8 @@ impl NotesPanel {
                     .desired_rows(3)
                     .desired_width(420.0),
             )
-            .labelled_by(label.id);
+            .labelled_by(label.id)
+            .on_hover_text("Type the note to keep with the chosen item");
         });
         ui.horizontal_wrapped(|ui| {
             ui.label("Tags:");
@@ -211,9 +214,15 @@ impl NotesPanel {
             let label = ui.label(NEW_TAG_LABEL);
             let edit = ui
                 .add(egui::TextEdit::singleline(&mut self.new_tag).desired_width(160.0))
-                .labelled_by(label.id);
+                .labelled_by(label.id)
+                .on_hover_text("Type a tag, then press Enter");
             let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if ui.button(ADD_TAG_BUTTON).clicked() || enter {
+            if ui
+                .button(ADD_TAG_BUTTON)
+                .on_hover_text("Add the typed tag to this note")
+                .clicked()
+                || enter
+            {
                 match tag_problem(&self.new_tag) {
                     Some(p) => self.tag_error = Some(p),
                     None => {
@@ -230,7 +239,11 @@ impl NotesPanel {
         if let Some(e) = &self.tag_error {
             ui.colored_label(ui.visuals().error_fg_color, e);
         }
-        if ui.button(SAVE_NOTE_BUTTON).clicked() {
+        if ui
+            .button(SAVE_NOTE_BUTTON)
+            .on_hover_text("Save the note and its tags")
+            .clicked()
+        {
             self.save(dir, name);
         }
         if let Some(s) = &self.status {
@@ -244,7 +257,8 @@ impl NotesPanel {
             ui.horizontal(|ui| {
                 let l = ui.label(label);
                 ui.add(egui::TextEdit::singleline(value).desired_width(200.0))
-                    .labelled_by(l.id);
+                    .labelled_by(l.id)
+                    .on_hover_text(crate::widgets::enter_hover(label));
             });
         };
         row(ui, SEARCH_TEXT_LABEL, &mut self.query_text);
@@ -261,20 +275,27 @@ impl NotesPanel {
                         &mut self.query_kind,
                         None,
                         "Any",
-                    );
+                    )
+                    .on_hover_text("Search notes on every kind of item");
                     for k in [Kind::Project, Kind::Case, Kind::Run] {
                         crate::widgets::selectable::selectable_value(
                             ui,
                             &mut self.query_kind,
                             Some(k),
                             k.label(),
-                        );
+                        )
+                        .on_hover_text(crate::option_hints::search_kind(k));
                     }
                 })
                 .response
-                .labelled_by(label.id);
+                .labelled_by(label.id)
+                .on_hover_text("Choose which kind of item to search");
         });
-        if ui.button(SEARCH_BUTTON).clicked() {
+        if ui
+            .button(SEARCH_BUTTON)
+            .on_hover_text("Find notes that match all the boxes")
+            .clicked()
+        {
             self.refresh(dir);
             let query = Query {
                 text: self.query_text.clone(),

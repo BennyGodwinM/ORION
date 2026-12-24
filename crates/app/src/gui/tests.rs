@@ -768,6 +768,33 @@ fn test_frames_without_edits_do_not_capture_or_save() {
     ));
 }
 
+// ---- VER-04 / REL-01 ----------------------------------------------------------------
+
+/// A drag or typed value that goes on past the autosave interval does not hold the autosave
+/// off (found by the VER-04 kills of the real GUI).
+#[test]
+fn test_ver_04_an_edit_still_going_on_is_autosaved_when_the_interval_is_up() {
+    let dir = unique_dir("ver04-long-edit");
+    let name = "Long Edit";
+    let mut app = test_app();
+    open_test_project(&mut app, &dir, name);
+    app.interaction_active = true;
+    app.with_undo_snapshot(|app| app.geometry.domain.downstream_chords = 25.0);
+    assert!(!app.pending_state_edits.is_empty(), "the edit is going on");
+    autosave_now(&mut app);
+    let recovered =
+        project_store::autosave::recover::<ProjectState>(&dir, name, &project_path(&dir, name));
+    assert_eq!(
+        recovered.state.unwrap().geometry.domain.downstream_chords,
+        25.0
+    );
+    assert!(
+        app.pending_state_edits.is_empty(),
+        "and it is in the history"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 // ---- TOR-08-9pSr1Ek -----------------------------------------------------------------
 
 /// Leaves `dir`/`name` force-stopped mid-edit, persisted with `active_tab`.
@@ -1399,6 +1426,7 @@ fn saved_runs(dir: &Path, name: &str) -> run_control::history::RunHistory {
 
 /// TOR-08-HqCeiax — Given a run that has been locked, When the user attempts to re-run or
 /// delete it, Then the action is refused, And the reason "this run is locked" is shown.
+/// PRJ-12: the Run History refuses both until the user unlocks the run.
 #[test]
 fn test_tor_08_hqceiax_locked_run_refuses_rerun_and_delete_on_run_history() {
     let dir = unique_dir("locked-run");
@@ -1783,6 +1811,7 @@ fn test_accelerator_performs_undo_and_redo() {
 
 /// TOR-08-DCa18VD (app level): 100 scripted edits through the app's own edit detection, then
 /// undo all 100 and redo all 100 — the state matches the recorded state at every step.
+/// BAS-03: the same through the app's own setup edits.
 #[test]
 fn test_tor_08_dca18vd_app_100_edits_undo_redo_match_every_step() {
     let mut app = test_app();
@@ -6004,6 +6033,7 @@ fn test_tor_04_pazj5rl_case_setup_solve_writes_force_coeffs_from_wizard_inputs()
 /// each iteration's row (frames come at most 100 ms apart while running — within 1 second),
 /// And when the run ends the last plotted Cl/Cd/Cm equal the last row of the forceCoeffs file
 /// (parsed here independently).
+/// MON-05: the final plotted value equals the value in the postProcessing file.
 #[test]
 fn test_tor_04_pazj5rl_force_coefficient_plot_grows_per_iteration_and_ends_on_last_row() {
     let (dir, _, case_dir, mut app, ctx) = s04_app("s04-force-coeffs");
@@ -9604,6 +9634,7 @@ fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 /// And p and U differ from the same case run by hand with that version's own solver at the
 /// same iteration by at most 1e-6 relative L2. Writes its evidence to `ORION_EVIDENCE_DIR`
 /// when set.
+/// RUN-04: one case definition is valid on both OpenFOAM lines.
 #[test]
 #[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
 fn test_tor_04_fyjfdy2_real_one_case_definition_runs_on_both_versions() {
@@ -14258,6 +14289,7 @@ fn test_issue_73_a_general_block_with_a_field_missing_still_loads() {
 /// TOR-01-9BmPO3r — Given the user sets "Default unit for new projects" to "in" in Settings >
 /// General and saves, When the application is relaunched and the New Project dialog is opened,
 /// Then "in" is selected, And a project created earlier in "mm" still opens in "mm".
+/// BAS-12: a changed setting stays after a restart.
 #[test]
 fn test_tor_01_9bmpo3r_the_default_unit_is_preselected_after_a_restart() {
     let (dir, file) = temp_state_file("issue73-unit");
@@ -14313,6 +14345,7 @@ fn test_tor_01_9bmpo3r_the_default_unit_is_preselected_after_a_restart() {
 /// TOR-08-UzI6Vgm — Given the user sets the autosave interval to 45 seconds in Settings >
 /// General, saves, and relaunches, When the user edits the case, Then no autosave is written 20
 /// seconds on, And one is written by 46 seconds, And Settings > General still shows 45.
+/// BAS-12: the autosave interval stays after a restart.
 #[test]
 fn test_tor_08_uzi6vgm_autosave_follows_the_interval_set_in_settings_and_keeps_it() {
     let (dir, file) = temp_state_file("issue73-autosave");
@@ -15372,6 +15405,7 @@ fn move_panel(app: &mut OrionApp, panel: &str, to: &str, how: TabInsert) {
 /// and relaunches the application, Then every panel is in the same dock position as before, And
 /// within 1 pixel of its size and position before the restart (the real state file, the same
 /// window size).
+/// BAS-14: resized and docked panels are the same after a restart.
 #[test]
 fn test_tor_01_2br2jlj_the_dock_layout_is_restored_within_a_pixel() {
     let (dir, file) = temp_state_file("issue124-layout");

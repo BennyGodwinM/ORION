@@ -772,11 +772,13 @@ impl TemplateForm {
                                     &mut self.pulse_outlet,
                                     o,
                                     o.label(),
-                                );
+                                )
+                                .on_hover_text(crate::option_hints::pulse_outlet(o));
                             }
                         })
                         .response
-                        .labelled_by(l.id);
+                        .labelled_by(l.id)
+                        .on_hover_text(crate::widgets::choose_hover("Outlet"));
                     crate::option_help::button(ui, "study.template_pulse_outlet");
                     if self.pulse_outlet == PulseOutlet::NonReflecting {
                         field(
@@ -842,16 +844,19 @@ impl TemplateForm {
                                     &mut self.gas,
                                     g,
                                     g.label(),
-                                );
+                                )
+                                .on_hover_text(crate::option_hints::gas(g));
                             }
                         })
                         .response
-                        .labelled_by(l.id);
+                        .labelled_by(l.id)
+                        .on_hover_text(crate::widgets::choose_hover("Gas model"));
                     crate::option_help::button(ui, "study.template_gas_model");
                     ui.checkbox(
                         &mut self.gas_internal_energy,
                         "Internal energy (rhoCentralFoam) instead of enthalpy",
-                    );
+                    )
+                    .on_hover_text("Solve for internal energy rather than enthalpy");
                 });
                 ui.horizontal_wrapped(|ui| {
                     field(
@@ -899,11 +904,13 @@ impl TemplateForm {
                                     &mut self.template,
                                     t,
                                     t.label(),
-                                );
+                                )
+                                .on_hover_text(crate::option_hints::template(t));
                             }
                         })
                         .response
-                        .labelled_by(l.id);
+                        .labelled_by(l.id)
+                        .on_hover_text(crate::widgets::choose_hover("Template"));
                     if self.template != before {
                         self.note = None;
                         self.result_note = None;
@@ -926,7 +933,11 @@ impl TemplateForm {
                 }
                 ui.horizontal_wrapped(|ui| {
                     field(ui, "Template folder", &mut self.target, "", 320.0);
-                    if ui.button(CHOOSE_LABEL).clicked() {
+                    if ui
+                        .button(CHOOSE_LABEL)
+                        .on_hover_text("Choose the folder for the template case")
+                        .clicked()
+                    {
                         self.choose_request = true;
                     }
                 });
@@ -980,7 +991,8 @@ fn field(ui: &mut Ui, label: &str, text: &mut String, hint: &str, width: f32) {
             .desired_width(width)
             .hint_text(hint),
     )
-    .labelled_by(l.id);
+    .labelled_by(l.id)
+    .on_hover_text(crate::widgets::enter_hover(label));
 }
 
 #[cfg(test)]

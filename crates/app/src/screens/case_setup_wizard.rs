@@ -412,6 +412,7 @@ fn labelled_choice<T: Copy + PartialEq>(
     current: T,
     all: &[T],
     name: impl Fn(T) -> String,
+    describe: impl Fn(T) -> &'static str,
     hover: &str,
     help: &str,
 ) -> Option<T> {
@@ -427,6 +428,7 @@ fn labelled_choice<T: Copy + PartialEq>(
                         current == *candidate,
                         name(*candidate),
                     )
+                    .on_hover_text(describe(*candidate))
                     .clicked()
                     {
                         picked = Some(*candidate);
@@ -504,7 +506,7 @@ impl CaseSetupWizard {
                                 ui,
                                 family == current,
                                 family.label(),
-                            )
+                            ).on_hover_text(format!("Change the case to {}", family.label()))
                             .clicked()
                                 && family != current
                             {
@@ -975,7 +977,8 @@ impl CaseSetupWizard {
                 can_import,
                 egui::Button::new(SETUP_IMPORT_LABEL),
             )
-            .on_hover_text("Read every Case Setup input from a text file written by Export");
+            .on_hover_text("Read every Case Setup input from a text file written by Export")
+            .on_disabled_hover_text("Start Case Setup first, then import a file");
             if import.clicked() {
                 self.setup_import_request = true;
             }
@@ -987,7 +990,8 @@ impl CaseSetupWizard {
             .on_hover_text(
                 "Fill the reference area, chord, moment centre, speed, density and angles from a \
                  design-point file (for example one AVIDES writes next to its geometry)",
-            );
+            )
+            .on_disabled_hover_text("Start Case Setup first, then import a design point");
             if design_point.clicked() {
                 self.design_point_request = true;
             }
@@ -1140,9 +1144,12 @@ impl CaseSetupWizard {
                                         &mut fuel,
                                         name.clone(),
                                         name,
-                                    );
+                                    )
+                                    .on_hover_text(format!("Burn {name} as the fuel"));
                                 }
-                            });
+                            })
+                            .response
+                            .on_hover_text("The species in the mechanism that burns as the fuel");
                         if fuel != c.fuel {
                             let mut changed = c.clone();
                             changed.fuel = fuel;
@@ -1185,6 +1192,7 @@ impl CaseSetupWizard {
                         egui::Button::new(CHEMISTRY_BUILTIN_LABEL),
                     )
                     .on_hover_text("Go back to the built-in one-step methane chemistry")
+                    .on_disabled_hover_text("The built-in chemistry is already in use")
                     .clicked()
                     {
                         self.set_chemistry(None, "built-in chemistry");
@@ -1489,6 +1497,7 @@ impl CaseSetupWizard {
                                     Some(role),
                                     role.label(),
                                 )
+                                .on_hover_text(crate::option_hints::patch_role(role))
                                 .changed();
                             }
                         })
@@ -1530,6 +1539,7 @@ impl CaseSetupWizard {
     }
 
     /// TOR-03-tJKl1WO: the inflow and fluid values, each required, with inline errors.
+    /// PHY-09: heat-transfer and free-surface options show only for the chosen physics.
     fn render_boundary_conditions_step(&mut self, ui: &mut egui::Ui) {
         self.render_unit_system_switch(ui);
         let errors = WizardStep::BoundaryConditions.errors(&self.wizard, self.length_unit);
@@ -1666,7 +1676,7 @@ impl CaseSetupWizard {
                         "case_setup_wall_thermal",
                         self.wizard.wall_thermal,
                         &WallThermalKind::ALL,
-                        |k| k.label().to_string(),
+                        |k| k.label().to_string(), crate::option_hints::wall_thermal,
                         "What the walls do with heat: none crosses, held temperature, or radiated away",
                         "case.wall_thermal",
                     ) {
@@ -1791,6 +1801,7 @@ impl CaseSetupWizard {
                                     candidate,
                                     candidate.name(),
                                 )
+                                .on_hover_text(crate::option_hints::turbulence_model(candidate))
                                 .changed();
                             }
                         })
@@ -1823,7 +1834,7 @@ impl CaseSetupWizard {
                                 treatment,
                                 candidate,
                                 candidate.label(),
-                            )
+                            ).on_hover_text(crate::option_hints::wall_treatment(candidate))
                             .changed();
                         }
                     })
@@ -1863,7 +1874,7 @@ impl CaseSetupWizard {
                     "case_setup_sgs_model",
                     self.wizard.les.sgs_model,
                     &SgsModel::ALL,
-                    |m| m.name().to_string(),
+                    |m| m.name().to_string(), crate::option_hints::sgs_model,
                     "The sub-grid-scale model: how the eddies smaller than a cell act on the resolved flow",
                     "case.sgs_model",
                 ) {
@@ -1876,7 +1887,7 @@ impl CaseSetupWizard {
                     "case_setup_les_delta",
                     self.wizard.les.delta,
                     &LesDelta::ALL,
-                    |d| d.name().to_string(),
+                    |d| d.name().to_string(), crate::option_hints::les_delta,
                     "How the cell size sets the filter width the model works at",
                     "case.les_delta",
                 ) {
@@ -1898,6 +1909,7 @@ impl CaseSetupWizard {
             self.wizard.les.inflow,
             &InflowGeneration::ALL,
             |g| g.label().to_string(),
+            crate::option_hints::inflow,
             "Whether the inlet adds random fluctuations to the mean inflow",
             "case.inflow_turbulence",
         ) {
@@ -1936,7 +1948,7 @@ impl CaseSetupWizard {
                     "case_setup_des_variant",
                     self.wizard.des.variant,
                     &DesVariant::ALL,
-                    |v| v.label().to_string(),
+                    |v| v.label().to_string(), crate::option_hints::des_variant,
                     "Which detached-eddy model: DES, delayed DES (shielded boundary layer) or improved delayed DES",
                     "case.des_variant",
                 ) {
@@ -2163,6 +2175,7 @@ impl CaseSetupWizard {
                                 calc.model == model,
                                 model.label(),
                             )
+                            .on_hover_text(crate::option_hints::atmosphere(model))
                             .clicked()
                             {
                                 calc.model = model;
@@ -2194,7 +2207,7 @@ impl CaseSetupWizard {
                             ui,
                             current == input,
                             input.label(),
-                        )
+                        ).on_hover_text(crate::option_hints::speed_input(input))
                         .clicked()
                         {
                             calc.speed_input = Some(input);
@@ -2497,6 +2510,7 @@ impl CaseSetupWizard {
                                     current == Some(preset),
                                     preset.label(),
                                 )
+                                .on_hover_text(crate::option_hints::scheme_preset(preset))
                                 .clicked()
                                 {
                                     picked = Some(preset);
@@ -2636,7 +2650,7 @@ impl CaseSetupWizard {
                                 ui,
                                 current == scheme,
                                 scheme.label(),
-                            )
+                            ).on_hover_text(crate::option_hints::time_scheme(scheme))
                             .clicked()
                             {
                                 picked = Some(scheme);
@@ -2701,6 +2715,7 @@ impl CaseSetupWizard {
                                 candidate,
                                 candidate.label(),
                             )
+                            .on_hover_text(crate::option_hints::linear_solvers(candidate))
                             .changed();
                         }
                     })
@@ -2728,6 +2743,7 @@ impl CaseSetupWizard {
                                 candidate,
                                 candidate.label(),
                             )
+                            .on_hover_text(crate::option_hints::initial_condition(candidate))
                             .changed();
                         }
                     })
@@ -3043,7 +3059,8 @@ impl CaseSetupWizard {
             egui::Button::new("Solve")
         };
         let solve = crate::widgets::skippable::add_enabled_skippable(ui, all_valid, solve_button)
-            .on_hover_text("Write the case and start the solver");
+            .on_hover_text("Write the case and start the solver")
+            .on_disabled_hover_text("Fix the fields marked with a problem, then solve");
         self.solve_button_id = Some(solve.id);
         solve.clicked() && all_valid
     }
@@ -3228,6 +3245,7 @@ fn render_condition_choice(
         .selected_text(selected_text)
         .show_ui(ui, |ui| {
             changed |= crate::widgets::selectable::selectable_value(ui, choice, None, default_text)
+                .on_hover_text("Use the condition that the patch role sets")
                 .changed();
             for condition in field.valid_conditions(family) {
                 // ADV-16: only a wall can move with the freestream.
@@ -3242,6 +3260,7 @@ fn render_condition_choice(
                     Some(*condition),
                     condition.keyword(),
                 )
+                .on_hover_text(crate::option_hints::field_condition(*condition))
                 .changed();
             }
         })
@@ -5425,7 +5444,8 @@ fn render_physics_wizard(
                             &mut choice.physics,
                             p,
                             p.label(),
-                        );
+                        )
+                        .on_hover_text(crate::option_hints::physics_type(p));
                     }
                 })
                 .response
@@ -5447,7 +5467,8 @@ fn render_physics_wizard(
                             &mut choice.time,
                             t,
                             t.label(),
-                        );
+                        )
+                        .on_hover_text(crate::option_hints::time_treatment(t));
                     }
                 })
                 .response
@@ -5466,7 +5487,8 @@ fn render_physics_wizard(
                         &mut choice.turbulence,
                         t,
                         t.label(),
-                    );
+                    )
+                    .on_hover_text(crate::option_hints::turbulence_approach(t));
                 }
             })
             .response
@@ -5546,7 +5568,8 @@ fn help_combo<T: Copy + PartialEq>(
         .selected_text(selected)
         .show_ui(ui, |ui| {
             for (o, t) in options {
-                crate::widgets::selectable::selectable_value(ui, value, *o, *t);
+                crate::widgets::selectable::selectable_value(ui, value, *o, *t)
+                    .on_hover_text(format!("Answer {label} with: {t}"));
             }
         })
         .response

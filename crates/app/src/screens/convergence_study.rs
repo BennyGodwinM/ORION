@@ -610,7 +610,9 @@ impl ConvergenceStudyPanel {
                 if let Some(study) = &self.current {
                     Self::render_case_table(ui, study, &[]);
                 }
-                let cancel = ui.button("Cancel study");
+                let cancel = ui
+                    .button("Cancel study")
+                    .on_hover_text("Stop the mesh convergence study");
                 // The study button disabled itself when it was pressed: focus goes to Cancel, the
                 // nearest control still enabled, not back to the menu bar.
                 if let Some(start) = &start_button {
@@ -830,6 +832,7 @@ impl ConvergenceStudyPanel {
                 for ratio in RefinementRatio::ALL {
                     let r = ui
                         .radio_value(&mut form.ratio, ratio, ratio.label())
+                        .on_hover_text(crate::option_hints::refinement_ratio(ratio))
                         .labelled_by(ratio_label.id);
                     order.push(r.id);
                 }
@@ -840,6 +843,7 @@ impl ConvergenceStudyPanel {
                 for (i, q) in OutputQuantity::ALL.into_iter().enumerate() {
                     let r = ui
                         .checkbox(&mut form.quantities[i], q.label())
+                        .on_hover_text("Judge convergence on this quantity")
                         .labelled_by(quantities_label.id);
                     order.push(r.id);
                     if i == 0 && form.pending_focus == Some(FormField::Quantities) {
@@ -855,6 +859,7 @@ impl ConvergenceStudyPanel {
             let tolerance_label = ui.label("GCI tolerance (%)");
             let tol = ui
                 .text_edit_singleline(&mut form.tolerance_text)
+                .on_hover_text("The largest change between meshes that still counts as converged")
                 .labelled_by(tolerance_label.id);
             order.push(tol.id);
             if form.pending_focus == Some(FormField::Tolerance) {
@@ -866,7 +871,9 @@ impl ConvergenceStudyPanel {
             }
 
             ui.horizontal(|ui| {
-                let c = ui.button("Cancel");
+                let c = ui
+                    .button("Cancel")
+                    .on_hover_text("Close without starting a study");
                 order.push(c.id);
                 if form.needs_initial_focus {
                     c.request_focus();
@@ -875,7 +882,9 @@ impl ConvergenceStudyPanel {
                 if c.clicked() {
                     cancel = true;
                 }
-                let start = ui.button("Start study");
+                let start = ui
+                    .button("Start study")
+                    .on_hover_text("Run the case on the three meshes");
                 order.push(start.id);
                 if start.clicked() {
                     submit = true;

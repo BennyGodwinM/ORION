@@ -6675,6 +6675,8 @@ pub fn out_of_date_mesh_refusal(
 /// case ran to completion (converged or not); 1 when any case failed, timed out or was cancelled (`unfinished_cases_message`), or on a setup failure (the case
 /// variants could not be made); 2 for an invalid invocation (the sweep file missing or
 /// invalid). TOR-04-dOtQK8Z.
+///
+/// INT-02 / INT-03: scripted automation from the command line, with no GUI.
 pub fn run_script(file: &str, options: &HeadlessOptions) -> i32 {
     let sweep_path = std::path::Path::new(file);
     let sweep = match run_control::sweep::parse_sweep_file(sweep_path) {

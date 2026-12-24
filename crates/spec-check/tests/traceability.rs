@@ -1,53 +1,18 @@
 //! VER-12: every requirement has a test and a code module in the generated traceability table.
 //! The invariant held now is for the rows marked Passing. The list below holds the Passing rows
-//! that still lack one, because their tests or their code cite TOR ids (or nothing) instead of the
-//! requirement ID (2026-12-23, `cargo run -p spec-check -- traceability --check`). A Passing row
-//! not on the list that lacks either fails this test; a waived row that gains both is reported,
-//! and should then be removed from the list. VER-12 is not met while the list has entries or a
-//! requirement has no test.
+//! that still lack one (2026-12-24, `cargo run -p spec-check -- traceability --check`). A Passing
+//! row not on the list that lacks either fails this test; a waived row that gains both is
+//! reported, and should then be removed from the list. VER-12 is not met while the list has
+//! entries or a requirement has no test.
 
 use spec_check::traceability::{build, read_tree, render, requirement_rows, Row};
 
 /// Passing rows with no test or no code module, and why.
 const WAIVED: &[(&str, &str)] = &[
-    ("BAS-03", "implemented under TOR ids; neither tests nor product code cite the ID"),
-    ("BAS-12", "product code cites the ID; its tests cite TOR or issue ids only"),
-    ("BAS-14", "product code cites the ID; its tests cite TOR or issue ids only"),
-    ("REL-03", "implemented under TOR ids; neither tests nor product code cite the ID"),
-    ("REL-04", "only test code cites the ID; product code does not"),
-    ("REL-13", "only test code cites the ID; product code does not"),
-    ("PRJ-04", "only test code cites the ID; product code does not"),
-    ("PRJ-12", "the locked-run tests cite TOR-08 ids; no source file cites PRJ-12"),
-    ("GEO-01", "only test code cites the ID; product code does not"),
-    ("MSH-01", "only test code cites the ID; product code does not"),
-    ("MSH-09", "product code cites the ID; its tests cite TOR or issue ids only"),
-    ("MSH-10", "product code cites the ID; its tests cite TOR or issue ids only"),
-    ("MSH-15", "only test code cites the ID; product code does not"),
-    ("MSH-31", "only test code cites the ID; product code does not"),
-    ("MSH-38", "only test code cites the ID; product code does not"),
-    ("MSH-39", "only test code cites the ID; product code does not"),
-    ("MSH-43", "only test code cites the ID; product code does not"),
-    ("PHY-09", "only test code cites the ID; product code does not"),
-    ("PHY-20", "only test code cites the ID; product code does not"),
-    ("PHY-36", "product code cites the ID; its tests cite TOR or issue ids only"),
-    ("PHY-37", "implemented under TOR ids; neither tests nor product code cite the ID"),
-    ("PHY-38", "implemented under TOR ids; neither tests nor product code cite the ID"),
-    ("PHY-42", "only test code cites the ID; product code does not"),
-    ("RUN-03", "product code cites the ID; its tests cite TOR or issue ids only"),
-    ("RUN-04", "product code cites the ID; its tests cite TOR or issue ids only"),
-    ("MON-05", "implemented under TOR ids; neither tests nor product code cite the ID"),
-    ("MON-19", "only test code cites the ID; product code does not"),
-    ("UIX-10", "only test code cites the ID; product code does not"),
-    ("UIX-11", "implemented under TOR ids; neither tests nor product code cite the ID"),
-    ("UIX-13", "only test code cites the ID; product code does not"),
-    ("NUM-14", "only test code cites the ID; product code does not"),
-    ("INT-01", "only test code cites the ID; product code does not"),
-    ("INT-02", "only test code cites the ID; product code does not"),
-    ("INT-03", "implemented under TOR ids; neither tests nor product code cite the ID"),
-    ("INT-23", "only test code cites the ID; product code does not"),
+    ("UIX-11", "the history panel's rows have text labels but no icons; no product code cites it"),
+    ("INT-01", "met by the dependency choice (docs/bill-of-materials.md); no module does it"),
     ("VER-19", "checked by .github/workflows/reproducible.yml and scripts/reproducible-build.*, not by Rust code"),
-    ("FAA-05", "only test code cites the ID; product code does not"),
-    ("FAA-07", "only test code cites the ID; product code does not"),
+    ("FAA-07", "the classification is written in the release notes by hand; only a test checks it"),
 ];
 
 const TABLE: &str = "| ID | Pri | Ph | Test | Reference case | Status |\n\

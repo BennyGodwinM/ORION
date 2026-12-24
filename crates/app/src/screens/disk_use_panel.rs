@@ -207,6 +207,7 @@ impl DiskUsePanel {
         ui.horizontal(|ui| {
             if add_enabled_skippable(ui, have_case && !working, egui::Button::new(CHECK_LABEL))
                 .on_hover_text("Reads the time folders and tells what could be compressed.")
+                .on_disabled_hover_text("Needs a case, with no other disk job running")
                 .clicked()
                 && !working
                 && have_case
@@ -225,6 +226,7 @@ impl DiskUsePanel {
                 egui::Button::new(COMPRESS_LABEL),
             )
             .on_hover_text("Compresses the stored times with gzip, after you confirm.")
+            .on_disabled_hover_text("Check disk use first; some files must be uncompressed")
             .clicked()
                 && !working
                 && can_compress
@@ -246,14 +248,18 @@ impl DiskUsePanel {
                 ));
             }
             ui.horizontal(|ui| {
-                let keep = ui.button(KEEP_LABEL);
+                let keep = ui
+                    .button(KEEP_LABEL)
+                    .on_hover_text("Leave the files as they are");
                 if self.confirm_focus {
                     keep.request_focus();
                     if keep.has_focus() {
                         self.confirm_focus = false;
                     }
                 }
-                let go = ui.button(CONFIRM_LABEL);
+                let go = ui
+                    .button(CONFIRM_LABEL)
+                    .on_hover_text("Compress the listed files now");
                 if keep.clicked() {
                     self.confirming = false;
                 } else if go.clicked() {
@@ -268,6 +274,7 @@ impl DiskUsePanel {
                 egui::Button::new(EXPAND_LABEL),
             )
             .on_hover_text("Expands every compressed time-folder file back to a plain file.")
+            .on_disabled_hover_text("Check disk use first; some files must be compressed")
             .clicked()
                 && !working
                 && can_expand

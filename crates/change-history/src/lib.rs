@@ -443,6 +443,7 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 
 /// Appends one entry to `<project_dir>/<project_name>.history.jsonl` (true append — never an
 /// overwrite).
+/// (PHY-42: the history is plain text, one entry per line, and survives a forced stop.)
 pub fn append_entry(project_dir: &Path, project_name: &str, entry: &ChangeEntry) -> io::Result<()> {
     append_entries(project_dir, project_name, std::slice::from_ref(entry))
 }
@@ -1000,6 +1001,7 @@ impl ChangeLog {
 
     /// Every live (non-suppressed) change whose effective reference points at the patch `id`
     /// defined (TOR-06-XJQfbcf).
+    /// (PHY-37: finds the later changes that depend on one, so a replay flags the conflict.)
     pub fn dependents_of(&self, id: u64) -> Vec<u64> {
         let Some(created) = self.entry(id).and_then(|e| e.patch_created.clone()) else {
             return Vec::new();
@@ -1596,6 +1598,7 @@ mod tests {
 
     /// TOR-06-iTPXv3J: suppressing change #37 (no dependency) rebuilds the case as if it had
     /// never been made, and the diff lists exactly the fields that changed as a result.
+    /// PHY-36: suppressing one change keeps every other change applied.
     #[test]
     fn test_tor_06_i_tp_xv3j_suppress_with_no_dependency_rebuilds_and_diffs_exactly() {
         let mut log = fifty_entries_no_dependency();
@@ -1740,6 +1743,7 @@ mod tests {
 
     /// TOR-06-XJQfbcf: change #41 references a patch created by change #37 — suppressing #37
     /// is blocked and names #41 as the dependent.
+    /// PHY-37: suppressing a patch creation flags the boundary condition that refers to it.
     #[test]
     fn test_tor_06_xj_qfbcf_suppress_blocked_names_dependent_change() {
         let mut log = ChangeLog::new();

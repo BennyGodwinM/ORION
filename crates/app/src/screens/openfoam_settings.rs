@@ -595,18 +595,31 @@ impl OpenFoamSettings {
                     ui,
                     !busy,
                     egui::Button::new(BROWSE_LABEL),
-                );
+                )
+                .on_hover_text("Pick the OpenFOAM folder to use");
                 let r = crate::widgets::skippable::add_enabled_skippable(
                     ui,
                     !busy,
                     egui::Button::new(REFRESH_LABEL),
-                );
+                )
+                .on_hover_text("Look for OpenFOAM installations again");
                 let s = crate::widgets::skippable::add_enabled_skippable(
                     ui,
                     !busy,
                     egui::Button::new(SAVE_LABEL),
+                )
+                .on_hover_text("Keep the chosen installation");
+                let c = ui
+                    .button(CLOSE_LABEL)
+                    .on_hover_text("Close this page (Escape)");
+                eprintln!(
+                    "BR {:?} c={} h={} en={} {:?}",
+                    b.rect,
+                    b.clicked(),
+                    b.hovered(),
+                    b.enabled(),
+                    ui.input(|i| (i.time, i.pointer.latest_pos(), i.pointer.any_down()))
                 );
-                let c = ui.button(CLOSE_LABEL);
                 // A button that went busy when pressed hands its focus to Close, the nearest
                 // control still enabled (and the safe one), not to nothing.
                 for busy_button in [&b, &r, &s] {
@@ -724,6 +737,7 @@ impl OpenFoamSettings {
                         let row = ui
                             .indent(("install", installation.key(), &installation.path), |ui| {
                                 crate::widgets::selectable::selectable_label(ui, selected, text)
+                                    .on_hover_text("Use this OpenFOAM installation for runs")
                             })
                             .inner;
                         order.push(row.id);

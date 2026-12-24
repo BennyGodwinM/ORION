@@ -4,6 +4,7 @@
 //! tens of kilobytes, so there is no index to build).
 
 /// The topics file, read at build time so it ships inside the program.
+/// (NUM-14: holds a "Limits:" topic for every solver family and turbulence model.)
 const TOPICS: &str = include_str!("../help_topics.txt");
 
 /// One help topic.

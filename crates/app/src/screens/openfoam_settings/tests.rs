@@ -93,6 +93,9 @@ fn click(ctx: &egui::Context, s: &mut OpenFoamSettings, last: &egui::FullOutput,
         .1
         .center();
     frame(ctx, s, vec![egui::Event::PointerMoved(pos)]);
+    // One idle frame, as a person's press never follows their pointer's arrival at once: the
+    // button's tooltip takes its place beside the button in it.
+    frame(ctx, s, vec![]);
     for pressed in [true, false] {
         frame(
             ctx,
@@ -433,6 +436,7 @@ fn test_tor_04_wjjeuwt_choose_and_save() {
         .1
         .center();
     frame(&ctx, &mut s, vec![egui::Event::PointerMoved(pos)]);
+    frame(&ctx, &mut s, vec![]);
     for pressed in [true, false] {
         let (_, action) = frame(
             &ctx,

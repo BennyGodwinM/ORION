@@ -5,6 +5,8 @@
 //! and the shortcut it shows. The app decides what each command does and whether it can run
 //! now (`OrionApp::run_palette_command`), so the palette and the menus never drift apart: a new
 //! command is one line here and one arm there.
+//!
+//! UIX-10: the registry gives each action one name, used by every module that lists it.
 
 /// A command the palette can run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -299,6 +301,7 @@ pub fn match_rank(name: &str, query: &str) -> Option<u8> {
 }
 
 /// The commands that match `query`, best match first (the registry order breaks ties).
+/// (UIX-13: one shortcut opens the palette and this searches all commands.)
 pub fn search(query: &str) -> Vec<&'static PaletteCommand> {
     let mut hits: Vec<(u8, usize, &PaletteCommand)> = COMMANDS
         .iter()

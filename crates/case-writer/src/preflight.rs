@@ -1,8 +1,9 @@
 //! PHY-23: the check run before every solver start. It reads the case as it is on disk —
 //! including raw edits — and finds what OpenFOAM would refuse at start-up or run wrongly with:
 //!
-//! - a field the solver needs (`U`, `p`, and the turbulence model's fields) missing from the
-//!   start time folder, or without an `internalField` (initial value);
+//! - a field the solver needs (`U`, `p` — `p_rgh` for the VoF solvers, `U` and `T` for
+//!   `scalarTransportFoam` — and the turbulence model's fields) missing from the start time
+//!   folder, or without an `internalField` (initial value);
 //! - a mesh patch (from `constant/polyMesh/boundary`) with no `boundaryField` entry in a field
 //!   (an entry may name the patch, a quoted regular expression, or the patch's `inGroups`
 //!   group; `#includeEtc "caseDicts/setConstraintTypes"` covers constraint patches);
@@ -268,10 +269,35 @@ pub fn mesh_patches(boundary_text: &str) -> Vec<MeshPatch> {
         .collect()
 }
 
+/// The solver the case names: `controlDict`'s `application`, or for OpenFOAM 11's `foamRun`
+/// the v2406 solver that matches its `solver` module where the fields or schemes differ.
+fn solver_name(case_dir: &Path) -> String {
+    let control = std::fs::read_to_string(case_dir.join("system/controlDict")).unwrap_or_default();
+    let top = entries(&tokenize(&control));
+    let get = |k: &str| {
+        top.iter()
+            .find(|e| e.key == k)
+            .and_then(|e| word(&e.value))
+            .unwrap_or_default()
+            .to_string()
+    };
+    match (get("application").as_str(), get("solver").as_str()) {
+        ("foamRun", "incompressibleVoF") => "interFoam".to_string(),
+        ("foamRun", "shockFluid") => "rhoCentralFoam".to_string(),
+        (application, _) => application.to_string(),
+    }
+}
+
 /// The fields the solver needs: `U` and `p`, and those of the turbulence model named in
 /// `constant/momentumTransport` (or `turbulenceProperties`).
 pub fn required_fields(case_dir: &Path) -> Vec<String> {
-    let mut fields = vec!["U".to_string(), "p".to_string()];
+    let base: &[&str] = match solver_name(case_dir).as_str() {
+        "interFoam" | "interIsoFoam" | "interPhaseChangeFoam" => &["U", "p_rgh"],
+        "scalarTransportFoam" => return vec!["U".to_string(), "T".to_string()],
+        "laplacianFoam" => return vec!["T".to_string()],
+        _ => &["U", "p"],
+    };
+    let mut fields: Vec<String> = base.iter().map(|s| s.to_string()).collect();
     let transport = [
         "constant/momentumTransport",
         "constant/turbulenceProperties",
@@ -592,9 +618,18 @@ fn check_schemes(case_dir: &Path) -> Vec<PreflightProblem> {
         .any(|e| e.key == "default" && word(&e.value) == Some("none"));
     let has_default = div.iter().any(|e| e.key == "default");
     if !div.is_empty() && (default_none || !has_default) {
-        let mut needed = vec!["div(phi,U)".to_string()];
-        for field in required_fields(case_dir).into_iter().skip(2) {
-            if field != "nut" {
+        // The convection terms the case's solver asks for. `rhoCentralFoam` takes its fluxes
+        // from `fluxScheme`, and `potentialFoam` and `laplacianFoam` convect nothing.
+        let mut needed: Vec<String> = match solver_name(case_dir).as_str() {
+            "rhoCentralFoam" | "potentialFoam" | "laplacianFoam" => Vec::new(),
+            "interFoam" | "interIsoFoam" | "interPhaseChangeFoam" => {
+                vec!["div(rhoPhi,U)".to_string()]
+            }
+            "scalarTransportFoam" => vec!["div(phi,T)".to_string()],
+            _ => vec!["div(phi,U)".to_string()],
+        };
+        for field in required_fields(case_dir) {
+            if !["U", "p", "p_rgh", "T", "nut"].contains(&field.as_str()) {
                 needed.push(format!("div(phi,{field})"));
             }
         }
@@ -605,6 +640,7 @@ fn check_schemes(case_dir: &Path) -> Vec<PreflightProblem> {
             });
             if !found {
                 let field = term
+                    .trim_start_matches("div(rhoPhi,")
                     .trim_start_matches("div(phi,")
                     .trim_end_matches(')')
                     .to_string();
@@ -761,6 +797,52 @@ mod tests {
         )
         .unwrap();
         assert_eq!(check_case(&dir), []);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// VER-01 — Given the fields and schemes of an interFoam, scalarTransportFoam or
+    /// rhoCentralFoam case (no `p`, or no `div(phi,U)`), When it is checked before a run, Then
+    /// it is not refused for what its solver never reads.
+    #[test]
+    fn test_ver_01_the_check_asks_for_what_the_case_solver_reads() {
+        let dir =
+            std::env::temp_dir().join(format!("orion-preflight-ver01-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("system")).unwrap();
+        std::fs::create_dir_all(dir.join("0")).unwrap();
+        let write = |path: &str, text: &str| std::fs::write(dir.join(path), text).unwrap();
+        let schemes = |div: &str| {
+            let others: String = SCHEME_SECTIONS
+                .iter()
+                .filter(|s| **s != "divSchemes")
+                .map(|s| format!("{s} {{ default x; }}\n"))
+                .collect();
+            write(
+                "system/fvSchemes",
+                &format!("{others}divSchemes {{ default none; {div} }}\n"),
+            );
+        };
+        for (application, fields, div) in [
+            ("interFoam", ["U", "p_rgh"], "div(rhoPhi,U) x;"),
+            ("scalarTransportFoam", ["U", "T"], "div(phi,T) x;"),
+            ("rhoCentralFoam", ["U", "p"], "div(tauMC) x;"),
+        ] {
+            write(
+                "system/controlDict",
+                &format!("application {application};\n"),
+            );
+            schemes(div);
+            for field in ["p", "p_rgh", "T", "U"] {
+                let _ = std::fs::remove_file(dir.join("0").join(field));
+            }
+            for field in fields {
+                write(
+                    &format!("0/{field}"),
+                    "internalField uniform 0;\nboundaryField {}\n",
+                );
+            }
+            assert_eq!(check_case(&dir), [], "{application}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

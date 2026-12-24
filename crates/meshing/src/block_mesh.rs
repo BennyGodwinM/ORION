@@ -226,6 +226,7 @@ pub const BACK_PATCH: &str = "back";
 /// `4k..4k+3` are (inner, outer) at z = 0 then at z = span; each block runs radially (x1),
 /// counter-clockwise (x2) and along z (x3), and every circle segment is an `arc` through its
 /// mid-angle point.
+/// (MSH-01: the fully structured multi-block mesh type.)
 pub fn o_grid_cylinder(g: &OGrid) -> Result<BlockMesh, String> {
     if !(g.radius > 0.0 && g.radius.is_finite()) {
         return Err("The cylinder radius must be a positive number of metres.".into());

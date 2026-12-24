@@ -471,11 +471,13 @@ impl PipeForm {
                                 &mut self.shape,
                                 s,
                                 s.label(),
-                            );
+                            )
+                            .on_hover_text(crate::option_hints::pipe_shape(s));
                         }
                     })
                     .response
-                    .labelled_by(l.id);
+                    .labelled_by(l.id)
+                    .on_hover_text(crate::widgets::choose_hover("Shape"));
                 let l = ui.label("Fluid");
                 egui::ComboBox::from_id_source("pipe_fluid")
                     .selected_text(self.fluid.label())
@@ -491,11 +493,13 @@ impl PipeForm {
                                 &mut self.fluid,
                                 f,
                                 f.label(),
-                            );
+                            )
+                            .on_hover_text(crate::option_hints::pipe_fluid(f));
                         }
                     })
                     .response
-                    .labelled_by(l.id);
+                    .labelled_by(l.id)
+                    .on_hover_text(crate::widgets::choose_hover("Fluid"));
             });
             if matches!(self.fluid, FluidChoice::Custom | FluidChoice::PowerLaw) {
                 ui.horizontal_wrapped(|ui| {
@@ -551,15 +555,18 @@ impl PipeForm {
                             &mut self.drive,
                             DriveChoice::FlowRate,
                             "Flow rate (m3/s)",
-                        );
+                        )
+                        .on_hover_text("Type the flow rate and get the pressure drop");
                         crate::widgets::selectable::selectable_value(
                             ui,
                             &mut self.drive,
                             DriveChoice::PressureDrop,
                             "Pressure drop (Pa)",
-                        );
+                        )
+                        .on_hover_text("Type the pressure drop and get the flow rate");
                     })
                     .response
+                    .on_hover_text("Choose which quantity sets the flow")
                     .labelled_by(l.id);
                 crate::option_help::button(ui, "study.pipe_drive");
                 let value = match self.drive {
@@ -573,14 +580,16 @@ impl PipeForm {
                     ui.checkbox(
                         &mut self.developed_inlet,
                         "Fully developed inlet (copies the profile 90 percent along the pipe)",
-                    );
+                    )
+                    .on_hover_text("Feed the inlet with the profile found further down the pipe");
                     crate::option_help::button(ui, "study.pipe_developed");
                 });
                 ui.horizontal(|ui| {
                     ui.checkbox(
                         &mut self.tracer,
                         "Add a passive scalar released on the inner part of the inlet",
-                    );
+                    )
+                    .on_hover_text("Track a dye-like quantity to show how the flow mixes");
                     if self.tracer {
                         field(
                             ui,
@@ -609,7 +618,11 @@ impl PipeForm {
             }
             ui.horizontal_wrapped(|ui| {
                 field(ui, "Pipe case folder", &mut self.target, "", 320.0);
-                if ui.button(CHOOSE_LABEL).clicked() {
+                if ui
+                    .button(CHOOSE_LABEL)
+                    .on_hover_text("Choose the folder for the pipe case")
+                    .clicked()
+                {
                     self.choose_request = Some(false);
                 }
             });
@@ -641,7 +654,11 @@ impl PipeForm {
                     "",
                     320.0,
                 );
-                if ui.button(format!("{CHOOSE_LABEL} ")).clicked() {
+                if ui
+                    .button(format!("{CHOOSE_LABEL} "))
+                    .on_hover_text("Choose the folder of a solved pipe case")
+                    .clicked()
+                {
                     self.choose_request = Some(true);
                 }
             });
@@ -692,7 +709,8 @@ fn field(ui: &mut Ui, label: &str, text: &mut String, hint: &str, width: f32) {
             .desired_width(width)
             .hint_text(hint),
     )
-    .labelled_by(l.id);
+    .labelled_by(l.id)
+    .on_hover_text(crate::widgets::enter_hover(label));
 }
 
 #[cfg(test)]

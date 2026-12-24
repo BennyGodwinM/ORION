@@ -12,6 +12,8 @@
 //! `maxCells 3000` on a 100-cell mesh reached 6400 cells). ORION therefore writes `maxCells` as
 //! one eighth of the limit the user sets, which keeps the mesh at or under the limit at every
 //! step; the Mesh Workspace says so next to the field.
+//!
+//! MSH-15: refinement during a run with `dynamicRefineFvMesh` on a driver field the user picks.
 
 use std::path::Path;
 

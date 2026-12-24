@@ -257,6 +257,42 @@ impl PanelView {
 mod tests {
     use super::*;
 
+    /// A section drawn with `section_card` is shown only when options.csv lists an option in
+    /// it, so a section missing from the file is never drawn (the Mesh Workspace's rotating
+    /// zones and adaptive refinement were hidden this way). Every literal section name in the
+    /// screens that use `section_card` must have a row for its panel.
+    #[test]
+    fn test_uix_37_every_drawn_section_is_listed_in_options_csv() {
+        let screens = [
+            include_str!("screens/mesh_workspace.rs"),
+            include_str!("screens/post_processing.rs"),
+            include_str!("screens/run_monitoring.rs"),
+        ];
+        let mut checked = 0;
+        for src in screens {
+            let mut panel: Option<&str> = None;
+            for line in src.lines() {
+                if let Some(rest) = line.trim().strip_prefix("const PANEL: &str = \"") {
+                    panel = rest.split('"').next();
+                }
+                let Some(rest) = line.split("section_card(ui, PANEL, \"").nth(1) else {
+                    continue;
+                };
+                let section = rest.split('"').next().unwrap();
+                let panel = panel.expect("a PANEL constant comes before section_card");
+                assert!(
+                    all().iter().any(|r| r.panel == panel && r.section == section),
+                    "options.csv has no option in {panel} > {section}, so the section is never shown"
+                );
+                checked += 1;
+            }
+        }
+        assert!(
+            checked >= 15,
+            "only {checked} sections found: the scan no longer matches"
+        );
+    }
+
     #[test]
     fn test_uix_37_every_option_has_a_flag() {
         // Parsing refuses a row with no flag or an unknown one, so a clean parse is the check.

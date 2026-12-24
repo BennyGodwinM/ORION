@@ -112,6 +112,7 @@ fn expected_list() -> String {
     text
 }
 
+/// VER-15: the licence scan lists all libraries with their licences.
 #[test]
 fn test_int_19_about_window_licence_list_matches_the_dependency_graph() {
     let expected = expected_list();

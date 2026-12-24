@@ -10,11 +10,22 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- Imported and Case Setup cases now run their own solver: a case naming icoFoam, interFoam, buoyant solvers, scalarTransportFoam and others was run with simpleFoam. The pre-run check no longer refuses valid interFoam, scalarTransportFoam or rhoCentralFoam cases (found by VER-01).
+- Autosave no longer waits for a long edit (typing or dragging) to pause, so a crash during one loses no more than the autosave interval (found by VER-04, REL-01).
+- The Mesh Workspace's Rotating zones (AMI) and Adaptive refinement sections were never drawn, because the options list had no entry for them. They now show under Show advanced options, and a test fails for any drawn section the list leaves out.
+- Hover text on every control the audit reaches: result, History & Trust and tool screens, drop-down options, menu items and dialogs, disabled controls included. The Tolerance (%) field no longer covers its help button.
 - BAS-09: numeric fields that showed no unit now show one, among them the study parameter rows, the live run parameters, geometry transform and material point fields, mesh guidance lengths, branch and pipe flow values; a dimensionless number says so with "(-)" or "(count)". A test audits the screens.
 - Opening a project saved by a newer ORION (a project format above this build's) read it and ignored the settings it did not know, so the next save dropped them. Such a file is now refused with a banner that names its format and says to open it in the newer ORION; nothing is read or written. Recovery files and kept versions get the same check.
 - A new project's file held only its name and unit (no format version, no checksum) until the first save, so a project made by a script, or one left by a crash before that save, read as an older format and was not covered by the damage check. New Project now writes the full project file with the current format version and checksum.
 - The code comment, architecture notes, design notes and user guide said autosave runs every 30 seconds; REL-01 sets 60 seconds as the default, which the app uses. They now say 60 seconds (1 to 60 in Settings > General).
 
+
+### Added
+- VER-01 (Passing): ten OpenFOAM v2406 tutorials run by ORION and by hand give identical final residuals and force coefficients (`real_ver_01_tutorials`, docs/verification/ver-01-tutorials.md).
+- VER-04 (Passing): 1,194 random kills (editing, the real GUI, simpleFoam, blockMesh and snappyHexMesh) with no loss over the limits (docs/verification/ver-04-kill-trials.md).
+- VER-13 (Passing): KNOWN-ISSUES.md, and `cargo run -p spec-check -- release-docs <version> --release`; the installer workflow refuses a tag without release notes and known issues for its version, and ships both.
+- UIX-39 (Passing): a network trace of the real app opening 10 examples, and of the 304 wiki pages in a browser, finds no network request (docs/verification/uix-39-network-trace.md).
+- UIX-06, INT-20 and UIX-14 Passing; VER-12 and VER-02: tests and modules now name the requirements they meet (Passing rows waived for a missing citation 38 to 4, uncited P0 rows 26 to 4).
 ### Added
 - ADV-26 (Passing): store separation on a moving mesh. `orion store-separation` writes the Eglin wing, pylon and finned store, settles the flow with the store held, releases it from its published end-of-stroke state (six-degree-of-freedom motion, `rhoPimpleFoam` on a moving mesh) and compares its path with the published captive trajectory: 2.68 percent of the travel on real OpenFOAM v2406 (limit 10). See `docs/store-separation.md`.
 - ADV-07 (Passing): a shock-fitting aid. `orion blunt-body CASE --shock-fit-from SOLVED` reads the bow shock of a solved blunt-body case and writes a three-block mesh fitted to it, with cells split only across the shock; `--report --compare REFINED` checks it. On OpenFOAM v2406 at Mach 10: 51.0 percent fewer cells in the shock region than the same case refined both ways, at the same shock thickness (+0.1 percent). `docs/blunt-body.md`.
@@ -1190,6 +1201,12 @@ A result-affecting change can change a computed result without an error message 
 - None found in the changes above. Reviewed on 17 December 2026 by a scan of the entries for
   edits to what the solver is given or to how a coefficient, convergence verdict or study value
   is computed; a maintainer should confirm this review before the release is published.
+- A case whose controlDict names icoFoam, interFoam, buoyantSimpleFoam, buoyantPimpleFoam,
+  reactingFoam, scalarTransportFoam or another listed v2406 solver is now run with that solver;
+  development builds before 24 December 2026 ran it with simpleFoam (on OpenFOAM 11, with the
+  incompressible fluid module). No released version is affected (functions:
+  `wsl2_bridge::installation::OpenFoamVersion::solver_command_for`,
+  `wsl2_bridge::installation::SOLVER_APPLICATIONS`, `V2406_ONLY_APPLICATIONS`).
 
 ---
 

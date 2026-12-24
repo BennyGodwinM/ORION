@@ -955,6 +955,8 @@ fn write_patch_stl(
 /// the same `unit.to_metres` and written in metres under `blockMeshDict`'s `scale 1`, so the case
 /// is SI (forces, coefficients, and y+ all assume it) and every length still shares one
 /// coordinate system. `material_point` must be finite.
+/// (MSH-01: the hex-dominant mesh type, snappyHexMesh.)
+/// FAA-05: the same inputs give byte-identical files.
 #[allow(clippy::too_many_arguments)]
 pub fn write_case(
     case_dir: &Path,
@@ -3515,6 +3517,7 @@ mod tests {
     }
 
     /// TOR-02-lPT1Yub: `wing` at Min and Max level 5 is written as its own region level.
+    /// MSH-09: each surface gets its own minimum and maximum level.
     #[test]
     fn test_tor_02_lpt1yub_region_levels_written_per_patch() {
         let (dir, snappy) = write_wing_case("lpt1", &wing_settings(250.0, 5, 5));
@@ -3653,6 +3656,7 @@ mod tests {
     /// TOR-02-MJCfHfs: the four fixture zones are written as searchable shapes in metres, each
     /// with its own `mode inside` level, under generated keys; the closed surface's STL is
     /// re-written as `zone3.stl` in metres.
+    /// MSH-10: box, sphere, cylinder and closed-surface zones, each with its own level.
     #[test]
     fn test_tor_02_mjcfhfs_zone_dict_text_per_shape() {
         let stl_dir =

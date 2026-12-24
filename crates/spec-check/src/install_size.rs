@@ -230,6 +230,7 @@ mod tests {
         );
     }
 
+    /// ARC-02: an install of 300 MB or more is refused.
     #[test]
     fn test_uix_38_limits_are_60_mb_for_the_groups_and_under_300_mb_for_the_install() {
         let mut ok = Report::default();

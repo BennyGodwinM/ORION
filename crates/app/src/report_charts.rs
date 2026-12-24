@@ -76,6 +76,7 @@ fn surface_average_charts(case_dir: &Path) -> Vec<Chart> {
 
 /// The case's force coefficients against iteration (or time): lift and moment on one chart, drag
 /// on its own (its value is usually a tenth or less of the lift, which would flatten it).
+/// (MON-05: force and moment coefficients against iteration.)
 fn force_coefficient_charts(case_dir: &Path) -> Vec<Chart> {
     let Some(samples) = run_control::force_coeffs::find_force_coeffs_file(case_dir)
         .and_then(|file| run_control::force_coeffs::read_force_coeffs_samples(&file))

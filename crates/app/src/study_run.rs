@@ -5,6 +5,8 @@
 //! and a `study_case.json` recording the case's label and every parameter's value. The cases
 //! are then added to the run queue, which runs them with its own concurrency limit and keeps
 //! going after a failed case.
+//!
+//! PRJ-04: a parameter study makes one case for each value.
 
 use crate::save_as::CopyItem;
 use std::path::{Path, PathBuf};

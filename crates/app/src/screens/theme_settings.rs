@@ -160,6 +160,7 @@ impl ThemeScreen {
                                 .desired_rows(12)
                                 .desired_width(f32::INFINITY),
                         )
+                        .on_hover_text("One colour per line, as token = #RRGGBB")
                         .labelled_by(label.id);
                     crate::widgets::selectable::focus_ring(ui, &edit);
                     order.push(edit.id);
@@ -183,11 +184,21 @@ impl ThemeScreen {
             order.push(tokens.header_response.id);
             ui.add_space(8.0);
             ui.horizontal_wrapped(|ui| {
-                let a = ui.button(APPLY_LABEL);
-                let i = ui.button(IMPORT_LABEL);
-                let e = ui.button(EXPORT_LABEL);
-                let r = ui.button(RESET_LABEL);
-                let c = ui.button(CLOSE_LABEL);
+                let a = ui
+                    .button(APPLY_LABEL)
+                    .on_hover_text("Use these colours now");
+                let i = ui
+                    .button(IMPORT_LABEL)
+                    .on_hover_text("Load colours from a theme file");
+                let e = ui
+                    .button(EXPORT_LABEL)
+                    .on_hover_text("Save these colours to a theme file");
+                let r = ui
+                    .button(RESET_LABEL)
+                    .on_hover_text("Go back to the colours that come with ORION");
+                let c = ui
+                    .button(CLOSE_LABEL)
+                    .on_hover_text("Close this page (Escape)");
                 order.extend([a.id, i.id, e.id, r.id, c.id]);
                 if self.needs_initial_focus {
                     // The safe control first: closing changes nothing.

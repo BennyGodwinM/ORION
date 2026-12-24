@@ -218,7 +218,8 @@ impl LiveFieldView {
         now: Instant,
     ) {
         ui.horizontal(|ui| {
-            ui.checkbox(&mut self.follow, FOLLOW_LABEL);
+            ui.checkbox(&mut self.follow, FOLLOW_LABEL)
+                .on_hover_text("Show each new time as the solver writes it");
         });
         match (self.screen.state, self.time_line()) {
             (ScreenState::Populated, Some(line)) => {
@@ -252,7 +253,11 @@ impl LiveFieldView {
         }
         // MON-20: low quality keeps the view light for a big case while the solver runs.
         let mut low = self.screen.low_quality;
-        if ui.checkbox(&mut low, LOW_QUALITY_LABEL).changed() {
+        if ui
+            .checkbox(&mut low, LOW_QUALITY_LABEL)
+            .on_hover_text("Draw less detail so the live view stays quick")
+            .changed()
+        {
             self.screen.set_low_quality(low);
         }
         if let Some(line) = self.screen.low_quality_line() {

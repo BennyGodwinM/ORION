@@ -189,16 +189,19 @@ impl ComparePanel {
                         &mut self.what,
                         What::States,
                         "Two history states",
-                    );
+                    )
+                    .on_hover_text("Compare two states from the change history");
                     crate::widgets::selectable::selectable_value(
                         ui,
                         &mut self.what,
                         What::Runs,
                         "Two runs",
-                    );
+                    )
+                    .on_hover_text("Compare the inputs of two runs");
                 })
                 .response
-                .labelled_by(label.id);
+                .labelled_by(label.id)
+                .on_hover_text("Choose what to compare, states or runs");
             if before != self.what {
                 self.reload(dir, name);
             }
@@ -235,11 +238,13 @@ impl ComparePanel {
                                 &mut chosen,
                                 i,
                                 self.label_of(i),
-                            );
+                            )
+                            .on_hover_text("Use this item in the comparison");
                         }
                     })
                     .response
-                    .labelled_by(l.id);
+                    .labelled_by(l.id)
+                    .on_hover_text("Choose one of the two items to compare");
                 let slot = if second {
                     &mut self.second
                 } else {
@@ -251,7 +256,11 @@ impl ComparePanel {
                 }
             });
         }
-        if ui.button(COMPARE_BUTTON).clicked() {
+        if ui
+            .button(COMPARE_BUTTON)
+            .on_hover_text("Show how the two chosen items differ")
+            .clicked()
+        {
             self.compare(dir, name);
         }
         match &self.result {

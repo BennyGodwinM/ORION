@@ -279,3 +279,44 @@ fn test_uix_19_installer_ships_the_help_wiki() {
     assert!(build < compile);
     assert!(workflow.contains("$dir\\help\\index.html"));
 }
+
+/// VER-13: every build checks that the release notes and the known-issues list have a section
+/// for its version (a tag needs a dated section of its own), installs both next to orion.exe and
+/// puts both in the update package and the release folder. The repository's own files pass the
+/// development check for the workspace version.
+#[test]
+fn test_ver_13_release_notes_and_known_issues_ship_with_every_release() {
+    let wf = read(".github/workflows/installer.yml");
+    for needle in [
+        "spec-check -- release-docs",
+        "'--release'",
+        "Copy-Item KNOWN-ISSUES.md \"$pkg\\KNOWN-ISSUES.md\"",
+        "ORION-$v-release-notes.md",
+        "ORION-$v-known-issues.md",
+        "'KNOWN-ISSUES.md','unins000.exe'",
+    ] {
+        assert!(wf.contains(needle), "installer.yml lacks {needle}");
+    }
+    let files = section(&iss(), "Files");
+    for name in ["RELEASE-NOTES.md", "KNOWN-ISSUES.md"] {
+        assert!(
+            files
+                .iter()
+                .any(|l| l.contains(&format!("DestName: \"{name}\""))),
+            "orion.iss does not install {name}"
+        );
+    }
+    let cargo = read("Cargo.toml");
+    let version = cargo
+        .lines()
+        .find_map(|l| l.strip_prefix("version = \""))
+        .and_then(|v| v.split('"').next())
+        .expect("workspace version");
+    let found = spec_check::release_docs::problems(
+        version,
+        &read("CHANGELOG.md"),
+        &read("KNOWN-ISSUES.md"),
+        false,
+    );
+    assert!(found.is_empty(), "{found:?}");
+}

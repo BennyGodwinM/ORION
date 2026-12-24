@@ -1555,14 +1555,16 @@ impl GeometryWorkspace {
                         &mut self.import_unit,
                         None,
                         "Automatic (file, else project)",
-                    );
+                    )
+                    .on_hover_text("Use the unit in the file, else the unit of the project");
                     for unit in Units::ALL {
                         crate::widgets::selectable::selectable_value(
                             ui,
                             &mut self.import_unit,
                             Some(unit),
                             unit.to_string(),
-                        );
+                        )
+                        .on_hover_text(format!("Read the file's lengths in {unit}"));
                     }
                 })
                 .response
@@ -2287,7 +2289,8 @@ impl GeometryWorkspace {
                         &mut self.new_project_units,
                         unit,
                         unit.to_string(),
-                    );
+                    )
+                    .on_hover_text(crate::option_hints::units(unit));
                 }
             })
             .response
@@ -2387,7 +2390,7 @@ impl GeometryWorkspace {
                     ui.label(format!("  {file}"));
                 }
                 ui.horizontal(|ui| {
-                    let cancel = ui.button("Cancel");
+                    let cancel = ui.button("Cancel").on_hover_text("Keep the files (Escape)");
                     if self.clear_leftovers_needs_focus {
                         cancel.request_focus();
                         self.clear_leftovers_needs_focus = false;
@@ -2395,7 +2398,11 @@ impl GeometryWorkspace {
                     if cancel.clicked() {
                         cancelled = true;
                     }
-                    if ui.button("Clear leftovers").clicked() {
+                    if ui
+                        .button("Clear leftovers")
+                        .on_hover_text("Delete the leftover files")
+                        .clicked()
+                    {
                         confirmed = true;
                     }
                 });
@@ -2523,11 +2530,20 @@ impl GeometryWorkspace {
                 }
             }
             ui.horizontal(|ui| {
-                discard = Some(ui.button("Discard"));
-                compare = Some(ui.button("Compare"));
+                discard = Some(
+                    ui.button("Discard")
+                        .on_hover_text("Close the project and leave its files as they are"),
+                );
+                compare = Some(
+                    ui.button("Compare")
+                        .on_hover_text("List what the autosave differs in from the last save"),
+                );
                 recover = Some(
-                    ui.push_id(recover_button_id(), |ui| ui.button("Recover"))
-                        .inner,
+                    ui.push_id(recover_button_id(), |ui| {
+                        ui.button("Recover")
+                            .on_hover_text("Open the project from the newest autosave")
+                    })
+                    .inner,
                 );
             });
         });
@@ -2600,7 +2616,8 @@ impl GeometryWorkspace {
                             egui::TextEdit::singleline(&mut self.wrap_resolution_mm)
                                 .id(wrap_resolution_field_id()),
                         )
-                        .labelled_by(label.id);
+                        .labelled_by(label.id)
+                        .on_hover_text("Enter the size of the smallest detail the wrap keeps");
                     crate::option_help::button(ui, "geo.wrap_resolution");
                     field
                 })
@@ -2613,11 +2630,19 @@ impl GeometryWorkspace {
                 ui.colored_label(ui.visuals().error_fg_color, err);
             }
             ui.horizontal(|ui| {
-                if ui.button("Cancel").clicked() {
+                if ui
+                    .button("Cancel")
+                    .on_hover_text("Close without wrapping")
+                    .clicked()
+                {
                     self.wrap_dialog_open = false;
                     self.wrap_resolution_error = None;
                 }
-                if ui.button("Confirm").clicked() {
+                if ui
+                    .button("Confirm")
+                    .on_hover_text("Wrap the surface at this resolution")
+                    .clicked()
+                {
                     self.submit_wrap();
                 }
             });
@@ -2728,7 +2753,9 @@ impl GeometryWorkspace {
                 .show(ui.ctx(), |ui| {
                     ui.label(REPAIR_CONFIRM_TEXT);
                     ui.horizontal(|ui| {
-                        let cancel = ui.button("Cancel");
+                        let cancel = ui
+                            .button("Cancel")
+                            .on_hover_text("Leave the mesh as it is (Escape)");
                         if self.repair_confirm_needs_initial_focus {
                             cancel.request_focus();
                             self.repair_confirm_needs_initial_focus = false;
@@ -2736,7 +2763,11 @@ impl GeometryWorkspace {
                         if cancel.clicked() {
                             self.repair_confirm_open = false;
                         }
-                        if ui.button("Repair").clicked() {
+                        if ui
+                            .button("Repair")
+                            .on_hover_text("Change the mesh to close its gaps and overlaps")
+                            .clicked()
+                        {
                             self.repair_confirm_open = false;
                             self.begin_repair();
                         }
@@ -2811,7 +2842,8 @@ impl GeometryWorkspace {
                         ui,
                         selected,
                         format!("face {face}"),
-                    );
+                    )
+                    .on_hover_text("Select this face; hold Ctrl to add more");
                     if self.face_list_goto == Some(face) {
                         response.request_focus();
                         self.face_list_goto = None;
@@ -2840,7 +2872,11 @@ impl GeometryWorkspace {
                         if !self.selected_faces.contains(&face) {
                             self.select_face(face, false);
                         }
-                        if ui.button("Name as patch…").clicked() {
+                        if ui
+                            .button("Name as patch…")
+                            .on_hover_text("Give the selected faces a patch name")
+                            .clicked()
+                        {
                             self.patch_naming_dialog_open = true;
                             ui.close_menu();
                         }
@@ -2855,6 +2891,8 @@ impl GeometryWorkspace {
                 !self.selected_faces.is_empty(),
                 egui::Button::new("Name as patch…"),
             )
+            .on_hover_text("Give the selected faces a patch name")
+            .on_disabled_hover_text("Select one or more faces first")
             .clicked()
             {
                 self.patch_naming_dialog_open = true;
@@ -2871,15 +2909,25 @@ impl GeometryWorkspace {
                 .show(ui.ctx(), |ui| {
                     ui.label(format!("{} face(s) selected", self.selected_faces.len()));
                     ui.label("Patch name");
-                    ui.text_edit_singleline(&mut self.new_patch_name);
+                    ui.text_edit_singleline(&mut self.new_patch_name)
+                        .on_hover_text("The name the selected faces get");
                     ui.horizontal(|ui| {
-                        if ui.button("Create").clicked() && !self.new_patch_name.trim().is_empty() {
+                        if ui
+                            .button("Create")
+                            .on_hover_text("Make a patch from the selected faces")
+                            .clicked()
+                            && !self.new_patch_name.trim().is_empty()
+                        {
                             let name = self.new_patch_name.clone();
                             self.name_selected_as_patch(&name);
                             self.new_patch_name.clear();
                             self.patch_naming_dialog_open = false;
                         }
-                        if ui.button("Cancel").clicked() {
+                        if ui
+                            .button("Cancel")
+                            .on_hover_text("Close without naming a patch (Escape)")
+                            .clicked()
+                        {
                             self.patch_naming_dialog_open = false;
                         }
                     });
@@ -2905,7 +2953,8 @@ impl GeometryWorkspace {
                                     &mut patch.kind,
                                     kind,
                                     kind.label(),
-                                );
+                                )
+                                .on_hover_text(crate::option_hints::patch_kind(kind));
                             }
                         })
                         .response
@@ -2936,18 +2985,20 @@ impl GeometryWorkspace {
                                 &mut self.domain.shape,
                                 shape,
                                 shape.label(),
-                            );
+                            ).on_hover_text(crate::option_hints::domain_shape(shape));
                         }
                     })
                     .response
-                    .labelled_by(label.id);
+                    .labelled_by(label.id)
+                    .on_hover_text("Choose the shape of the flow domain");
             });
             ui.label(self.domain.shape.hint());
             ui.horizontal(|ui| {
                 let label = ui.label("Upstream (chords)");
                 let response = ui
                     .add(egui::DragValue::new(&mut self.domain.upstream_chords))
-                    .labelled_by(label.id);
+                    .labelled_by(label.id)
+                    .on_hover_text("Set how far the domain reaches ahead of the body");
                 crate::option_help::button(ui, "geo.upstream");
                 if self.focus_request == Some(S01Field::Upstream) && self.can_take_focus(ui) {
                     response.request_focus();
@@ -2961,7 +3012,8 @@ impl GeometryWorkspace {
                 let label = ui.label("Downstream (chords)");
                 let response = ui
                     .add(egui::DragValue::new(&mut self.domain.downstream_chords))
-                    .labelled_by(label.id);
+                    .labelled_by(label.id)
+                    .on_hover_text("Set how far the domain reaches behind the body");
                 crate::option_help::button(ui, "geo.downstream");
                 if self.focus_request == Some(S01Field::Downstream) && self.can_take_focus(ui) {
                     response.request_focus();
@@ -2990,7 +3042,10 @@ impl GeometryWorkspace {
             }
             let add_box = ui
                 .horizontal(|ui| {
-                    let clicked = ui.button("Add Refinement Box").clicked();
+                    let clicked = ui
+                        .button("Add Refinement Box")
+                        .on_hover_text("Add a box where the mesh is made finer")
+                        .clicked();
                     crate::option_help::button(ui, "geo.refinement_box");
                     clicked
                 })
@@ -3017,7 +3072,8 @@ impl GeometryWorkspace {
                 for (axis, name) in ["X", "Y", "Z"].into_iter().enumerate() {
                     let label = ui.label(name);
                     ui.add(egui::DragValue::new(&mut self.material_point[axis]).speed(0.1))
-                        .labelled_by(label.id);
+                        .labelled_by(label.id)
+                        .on_hover_text(format!("Set the {name} position of the material point"));
                 }
                 let unit = self.length_units().map_or("model units", units_symbol);
                 ui.label(format!("({unit})"));
@@ -3349,7 +3405,8 @@ impl GeometryWorkspace {
                             &mut self.clip_axis,
                             axis,
                             name,
-                        );
+                        )
+                        .on_hover_text(format!("Cut the view across the {name} axis"));
                     }
                 })
                 .response

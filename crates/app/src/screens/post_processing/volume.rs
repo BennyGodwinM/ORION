@@ -215,6 +215,7 @@ impl PostProcessing {
     pub fn render_volume_inputs(&mut self, ui: &mut egui::Ui) {
         let mut changed = ui
             .checkbox(&mut self.volume.show, SHOW_VOLUME_LABEL)
+            .on_hover_text("Draw the whole field as a see-through cloud")
             .changed();
         if self.volume.show {
             let names = self.field_names();
@@ -230,9 +231,12 @@ impl PostProcessing {
                             &mut chosen,
                             name.clone(),
                             shown,
-                        );
+                        )
+                        .on_hover_text(format!("Draw the volume from the field {name}"));
                     }
-                });
+                })
+                .response
+                .on_hover_text("Choose the field drawn as a volume");
             if chosen != current {
                 self.volume.field = chosen;
                 changed = true;
@@ -248,9 +252,12 @@ impl PostProcessing {
                                 &mut mode,
                                 m,
                                 m.label(),
-                            );
+                            )
+                            .on_hover_text(crate::option_hints::opacity(m));
                         }
-                    });
+                    })
+                    .response
+                    .on_hover_text("Choose how values map to see-through level");
                 crate::option_help::button(ui, "post.volume_opacity");
             });
             // Opacity only changes the picture, not the grid: no `refresh_view` needed.
@@ -262,7 +269,8 @@ impl PostProcessing {
                 )
                 .logarithmic(true)
                 .text(VOLUME_STRENGTH_LABEL),
-            );
+            )
+            .on_hover_text("Set how solid the volume looks");
             let mut detail = self.volume.detail;
             ui.horizontal(|ui| {
                 egui::ComboBox::from_label(VOLUME_DETAIL_LABEL)
@@ -274,9 +282,12 @@ impl PostProcessing {
                                 &mut detail,
                                 d,
                                 d.label(),
-                            );
+                            )
+                            .on_hover_text(crate::option_hints::volume_detail(d));
                         }
-                    });
+                    })
+                    .response
+                    .on_hover_text("Choose how finely the volume is drawn");
                 crate::option_help::button(ui, "post.volume_detail");
             });
             if detail != self.volume.detail {

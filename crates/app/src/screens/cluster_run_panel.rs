@@ -14,6 +14,9 @@ use std::sync::Arc;
 
 pub const START_LABEL: &str = "Run on cluster";
 pub const CANCEL_LABEL: &str = "Cancel cluster run";
+/// The hover text of a job setting while its run is going.
+const LOCKED_WHILE_RUNNING: &str =
+    "Locked while the cluster run is going. Cancel the run to change it.";
 const EMPTY_TEXT: &str =
     "No cluster run yet. Fill in the cluster folder and click Run on cluster to run this case there.";
 
@@ -91,6 +94,14 @@ pub fn parse_residual_line(line: &str) -> Option<ResidualSample> {
 }
 
 impl ClusterRunPanel {
+    /// Shows the panel as running, with no job behind it (UIX-06 audit of locked controls).
+    #[cfg(test)]
+    pub fn pretend_running(&mut self) {
+        let (tx, rx) = channel();
+        std::mem::forget(tx);
+        self.rx = Some(rx);
+    }
+
     pub fn is_running(&self) -> bool {
         self.rx.is_some()
     }
@@ -255,7 +266,11 @@ impl ClusterRunPanel {
         ui.horizontal(|ui| {
             let label = ui.label("Scheduler");
             if running {
-                crate::widgets::skippable::add_disabled_label(ui, self.scheduler.clone());
+                crate::widgets::skippable::add_disabled_label(
+                    ui,
+                    self.scheduler.clone(),
+                    LOCKED_WHILE_RUNNING,
+                );
             } else {
                 egui::ComboBox::from_id_source("cluster_scheduler")
                     .selected_text(self.scheduler.clone())
@@ -266,7 +281,8 @@ impl ClusterRunPanel {
                                 &mut self.scheduler,
                                 name.to_string(),
                                 name,
-                            );
+                            )
+                            .on_hover_text(format!("Submit the run to the {name} scheduler"));
                         }
                     })
                     .response
@@ -313,7 +329,8 @@ impl ClusterRunPanel {
                 ready,
                 egui::Button::new(START_LABEL),
             )
-            .on_hover_text("Copies the case to the cluster, submits the job and follows it.");
+            .on_hover_text("Copies the case to the cluster, submits the job and follows it.")
+            .on_disabled_hover_text("Write the case first, or wait for this run to end");
             if start.clicked() && ready {
                 start_clicked = true;
             }
@@ -323,7 +340,8 @@ impl ClusterRunPanel {
                     !self.cancelling,
                     egui::Button::new(CANCEL_LABEL),
                 )
-                .on_hover_text("Asks the scheduler to stop the job; the case still comes back.");
+                .on_hover_text("Asks the scheduler to stop the job; the case still comes back.")
+                .on_disabled_hover_text("The job is already being stopped");
                 if cancel.clicked() && !self.cancelling {
                     self.cancel();
                 }
@@ -364,12 +382,21 @@ impl ClusterRunPanel {
         start_clicked
     }
 
+    /// Tests: residuals as a cluster run would have reported them, so the plot shows.
+    #[cfg(test)]
+    pub(crate) fn residuals_for_test(&mut self, samples: Vec<ResidualSample>) {
+        self.series.sync(&samples);
+        self.samples = samples;
+    }
+
     fn plot(&self, ui: &mut egui::Ui) {
         ui.label("Cluster residuals");
         let axis = crate::screens::plot_series::XAxis::residuals(false);
+        let fields: Vec<String> = self.series.fields().into_iter().collect();
+        let hidden =
+            crate::screens::plot_series::toggle_legend(ui, "cluster_residual_plot", &fields);
         egui_plot::Plot::new("cluster_residual_plot")
             .height(180.0)
-            .legend(egui_plot::Legend::default())
             .y_axis_label("Residual (log scale)")
             .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
             .x_grid_spacer(axis.grid_spacer())
@@ -385,7 +412,10 @@ impl ClusterRunPanel {
             })
             .show(ui, |plot_ui| {
                 let dark = plot_ui.ctx().style().visuals.dark_mode;
-                for (i, field) in self.series.fields().iter().enumerate() {
+                for (i, field) in fields.iter().enumerate() {
+                    if hidden.contains(field) {
+                        continue;
+                    }
                     let log = crate::screens::plot_series::to_log10(self.series.plotted(field));
                     let (colour, style) = crate::screens::plot_series::residual_line(i, dark);
                     plot_ui.points(
@@ -418,7 +448,7 @@ fn text_row(
                 .labelled_by(label.id)
                 .on_hover_text(hover);
         } else {
-            crate::widgets::skippable::add_disabled_label(ui, value.clone());
+            crate::widgets::skippable::add_disabled_label(ui, value.clone(), LOCKED_WHILE_RUNNING);
         }
         crate::option_help::button(ui, help);
     });

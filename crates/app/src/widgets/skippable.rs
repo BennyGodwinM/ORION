@@ -28,8 +28,30 @@ pub fn add_enabled_skippable(
 /// A disabled label (the workflow bar's tabs that cannot be opened yet). A label has no focusable
 /// sense, so this is plain `add_enabled(false, ..)`; it lives here so the one place the app calls
 /// `add_enabled` is this module.
-pub fn add_disabled_label(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) -> egui::Response {
-    ui.add_enabled(false, egui::Label::new(text))
+pub fn add_disabled_label(
+    ui: &mut egui::Ui,
+    text: impl Into<egui::WidgetText>,
+    hover: &str,
+) -> egui::Response {
+    let response = ui
+        .add_enabled(false, egui::Label::new(text))
+        .on_disabled_hover_text(hover);
+    #[cfg(test)]
+    DISABLED_LABELS.with(|l| l.borrow_mut().insert(response.id));
+    response
+}
+
+#[cfg(test)]
+thread_local! {
+    /// UIX-06 audit: the labels drawn by [`add_disabled_label`], which stand in for controls.
+    static DISABLED_LABELS: std::cell::RefCell<std::collections::HashSet<egui::Id>> =
+        Default::default();
+}
+
+/// Whether `id` was drawn by [`add_disabled_label`] on this thread (tests only).
+#[cfg(test)]
+pub fn is_disabled_label(id: egui::Id) -> bool {
+    DISABLED_LABELS.with(|l| l.borrow().contains(&id))
 }
 
 /// Draws `add_contents` disabled while a modal dialog is open (`modal_open`), and normally

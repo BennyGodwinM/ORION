@@ -10,3 +10,25 @@ pub mod shell;
 pub mod skippable;
 pub mod tool_button;
 pub mod unconfirmed_banner;
+
+/// UIX-06: the hover text of a box the user types into, from its label.
+pub fn enter_hover(label: &str) -> String {
+    format!("Enter the {}", mid_sentence(label))
+}
+
+/// UIX-06: the hover text of a list the user picks from, from its label.
+pub fn choose_hover(label: &str) -> String {
+    format!("Choose the {}", mid_sentence(label))
+}
+
+/// `label` as it reads inside a sentence: the first capital lowered, unless the first word is an
+/// abbreviation.
+fn mid_sentence(label: &str) -> String {
+    let mut chars = label.chars();
+    match (chars.next(), chars.clone().next()) {
+        (Some(first), second) if !second.is_some_and(char::is_uppercase) => {
+            first.to_lowercase().chain(chars).collect()
+        }
+        _ => label.to_string(),
+    }
+}

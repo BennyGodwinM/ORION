@@ -11,6 +11,8 @@
 //!   a second launch cannot hand over to it (it says so and exits).
 //!
 //! Every decision is written to the access log (`access_log`).
+//!
+//! INT-23: no project data leaves the machine unless the user starts a transfer.
 
 use crate::app_settings::{self, Values, NETWORK_MODE};
 use std::path::{Path, PathBuf};

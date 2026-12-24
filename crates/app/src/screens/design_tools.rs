@@ -216,7 +216,8 @@ fn field(ui: &mut Ui, label: &str, text: &mut String, hint: &str, width: f32) {
             .desired_width(width)
             .hint_text(hint),
     )
-    .labelled_by(l.id);
+    .labelled_by(l.id)
+    .on_hover_text(crate::widgets::enter_hover(label));
 }
 
 fn area(ui: &mut Ui, label: &str, text: &mut String, hint: &str) {
@@ -227,7 +228,8 @@ fn area(ui: &mut Ui, label: &str, text: &mut String, hint: &str) {
             .desired_width(360.0)
             .hint_text(hint),
     )
-    .labelled_by(l.id);
+    .labelled_by(l.id)
+    .on_hover_text(crate::widgets::enter_hover(label));
 }
 
 fn show_note(ui: &mut Ui, note: &Option<Result<String, String>>) {
@@ -243,6 +245,13 @@ fn show_note(ui: &mut Ui, note: &Option<Result<String, String>>) {
 }
 
 impl DesignTools {
+    /// The tables a finished fit and search leave, so their export buttons are on.
+    #[cfg(test)]
+    pub(crate) fn tables_for_test(&mut self, csv: &str) {
+        self.surrogate_table = Some(csv.to_string());
+        self.opt_csv = Some(csv.to_string());
+    }
+
     /// Reads a count field, or the sentence that names the fix.
     fn count(text: &str, what: &str, default: usize) -> Result<usize, String> {
         let t = text.trim();
@@ -711,6 +720,7 @@ impl DesignTools {
                     .on_hover_text(
                         "Replace the study's cases with the design's, as a list of cases",
                     )
+                    .on_disabled_hover_text("Make a design first, then use it in the study")
                     .clicked()
                     {
                         let labels = (1..=self.lhs_cases.len())
@@ -724,6 +734,7 @@ impl DesignTools {
                         egui::Button::new(LHS_EXPORT_LABEL),
                     )
                     .on_hover_text("Save the design as a table, one column per parameter")
+                    .on_disabled_hover_text("Make a design first, then export it")
                     .clicked()
                     {
                         self.csv_request = Some(CsvRequest::Design);
@@ -761,11 +772,13 @@ impl DesignTools {
                                     &mut self.coefficient,
                                     n.clone(),
                                     n.as_str(),
-                                );
+                                )
+                                .on_hover_text(format!("Study the coefficient {n}"));
                             }
                         })
                         .response
-                        .labelled_by(l.id);
+                        .labelled_by(l.id)
+                        .on_hover_text("Choose the coefficient to study");
                     field(
                         ui,
                         "Over parameters",
@@ -806,6 +819,7 @@ impl DesignTools {
                         egui::Button::new(SURROGATE_EXPORT_LABEL),
                     )
                     .on_hover_text("Save the cases with their leave-one-out errors")
+                    .on_disabled_hover_text("Fit the surrogate first, then export its table")
                     .clicked()
                     {
                         self.csv_request = Some(CsvRequest::Surrogate);
@@ -862,6 +876,7 @@ impl DesignTools {
                         egui::Button::new(OPTIMIZE_RUN_LABEL),
                     )
                     .on_hover_text("Run the evaluator once per evaluation and keep the best")
+                    .on_disabled_hover_text("A search is already running")
                     .clicked()
                     {
                         let ctx = ui.ctx().clone();
@@ -873,6 +888,7 @@ impl DesignTools {
                         egui::Button::new(OPTIMIZE_STOP_LABEL),
                     )
                     .on_hover_text("End the search after the evaluation in progress")
+                    .on_disabled_hover_text("No search is running")
                     .clicked()
                     {
                         if let Some(job) = &self.opt_job {
@@ -885,6 +901,7 @@ impl DesignTools {
                         egui::Button::new(OPTIMIZE_EXPORT_LABEL),
                     )
                     .on_hover_text("Save every evaluation and the best one")
+                    .on_disabled_hover_text("Run a search first, then export it")
                     .clicked()
                     {
                         self.csv_request = Some(CsvRequest::Optimization);
@@ -923,11 +940,13 @@ impl DesignTools {
                                     &mut self.branch_parameter,
                                     i,
                                     *text,
-                                );
+                                )
+                                .on_hover_text(format!("Change {text} in the new branch"));
                             }
                         })
                         .response
-                        .labelled_by(l.id);
+                        .labelled_by(l.id)
+                        .on_hover_text("Choose the parameter the branch changes");
                     field(ui, "New value", &mut self.branch_value, "40", 80.0);
                     ui.label(branch_unit(self.branch_parameter, inputs.case_dir));
                 });
@@ -959,6 +978,7 @@ impl DesignTools {
                     egui::Button::new(BRANCH_LABEL),
                 )
                 .on_hover_text("Make the branch: a new case folder beside this one")
+                .on_disabled_hover_text("A branch is already being made")
                 .clicked()
                 {
                     let ctx = ui.ctx().clone();
@@ -994,14 +1014,15 @@ impl DesignTools {
                                 &mut chosen,
                                 k,
                                 k.title(),
-                            );
+                            ).on_hover_text(crate::option_hints::compare_kind(k));
                             if chosen != kind {
                                 self.compare_kind = Some(chosen);
                             }
                         }
                     })
                     .response
-                    .labelled_by(l.id);
+                    .labelled_by(l.id)
+.on_hover_text("Choose which numerical choice to compare");
             });
             ui.horizontal_wrapped(|ui| {
                 if crate::widgets::skippable::add_enabled_skippable(ui,
@@ -1009,6 +1030,7 @@ impl DesignTools {
                         egui::Button::new(COMPARE_MAKE_LABEL),
                     )
                     .on_hover_text("Copy the meshed case once per option and queue the copies")
+.on_disabled_hover_text("A comparison is already being made")
                     .clicked()
                 {
                     let ctx = ui.ctx().clone();
@@ -1019,6 +1041,7 @@ impl DesignTools {
                         egui::Button::new(COMPARE_READ_LABEL),
                     )
                     .on_hover_text("Read the finished cases into a table and a plot")
+.on_disabled_hover_text("Make the comparison first, then read it")
                     .clicked()
                 {
                     self.read_comparison();

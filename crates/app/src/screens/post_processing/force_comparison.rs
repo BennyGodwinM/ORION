@@ -245,7 +245,15 @@ impl PostProcessing {
                                 &mut panel.method,
                                 m,
                                 m.label(),
-                            );
+                            )
+                            .on_hover_text(match m {
+                                ForceMethod::SurfaceIntegral => {
+                                    "Add up pressure and friction over the wall faces"
+                                }
+                                ForceMethod::MomentumBalance => {
+                                    "Infer the force from momentum crossing the domain boundary"
+                                }
+                            });
                         }
                     })
                     .response
@@ -258,6 +266,7 @@ impl PostProcessing {
                         let l = ui.label(FORCE_DENSITY_LABEL);
                         let r = ui
                             .add(egui::TextEdit::singleline(&mut panel.density).desired_width(80.0))
+                            .on_hover_text("Set the fluid density used by the momentum balance")
                             .labelled_by(l.id);
                         if focus == Some(3) {
                             r.request_focus();
@@ -274,11 +283,16 @@ impl PostProcessing {
                         !running,
                         egui::Button::new(FORCE_COMPARISON_BUTTON),
                     )
+                    .on_hover_text("Work out the force both ways and compare")
+                    .on_disabled_hover_text("A comparison is already running")
                     .clicked();
                     if running {
                         ui.spinner();
                         ui.label("Working out the momentum balance…");
-                        cancel = ui.button(FORCE_COMPARISON_CANCEL).clicked();
+                        cancel = ui
+                            .button(FORCE_COMPARISON_CANCEL)
+                            .on_hover_text("Stop the force comparison")
+                            .clicked();
                     }
                 });
                 match &panel.result {
