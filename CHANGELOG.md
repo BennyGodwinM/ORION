@@ -10,6 +10,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- Cluster runs (INT-15): files the job removed on the cluster stayed in the local case after the copy back (they are now set aside as `<case>.removed-by-job-<id>`); an unreachable scheduler read as a finished job and reported success; a missing cluster folder was taken as the case itself; cluster folders under `~/` failed.
 - Imported and Case Setup cases now run their own solver: a case naming icoFoam, interFoam, buoyant solvers, scalarTransportFoam and others was run with simpleFoam. The pre-run check no longer refuses valid interFoam, scalarTransportFoam or rhoCentralFoam cases (found by VER-01).
 - Autosave no longer waits for a long edit (typing or dragging) to pause, so a crash during one loses no more than the autosave interval (found by VER-04, REL-01).
 - The Mesh Workspace's Rotating zones (AMI) and Adaptive refinement sections were never drawn, because the options list had no entry for them. They now show under Show advanced options, and a test fails for any drawn section the list leaves out.
@@ -20,6 +21,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - The code comment, architecture notes, design notes and user guide said autosave runs every 30 seconds; REL-01 sets 60 seconds as the default, which the app uses. They now say 60 seconds (1 to 60 in Settings > General).
 
 
+
+### Added
+- INT-15 (Passing): a case run on a real Slurm cluster comes back file for file equal to the cluster's copy (SHA-256 both ways, serial and 4 ranks).
+- UIX-31: one vector icon set throughout (24-unit grid, 1.5 pt stroke, theme colours); New, Open, Save, Undo, Redo, Pause, Stop, Delete, Search, Settings, Help and Close have standard symbols, and no emoji or font glyph is used as an icon. The naming test with 5 users is still to do.
+- BAS-08 (Passing): in a release build the slowest UI frame is 28 ms during a 1-million-triangle import, 2 ms during meshing and 15 ms during solving (limit 50 ms); `ORION_BAS08_RELEASE=1` applies the release limit to the audit.
+- ARC-10 (Passing): the log parser is its own crate, `log-parser`, and CI builds and tests geometry, meshing, case-writer, run-control, log-parser and post-processing each alone.
 ### Added
 - VER-01 (Passing): ten OpenFOAM v2406 tutorials run by ORION and by hand give identical final residuals and force coefficients (`real_ver_01_tutorials`, docs/verification/ver-01-tutorials.md).
 - VER-04 (Passing): 1,194 random kills (editing, the real GUI, simpleFoam, blockMesh and snappyHexMesh) with no loss over the limits (docs/verification/ver-04-kill-trials.md).

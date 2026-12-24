@@ -67,8 +67,8 @@ The specification and the reference cases give the limits. Where the specificati
 | ARC-08.1 | Format specification published | equal to 1 | document | Check the repository | \[ \] |
 | ARC-08.2 | Data lost in a version N to N+1 round trip | equal to 0 | fields | Automated round-trip test | \[ \] |
 | ARC-09.1 | Idle working set after 10 minutes with a project open | at most 250 | MB | Process memory reading | \[ \] |
-| ARC-10.1 | Modules that build alone in CI | equal to 6 | modules | CI build of each module | \[ \] |
-| ARC-10.2 | Modules with passing unit tests | equal to 6 | modules | CI unit test run | \[ \] |
+| ARC-10.1 | Modules that build alone in CI | equal to 6 | modules | CI build of each module | \[x\] |
+| ARC-10.2 | Modules with passing unit tests | equal to 6 | modules | CI unit test run | \[x\] |
 
 ### 2.2 Baseline Behavior (BAS)
 
@@ -85,7 +85,7 @@ The specification and the reference cases give the limits. Where the specificati
 | BAS-06.2 | Raw stack traces shown in the UI | equal to 0 | traces | Search all 20 fault screens | \[ \] |
 | BAS-07.1 | Operations over 1 s with no progress indicator | equal to 0 | operations | Scripted run of import, meshing, solving | \[ \] |
 | BAS-07.2 | Time for Cancel to stop an operation | less than 3 | s | Timer from click to stop | \[ \] |
-| BAS-08.1 | Maximum UI frame time during import, meshing, and solving | less than 50 | ms | Profiler | \[ \] |
+| BAS-08.1 | Maximum UI frame time during import, meshing, and solving | less than 50 | ms | Profiler | \[x\] |
 | BAS-09.1 | Numeric fields with no unit shown | equal to 0 | fields | UI audit script | \[x\] |
 | BAS-09.2 | SI to Imperial conversion error | less than 0.001 | percent | Table-driven test | \[x\] |
 | BAS-10.1 | Invalid inputs accepted | equal to 0 of 30 | inputs | Invalid-input test run | \[x\] |
@@ -528,12 +528,12 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-30.1 | Time for the 3D view, the plots, and the wiki to change after a theme switch | less than 1 | s | Timer on each of the 3 | \[ \] |
 | UIX-30.2 | Elements that keep the old theme, 20 screens | equal to 0 | elements | Screenshot scan | \[ \] |
 | UIX-30.3 | Colour map legends under 4.5 to 1 contrast in either theme | equal to 0 | legends | Contrast scan of every colour map | \[ \] |
-| UIX-31.1 | Icon sets in the application | equal to 1 | sets | Icon audit | \[ \] |
-| UIX-31.2 | Icons with a stroke width different from the set width | equal to 0 | icons | Automated file scan | \[ \] |
-| UIX-31.3 | Raster icons (not vector) | equal to 0 | icons | File type scan | \[ \] |
-| UIX-31.4 | Common actions, of 12, that do not use the standard symbol in the style guide | equal to 0 | actions | Comparison with the style guide list | \[ \] |
+| UIX-31.1 | Icon sets in the application | equal to 1 | sets | Icon audit | \[x\] |
+| UIX-31.2 | Icons with a stroke width different from the set width | equal to 0 | icons | Automated file scan | \[x\] |
+| UIX-31.3 | Raster icons (not vector) | equal to 0 | icons | File type scan | \[x\] |
+| UIX-31.4 | Common actions, of 12, that do not use the standard symbol in the style guide | equal to 0 | actions | Comparison with the style guide list | \[x\] |
 | UIX-31.5 | Common icons, of 12, that fewer than 4 of 5 new users name correctly | equal to 0 | icons | Naming test with 5 new users | \[ \] |
-| UIX-31.6 | Icons that keep their old colour after a theme switch | equal to 0 | icons | Screenshot scan before and after the switch | \[ \] |
+| UIX-31.6 | Icons that keep their old colour after a theme switch | equal to 0 | icons | Screenshot scan before and after the switch | \[x\] |
 | UIX-32.1 | Buttons with no text label in the default mode | equal to 0 | buttons | Button audit | \[ \] |
 | UIX-32.2 | Buttons with no tooltip in compact mode | equal to 0 | buttons | Button audit in compact mode | \[ \] |
 | UIX-32.3 | Time to show a tooltip | less than 500 | ms | Scripted hover timer | \[ \] |
@@ -706,7 +706,7 @@ In this section, a check marked with the word "published" uses the reference val
 | INT-12.1 | Optimizer minimum error after 20 evaluations | within the set tolerance (error ÷ tolerance at most 1.0) | ratio | Known minimum | \[ \] |
 | INT-13.1 | Duplicate rows after merging two studies | equal to 0 | rows | Merge and check | \[ \] |
 | INT-14.1 | Held-out case error from the surrogate table | within 2 | percent | Interpolate one case | \[ \] |
-| INT-15.1 | File differences between copied-back results and cluster files | equal to 0 | files | Checksum | \[ \] |
+| INT-15.1 | File differences between copied-back results and cluster files | equal to 0 | files | Checksum | \[x\] |
 | INT-16.1 | Result difference between the container run and the WSL2 run | equal to 0 | values | Compare | \[ \] |
 | INT-17.1 | Disk saved by in-situ slices against full-field writing | at least 80 | percent | Compare sizes | \[ \] |
 | INT-18.1 | Disk saved by compression | greater than 0 | percent | Compare sizes | \[ \] |
