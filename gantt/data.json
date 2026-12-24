@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-23T20:20:04Z",
+ "generated": "2026-12-24T00:21:57Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "e10b21d",
+ "develop_sha": "bbb6fd7",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,15 +972,17 @@
  "trace": {
   "rows": 390,
   "status": {
-   "In progress": 39,
+   "In progress": 35,
    "Not started": 31,
-   "Passing": 314,
+   "Passing": 316,
    "Passing (spec in docs/project-file-format.md; version 0 files round trip with no value lost, see 7.4)": 1,
+   "Passing (every numeric field shows its unit, `test_bas_09_every_numeric_field_shows_its_unit`; conversion, `test_bas_09_*`; see 7.4)": 1,
    "In progress (MSH-17.1 literal limit unreachable, see 7.4)": 1,
    "In progress (RUN-15.1 met on a CPU-only machine; no GPU or AmgX build to run a case, see 7.4)": 1,
    "Passing (CGNS and VTK files read with the same cell count by ParaView's readers; Post-Processing exports both, stamped, see 7.4)": 1,
    "In progress (built and run against real SU2 v8.1.0; drag 5.87 percent apart on 400 x 200, limit 5, see 7.4)": 1,
-   "Passing (the choice is kept per project, see 7.4)": 1
+   "Passing (the choice is kept per project, see 7.4)": 1,
+   "In progress (tests and modules per row in traceability-tests.md; rows with a gap not yet 0)": 1
   },
   "families": {
    "ADV": {
@@ -9417,11 +9419,56 @@
    "title": "ADV-36 SST pipe within 3% of Moody; UIX-18 residual plot key and markers",
    "url": "https://github.com/BennyGodwinM/ORION/pull/638",
    "created": "2026-12-23T19:20:03Z",
+   "merged": "2026-12-23T20:28:31Z",
+   "closed": "2026-12-23T20:28:31Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-bovrbw",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 639,
+   "title": "Refuse newer-format project files, stamp new project files, VER-12 traceability",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/639",
+   "created": "2026-12-23T21:03:45Z",
+   "merged": "2026-12-23T21:45:33Z",
+   "closed": "2026-12-23T21:45:33Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-j3n0ys",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 640,
+   "title": "BAS-09: every numeric field shows its unit, with a GUI audit",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/640",
+   "created": "2026-12-23T21:47:07Z",
+   "merged": "2026-12-23T22:21:41Z",
+   "closed": "2026-12-23T22:21:41Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-j3n0ys",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 641,
+   "title": "Start 19 not-started requirements: ADV walls and warnings, updates, example pack, offline wiki, case import, validation library",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/641",
+   "created": "2026-12-23T22:49:59Z",
    "merged": null,
    "closed": null,
    "draft": false,
    "base": "develop",
-   "head": "claude/project-thread-bovrbw",
+   "head": "claude/project-thread-gicghq",
    "author": "BennyGodwinM",
    "state": "open",
    "kind": "mvp",
@@ -11676,7 +11723,7 @@
   "2026-12-19": 86,
   "2026-12-21": 85,
   "2026-12-22": 373,
-  "2026-12-23": 5
+  "2026-12-23": 13
  },
  "annotations": [
   {
@@ -11724,17 +11771,12 @@
   {
    "title": "Refresh Gantt, README and contracts",
    "state": "working",
-   "updated": "2026-12-23T20:19:28Z"
-  },
-  {
-   "title": "Start not-started requirements",
-   "state": "working",
-   "updated": "2026-12-23T20:15:15Z"
+   "updated": "2026-12-24T00:21:24Z"
   },
   {
    "title": "Finish fine-mesh SU2 comparison",
    "state": "working",
-   "updated": "2026-12-23T20:12:50Z"
+   "updated": "2026-12-24T00:12:44Z"
   }
  ]
 }
