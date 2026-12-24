@@ -133,7 +133,12 @@ fn test_ver_08_uninstaller_keeps_user_projects_and_settings() {
     assert!(!code.contains("deltree") && !code.contains("deletefile"));
     // Every installed file goes to the program folder, never to a user-data folder.
     for line in section(&text, "Files") {
-        assert!(line.contains("DestDir: \"{app}\""), "{line}");
+        assert!(
+            ["", "\\examples", "\\help"]
+                .iter()
+                .any(|sub| line.contains(&format!("DestDir: \"{{app}}{sub}\""))),
+            "{line}"
+        );
     }
 }
 
@@ -156,7 +161,8 @@ fn test_ver_08_installer_sources_icon_and_version_resolve() {
             .strip_prefix("Source: \"")
             .and_then(|r| r.split('"').next())
             .unwrap();
-        if source.starts_with("{#") {
+        // `{src}`: a file beside the setup program (the example pack), not in the repository.
+        if source.starts_with("{#") || source.starts_with("{src}") {
             continue;
         }
         assert!(
@@ -225,4 +231,51 @@ fn test_the_mit_licence_file_is_declared_and_installed() {
     assert!(section(&iss(), "Files")
         .iter()
         .any(|l| l.contains("\"..\\LICENSE\"") && l.contains("DestName: \"LICENSE.txt\"")));
+}
+
+/// UIX-21: the examples are an optional component read from a pack file beside the installer.
+#[test]
+fn test_uix_21_examples_are_an_optional_component_from_a_pack_file() {
+    let text = iss();
+    assert!(section(&text, "Components")
+        .iter()
+        .any(|l| l.contains("Name: \"examples\"") && !l.contains("fixed")));
+    assert!(section(&text, "Files").iter().any(|l| {
+        l.contains("{src}\\orion-examples-{#AppVersion}.7z")
+            && l.contains("extractarchive")
+            && l.contains("Components: examples")
+    }));
+    // Inno Setup 6.7 refuses extractarchive with the basic decoder.
+    assert!(section(&text, "Setup")
+        .iter()
+        .any(|l| l.trim() == "ArchiveExtraction=enhanced/nopassword"));
+    let wf = read(".github/workflows/installer.yml");
+    for needle in [
+        "example-pack -- check",
+        "example-pack -- release-check",
+        "orion-examples-",
+    ] {
+        assert!(wf.contains(needle), "installer.yml lacks {needle}");
+    }
+}
+
+/// UIX-19: the installer puts the whole help wiki in `{app}\help`, and the workflow that builds
+/// the installer builds the wiki first and checks that it was installed.
+#[test]
+fn test_uix_19_installer_ships_the_help_wiki() {
+    let text = iss();
+    assert!(text.contains("#define HelpDir \"..\\target\\help\""));
+    assert!(section(&text, "Files").iter().any(|l| {
+        l.starts_with("Source: \"{#HelpDir}\\*\"")
+            && l.contains("DestDir: \"{app}\\help\"")
+            && l.contains("recursesubdirs")
+            && !l.contains("Components")
+    }));
+    let workflow = read(".github/workflows/installer.yml");
+    let build = workflow
+        .find("-p wiki -- build target\\help")
+        .expect("the workflow builds the wiki");
+    let compile = workflow.find("& $env:ISCC").expect("the workflow compiles");
+    assert!(build < compile);
+    assert!(workflow.contains("$dir\\help\\index.html"));
 }

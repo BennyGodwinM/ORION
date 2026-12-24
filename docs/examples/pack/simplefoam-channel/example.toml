@@ -1,0 +1,15 @@
+id = "simplefoam-channel"
+title = "Steady turbulent flow in a channel (OpenFOAM v2406)"
+goal = "Find the largest velocity of a steady turbulent flow in a channel."
+catalogue = "simpleFoam"
+app_versions = ">=0.1.0, <1.0.0"
+openfoam = ["v2406"]
+options = []
+run = [["blockMesh"], ["simpleFoam"]]
+
+[expected]
+field = "U"
+reduce = "max_magnitude"
+value = 10.38
+tolerance_percent = 5.0
+unit = "m/s"

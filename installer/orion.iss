@@ -13,7 +13,8 @@
 ; - The uninstaller removes only the files this installer wrote: projects, cases and
 ;   %APPDATA%\ORION (settings, logs, recovery files) stay (VER-08). Keep it that way: there is
 ;   deliberately no [UninstallDelete] section.
-; - Only orion.exe and text files are installed; every resource is compiled into orion.exe, so
+; - Only orion.exe, orion-step.exe, text files and the help wiki (HTML, one style sheet and two
+;   scripts the browser runs) are installed; every resource of the program is compiled into it, so
 ;   there is no runtime, interpreter or framework to ship (ARC-01).
 
 #ifndef AppVersion
@@ -25,6 +26,10 @@
 ; GEO-02: the STEP reader, built with `cargo build --release -p step-import --features occt`.
 #ifndef SourceStepExe
   #define SourceStepExe "..\target\release\orion-step.exe"
+#endif
+; UIX-19: the offline help wiki, built with `cargo run -p wiki -- build target\help`.
+#ifndef HelpDir
+  #define HelpDir "..\target\help"
 #endif
 #ifndef OutputDir
   #define OutputDir "..\target\installer"
@@ -58,6 +63,9 @@ OutputDir={#OutputDir}
 OutputBaseFilename=orion-{#AppVersion}-setup
 Compression=lzma2/max
 SolidCompression=yes
+; The examples pack is a .7z extracted at install (Files: extractarchive). Inno Setup 6.7
+; refuses the default basic decoder with that flag; enhanced/nopassword uses its is7zxr.dll.
+ArchiveExtraction=enhanced/nopassword
 WizardStyle=modern
 ; UIX-29: ORION's own wizard pictures, so the installer shows no Inno Setup artwork.
 WizardImageFile=..\assets\brand\installer\orion-wizard-164.bmp,..\assets\brand\installer\orion-wizard-328.bmp
@@ -66,6 +74,16 @@ CloseApplications=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
+
+; UIX-21: the example cases are an optional component, unpacked from the pack file that ships
+; beside the setup program (orion-examples-<version>.7z; needs Inno Setup 6.5 or later). Without
+; the pack file the installation goes on without them.
+[Types]
+Name: "full"; Description: "Full installation"
+Name: "custom"; Description: "Custom installation"; Flags: iscustom
+
+[Components]
+Name: "examples"; Description: "Example cases"; Types: full
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -86,6 +104,9 @@ Source: "licences\font-emoji-icon-font-MIT.txt"; DestDir: "{app}"; DestName: "LI
 Source: "licences\font-inter-OFL.txt"; DestDir: "{app}"; DestName: "LICENCE-font-inter-OFL.txt"; Flags: ignoreversion
 Source: "licences\font-jetbrains-mono-OFL.txt"; DestDir: "{app}"; DestName: "LICENCE-font-jetbrains-mono-OFL.txt"; Flags: ignoreversion
 Source: "..\CHANGELOG.md"; DestDir: "{app}"; DestName: "RELEASE-NOTES.md"; Flags: ignoreversion
+; UIX-19: the help wiki, opened by the help buttons as local files.
+Source: "{#HelpDir}\*"; DestDir: "{app}\help"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{src}\orion-examples-{#AppVersion}.7z"; DestDir: "{app}\examples"; Flags: external extractarchive recursesubdirs createallsubdirs ignoreversion skipifsourcedoesntexist; Components: examples
 
 [Icons]
 Name: "{autoprograms}\ORION"; Filename: "{app}\orion.exe"; Comment: "OpenFOAM Research and Integrated Optimization Navigator"

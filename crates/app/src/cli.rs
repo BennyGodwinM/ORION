@@ -672,6 +672,21 @@ pub enum Command {
         #[arg(long, value_name = "NAME")]
         time: Option<String>,
     },
+    /// PRJ-06: makes an ORION project from the OpenFOAM case folder CASE, in the folder
+    /// given by --into: the case is copied verbatim, and its surfaces, mesh and settings are
+    /// read into the project. Prints what was recognised and what was kept as it is. Exit 0 on
+    /// success, 1 when the folder is not a case or the project cannot be written (stderr names
+    /// the fix).
+    ImportCase {
+        /// The OpenFOAM case folder (the one that holds system and constant).
+        case: std::path::PathBuf,
+        /// The folder to put the new project in.
+        #[arg(long, value_name = "DIR")]
+        into: std::path::PathBuf,
+        /// The project name; the case folder's name when omitted.
+        #[arg(long, value_name = "NAME")]
+        name: Option<String>,
+    },
     /// INT-09: reads a VTK folder (`foamToVTK -ascii` output or ORION's VTK export: an
     /// `internal.vtu` and `boundary/*.vtp`) or a CGNS file of polyhedra (`--format cgns`, the
     /// NGON_n and NFACE_n sections) into CASE's `constant/polyMesh`, keeping the patch
@@ -788,6 +803,29 @@ pub enum Command {
         /// The quantity: a force coefficient, cd, cl or cm (`forceCoeffs` function object).
         #[arg(long)]
         coefficient: Option<String>,
+        /// The OpenFOAM installation, as `<distribution>:<version>` (default: Settings >
+        /// OpenFOAM).
+        #[arg(long, value_name = "DISTRIBUTION:VERSION")]
+        openfoam: Option<String>,
+    },
+    /// NUM-13 / VER-03: run a case of the validation library and compare it with the published
+    /// value in one step: writes the case, meshes it, solves it and prints a tab-separated
+    /// table on stdout (measured, published, difference, tolerance, PASS or FAIL). Needs
+    /// OpenFOAM v2406. Exit 0 when every case passes, 1 when a case fails or cannot run, 2 for
+    /// an unknown case or no choice.
+    Validate {
+        /// The case id (see --list).
+        #[arg(value_name = "CASE_ID", conflicts_with_all = ["all", "list"])]
+        case_id: Option<String>,
+        /// Run every case of the library.
+        #[arg(long)]
+        all: bool,
+        /// List the cases with their published values and citations.
+        #[arg(long, conflicts_with = "all")]
+        list: bool,
+        /// The folder for the case files (default: a new validation-run-<n> folder here).
+        #[arg(long, value_name = "DIR")]
+        into: Option<std::path::PathBuf>,
         /// The OpenFOAM installation, as `<distribution>:<version>` (default: Settings >
         /// OpenFOAM).
         #[arg(long, value_name = "DISTRIBUTION:VERSION")]
@@ -4410,6 +4448,96 @@ pub fn time_step_study(
     }
 }
 
+/// NUM-13: `orion validate` — see `Command::Validate`.
+pub fn validate(
+    case_id: Option<&str>,
+    all: bool,
+    list: bool,
+    into: Option<&std::path::Path>,
+    openfoam: Option<&str>,
+) -> i32 {
+    use crate::validation as v;
+    let library = match v::library() {
+        Ok(library) => library,
+        Err(why) => {
+            eprintln!("Error: {why}. Reinstall ORION or report this build.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let selection = match case_id {
+        _ if list => v::Selection::List,
+        _ if all => v::Selection::All,
+        Some(id) => v::Selection::One(id),
+        None => {
+            eprintln!("Error: no case was chosen. Pass a case id, --all or --list.");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let chosen = match v::select(&library, &selection) {
+        Ok(chosen) => chosen,
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    if list {
+        println!("case\tname\tpublished\ttolerance\tquantity\tsource\tcitation");
+        for c in &chosen {
+            let unit = match c.tolerance_unit {
+                v::ToleranceUnit::Percent => "%",
+                v::ToleranceUnit::Degree => " deg",
+            };
+            println!(
+                "{}\t{}\t{}\t{}{unit}\t{}\t{}\t{}",
+                c.id, c.name, c.published, c.tolerance, c.quantity, c.source, c.citation
+            );
+        }
+        return EXIT_SUCCESS;
+    }
+    let saved: SavedState = crate::state_file::StateFile::in_app_data()
+        .and_then(|f| f.load())
+        .unwrap_or_default();
+    let installation = match resolve_installation(
+        openfoam,
+        &saved.openfoam,
+        &wsl2_bridge::installation::WslProbe,
+    ) {
+        Ok(installation) => installation,
+        Err(refusal) => {
+            eprintln!("{}", refusal.message);
+            return refusal.exit_code;
+        }
+    };
+    if !v::supports(&installation) {
+        eprintln!(
+            "Error: the validation library needs OpenFOAM v2406. Pass --openfoam <distribution>:v2406."
+        );
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    let bridge_installation = installation.clone();
+    let make_backend = move || -> Box<dyn wsl2_bridge::Backend + Send> {
+        Box::new(wsl2_bridge::Wsl2Bridge::for_installation(
+            &bridge_installation,
+        ))
+    };
+    let folder = match into {
+        Some(folder) => folder.to_path_buf(),
+        None => v::next_run_folder(std::path::Path::new(".")),
+    };
+    let folder = match std::path::absolute(&folder) {
+        Ok(folder) => folder,
+        Err(e) => {
+            eprintln!("Error: the folder cannot be used ({e}). Choose another with --into.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    if v::run_library(&chosen, &folder, &installation, &make_backend) == 0 {
+        EXIT_SUCCESS
+    } else {
+        EXIT_OPERATIONAL_FAILURE
+    }
+}
+
 /// NUM-08 / NUM-10: `orion compare-study` — see `Command::CompareStudy`.
 pub fn compare_study(
     case: &std::path::Path,
@@ -4764,6 +4892,27 @@ fn print_mesh_summary(summary: &meshing::mesh_formats::MeshSummary) {
     println!("cells {}", summary.cells);
     for (name, faces) in &summary.patches {
         println!("patch {name} {faces}");
+    }
+}
+
+/// PRJ-06: `orion import-case` — see `Command::ImportCase`.
+pub fn import_case(case: &std::path::Path, into: &std::path::Path, name: Option<&str>) -> i32 {
+    let name = match name {
+        Some(name) => name.to_string(),
+        None => crate::case_import::free_name(into, &crate::case_import::default_name(case)),
+    };
+    match crate::case_import::import_case(case, into, &name, Default::default()) {
+        Ok(report) => {
+            println!("project {}", report.project_name);
+            for line in report.lines() {
+                println!("{line}");
+            }
+            EXIT_SUCCESS
+        }
+        Err(problem) => {
+            eprintln!("Error: {problem}");
+            EXIT_OPERATIONAL_FAILURE
+        }
     }
 }
 

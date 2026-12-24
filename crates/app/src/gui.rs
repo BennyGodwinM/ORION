@@ -90,6 +90,7 @@ struct NativeMenu {
     help_id: muda::MenuId,
     new_project_id: muda::MenuId,
     open_project_id: muda::MenuId,
+    import_case_id: muda::MenuId,
     save_id: muda::MenuId,
     save_as_id: muda::MenuId,
     export_report_id: muda::MenuId,
@@ -116,9 +117,10 @@ impl NativeMenu {
     /// one shows none). The key presses are read from egui's input, not from the menu.
     fn set_accelerators(&self, keymap: &crate::keymap::Keymap) {
         use crate::command_palette::CommandId as C;
-        let pairs: [(&muda::MenuId, C); 7] = [
+        let pairs: [(&muda::MenuId, C); 8] = [
             (&self.new_project_id, C::NewProject),
             (&self.open_project_id, C::OpenProject),
+            (&self.import_case_id, C::ImportCase),
             (&self.save_id, C::Save),
             (&self.save_as_id, C::SaveAs),
             (&self.export_report_id, C::ExportReport),
@@ -266,6 +268,12 @@ fn build_native_menu_unlocked() -> NativeMenu {
         Some(Accelerator::new(Some(modifiers), code)),
     );
     let _ = file_menu.append(&open_project_item);
+    let import_case_item = MenuItem::new(
+        crate::case_import::IMPORT_CASE_LABEL,
+        true,
+        None::<Accelerator>,
+    );
+    let _ = file_menu.append(&import_case_item);
     let (modifiers, code) = SAVE_ACCELERATOR;
     let save_item = MenuItem::new(
         SAVE_MENU_TEXT,
@@ -352,6 +360,7 @@ fn build_native_menu_unlocked() -> NativeMenu {
         help_id: help_item.id().clone(),
         new_project_id: new_project_item.id().clone(),
         open_project_id: open_project_item.id().clone(),
+        import_case_id: import_case_item.id().clone(),
         save_id: save_item.id().clone(),
         save_as_id: save_as_item.id().clone(),
         export_report_id: export_report_item.id().clone(),
@@ -1014,6 +1023,10 @@ struct OrionApp {
     settings_problems: Vec<crate::app_settings::LineProblem>,
     /// Settings > All settings (UIX-27).
     all_settings: crate::screens::all_settings::AllSettingsScreen,
+    /// VER-22/23: Help > About > Check for Updates.
+    update: crate::screens::update_dialog::UpdateDialog,
+    /// VER-14: the consent prompt for the last crash's report.
+    crash_prompt: crate::screens::crash_prompt::CrashPrompt,
     /// UIX-25: Settings > Theme, the theme file (`theme.txt` beside `settings.txt`).
     theme_screen: crate::screens::theme_settings::ThemeScreen,
     theme_path: Option<PathBuf>,
@@ -1050,6 +1063,13 @@ struct OrionApp {
     /// INT-09 / INT-10: the Save dialog of Export mesh… (Gmsh or VTK).
     mesh_export_dialog: ReportPathPicker,
     mesh_export_rx: Option<std::sync::mpsc::Receiver<String>>,
+    /// PRJ-06: asks for the case folder and then the folder for the new project (native
+    /// dialogs; tests return paths).
+    case_import_dialog: Box<dyn FnMut() -> Option<(PathBuf, PathBuf)>>,
+    case_import_rx: Option<CaseImportResult>,
+    /// PRJ-06: the report of the last import, while its window is open.
+    case_import_report: Option<Vec<String>>,
+    case_import_report_needs_focus: bool,
     image_save_dialog: ReportPathPicker,
     cell_csv_dialog: ReportPathPicker,
     /// PST-11: the native folder picker for the run to compare with.
@@ -1177,6 +1197,20 @@ fn save_as_dialog(default_name: &str) -> Option<PathBuf> {
         .add_filter(filter_name, extensions)
         .set_file_name(default_name)
         .save_file()
+}
+
+/// PRJ-06: what the import's worker thread sends back.
+type CaseImportResult = std::sync::mpsc::Receiver<Result<crate::case_import::ImportReport, String>>;
+
+/// PRJ-06: the native folder pickers of File > Import OpenFOAM Case….
+fn import_case_dialog() -> Option<(PathBuf, PathBuf)> {
+    let case = rfd::FileDialog::new()
+        .set_title("Choose the OpenFOAM case folder to import")
+        .pick_folder()?;
+    let into = rfd::FileDialog::new()
+        .set_title("Choose the folder for the new project")
+        .pick_folder()?;
+    Some((case, into))
 }
 
 /// PRJ-07: a native folder picker for where the exported case goes; the export is a new
@@ -1521,6 +1555,10 @@ impl OrionApp {
             .and_then(|f| f.path().parent())
             .map(|dir| dir.join(crate::app_settings::SETTINGS_FILE_NAME));
         app.load_settings_file();
+        if let Some(dir) = file.as_ref().and_then(|f| f.path().parent()) {
+            app.update.target.app_dir = Some(dir.to_path_buf());
+            app.crash_prompt.check(dir);
+        }
         app.theme_path = app
             .settings_path
             .as_ref()
@@ -1733,6 +1771,8 @@ impl OrionApp {
             settings_path: None,
             settings_problems: Vec::new(),
             all_settings: Default::default(),
+            update: Default::default(),
+            crash_prompt: Default::default(),
             theme_screen: Default::default(),
             theme_path: None,
             theme_problems: Vec::new(),
@@ -1755,6 +1795,10 @@ impl OrionApp {
             cgns_save_dialog: Box::new(save_cgns_dialog),
             mesh_export_dialog: Box::new(save_mesh_dialog),
             mesh_export_rx: None,
+            case_import_dialog: Box::new(import_case_dialog),
+            case_import_rx: None,
+            case_import_report: None,
+            case_import_report_needs_focus: false,
             image_save_dialog: Box::new(save_image_dialog),
             cell_csv_dialog: Box::new(save_cell_values_csv_dialog),
             compare_dialog: Box::new(|_| {
@@ -4067,6 +4111,8 @@ impl OrionApp {
     /// Keyboard & focus: any modal dialog open disables every other control.
     fn any_modal_open(&self) -> bool {
         self.openfoam.open
+            || self.update.open
+            || self.crash_prompt.open
             || self.general.open
             || self.shortcuts.open
             || self.mesh.modal_open()
@@ -4074,6 +4120,7 @@ impl OrionApp {
             || self.switch_confirm.is_some()
             || self.close_confirm_open
             || self.unsaved_confirm.is_some()
+            || self.case_import_report.is_some()
             || self.save_as_job.is_some()
             || self.unrecorded_confirm_open
             || self.setup_guide.open
@@ -4116,6 +4163,7 @@ impl OrionApp {
         wgpu_render_state: Option<&egui_wgpu::RenderState>,
     ) {
         self.poll_mesh_export(ctx);
+        self.poll_case_import(ctx);
         if crate::session_end::take() {
             self.save_for_session_end();
         }
@@ -4708,11 +4756,13 @@ impl OrionApp {
             }
         }
 
+        self.render_case_import_report(ctx);
         if self.show_about {
             // UX Baseline "Keyboard & focus": Escape closes the dialog (taken here, so a dialog
             // drawn after it does not close with it), and focus starts on its one button.
             let escape = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
             let first_frame = !self.about_focused;
+            let mut check_updates = false;
             egui::Window::new("About ORION")
                 .collapsible(false)
                 .resizable(false)
@@ -4767,6 +4817,13 @@ impl OrionApp {
                                 }
                             });
                     });
+                    if ui
+                        .button(CHECK_UPDATES_LABEL)
+                        .on_hover_text("Look for a newer version at the source set in Settings")
+                        .clicked()
+                    {
+                        check_updates = true;
+                    }
                     let close = ui
                         .button("Close")
                         .on_hover_text("Close the About window (Escape)");
@@ -4778,6 +4835,10 @@ impl OrionApp {
                     }
                 });
             self.about_focused = true;
+            if check_updates {
+                self.show_about = false;
+                self.update.check(&self.settings, ctx, None);
+            }
             if escape {
                 self.show_about = false;
             }
@@ -4830,6 +4891,21 @@ impl OrionApp {
             self.all_settings
                 .show_values(&self.settings, self.settings_problems.clone());
             self.all_settings.notice = Some("Settings reloaded from settings.txt.".to_string());
+        }
+        // VER-23: any solver run counts; installing does not stop it.
+        let run_active =
+            self.run_monitoring.is_running() || self.history_trust.convergence.is_running();
+        if self.update.render(ctx, run_active) {
+            self.open_all_settings_screen(None);
+        }
+        if self.crash_prompt.render(ctx) {
+            if let Some(dest) = rfd::FileDialog::new()
+                .set_file_name("orion-crash-report.txt")
+                .add_filter("Text", &["txt"])
+                .save_file()
+            {
+                self.crash_prompt.save_to(&dest);
+            }
         }
         let shortcuts_action = self.shortcuts.render(ctx);
         if let Some(keymap) = shortcuts_action.saved {
@@ -4972,6 +5048,8 @@ const ABOUT_LIBRARIES_HEADING: &str = "Open-source libraries and their licences"
 /// the dependency graph and checked by `spec-check`'s `third_party_licences` test.
 const THIRD_PARTY_LICENCES: &str = include_str!("third_party_licences.txt");
 
+/// VER-22: the About window's update button.
+const CHECK_UPDATES_LABEL: &str = "Check for Updates";
 /// UIX-29: the About window's heading for fonts and pictures.
 const ABOUT_ASSETS_HEADING: &str = "Fonts and pictures and their licences";
 
@@ -5214,6 +5292,8 @@ impl eframe::App for OrionApp {
         self.general.filter_modal_input(raw_input);
         self.shortcuts.filter_modal_input(raw_input);
         self.all_settings.filter_modal_input(raw_input);
+        self.update.filter_modal_input(raw_input);
+        self.crash_prompt.filter_modal_input(raw_input);
         self.theme_screen.filter_modal_input(raw_input);
         self.setup_guide.filter_modal_input(raw_input);
     }
@@ -9144,6 +9224,92 @@ impl OrionApp {
         }
     }
 
+    /// PRJ-06: File > Import OpenFOAM Case… — asks for the folders, then imports on its own
+    /// thread; the new project is opened (after "Save changes?" if needed) when it is done.
+    fn import_case_command(&mut self) {
+        if self.case_import_rx.is_some() {
+            return;
+        }
+        let Some((case, into)) = (self.case_import_dialog)() else {
+            return;
+        };
+        let base = self.new_project_state.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.case_import_rx = Some(rx);
+        self.export_note = Some("Importing the OpenFOAM case\u{2026}".to_string());
+        std::thread::spawn(move || {
+            let name =
+                crate::case_import::free_name(&into, &crate::case_import::default_name(&case));
+            let _ = tx.send(crate::case_import::import_case(&case, &into, &name, base));
+        });
+    }
+
+    /// PRJ-06: takes the import's result: opens the project and shows the report.
+    fn poll_case_import(&mut self, ctx: &egui::Context) {
+        let Some(rx) = &self.case_import_rx else {
+            return;
+        };
+        let result = match rx.try_recv() {
+            Ok(result) => result,
+            Err(std::sync::mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                return;
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                Err("The import stopped unexpectedly. Import the case again.".to_string())
+            }
+        };
+        self.case_import_rx = None;
+        self.export_note = None;
+        match result {
+            Ok(report) => {
+                self.case_import_report = Some(report.lines());
+                self.case_import_report_needs_focus = true;
+                self.open_picked_project(report.project_file);
+            }
+            Err(problem) => {
+                self.project_banner = Some(ErrorBanner::new(
+                    "The OpenFOAM case was not imported.",
+                    problem,
+                    "Dismiss",
+                ));
+            }
+        }
+    }
+
+    /// PRJ-06: what the import recognised and kept. Close (focused) or Escape closes it.
+    fn render_case_import_report(&mut self, ctx: &egui::Context) {
+        if self.unsaved_confirm.is_some() {
+            return;
+        }
+        let Some(lines) = self.case_import_report.clone() else {
+            return;
+        };
+        let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        egui::Window::new("Imported OpenFOAM case")
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+            .show(ctx, |ui| {
+                ui.set_max_width(640.0);
+                egui::ScrollArea::vertical()
+                    .max_height(480.0)
+                    .show(ui, |ui| {
+                        for line in &lines {
+                            ui.label(line);
+                        }
+                    });
+                let button = ui.button("Close");
+                if std::mem::take(&mut self.case_import_report_needs_focus) {
+                    button.request_focus();
+                }
+                close |= button.clicked();
+            });
+        if close {
+            self.case_import_report = None;
+        }
+    }
+
     /// BAS-02: New Project — after "Save changes?" when the open project has unsaved changes.
     fn new_project_command(&mut self) {
         if self.has_unsaved_changes() {
@@ -9948,6 +10114,7 @@ impl OrionApp {
         use crate::screens::project_tree::TreeCommand;
         match id {
             C::OpenProject => self.open_existing_project(),
+            C::ImportCase => self.import_case_command(),
             C::Save => {
                 self.save_project();
             }
@@ -10073,6 +10240,8 @@ impl OrionApp {
             self.show_about = true;
         } else if *id == self.native_menu.new_project_id && !modal_open {
             self.new_project_command();
+        } else if *id == self.native_menu.import_case_id && !modal_open {
+            self.import_case_command();
         } else if *id == self.native_menu.open_project_id && !modal_open {
             self.open_existing_project();
         } else if *id == self.native_menu.save_id && !modal_open {
@@ -10192,6 +10361,10 @@ pub fn run(app_data: Option<std::path::PathBuf>, backend: ExecutionBackend) {
             "gui",
             &format!("network-access={}", policy.mode.label()),
         );
+    }
+    // VER-14: a panic leaves a report on this computer; the next start asks what to do with it.
+    if let (Some(dir), Some(state)) = (policy_dir.as_deref(), state_file.as_ref()) {
+        crate::crash_report::install_hook(dir.to_path_buf(), state.path().to_path_buf());
     }
     let mut instance_guard = match single_instance::acquire_or_focus_with(
         &lock_name,

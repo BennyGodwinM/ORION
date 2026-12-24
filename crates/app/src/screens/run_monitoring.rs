@@ -1107,6 +1107,12 @@ impl RunMonitoring {
                 "Enter an iteration window greater than 0.".to_string(),
             ));
         }
+        if window > MAX_CONVERGENCE_WINDOW as usize {
+            return Err((
+                ConvergenceField::Window,
+                format!("Enter an iteration window of at most {MAX_CONVERGENCE_WINDOW}."),
+            ));
+        }
         self.convergence_criterion = Some(ConvergenceCriterion {
             quantity: self.convergence_quantity,
             tolerance_percent,
@@ -4173,6 +4179,15 @@ pub fn storage_limit_problem(text: &str) -> Option<String> {
     }
 }
 
+/// RUN-11: the longest wall-time limit accepted, minutes (365 days).
+pub const MAX_WALL_TIME_MINUTES: f64 = 525_600.0;
+/// RUN-11: the range of the memory cap, GB.
+pub const MIN_MEMORY_CAP_GB: f64 = 0.1;
+pub const MAX_MEMORY_CAP_GB: f64 = 100_000.0;
+/// TOR-04-vLvHbD1: the longest convergence window accepted, iterations (the run panel and
+/// Settings share it).
+pub const MAX_CONVERGENCE_WINDOW: u32 = 1_000_000;
+
 /// RUN-11: the wall-time limit's label.
 pub const WALL_TIME_LABEL: &str = "Wall-time limit (minutes)";
 
@@ -4184,10 +4199,10 @@ pub fn wall_time_problem(text: &str) -> Option<String> {
         return None;
     }
     match text.parse::<f64>() {
-        Ok(v) if v.is_finite() && v > 0.0 && v <= 525_600.0 => None,
+        Ok(v) if v.is_finite() && v > 0.0 && v <= MAX_WALL_TIME_MINUTES => None,
         _ => Some(
-            "Enter the minutes as a positive number such as 90, or leave it empty for no \
-             limit. Until then there is no limit."
+            "Enter the minutes as a positive number such as 90 (at most 525600), or leave it \
+             empty for no limit. Until then there is no limit."
                 .to_string(),
         ),
     }
@@ -4204,9 +4219,9 @@ pub fn memory_cap_problem(text: &str) -> Option<String> {
         return None;
     }
     match text.parse::<f64>() {
-        Ok(v) if v.is_finite() && (0.1..=100_000.0).contains(&v) => None,
+        Ok(v) if v.is_finite() && (MIN_MEMORY_CAP_GB..=MAX_MEMORY_CAP_GB).contains(&v) => None,
         _ => Some(
-            "Enter the GB as a number of 0.1 or more, such as 16, or leave it empty for no \
+            "Enter the GB as a number from 0.1 to 100000, such as 16, or leave it empty for no \
              cap. Until then there is no cap."
                 .to_string(),
         ),

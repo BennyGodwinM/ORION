@@ -16,6 +16,9 @@ use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+pub mod source;
+pub use source::Channel;
+
 /// File name of the manifest inside an update package.
 pub const MANIFEST_FILE: &str = "manifest.json";
 /// File name of the manifest signature inside an update package.
@@ -43,6 +46,9 @@ pub struct Manifest {
     pub format: u32,
     pub version: String,
     pub release_notes: String,
+    /// VER-24: stable or preview. Missing in a manifest means stable.
+    #[serde(default)]
+    pub channel: Channel,
     pub files: Vec<FileEntry>,
 }
 
@@ -236,6 +242,7 @@ pub fn build_manifest(
         format: 1,
         version: version.to_string(),
         release_notes: release_notes.to_string(),
+        channel: Channel::of_version(version),
         files,
     })
 }

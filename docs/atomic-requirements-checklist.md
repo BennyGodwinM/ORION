@@ -139,7 +139,7 @@ The specification and the reference cases give the limits. Where the specificati
 | PRJ-03.1 | Time to copy a 2 GB case | less than 10 | s | Timer | \[ \] |
 | PRJ-04.1 | Cases made by a 5-value sweep | equal to 5 | cases | Count the folders | \[ \] |
 | PRJ-05.1 | Run history values that differ from the logs after 3 runs | equal to 0 | values | Compare history and logs | \[ \] |
-| PRJ-06.1 | Recognized parts of the imported motorBike case | equal to 3 of 3 | parts | Check geometry, mesh, settings | \[ \] |
+| PRJ-06.1 | Recognized parts of the imported motorBike case | equal to 3 of 3 | parts | Check geometry, mesh, settings | \[x\] |
 | PRJ-07.1 | Residual difference between exported case and in-app run | equal to 0 | residual values | Run from a plain WSL terminal | \[ \] |
 | PRJ-08.1 | Project objects missing from the tree | equal to 0 | objects | Compare tree and project | \[ \] |
 | PRJ-08.2 | Right-click entries that fail | equal to 0 | entries | Scripted UI test | \[ \] |
@@ -484,25 +484,25 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-16.1 | Clipped labels at 200 percent text scaling | equal to 0 | labels | Screenshot test of 20 screens | \[x\] |
 | UIX-17.1 | Controls with no name or role for the screen reader | equal to 0 | controls | Accessibility scan | \[ \] |
 | UIX-18.1 | States a reviewer cannot identify in grey scale | equal to 0 | states | Grey-scale screenshots | \[ \] |
-| UIX-19.1 | Modules and terms with no wiki page | equal to 0 | pages | Page count check against the master list | \[ \] |
-| UIX-19.5 | Edit controls on wiki pages | equal to 0 | controls | Scan of all pages | \[ \] |
-| UIX-19.2 | Time to open the wiki with the network off | less than 2 | s | Timer with the network off | \[ \] |
-| UIX-19.3 | Time for a search to find the correct page, for each of 20 listed terms | less than 200 | ms | Scripted search test | \[ \] |
-| UIX-19.4 | Wiki pages that fail to load with the network off | equal to 0 | pages | Crawl of all pages with the network off | \[ \] |
-| UIX-20.1 | Time to show the preview box, for each of 200 random links | less than 300 | ms | Scripted hover test | \[ \] |
-| UIX-20.2 | Cross-references and citations with no summary | equal to 0 | links | Link check of all pages | \[ \] |
-| UIX-20.3 | Summaries longer than 40 words | equal to 0 | summaries | Word count of every summary | \[ \] |
-| UIX-21.1 | Solver types with fewer than 2 example cases | equal to 0 | solver types | Manifest check | \[ \] |
-| UIX-21.2 | Applications with fewer than 2 example cases | equal to 0 | applications | Manifest check | \[ \] |
+| UIX-19.1 | Modules and terms with no wiki page | equal to 0 | pages | Page count check against the master list | \[x\] |
+| UIX-19.5 | Edit controls on wiki pages | equal to 0 | controls | Scan of all pages | \[x\] |
+| UIX-19.2 | Time to open the wiki with the network off | less than 2 | s | Timer with the network off | \[x\] |
+| UIX-19.3 | Time for a search to find the correct page, for each of 20 listed terms | less than 200 | ms | Scripted search test | \[x\] |
+| UIX-19.4 | Wiki pages that fail to load with the network off | equal to 0 | pages | Crawl of all pages with the network off | \[x\] |
+| UIX-20.1 | Time to show the preview box, for each of 200 random links | less than 300 | ms | Scripted hover test | \[x\] |
+| UIX-20.2 | Cross-references and citations with no summary | equal to 0 | links | Link check of all pages | \[x\] |
+| UIX-20.3 | Summaries longer than 40 words | equal to 0 | summaries | Word count of every summary | \[x\] |
+| UIX-21.1 | Solver types with fewer than 2 example cases | equal to 0 | solver types | Manifest check | \[x\] |
+| UIX-21.2 | Applications with fewer than 2 example cases | equal to 0 | applications | Manifest check | \[x\] |
 | UIX-21.3 | Run time of each example case on the reference machine | less than 10 | min | Timed run of every example | \[ \] |
-| UIX-21.4 | Advanced options used in an example case | equal to 0 | options | Scan of example settings against the advanced option list | \[ \] |
+| UIX-21.4 | Advanced options used in an example case | equal to 0 | options | Scan of example settings against the advanced option list | \[x\] |
 | UIX-21.5 | Listed examples missing from the disk after an install with the examples component | equal to 0 | files | Install with the component, then compare the disk with the manifest | \[ \] |
-| UIX-21.6 | Example cases with more than 1 goal | equal to 0 | examples | Manifest check of the goal field | \[ \] |
-| UIX-22.1 | Guides with no expected result and no tolerance | equal to 0 | guides | Guide scan | \[ \] |
+| UIX-21.6 | Example cases with more than 1 goal | equal to 0 | examples | Manifest check of the goal field | \[x\] |
+| UIX-22.1 | Guides with no expected result and no tolerance | equal to 0 | guides | Guide scan | \[x\] |
 | UIX-22.2 | Manual file edits needed to follow a guide, for each of 10 random guides | equal to 0 | edits | Tester follows the guide | \[ \] |
-| UIX-22.3 | Guides that do not open their example case in the application | equal to 0 | guides | Scripted open test of every guide | \[ \] |
-| UIX-22.4 | Help buttons that open the wrong wiki page, in a test of 100 | equal to 0 | buttons | Scripted click test | \[ \] |
-| UIX-22.5 | Guides with no link from the wiki | equal to 0 | guides | Link check from the wiki index | \[ \] |
+| UIX-22.3 | Guides that do not open their example case in the application | equal to 0 | guides | Scripted open test of every guide | \[x\] |
+| UIX-22.4 | Help buttons that open the wrong wiki page, in a test of 100 | equal to 0 | buttons | Scripted click test | \[x\] |
+| UIX-22.5 | Guides with no link from the wiki | equal to 0 | guides | Link check from the wiki index | \[x\] |
 | UIX-23.1 | Time to switch between dark and light theme | less than 1 | s | Timer, no restart | \[ \] |
 | UIX-23.2 | Windows theme changes, of 10, that the application does not follow in follow-system mode | equal to 0 | changes | Scripted OS theme change | \[ \] |
 | UIX-24.1 | Text pairs under 4.5 to 1 contrast, 20 screens, both themes | equal to 0 | pairs | Automated contrast scan | \[ \] |
@@ -558,7 +558,7 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-37.3 | Options, of 20 searched, that the panel search does not find | equal to 0 | options | Scripted search | \[ \] |
 | UIX-38.1 | Installed size of wiki, hover summaries, icons, and fonts | at most 60 | MB | A size script sums these files on a clean install | \[ \] |
 | UIX-38.2 | Installed size of the whole application | less than 300 | MB | A size script measures the folder of a clean install, without OpenFOAM and WSL | \[ \] |
-| UIX-39.1 | Examples without an application version range or an OpenFOAM line in the manifest | equal to 0 | examples | A manifest check reads every example | \[ \] |
+| UIX-39.1 | Examples without an application version range or an OpenFOAM line in the manifest | equal to 0 | examples | A manifest check reads every example | \[x\] |
 | UIX-39.2 | Network requests from the application while it opens the wiki and 10 examples | equal to 0 | requests | A network trace of one full session | \[ \] |
 | UIX-40.1 | Panels outside the visible area after removal of 1 of 2 monitors | equal to 0 | panels | A script removes a monitor and reads the panel positions | \[ \] |
 | UIX-40.2 | Icon size error after a move between a 100 percent and a 150 percent monitor | at most 1 | pixel | A screenshot measure before and after the move, with no restart | \[ \] |
@@ -575,13 +575,13 @@ In this section, a check marked with the word "published" uses the reference val
 | Check | Quantity | Limit | Unit | Method | Done |
 | --- | --- | --- | --- | --- | --- |
 | ADV-01.1 | Real-gas stand-off distance difference from the perfect-gas result, in the published direction | equal to the published sign (sign match, 1 of 1) | direction | Mach 10 blunt body | \[x\] |
-| ADV-02.1 | Nonequilibrium warnings at Mach 12 and 30 km | equal to 1 | warnings | Run the case | \[ \] |
-| ADV-02.2 | Nonequilibrium warnings at Mach 2 | equal to 0 | warnings | Run the case | \[ \] |
+| ADV-02.1 | Nonequilibrium warnings at Mach 12 and 30 km | equal to 1 | warnings | Run the case | \[x\] |
+| ADV-02.2 | Nonequilibrium warnings at Mach 2 | equal to 0 | warnings | Run the case | \[x\] |
 | ADV-03.1 | Air viscosity error at 300 K | less than 0.5 | percent | Published values | \[ \] |
 | ADV-03.2 | Air viscosity error at 1000 K | less than 0.5 | percent | Published values | \[ \] |
 | ADV-04.1 | Flat plate heat flux error at Mach 6 | within 15 | percent | Eckert reference temperature method | \[x\] |
-| ADV-05.1 | Wall types that write the wrong boundary condition | equal to 0 of 3 | types | Read each file | \[ \] |
-| ADV-05.2 | Radiative-equilibrium wall temperature error | within 2 | percent | Hand calculation | \[ \] |
+| ADV-05.1 | Wall types that write the wrong boundary condition | equal to 0 of 3 | types | Read each file | \[x\] |
+| ADV-05.2 | Radiative-equilibrium wall temperature error | within 2 | percent | Hand calculation | \[x\] |
 | ADV-06.1 | Detected shock angle error on a Mach 3 wedge | less than 1 | degree | Oblique shock theory | \[x\] |
 | ADV-07.1 | Shock-region cell count reduction at the same shock thickness | at least 30 | percent | Before and after the aid | \[ \] |
 | ADV-08.1 | Carbuncle warnings on the known case | equal to 1 | warnings | Run the case | \[ \] |
@@ -599,9 +599,9 @@ In this section, a check marked with the word "published" uses the reference val
 | ADV-13.1 | Warnings for a compressible solver at Mach 0.1 | equal to 1 | warnings | Run the case | \[ \] |
 | ADV-13.2 | Incompressible solver offered in that warning | equal to 1 | offers | Read the warning | \[ \] |
 | ADV-14.1 | Transition point error on a flat plate | within 15 | percent | Empirical correlation | \[x\] |
-| ADV-15.1 | Steady-solver warnings on a stalled airfoil | equal to 1 | warnings | Run the case | \[ \] |
-| ADV-15.2 | Lift history samples with a defined mean in the transient option | at least 1 | mean value | Run the transient option | \[ \] |
-| ADV-16.1 | Relative velocity between moving ground and freestream | equal to 0 | m/s | Read the field | \[ \] |
+| ADV-15.1 | Steady-solver warnings on a stalled airfoil | equal to 1 | warnings | Run the case | \[x\] |
+| ADV-15.2 | Lift history samples with a defined mean in the transient option | at least 1 | mean value | Run the transient option | \[x\] |
+| ADV-16.1 | Relative velocity between moving ground and freestream | equal to 0 | m/s | Read the field | \[x\] |
 | ADV-17.1 | Inlet profile error against the log law at 10 heights | less than 1 | percent | Compare 10 points | \[ \] |
 
 ### 6.3 Rotors, Propellers, Wind Turbines, Fans (ADV-18 to ADV-24)
@@ -672,7 +672,7 @@ In this section, a check marked with the word "published" uses the reference val
 | NUM-11.2 | Output variance error on a linear test function | less than 2 | percent | Analytic value | \[ \] |
 | NUM-12.1 | Measured points that fail to load from a 100-point CSV | equal to 0 | points | Load and count | \[ \] |
 | NUM-12.2 | Difference table values that differ from a hand calculation | equal to 0 | values | Compare | \[ \] |
-| NUM-13.1 | Library cases that fail to run and compare in one step | equal to 0 | cases | Run the library | \[ \] |
+| NUM-13.1 | Library cases that fail to run and compare in one step | equal to 0 | cases | Run the library | \[x\] |
 | NUM-14.1 | Solvers and models with no limits section in help | equal to 0 | entries | Help text audit | \[x\] |
 | NUM-15.1 | Credibility record items missing or not marked | equal to 0 of 4 | items | Read a record | \[x\] |
 | NUM-16.1 | Momentum-balance drag difference from surface-integrated drag | within 3 | percent | Flat plate | \[x\] |
@@ -726,7 +726,7 @@ In this section, a check marked with the word "published" uses the reference val
 | VER-01.1 | Tutorial cases whose results differ from a manual run beyond solver tolerance | equal to 0 of 10 | cases | Run both ways | \[ \] |
 | VER-02.1 | P0 requirements with no test in the suite | equal to 0 | requirements | Traceability script | \[ \] |
 | VER-02.2 | CI suite run time | less than 60 | min | Build server timer | \[ \] |
-| VER-03.1 | Validation cases outside the published tolerance | equal to 0 of 5 | cases | Run the set | \[ \] |
+| VER-03.1 | Validation cases outside the published tolerance | equal to 0 of 5 | cases | Run the set | \[x\] |
 | VER-04.1 | Trials where the recovered project loses more than the limits | equal to 0 of 1,000 | trials | Random stop test | \[ \] |
 | VER-05.1 | Memory growth over 72 hours | less than 5 | percent | Soak test | \[ \] |
 | VER-05.2 | Crashes or freezes over 72 hours | equal to 0 | events | Soak test | \[ \] |
@@ -735,14 +735,14 @@ In this section, a check marked with the word "published" uses the reference val
 | VER-07.2 | Clean machines where the first-run check or tutorial fails | equal to 0 of 2 | machines | Windows 10 and 11 | \[ \] |
 | VER-08.1 | Test projects removed by uninstall | equal to 0 | projects | Uninstall and list | \[ \] |
 | VER-08.2 | Application files left after uninstall, outside user data | equal to 0 | files | Directory scan | \[ \] |
-| VER-09.1 | Out-of-range values accepted | equal to 0 | values | Range test | \[ \] |
-| VER-09.2 | Limit values rejected | equal to 0 | values | Range test | \[ \] |
+| VER-09.1 | Out-of-range values accepted | equal to 0 | values | Range test | \[x\] |
+| VER-09.2 | Limit values rejected | equal to 0 | values | Range test | \[x\] |
 | VER-10.1 | New users who finish a mesh and a run with no help from a person | at least 4 of 5 | users | Usability test | \[ \] |
 | VER-11.1 | Duplicate requirement IDs | equal to 0 | IDs | Document script | \[ \] |
 | VER-11.2 | Requirements with no priority or no pass criterion | equal to 0 | requirements | Document script | \[ \] |
 | VER-12.1 | Requirements with no test or code module in the traceability table | equal to 0 | requirements | Script over the table | \[ \] |
 | VER-13.1 | Releases with no release notes or no known-issues list | equal to 0 | releases | Check before publishing | \[ \] |
-| VER-14.1 | Crash reports sent with no consent | equal to 0 | reports | Force a crash | \[ \] |
+| VER-14.1 | Crash reports sent with no consent | equal to 0 | reports | Force a crash | \[x\] |
 | VER-15.1 | Libraries with an unapproved licence | equal to 0 | libraries | Licence scan | \[ \] |
 | VER-16.1 | Installer or executables with an invalid signature | equal to 0 | files | Windows signature check | \[ \] |
 | VER-16.2 | SmartScreen blocks on a clean machine | equal to 0 | blocks | Run the installer | \[ \] |
@@ -752,16 +752,16 @@ In this section, a check marked with the word "published" uses the reference val
 | VER-18.1 | Earlier released versions whose projects fail to open | equal to 0 | versions | Open one per version | \[ \] |
 | VER-18.2 | Migrations with no backup file made first | equal to 0 | migrations | Check before each migration | \[ \] |
 | VER-19.1 | Checksum difference between two builds from the same source | equal to 0 | bytes | Build on two machines | \[ \] |
-| VER-20.1 | Solver types or applications released with fewer than 2 passing example cases | equal to 0 | items | Release check | \[ \] |
-| VER-20.2 | Failing example cases on the validation run | equal to 0 | examples | Validation run | \[ \] |
+| VER-20.1 | Solver types or applications released with fewer than 2 passing example cases | equal to 0 | items | Release check | \[x\] |
+| VER-20.2 | Failing example cases on the validation run | equal to 0 | examples | Validation run | \[x\] |
 | VER-21.1 | Manual steps to build the installer, update package, and manifest from one tag | equal to 0 | steps | Run the release script on a clean runner | \[ \] |
 | VER-21.2 | Files whose manifest hash differs from the file hash | equal to 0 | files | A script computes SHA-256 of each release file and compares it with the manifest | \[ \] |
 | VER-22.1 | Network requests in 24 hours with the update source set to none | equal to 0 | requests | A network trace of an idle and a working session | \[ \] |
 | VER-22.2 | Network requests when a local folder holds a newer signed package | equal to 0 | requests | A network trace while the update is offered and installed | \[ \] |
 | VER-22.3 | Bytes of project data or personal data sent in an update check to a URL | equal to 0 | bytes | A proxy records the request body of 10 checks | \[ \] |
-| VER-23.1 | Installs that start without a confirmation or without release notes shown first | equal to 0 | installs | 10 scripted updates | \[ \] |
-| VER-23.2 | Active solver runs stopped or not warned about during an update offer | equal to 0 | runs | 10 trials with a run active | \[ \] |
-| VER-24.1 | Preview releases offered with the stable channel chosen | equal to 0 | releases | A test feed of 5 stable and 5 preview releases | \[ \] |
+| VER-23.1 | Installs that start without a confirmation or without release notes shown first | equal to 0 | installs | 10 scripted updates | \[x\] |
+| VER-23.2 | Active solver runs stopped or not warned about during an update offer | equal to 0 | runs | 10 trials with a run active | \[x\] |
+| VER-24.1 | Preview releases offered with the stable channel chosen | equal to 0 | releases | A test feed of 5 stable and 5 preview releases | \[x\] |
 
 ### 7.3 Military Standards Alignment (MIL)
 

@@ -17,6 +17,14 @@ different from Windows. The ORION screens, the clicks and the results are the sa
 will replace it when one is available.
 :::
 
+## The example pack
+
+ORION's example pack holds two small cases for every solver type and every application. It is a
+separate file from this guide, `orion-examples-<version>.7z`, offered with the installer as the
+optional component **Example cases** and unpacked into the `examples` folder of the installation.
+Every example has a step-by-step guide with the result to expect: see
+[Example guides](39-example-guides.md).
+
 ## Downloadable examples
 
 Each example is a ZIP file. Unzip it to a folder you can write to and read the `README.md` inside it

@@ -515,6 +515,17 @@ pub const MAX_SURFACE_LEVEL: u32 = 10;
 /// mesh any workstation could build.
 pub const MAX_BACKGROUND_CELLS_PER_AXIS: u64 = 5000;
 
+/// GEO-10: the feature edge angle must be strictly between 0 and 180 degrees.
+pub fn check_feature_angle(degrees: f64) -> Result<(), String> {
+    if degrees > 0.0 && degrees < 180.0 {
+        return Ok(());
+    }
+    Err(format!(
+        "the feature edge angle ({degrees}°) must be between 0 and 180 degrees. Set it on the \
+         Mesh Workspace."
+    ))
+}
+
 /// TOR-02-YcWdTQp: the base-cell-size message (shown next to the "Base cell size" field).
 pub const BASE_CELL_SIZE_PROBLEM: &str =
     "Base cell size must be greater than 0. Enter a positive size.";
@@ -1027,12 +1038,7 @@ pub fn write_case(
     let invalid = |msg: String| std::io::Error::new(std::io::ErrorKind::InvalidInput, msg);
 
     let feature_angle = settings.feature_angle();
-    if !(feature_angle > 0.0 && feature_angle < 180.0) {
-        return Err(invalid(format!(
-            "the feature edge angle ({feature_angle}°) must be between 0 and 180 degrees. Set \
-             it on the Mesh Workspace."
-        )));
-    }
+    check_feature_angle(feature_angle).map_err(invalid)?;
 
     // Issue #55: no silent defaults — every surface region needs its own levels.
     let regions = surface_regions(mesh, patches);

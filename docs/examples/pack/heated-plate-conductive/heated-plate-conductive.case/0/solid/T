@@ -1,0 +1,18 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    location    "0/solid";
+    object      T;
+}
+
+dimensions [0 0 0 1 0 0 0];
+internalField uniform 376.04562737642584;
+boundaryField
+{
+    bottom { type externalWallHeatFluxTemperature; mode flux; q uniform 1000; kappaMethod solidThermo; value uniform 376.04562737642584; }
+    top { type zeroGradient; }
+    solid_to_fluid { type compressible::turbulentTemperatureCoupledBaffleMixed; Tnbr T; kappaMethod solidThermo; value uniform 376.04562737642584; }
+    sides { type empty; }
+}

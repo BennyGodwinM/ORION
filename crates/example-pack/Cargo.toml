@@ -1,0 +1,13 @@
+[package]
+name = "example-pack"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "UIX-21, UIX-39, VER-20: generates, checks and validates the example pack (a development tool, not part of the shipped build)."
+
+[dependencies]
+case-writer = { path = "../case-writer" }
+meshing = { path = "../meshing" }
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"

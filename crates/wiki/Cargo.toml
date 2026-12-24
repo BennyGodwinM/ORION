@@ -1,0 +1,11 @@
+[package]
+name = "wiki"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "UIX-19/UIX-20: builds the offline help wiki (a development tool; only its HTML output ships)."
+
+[dependencies]
+example-pack = { path = "../example-pack" }
+serde_json = "1"

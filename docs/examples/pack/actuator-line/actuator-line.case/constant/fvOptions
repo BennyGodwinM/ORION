@@ -1,0 +1,248 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvOptions;
+}
+
+col00
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col00;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -6.220410669771681e-1) 0);
+    }
+}
+col01
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col01;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -1.0494173582453143e0) 0);
+    }
+}
+col02
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col02;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -1.3176673306484123e0) 0);
+    }
+}
+col03
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col03;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -1.5138845056412686e0) 0);
+    }
+}
+col04
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col04;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -1.663753016007593e0) 0);
+    }
+}
+col05
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col05;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -1.7790251824578183e0) 0);
+    }
+}
+col06
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col06;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -1.8661232009315039e0) 0);
+    }
+}
+col07
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col07;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -1.928867466152527e0) 0);
+    }
+}
+col08
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col08;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -1.9695868355062576e0) 0);
+    }
+}
+col09
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col09;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -1.9896340374321344e0) 0);
+    }
+}
+col10
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col10;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -1.9896340374321344e0) 0);
+    }
+}
+col11
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col11;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -1.9695868355062573e0) 0);
+    }
+}
+col12
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col12;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -1.928867466152527e0) 0);
+    }
+}
+col13
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col13;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -1.8661232009315039e0) 0);
+    }
+}
+col14
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col14;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -1.779025182457818e0) 0);
+    }
+}
+col15
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col15;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -1.663753016007593e0) 0);
+    }
+}
+col16
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col16;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -1.5138845056412684e0) 0);
+    }
+}
+col17
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col17;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -1.3176673306484123e0) 0);
+    }
+}
+col18
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col18;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -1.049417358245314e0) 0);
+    }
+}
+col19
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   cellZone;
+    cellZone        col19;
+    volumeMode      absolute;
+    injectionRateSuSp
+    {
+        U ((0 0 -6.22041066977167e-1) 0);
+    }
+}

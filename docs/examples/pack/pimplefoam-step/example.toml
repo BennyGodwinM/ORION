@@ -1,0 +1,15 @@
+id = "pimplefoam-step"
+title = "Turbulent flow marched in time over a backward-facing step (OpenFOAM v2406)"
+goal = "Find the largest velocity after three flow-through times over a backward-facing step."
+catalogue = "pimpleFoam"
+app_versions = ">=0.1.0, <1.0.0"
+openfoam = ["v2406"]
+options = []
+run = [["blockMesh"], ["pimpleFoam"]]
+
+[expected]
+field = "U"
+reduce = "max_magnitude"
+value = 10.48
+tolerance_percent = 5.0
+unit = "m/s"

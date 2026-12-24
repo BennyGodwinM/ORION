@@ -1,0 +1,51 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      topoSetDict;
+}
+
+actions
+(
+    { name col00Cells; type cellSet; action new; source boxToCell; box (-0.1 -1 -0.1) (0.1 -0.8999999999999999 0.1); }
+    { name col00; type cellZoneSet; action new; source setToCellZone; set col00Cells; }
+    { name col01Cells; type cellSet; action new; source boxToCell; box (-0.1 -0.9 -0.1) (0.1 -0.7999999999999999 0.1); }
+    { name col01; type cellZoneSet; action new; source setToCellZone; set col01Cells; }
+    { name col02Cells; type cellSet; action new; source boxToCell; box (-0.1 -0.8 -0.1) (0.1 -0.7 0.1); }
+    { name col02; type cellZoneSet; action new; source setToCellZone; set col02Cells; }
+    { name col03Cells; type cellSet; action new; source boxToCell; box (-0.1 -0.7 -0.1) (0.1 -0.5999999999999999 0.1); }
+    { name col03; type cellZoneSet; action new; source setToCellZone; set col03Cells; }
+    { name col04Cells; type cellSet; action new; source boxToCell; box (-0.1 -0.6000000000000001 -0.1) (0.1 -0.5 0.1); }
+    { name col04; type cellZoneSet; action new; source setToCellZone; set col04Cells; }
+    { name col05Cells; type cellSet; action new; source boxToCell; box (-0.1 -0.49999999999999994 -0.1) (0.1 -0.39999999999999997 0.1); }
+    { name col05; type cellZoneSet; action new; source setToCellZone; set col05Cells; }
+    { name col06Cells; type cellSet; action new; source boxToCell; box (-0.1 -0.39999999999999997 -0.1) (0.1 -0.3 0.1); }
+    { name col06; type cellZoneSet; action new; source setToCellZone; set col06Cells; }
+    { name col07Cells; type cellSet; action new; source boxToCell; box (-0.1 -0.3 -0.1) (0.1 -0.2 0.1); }
+    { name col07; type cellZoneSet; action new; source setToCellZone; set col07Cells; }
+    { name col08Cells; type cellSet; action new; source boxToCell; box (-0.1 -0.1999999999999999 -0.1) (0.1 -0.09999999999999991 0.1); }
+    { name col08; type cellZoneSet; action new; source setToCellZone; set col08Cells; }
+    { name col09Cells; type cellSet; action new; source boxToCell; box (-0.1 -0.09999999999999994 -0.1) (0.1 0.00000000000000006938893903907228 0.1); }
+    { name col09; type cellZoneSet; action new; source setToCellZone; set col09Cells; }
+    { name col10Cells; type cellSet; action new; source boxToCell; box (-0.1 0.00000000000000004163336342344337 -0.1) (0.1 0.10000000000000005 0.1); }
+    { name col10; type cellZoneSet; action new; source setToCellZone; set col10Cells; }
+    { name col11Cells; type cellSet; action new; source boxToCell; box (-0.1 0.10000000000000013 -0.1) (0.1 0.20000000000000012 0.1); }
+    { name col11; type cellZoneSet; action new; source setToCellZone; set col11Cells; }
+    { name col12Cells; type cellSet; action new; source boxToCell; box (-0.1 0.2 -0.1) (0.1 0.3 0.1); }
+    { name col12; type cellZoneSet; action new; source setToCellZone; set col12Cells; }
+    { name col13Cells; type cellSet; action new; source boxToCell; box (-0.1 0.3000000000000001 -0.1) (0.1 0.4000000000000001 0.1); }
+    { name col13; type cellZoneSet; action new; source setToCellZone; set col13Cells; }
+    { name col14Cells; type cellSet; action new; source boxToCell; box (-0.1 0.4000000000000002 -0.1) (0.1 0.5000000000000002 0.1); }
+    { name col14; type cellZoneSet; action new; source setToCellZone; set col14Cells; }
+    { name col15Cells; type cellSet; action new; source boxToCell; box (-0.1 0.5 -0.1) (0.1 0.6000000000000001 0.1); }
+    { name col15; type cellZoneSet; action new; source setToCellZone; set col15Cells; }
+    { name col16Cells; type cellSet; action new; source boxToCell; box (-0.1 0.6000000000000001 -0.1) (0.1 0.7000000000000002 0.1); }
+    { name col16; type cellZoneSet; action new; source setToCellZone; set col16Cells; }
+    { name col17Cells; type cellSet; action new; source boxToCell; box (-0.1 0.7 -0.1) (0.1 0.8 0.1); }
+    { name col17; type cellZoneSet; action new; source setToCellZone; set col17Cells; }
+    { name col18Cells; type cellSet; action new; source boxToCell; box (-0.1 0.8 -0.1) (0.1 0.9000000000000001 0.1); }
+    { name col18; type cellZoneSet; action new; source setToCellZone; set col18Cells; }
+    { name col19Cells; type cellSet; action new; source boxToCell; box (-0.1 0.9000000000000001 -0.1) (0.1 1.0000000000000002 0.1); }
+    { name col19; type cellZoneSet; action new; source setToCellZone; set col19Cells; }
+);

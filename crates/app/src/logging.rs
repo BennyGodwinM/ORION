@@ -79,6 +79,14 @@ pub fn recent_lines() -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// VER-14: the recent lines without waiting for the buffer's lock (used by the panic hook).
+pub fn try_recent_lines() -> Vec<String> {
+    RECENT_LINES
+        .try_lock()
+        .map(|recent| recent.lines.iter().cloned().collect())
+        .unwrap_or_default()
+}
+
 /// Issue #125: how many lines the buffer holds now — what the Log panel sizes its scroll area by.
 pub fn recent_line_count() -> usize {
     RECENT_LINES

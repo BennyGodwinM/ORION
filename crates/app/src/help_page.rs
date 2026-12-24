@@ -130,6 +130,36 @@ pub fn search(topics: &[Topic], query: &str) -> Vec<usize> {
     hits.into_iter().map(|(i, _)| i).collect()
 }
 
+/// The wiki section of a topic: the page of its module of the master list (spec A.2), at the
+/// topic's heading.
+pub fn wiki_page(topic: &Topic) -> String {
+    let module = match topic.module.as_str() {
+        "Architecture" => "arc",
+        "Basics" => "bas",
+        "Reliability" | "History" => "rel",
+        "Projects" => "prj",
+        "Geometry" => "geo",
+        "Meshing" => "msh",
+        "Case Setup" => "phy",
+        "Run Control" => "run",
+        "Monitoring" => "mon",
+        "Post-Processing" => "pst",
+        "Overview" | "Settings" => "uix",
+        "Advanced physics" => "adv",
+        "Trust" | "Study" => "num",
+        _ => "int",
+    };
+    let mut anchor = String::new();
+    for c in topic.title.replace('+', " plus ").chars() {
+        if c.is_ascii_alphanumeric() || c == '.' || c == '_' {
+            anchor.push(c.to_ascii_lowercase());
+        } else if !anchor.ends_with('-') && !anchor.is_empty() {
+            anchor.push('-');
+        }
+    }
+    format!("module-{module}.html#{}", anchor.trim_end_matches('-'))
+}
+
 /// The state of the help window.
 #[derive(Default)]
 pub struct HelpWindow {
@@ -211,6 +241,7 @@ impl HelpWindow {
                             let t = &all[i];
                             ui.heading(&t.title);
                             ui.weak(&t.module);
+                            crate::wiki_link::button(ui, &wiki_page(t));
                             egui::ScrollArea::vertical()
                                 .id_source("help_topic_text")
                                 .max_height(340.0)

@@ -20,6 +20,7 @@ pub mod in_situ;
 pub mod initial_conditions;
 pub mod les;
 pub mod linear_solvers;
+pub mod nonequilibrium;
 pub mod passive_scalar;
 pub mod physics;
 pub mod pipe;
@@ -29,6 +30,7 @@ pub mod preflight;
 pub mod reacting_chemistry;
 pub mod units;
 pub mod venturi;
+pub mod wall_thermal;
 pub mod wizard_state;
 
 pub use functions_block::{functions_entry_body, functions_entry_names, is_valid_openfoam_word};

@@ -1,0 +1,12 @@
+{
+  "fluid": "Water at 20 degC",
+  "diameter_m": 0.05,
+  "length_m": 2,
+  "roughness_m": 0,
+  "mean_velocity_m_s": 1.0185916357881302,
+  "reynolds": 50736.435670843886,
+  "regime": "turbulent",
+  "moody_friction_factor": 0.02082346087110681,
+  "pressure_drop_pa": 431.3210796288134,
+  "developed_inlet": false
+}

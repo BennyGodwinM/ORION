@@ -12,13 +12,19 @@
 //! keystroke. `gui.rs` drains them into the project's `.history.jsonl` each frame.
 
 use crate::widgets::group::GroupExt;
+use case_writer::atmosphere::GAMMA_AIR;
 use case_writer::atmosphere::{flow_condition_in, AtmosphereModel, FlowCondition, SpeedInput};
 use case_writer::initial_conditions::InitialCondition;
+use case_writer::nonequilibrium::{
+    nonequilibrium_warning, stagnation_temperature_k, NONEQUILIBRIUM_LIMIT_K,
+};
 use case_writer::units::{LengthUnit, Quantity, UnitSystem};
+use case_writer::wall_thermal::WallThermalKind;
 use case_writer::wizard_state::{
     depends_on_inflow_patch, BoundaryField, ErrorLocation, FieldError, FieldId, MeshPatch,
     PatchAssignment, PatchRole, SchemeDefaults, SchemePreset, SolverControls, SolverFamily,
-    TimeScheme, TurbulenceModel, WallTreatment, WizardState, UNASSIGNED_ROLE, WALL_TREATMENT_FIELD,
+    TimeScheme, TurbulenceModel, WallTreatment, WizardState, AIR_CP, UNASSIGNED_ROLE,
+    WALL_THERMAL_FIELD, WALL_TREATMENT_FIELD,
 };
 use change_history::{ChangeEntry, FieldChange};
 use geometry::patch::PatchSet;
@@ -327,6 +333,9 @@ const SOLVER_CONTROL_FIELDS: [(FieldId, &str); 7] = [
     ),
 ];
 
+/// ADV-02: how a nonequilibrium warning starts.
+const NONEQUILIBRIUM_PREFIX: &str = "Chemistry and thermal nonequilibrium: ";
+
 /// PHY-15: the standard-atmosphere flow-condition calculator's inputs, in the project's unit
 /// system. Not saved: "Use these values" copies the result into the saved fields.
 #[derive(Default)]
@@ -384,6 +393,8 @@ fn field_help(id: FieldId) -> Option<&'static str> {
         FieldId::FreestreamPressure => "case.freestream_pressure",
         FieldId::Gravity => "case.gravity",
         FieldId::WallTemperature => "case.wall_temperature",
+        FieldId::WallEmissivity => "case.wall_emissivity",
+        FieldId::SurroundingsTemperature => "case.surroundings_temperature",
         FieldId::FuelMassFraction => "case.fuel_mass_fraction",
         FieldId::IgnitionTemperature => "case.ignition_temperature",
         FieldId::AveragingStart => "case.averaging_start",
@@ -1588,6 +1599,27 @@ impl CaseSetupWizard {
         .into_iter()
         .filter(|(shown, ..)| *shown)
         .map(|(_, id, label)| (id, label.to_string()));
+        // ADV-05: the inputs of the chosen wall thermal condition follow its choice.
+        let wall_thermal_fields = if self.wizard.has_wall_thermal_choice() {
+            match self.wizard.wall_thermal {
+                WallThermalKind::Adiabatic => Vec::new(),
+                WallThermalKind::Isothermal => {
+                    vec![(FieldId::WallTemperature, "Wall temperature (K)".to_string())]
+                }
+                WallThermalKind::RadiativeEquilibrium => vec![
+                    (
+                        FieldId::WallEmissivity,
+                        "Wall emissivity (above 0, at most 1)".to_string(),
+                    ),
+                    (
+                        FieldId::SurroundingsTemperature,
+                        "Surroundings temperature (K, what the wall radiates to)".to_string(),
+                    ),
+                ],
+            }
+        } else {
+            Vec::new()
+        };
         // A reacting family's inflow mixture and starting gas temperature follow.
         let fuel_label = format!(
             "Fuel mass fraction ({}, 0 to 0.3)",
@@ -1611,6 +1643,7 @@ impl CaseSetupWizard {
             .cloned()
             .chain(thermo)
             .chain(buoyancy)
+            .chain(wall_thermal_fields)
             .chain(reacting)
             .chain(fields[4..].iter().cloned())
             .collect();
@@ -1626,6 +1659,21 @@ impl CaseSetupWizard {
         egui::CollapsingHeader::new("Inflow and fluid")
             .default_open(true)
             .show_remembered(ui, "case_setup/inflow", |ui| {
+                if self.wizard.has_wall_thermal_choice() {
+                    if let Some(kind) = labelled_choice(
+                        ui,
+                        WALL_THERMAL_FIELD,
+                        "case_setup_wall_thermal",
+                        self.wizard.wall_thermal,
+                        &WallThermalKind::ALL,
+                        |k| k.label().to_string(),
+                        "What the walls do with heat: none crosses, held temperature, or radiated away",
+                        "case.wall_thermal",
+                    ) {
+                        self.wizard.wall_thermal = kind;
+                        self.commit_requested = true;
+                    }
+                }
                 for (id, label) in fields.into_iter().filter(|(id, _)| {
                     !(!uses_intensity && *id == FieldId::TurbulenceIntensity)
                         && !(!uses_length && *id == FieldId::TurbulenceLengthScale)
@@ -1650,6 +1698,30 @@ impl CaseSetupWizard {
                     // TOR-03-IKDRVS2: a prefilled declared default says so while it is unchanged.
                     if let Some(hint) = self.default_hint(id) {
                         ui.weak(hint);
+                    }
+                }
+
+                // ADV-02: the flow needs models the perfect-gas solver does not have.
+                if let Some(warning) = self.wizard.nonequilibrium_warning() {
+                    ui.colored_label(
+                        ui.visuals().warn_fg_color,
+                        format!("{NONEQUILIBRIUM_PREFIX}{warning}"),
+                    );
+                }
+
+                // ADV-15: a high angle of attack warns that a steady solve may not converge.
+                if let Some(warning) = self.wizard.separated_flow_warning() {
+                    ui.colored_label(
+                        ui.visuals().warn_fg_color,
+                        format!("Separated flow: {}", warning.message),
+                    );
+                    if ui
+                        .button(format!("Use {} instead", warning.offer.v2406_application()))
+                        .on_hover_text(format!("Switch the case to {}", warning.offer.label()))
+                        .clicked()
+                    {
+                        self.wizard.switch_to_transient();
+                        self.commit_requested = true;
                     }
                 }
 
@@ -2185,6 +2257,23 @@ impl CaseSetupWizard {
                         format!("Reynolds number: {}", six_significant(c.reynolds)),
                     ] {
                         ui.label(line);
+                    }
+                    // ADV-02: the stagnation temperature against the visible limit. The case's
+                    // own warning, when it shows, is not repeated here.
+                    let t0 = stagnation_temperature_k(c.mach, a.temperature_k, GAMMA_AIR);
+                    ui.label(format!(
+                        "Stagnation temperature: {t0:.0} K (nonequilibrium warning above \
+                         {NONEQUILIBRIUM_LIMIT_K:.0} K)"
+                    ));
+                    if self.wizard.nonequilibrium_warning().is_none() {
+                        if let Some(warning) =
+                            nonequilibrium_warning(c.mach, a.temperature_k, GAMMA_AIR, AIR_CP)
+                        {
+                            ui.colored_label(
+                                ui.visuals().warn_fg_color,
+                                format!("{NONEQUILIBRIUM_PREFIX}{warning}"),
+                            );
+                        }
                     }
                     if c.mach > case_writer::atmosphere::INCOMPRESSIBLE_MACH_LIMIT {
                         ui.colored_label(
@@ -2784,6 +2873,12 @@ impl CaseSetupWizard {
                 (FieldId::FreestreamPressure, "Freestream pressure", ""),
                 (FieldId::Gravity, "Gravity", "m/s^2"),
                 (FieldId::WallTemperature, "Wall temperature", "K"),
+                (FieldId::WallEmissivity, "Wall emissivity", ""),
+                (
+                    FieldId::SurroundingsTemperature,
+                    "Surroundings temperature",
+                    "K",
+                ),
                 (FieldId::FuelMassFraction, "Fuel mass fraction", ""),
                 (FieldId::IgnitionTemperature, "Ignition temperature", "K"),
                 (FieldId::AngleOfAttack, "Angle of attack", "deg"),
@@ -2791,7 +2886,15 @@ impl CaseSetupWizard {
             ] {
                 // Gravity and the wall temperature belong to a buoyant family only.
                 if (id == FieldId::Gravity && !self.wizard.family().uses_gravity())
-                    || (id == FieldId::WallTemperature && !self.wizard.family().is_buoyant())
+                    || (id == FieldId::WallTemperature
+                        && !self.wizard.family().is_buoyant()
+                        && !(self.wizard.has_wall_thermal_choice()
+                            && self.wizard.wall_thermal == WallThermalKind::Isothermal))
+                    || (matches!(
+                        id,
+                        FieldId::WallEmissivity | FieldId::SurroundingsTemperature
+                    ) && !(self.wizard.has_wall_thermal_choice()
+                        && self.wizard.wall_thermal == WallThermalKind::RadiativeEquilibrium))
                     || (id == FieldId::KinematicViscosity && self.wizard.family().has_fixed_fluid())
                     || (matches!(id, FieldId::FuelMassFraction | FieldId::IgnitionTemperature)
                         && !self.wizard.family().is_reacting())
@@ -3118,6 +3221,7 @@ fn render_condition_choice(
         None => default_text.clone(),
     };
     let label = format!("{} for {}", field.label(), assignment.patch_name);
+    let assignment_role = assignment.role;
     let choice = assignment.chosen_condition_mut(field);
     let mut changed = false;
     egui::ComboBox::from_id_source(("patch_condition", field.file(), label.clone()))
@@ -3126,6 +3230,12 @@ fn render_condition_choice(
             changed |= crate::widgets::selectable::selectable_value(ui, choice, None, default_text)
                 .changed();
             for condition in field.valid_conditions(family) {
+                // ADV-16: only a wall can move with the freestream.
+                if *condition == case_writer::wizard_state::FieldCondition::MovingGround
+                    && assignment_role != Some(PatchRole::Wall)
+                {
+                    continue;
+                }
                 changed |= crate::widgets::selectable::selectable_value(
                     ui,
                     choice,
@@ -3548,6 +3658,129 @@ mod tests {
         );
         let shown = text_list(&h.settle());
         assert!(!shown.iter().any(|t| t.starts_with("Low Mach number")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// ADV-02: in the flow calculator Mach 12 at 30 km shows exactly one nonequilibrium
+    /// warning, naming the limit; Mach 2 shows none. A compressible case set to Mach 12 also
+    /// shows exactly one.
+    #[test]
+    fn test_adv_02_mach_12_at_30_km_shows_one_warning_and_mach_2_none() {
+        let dir = unique_dir("adv02");
+        let mut h = Harness::new(CaseSetupWizard::default(), dir.clone());
+        h.geometry = geometry_patches(&["wing"]);
+        h.size = egui::vec2(1600.0, 4000.0);
+        h.wizard.start(
+            SolverFamily::SteadyIncompressibleRans,
+            &[MeshPatch {
+                name: "wing".to_string(),
+                patch_type: Some("wall".to_string()),
+            }],
+        );
+        h.wizard.step_index = 1;
+        h.settle();
+        h.click_text("Flow condition calculator");
+        h.wizard.flow_calculator.altitude_text = "30000".into();
+        h.wizard.flow_calculator.value_text = "12".into();
+        h.wizard.flow_calculator.reference_length_text = "1".into();
+        let count = |h: &mut Harness| {
+            text_list(&h.settle())
+                .iter()
+                .filter(|t| t.starts_with(NONEQUILIBRIUM_PREFIX))
+                .count()
+        };
+        assert_eq!(count(&mut h), 1);
+        let shown = text_list(&h.settle());
+        assert!(
+            shown
+                .iter()
+                .any(|t| t.contains("6750 K") && t.contains("2000 K")),
+            "{shown:?}"
+        );
+        h.wizard.flow_calculator.value_text = "2".into();
+        assert_eq!(count(&mut h), 0);
+
+        // A compressible case at Mach 12 at the 30 km freestream (226.51 K): one warning,
+        // also with the calculator showing the same condition.
+        h.wizard.wizard.solver_family = Some(SolverFamily::SteadyCompressibleRans);
+        h.wizard.wizard.physics = Some(SolverFamily::SteadyCompressibleRans.physics_answers());
+        h.wizard.wizard.freestream_temperature_text = "226.51".into();
+        h.wizard.wizard.freestream_pressure_text = "1197".into();
+        h.wizard.wizard.inlet_velocity_text = "3620".into();
+        h.wizard.flow_calculator.value_text = "12".into();
+        assert_eq!(count(&mut h), 1);
+        h.wizard.wizard.inlet_velocity_text = "603".into();
+        h.wizard.flow_calculator.value_text = "2".into();
+        assert_eq!(count(&mut h), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// ADV-15: a stalled airfoil (18 degrees) with the steady solver shows one warning; its
+    /// offer switches to the time-accurate family and the warning goes.
+    #[test]
+    fn test_adv_15_stalled_airfoil_warns_and_offers_the_transient_solver() {
+        let dir = unique_dir("adv15");
+        let mut h = Harness::new(CaseSetupWizard::default(), dir.clone());
+        h.geometry = geometry_patches(&["airfoil"]);
+        h.size = egui::vec2(1600.0, 4000.0);
+        h.wizard.start(
+            SolverFamily::SteadyIncompressibleRans,
+            &[MeshPatch {
+                name: "airfoil".to_string(),
+                patch_type: Some("wall".to_string()),
+            }],
+        );
+        h.wizard.wizard.controls.angle_of_attack_text = "18".into();
+        h.wizard.step_index = 1;
+        let count = |shown: &[String]| {
+            shown
+                .iter()
+                .filter(|t| t.starts_with("Separated flow:"))
+                .count()
+        };
+        let shown = text_list(&h.settle());
+        assert_eq!(count(&shown), 1, "{shown:?}");
+        assert!(shown.iter().any(|t| t.contains("may not converge")));
+        h.click_text("Use pimpleFoam instead");
+        assert_eq!(
+            h.wizard.wizard.solver_family,
+            Some(SolverFamily::TransientIncompressibleRans)
+        );
+        assert_eq!(count(&text_list(&h.settle())), 0);
+        h.wizard.wizard.solver_family = Some(SolverFamily::SteadyIncompressibleRans);
+        h.wizard.wizard.controls.angle_of_attack_text = "4".into();
+        assert_eq!(count(&text_list(&h.settle())), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// ADV-05: the wall thermal choice on the Boundary Conditions step shows the inputs of the
+    /// chosen type.
+    #[test]
+    fn test_adv_05_wall_thermal_choice_on_the_boundary_conditions_step() {
+        let dir = unique_dir("adv05");
+        let mut h = Harness::new(CaseSetupWizard::default(), dir.clone());
+        h.geometry = geometry_patches(&["wing"]);
+        h.size = egui::vec2(1600.0, 4000.0);
+        h.wizard.start(
+            SolverFamily::SteadyCompressibleRans,
+            &[MeshPatch {
+                name: "wing".to_string(),
+                patch_type: Some("wall".to_string()),
+            }],
+        );
+        h.wizard.step_index = 1;
+        h.settle();
+        h.click_text(WallThermalKind::Adiabatic.label());
+        h.click_text(WallThermalKind::RadiativeEquilibrium.label());
+        assert_eq!(
+            h.wizard.wizard.wall_thermal,
+            WallThermalKind::RadiativeEquilibrium
+        );
+        let shown = text_list(&h.settle());
+        assert!(shown.iter().any(|t| t.starts_with("Wall emissivity")));
+        assert!(shown
+            .iter()
+            .any(|t| t.starts_with("Surroundings temperature")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

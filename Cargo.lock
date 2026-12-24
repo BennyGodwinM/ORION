@@ -237,6 +237,7 @@ dependencies = [
  "egui-wgpu",
  "egui_dock",
  "egui_plot",
+ "flate2",
  "geometry",
  "glam",
  "glow",
@@ -251,6 +252,7 @@ dependencies = [
  "project-store",
  "raw-window-handle 0.6.2",
  "regex",
+ "release-update",
  "rfd",
  "run-control",
  "serde",
@@ -260,10 +262,12 @@ dependencies = [
  "step-import",
  "stub-backend",
  "study",
+ "tempfile",
  "toml 0.8.2",
  "tracing",
  "tracing-subscriber",
  "wgpu",
+ "wiki",
  "windows-sys 0.61.2",
  "winresource",
  "wsl2-bridge",
@@ -1850,6 +1854,16 @@ checksum = "8be9f3dfaaffdae2972880079a491a1a8bb7cbed0b8dd7a347f668b4150a3b93"
 dependencies = [
  "event-listener 5.4.2",
  "pin-project-lite",
+]
+
+[[package]]
+name = "example-pack"
+version = "0.1.0"
+dependencies = [
+ "case-writer",
+ "meshing",
+ "serde",
+ "toml 0.8.2",
 ]
 
 [[package]]
@@ -5671,6 +5685,14 @@ name = "widestring"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "72069c3113ab32ab29e5584db3c6ec55d416895e60715417b5b883a357c3e471"
+
+[[package]]
+name = "wiki"
+version = "0.1.0"
+dependencies = [
+ "example-pack",
+ "serde_json",
+]
 
 [[package]]
 name = "winapi"

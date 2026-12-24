@@ -57,7 +57,7 @@ pub fn classify(relative: &str) -> Option<Group> {
     let file = parts.pop()?;
     let in_folder = |name: &str| parts.contains(&name);
     let extension = file.rsplit_once('.').map(|(_, e)| e).unwrap_or("");
-    if in_folder("wiki") {
+    if in_folder("wiki") || in_folder("help") {
         Some(Group::Wiki)
     } else if file == "glossary.csv" || in_folder("hover") {
         Some(Group::HoverSummaries)
@@ -213,6 +213,8 @@ mod tests {
     #[test]
     fn test_uix_38_files_are_grouped_by_path() {
         assert_eq!(classify("wiki/index.html"), Some(Group::Wiki));
+        // UIX-19: the installer puts the wiki in {app}\help.
+        assert_eq!(classify("help/terms/gci.html"), Some(Group::Wiki));
         assert_eq!(classify("Docs\\Wiki\\a\\b.css"), Some(Group::Wiki));
         assert_eq!(classify("data/glossary.csv"), Some(Group::HoverSummaries));
         assert_eq!(classify("hover/mesh.txt"), Some(Group::HoverSummaries));

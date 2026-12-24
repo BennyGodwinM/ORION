@@ -1,0 +1,31 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      transportProperties;
+}
+
+phases          (water vapour);
+phaseChangeTwoPhaseMixture SchnerrSauer;
+pSat            2339;
+sigma           0.0728;
+water
+{
+    transportModel  Newtonian;
+    nu              1.004e-6;
+    rho             998.2;
+}
+vapour
+{
+    transportModel  Newtonian;
+    nu              5.61e-4;
+    rho             0.01729;
+}
+SchnerrSauerCoeffs
+{
+    n               1.6e+13;
+    dNuc            2.0e-06;
+    Cc              1;
+    Cv              1;
+}

@@ -1,0 +1,15 @@
+id = "wedge-shock"
+title = "Oblique shock on a wedge (OpenFOAM v2406)"
+goal = "Find the highest pressure behind the shock of a Mach 3 wedge."
+catalogue = "Hypersonic and high-speed flow"
+app_versions = ">=0.1.0, <1.0.0"
+openfoam = ["v2406"]
+options = []
+run = [["blockMesh"], ["rhoCentralFoam"]]
+
+[expected]
+field = "p"
+reduce = "max"
+value = 371600.0
+tolerance_percent = 5.0
+unit = "Pa"

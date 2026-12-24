@@ -5,6 +5,10 @@
 //!   orion-release manifest <dir> <version> <notes-file>
 //!                                             write manifest.json + manifest.sig into <dir>;
 //!                                             the secret key is read from ORION_RELEASE_KEY
+//!                                             (channel: preview for a pre-release version,
+//!                                             else stable)
+//!   orion-release feed <out.json> <package-dir>...
+//!                                             write the feed a URL update source serves
 //!   orion-release verify <dir> <public-hex>   check signature and every file hash
 //!   orion-release apply <package-dir> <install-dir> <installed-version> <public-hex>
 //!   orion-release rollback <install-dir>
@@ -20,7 +24,7 @@ use release_update as ru;
 fn usage() -> ExitCode {
     eprintln!(
         "Error: invalid invocation. Usage: orion-release keygen | public-key | manifest <dir> <version> <notes-file> | \
-         verify <dir> <public-hex> | apply <package-dir> <install-dir> <installed-version> <public-hex> | \
+         feed <out.json> <package-dir>... | verify <dir> <public-hex> | apply <package-dir> <install-dir> <installed-version> <public-hex> | \
          rollback <install-dir>"
     );
     ExitCode::from(2)
@@ -75,6 +79,25 @@ fn main() -> ExitCode {
                     ExitCode::SUCCESS
                 }
                 Err(e) => fail(e),
+            }
+        }
+        (Some("feed"), n) if n >= 3 => {
+            let packages: Vec<_> = args[2..].iter().map(std::path::PathBuf::from).collect();
+            let feed = match ru::source::build_feed(&packages) {
+                Ok(f) => f,
+                Err(e) => return fail(e),
+            };
+            let written = serde_json::to_vec_pretty(&feed)
+                .map_err(std::io::Error::from)
+                .and_then(|body| std::fs::write(&args[1], body));
+            match written {
+                Ok(()) => {
+                    println!("feed {} releases", feed.releases.len());
+                    ExitCode::SUCCESS
+                }
+                Err(e) => fail(format!(
+                    "could not write the feed ({e}). Check the folder exists, then try again."
+                )),
             }
         }
         (Some("verify"), 3) => match ru::verify_package(Path::new(&args[1]), &args[2]) {

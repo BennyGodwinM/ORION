@@ -64,7 +64,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ARC-06 | P0  | 0   | I    | pitzDaily and stub backend                | Passing     |
 | ARC-07 | P0  | 2   | S    | pitzDaily exported to plain WSL terminal  | Passing     |
 | ARC-08 | P1  | 1   | I    | Project file round trip, version N to N+1 | Passing (spec in docs/project-file-format.md; version 0 files round trip with no value lost, see 7.4) |
-| ARC-09 | P1  | 1   | R    | Idle project open for 10 minutes          | Not started |
+| ARC-09 | P1  | 1   | R    | Idle project open for 10 minutes          | In progress (Linux, 10 minutes idle: 175 MB with an 8-triangle project, 514 MB with a 358,800-triangle surface; not measured on Windows, see 7.4) |
 | ARC-10 | P1  | 0   | U+I  | Per-module build in CI                    | In progress |
 
 ### 2.2 Baseline Behavior (BAS)
@@ -119,7 +119,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PRJ-03 | P1  | 6   | R    | 2 GB case copy                           | Passing     |
 | PRJ-04 | P2  | 6   | I    | 5-angle sweep                            | Passing     |
 | PRJ-05 | P0  | 3   | I    | Three runs, history vs logs              | Passing     |
-| PRJ-06 | P1  | 8a  | S    | motorBike import                         | Not started |
+| PRJ-06 | P1  | 8a  | S    | motorBike import                         | Passing     |
 | PRJ-07 | P0  | 3   | S    | pitzDaily exported to plain WSL terminal | Passing     |
 | PRJ-08 | P0  | 1   | S    | Scripted right-click menus               | Passing     |
 | PRJ-09 | P0  | 2   | U+V  | Flat plate reference area change         | Passing     |
@@ -385,10 +385,10 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-16 | P1  | 9   | S    | 20 main screens at 200 percent text scaling                                 | Passing     |
 | UIX-17 | P2  | 9   | A    | Accessibility scan of 20 main screens                                       | In progress |
 | UIX-18 | P1  | 9   | A    | Grey-scale screenshots of workflow bar, mesh report, residual plot          | Passing     |
-| UIX-19 | P1  | 9   | S    | Offline wiki open, page count, 20-term search                               | Not started |
-| UIX-20 | P1  | 9   | S    | Hover test on 200 links, link check                                         | Not started |
-| UIX-21 | P1  | 9   | A    | Example manifest check, 2 or more per solver type and application           | Not started |
-| UIX-22 | P1  | 9   | S    | 10 guides followed, 100 help buttons                                        | Not started |
+| UIX-19 | P1  | 9   | S    | Offline wiki open, page count, 20-term search. `crates/wiki` builds 306 files: 14 module and 114 term pages from `docs/wiki/glossary.csv` (.1, 0 missing); no edit control (.5, static test). Headless Chromium, `file://`, network blocked (`scripts/wiki_check.js`, Linux): opens in 103 ms (.2), slowest of 20 term searches 8.5 ms (.3), 0 of 304 pages fail (.4). The installer puts it in `{app}\help` (installer script test); the Windows installer workflow, which also checks the installed files, has not been run since | Passing |
+| UIX-20 | P1  | 9   | S    | Hover test on 200 links, link check. Slowest preview of 200 random links 68 ms in headless Chromium (.1, `scripts/wiki_check.js`); every link has a summary of 1 to 40 words and leads to a page (.2, .3, static test) | Passing |
+| UIX-21 | P1  | 9   | A    | Example manifest check, 2 or more per solver type and application. Manifest checks (UIX-21.1, .2, .4, .6) pass on 28 examples in docs/examples/pack/; runs took 2 to 320 s on a 4-core Linux machine, not the reference machine (.3); install with the pack (.5) awaits the Windows installer workflow | In progress |
+| UIX-22 | P1  | 9   | S    | 10 guides followed, 100 help buttons. Every example has a guide with expected result and tolerance (.1); all 146 help buttons open their own wiki page through "Open in wiki" (.4, click test); the wiki index links all 28 guides (.5). every guide's first step, File > Import OpenFOAM Case… on its `<id>.case` folder, opens the case in ORION for all 28 examples (.3, `uix_22_guides_open_their_case`). Left: no tester has followed 10 guides (.2) | In progress |
 | UIX-23 | P0  | 1   | S    | Theme switch timing, 10 OS theme changes                                    | Passing     |
 | UIX-24 | P1  | 7   | A    | Contrast scan of 20 screens (dark theme only since 22 Dec, see 7.4)         | Passing     |
 | UIX-25 | P1  | 7   | S    | 10-token theme file, 20 invalid theme files                                 | Passing     |
@@ -405,7 +405,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-36 | P0  | 2   | S    | Unit cube and sphere, 6 pick modes, box select                              | Passing     |
 | UIX-37 | P1  | 1   | A    | Panel audit, 20-option search                                               | Passing     |
 | UIX-38 | P1  | 9   | S    | Clean install, size script                                                  | In progress |
-| UIX-39 | P1  | 9   | S    | Example manifests, network trace of a full session                          | Not started |
+| UIX-39 | P1  | 9   | S    | Example manifests, network trace of a full session. Every manifest names the version range and OpenFOAM line (.1); the network trace of a session opening the wiki and 10 examples (.2) is not run | In progress |
 | UIX-40 | P1  | 7   | S    | Scripted monitor removal, scale-change test on 100 and 150 percent monitors | Not started |
 | UIX-41 | P1  | 1   | S    | Source scan, test-language audit of 20 screens, non-ASCII path run          | In progress |
 
@@ -416,10 +416,10 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                         | Status      |
 |--------|-----|-----|------|----------------------------------------|-------------|
 | ADV-01 | P1  | 8b  | V    | Blunt body, Mach 10                    | Passing     |
-| ADV-02 | P1  | 8b  | U    | Mach 12 at 30 km, Mach 2               | Not started |
+| ADV-02 | P1  | 8b  | U    | Mach 12 at 30 km, Mach 2               | Passing     |
 | ADV-03 | P0  | 4   | V    | Air viscosity at 300 K and 1000 K      | Passing     |
 | ADV-04 | P0  | 8b  | V    | Flat plate, Mach 6                     | Passing |
-| ADV-05 | P1  | 8b  | V    | Radiative-equilibrium wall             | Not started |
+| ADV-05 | P1  | 8b  | V    | Radiative-equilibrium wall             | Passing     |
 | ADV-06 | P1  | 8b  | V    | Wedge, Mach 3                          | Passing |
 | ADV-07 | P2  | 8b  | V    | Blunt body shock-fitting aid           | Not started |
 | ADV-08 | P1  | 8b  | V    | Known carbuncle case                   | In progress |
@@ -429,8 +429,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ADV-12 | P0  | 8a  | V    | Transonic airfoil, both solver choices | Passing     |
 | ADV-13 | P1  | 8a  | U    | Mach 0.1 compressible case             | Passing     |
 | ADV-14 | P1  | 8a  | V    | Flat plate transition                  | Passing     |
-| ADV-15 | P1  | 8a  | S    | Stalled airfoil                        | Not started |
-| ADV-16 | P2  | 8a  | U    | Moving ground wall                     | Not started |
+| ADV-15 | P1  | 8a  | S    | Stalled airfoil                        | Passing     |
+| ADV-16 | P2  | 8a  | U    | Moving ground wall                     | Passing     |
 | ADV-17 | P1  | 8a  | U    | Log-law profile at 10 heights          | Passing     |
 | ADV-18 | P0  | 5   | V    | Reference propeller                    | In progress |
 | ADV-19 | P1  | 8a  | V    | Actuator disk                          | Passing |
@@ -472,7 +472,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-10 | P1  | 6   | S    | Three-turbulence-model study                                                                                           | Passing     |
 | NUM-11 | P2  | 6   | U    | Linear test function                                                                                                   | Passing     |
 | NUM-12 | P0  | 6   | S    | CSV of 100 measured points                                                                                             | Passing     |
-| NUM-13 | P1  | 6   | V    | Every library case                                                                                                     | Not started |
+| NUM-13 | P1  | 6   | V    | Every library case                                                                                                     | Passing (`orion validate`, five cases on OpenFOAM v2406, command line only, see 7.4) |
 | NUM-14 | P1  | 6   | A    | Help text limits sections                                                                                              | Passing |
 | NUM-15 | P1  | 6   | S    | Credibility record of a run                                                                                            | Passing |
 | NUM-16 | P2  | 7   | V    | Flat plate                                                                                                             | Passing |
@@ -516,28 +516,28 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|---------------------------------------------------------------------------------------|-------------|
 | VER-01 | P0  | 9   | V    | 10 tutorial cases vs manual runs                                                      | In progress |
 | VER-02 | P0  | 0   | A    | CI suite with one test per P0 requirement                                             | In progress |
-| VER-03 | P0  | 9   | V    | Flat plate, cylinder, airfoil, step, wedge                                            | Not started |
+| VER-03 | P0  | 9   | V    | Flat plate, cylinder, airfoil, step, wedge                                            | Passing (five of five within tolerance on OpenFOAM v2406; the step is a numerical benchmark, see 7.4) |
 | VER-04 | P0  | 9   | F    | 1,000-trial stop test                                                                 | In progress |
 | VER-05 | P0  | 9   | K    | 72-hour soak                                                                          | Not started |
 | VER-06 | P0  | 9   | R    | Reference machine                                                                     | Not started |
 | VER-07 | P0  | 9   | S    | Clean Windows 10 and 11                                                               | Not started |
 | VER-08 | P0  | 9   | S    | Uninstall with test projects                                                          | In progress |
-| VER-09 | P1  | 9   | P    | Limit and out-of-range values                                                         | Not started |
+| VER-09 | P1  | 9   | P    | Limit and out-of-range values                                                         | Passing (`ver_09_range_test`: 387 limit values refused 0, 1,315 out-of-range values accepted 0; scope in 7.4) |
 | VER-10 | P1  | 9   | S    | Usability test, 5 new users                                                           | Not started |
 | VER-11 | P0  | 0   | A    | Document script check                                                                 | Passing     |
 | VER-12 | P1  | 9   | A    | This traceability table                                                               | In progress (tests and modules per row in traceability-tests.md; rows with a gap not yet 0) |
 | VER-13 | P1  | 9   | A    | Release notes and known issues                                                        | In progress |
-| VER-14 | P2  | 9   | S    | Forced crash consent prompt                                                           | Not started |
+| VER-14 | P2  | 9   | S    | Forced crash consent prompt                                                           | Passing     |
 | VER-15 | P0  | 9   | A    | Licence scan                                                                          | In progress |
 | VER-16 | P0  | 9   | A    | Windows signature check on installer and executables (certificate ordered in Phase 0) | Not started |
 | VER-17 | P1  | 9   | S    | Bad-signature update and rollback test                                                | In progress |
 | VER-18 | P0  | 9   | S    | One project per earlier released version, backup check                                | Passing     |
 | VER-19 | P1  | 0   | A    | Two builds on two machines, checksum compare                                          | Passing     |
-| VER-20 | P1  | 9   | A    | Release check of example results per solver type and application                      | Not started |
+| VER-20 | P1  | 9   | A    | Release check of example results per solver type and application                      | Passing     |
 | VER-21 | P1  | 9   | S    | Release script run on a clean runner from one tag                                     | In progress |
-| VER-22 | P1  | 9   | S    | 24-hour network trace with each of the 3 update sources                               | Not started |
-| VER-23 | P1  | 9   | S    | 10 scripted updates, with and without an active run                                   | Not started |
-| VER-24 | P2  | 9   | S    | Test feed of 5 stable and 5 preview releases                                          | Not started |
+| VER-22 | P1  | 9   | S    | 24-hour network trace with each of the 3 update sources                               | In progress |
+| VER-23 | P1  | 9   | S    | 10 scripted updates, with and without an active run                                   | Passing     |
+| VER-24 | P2  | 9   | S    | Test feed of 5 stable and 5 preview releases                                          | Passing     |
 
 ### 6.5 Military Standards Alignment (MIL)
 
@@ -667,5 +667,12 @@ Choices made by a session that could not ask, so work could go on. Each can be r
 | ADV-23 | "A sweep over tip speed ratio or advance ratio" and "the power coefficient curve is plotted". The real cases available here have no axial stream (the stirred-vessel tutorial). The plot is a file, not a screen. | Passing on: 8 values make 8 cases, 8 points read from real v2406 forces output on the MRF mixer swept over rotation rate (a third kind added beside the two named), plotted to `rotor-curve.svg`. The tip speed ratio and advance ratio kinds are checked at file level only (omega and the `0/U` speed written per case). | Run a real rotor in a stream through `orion rotor-sweep`, and add a plot to the Post-processing screen. |
 | ARC-08 | "A file that version N saves opens in version N+1 with no data loss." Only one format version (1) has been released and no build of a version 2 exists, so N is 0 (every file written before `format_version` existed) and N+1 is the current build. | ARC-08.1: `docs/project-file-format.md` is the published specification (envelope, checksum, every `state` key, sidecar files, versioning); `test_arc_08_the_published_format_spec_names_the_version_and_every_key` fails if a key of the recorded key tree or the current version number is missing from it. ARC-08.2: `test_arc_08_version_n_files_open_and_save_in_n_plus_1_with_no_data_loss` opens the four version 0 golden project files (real output of commits 7c0afdb and e6505f1), saves them with the current writer and compares every value of the old `state` with the new file. It found a real loss: a project from before per-patch refinement levels kept its one level pair only until the Mesh tab was shown, so saving before that dropped it; the pair is now written again until it is carried over. It also found that a roll-back or suppression wrote the project file without its format version and checksum (so the next open backed it up as a migration); it now writes the same envelope as a save. Numbers of `f32` fields come back as their exact `f64` widening (0.1 as 0.10000000149011612), which is the same stored value and is accepted. Row set to Passing. | Set the row back to In progress when format version 2 exists, and add a golden file written by version 1 to the test. The reader does not refuse a file from a newer version (it drops keys it does not know on the next save); a refusal or read-only open is not built. |
 | INT-21 | "The user shall select the installation for each project." The app had one choice for every project. | Settings > OpenFOAM, while a project is open, saves the choice with that project as well (`<name>.openfoam.json` beside the project file, so the project format, undo and change history are unchanged), and the page says so. Opening a project makes its saved installation the one meshing, runs and studies use; a project without the file (older, or new) is given the current choice. `test_int_21_each_project_uses_the_installation_chosen_for_it` lists v2406 and OpenFOAM 11, chooses 11 for one project and v2406 for another through the Settings page, and reopens them in turn: each uses its own (0 projects use another). Headless runs keep `--openfoam` or the app-wide choice. Row set to Passing. | Make `run-script` read the project's file too, if headless runs should follow the project. |
+| VER-14 | "Write a crash report only after the user agrees to send it", but a crashed program cannot ask. | Passing with this default (for Benny's review): a panic writes the report (error, recent log, application state) to `crash-pending` in ORION's own app data on this computer; at the next start a prompt offers **Save report…** (to a file the user chooses), **Delete report** or **Ask me later** (default). ORION never sends it. Proven by `cargo test -p app --test ver_14_crash_report` (forced panic, prompt text, nothing outside app data without consent). Native crashes (a graphics driver fault) write no report. | Say if even the local pending copy must go. |
+| VER-22 | The check asks for a 24-hour network trace with each source, and a newer signed package must be offered by the shipped build. | Built (Help > About > Check for Updates; Settings > All settings > Updates) and tested: None and a local folder never call the fetcher (the only internet socket), a URL check is exactly one `GET` with no data (10 checks recorded on a local TCP listener), the download and install happen only after confirmation. In progress: no 24-hour or system-level trace was run, and no release signing key exists yet, so a release build has no built-in public key and trusts no update. `https://` is not supported (no TLS stack); in-app install was not tried on a real Windows installation. | Create the `ORION_RELEASE_KEY` secret, then run the trace on Windows with an installed release and set Passing. |
+| PRJ-06 | "The import of the OpenFOAM motorBike tutorial opens with the geometry, the mesh, and the settings found. The case runs." The tutorial as shipped has no surface and no mesh in its folder: its `Allrun` copies the surface from the installation and makes the mesh. | The import is of the tutorial after its `Allrun` mesh steps (surface, blockMesh, snappyHexMesh, topoSet on 4 ranks, reconstructParMesh): 3 of 3 parts (331 653 surface triangles, 354 194 cells, settings), then 20 iterations through `run-script --headless` on 4 cores (`real_prj06_import_motorbike`, OpenFOAM v2406 on Linux with a `wsl.exe` shim; not run on Windows). Imported as shipped, only the settings are found and the report says what to run first. 67 of its 72 patch names hold `-`, `:` or `%`, which a project cannot hold, so Case Setup has no roles for them; the case files keep them. | Count the pristine tutorial as the pass case (ORION would have to run or imitate the `Allrun`), or widen the patch names a project accepts; set back to In progress until then. |
+| VER-09 | "Each setting" has no list, and some settings have no declared limit. | A setting is an application setting, a Case Setup field, a mesh setting, a run setting or a study setting. A side with no declared limit takes 1e12 and refuses only non-numbers. The parameters of the reference-case template panels (pipe, icing, heated plate and the like), the geometry tools' inputs and the snappyHexMesh tuning counts are outside the test. Settings now holds the run panel's limits for wall time (at most 525600 minutes) and memory cap (0.1 to 100000 GB). The run panel now holds the Settings limit for the convergence window (1000000). | Add the parameters to `crates/app/tests/ver_09_range_test.rs`; change the limits in `run_monitoring.rs`. |
+| ARC-09 | No Windows reference machine; the limit does not name a project size. | Measured the release build on Linux under Xvfb with software Vulkan and the stub backend, 10 minutes idle with a project open. Resident set: 175 MB (Pss 109 MB) with the 8-triangle import fixture, 514 MB (Pss 447 MB) with a 358,800-triangle surface. Software Vulkan keeps the viewport's buffers in process memory, so this is not the Windows working set. Left In progress. | Measure both on the Windows reference machine; if the large one is still over 250 MB, decide the project size the limit applies to or cut the mesh copies the app holds. |
+| VER-03 | The requirement asks for "known published results" and a "published tolerance" but names neither data nor numbers. | Flat plate: Blasius Cf, 1 percent. Cylinder Re 100: Williamson Strouhal number, 3 percent. NACA 0012 at 10.12 degrees: Ladson TM-4074 Cl, 3 percent. Step: Gartling's laminar Re 800 benchmark (numerical, not an experiment), 2 percent. Mach 3 wedge: NACA 1135 shock angle, 1 degree. Set before the first runs. | Edit `docs/verification/validation-library.toml`. A Driver and Seegmiller turbulent step needs a new case writer. |
+| NUM-13 | One step is not tied to the screen or the command line, and the library's content is not listed. | `orion validate <case-id>`, `--all` and `--list` on the command line, with the five VER-03 cases as the library. No screen in the application window yet. | Add a screen that calls `validation::run_library`. |
 | UIX-18 | "States a reviewer cannot identify in grey scale: 0" names a reviewer but no reviewer was available; the residual plot had no key at all (its lines were named only in the hover text), so even in colour a line could not be matched to its field. | The real app (test backend, 1024x768 and 1600x1000) was driven from geometry import to a converged run, and grey-scale screenshots of the workflow bar (complete, in progress, not started, has errors, the current step, a locked step), the mesh check report and the residual plot were reviewed by this session: every state is in words (step states, Pass / Pass (advisory), "Convergence state: 4 converged, 0 not converged, 0 diverging") or shape (the current step's pill). The residual plot now has a key beside each field's checkbox and the first four lines carry circle, square, diamond and triangle markers, because three of the four line lightnesses were hard to tell apart in the grey copy. The mesh report's Fail state was not reached with the test backend (its checkMesh always passes); the word Fail is covered by `test_uix_18_the_mesh_check_report_says_pass_or_fail_in_words`. Screenshots: project files `uix-18/`. For Benny's review: one reviewer (this session), not a panel. |
 | ADV-36 | "Within 3 percent of the Moody chart" for turbulent flow. The template's k-epsilon with wall functions stayed 2 to 3.4 percent below the chart on every mesh tried, and its real test had been loosened to 4 percent. | A smooth turbulent pipe is now k-omega SST resolved to the wall (first cell 0.5 wall units high, growth 1.07); a rough pipe and the bend keep k-epsilon with wall functions. The wall cell height was not tuned: on real v2406 every height from 0.1 to 1 wall units stayed inside 3 percent at Re 50000 and 500000 (2.6 below to 2.5 above), and 0.5 is the middle of that range (`docs/pipe-flow.md`). The real test is back to the requirement's 3 percent: laminar 0.14, Re 50000 0.09, Re 500000 1.06 percent (ORION's writer, uniform inlet, 4 m pipe). The result does not settle as the wall cell shrinks, so it is a band, not a converged value. |

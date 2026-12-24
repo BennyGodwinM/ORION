@@ -20,6 +20,10 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
                 "Run a case in the OpenFOAM container image",
             ),
             (
+                "validate",
+                "Run a validation case and compare with published data",
+            ),
+            (
                 "check-references",
                 "Check the written definition of each reference case",
             ),
@@ -54,6 +58,10 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
             (
                 "access-log",
                 "Show the access log of starts and cluster commands",
+            ),
+            (
+                "gpu-options",
+                "Say whether a GPU solver option is available",
             ),
         ],
     ),
@@ -168,6 +176,7 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
         "Export and share",
         &[
             ("export-case", "Export a clean, portable copy of a case"),
+            ("import-case", "Make a project from an OpenFOAM case folder"),
             ("export-mesh", "Write a case's mesh as a Gmsh or VTK file"),
             ("import-mesh", "Read a VTK mesh folder into a case"),
             (

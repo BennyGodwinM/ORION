@@ -310,6 +310,24 @@ A comparison of one setting over a written, meshed case: `--vary schemes` (first
 orion compare-study C:\cases\wing --setup wing-setup.toml --vary turbulence
 ```
 
+### validate
+
+Runs a case of the validation library and compares it with published data: it writes the case, meshes it, solves it and prints a table. The five cases are a flat plate, a cylinder, a NACA 0012 airfoil, a backward-facing step and a supersonic wedge. It needs OpenFOAM v2406. All five take about 15 minutes on one core each.
+
+| Option | Meaning |
+| --- | --- |
+| `<CASE_ID>` | `flat-plate`, `cylinder`, `airfoil`, `backward-step` or `wedge`. |
+| `--all` | Run every case. |
+| `--list` | List the cases with their published values, tolerances and citations. |
+| `--into <DIR>` | Folder for the case files. Default: a new `validation-run-<n>` folder. |
+| `--openfoam <D:V>` | The OpenFOAM installation. |
+
+Exit 0 when every case passes, 1 when one fails or cannot run, 2 for an unknown case.
+
+```text
+orion validate flat-plate --openfoam Ubuntu:v2406
+```
+
 ### check-references
 
 Reads the written definition of each reference case of an implementation phase and prints one line per case with its open data source, quantity and tolerance. Exit 0 when all five fields are filled for every case, 1 when one is blank, 2 for an unknown phase. This checks the reference-case catalogue, not your case. There is no `orion check <case>` command.

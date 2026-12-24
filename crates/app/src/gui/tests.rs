@@ -22294,3 +22294,90 @@ mod terminology_audit;
 // INT-07: the link to the CAD file and the offer to update the geometry.
 mod cad_link;
 mod mesh_export;
+
+/// VER-23: with a solver run active, the update offer warns in 10 of 10 trials, and installing
+/// does not stop the run.
+#[test]
+fn test_ver_23_ten_update_offers_during_a_run_warn_and_leave_it_running() {
+    use crate::screens::update_dialog::{Target, INSTALL_LABEL, RUN_ACTIVE_WARNING};
+    let (dir, _, _, mut app, ctx) = s04_app("ver23-run");
+    tall_window();
+    queue_stub_backends(&mut app, vec![StubBackend::new().with_keeps_running()]);
+    let output = frames_until_visible(&ctx, &mut app, &["Run"]);
+    press_and_release(&ctx, &mut app, &output, "Run");
+    assert!(app.run_monitoring.is_running());
+
+    for trial in 0..10 {
+        let root = dir.join(format!("update-{trial}"));
+        let (package, install) = (root.join("package"), root.join("install"));
+        std::fs::create_dir_all(&package).unwrap();
+        std::fs::create_dir_all(&install).unwrap();
+        std::fs::write(package.join("orion.exe"), "new").unwrap();
+        std::fs::write(install.join("orion.exe"), "old").unwrap();
+        let (secret, public) = release_update::generate_keypair();
+        release_update::write_signed_manifest(&package, "99.0.0", "What changed.", &secret)
+            .unwrap();
+        app.update.target = Target {
+            public_key: public,
+            installed_version: env!("CARGO_PKG_VERSION").to_string(),
+            program: Some(install.join("orion.exe")),
+            app_dir: Some(root.clone()),
+        };
+        use crate::app_settings::{UPDATE_LOCATION, UPDATE_SOURCE};
+        app.settings.set(UPDATE_SOURCE, "Local folder").unwrap();
+        app.settings
+            .set(UPDATE_LOCATION, package.to_str().unwrap())
+            .unwrap();
+        app.show_about = true;
+        let output = frames_until_visible(&ctx, &mut app, &["Check for Updates"]);
+        click(&ctx, &mut app, &output, "Check for Updates");
+        frames_until_visible(&ctx, &mut app, &[INSTALL_LABEL]);
+        // The dialog takes its final size over its first frames.
+        frame(&ctx, &mut app, vec![]);
+        let output = frame(&ctx, &mut app, vec![]);
+        assert!(painted(&output, RUN_ACTIVE_WARNING), "trial {trial}");
+        assert!(painted(&output, "What changed."), "trial {trial}");
+        click(&ctx, &mut app, &output, INSTALL_LABEL);
+        while app.update.busy() {
+            std::thread::sleep(Duration::from_millis(2));
+            frame(&ctx, &mut app, vec![]);
+        }
+        let after = frame(&ctx, &mut app, vec![]);
+        assert_eq!(
+            std::fs::read_to_string(install.join("orion.exe")).unwrap(),
+            "new",
+            "{:?}",
+            text_list(&after)
+        );
+        assert!(app.run_monitoring.is_running(), "trial {trial}");
+        app.update.open = false;
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PRJ-06 — Given a case folder of OpenFOAM files, When File > Import OpenFOAM Case… is chosen,
+/// Then the new project opens and a window says geometry, mesh and settings were found (3 of 3),
+/// and Run is open for the case as imported.
+#[test]
+fn test_prj_06_import_case_menu_opens_the_project_and_shows_what_was_found() {
+    let dir = std::env::temp_dir().join(format!("orion-prj06-gui-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut app = test_app();
+    let into = dir.clone();
+    app.case_import_dialog =
+        Box::new(move || Some((crate::case_import::tests::fixture(), into.clone())));
+    let ctx = egui::Context::default();
+    let id = app.native_menu.import_case_id.clone();
+    app.handle_menu_event(&id, false);
+    let _ = frames_until_visible(&ctx, &mut app, &["Imported OpenFOAM case"]);
+    let output = frames_until_visible(&ctx, &mut app, &["Recognised 3 of 3 parts.", "Close"]);
+    assert_eq!(app.open_project_name.as_deref(), Some("import_case"));
+    assert!(app.tab_enabled(3), "Run is open");
+    assert!(app.geometry.imported_mesh.is_some());
+    assert_eq!(app.case_setup.wizard.inlet_velocity_text, "20");
+    click(&ctx, &mut app, &output, "Close");
+    frame(&ctx, &mut app, vec![]);
+    assert!(app.case_import_report.is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}

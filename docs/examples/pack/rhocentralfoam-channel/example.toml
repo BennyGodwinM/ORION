@@ -1,0 +1,15 @@
+id = "rhocentralfoam-channel"
+title = "Supersonic flow in a channel (OpenFOAM v2406)"
+goal = "Find the highest pressure of the weak waves in a supersonic channel flow."
+catalogue = "rhoCentralFoam"
+app_versions = ">=0.1.0, <1.0.0"
+openfoam = ["v2406"]
+options = []
+run = [["blockMesh"], ["rhoCentralFoam"]]
+
+[expected]
+field = "p"
+reduce = "max"
+value = 103600.0
+tolerance_percent = 0.5
+unit = "Pa"

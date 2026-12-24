@@ -49,6 +49,17 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
 
+      - name: VER-22 public key for in-app updates (when a signing key is configured)
+        shell: pwsh
+        env:
+          ORION_RELEASE_KEY: ${{ secrets.ORION_RELEASE_KEY }}
+        run: |
+          if ($env:ORION_RELEASE_KEY) {
+            $pub = cargo run --release -q -p release-update -- public-key
+            if ($LASTEXITCODE) { throw "could not derive the update public key" }
+            "ORION_UPDATE_PUBLIC_KEY=$pub" >> $env:GITHUB_ENV
+          }
+
       - name: Build orion.exe
         env:
           ORION_BUILD_ID: ${{ github.sha }}
@@ -85,11 +96,20 @@ jobs:
           & $signtool.FullName sign /f "$env:RUNNER_TEMP\cert.pfx" /p $env:CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 target\release\orion.exe target\release\orion-step.exe
           if ($LASTEXITCODE) { throw "signtool failed" }
 
+      - name: UIX-19 build the offline help wiki
+        run: |
+          cargo run -q --release -p wiki -- build target\help
+          if ($LASTEXITCODE) { throw "the help wiki did not build" }
+
       - name: Install Inno Setup
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE) { throw "choco failed" } }
           if (-not (Test-Path $iscc)) { throw "ISCC.exe not found after install" }
+          # UIX-21: the example pack is unpacked with `extractarchive`, new in Inno Setup 6.5.
+          if ([version](Get-Item $iscc).VersionInfo.ProductVersion.Trim() -lt [version]'6.5.0') {
+            choco upgrade innosetup -y --no-progress; if ($LASTEXITCODE) { throw "choco failed" }
+          }
           "ISCC=$iscc" >> $env:GITHUB_ENV
 
       - name: Build the installer
@@ -97,6 +117,19 @@ jobs:
           & $env:ISCC /Qp "/DAppVersion=${{ steps.version.outputs.version }}" installer\orion.iss
           if ($LASTEXITCODE) { throw "ISCC failed" }
           Get-ChildItem target\installer
+
+      - name: UIX-21 example pack beside the installer
+        run: |
+          cargo run -q --release -p example-pack -- check
+          if ($LASTEXITCODE) { throw "the example pack has problems" }
+          7z a "target\installer\orion-examples-${{ steps.version.outputs.version }}.7z" .\docs\examples\pack\* | Out-Null
+          if ($LASTEXITCODE) { throw "7z failed" }
+
+      - name: VER-20 release check of the example results (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          cargo run -q --release -p example-pack -- release-check
+          if ($LASTEXITCODE) { throw "release refused: an example has no passing run" }
 
       - name: Sign the installer (when a certificate is configured, VER-16)
         if: env.HAS_CERT == 'true'
@@ -130,6 +163,14 @@ jobs:
           $line = (& "$dir\orion.exe" --version | Out-String).Trim()
           if ($line -ne "orion v${{ steps.version.outputs.version }}") { throw "installed orion --version printed '$line'" }
           Get-ChildItem $dir
+          # UIX-19: the whole help wiki is on the disk after the install.
+          $wiki = (Resolve-Path target\help).Path
+          $lost = Get-ChildItem $wiki -Recurse -File | Where-Object { -not (Test-Path (Join-Path "$dir\help" $_.FullName.Substring($wiki.Length + 1))) }
+          if ($lost -or -not (Test-Path "$dir\help\index.html")) { throw "help wiki files are missing after the install" }
+          # UIX-21.5: every file of the pack is on the disk after an install with the examples.
+          $pack = (Resolve-Path docs\examples\pack).Path
+          $missing = Get-ChildItem $pack -Recurse -File | Where-Object { -not (Test-Path (Join-Path "$dir\examples" $_.FullName.Substring($pack.Length + 1))) }
+          if ($missing) { $missing.Name; throw "$($missing.Count) example files are missing after the install" }
 
       - name: ARC-01 / ARC-02 / UIX-38 scans of the installed folder
         run: |
@@ -195,6 +236,7 @@ jobs:
           Copy-Item crates\app\src\bundled_assets.txt "$pkg\THIRD-PARTY-ASSETS.txt"
           foreach ($l in Get-ChildItem installer\licences -File) { Copy-Item $l.FullName "$pkg\LICENCE-$($l.Name)" }
           Copy-Item CHANGELOG.md "$pkg\RELEASE-NOTES.md"
+          Copy-Item -Recurse target\help "$pkg\help"
           & $tool manifest $pkg $v CHANGELOG.md
           if ($LASTEXITCODE) { throw "orion-release manifest failed" }
           # Verify the way the updater does (public key only), then compare each hash by an
@@ -230,6 +272,7 @@ jobs:
           $v = '${{ steps.version.outputs.version }}'
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target\installer\orion-$v-setup.exe dist\
+          Copy-Item target\installer\orion-examples-$v.7z dist\
           # orion.exe and orion-step.exe are delivered inside the installer; their hashes are listed too.
           & target\release\orion.exe version-description dist\orion-$v-setup.exe target\release\orion.exe target\release\orion-step.exe dist\ORION-$v-tool-qualification-kit.md dist\ORION-$v-test-results.txt --out dist\ORION-$v-version-description.md 2>&1 | Out-String | Write-Host
           if ($LASTEXITCODE) { throw "version-description failed" }

@@ -696,6 +696,9 @@ pub(crate) mod tests {
                     turbulence_intensity_text: "1".to_string(),
                     turbulence_length_scale_text: "0.07".to_string(),
                     kinematic_viscosity_text: "1.5e-5".to_string(),
+                    wall_thermal: case_writer::wall_thermal::WallThermalKind::RadiativeEquilibrium,
+                    wall_emissivity_text: "0.8".to_string(),
+                    surroundings_temperature_text: "250".to_string(),
                     unit_system: case_writer::units::UnitSystem::Imperial,
                     ..WizardState::default()
                 },

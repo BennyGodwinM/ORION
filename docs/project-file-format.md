@@ -244,9 +244,12 @@ case_setup.wizard.schemes.grad_scheme: string
 case_setup.wizard.schemes.laplacian_scheme: string
 case_setup.wizard.schemes.turbulence_model: string
 case_setup.wizard.solver_family: string
+case_setup.wizard.surroundings_temperature_text: string
 case_setup.wizard.turbulence_intensity_text: string
 case_setup.wizard.turbulence_length_scale_text: string
 case_setup.wizard.unit_system: string
+case_setup.wizard.wall_emissivity_text: string
+case_setup.wizard.wall_thermal: string
 case_setup.wizard.wall_treatment: string
 case_setup.written_stamp: integer
 geometry: object

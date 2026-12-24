@@ -1,0 +1,49 @@
+{
+  "condition": {
+    "envelope": "AppendixCContinuousMaximum",
+    "liquid_water_content_g_m3": 0.5,
+    "median_volume_diameter_um": 20.0,
+    "temperature_c": -10.0,
+    "exposure_s": 60.0
+  },
+  "speed_m_s": 50.0,
+  "flow_direction": [
+    1.0,
+    0.0,
+    0.0
+  ],
+  "pressure_pa": 101325.0,
+  "droplet_density_kg_m3": 1000.0,
+  "air_viscosity_pa_s": null,
+  "window": {
+    "origin": [
+      -0.4,
+      -0.05,
+      0.0
+    ],
+    "u_extent": [
+      0.0,
+      0.1,
+      0.0
+    ],
+    "u_count": 100,
+    "v_extent": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "v_count": 1,
+    "depth_m": 0.1
+  },
+  "release_velocity_m_s": null,
+  "gravity_m_s2": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "delta_t_s": 0.00005,
+  "end_time_s": 0.05,
+  "ice_patches": [
+    "cylinder"
+  ]
+}

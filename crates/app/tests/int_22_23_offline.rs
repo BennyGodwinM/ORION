@@ -84,7 +84,7 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 #[test]
-fn only_the_single_instance_socket_uses_the_network_api() {
+fn only_the_single_instance_socket_and_the_chosen_update_url_use_the_network_api() {
     let mut files = Vec::new();
     rust_files(&workspace_root().join("crates"), &mut files);
     let mut users = Vec::new();
@@ -98,16 +98,23 @@ fn only_the_single_instance_socket_uses_the_network_api() {
             users.push((file, production.to_string()));
         }
     }
-    let names: Vec<String> = users
+    let mut names: Vec<String> = users
         .iter()
         .map(|(f, _)| f.file_name().unwrap().to_string_lossy().into_owned())
         .collect();
+    names.sort();
+    // VER-22: `update_http.rs` reads the update URL the user chose and sends nothing else
+    // (its unit test records the exact request bytes).
     assert_eq!(
         names,
-        ["single_instance.rs"],
-        "INT-23: only the single-instance hand-off may open a socket"
+        ["single_instance.rs", "update_http.rs"],
+        "INT-23: only the single-instance hand-off and the update check may open a socket"
     );
-    let text = &users[0].1;
+    let text = &users
+        .iter()
+        .find(|(f, _)| f.ends_with("single_instance.rs"))
+        .unwrap()
+        .1;
     for line in text.lines() {
         if line.contains("bind(") || line.contains("connect") {
             assert!(

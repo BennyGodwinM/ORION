@@ -181,6 +181,8 @@ pub fn button(ui: &mut egui::Ui, option_id: &str) -> Option<egui::Response> {
                 ui.label(egui::RichText::new(heading).strong());
                 ui.label(text);
             }
+            ui.add_space(6.0);
+            crate::wiki_link::button(ui, &format!("options/{}.html", help.id));
         },
     );
     Some(response)

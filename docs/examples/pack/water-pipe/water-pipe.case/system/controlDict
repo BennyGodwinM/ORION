@@ -1,0 +1,55 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+
+application     simpleFoam;
+startFrom       startTime;
+startTime       0;
+stopAt          endTime;
+endTime         6000;
+deltaT          1;
+writeControl    timeStep;
+writeInterval   6000;
+purgeWrite      0;
+writeFormat     ascii;
+writePrecision  10;
+writeCompression off;
+timeFormat      general;
+timePrecision   6;
+runTimeModifiable true;
+
+functions
+{
+    surfaceAverage_inlet
+    {
+        // ORION: PHY-21 function object (rewritten on Solve)
+        type            surfaceFieldValue;
+        libs            ("libfieldFunctionObjects.so");
+        writeFields     no;
+        log             no;
+        regionType      patch;
+        name            inlet;
+        operation       areaAverage;
+        fields          (p U);
+        writeControl    timeStep;
+        writeInterval   1;
+    }
+    surfaceAverage_outlet
+    {
+        // ORION: PHY-21 function object (rewritten on Solve)
+        type            surfaceFieldValue;
+        libs            ("libfieldFunctionObjects.so");
+        writeFields     no;
+        log             no;
+        regionType      patch;
+        name            outlet;
+        operation       areaAverage;
+        fields          (p U);
+        writeControl    timeStep;
+        writeInterval   1;
+    }
+}

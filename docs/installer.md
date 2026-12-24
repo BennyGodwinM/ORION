@@ -13,6 +13,7 @@ all-users install in the first dialog):
 | --- | --- |
 | `orion.exe` | the application (every resource, help page and icon is compiled into it, ARC-01) |
 | `OPENFOAM-NOTICE.txt` | the OpenFOAM licence and non-endorsement notice, also shown before installing (INT-20) |
+| `help\` | the offline help wiki (UIX-19): HTML pages, one style sheet and two scripts for the browser, built by `cargo run -p wiki -- build target\help` before the installer is compiled |
 | `THIRD-PARTY-LICENCES.txt` | the licence list the About window shows |
 | `RELEASE-NOTES.md` | `CHANGELOG.md` |
 | `unins000.exe`, `unins000.dat` | the uninstaller |
@@ -20,6 +21,13 @@ all-users install in the first dialog):
 plus a Start menu shortcut (and a desktop shortcut when chosen) and a per-user Apps & features
 entry. OpenFOAM and WSL2 are not installed (ARC-02 excludes them); the notice page says how to get
 them.
+
+**Example cases** (UIX-21) are an optional component, selected by default in a full
+installation. Setup unpacks them into the `examples` folder of the installation from the pack file
+`orion-examples-<version>.7z` that ships beside the setup program; without that file the
+installation goes on without examples. The workflow builds the pack from `docs/examples/pack/`,
+checks it (`cargo run -p example-pack -- check`), and compares the installed files with it. Building
+the installer needs Inno Setup 6.5 or later (`extractarchive`).
 
 The uninstaller removes exactly those files. Projects, cases and `%APPDATA%\ORION` (settings,
 logs, recovery files) stay on the disk (VER-08).
@@ -59,7 +67,9 @@ platform (notice text equals the About window's, no administrator-only paths, no
   `secret=` value as the repository secret `ORION_RELEASE_KEY`, and keep the `public=` value for
   the key built into ORION. Without the secret, a tag release fails on purpose and other runs sign
   with a throwaway key (the step summary says so).
-- The update check, source setting and install step inside the application (VER-17, VER-22):
-  `crates/release-update` verifies and applies a package and rolls back (`orion-release apply`,
-  `rollback`), but the app does not call it yet, and the public key is not built in yet.
+- The update check and install are in the application (Help > About > Check for Updates,
+  VER-22..24). The release build reads the public key from `ORION_UPDATE_PUBLIC_KEY`, which the
+  installer workflow derives from `ORION_RELEASE_KEY`; a build without it trusts no update. An
+  in-app install on a real Windows installation has not been tried, and a per-machine install
+  needs write access to the install folder.
 - The clean-machine MIL-15 run with a file-system monitor.

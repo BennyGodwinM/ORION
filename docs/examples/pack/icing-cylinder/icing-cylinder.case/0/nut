@@ -1,0 +1,32 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      nut;
+}
+
+dimensions      [0 2 -1 0 0 0 0];
+internalField   uniform 1.2e-4;
+
+boundaryField
+{
+    farfield
+    {
+        type            freestream;
+        freestreamValue uniform 1.2e-4;
+    }
+    cylinder
+    {
+        type            nutUSpaldingWallFunction;
+        value           uniform 1.2e-4;
+    }
+    front
+    {
+        type            empty;
+    }
+    back
+    {
+        type            empty;
+    }
+}

@@ -1,1 +1,3 @@
 crates/app/tests/golden/** -text
+# The example pack is run by OpenFOAM under WSL2: LF line endings on every checkout.
+docs/examples/pack/** text eol=lf

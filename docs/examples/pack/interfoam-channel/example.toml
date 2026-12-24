@@ -1,0 +1,15 @@
+id = "interfoam-channel"
+title = "Water flowing into air in a channel (OpenFOAM v2406)"
+goal = "Find how much of the domain holds water after 0.1 s in a channel."
+catalogue = "interFoam"
+app_versions = ">=0.1.0, <1.0.0"
+openfoam = ["v2406"]
+options = []
+run = [["blockMesh"], ["interFoam"]]
+
+[expected]
+field = "alpha.water"
+reduce = "mean"
+value = 0.5
+tolerance_percent = 2.0
+unit = "(fraction)"

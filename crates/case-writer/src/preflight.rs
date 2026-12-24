@@ -364,7 +364,7 @@ pub fn check_case(case_dir: &Path) -> Vec<PreflightProblem> {
             });
             continue;
         };
-        let top = entries(&tokenize(&text));
+        let top = entries(&expanded_tokens(case_dir, &relative, &text, 0));
         if !top
             .iter()
             .any(|e| e.key == "internalField" && !e.value.is_empty())
@@ -414,6 +414,138 @@ pub fn check_case(case_dir: &Path) -> Vec<PreflightProblem> {
     }
     problems.extend(check_schemes(case_dir));
     problems
+}
+
+/// How deep `#include` files are followed.
+const MAX_INCLUDE_DEPTH: usize = 5;
+
+/// The tokens of a case file with each `#include "file"` (also `#sinclude` /
+/// `#includeIfPresent`) replaced by the included file's tokens. Only files inside the case
+/// folder are followed, relative to the including file; anything else (`#includeEtc`, a path
+/// out of the case, a missing file) stays as the directive.
+fn expanded_tokens(case_dir: &Path, relative: &str, text: &str, depth: usize) -> Vec<Token> {
+    let tokens = tokenize(text);
+    let mut out = Vec::with_capacity(tokens.len());
+    let mut i = 0;
+    while i < tokens.len() {
+        let include = matches!(&tokens[i], Token::Word(w)
+            if w == "#include" || w == "#sinclude" || w == "#includeIfPresent");
+        if include && depth < MAX_INCLUDE_DEPTH {
+            if let Some(Token::Str(file)) = tokens.get(i + 1) {
+                let file = Path::new(file);
+                let inside = file.components().all(|c| {
+                    matches!(
+                        c,
+                        std::path::Component::Normal(_) | std::path::Component::CurDir
+                    )
+                });
+                let target = Path::new(relative)
+                    .parent()
+                    .unwrap_or(Path::new(""))
+                    .join(file);
+                if let (true, Some(target)) = (inside, target.to_str()) {
+                    if let Ok(included) = std::fs::read_to_string(case_dir.join(target)) {
+                        out.extend(expanded_tokens(case_dir, target, &included, depth + 1));
+                        i += 2;
+                        continue;
+                    }
+                }
+            }
+        }
+        out.push(tokens[i].clone());
+        i += 1;
+    }
+    out
+}
+
+/// A case dictionary read for its values (PRJ-06, importing a case): `#include` files are
+/// followed and `$name` is replaced by the top-level entry `name`. It does not evaluate
+/// `#calc` or other code.
+pub struct CaseDict {
+    top: Vec<Entry>,
+    variables: Vec<Entry>,
+}
+
+impl CaseDict {
+    /// The dictionary at the case-relative path `relative`; `None` when it cannot be read.
+    pub fn read(case_dir: &Path, relative: &str) -> Option<CaseDict> {
+        let text = std::fs::read_to_string(case_dir.join(relative)).ok()?;
+        let top = entries(&expanded_tokens(case_dir, relative, &text, 0));
+        Some(CaseDict {
+            variables: top.clone(),
+            top,
+        })
+    }
+
+    fn entry(&self, path: &[&str]) -> Option<Entry> {
+        let mut level = self.top.clone();
+        let (last, parents) = path.split_last()?;
+        for key in parents {
+            let block = level.iter().rev().find(|e| e.key == *key)?.block.clone()?;
+            level = entries(&block);
+        }
+        level.into_iter().rev().find(|e| e.key == *last)
+    }
+
+    fn words_of(&self, value: &[Token], depth: usize) -> Vec<String> {
+        let mut out = Vec::new();
+        for token in value {
+            let (Token::Word(w) | Token::Str(w)) = token else {
+                continue;
+            };
+            match w.strip_prefix('$') {
+                Some(name) if depth < MAX_INCLUDE_DEPTH => {
+                    match self.variables.iter().rev().find(|e| e.key == name) {
+                        Some(e) => out.extend(self.words_of(&e.value, depth + 1)),
+                        None => out.push(w.clone()),
+                    }
+                }
+                _ => out.push(w.clone()),
+            }
+        }
+        out
+    }
+
+    /// The words of the entry at `path` (parentheses and brackets dropped), or `None`.
+    pub fn words(&self, path: &[&str]) -> Option<Vec<String>> {
+        let entry = self.entry(path)?;
+        let words = self.words_of(&entry.value, 0);
+        (!words.is_empty()).then_some(words)
+    }
+
+    /// The entry at `path` as one string, words separated by spaces.
+    pub fn text(&self, path: &[&str]) -> Option<String> {
+        self.words(path).map(|w| w.join(" "))
+    }
+
+    /// The `boundaryField` entry that applies to `patch`, as its `type` and the words of its
+    /// `value`: the entry named after the patch, else the last group or pattern that covers it.
+    pub fn boundary_condition(&self, patch: &MeshPatch) -> Option<(String, Vec<String>)> {
+        let conditions = entries(&self.entry(&["boundaryField"])?.block?);
+        let block = conditions
+            .iter()
+            .rev()
+            .find(|e| e.block.is_some() && e.key == patch.name)
+            .or_else(|| {
+                conditions
+                    .iter()
+                    .rev()
+                    .find(|e| e.block.is_some() && covers(&e.key, e.quoted, patch))
+            })?
+            .block
+            .clone()?;
+        let inner = entries(&block);
+        let find = |key: &str| {
+            inner
+                .iter()
+                .find(|e| e.key == key)
+                .map(|e| self.words_of(&e.value, 0))
+        };
+        Some((
+            find("type")?.first()?.clone(),
+            find("value").unwrap_or_default(),
+        ))
+    }
 }
 
 /// PHY-23: `system/fvSchemes` has all six sections, none empty, and — with `divSchemes

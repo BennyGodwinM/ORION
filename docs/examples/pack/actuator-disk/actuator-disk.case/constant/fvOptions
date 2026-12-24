@@ -1,0 +1,28 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvOptions;
+}
+
+disk
+{
+    type            actuationDiskSource;
+    variant         Froude;
+    selectionMode   cellZone;
+    cellZone        disk;
+    diskArea        4.363323129985824e-2;
+    diskDir         (1 0 0);
+    Cp              0.5625;
+    Ct              0.75;
+    sink            true;
+    monitorMethod   points;
+    monitorCoeffs
+    {
+        points
+        (
+            (-6 0.5 0)
+        );
+    }
+}
