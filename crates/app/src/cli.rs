@@ -1077,6 +1077,35 @@ pub enum Command {
         #[arg(long, value_name = "S")]
         end_time: Option<f64>,
     },
+    /// ADV-26: write the Eglin wing, pylon and finned store release case.
+    ///
+    /// Writes the settling stage into CASE: the wing, pylon and store surfaces (the store at its
+    /// published position at the end of the ejector stroke), meshing dictionaries and a held store.
+    /// Run `blockMesh`, `snappyHexMesh -overwrite`, `createPatch -overwrite` and `rhoPimpleFoam`
+    /// there. Then `--release` switches the case to second-order settling; run `rhoPimpleFoam`
+    /// again. Then `--release` again releases the store on a moving mesh; run `rhoPimpleFoam` again.
+    /// Then `--report` compares the store path with the published one. Exit
+    /// 0 on success, 1 when an input is invalid or a stage is missing (stderr names the fix).
+    #[command(hide = true)]
+    StoreSeparation {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Move a settled case on: to second-order settling, then to the released store.
+        #[arg(long, conflicts_with = "report")]
+        release: bool,
+        /// Compare the released run's store path with the published path.
+        #[arg(long)]
+        report: bool,
+        /// Release time, s: a published time (default 0.06, the end of the ejector stroke).
+        #[arg(long, value_name = "S")]
+        start_time: Option<f64>,
+        /// End time, s (default 0.33, the end of the published path).
+        #[arg(long, value_name = "S")]
+        end_time: Option<f64>,
+        /// Coarsen every refinement level by this many steps, for a quick trial (default 0).
+        #[arg(long, value_name = "N")]
+        coarsen: Option<u32>,
+    },
     /// ADV-21: write a case with several rotors at their own speeds.
     ///
     /// Writes a box of air with flat pitched blades on each rotor, a rotating zone per rotor in
@@ -3900,6 +3929,77 @@ pub fn fsi_flap(case: &std::path::Path, spec: &meshing::fsi_flap::FlapSpec, repo
             println!(
                 "fsi-flap: coupled case written ({} s, time window {} s). Run blockMesh and pimpleFoam in fluid/. At the same time, run ccx_preCICE -i flap -precice-participant Solid in solid/.",
                 spec.end_time_s, spec.time_window_s
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-26: `orion store-separation` — see `Command::StoreSeparation`.
+pub fn store_separation(
+    case: &std::path::Path,
+    spec: &meshing::store_separation::StoreSpec,
+    release: bool,
+    report: bool,
+) -> i32 {
+    use meshing::store_separation::{
+        describe, start_release, store_report, write_store_case, ReleaseStep, TOLERANCE_PERCENT,
+    };
+    if report {
+        return match store_report(case) {
+            Ok(r) => {
+                println!("store-separation: time (s), centre of gravity X Y Z (ft) and yaw pitch roll (deg), computed then published, miss (ft)");
+                for p in &r.points {
+                    println!(
+                        "{:.2}  {:+.2} {:+.2} {:+.2}  {:+.2} {:+.2} {:+.2}   {:+.2} {:+.2} {:+.2}  {:+.2} {:+.2} {:+.2}   {:.3}",
+                        p.time_s,
+                        p.computed[0], p.computed[1], p.computed[2], p.computed[3], p.computed[4], p.computed[5],
+                        p.published[0], p.published[1], p.published[2], p.published[3], p.published[4], p.published[5],
+                        p.miss_ft
+                    );
+                }
+                println!(
+                    "store-separation: largest path miss {:.2} percent of the {:.2} ft published travel, within {TOLERANCE_PERCENT} needed; {} (gravity alone: {:.1} percent)",
+                    r.path_error_percent,
+                    r.travel_ft,
+                    if r.passes() { "pass" } else { "not met" },
+                    r.gravity_only_error_percent
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    if release {
+        return match start_release(case) {
+            Ok(ReleaseStep::SecondOrderSettle) => {
+                println!("store-separation: first settling part done; the case now settles with second-order schemes. Run rhoPimpleFoam again, then this command with --release again.");
+                EXIT_SUCCESS
+            }
+            Ok(ReleaseStep::Released(s)) => {
+                println!("store-separation: store released at {} s on a moving mesh. Run rhoPimpleFoam to {} s.", s.start_time_s, s.end_time_s);
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_store_case(case, spec) {
+        Ok(()) => {
+            println!(
+                "store-separation: {} Run blockMesh, snappyHexMesh -overwrite, createPatch -overwrite and rhoPimpleFoam to settle the flow. Then run this command with --release.",
+                describe(spec)
             );
             EXIT_SUCCESS
         }
@@ -7811,6 +7911,36 @@ mod tests {
             EXIT_OPERATIONAL_FAILURE
         );
         std::fs::remove_dir_all(&base).ok();
+    }
+
+    /// ADV-26: `orion store-separation` writes the settling stage, refuses to release an unmeshed
+    /// case and to report a missing run, and refuses a release time that is not published.
+    #[test]
+    fn test_adv_26_store_separation_command() {
+        use meshing::store_separation::StoreSpec;
+        let dir = std::env::temp_dir().join(format!("orion-store-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let spec = StoreSpec::default();
+        assert_eq!(store_separation(&dir, &spec, false, false), EXIT_SUCCESS);
+        assert!(dir.join("constant/triSurface/storeFins.stl").exists());
+        assert!(dir.join("system/snappyHexMeshDict").exists());
+        assert_eq!(
+            store_separation(&dir, &spec, true, false),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert_eq!(
+            store_separation(&dir, &spec, false, true),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        let bad = StoreSpec {
+            start_time_s: 0.055,
+            ..spec
+        };
+        assert_eq!(
+            store_separation(&dir.join("bad"), &bad, false, false),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// ADV-14: `orion flat-plate` writes the case, reports a missing run as 1 and a turbulence

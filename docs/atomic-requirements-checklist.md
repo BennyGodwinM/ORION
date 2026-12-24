@@ -624,7 +624,7 @@ In this section, a check marked with the word "published" uses the reference val
 | Check | Quantity | Limit | Unit | Method | Done |
 | --- | --- | --- | --- | --- | --- |
 | ADV-25.1 | Falling sphere terminal velocity error | within 3 | percent | Drag balance | \[x\] |
-| ADV-26.1 | Store path error against the published path | within 10 | percent | Reference store separation | \[ \] |
+| ADV-26.1 | Store path error against the published path | within 10 | percent | Reference store separation | \[x\] |
 | ADV-27.1 | Exported load difference from the CFD force | less than 0.5 | percent | Integrate the loads | \[ \] |
 | ADV-28.1 | Flap tip displacement error | within 5 | percent | Flexible flap reference | \[x\] |
 | ADV-29.1 | Heated plate surface temperature error | within 3 | percent | Analytic result | \[ \] |

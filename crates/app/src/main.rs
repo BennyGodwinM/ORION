@@ -734,6 +734,31 @@ fn main() {
             }
             std::process::exit(cli::fsi_flap(&case, &spec, report));
         }
+        Some(Command::StoreSeparation {
+            case,
+            release,
+            report,
+            start_time,
+            end_time,
+            coarsen,
+        }) => {
+            logging::init();
+            let mut spec = meshing::store_separation::StoreSpec::default();
+            if let Some(v) = start_time {
+                spec.start_time_s = v;
+            }
+            if let Some(v) = end_time {
+                spec.end_time_s = v;
+            }
+            if let Some(c) = coarsen {
+                let c = c.min(spec.wing_level);
+                spec.wing_level -= c;
+                spec.store_level -= c;
+                spec.fin_level -= c;
+                spec.path_level -= c.min(spec.path_level);
+            }
+            std::process::exit(cli::store_separation(&case, &spec, release, report));
+        }
         Some(Command::RotorPerformance {
             case,
             patches,
