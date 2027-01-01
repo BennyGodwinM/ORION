@@ -4,6 +4,7 @@
 
 use clap::{Command, CommandFactory};
 use regex::Regex;
+use std::sync::LazyLock;
 
 /// The command groups of `orion --help`: a heading, then each command with its one-line summary.
 /// Every subcommand must be listed once (a test checks this).
@@ -354,40 +355,38 @@ fn code_pattern() -> &'static str {
     r"(?:TOR-\d+-[A-Za-z0-9]+|ORN-C-\d+|(?:ARC|BAS|GEO|MSH|PHY|ADV|RUN|MON|PST|NUM|INT|PRJ|REL|UIX|VER|MIL|FAA)-\d+(?:\.\d+)?)"
 }
 
-/// `text` without requirement and test codes: a code (or several) in brackets, or leading a
-/// sentence with its colon, goes with its punctuation.
-pub fn without_codes(text: &str) -> String {
+/// The patterns `without_codes` applies, in order, with what each match becomes. Compiled once:
+/// ARC-03, the command is built on every start, and compiling these for each of its several
+/// hundred help texts took most of the time to the first frame.
+static CODE_REMOVALS: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
     let code = code_pattern();
     let group = format!(r"{code}(?:\s*[/,]\s*{code})*");
-    let steps = [
+    [
         (format!(r"\s*\(\s*{group}\s*\)"), ""),
         (format!(r"\s*\(\s*{group}\s*[,;]\s*"), " ("),
         (format!(r"{group}\s*:\s*"), ""),
         (format!(r"{group}\.?\s*"), ""),
-    ];
+        // Tidy what the removals leave behind.
+        (r"\.\s*\.".to_string(), "."),
+        (r"[ \t]{2,}".to_string(), " "),
+        (r"\s+\.".to_string(), "."),
+        (r"\(\s+".to_string(), "("),
+        (r"\s+\)".to_string(), ")"),
+    ]
+    .into_iter()
+    .map(|(pattern, with)| (Regex::new(&pattern).expect("a fixed pattern"), with))
+    .collect()
+});
+
+/// `text` without requirement and test codes: a code (or several) in brackets, or leading a
+/// sentence with its colon, goes with its punctuation.
+pub fn without_codes(text: &str) -> String {
     let mut out = text.to_string();
-    for (pattern, with) in steps {
-        out = Regex::new(&pattern)
-            .expect("a fixed pattern")
-            .replace_all(&out, with)
-            .into_owned();
-    }
-    // Tidy what the removals leave behind.
-    for (pattern, with) in [
-        (r"\.\s*\.", "."),
-        (r"[ \t]{2,}", " "),
-        (r"\s+\.", "."),
-        (r"\(\s+", "("),
-        (r"\s+\)", ")"),
-    ] {
-        out = Regex::new(pattern)
-            .expect("a fixed pattern")
-            .replace_all(&out, with)
-            .into_owned();
+    for (pattern, with) in CODE_REMOVALS.iter() {
+        out = pattern.replace_all(&out, *with).into_owned();
     }
     out.trim().to_string()
 }
-
 /// `orion`'s command with the grouped top-level help and every help text free of codes.
 pub fn command() -> Command {
     let mut command = crate::cli::Cli::command();
@@ -481,6 +480,19 @@ fn clean_texts(mut command: Command) -> Command {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// ARC-03: the help texts are cleaned on every start, so their patterns are built once.
+    /// Compiling them per call takes tens of seconds here; reusing them, milliseconds.
+    #[test]
+    fn test_arc_03_cleaning_many_help_texts_does_not_recompile_the_patterns() {
+        let text = "Writes a case (MSH-02). TOR-04-QSCqMYm: and reports it.";
+        let started = std::time::Instant::now();
+        for _ in 0..1000 {
+            assert_eq!(without_codes(text), "Writes a case. and reports it.");
+        }
+        let took = started.elapsed();
+        assert!(took.as_secs() < 5, "1000 help texts took {took:?}");
+    }
 
     #[test]
     fn test_codes_leave_with_their_punctuation() {
