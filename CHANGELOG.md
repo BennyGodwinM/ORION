@@ -10,6 +10,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- The window no longer pauses after an import while the link to the CAD file is written to a busy disk (BAS-08).
 - Importing a 10-million-triangle surface no longer freezes the window while the 3D view is prepared (BAS-08).
 - ORION starts sooner on Windows: it asks for Direct3D 12 only, and falls back to Vulkan or OpenGL if a computer has none (ARC-03). `WGPU_BACKEND` still chooses.
 - Clicking a cell of a very large mesh took about half a second to answer; it now takes under 0.2 s at 10 million cells (UIX-35).

@@ -829,6 +829,8 @@ struct OrionApp {
     snapshotter: Option<crate::case_snapshots::Snapshotter>,
     /// Epic czhzI0d: a roll-back or suppression being carried out on its background thread.
     history_job: Option<HistoryJob>,
+    /// INT-07 / BAS-08: the CAD link being written on its background thread.
+    cad_link_save: Option<std::thread::JoinHandle<()>>,
     /// Epic czhzI0d: the snapshot count and size last read from the store, and when.
     snapshot_stats: Option<(Instant, usize, f64)>,
     last_state_edit_at: Option<Instant>,
@@ -1736,6 +1738,7 @@ impl OrionApp {
             pending_state_after: None,
             snapshotter: None,
             history_job: None,
+            cad_link_save: None,
             snapshot_stats: None,
             last_state_edit_at: None,
             interaction_active: false,
@@ -3888,6 +3891,8 @@ impl OrionApp {
         self.case_setup.rebaseline_history();
         self.open_project(dir.to_path_buf(), name.to_string());
         // INT-07: the link to the CAD file the geometry was read from, saved beside the project.
+        // A save still being written for it must land before it is read.
+        self.finish_cad_link_save();
         self.geometry.cad_link = crate::cad_link::load(dir, name);
         self.geometry.restore_parametric();
         self.geometry.cad_check = crate::cad_link::Check::Unchanged;
@@ -5404,6 +5409,10 @@ impl eframe::App for OrionApp {
             let _ = job.handle.join();
         }
         self.flush_state_history();
+        // INT-07: a link still unwritten, or being written, lands before the process ends.
+        self.finish_cad_link_save();
+        self.save_cad_link_if_unsaved();
+        self.finish_cad_link_save();
         // BAS-02: the project file is not written here — the user already chose Save or Discard
         // for any unsaved changes when the window was asked to close.
         if let Some(job) = self.save_as_job.take() {
@@ -5566,8 +5575,20 @@ impl OrionApp {
     }
 
     /// INT-07: writes the CAD link beside the project file once there is a project to hold it.
+    ///
+    /// BAS-08: the write is flushed to the disk, which can wait for hundreds of milliseconds
+    /// behind other writes (a large model has often just been read or written), so it runs on
+    /// its own thread. One save runs at a time, so a later link never lands before an earlier one.
     fn save_cad_link_if_unsaved(&mut self) {
         if !self.geometry.cad_link_unsaved {
+            return;
+        }
+        if self
+            .cad_link_save
+            .as_ref()
+            .is_some_and(|save| !save.is_finished())
+        {
+            // Still unsaved: a later frame takes it.
             return;
         }
         let (Some(dir), Some(name), Some(link)) = (
@@ -5577,19 +5598,26 @@ impl OrionApp {
         ) else {
             return;
         };
-        match crate::cad_link::save(&dir, &name, &link) {
-            Ok(()) => self.geometry.cad_link_unsaved = false,
-            Err(e) => {
+        // A failed save is logged and not retried every frame.
+        self.geometry.cad_link_unsaved = false;
+        self.cad_link_save = Some(std::thread::spawn(move || {
+            if let Err(e) = crate::cad_link::save(&dir, &name, &link) {
                 tracing::warn!("the link to the CAD file could not be saved: {e}");
-                // Not retried every frame.
-                self.geometry.cad_link_unsaved = false;
             }
+        }));
+    }
+
+    /// Waits for the CAD link being written, if one is.
+    fn finish_cad_link_save(&mut self) {
+        if let Some(save) = self.cad_link_save.take() {
+            let _ = save.join();
         }
     }
 
     #[cfg(test)]
     pub(crate) fn save_cad_link_if_unsaved_for_test(&mut self) {
         self.save_cad_link_if_unsaved();
+        self.finish_cad_link_save();
     }
 
     fn render_geometry_workspace(&mut self, ui: &mut egui::Ui) {

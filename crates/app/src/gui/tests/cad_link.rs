@@ -47,6 +47,7 @@ fn test_int_07_a_changed_cad_file_is_offered_and_the_history_shows_the_new_size(
     frame(&ctx, &mut app, vec![]);
 
     // The geometry is linked to the file, and the link is saved beside the project.
+    app.finish_cad_link_save();
     let link = app.geometry.cad_link.clone().expect("linked after import");
     assert_eq!(link.path, cad);
     assert_eq!(link.updates, 0);
@@ -229,4 +230,31 @@ fn test_int_08_a_named_dimension_changed_by_ten_percent_changes_the_size_by_ten_
     wait_for_import(&mut app);
     assert!(app.geometry.error.is_some());
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// BAS-08: the link is flushed to the disk, so the frame hands the write to a thread.
+#[test]
+fn test_bas_08_the_cad_link_is_written_off_the_ui_thread() {
+    let dir = unique_dir("bas08-link");
+    let name = "Link";
+    let mut app = test_app();
+    project_in(&mut app, &dir, name, crate::project::Units::Meters);
+    let cad = dir.join("cube.stl");
+    std::fs::write(&cad, closed_cube_stl()).unwrap();
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    app.with_undo_snapshot(|app| app.geometry.import_from_path(&cad));
+    app.active_tab = 0;
+    wait_for_import(&mut app);
+    assert!(
+        app.cad_link_save.is_none(),
+        "nothing is written before a frame"
+    );
+
+    frame(&ctx, &mut app, vec![]);
+    assert!(app.cad_link_save.is_some(), "the frame started the write");
+    assert!(!app.geometry.cad_link_unsaved);
+
+    app.finish_cad_link_save();
+    assert_eq!(crate::cad_link::load(&dir, name).map(|l| l.path), Some(cad));
 }
