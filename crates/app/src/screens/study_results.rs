@@ -5,6 +5,7 @@
 //! text: loading, empty (no study yet), error, and populated.
 
 use crate::study_results::{results_csv, series, StudyResults};
+use crate::widgets::a11y::ShowNamed;
 use crate::widgets::group::GroupExt;
 use crate::widgets::tool_button::{self, Icon};
 use egui::Ui;
@@ -872,7 +873,7 @@ impl StudyResultsView {
                 )])
                 .y_axis_label(self.y.as_str())
                 .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
-                .show(ui, |plot| {
+                .show_named(ui, "Study results plot", |plot| {
                     let dark = plot.ctx().style().visuals.dark_mode;
                     for (i, s) in lines.iter().enumerate() {
                         if hidden.contains(&s.name) {

@@ -23,6 +23,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 
 ### Added
+- VER-17: `orion rollback` goes back to the version the last in-app update replaced; the update dialog names the command after an install. The installer workflow refuses a badly signed update, installs a signed one, rolls it back and reopens a project made before it.
+- UIX-17 (still In progress): the screen reader now gets a role and a name for the 3D view, the mesh preview, every plot and every panel tab and its close button.
 - INT-15 (Passing): a case run on a real Slurm cluster comes back file for file equal to the cluster's copy (SHA-256 both ways, serial and 4 ranks).
 - UIX-31: one vector icon set throughout (24-unit grid, 1.5 pt stroke, theme colours); New, Open, Save, Undo, Redo, Pause, Stop, Delete, Search, Settings, Help and Close have standard symbols, and no emoji or font glyph is used as an icon. The naming test with 5 users is still to do.
 - BAS-08 (Passing): in a release build the slowest UI frame is 28 ms during a 1-million-triangle import, 2 ms during meshing and 15 ms during solving (limit 50 ms); `ORION_BAS08_RELEASE=1` applies the release limit to the audit.

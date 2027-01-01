@@ -425,13 +425,34 @@ struct PreviousList {
     added: Vec<String>,
 }
 
+/// The version `roll_back` would restore, when the last update kept one.
+pub fn previous_version(install_dir: &Path) -> Option<String> {
+    previous_list(install_dir).map(|l| l.version)
+}
+
+fn previous_list(install_dir: &Path) -> Option<PreviousList> {
+    let bytes = fs::read(install_dir.join(PREVIOUS_DIR).join(PREVIOUS_LIST)).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+/// Windows will not overwrite a running program but lets it be renamed: move it aside (to
+/// `<name>.old`) and put an unlocked copy in its place, which an update or a roll-back can then
+/// replace.
+pub fn free_running_program(program: &Path) -> std::io::Result<()> {
+    let mut aside = program.as_os_str().to_owned();
+    aside.push(".old");
+    let aside = PathBuf::from(aside);
+    let _ = fs::remove_file(&aside);
+    fs::rename(program, &aside)?;
+    fs::copy(&aside, program).map(|_| ()).inspect_err(|_| {
+        let _ = fs::rename(&aside, program);
+    })
+}
+
 /// Go back to the version kept by the last update. Returns the version restored.
 pub fn roll_back(install_dir: &Path) -> Result<String, UpdateError> {
     let previous = install_dir.join(PREVIOUS_DIR);
-    let list: PreviousList = fs::read(previous.join(PREVIOUS_LIST))
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .ok_or(UpdateError::NothingToRollBack)?;
+    let list = previous_list(install_dir).ok_or(UpdateError::NothingToRollBack)?;
     for p in &list.replaced {
         copy_into(&previous.join(p), &install_dir.join(p))?;
     }

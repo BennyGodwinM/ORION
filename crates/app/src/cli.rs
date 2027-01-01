@@ -176,6 +176,16 @@ pub enum Command {
         #[arg(long, value_name = "FILE")]
         out: std::path::PathBuf,
     },
+    /// VER-17: go back to the version of ORION that the last in-app update replaced. Restores
+    /// the program files in the install folder; projects and settings are not touched.
+    ///
+    /// Exit 0 when the previous version is back, 1 when no previous version is kept or a file
+    /// cannot be replaced (stderr names the next action), 2 for an invalid invocation.
+    Rollback {
+        /// The install folder (default: the folder of this program).
+        #[arg(long, value_name = "DIR")]
+        install_dir: Option<std::path::PathBuf>,
+    },
     /// ORN-C-005: export the CFD drag polar of a set of finished cases (one per angle of attack)
     /// for AVIDES — `polar.csv`, `polar.json` (schema `orion-polar` 1.0) and `aero_cfd.toml`,
     /// the `[aero_cfd]` table AVIDES sizes with. Format: docs/contracts/polar-format.md.
@@ -2295,6 +2305,48 @@ pub fn import_evidence(package: &std::path::Path, dest: &std::path::Path) -> i32
             tracing::error!("import-evidence: {e}");
             eprintln!("Error: {e}");
             EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// VER-17: `orion rollback` — see `Command::Rollback`.
+pub fn rollback(install_dir: Option<&std::path::Path>) -> i32 {
+    let program = std::env::current_exe().ok();
+    let folder = install_dir.map(std::path::Path::to_path_buf).or_else(|| {
+        program
+            .as_deref()?
+            .parent()
+            .map(std::path::Path::to_path_buf)
+    });
+    let Some(folder) = folder else {
+        eprintln!(
+            "Error: ORION could not find its own install folder. Give it with --install-dir."
+        );
+        return 1;
+    };
+    if release_update::previous_version(&folder).is_none() {
+        eprintln!("Error: {}", release_update::UpdateError::NothingToRollBack);
+        return 1;
+    }
+    // The program being replaced may be this one.
+    let running = program.filter(|p| p.parent() == Some(folder.as_path()));
+    if let Some(program) = running {
+        if let Err(e) = release_update::free_running_program(&program) {
+            eprintln!(
+                "Error: ORION's program file could not be replaced ({e}). Close every ORION \
+                 window, then run 'orion rollback' again."
+            );
+            return 1;
+        }
+    }
+    match release_update::roll_back(&folder) {
+        Ok(version) => {
+            println!("restored v{version}");
+            0
+        }
+        Err(e) => {
+            eprintln!("Error: {e}");
+            1
         }
     }
 }
