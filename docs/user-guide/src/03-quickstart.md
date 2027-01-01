@@ -165,11 +165,11 @@ If the selection count is not 12, repeat the drag, starting outside one corner o
 The **Domain & Refinement** section already holds sensible defaults.
 
 1. Leave **Upstream (chords)** at `10` and **Downstream (chords)** at `20`. The line below reads `Domain: 10000.00 mm upstream · 20000.00 mm downstream`. One chord is the box length along X, which is 1000 mm.
-2. Under **Material point (checked before meshing)**, set **X** to `-5000`, **Y** to `50` and **Z** to `100`. These boxes are drag values: double-click one to type a number, then press Enter.
+2. Under **Material point (checked before meshing)**, check that **X** reads `-5000`, **Y** `50` and **Z** `100`. ORION placed it there when the box was imported: halfway between the upstream face of the domain and the box, level with the box's centre. These boxes are drag values: double-click one to type a number, then press Enter.
 
-The material point tells the mesher which region is air. It must lie in the air, inside the domain and outside the box. The default of `0, 0, 0` is the box's own corner, so it is not in the air, and the mesher is likely to refuse it.
+The material point tells the mesher which region is air. It must lie in the air, inside the domain and outside the box.
 
-**Expected result.** No red text appears. If you leave the default, the next step shows `Cannot mesh: the material point is inside the geometry, so the wrong region would be meshed.`
+**Expected result.** No red text appears. If you move the point into the box, the next step shows `Cannot mesh: the material point is inside the geometry, so the wrong region would be meshed.`
 
 ## Step 6: Mesh
 
@@ -221,11 +221,11 @@ Do not override a quality check on a mesh you intend to publish or rely on. The 
 
    - Leave **Turbulence model** as `kEpsilon`. Click **Next**.
 4. **Step 3 of 4: Numerics.** Leave the defaults and click **Next**.
-5. **Step 4 of 4: Review.** Read the summary. Click **Solve**.
+5. **Step 4 of 4: Review.** Read the summary. Click **Write case**.
 
 **Expected result.** The text `Case written — no manual dictionary edit required.` appears, and the **Run & Monitor** tab becomes available.
 
-If **Solve** is greyed out, the screen lists the fields to fix under `Solve is unavailable until every step is valid. Go Back and fix:`. If a vector is rejected, type three numbers separated by spaces, for example `1 0 0`.
+If **Write case** is greyed out, the screen lists the fields to fix under `Write case is unavailable until every step is valid. Go Back and fix:`. If a vector is rejected, type three numbers separated by spaces, for example `1 0 0`.
 
 ## Step 8: Run and watch the residuals
 

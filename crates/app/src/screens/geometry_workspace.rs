@@ -589,6 +589,9 @@ pub enum PopulatedPart {
     Tools,
 }
 
+/// Q4: the answer of a background material point placement (`None`: keep the point).
+pub type PlacedPoint = mpsc::Receiver<Option<[f32; 3]>>;
+
 pub struct GeometryWorkspace {
     pub state: ScreenState,
     pub new_project_dialog_open: bool,
@@ -786,6 +789,9 @@ pub struct GeometryWorkspace {
     /// GEO-16: a pick scene being built on a background thread (a large model's takes seconds),
     /// with the key it will be for.
     pub pending_pick_scene: Option<((u64, usize), mpsc::Receiver<PreparedView>)>,
+    /// Q4: a large model's material point placement, worked out on a thread: the point it was
+    /// started from, and the answer.
+    pub pending_material_point: Option<([f32; 3], PlacedPoint)>,
     /// GEO-14: the clip plane is on, its axis (0 = x, 1 = y, 2 = z), its place along the model
     /// (0 to 1), and whether the low side is cut instead of the high side.
     pub clip_enabled: bool,
@@ -911,6 +917,7 @@ impl Default for GeometryWorkspace {
             pick_armed: None,
             pick_scene_key: None,
             pending_pick_scene: None,
+            pending_material_point: None,
             clip_enabled: false,
             clip_axis: 0,
             clip_fraction: 0.5,
@@ -1356,6 +1363,69 @@ impl GeometryWorkspace {
         }
     }
 
+    /// Q4 (full-app test): a material point that is inside the new geometry or outside its
+    /// domain (the 0 0 0 default sits inside most bodies, so the first Mesh always failed) is
+    /// moved to `geometry::domain::default_material_point`: upstream of the body, inside the
+    /// domain. A point that already passes is kept.
+    fn place_material_point(&mut self) {
+        let Some(mesh) = self.shared_mesh() else {
+            return;
+        };
+        let (min, max) = self.domain.world_bounds(&mesh);
+        let current = self.material_point;
+        let place = move || {
+            geometry::domain::check_material_point(current, &mesh, min, max)
+                .and_then(|_| geometry::domain::default_material_point(&mesh, min, max))
+        };
+        // BAS-08: the inside-the-body check casts a ray against every triangle; a large model
+        // is checked on a thread so the frame the import lands in is not held up.
+        if self.imported_mesh.as_ref().map_or(0, |m| m.triangles.len())
+            > Self::BACKGROUND_PICK_SCENE_TRIANGLES
+        {
+            let (tx, rx) = mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = tx.send(place());
+            });
+            self.pending_material_point = Some((current, rx));
+        } else {
+            self.pending_material_point = None;
+            self.apply_placed_material_point(place());
+        }
+    }
+
+    fn apply_placed_material_point(&mut self, point: Option<[f32; 3]>) {
+        if let Some(point) = point {
+            tracing::info!(
+                "geometry: material point placed in the flow at ({}, {}, {})",
+                point[0],
+                point[1],
+                point[2]
+            );
+            self.material_point = point;
+        }
+    }
+
+    /// Q4: applies a large model's material point placement once its thread answers, unless
+    /// the point was changed meanwhile (then the user's point stays). Called every frame;
+    /// returns whether the answer is still awaited.
+    pub fn poll_material_point(&mut self) -> bool {
+        let Some((from, rx)) = &self.pending_material_point else {
+            return false;
+        };
+        match rx.try_recv() {
+            Ok(point) => {
+                let unchanged = *from == self.material_point;
+                self.pending_material_point = None;
+                if unchanged {
+                    self.apply_placed_material_point(point);
+                }
+            }
+            Err(mpsc::TryRecvError::Empty) => return true,
+            Err(mpsc::TryRecvError::Disconnected) => self.pending_material_point = None,
+        }
+        false
+    }
+
     fn finish_import(&mut self, outcome: ImportOutcome) {
         self.pending_import = None;
         self.import_started_at = None;
@@ -1440,6 +1510,7 @@ impl GeometryWorkspace {
                 self.add_box_problem = None;
                 self.error = None;
                 self.state = ScreenState::Populated;
+                self.place_material_point();
             }
             Err(
                 ImportFailure::Step(step_import::StepImportError::Cancelled)

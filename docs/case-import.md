@@ -24,9 +24,9 @@ The window that opens says which of the three parts were found, and what was kep
 ## Keeping the case as it was
 
 The imported files stay as they were, so **Run** solves the case as it was. They are also kept
-as hand edits in Case Setup: **Solve** writes your files, not ones made from the Case Setup
+as hand edits in Case Setup: **Write case** writes your files, not ones made from the Case Setup
 values. To use the values for a file, open **Generated files** and choose **Revert to
-generated**. `controlDict` is different: **Solve** updates its end time, write interval and
+generated**. `controlDict` is different: **Write case** updates its end time, write interval and
 solver entries from Case Setup.
 
 ## Limits

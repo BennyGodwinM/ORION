@@ -608,7 +608,7 @@ The force coefficients are non-dimensionalised with the freestream speed (the in
 
 **Step 3, Numerics.** The defaults are the **Robust** scheme preset (Gauss upwind for divergence, Gauss linear for gradient, Gauss linear corrected for the Laplacian). First-order upwind is robust and diffusive. It shifts lift slightly and increases drag. For comparison data, a second-order scheme is better: choose the **Balanced** preset (second-order `linearUpwind` with limited gradients) or **Accurate** (`limitedLinear`, needs a good mesh) in "Scheme preset". Treat that as a decision to document (see [Example 5](36-example-design-iteration-with-history.md)) and repeat the case to see its effect. The step also holds the solver controls: "Number of iterations" (default 1000), the residual targets (p 1e-4, U and the turbulence fields 1e-5) and the relaxation factors.
 
-**Step 4, Review.** The review step lists every value, including "Force and moment monitoring: on". **Solve** is disabled until every field is valid.
+**Step 4, Review.** The review step lists every value, including "Force and moment monitoring: on". **Write case** is disabled until every field is valid.
 
 The written case has `endTime 1000` ("Number of iterations"), a `writeInterval` of a twentieth of the run (50 for 1000 iterations) and `purgeWrite 5`, so the disk holds only the five newest written times. The force coefficients are written every iteration. The `fvSolution` residual controls are $10^{-4}$ for p and $10^{-5}$ for the others. A steady RANS wing at 4° needs several hundred to over a thousand iterations; if the run ends at 1000 "Finished (not converged)", raise "Number of iterations" in step 3 and solve again, or use the `end_time` row of a sweep (section 7).
 
@@ -661,7 +661,7 @@ In Post-Processing open **Colour by**, then the **Field** selector, and choose *
 
 A polar is the same case at several angles. The angle is a Case Setup input, so the mesh does not change from one angle to the next. The Study sections of Case Setup (Parameters, Study matrix, Study results) turn that into one action.
 
-1. Finish Case Setup as in section 5 and click **Solve** once, so that the case is written (you can stop that run; the study copies the written case, and it needs the mesh).
+1. Finish Case Setup as in section 5 and click **Write case** once, so that the case is written (you can stop that run; the study copies the written case, and it needs the mesh).
 2. In the **Parameters** section of Case Setup enter "Parameter name" `alpha`, choose "Parameter type" "Angle of attack (alpha)", leave "Parameter value" at 0 and click **Add parameter**.
 3. In **Study matrix** choose "Matrix type" **Full factorial**, click **Add factor**, choose `alpha` as "Factor 1 parameter" and type the values `0, 2, 4, 6, 8, 10` ("Factor 1 values"; `0:10:6` means start:stop:count and gives the same six). The preview lists the six cases.
 4. Click **Run study**. ORION copies the written case six times into `Naca0012Wing.study\case-NNN` beside the project file, rewrites each copy's inflow and force axes for its angle, records the values in each case's `study_case.json`, and adds the six cases to the run queue. A study whose cases differ only in the flow shares one mesh, so six copies do not mean six meshes.

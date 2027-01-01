@@ -458,6 +458,22 @@ pub struct ValueStateRow {
     pub error: Option<String>,
 }
 
+/// Q3 (full-app test): a transient run's residuals rise and fall inside each time step's
+/// start-up, so a residual still under `TRANSIENT_GROWTH_FLOOR` is not called diverging
+/// (the same floor the growth warning uses); one at or above it, or not a number, still is.
+pub fn transient_value_states(rows: &mut [ValueStateRow]) {
+    use run_control::value_state::ValueState;
+    for row in rows.iter_mut().filter(|r| !r.is_coefficient) {
+        if row.state == ValueState::Diverging
+            && row
+                .latest
+                .is_some_and(|v| v < run_control::run_warnings::TRANSIENT_GROWTH_FLOOR)
+        {
+            row.state = ValueState::NotConverged;
+        }
+    }
+}
+
 /// MON-08: each plotted value's latest value, criterion and state: every residual field the
 /// solver solves (target from the typed criterion, else the case's residualControl), then
 /// Cl, Cd and Cm when there are coefficients (tolerance in percent over the monitored
@@ -651,6 +667,8 @@ pub struct RunMonitoring {
     /// TOR-04-J9U9MFT: a Stop that could not leave the run cleanly resumable (problem + next
     /// action), shown above the plots.
     pub run_message: Option<ErrorBanner>,
+    /// F30: Retry was clicked on a failed run's banner (taken by `render_populated_state`).
+    retry_from_banner: bool,
     /// TOR-08-HqCeiax: why the last Run History action was refused (or a save failure) —
     /// problem + next action — and which action it was.
     pub history_message: Option<ErrorBanner>,
@@ -785,6 +803,7 @@ impl Default for RunMonitoring {
             convergence_error: None,
             focus_convergence_field: None,
             run_message: None,
+            retry_from_banner: false,
             history_message: None,
             history_refused_action: None,
             delete_confirm: None,
@@ -1298,8 +1317,17 @@ impl RunMonitoring {
             }
             RunEvent::Failed(failure) => {
                 tracing::error!("solver run failed: {failure}");
-                self.error = Some(failure_banner(&failure, session.log_text()));
-                self.state = ScreenState::Error;
+                let banner = failure_banner(&failure, session.log_text());
+                // F30 (full-app test): a run that failed after it began iterating keeps its
+                // residual plot, warnings and log on screen under the failure, because they are
+                // the evidence of why it failed. Retry on the banner runs the case again.
+                if session.samples().is_empty() {
+                    self.error = Some(banner);
+                    self.state = ScreenState::Error;
+                } else {
+                    self.run_message = Some(banner);
+                    self.state = ScreenState::Populated;
+                }
                 self.finish_run(RunStatusRecord::Failed);
                 RunMonitoringEvent::Failed
             }
@@ -1618,6 +1646,10 @@ impl RunMonitoring {
                 .clicked()
             {
                 self.run_message = None;
+                // F30: a failed run's banner keeps its Retry, which runs the case again.
+                if banner.action_label == ui_text::tr!("widgets.error_banner.retry") {
+                    self.retry_from_banner = true;
+                }
             }
         }
         // MON-01: the live iteration panel — time step, Courant number and clock time from the
@@ -2751,12 +2783,17 @@ impl RunMonitoring {
             .ok()
             .filter(|t| t.is_finite() && *t > 0.0)
             .unwrap_or(DEFAULT_REPORT_TOLERANCE_PERCENT);
-        run_control::convergence_report::convergence_report(
+        let report = run_control::convergence_report::convergence_report(
             self.samples().last(),
             &run_control::residual::ResidualTargets::for_case(&self.case_dir),
             self.force_coeff_samples(),
             tolerance,
-        )
+        );
+        if self.is_transient() || is_transient_case(&self.case_dir) {
+            report.for_transient()
+        } else {
+            report
+        }
     }
 
     /// `convergence_report`, recomputed only when the run's samples or the tolerance change
@@ -2979,14 +3016,18 @@ impl RunMonitoring {
 
     /// MON-08: each plotted value's latest value, criterion and state (`value_state_rows`).
     pub fn value_states(&self) -> Vec<ValueStateRow> {
-        value_state_rows(
+        let mut rows = value_state_rows(
             self.samples(),
             &self.residual_fields(),
             self.force_coeff_samples(),
             &self.value_criteria,
             self.convergence_criterion,
             &self.case_targets(),
-        )
+        );
+        if self.is_transient() || is_transient_case(&self.case_dir) {
+            transient_value_states(&mut rows);
+        }
+        rows
     }
 
     /// MON-02: whether the run is transient, so its plots' x axes are time steps and times
@@ -3547,6 +3588,9 @@ impl RunMonitoring {
         // focus by that number, and it would land on a different button.
         crate::widgets::shell::card(ui, Some(ui_text::tr!("run_monitoring.run_button")), |ui| {
             ui.scope(|ui| self.render_run_header(ui));
+            if std::mem::take(&mut self.retry_from_banner) && self.request_restart() {
+                action.run_clicked = true;
+            }
             // Issue #101 review: a stopped process that could not be confirmed ended keeps Run and
             // Resume off in every state, with the reason; the way back is explicit.
             let unconfirmed = self.process_unconfirmed() && !self.is_running();
@@ -3649,10 +3693,7 @@ impl RunMonitoring {
                 if let Some(warning) = &averaging.warning {
                     ui.colored_label(ui.visuals().warn_fg_color, warning);
                 }
-                let heading = format!(
-                    "{CONVERGENCE_REPORT_HEADING}: {}",
-                    if report.passes { "PASS" } else { "FAIL" }
-                );
+                let heading = format!("{CONVERGENCE_REPORT_HEADING}: {}", report.verdict());
                 egui::CollapsingHeader::new(heading)
                     .default_open(false)
                     .show_remembered(ui, "run_monitoring/convergence_report", |ui| {
@@ -4178,6 +4219,15 @@ impl RunMonitoring {
     pub fn show_history_problem(&mut self, banner: ErrorBanner) {
         self.history_refused_action = None;
         self.history_message = Some(banner);
+    }
+
+    /// F22: adds a run the Run queue finished to the Run History and saves it.
+    pub fn record_headless_run(&mut self, record: RunRecord) {
+        if self.history.records.iter().any(|r| r.id == record.id) {
+            return;
+        }
+        self.history.records.push(record);
+        self.save_history();
     }
 
     /// Persists the Run History, showing a banner (problem + next action) if it can't be. Runs
@@ -6748,6 +6798,24 @@ mod value_state_tests {
 
     fn fields() -> std::collections::BTreeSet<String> {
         ["p".to_string(), "Ux".to_string()].into()
+    }
+
+    /// Q3 (full-app test): in a transient run, a residual that climbs but stays under 1 is
+    /// not converged, not diverging; one that climbs past 1 is still diverging.
+    #[test]
+    fn a_transient_climb_under_one_is_not_diverging() {
+        let row = |latest: f64| ValueStateRow {
+            name: "p".into(),
+            latest: Some(latest),
+            criterion: None,
+            is_coefficient: false,
+            state: ValueState::Diverging,
+            error: None,
+        };
+        let mut rows = vec![row(0.4), row(3.0)];
+        transient_value_states(&mut rows);
+        assert_eq!(rows[0].state, ValueState::NotConverged);
+        assert_eq!(rows[1].state, ValueState::Diverging);
     }
 
     /// MON-08 — Given a scripted converging log and the case's targets, Then p shows Not

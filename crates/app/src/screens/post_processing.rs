@@ -3178,6 +3178,60 @@ impl PostProcessing {
         }
     }
 
+    /// F16 (full-app test): the report's forces, as the Force Breakdown shows them: the total
+    /// force and moment (pressure + viscous) with their units and moment centre, the total along
+    /// the case's drag and lift axes when it has them, and the last force coefficients the run
+    /// wrote (`forceCoeffs1`). Empty when the case has neither.
+    pub fn report_force_lines(&self) -> Vec<String> {
+        let mut lines = Vec::new();
+        if let Some(ForceBreakdownState::Ready(b)) = &self.forces {
+            if let Some(total) = b.rows.iter().find(|r| r.patch == "Total") {
+                lines.push(b.units.note());
+                lines.push(moment_centre_caption(b.moment_centre));
+                let [x, y, z] = format_vector_significant(total.force.total());
+                lines.push(ui_text::tr!(
+                    "post_processing.report_total_force",
+                    x = x,
+                    y = y,
+                    z = z,
+                    unit = b.units.force_unit()
+                ));
+                let [x, y, z] = format_vector_significant(total.moment.total());
+                lines.push(ui_text::tr!(
+                    "post_processing.report_total_moment",
+                    x = x,
+                    y = y,
+                    z = z,
+                    unit = b.units.moment_unit()
+                ));
+                if let Some(axes) = b.axes {
+                    let c = axes.components(total);
+                    lines.push(ui_text::tr!(
+                        "post_processing.report_along_axes",
+                        drag = format_significant(c.drag),
+                        lift = format_significant(c.lift),
+                        moment = format_significant(c.pitching_moment),
+                        force_unit = b.units.force_unit(),
+                        moment_unit = b.units.moment_unit()
+                    ));
+                }
+            }
+        }
+        let last = run_control::force_coeffs::find_force_coeffs_file(&self.case_dir)
+            .and_then(|f| run_control::force_coeffs::read_force_coeffs_samples(&f))
+            .and_then(|s| s.last().copied());
+        if let Some(c) = last {
+            lines.push(ui_text::tr!(
+                "post_processing.report_coefficients",
+                time = format_significant(c.time),
+                cd = format_significant(c.cd),
+                cl = format_significant(c.cl),
+                cm = format_significant(c.cm)
+            ));
+        }
+        lines
+    }
+
     /// TOR-05-7Bqk6Wh: writes the report to `path`. The outcome is shown on screen (a success
     /// line, or a banner naming the problem and the next action) and logged without the path.
     pub fn export_report_to(&mut self, path: &Path) -> Result<(), ErrorBanner> {
@@ -3190,6 +3244,18 @@ impl PostProcessing {
                 text.push('\n');
             }
             text.push('\n');
+            // F16: the forces and coefficients, before the setup and convergence sections.
+            let forces = self.report_force_lines();
+            if !forces.is_empty() {
+                text.push_str(ui_text::tr!("post_processing.report_forces_heading"));
+                text.push('\n');
+                for line in forces {
+                    text.push_str("  ");
+                    text.push_str(&line);
+                    text.push('\n');
+                }
+                text.push('\n');
+            }
             // PST-14: setup, mesh statistics, convergence history and history state.
             text.push_str(&self.report_sections);
             for line in identity.lines() {

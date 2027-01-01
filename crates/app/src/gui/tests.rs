@@ -3788,10 +3788,20 @@ fn test_tor_04_g5mazhl_mid_run_unreachable_shows_named_cause_and_retry_reruns() 
             "Retry",
         ],
     );
+    // F30: the run had iterated, so its plot and warnings stay, with the failure above them.
     assert_eq!(
-        app.run_monitoring.error.as_ref().unwrap().display_text(),
+        app.run_monitoring
+            .run_message
+            .as_ref()
+            .unwrap()
+            .display_text(),
         "The solver process stopped unexpectedly: WSL2 distribution became unreachable. Open \
          Settings > OpenFOAM to check the distribution."
+    );
+    assert_eq!(app.run_monitoring.state, RunScreenState::Populated);
+    assert!(
+        painted(&output, "Show residuals:"),
+        "the residual plot is kept"
     );
     assert_eq!(
         saved_runs(&dir, name).records[0].status,
@@ -5612,7 +5622,7 @@ fn mesh_through_s02(ctx: &egui::Context, app: &mut OrionApp) -> egui::FullOutput
 /// TOR-04-alxx3vv's Given ("a validated case ready to solve") / PR #56 review: re-meshing
 /// rewrites `controlDict`, `fvSchemes`, and `fvSolution` with their meshing versions, so a case
 /// Case Setup had already written is no longer solvable — Run & Monitor must lock again until
-/// "Solve" is re-run. A mesh attempt blocked before any file is written leaves it unlocked.
+/// "Write case" is re-run. A mesh attempt blocked before any file is written leaves it unlocked.
 #[test]
 fn test_remesh_after_case_setup_relocks_run_until_solve_again() {
     let (dir, case_dir, mut app, ctx, _) = s02_app("s02-remesh-relocks", 1);
@@ -6077,8 +6087,8 @@ fn test_tor_04_pazj5rl_case_setup_solve_writes_force_coeffs_from_wizard_inputs()
     });
     app.active_tab = 2;
     let ctx = egui::Context::default();
-    let output = frames_until_visible(&ctx, &mut app, &["Solve"]);
-    click(&ctx, &mut app, &output, "Solve");
+    let output = frames_until_visible(&ctx, &mut app, &["Write case"]);
+    click(&ctx, &mut app, &output, "Write case");
     assert!(app.case_setup.solved, "{:?}", app.case_setup.error_messages);
 
     let control = std::fs::read_to_string(case_dir.join("system/controlDict")).unwrap();
@@ -6277,8 +6287,8 @@ fn s05_force_case_with_density(
         app.case_setup.step_index = 3;
     });
     app.active_tab = 2;
-    let output = frames_until_visible(&ctx, &mut app, &["Solve"]);
-    click(&ctx, &mut app, &output, "Solve");
+    let output = frames_until_visible(&ctx, &mut app, &["Write case"]);
+    click(&ctx, &mut app, &output, "Write case");
     assert!(app.case_setup.solved, "{:?}", app.case_setup.error_messages);
     (dir, case_dir, app, ctx)
 }
@@ -6930,8 +6940,8 @@ fn test_s05_force_breakdown_empty_and_error_states_are_explicit() {
     app.post_processing.wait_for_load();
     let error = "No forces output found for patch 'walls': expected \
          postProcessing/walls_forces/<time>/forces.dat (OpenFOAM 11) or force.dat + \
-         moment.dat (OpenFOAM v2406). Re-write the case in Case Setup (click Solve on its \
-         Review step), re-run it on Run & Monitor, then click Reload Results.";
+         moment.dat (OpenFOAM v2406). Re-write the case in Case Setup (click Write case on \
+         its Review step), re-run it on Run & Monitor, then click Reload Results.";
     let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[error]);
     let reloads = texts(&output)
         .into_iter()
@@ -10944,8 +10954,8 @@ fn mesh_then_solve(
         app.case_setup.step_index = 3;
     });
     app.active_tab = 2;
-    let output = frames_until_visible(ctx, app, &["Solve"]);
-    click(ctx, app, &output, "Solve");
+    let output = frames_until_visible(ctx, app, &["Write case"]);
+    click(ctx, app, &output, "Write case");
     assert!(app.case_setup.solved, "{:?}", app.case_setup.error_messages);
     assert!(app.tab_enabled(3));
     std::fs::read_to_string(case_dir.join("system/fvSchemes")).unwrap()
@@ -11129,7 +11139,7 @@ fn remesh_through_s02(ctx: &egui::Context, app: &mut OrionApp) {
 }
 
 /// Issue #57, against the real solvers (v2406 and OpenFOAM 11, WSL `Ubuntu`, 1 core): mesh →
-/// Case Setup "Solve" → re-mesh with the same settings (the meshing dictionaries replace the
+/// Case Setup "Write case" → re-mesh with the same settings (the meshing dictionaries replace the
 /// solver's) → Ctrl+Z back to the solved step → the case files are the ones Solve wrote → F5
 /// runs the real solver to "End". Then a re-mesh with a coarser base cell size → Ctrl+Z is
 /// refused with its reason, Run stays locked, and F5 starts nothing.
@@ -11204,8 +11214,8 @@ fn test_issue_57_real_undo_past_a_remesh_on_both_versions() {
             app.case_setup.step_index = 3;
         });
         app.active_tab = 2;
-        let output = frames_until_visible(&ctx, &mut app, &["Solve"]);
-        click(&ctx, &mut app, &output, "Solve");
+        let output = frames_until_visible(&ctx, &mut app, &["Write case"]);
+        click(&ctx, &mut app, &output, "Write case");
         assert!(app.case_setup.solved, "{:?}", app.case_setup.error_messages);
         let read = |name: &str| std::fs::read_to_string(case_dir.join(name)).unwrap();
         let solved = [
@@ -11433,7 +11443,9 @@ fn test_issue_57_undo_never_overwrites_a_hand_edit() {
         "Cannot undo: this step needs the Case Setup files written again, and 0/U changed \
          outside ORION since it last wrote it."
     );
-    assert!(banner.next_action.contains("click Solve on Case Setup"));
+    assert!(banner
+        .next_action
+        .contains("click Write case on Case Setup"));
     assert_eq!(
         std::fs::read_to_string(case_dir.join("0/U")).unwrap(),
         hand,
@@ -12123,6 +12135,12 @@ fn test_issue_49_geometry_mesh_and_core_count_edits_are_recorded_in_order() {
             "—".into(),
             "cube.stl · 12 triangles · extent 1 x 1 x 1 · 0 open-edge loops".into(),
         ),
+        // Q4: the import moves the material point out of the body, as a change of its own.
+        (
+            "Material point",
+            "(0, 0, 0)".into(),
+            "(-5, 0.5, 0.5)".into(),
+        ),
         ("Patch 'wing'", "—".into(), "2 faces".into()),
         (
             "Domain upstream (chords)",
@@ -12136,7 +12154,7 @@ fn test_issue_49_geometry_mesh_and_core_count_edits_are_recorded_in_order() {
         ),
         (
             "Material point",
-            "(0, 0, 0)".into(),
+            "(-5, 0.5, 0.5)".into(),
             "(-2, 0.5, 0.5)".into(),
         ),
         ("Core count", "2".into(), "3".into()),
@@ -12167,7 +12185,7 @@ fn test_issue_49_geometry_mesh_and_core_count_edits_are_recorded_in_order() {
     assert!(times.windows(2).all(|w| w[0] <= w[1]), "{times:?}");
 
     open_history_tab(&ctx, &mut app, HISTORY_TALL);
-    let output = settled_with(&ctx, &mut app, HISTORY_TALL, &["7 changes recorded"]);
+    let output = settled_with(&ctx, &mut app, HISTORY_TALL, &["8 changes recorded"]);
     let mut last_y = f32::MIN;
     for (index, (field, old, new)) in expected.iter().enumerate() {
         let n = index as u64 + 1;
@@ -17705,6 +17723,23 @@ fn test_run10_queue_cases_from_run_monitoring_and_run_them_in_order() {
         .find(|e| e.id == ids[1])
         .unwrap();
     assert_eq!(beta.state, QueueState::Cancelled);
+    // F22 (full-app test): the two cases that ran are in the project's Run History (marked
+    // Headless, from the Run queue); the cancelled one is not.
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &["Run History"]);
+    let queued: Vec<_> = app
+        .run_monitoring
+        .history
+        .records
+        .iter()
+        .filter(|r| r.source == run_control::history::RunSource::Headless("Run queue".into()))
+        .collect();
+    assert_eq!(queued.len(), 2, "{:?}", app.run_monitoring.history.records);
+    assert!(queued
+        .iter()
+        .all(|r| r.case_dir.as_ref().is_some_and(|d| !d.ends_with("beta"))));
+    assert!(painted(&output, "Headless"));
+    let saved = saved_runs(&dir, "Queue Study");
+    assert_eq!(saved.records.len(), 2, "saved with the project");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -18245,8 +18280,8 @@ fn test_destructive_solve_asks_before_overwriting_hand_edited_case_files() {
     app.with_undo_snapshot(set_up);
     app.active_tab = 2;
     let ctx = egui::Context::default();
-    let output = frames_until_visible(&ctx, &mut app, &["Solve"]);
-    click(&ctx, &mut app, &output, "Solve");
+    let output = frames_until_visible(&ctx, &mut app, &["Write case"]);
+    click(&ctx, &mut app, &output, "Write case");
     assert!(app.case_setup.solved, "{:?}", app.case_setup.error_messages);
     assert!(
         app.case_setup.overwrite_confirm.is_none(),
@@ -18258,10 +18293,10 @@ fn test_destructive_solve_asks_before_overwriting_hand_edited_case_files() {
     // then Solve is clicked.
     app.case_setup.solved = false;
     app.with_undo_snapshot(set_up);
-    let output = frames_until_visible(&ctx, &mut app, &["Solve"]);
+    let output = frames_until_visible(&ctx, &mut app, &["Write case"]);
     let edited = "// edited by hand\ninternalField uniform (1 2 3);\n";
     std::fs::write(case_dir.join("0/U"), edited).unwrap();
-    click(&ctx, &mut app, &output, "Solve");
+    click(&ctx, &mut app, &output, "Write case");
     let output = frames_until_visible(&ctx, &mut app, &[OVERWRITE_DIALOG_TITLE.get()]);
     assert_eq!(app.case_setup.overwrite_confirm, Some(vec!["0/U"]));
     assert!(text_list(&output)
@@ -18287,8 +18322,8 @@ fn test_destructive_solve_asks_before_overwriting_hand_edited_case_files() {
     );
 
     // Solve again, then Overwrite: the case is written from the wizard.
-    let output = frames_until_visible(&ctx, &mut app, &["Solve"]);
-    click(&ctx, &mut app, &output, "Solve");
+    let output = frames_until_visible(&ctx, &mut app, &["Write case"]);
+    click(&ctx, &mut app, &output, "Write case");
     let output = frames_until_visible(&ctx, &mut app, &["Overwrite"]);
     click(&ctx, &mut app, &output, "Overwrite");
     assert!(app.case_setup.solved, "{:?}", app.case_setup.error_messages);
@@ -19976,9 +20011,10 @@ fn test_tor_06_emazp5m_a_rollback_asked_for_on_the_screen_is_applied_saved_and_r
     app.with_undo_snapshot(|app| app.geometry.material_point = [-2.0, 0.5, 0.5]);
     settle(&ctx, &mut app);
 
-    // Every entry names the snapshot of the case after it: its own number.
+    // Every entry names the snapshot of the case after it: its own number. The import is two
+    // changes: the geometry, then the material point it moved out of the body (Q4).
     let log = change_history::ChangeLog::load(&dir, name).unwrap();
-    assert_eq!(log.len(), 5);
+    assert_eq!(log.len(), 6);
     for (n, entry) in log.entries().iter().enumerate() {
         assert_eq!(
             entry.snapshot,
@@ -19994,18 +20030,18 @@ fn test_tor_06_emazp5m_a_rollback_asked_for_on_the_screen_is_applied_saved_and_r
             .store()
             .entry_count()
             .unwrap(),
-        5
+        6
     );
-    let after_three = {
+    let after_four = {
         let mut state = app.current_project_state();
         state.geometry.refinement_boxes.clear();
-        state.geometry.material_point = [0.0; 3];
+        state.geometry.material_point = [-5.0, 0.5, 0.5];
         state
     };
 
     // A solver run refuses it and changes nothing.
     app.mesh.state = MeshScreenState::Loading;
-    app.history_trust.pending_request = Some(HistoryRequest::RollBack { id: 3 });
+    app.history_trust.pending_request = Some(HistoryRequest::RollBack { id: 4 });
     frame(&ctx, &mut app, vec![]);
     let banner = app
         .history_trust
@@ -20024,12 +20060,12 @@ fn test_tor_06_emazp5m_a_rollback_asked_for_on_the_screen_is_applied_saved_and_r
     );
     assert_eq!(
         change_history::ChangeLog::load(&dir, name).unwrap().len(),
-        5
+        6
     );
     app.mesh.state = MeshScreenState::Empty;
 
-    // Roll back to change #3.
-    app.history_trust.pending_request = Some(HistoryRequest::RollBack { id: 3 });
+    // Roll back to change #4 (the upstream length).
+    app.history_trust.pending_request = Some(HistoryRequest::RollBack { id: 4 });
     for _ in 0..500 {
         frame(&ctx, &mut app, vec![]);
         if app.history_trust.last_outcome.is_some() {
@@ -20042,9 +20078,9 @@ fn test_tor_06_emazp5m_a_rollback_asked_for_on_the_screen_is_applied_saved_and_r
         .last_outcome
         .take()
         .expect("the roll-back finished and was carried out");
-    assert_eq!(outcome.summary, "Rolled back to change #3.");
+    assert_eq!(outcome.summary, "Rolled back to change #4.");
     assert_eq!(app.geometry.refinement_boxes.len(), 0);
-    assert_eq!(app.geometry.material_point, [0.0; 3]);
+    assert_eq!(app.geometry.material_point, [-5.0, 0.5, 0.5]);
     assert_eq!(app.geometry.domain.upstream_chords, 4.0);
     assert!(app.history_job.is_none() && app.snapshotter.is_some());
     // The saved project holds the rolled-back case.
@@ -20059,25 +20095,25 @@ fn test_tor_06_emazp5m_a_rollback_asked_for_on_the_screen_is_applied_saved_and_r
         .snapshotter
         .as_mut()
         .unwrap()
-        .differences(&live, &after_three)
+        .differences(&live, &after_four)
         .unwrap()
         .is_empty());
-    // Recorded as its own entry; changes #4 and #5 are marked; nothing else was recorded for the
+    // Recorded as its own entry; changes #5 and #6 are marked; nothing else was recorded for the
     // change of the case (it was not taken for an edit).
     for _ in 0..3 {
         settle(&ctx, &mut app);
     }
     let log = change_history::ChangeLog::load(&dir, name).unwrap();
-    assert_eq!(log.len(), 6);
+    assert_eq!(log.len(), 7);
     assert_eq!(
-        log.entry(6).unwrap().description,
-        "Rolled back to change #3"
+        log.entry(7).unwrap().description,
+        "Rolled back to change #4"
     );
-    assert!(log.is_rolled_back(4) && log.is_rolled_back(5) && !log.is_rolled_back(3));
+    assert!(log.is_rolled_back(5) && log.is_rolled_back(6) && !log.is_rolled_back(4));
     assert!(app.history_trust.context.snapshot_count.is_none() || app.active_tab == 5);
 
     // Undo the roll-back: the case before it is back.
-    app.history_trust.pending_request = Some(HistoryRequest::UndoRollback { rollback_id: 6 });
+    app.history_trust.pending_request = Some(HistoryRequest::UndoRollback { rollback_id: 7 });
     for _ in 0..500 {
         frame(&ctx, &mut app, vec![]);
         if app.history_trust.last_outcome.is_some() {
@@ -20095,8 +20131,8 @@ fn test_tor_06_emazp5m_a_rollback_asked_for_on_the_screen_is_applied_saved_and_r
         settle(&ctx, &mut app);
     }
     let log = change_history::ChangeLog::load(&dir, name).unwrap();
-    assert_eq!(log.len(), 7);
-    assert!((1..=5).all(|id| !log.is_rolled_back(id)));
+    assert_eq!(log.len(), 8);
+    assert!((1..=6).all(|id| !log.is_rolled_back(id)));
     let _ = std::fs::remove_dir_all(&dir);
 }
 // Epic czhzI0d: mesh currency (TOR-06-7j3FtMm / TOR-06-CGM1u0g / TOR-06-EA4pCRv).
@@ -21964,7 +22000,7 @@ fn test_int_06_export_and_import_case_setup_text() {
     let _ = frames_until_visible(
         &ctx,
         &mut app,
-        &["Imported setup.toml. Review the setup, then press Solve to write the case."],
+        &["Imported setup.toml. Review the setup, then press Write case."],
     );
     assert_eq!(app.case_setup.wizard.inlet_velocity_text, "25");
     frame(&ctx, &mut app, vec![]);
@@ -22409,7 +22445,7 @@ fn test_orn_c_004_import_design_point_fills_references_with_sources() {
     assert_eq!(
         lines[0],
         "Imported model.design-point.json from AVIDES 0.9.0 (project \"Light twin\"). Review \
-         the setup, then press Solve to write the case."
+         the setup, then press Write case."
     );
     assert!(lines
         .iter()

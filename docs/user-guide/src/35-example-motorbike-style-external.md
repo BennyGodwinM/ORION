@@ -369,7 +369,7 @@ Tick **Monitor forces and moments** and enter, in m: moment centre at the mid-wh
 Reference area and length are numbers you type. They are not read from the geometry. The frontal area is a projected area; the surface area (6 m²) is not the right value.
 :::
 
-Numerics at defaults; Review; **Solve**. The written controlDict has `endTime 1000` (the "Number of iterations" of step 3) with residual controls of $10^{-4}$ for pressure and $10^{-5}$ for the other fields, so a large mesh may run out of iterations before it converges. Raise the iteration count in step 3 if it does. Keep the status "Finished (not converged)" in mind (section 7).
+Numerics at defaults; Review; **Write case**. The written controlDict has `endTime 1000` (the "Number of iterations" of step 3) with residual controls of $10^{-4}$ for pressure and $10^{-5}$ for the other fields, so a large mesh may run out of iterations before it converges. Raise the iteration count in step 3 if it does. Keep the status "Finished (not converged)" in mind (section 7).
 
 ## 6. Run in parallel
 

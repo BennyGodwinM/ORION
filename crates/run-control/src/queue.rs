@@ -68,6 +68,9 @@ pub struct QueueEntry {
     /// PHY-39: the exact inputs the case's solver started from, once it has started (only when
     /// the queue runs with an inputs store).
     pub inputs: Option<crate::run_inputs::RunInputs>,
+    /// F22 (full-app test): how the case's run ended, once it has (the app records it in the
+    /// project's Run History).
+    pub outcome: Option<CaseOutcome>,
 }
 
 #[derive(Default)]
@@ -157,6 +160,7 @@ impl RunQueue {
             priority,
             state: QueueState::Queued,
             inputs: None,
+            outcome: None,
         });
         inner.reorder();
         id
@@ -275,6 +279,7 @@ impl RunQueue {
         let mut inner = self.inner.lock().unwrap();
         if let Some(i) = inner.position(id) {
             inner.entries[i].inputs = outcome.inputs.clone();
+            inner.entries[i].outcome = Some(outcome.clone());
             inner.entries[i].state = if stopped_by_user {
                 QueueState::Failed(
                     ui_text::tr!("run_control.queue.cancelled_while_running_and_stopped").into(),

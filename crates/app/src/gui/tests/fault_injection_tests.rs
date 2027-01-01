@@ -176,6 +176,13 @@ fn run_and_get_error(app: &mut OrionApp, ctx: &egui::Context) -> Shown {
         if app.run_monitoring.error.is_some() {
             return banner_of(&app.run_monitoring.error, "run");
         }
+        // F30: a run that failed after it began iterating shows the same banner over its
+        // kept residual plot, warnings and log.
+        if app.run_monitoring.run_status() == Some(run_control::session::RunStatus::Failed)
+            && app.run_monitoring.run_message.is_some()
+        {
+            return banner_of(&app.run_monitoring.run_message, "run");
+        }
         std::thread::sleep(Duration::from_millis(5));
     }
     panic!("the run showed no error");

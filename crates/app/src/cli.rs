@@ -7341,9 +7341,7 @@ pub fn record_headless_history(
     script_name: &str,
     cases: &[run_control::sweep::CaseOutcome],
 ) -> std::io::Result<()> {
-    use run_control::history::{
-        history_file_for_project, RunHistory, RunRecord, RunSource, RunStatusRecord,
-    };
+    use run_control::history::{history_file_for_project, RunHistory};
     let history_path = history_file_for_project(&sweep.project_dir, &sweep.project_name);
     let mut history = match RunHistory::load(&history_path) {
         Ok(history) => history,
@@ -7355,35 +7353,44 @@ pub fn record_headless_history(
         .iter()
         .filter(|c| c.stopped != Some(run_control::sweep::CaseStop::NotStarted));
     for case in ran {
-        let started_at = rfc3339(case.started_at);
-        let started_at_text = started_at.clone();
-        let started_secs = case
-            .started_at
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_millis())
-            .unwrap_or_default();
-        history.push(RunRecord {
-            inputs: case.inputs.clone(),
-            // Unique across repeated sweeps of the same script.
-            id: format!("{sweep_stem}-{}-{started_secs}", case_name(&case.dir)),
-            started_at,
-            status: if case.failed {
-                RunStatusRecord::Failed
-            } else if case.converged {
-                RunStatusRecord::Converged
-            } else {
-                RunStatusRecord::Finished
-            },
-            source: RunSource::Headless(script_name.to_string()),
-            log_path: case.log_path.clone(),
-            locked: false,
-            case_dir: Some(case.dir.clone()),
-            final_iteration: None,
-            solver_process: None,
-            summary: headless_run_summary(case, &started_at_text),
-        });
+        history.push(headless_run_record(case, sweep_stem, script_name));
     }
     history.save(&history_path)
+}
+
+/// The Run History record of one headless case: a sweep's (`script_name` the sweep script) or,
+/// F22, a case run from the Run queue. `id_stem` keeps ids unique across repeated runs.
+pub(crate) fn headless_run_record(
+    case: &run_control::sweep::CaseOutcome,
+    id_stem: &str,
+    script_name: &str,
+) -> run_control::history::RunRecord {
+    use run_control::history::{RunRecord, RunSource, RunStatusRecord};
+    let started_at = rfc3339(case.started_at);
+    let started_secs = case
+        .started_at
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or_default();
+    RunRecord {
+        inputs: case.inputs.clone(),
+        id: format!("{id_stem}-{}-{started_secs}", case_name(&case.dir)),
+        started_at: started_at.clone(),
+        status: if case.failed {
+            RunStatusRecord::Failed
+        } else if case.converged {
+            RunStatusRecord::Converged
+        } else {
+            RunStatusRecord::Finished
+        },
+        source: RunSource::Headless(script_name.to_string()),
+        log_path: case.log_path.clone(),
+        locked: false,
+        case_dir: Some(case.dir.clone()),
+        final_iteration: None,
+        solver_process: None,
+        summary: headless_run_summary(case, &started_at),
+    }
 }
 
 /// PRJ-05: a headless case's run summary, read from its solver log (the run ended when the log

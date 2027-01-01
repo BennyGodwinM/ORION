@@ -120,7 +120,14 @@ const SIGFPE_EXIT: i32 = 128 + 8;
 /// RUN-12: the cause of a failed run from its solver log (as much as was read) and exit code;
 /// `None` when nothing in either says why.
 pub fn diagnose(log: &str, exit_code: Option<i32>) -> Option<FailureCause> {
-    let lower = log.to_ascii_lowercase();
+    // Every OpenFOAM start prints "trapFpe: Floating point exception trapping enabled" (or
+    // "sigFpe : Enabling floating point exception trapping"): that banner is not a crash.
+    let lower: String = log
+        .lines()
+        .filter(|l| !l.to_ascii_lowercase().contains("exception trapping"))
+        .collect::<Vec<_>>()
+        .join("\n")
+        .to_ascii_lowercase();
     if lower.contains("std::bad_alloc")
         || lower.contains("out of memory")
         || lower.contains("cannot allocate memory")
@@ -373,5 +380,22 @@ mod tests {
             assert!(!cause.cause().is_empty());
             assert!(cause.fix().contains("Retry"), "{cause:?}");
         }
+    }
+
+    /// A real v2406 parallel start that failed on its case folder: the start-up banner about
+    /// floating-point trapping is not the cause (the app said "floating-point exception").
+    #[test]
+    fn the_fpe_trapping_banner_is_not_a_floating_point_exception() {
+        let log = "trapFpe: Floating point exception trapping enabled (FOAM_SIGFPE).\n\
+                   sigFpe : Enabling floating point exception trapping (FOAM_SIGFPE).\n\
+                   [0] --> FOAM FATAL ERROR: (openfoam-2406 patch=260127)\n\
+                   [0] simpleFoam: cannot open case directory \"/tmp/Q4check.case/processor0\"\n\
+                   [0] \n\
+                   FOAM parallel run exiting\n";
+        let cause = diagnose(log, Some(1)).unwrap();
+        assert!(
+            matches!(cause, FailureCause::FatalError { .. }),
+            "{cause:?}"
+        );
     }
 }

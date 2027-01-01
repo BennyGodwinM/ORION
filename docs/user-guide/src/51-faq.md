@@ -74,7 +74,7 @@ Any number from 1 to 256. With 1 core the mesher runs serially. A higher count d
 
 **Where are the OpenFOAM files?**
 
-In the project's case folder, `<project name>.case`, next to the project file (a project never saved uses a temporary folder). They are rewritten at each Solve. **File > Export Case…** writes a clean copy with an `Allrun` script for running elsewhere.
+In the project's case folder, `<project name>.case`, next to the project file (a project never saved uses a temporary folder). They are rewritten at each Write case. **File > Export Case…** writes a clean copy with an `Allrun` script for running elsewhere.
 
 **Can I edit the OpenFOAM dictionaries by hand?**
 

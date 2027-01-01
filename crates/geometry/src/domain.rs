@@ -455,17 +455,52 @@ fn ray_triangle_intersect(
 /// repaired case needs it for — the mesh handed to `blockMesh`/`snappyHexMesh` here is assumed
 /// closed, same precondition `repair`/`wrap_surface` establish upstream.
 pub fn point_in_mesh(point: [f32; 3], mesh: &TriangleMesh) -> bool {
+    if mesh.triangles.is_empty() {
+        return false;
+    }
+    // A point outside the body's bounding box is outside the body: no ray needed (Q4 places
+    // the material point there, and checking a million-triangle body took a whole frame).
+    let bbox = mesh.bounding_box();
+    if (0..3).any(|a| point[a] < bbox.min[a] || point[a] > bbox.max[a]) {
+        return false;
+    }
     let origin = [point[0] as f64, point[1] as f64, point[2] as f64];
     let dir = [1.0, 1e-3, 1e-4];
-    let mut crossings = 0u32;
-    for tri in &mesh.triangles {
-        let to64 = |v: [f32; 3]| [v[0] as f64, v[1] as f64, v[2] as f64];
-        let [v0, v1, v2] = tri.map(|i| to64(mesh.vertices[i as usize]));
-        if ray_triangle_intersect(origin, dir, v0, v1, v2).is_some() {
-            crossings += 1;
+    let crossings = |tris: &[[u32; 3]]| {
+        let mut n = 0u32;
+        for tri in tris {
+            let to64 = |v: [f32; 3]| [v[0] as f64, v[1] as f64, v[2] as f64];
+            let [v0, v1, v2] = tri.map(|i| to64(mesh.vertices[i as usize]));
+            // Every vertex behind the ray's start: no crossing.
+            if v0[0] < origin[0] && v1[0] < origin[0] && v2[0] < origin[0] {
+                continue;
+            }
+            if ray_triangle_intersect(origin, dir, v0, v1, v2).is_some() {
+                n += 1;
+            }
         }
-    }
-    crossings % 2 == 1
+        n
+    };
+    // BAS-08: a large body is cast against on every core.
+    const PER_THREAD: usize = 100_000;
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .clamp(1, 16)
+        .min(mesh.triangles.len() / PER_THREAD + 1);
+    let total: u32 = if threads == 1 {
+        crossings(&mesh.triangles)
+    } else {
+        let chunk = mesh.triangles.len().div_ceil(threads);
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = mesh
+                .triangles
+                .chunks(chunk)
+                .map(|part| scope.spawn(move || crossings(part)))
+                .collect();
+            handles.into_iter().map(|h| h.join().unwrap_or(0)).sum()
+        })
+    };
+    total % 2 == 1
 }
 
 /// TOR-02-LHT4CV6: what, if anything, is wrong with the material point's placement — checked
@@ -496,10 +531,84 @@ pub fn check_material_point(
     None
 }
 
+/// A material point that passes `check_material_point` for `mesh` in `domain_min..domain_max`:
+/// halfway between the domain's upstream face and the body, level with the centre of the
+/// body's bounding box (the quickstart box's documented point, -5000 50 100, is this one). When
+/// that point does not pass (a body that fills the upstream side), halfway between the body
+/// and the downstream face, then halfway to the top face. `None` when none passes.
+pub fn default_material_point(
+    mesh: &TriangleMesh,
+    domain_min: [f32; 3],
+    domain_max: [f32; 3],
+) -> Option<[f32; 3]> {
+    if mesh.vertices.is_empty() {
+        return None;
+    }
+    let bbox = mesh.bounding_box();
+    let centre = [0, 1, 2].map(|a| (bbox.min[a] + bbox.max[a]) / 2.0);
+    let candidates = [
+        [(domain_min[0] + bbox.min[0]) / 2.0, centre[1], centre[2]],
+        [(bbox.max[0] + domain_max[0]) / 2.0, centre[1], centre[2]],
+        [centre[0], (bbox.max[1] + domain_max[1]) / 2.0, centre[2]],
+    ];
+    candidates
+        .into_iter()
+        .find(|p| check_material_point(*p, mesh, domain_min, domain_max).is_none())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::mesh::TriangleMesh;
+
+    /// Q4 (full-app test): the default point is outside the body and inside the domain; for
+    /// the quickstart box (1000 x 100 x 200, 10 chords upstream) it is the documented point.
+    #[test]
+    fn the_default_material_point_is_upstream_of_the_body() {
+        let (x, y, z) = (1000.0f32, 100.0f32, 200.0f32);
+        let v = [
+            [0.0, 0.0, 0.0],
+            [x, 0.0, 0.0],
+            [x, y, 0.0],
+            [0.0, y, 0.0],
+            [0.0, 0.0, z],
+            [x, 0.0, z],
+            [x, y, z],
+            [0.0, y, z],
+        ];
+        let t = [
+            [0, 2, 1],
+            [0, 3, 2],
+            [4, 5, 6],
+            [4, 6, 7],
+            [0, 1, 5],
+            [0, 5, 4],
+            [3, 7, 6],
+            [3, 6, 2],
+            [0, 4, 7],
+            [0, 7, 3],
+            [1, 2, 6],
+            [1, 6, 5],
+        ];
+        let mesh = TriangleMesh {
+            vertices: v.to_vec(),
+            triangles: t.to_vec(),
+        };
+        assert!(point_in_mesh([0.0 + 1.0, 50.0, 100.0], &mesh));
+        let domain = DomainBox {
+            upstream_chords: 10.0,
+            downstream_chords: 20.0,
+            ..Default::default()
+        };
+        let (min, max) = domain.world_bounds(&mesh);
+        let p = default_material_point(&mesh, min, max).unwrap();
+        assert_eq!(p, [-5000.0, 50.0, 100.0]);
+        assert_eq!(check_material_point(p, &mesh, min, max), None);
+        assert_eq!(
+            default_material_point(&TriangleMesh::default(), min, max),
+            None
+        );
+    }
 
     /// TOR-01-Mni3Uff: 10 chords upstream and 20 chords downstream against a known chord
     /// length produce dimensions within 0.01% of the expected values.

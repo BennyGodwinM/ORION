@@ -180,7 +180,7 @@ pub struct CaseSetupWizard {
     pub error_messages: Vec<String>,
     /// The egui id of each patch row's role control, as last rendered.
     patch_role_ids: Vec<(String, egui::Id)>,
-    /// The Review step's "Solve" button, as last rendered.
+    /// The Review step's "Write case" button, as last rendered.
     pub solve_button_id: Option<egui::Id>,
     /// The geometry chord in metres when the wizard started (TOR-03-IKDRVS2 length-scale
     /// default); `None` when no geometry/project unit was available.
@@ -3189,7 +3189,7 @@ impl CaseSetupWizard {
         self.wizard.field_text_mut(id)
     }
 
-    /// TOR-03-sQ3UyPe: the review step's "Solve" button, disabled until every step's fields
+    /// TOR-03-sQ3UyPe: the review step's "Write case" button, disabled until every step's fields
     /// validate — checked against all of them, not just the currently visible step.
     fn render_review_step(&mut self, ui: &mut egui::Ui) -> bool {
         crate::widgets::shell::card(ui, Some(ui_text::tr!("case_setup_wizard.patches")), |ui| {
@@ -3537,7 +3537,7 @@ impl CaseSetupWizard {
         ]
     }
 
-    /// Renders the current step and the Back/Next navigation; returns `true` once "Solve" is
+    /// Renders the current step and the Back/Next navigation; returns `true` once "Write case" is
     /// clicked on the Review step with everything valid.
     pub fn render_populated_state(&mut self, ui: &mut egui::Ui) -> bool {
         let names: Vec<&str> = STEPS.iter().map(|s| s.label()).collect();
@@ -3616,7 +3616,7 @@ impl CaseSetupWizard {
     /// (TOR-03-uvQrkP0 — e.g. a patch the mesh gained after roles were assigned). The wizard
     /// shows the first invalid step with its errors beside their fields and moves focus to the
     /// first one. Nothing is written. Other earlier-step problems are caught by the Review
-    /// step's disabled "Solve" (TOR-03-sQ3UyPe).
+    /// step's disabled "Write case" (TOR-03-sQ3UyPe).
     fn try_advance(&mut self) {
         self.commit_requested = true;
         let first_checked = match self.current_step() {
@@ -4588,7 +4588,7 @@ mod tests {
 
     /// TOR-03-sQ3UyPe: Given the wizard has one invalid field on an earlier step (inlet velocity
     /// emptied — arranged directly, since "Next" itself never lets an invalid step be left),
-    /// When the user navigates to the final step, Then "Solve" stays disabled (accesskit) and
+    /// When the user navigates to the final step, Then "Write case" stays disabled (accesskit) and
     /// clicking it writes nothing, And it becomes enabled only once every required field
     /// validates — after going Back, typing the value, and returning.
     #[test]
@@ -4609,10 +4609,10 @@ mod tests {
         let output = h.click_text("Next");
 
         assert_eq!(h.wizard.current_step(), WizardStep::Review);
-        assert!(button_node(&output, "Solve").is_disabled());
+        assert!(button_node(&output, "Write case").is_disabled());
         assert!(text_list(&output)
             .contains(&"Inlet velocity is required. Enter a value in m/s.".to_string()));
-        h.click_text("Solve");
+        h.click_text("Write case");
         assert!(!h.wizard.solved);
         assert_eq!(files_under(&dir), before, "a disabled Solve writes nothing");
 
@@ -4624,8 +4624,8 @@ mod tests {
         let output = h.click_text("Next");
 
         assert_eq!(h.wizard.current_step(), WizardStep::Review);
-        assert!(!button_node(&output, "Solve").is_disabled());
-        h.click_text("Solve");
+        assert!(!button_node(&output, "Write case").is_disabled());
+        h.click_text("Write case");
         assert!(h.wizard.solved);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -4676,7 +4676,7 @@ mod tests {
 
     /// TOR-03-2PuprqL: Given a mesh that has passed the quality gate (real meshing dicts + the
     /// stub backend's real polyMesh, one `domain` patch), When the user completes the wizard
-    /// for a steady incompressible RANS case through the UI and clicks "Solve", Then the case
+    /// for a steady incompressible RANS case through the UI and clicks "Write case", Then the case
     /// directory has the controlDict, fvSchemes, fvSolution, and boundary-condition files, each
     /// field file covering every mesh patch, And the screen confirms no manual edit is needed.
     /// (Per-file keyword completeness: `case_writer::dict_writer::tests::
@@ -4703,7 +4703,7 @@ mod tests {
         h.click_text("Next");
         h.click_text("Next");
         assert_eq!(h.wizard.current_step(), WizardStep::Review);
-        let output = h.click_text("Solve");
+        let output = h.click_text("Write case");
 
         assert!(h.wizard.solved, "{:?}", h.wizard.error_messages);
         assert!(text_list(&output)
@@ -4788,7 +4788,7 @@ mod tests {
             h.wizard.wizard.raw_overrides.get("system/fvSchemes"),
             Some(&edited)
         );
-        h.click_text("Solve");
+        h.click_text("Write case");
         assert!(h.wizard.solved, "{:?}", h.wizard.error_messages);
         assert_eq!(
             std::fs::read_to_string(dir.join("system/fvSchemes")).unwrap(),
@@ -4822,7 +4822,7 @@ mod tests {
 
     /// TOR-03-IKDRVS2: Given the user has set only the inlet velocity and turbulence intensity
     /// (geometry imported: a 200 mm chord in a millimetre project, so viscosity and length
-    /// scale show their visible declared defaults), When the user clicks "Solve" without
+    /// scale show their visible declared defaults), When the user clicks "Write case" without
     /// changing the scheme defaults, Then the written case uses the wizard's declared default
     /// schemes and turbulence model — plus nu = 1.5e-5 and the 0.07 × chord length scale.
     /// PHY-15: on the Boundary Conditions step, the standard-atmosphere calculator turns
@@ -4941,7 +4941,7 @@ mod tests {
         assert!(text_list(&output).contains(&SchemePreset::Balanced.description().to_string()));
 
         h.click_text("Next");
-        h.click_text("Solve");
+        h.click_text("Write case");
         assert!(h.wizard.solved, "{:?}", h.wizard.error_messages);
         let fv_schemes = std::fs::read_to_string(dir.join("system/fvSchemes")).unwrap();
         assert!(
@@ -5051,7 +5051,7 @@ mod tests {
             "{:?}",
             text_list(&output)
         );
-        h.click_text("Solve");
+        h.click_text("Write case");
         assert!(h.wizard.solved, "{:?}", h.wizard.error_messages);
         assert_eq!(
             case_writer::initial_conditions::from_case(&dir),
@@ -5083,7 +5083,7 @@ mod tests {
         h.click_text(LinearSolverPreset::Krylov.label());
         assert_eq!(h.wizard.wizard.linear_solvers, LinearSolverPreset::Krylov);
         h.click_text("Next");
-        h.click_text("Solve");
+        h.click_text("Write case");
         assert!(h.wizard.solved, "{:?}", h.wizard.error_messages);
         let solution = std::fs::read_to_string(dir.join("system/fvSolution")).unwrap();
         assert!(solution.contains("solver PCG;"), "{solution}");
@@ -5147,10 +5147,10 @@ mod tests {
         assert_eq!(h.wizard.current_step(), WizardStep::Review);
         assert_eq!(h.wizard.wizard.schemes, SchemeDefaults::default());
         assert!(
-            !button_node(&output, "Solve").is_disabled(),
+            !button_node(&output, "Write case").is_disabled(),
             "Solve enabled"
         );
-        h.click_text("Solve");
+        h.click_text("Write case");
         assert!(h.wizard.solved, "{:?}", h.wizard.error_messages);
 
         let read = |f: &str| std::fs::read_to_string(dir.join(f)).unwrap();
@@ -5278,14 +5278,14 @@ mod tests {
         wizard.step_index = 3;
         let mut h = Harness::new(wizard, dir.clone());
 
-        let output = h.click_text("Solve");
+        let output = h.click_text("Write case");
 
         assert_eq!(h.wizard.state, ScreenState::Error);
         let shown = text_list(&output);
         assert!(shown.contains(&"Could not set up the case.".to_string()));
         assert!(shown.contains(
             &"The case has no system/controlDict. Generate the mesh on the Mesh Workspace \
-              first, then click Solve again."
+              first, then click Write case again."
                 .to_string()
         ));
         h.click_text("Retry");
@@ -5438,7 +5438,7 @@ mod tests {
     /// the Boundary Conditions step, Then "Monitor forces and moments" is unchecked and none of
     /// its fields is shown; When only inlet velocity and intensity (with the declared defaults)
     /// are set and the Review step is reached, Then it states "Force and moment monitoring:
-    /// off" And "Solve" is enabled; When "Solve" is clicked, Then the written controlDict has
+    /// off" And "Write case" is enabled; When "Write case" is clicked, Then the written controlDict has
     /// no forces and no forceCoeffs function object.
     #[test]
     fn test_tor_03_u7vcofp_checkbox_unchecked_review_off_solve_enabled_no_force_objects() {
@@ -5459,7 +5459,7 @@ mod tests {
         assert!(text_list(&output).contains(&"Force and moment monitoring: off".to_string()));
         let solve = h.wizard.solve_button_id.unwrap();
         assert!(h.ctx.read_response(solve).unwrap().enabled());
-        h.click_text("Solve");
+        h.click_text("Write case");
         assert!(h.wizard.solved, "{:?}", h.wizard.error_messages);
         let control = std::fs::read_to_string(h.case_dir.join("system/controlDict")).unwrap();
         assert!(!control.contains("type            forces;"), "{control}");
@@ -5534,7 +5534,7 @@ mod tests {
             "{:?}",
             text_list(&output)
         );
-        h.click_text("Solve");
+        h.click_text("Write case");
         assert!(h.wizard.solved, "{:?}", h.wizard.error_messages);
         let control = std::fs::read_to_string(h.case_dir.join("system/controlDict")).unwrap();
         for line in [
@@ -5555,7 +5555,7 @@ mod tests {
     /// the user checks "Monitor forces and moments", Then every monitoring field is shown empty;
     /// When every one but "Moment centre" Z is filled and "Next" is clicked, Then it shows
     /// "Moment centre Z is required. Enter a value in mm.", focus moves to that field, and
-    /// "Solve" stays disabled.
+    /// "Write case" stays disabled.
     #[test]
     fn test_tor_03_n4s1gmg_check_shows_empty_fields_missing_z_message_and_focus() {
         let mut h = wing_wizard("n4s1gmg", LengthUnit::Millimetre);
@@ -5668,7 +5668,7 @@ mod tests {
     }
 
     /// The millimetre wing case of TOR-03-vR41Xtr / M4puXO2 / CalFuzr / PgMEjaV, completed with
-    /// "Solve": monitoring on, moment centre (250, 0, 50) mm, density 1.225, lRef 1000 mm,
+    /// "Write case": monitoring on, moment centre (250, 0, 50) mm, density 1.225, lRef 1000 mm,
     /// Aref 200000 mm², drag (2, 0, 0), lift (0, 0, 1), inlet 20 m/s. Returns the Review step's
     /// painted texts and the written controlDict.
     fn solved_mm_wing_case(label: &str) -> (Vec<String>, String) {
@@ -5679,7 +5679,7 @@ mod tests {
         h.click_text("Next");
         let review = text_list(&h.click_text("Next"));
         assert_eq!(h.wizard.current_step(), WizardStep::Review);
-        h.click_text("Solve");
+        h.click_text("Write case");
         assert!(h.wizard.solved, "{:?}", h.wizard.error_messages);
         let control = std::fs::read_to_string(h.case_dir.join("system/controlDict")).unwrap();
         (review, control)

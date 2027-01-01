@@ -1,4 +1,4 @@
-saved_solve_writes_your_edit_of = "Saved. Solve writes your edit of {path} in place of the generated file."
+saved_solve_writes_your_edit_of = "Saved. Write case puts your edit of {path} in place of the generated file."
 not_saved_fix_that_line_then = "Not saved: {e} Fix that line, then click Save edit again."
 generated_files_preview_and_edit = "Generated files (preview and edit)"
 the_files_can_be_previewed_once = "The files can be previewed once every step is valid. Go Back and fix the fields listed below."

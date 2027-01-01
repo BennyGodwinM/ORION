@@ -88,7 +88,7 @@ Everything up to the study results is done in the app (checked by hand, and reco
    Freestream), the inflow, k-epsilon, force monitoring and the reference values are filled in.
 4. Add the study: under **Parameters** add a parameter named `alpha` (type Angle of attack), under **Study
    matrix** click **Add factor**, choose `alpha` and type `0, 4, 8`. Click **Next** until the review page, then
-   **Solve** to write the case, then **Run study**.
+   **Write case**, then **Run study**.
 5. **Run & Monitor**: set **Cases at once** to 3 and click **Run queue** (about 1.5 minutes on 3 cores; alpha 4
    uses all 400 iterations and the queue marks it *Finished (not converged)*, the polar export still settles it).
 6. **Case Setup > Study results > Refresh** shows the table and the Cl against alpha plot.

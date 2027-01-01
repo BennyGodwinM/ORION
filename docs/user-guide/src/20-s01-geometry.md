@@ -308,7 +308,7 @@ The refinement level of each box is set on the Mesh screen (**Refinement zones**
 
 ### The material point
 
-**Material point (checked before meshing)** holds three drag values, **X**, **Y** and **Z**, in the project unit, and a **Pick** button. The default is `0, 0, 0`. The mesher keeps the region that contains this point and discards the rest.
+**Material point (checked before meshing)** holds three drag values, **X**, **Y** and **Z**, in the project unit, and a **Pick** button. When a geometry is imported and the point is inside it or outside the domain, ORION moves it halfway between the domain's upstream face and the body, level with the centre of the body's bounding box (or downstream, or above, when that spot is not free). The mesher keeps the region that contains this point and discards the rest.
 
 Rules the Mesh screen enforces before starting any program:
 
@@ -342,7 +342,7 @@ A good choice is a point upstream of the body, on the mid-height line, well insi
 
 ## Common mistakes
 
-- **Leaving the material point at 0, 0, 0** when the body is at the origin.
+- **Moving the material point into the body** or changing the domain so the point falls outside it. The Mesh step refuses both.
 - **Forgetting to name the surface.** An unnamed body meshes, but it has no named patch, so the Named patches check does not protect you and the wall may not get the right role.
 - **Importing a file in the wrong unit.** The domain line gives it away.
 - **Wrapping after naming patches.** The names are lost (Ctrl+Z restores them).
@@ -369,6 +369,6 @@ Every edit on this screen is saved to the project file at once. Changes to the g
 | Downstream (chords) | number | 20 | 0 or more | Domain extent behind the body |
 | Box N centre X/Y/Z | number | from the body | any finite | Centre of the box |
 | Box N half-size X/Y/Z | number | from the body | greater than 0 | Half-width on each axis |
-| Material point X/Y/Z | number | 0, 0, 0 | inside the domain, outside the body | The fluid region to keep |
+| Material point X/Y/Z | number | upstream of the body | inside the domain, outside the body | The fluid region to keep |
 
 : Reference: all fields on this screen. {#tbl:20-10-reference-all-fields-on-this-s}

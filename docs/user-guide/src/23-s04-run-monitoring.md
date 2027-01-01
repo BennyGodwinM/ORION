@@ -19,7 +19,7 @@ The **Run & Monitor** tab (page heading `Run & Monitor`) starts the OpenFOAM sol
 
 ## When the tab is available
 
-The tab is greyed out until you click **Solve** on Case Setup. After a re-mesh it is greyed out again until the next **Solve**.
+The tab is greyed out until you click **Write case** on Case Setup. After a re-mesh it is greyed out again until the next **Write case**.
 
 If no OpenFOAM installation is chosen, **Run** is refused with a banner that has an **Open Settings** button (Chapter 21 lists the four banners). Choosing an installation clears the banner.
 
@@ -210,7 +210,7 @@ Under **Run settings**, the sections **Guards and warnings** and **Run limits** 
 
 | Setting | Effect |
 |---|---|
-| **Stop if the run diverges** with **Residual limit** | Stops the solver, without a write, when an initial residual passes the limit or is not a number, and keeps the last good time. |
+| **Stop if the run diverges** with **Residual limit** | Stops the solver, without a write, when an initial residual passes the limit or is not a number, or when the continuity error (`sum local`) goes above 1 and a thousand times its earlier low (initial residuals are normalised and can stay below 1 while the fields run away), and keeps the last good time. |
 | **Warn above Courant number** | The monitoring view warns when the maximum Courant number passes the value. |
 | **Wall-time limit (minutes)** | The run stops with a final write once the solver has run this long. |
 | **Memory cap (GB)** | The run stops with a final write once the solver, all its processes together, uses this much memory. |

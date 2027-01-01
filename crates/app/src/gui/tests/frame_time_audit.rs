@@ -121,6 +121,20 @@ fn test_bas_08_frame_time_stays_under_50_ms_during_import_meshing_and_solving() 
             worst = worst.max(took);
             frames += 1;
         }
+        // Q4: the sphere sits on the default material point (0 0 0); its placement is worked
+        // out on a thread and lands within a few frames, upstream of the sphere.
+        let deadline = std::time::Instant::now() + Duration::from_secs(60);
+        while app.geometry.pending_material_point.is_some() {
+            worst = worst.max(timed_frame(&ctx, &mut app));
+            frames += 1;
+            assert!(std::time::Instant::now() < deadline, "never placed");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(
+            app.geometry.material_point[0] < -1.0,
+            "{:?}",
+            app.geometry.material_point
+        );
         slowest.push(("import", frames, worst));
         let _ = std::fs::remove_dir_all(&dir);
     }

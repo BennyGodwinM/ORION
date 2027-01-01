@@ -53,7 +53,7 @@ Every shortcut is rebindable (Chapter 28). Menu items show the shortcut now in f
 
 ### The Run menu
 
-**Run** (F5) starts the solver, as the **Run** button on **Run & Monitor** does. It does nothing while the **Run & Monitor** tab is still greyed out (**Solve** has not written the case yet) or while a run is already in progress. If no OpenFOAM installation is chosen, you get the same refusal banner as from the button. **Stop** (Shift+F5) stops the running solver and does nothing when no run is in progress.
+**Run** (F5) starts the solver, as the **Run** button on **Run & Monitor** does. It does nothing while the **Run & Monitor** tab is still greyed out (**Write case** has not written the case yet) or while a run is already in progress. If no OpenFOAM installation is chosen, you get the same refusal banner as from the button. **Stop** (Shift+F5) stops the running solver and does nothing when no run is in progress.
 
 ## The workflow bar
 
@@ -64,7 +64,7 @@ The workflow bar holds six tabs. Ctrl+1 to Ctrl+6 open them, and **Next Workflow
 | 1 | **Geometry** | `Geometry Workspace` | Always |
 | 2 | **Mesh** | `Mesh` | Always |
 | 3 | **Case Setup** | `Case Setup` | After the mesh passes its quality gate, or after a recorded override. Never while a named patch has 0 faces in the mesh. |
-| 4 | **Run & Monitor** | `Run & Monitor` | After **Solve** has written the case on Case Setup. |
+| 4 | **Run & Monitor** | `Run & Monitor` | After **Write case** has written the case on Case Setup. |
 | 5 | **Post-Processing** | `Post-Processing` | Always |
 | 6 | **History & Trust** | `History & Trust` | Always |
 
@@ -72,7 +72,7 @@ The workflow bar holds six tabs. Ctrl+1 to Ctrl+6 open them, and **Next Workflow
 
 A tab that is not yet available is drawn greyed out and cannot be clicked or reached with the Tab key. The reason is always on the earlier screen: for **Case Setup**, the Mesh screen says `Case Setup is unlocked.` or `Case Setup stays locked until every named patch has faces in the mesh.` The palette says the same in a hover text.
 
-If you re-mesh after finishing Case Setup, **Run & Monitor** is locked again until you click **Solve** a second time, because the mesh changed.
+If you re-mesh after finishing Case Setup, **Run & Monitor** is locked again until you click **Write case** a second time, because the mesh changed.
 
 Entering some tabs refreshes them. **History & Trust** re-reads the history log every time you open it. **Run & Monitor** re-reads the Run History so that runs recorded by a headless script appear. **Post-Processing** checks the case folder for results.
 
