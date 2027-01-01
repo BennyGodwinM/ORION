@@ -183,7 +183,7 @@ pub const COMMANDS: &[PaletteCommand] = &[
     c(CommandId::Layouts, "Layouts…", "View", None),
     c(CommandId::CompactToolbar, "Compact Toolbar", "View", None),
     c(CommandId::About, "About ORION", "Help", None),
-    c(CommandId::SetupGuide, "Set Up OpenFOAM", "Help", None),
+    c(CommandId::SetupGuide, "Set Up OpenFOAM…", "Help", None),
     c(CommandId::Quit, "Quit", "Project", None),
     c(
         CommandId::NewProject,
