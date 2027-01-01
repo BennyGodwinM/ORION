@@ -315,3 +315,40 @@ fn open_a_large_generated_case() {
         );
     }
 }
+
+/// PST-16 on a solved case (opt-in, `ORION_PST16_CASE=<case>`): a real OpenFOAM result of 50 GB
+/// or more opens in less than 30 seconds and uses less than 4 GB.
+#[test]
+#[ignore = "needs ORION_PST16_CASE (a solved case of 50 GB or more)"]
+fn test_pst_16_a_real_50_gb_case_opens_within_the_limits() {
+    let dir =
+        std::path::PathBuf::from(std::env::var("ORION_PST16_CASE").expect("set ORION_PST16_CASE"));
+    let bytes = size_of(&dir);
+    assert!(bytes >= 50_000_000_000, "the case holds only {bytes} bytes");
+    let before = vm_hwm_mb();
+    let started = std::time::Instant::now();
+    let loaded = load_case(&dir, &AtomicBool::new(false)).expect("the case opens");
+    let took = started.elapsed();
+    let peak = vm_hwm_mb();
+    eprintln!(
+        "{:.1} GB, {} cells: opened in {:.2} s; peak memory {peak:.0} MB (before {before:.0} MB)",
+        bytes as f64 / 1e9,
+        loaded.poly_mesh.cell_centers.len(),
+        took.as_secs_f64()
+    );
+    assert!(took.as_secs_f64() < 30.0, "the open took {took:?}");
+    assert!(peak < 4096.0, "peak memory {peak:.0} MB");
+}
+
+/// The bytes of every file under `dir`.
+fn size_of(dir: &Path) -> u64 {
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| match e.file_type() {
+            Ok(t) if t.is_dir() => size_of(&e.path()),
+            _ => e.metadata().map_or(0, |m| m.len()),
+        })
+        .sum()
+}

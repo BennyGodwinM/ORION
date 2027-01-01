@@ -454,8 +454,8 @@ The specification and the reference cases give the limits. Where the specificati
 | PST-14.1 | Report values that differ from the case files | equal to 0 | values | Compare | \[ \] |
 | PST-14.2 | Reports that omit the history state of the run | equal to 0 | reports | Read the report | \[ \] |
 | PST-15.1 | Rows in the wrong order after sorting 24 cases by lift | equal to 0 | rows | Check the order | \[ \] |
-| PST-16.1 | Open time of a 50 GB case | less than 30 | s | Timer | \[ \] |
-| PST-16.2 | Memory used by a 50 GB case | less than 4 | GB | Process memory reading | \[ \] |
+| PST-16.1 | Open time of a 50 GB case | less than 30 | s | Timer | \[x\] |
+| PST-16.2 | Memory used by a 50 GB case | less than 4 | GB | Process memory reading | \[x\] |
 
 ### 5.3 User Interface and Help (UIX)
 
@@ -545,10 +545,10 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-34.1 | Time to open a context menu | less than 100 | ms | Scripted right-click on 20 object types | \[ \] |
 | UIX-34.2 | Object types, of 20, with a context menu that lists no command | equal to 0 | types | Scripted right-click | \[ \] |
 | UIX-34.3 | Listed context menu commands that fail when run on the object | equal to 0 | commands | Run every listed command | \[ \] |
-| UIX-35.1 | Coordinate difference at 10 known points | less than 0.001 | mm | Compare with the reference file | \[ \] |
-| UIX-35.2 | Field value difference from the case file at 10 known points | less than 0.01 | percent | Compare with the case file | \[ \] |
-| UIX-35.3 | Items missing from the query panel for a cell (of 6) | equal to 0 | items | Panel check | \[ \] |
-| UIX-35.4 | Time to update the query panel on a mesh of 10 million cells | less than 200 | ms | Timer | \[ \] |
+| UIX-35.1 | Coordinate difference at 10 known points | less than 0.001 | mm | Compare with the reference file | \[x\] |
+| UIX-35.2 | Field value difference from the case file at 10 known points | less than 0.01 | percent | Compare with the case file | \[x\] |
+| UIX-35.3 | Items missing from the query panel for a cell (of 6) | equal to 0 | items | Panel check | \[x\] |
+| UIX-35.4 | Time to update the query panel on a mesh of 10 million cells | less than 200 | ms | Timer | \[x\] |
 | UIX-36.1 | Wrong entities picked in 20 clicks in each of the 6 pick modes | equal to 0 | clicks | Scripted clicks on the unit cube and sphere | \[ \] |
 | UIX-36.2 | Cell count difference of a box select from the reference count | equal to 0 | cells | Box select on a known region | \[ \] |
 | UIX-36.3 | Command inputs that need an entity and have no pick button | equal to 0 | inputs | Command registry audit | \[ \] |

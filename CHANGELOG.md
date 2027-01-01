@@ -10,6 +10,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- Clicking a cell of a very large mesh took about half a second to answer; it now takes under 0.2 s at 10 million cells (UIX-35).
 - ORION ended without a message when the 3D view drew a surface of more than about 2.4 million triangles. The graphics device now allows the adapter's largest buffer, and a card too small for a model draws an even sample of it (ARC-04, found by the Windows acceptance run).
 - Cluster runs (INT-15): files the job removed on the cluster stayed in the local case after the copy back (they are now set aside as `<case>.removed-by-job-<id>`); an unreachable scheduler read as a finished job and reported success; a missing cluster folder was taken as the case itself; cluster folders under `~/` failed.
 - Imported and Case Setup cases now run their own solver: a case naming icoFoam, interFoam, buoyant solvers, scalarTransportFoam and others was run with simpleFoam. The pre-run check no longer refuses valid interFoam, scalarTransportFoam or rhoCentralFoam cases (found by VER-01).
