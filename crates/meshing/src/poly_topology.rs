@@ -21,6 +21,32 @@ pub struct PolyTopology {
     pub neighbour: Vec<usize>,
 }
 
+/// Up to this many cells, `faces_of_cells` searches a list rather than a set.
+const FEW_CELLS: usize = 8;
+
+/// `work(from, to)` over `0..len` split into one chunk per core (one chunk when `len` is
+/// small), the results in order.
+fn in_parallel<T: Send>(len: usize, work: impl Fn(usize, usize) -> T + Sync) -> Vec<T> {
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .clamp(1, 16)
+        .min(len / 100_000 + 1);
+    let chunk = len.div_ceil(threads);
+    let work = &work;
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..threads)
+            .map(|t| {
+                let (from, to) = ((t * chunk).min(len), ((t + 1) * chunk).min(len));
+                scope.spawn(move || work(from, to))
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| h.join().expect("a mesh scan thread panicked"))
+            .collect()
+    })
+}
+
 /// UIX-35: one cell's facts for the query panel (`PolyTopology::cell_query`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct CellFacts {
@@ -129,10 +155,17 @@ impl PolyTopology {
     }
 
     pub fn n_cells(&self) -> usize {
-        self.owner
-            .iter()
-            .chain(self.neighbour.iter())
+        // UIX-35: split across cores; a 10-million-cell mesh has 40 million entries here.
+        let largest = |cells: &[usize]| {
+            in_parallel(cells.len(), |from, to| {
+                cells[from..to].iter().max().copied()
+            })
+            .into_iter()
+            .flatten()
             .max()
+        };
+        largest(&self.owner)
+            .max(largest(&self.neighbour))
             .map_or(0, |m| m + 1)
     }
 
@@ -155,13 +188,23 @@ impl PolyTopology {
 
     /// Every face bounding at least one of `cells`, sorted.
     pub fn faces_of_cells(&self, cells: &[usize]) -> Vec<usize> {
+        // UIX-35: one or a few cells (a click) take the quicker fixed-list pass.
+        if cells.len() <= FEW_CELLS {
+            let mut faces = self.faces_of_each(cells).concat();
+            faces.sort_unstable();
+            faces.dedup();
+            return faces;
+        }
         let wanted: BTreeSet<usize> = cells.iter().copied().collect();
-        (0..self.faces.len())
-            .filter(|&f| {
-                wanted.contains(&self.owner[f])
-                    || self.neighbour.get(f).is_some_and(|n| wanted.contains(n))
-            })
-            .collect()
+        in_parallel(self.faces.len(), |from, to| {
+            (from..to)
+                .filter(|&f| {
+                    wanted.contains(&self.owner[f])
+                        || self.neighbour.get(f).is_some_and(|n| wanted.contains(n))
+                })
+                .collect::<Vec<usize>>()
+        })
+        .concat()
     }
 
     /// The faces of exactly `cells`, fan-triangulated into a `TriangleMesh` the viewport draws
@@ -196,42 +239,28 @@ impl PolyTopology {
     /// the mesh split across the machine's cores (a 10-million-cell mesh has some 30 million
     /// faces; the query panel must update in under 200 ms).
     fn faces_of_each(&self, cells: &[usize]) -> Vec<Vec<usize>> {
-        let n_faces = self.faces.len();
-        let threads = std::thread::available_parallelism()
-            .map_or(1, |n| n.get())
-            .clamp(1, 16)
-            .min(n_faces / 100_000 + 1);
-        let chunk = n_faces.div_ceil(threads);
-        let scan = |from: usize, to: usize| {
+        // One bit of `seen` per wanted cell (by its number modulo 64): almost every face is
+        // ruled out by one test, before the list is searched.
+        let seen = cells.iter().fold(0u64, |m, &c| m | 1 << (c % 64));
+        let parts: Vec<Vec<Vec<usize>>> = in_parallel(self.faces.len(), |from, to| {
             let mut found = vec![Vec::new(); cells.len()];
-            let owner = &self.owner[from..to];
-            for (k, o) in owner.iter().enumerate() {
-                if let Some(i) = cells.iter().position(|c| c == o) {
-                    found[i].push(from + k);
+            let mut take = |cell: usize, face: usize| {
+                if seen & (1 << (cell % 64)) != 0 {
+                    if let Some(i) = cells.iter().position(|&c| c == cell) {
+                        found[i].push(face);
+                    }
                 }
+            };
+            for (k, &o) in self.owner[from..to].iter().enumerate() {
+                take(o, from + k);
             }
             let n_internal = self.neighbour.len();
             if from < n_internal {
-                let neighbour = &self.neighbour[from..to.min(n_internal)];
-                for (k, n) in neighbour.iter().enumerate() {
-                    if let Some(i) = cells.iter().position(|c| c == n) {
-                        found[i].push(from + k);
-                    }
+                for (k, &n) in self.neighbour[from..to.min(n_internal)].iter().enumerate() {
+                    take(n, from + k);
                 }
             }
             found
-        };
-        let parts: Vec<Vec<Vec<usize>>> = std::thread::scope(|scope| {
-            let handles: Vec<_> = (0..threads)
-                .map(|t| {
-                    let (from, to) = (t * chunk, ((t + 1) * chunk).min(n_faces));
-                    scope.spawn(move || scan(from, to))
-                })
-                .collect();
-            handles
-                .into_iter()
-                .map(|h| h.join().unwrap_or_default())
-                .collect()
         });
         let mut out = vec![Vec::new(); cells.len()];
         for part in parts {
@@ -308,10 +337,11 @@ impl PolyTopology {
     /// a face's area vector and the line joining the two cell centres; for a boundary face,
     /// the line from the cell centre to the face centre).
     pub fn cell_query(&self, cell: usize) -> Result<CellFacts, String> {
-        if cell >= self.n_cells() {
+        // A cell that no face names does not exist; no second pass to count the cells.
+        let own = self.faces_of_each(&[cell]).remove(0);
+        if own.is_empty() {
             return Err(format!("cell {cell} does not exist in this mesh"));
         }
-        let own = self.faces_of_each(&[cell]).remove(0);
         let neighbours: Vec<usize> = own
             .iter()
             .filter_map(|&f| {
@@ -545,6 +575,35 @@ mod tests {
             std::fs::write(path, contents).unwrap();
         }
         dir
+    }
+
+    /// UIX-35: the split passes find the same faces and cell count as a plain scan, on a mesh
+    /// large enough to be split across cores, for both the few-cell and the many-cell search.
+    #[test]
+    fn test_uix_35_split_face_search_matches_a_plain_scan() {
+        let n = 100_000;
+        let (points, faces, owner, neighbour) = fixtures::block_row_topology(n);
+        let t = PolyTopology {
+            points,
+            faces,
+            owner,
+            neighbour,
+        };
+        assert_eq!(t.n_cells(), n);
+        for cells in [
+            vec![0],
+            vec![n - 1, 7, 71, 50_000],
+            (40_000..40_020).collect(),
+        ] {
+            let plain: Vec<usize> = (0..t.faces.len())
+                .filter(|&f| {
+                    cells.contains(&t.owner[f])
+                        || t.neighbour.get(f).is_some_and(|c| cells.contains(c))
+                })
+                .collect();
+            assert_eq!(t.faces_of_cells(&cells), plain, "{cells:?}");
+        }
+        assert!(t.cell_query(n).is_err());
     }
 
     /// UIX-35: a cell's centroid, volume and non-orthogonality on a row of unit cubes, and on

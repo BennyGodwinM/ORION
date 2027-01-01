@@ -361,7 +361,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PST-13 | P0  | 7   | S    | Exported VTK in ParaView                       | Passing     |
 | PST-14 | P1  | 7   | S    | Report of 24-case study                        | Passing     |
 | PST-15 | P0  | 6   | S    | 24-case parametric study                       | Passing     |
-| PST-16 | P1  | 7   | R    | 50 GB case                                     | In progress |
+| PST-16 | P1  | 7   | R    | 50 GB case                                     | Passing (real motorBike result, 10.7 million cells, 50.9 GB: 13.7 s and 1.8 GB for the reader, 14.9 s and 2.3 GB on the Results screen, Linux, see 7.4) |
 
 ### 5.3 User Interface and Help (UIX)
 
@@ -401,7 +401,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-32 | P0  | 1   | A    | Button audit, tooltip timing                                                | Passing     |
 | UIX-33 | P0  | 1   | A    | Command audit, 20 collapsed groups after restart                            | Passing |
 | UIX-34 | P1  | 2   | S    | Context menu on 20 object types                                             | Passing |
-| UIX-35 | P1  | 2   | S    | 10 known points, motorBike mesh refined to 10 million cells                 | In progress |
+| UIX-35 | P1  | 2   | S    | 10 known points, motorBike mesh refined to 10 million cells                 | Passing (10 points on a solved 10.7-million-cell motorBike: coordinates exact, p and Ux within 0.0003 %, all 6 items, each query under 160 ms, Linux, see 7.4) |
 | UIX-36 | P0  | 2   | S    | Unit cube and sphere, 6 pick modes, box select                              | Passing     |
 | UIX-37 | P1  | 1   | A    | Panel audit, 20-option search                                               | Passing     |
 | UIX-38 | P1  | 9   | S    | Clean install, size script                                                  | Passing     |
@@ -693,4 +693,5 @@ Choices made by a session that could not ask, so work could go on. Each can be r
 | ARC-01, ARC-02, UIX-38, VER-08 | The rows name a clean install and a size script; no Windows PC was used for them. | Passing on GitHub's Windows runner (`.github/workflows/installer.yml` on `develop`, 1 January 2027): 0 forbidden components in the setup and installed folders, the install is 66 MB (limit 300) ([run](https://github.com/BennyGodwinM/ORION/actions/runs/53073282811)), and uninstall removed every program file and kept the test project. The hover summaries, icons and fonts are compiled into `orion.exe` (about 39 MB), so UIX-38's four items cannot exceed that plus the 1.4 MB wiki (limit 60). | Repeat the checks on a Windows 10 or 11 PC; set the row back to In progress if one differs. |
 | VER-17 | The row names no way to start a roll-back. | `orion rollback` (new). Checked on GitHub's Windows runner on an installed ORION: a badly signed update is refused, a signed one installs, `orion rollback` restores every file and a project made before it opens. The test signs with a throwaway key. | Add a button to the update dialog if a command is not enough. |
 | INT-19, VER-15 | The pass criterion needs a reviewer to approve the licence list. | Not a session's choice: Benny approved the list on 1 January 2027 (the About window list in `crates/app/src/third_party_licences.txt`, with `docs/bill-of-materials.md`). | A new library with a licence not in the list needs a new approval. |
-
+| PST-16 | "A 50 GB case" does not say how many time steps or what they hold. | The motorBike tunnel at 10,717,441 cells (castellated mesh, no surface snapping or layers), five simpleFoam iterations, with the last step copied 50 times to reach 50.9 GB on disk (real copies). Opening reads the mesh and the latest step, so the copies add to the size and the file listing only. Checked by `test_pst_16_a_real_50_gb_case_opens_within_the_limits` and, on the Results screen, by the UIX-35 test below (`ORION_PST16_CASE`, `ORION_UIX35_CASE`), release build with debug assertions, caches dropped first. | Re-run on the Windows reference machine with WSL2 if the figure must be from Windows. |
+| UIX-35 | "motorBike mesh refined to 10 million cells" and "10 known points" name neither the mesh settings nor the points. | The same castellated motorBike mesh. Ten points on the tunnel's inlet, outlet, sides and top, whose coordinates are known exactly; the reference p and Ux are read from the binary field files by the test itself. The click is driven through the view's picking and query code, not a mouse on a screen. The check found a click took 0.5 s; the face searches are now split across the processor's cores. | Name other points or a snapped mesh and re-run `test_uix_35_ten_points_on_a_ten_million_cell_motorbike`. |
