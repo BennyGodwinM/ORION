@@ -55,8 +55,8 @@ The specification and the reference cases give the limits. Where the specificati
 
 | Check | Quantity | Limit | Unit | Method | Done |
 | --- | --- | --- | --- | --- | --- |
-| ARC-01.1 | Python, .NET, Java, or Electron components in the installer | equal to 0 | components | Dependency scan of the installer | \[ \] |
-| ARC-02.1 | Installed folder size, without OpenFOAM and WSL | at most 300 | MB | Measure the folder after install | \[ \] |
+| ARC-01.1 | Python, .NET, Java, or Electron components in the installer | equal to 0 | components | Dependency scan of the installer | \[x\] |
+| ARC-02.1 | Installed folder size, without OpenFOAM and WSL | at most 300 | MB | Measure the folder after install | \[x\] |
 | ARC-03.1 | Median cold start to interactive window | less than 2.0 | s | 20 cold starts on the reference machine | \[ \] |
 | ARC-04.1 | Viewport frame rate with a 5-million-triangle model | at least 30 | frames per s | Profiler on a mid-range GPU | \[ \] |
 | ARC-05.1 | GUI input delay while the solver runs | less than 100 | ms | Input latency probe during a solve | \[ \] |
@@ -85,7 +85,7 @@ The specification and the reference cases give the limits. Where the specificati
 | BAS-06.2 | Raw stack traces shown in the UI | equal to 0 | traces | Search all 20 fault screens | \[ \] |
 | BAS-07.1 | Operations over 1 s with no progress indicator | equal to 0 | operations | Scripted run of import, meshing, solving | \[ \] |
 | BAS-07.2 | Time for Cancel to stop an operation | less than 3 | s | Timer from click to stop | \[ \] |
-| BAS-08.1 | Maximum UI frame time during import, meshing, and solving | less than 50 | ms | Profiler | \[x\] |
+| BAS-08.1 | Maximum UI frame time during import, meshing, and solving | less than 50 | ms | Profiler | \[ \] |
 | BAS-09.1 | Numeric fields with no unit shown | equal to 0 | fields | UI audit script | \[x\] |
 | BAS-09.2 | SI to Imperial conversion error | less than 0.001 | percent | Table-driven test | \[x\] |
 | BAS-10.1 | Invalid inputs accepted | equal to 0 of 30 | inputs | Invalid-input test run | \[x\] |
@@ -413,8 +413,8 @@ The specification and the reference cases give the limits. Where the specificati
 | MON-08.2 | Iterations to show diverging when residuals grow | at most 20 | iterations | Scripted diverging log | \[ \] |
 | MON-09.1 | CPU use of the monitoring view with 20 plotted variables | less than 5 | percent of one core | Profiler over 1 hour | \[ \] |
 | MON-09.2 | Memory used by the monitoring view with 20 plotted variables | less than 200 | MB | Profiler over 1 hour | \[ \] |
-| MON-10.1 | Plot frame rate with a 5-million-point history | at least 60 | frames per s | Profiler | \[ \] |
-| MON-10.2 | Peaks hidden after thinning | equal to 0 | peaks | Compare maxima and minima | \[ \] |
+| MON-10.1 | Plot frame rate with a 5-million-point history | at least 60 | frames per s | Profiler | \[x\] |
+| MON-10.2 | Peaks hidden after thinning | equal to 0 | peaks | Compare maxima and minima | \[x\] |
 | MON-11.1 | Cursor values that differ from the stored value | equal to 0 | values | Sample 100 points | \[ \] |
 | MON-12.1 | CSV row count difference from the plot point count | equal to 0 | rows | Count rows | \[ \] |
 | MON-13.1 | Delay for a cut plane to update after a solver write | less than 5 | s | Timer | \[ \] |
@@ -556,8 +556,8 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-37.1 | Panels with more than 12 ungrouped options | equal to 0 | panels | Panel audit | \[ \] |
 | UIX-37.2 | Advanced options shown by default | equal to 0 | options | Comparison with the advanced option list | \[ \] |
 | UIX-37.3 | Options, of 20 searched, that the panel search does not find | equal to 0 | options | Scripted search | \[ \] |
-| UIX-38.1 | Installed size of wiki, hover summaries, icons, and fonts | at most 60 | MB | A size script sums these files on a clean install | \[ \] |
-| UIX-38.2 | Installed size of the whole application | less than 300 | MB | A size script measures the folder of a clean install, without OpenFOAM and WSL | \[ \] |
+| UIX-38.1 | Installed size of wiki, hover summaries, icons, and fonts | at most 60 | MB | A size script sums these files on a clean install | \[x\] |
+| UIX-38.2 | Installed size of the whole application | less than 300 | MB | A size script measures the folder of a clean install, without OpenFOAM and WSL | \[x\] |
 | UIX-39.1 | Examples without an application version range or an OpenFOAM line in the manifest | equal to 0 | examples | A manifest check reads every example | \[x\] |
 | UIX-39.2 | Network requests from the application while it opens the wiki and 10 examples | equal to 0 | requests | A network trace of one full session | \[x\] |
 | UIX-40.1 | Panels outside the visible area after removal of 1 of 2 monitors | equal to 0 | panels | A script removes a monitor and reads the panel positions | \[ \] |
@@ -733,8 +733,8 @@ In this section, a check marked with the word "published" uses the reference val
 | VER-06.1 | Performance requirements that miss their limit on the reference machine | equal to 0 of 5 | requirements | Profiler on ARC-03, ARC-09, BAS-08, MON-09, GEO-16 | \[ \] |
 | VER-07.1 | Clean machines where the installer fails | equal to 0 of 2 | machines | Windows 10 and 11 | \[ \] |
 | VER-07.2 | Clean machines where the first-run check or tutorial fails | equal to 0 of 2 | machines | Windows 10 and 11 | \[ \] |
-| VER-08.1 | Test projects removed by uninstall | equal to 0 | projects | Uninstall and list | \[ \] |
-| VER-08.2 | Application files left after uninstall, outside user data | equal to 0 | files | Directory scan | \[ \] |
+| VER-08.1 | Test projects removed by uninstall | equal to 0 | projects | Uninstall and list | \[x\] |
+| VER-08.2 | Application files left after uninstall, outside user data | equal to 0 | files | Directory scan | \[x\] |
 | VER-09.1 | Out-of-range values accepted | equal to 0 | values | Range test | \[x\] |
 | VER-09.2 | Limit values rejected | equal to 0 | values | Range test | \[x\] |
 | VER-10.1 | New users who finish a mesh and a run with no help from a person | at least 4 of 5 | users | Usability test | \[ \] |

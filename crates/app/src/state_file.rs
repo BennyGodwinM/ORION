@@ -30,6 +30,9 @@ pub struct StateFile {
 impl StateFile {
     /// `%APPDATA%\ORION\app-state.json`. `None` (with a warning) if Windows reports no
     /// per-user app-data folder — then nothing is saved or restored.
+    ///
+    /// VER-08: this folder is outside the installation folder, so the uninstaller, which only
+    /// removes what it installed, leaves the saved state and the user's projects alone.
     pub fn in_app_data() -> Option<Self> {
         match dirs::config_dir() {
             Some(dir) => {
