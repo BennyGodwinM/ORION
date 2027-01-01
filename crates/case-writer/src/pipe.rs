@@ -40,6 +40,7 @@ impl Fluid {
     /// Water at 20 degC and 1 atm (density 998.2 kg/m3, viscosity 1.002 mPa s).
     pub fn water_20c() -> Self {
         Self {
+            // not-ui-text: fluid name, saved in pipe-template.json
             name: "Water at 20 degC".into(),
             density_kg_m3: 998.2,
             viscosity_pa_s: 1.002e-3,
@@ -50,6 +51,7 @@ impl Fluid {
     /// Air of the International Standard Atmosphere at sea level (15 degC, 101325 Pa).
     pub fn air_isa() -> Self {
         Self {
+            // not-ui-text: fluid name, saved in pipe-template.json
             name: "Air at 15 degC".into(),
             density_kg_m3: 1.225,
             viscosity_pa_s: 1.7894e-5,
@@ -159,56 +161,73 @@ impl PipeSpec {
         let mut out = Vec::new();
         let mut positive = |name: &str, v: f64, unit: &str| {
             if !v.is_finite() || v <= 0.0 {
-                out.push(format!(
-                    "{name} must be a number above 0 {unit}. Enter a value."
+                out.push(ui_text::tr!(
+                    "case_writer.pipe.must_be_a_number_above_0",
+                    name = name,
+                    unit = unit
                 ));
             }
         };
-        positive("The pipe diameter", self.diameter_m, "m");
-        positive("The pipe length", self.length_m, "m");
-        positive("The fluid density", self.fluid.density_kg_m3, "kg/m3");
+        positive(
+            ui_text::tr!("case_writer.pipe.the_pipe_diameter"),
+            self.diameter_m,
+            "m",
+        );
+        positive(
+            ui_text::tr!("case_writer.pipe.the_pipe_length"),
+            self.length_m,
+            "m",
+        );
+        positive(
+            ui_text::tr!("case_writer.pipe.the_fluid_density"),
+            self.fluid.density_kg_m3,
+            "kg/m3",
+        );
         match self.fluid.power_law {
-            None => positive("The fluid viscosity", self.fluid.viscosity_pa_s, "Pa s"),
+            None => positive(
+                ui_text::tr!("case_writer.pipe.the_fluid_viscosity"),
+                self.fluid.viscosity_pa_s,
+                ui_text::tr!("case_writer.pipe.pa_s"),
+            ),
             Some(p) => {
-                positive("The power-law consistency", p.consistency, "Pa s^n");
-                positive("The power-law index", p.index, "(no unit)");
+                positive(
+                    ui_text::tr!("case_writer.pipe.the_power_law_consistency"),
+                    p.consistency,
+                    ui_text::tr!("case_writer.pipe.pa_s_n"),
+                );
+                positive(
+                    ui_text::tr!("case_writer.pipe.the_power_law_index"),
+                    p.index,
+                    ui_text::tr!("case_writer.pipe.no_unit"),
+                );
             }
         }
         match self.drive {
-            PipeDrive::FlowRate(q) => positive("The flow rate", q, "m3/s"),
-            PipeDrive::PressureDrop(dp) => positive("The pressure drop", dp, "Pa"),
+            PipeDrive::FlowRate(q) => {
+                positive(ui_text::tr!("case_writer.pipe.the_flow_rate"), q, "m3/s")
+            }
+            PipeDrive::PressureDrop(dp) => positive(
+                ui_text::tr!("case_writer.pipe.the_pressure_drop"),
+                dp,
+                ui_text::tr!("case_writer.pipe.pa"),
+            ),
         }
         if !self.roughness_m.is_finite() || self.roughness_m < 0.0 {
-            out.push(
-                "The wall roughness must be 0 or more metres. Enter 0 for a smooth pipe.".into(),
-            );
+            out.push(ui_text::tr!("case_writer.pipe.the_wall_roughness_must_be_0").into());
         } else if self.diameter_m > 0.0 && self.roughness_m / self.diameter_m >= 0.05 {
-            out.push(
-                "The wall roughness is 5 percent of the diameter or more, which is outside the \
-                 Moody chart. Enter a smaller roughness or a larger diameter."
-                    .into(),
-            );
+            out.push(ui_text::tr!("case_writer.pipe.the_wall_roughness_is_5_percent").into());
         }
         if self.diameter_m > 0.0 && self.length_m > 0.0 && self.length_m < self.diameter_m {
-            out.push(
-                "The pipe is shorter than its diameter. Enter a length of at least 1 diameter."
-                    .into(),
-            );
+            out.push(ui_text::tr!("case_writer.pipe.the_pipe_is_shorter_than_its").into());
         }
         if self.developed_inlet && self.diameter_m > 0.0 && self.length_m < 4.0 * self.diameter_m {
-            out.push(
-                "A developed inlet needs a pipe of at least 4 diameters, so that the section it \
-                 copies is well inside the pipe. Enter a longer pipe or turn the developed inlet \
-                 off."
-                    .into(),
-            );
+            out.push(ui_text::tr!("case_writer.pipe.a_developed_inlet_needs_a_pipe").into());
         }
         if out.is_empty() && self.fluid.power_law.is_some() && self.reynolds() >= RE_LAMINAR_MAX {
-            out.push(format!(
-                "The generalised Reynolds number of the power-law fluid is {:.0}. Only laminar \
-                 flow (below {RE_LAMINAR_MAX:.0}) of a non-Newtonian fluid is supported. Lower \
-                 the flow rate or the pressure drop, or use a smaller diameter.",
-                self.reynolds()
+            out.push(ui_text::tr!(
+                "case_writer.pipe.the_generalised_reynolds_number_of_the",
+                reynolds = format!("{:.0}", self.reynolds()),
+                RE_LAMINAR_MAX = format!("{:.0}", RE_LAMINAR_MAX)
             ));
         }
         out
@@ -335,29 +354,26 @@ impl PipeSpec {
     pub fn warnings_for(&self, wall: WallTreatment) -> Vec<String> {
         let mut out = Vec::new();
         if self.regime() == Regime::Transitional {
-            out.push(format!(
-                "The Reynolds number is {:.0}, between {RE_LAMINAR_MAX:.0} and \
-                 {RE_TURBULENT_MIN:.0}: the flow is transitional and no steady calculation \
-                 predicts it. Change the flow rate or the diameter to leave this range.",
-                self.reynolds()
+            out.push(ui_text::tr!(
+                "case_writer.pipe.the_reynolds_number_is_between_and",
+                reynolds = format!("{:.0}", self.reynolds()),
+                RE_LAMINAR_MAX = format!("{:.0}", RE_LAMINAR_MAX),
+                RE_TURBULENT_MIN = format!("{:.0}", RE_TURBULENT_MIN)
             ));
         }
         if self.length_m < self.entrance_length_m() {
-            out.push(format!(
-                "The pipe is shorter than the {:.1} m the flow needs to develop from a uniform \
-                 inlet. The pressure drop of the case includes the entrance, so it is higher than \
-                 the Moody chart value.",
-                self.entrance_length_m()
+            out.push(ui_text::tr!(
+                "case_writer.pipe.the_pipe_is_shorter_than_the",
+                entrance_length_m = format!("{:.1}", self.entrance_length_m())
             ));
         }
         if let Some(y) = self
             .first_cell_y_plus_for(wall)
             .filter(|y| *y < 30.0 && wall == WallTreatment::WallFunctions)
         {
-            out.push(format!(
-                "The first cell of the wall mesh sits at y+ {y:.0}, below the 30 the wall \
-                 functions need. The friction factor of the case is unreliable. Use a larger \
-                 diameter or a higher Reynolds number (above about 30000)."
+            out.push(ui_text::tr!(
+                "case_writer.pipe.the_first_cell_of_the_wall",
+                y = format!("{:.0}", y)
             ));
         }
         out
@@ -501,16 +517,18 @@ fn foam_file(dir: &Path, rel: &str, class: &str, body: &str) -> Result<(), Strin
         .unwrap_or_default();
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| {
-            format!(
-                "Could not create the folder for {rel} ({}). Check that the case folder can be written.",
-                e.kind()
+            ui_text::tr!(
+                "case_writer.pipe.could_not_create_the_folder_for",
+                rel = rel,
+                kind = e.kind()
             )
         })?;
     }
     std::fs::write(&path, format!("{}{body}", header(class, &object))).map_err(|e| {
-        format!(
-            "Could not write {rel} ({}). Check that the case folder can be written.",
-            e.kind()
+        ui_text::tr!(
+            "case_writer.pipe.could_not_write_check_that_the",
+            rel = rel,
+            kind = e.kind()
         )
     })
 }
@@ -793,10 +811,7 @@ fn write_files(
         ),
     )
     .map_err(|e| {
-        format!(
-            "Could not write pipe-template.json ({}). Check that the case folder can be written.",
-            e.kind()
-        )
+        ui_text::tr!("case_writer.pipe.could_not_write_pipe_template_json", kind = e.kind())
     })
 }
 
@@ -809,17 +824,17 @@ pub fn measured_friction_factor(case_dir: &Path, spec: &PipeSpec) -> Result<f64,
     let (nx, ny) = (mesh.axial_cells, mesh.radial_cells);
     let time = latest_time_dir(case_dir)?;
     let text = std::fs::read_to_string(time.join("p")).map_err(|e| {
-        format!(
-            "The latest time has no pressure file p ({}). Run simpleFoam in the case first.",
-            e.kind()
+        ui_text::tr!(
+            "case_writer.pipe.the_latest_time_has_no_pressure",
+            kind = e.kind()
         )
     })?;
     let p = parse_internal_scalars(&text)?;
     if p.len() != nx * ny {
-        return Err(format!(
-            "The pressure field has {} cells but the case's mesh has {}. Run blockMesh again.",
-            p.len(),
-            nx * ny
+        return Err(ui_text::tr!(
+            "case_writer.pipe.the_pressure_field_has_cells_but",
+            p = p.len(),
+            ny = nx * ny
         ));
     }
     let dx = spec.length_m / nx as f64;
@@ -827,11 +842,7 @@ pub fn measured_friction_factor(case_dir: &Path, spec: &PipeSpec) -> Result<f64,
     let i0 = (start / dx).ceil() as usize;
     let i1 = nx.saturating_sub(2);
     if i1 < i0 + 4 {
-        return Err(
-            "The pipe is too short to measure a developed pressure gradient. Use a pipe longer \
-             than about 3 entrance lengths."
-                .into(),
-        );
+        return Err(ui_text::tr!("case_writer.pipe.the_pipe_is_too_short_to").into());
     }
     let (mut sx, mut sp, mut sxx, mut sxp, mut n) = (0.0, 0.0, 0.0, 0.0, 0.0);
     for i in i0..i1 {
@@ -897,20 +908,20 @@ pub fn measured_velocity_profile(
     let (nx, ny) = (mesh.axial_cells, mesh.radial_cells);
     let time = latest_time_dir(case_dir)?;
     let text = std::fs::read_to_string(time.join("U")).map_err(|e| {
-        format!(
-            "The latest time has no velocity file U ({}). Run simpleFoam in the case first.",
-            e.kind()
+        ui_text::tr!(
+            "case_writer.pipe.the_latest_time_has_no_velocity",
+            kind = e.kind()
         )
     })?;
-    let at = text
-        .find("internalField")
-        .ok_or("The velocity file has no internalField. Run simpleFoam again.")?;
+    let at = text.find("internalField").ok_or(ui_text::tr!(
+        "case_writer.pipe.the_velocity_file_has_no_internalfield"
+    ))?;
     let numbers = parse_vector_numbers(&text[at..])?;
     if numbers.len() != 3 * nx * ny {
-        return Err(format!(
-            "The velocity field has {} cells but the case's mesh has {}. Run blockMesh again.",
-            numbers.len() / 3,
-            nx * ny
+        return Err(ui_text::tr!(
+            "case_writer.pipe.the_velocity_field_has_cells_but",
+            numbers = numbers.len() / 3,
+            ny = nx * ny
         ));
     }
     let i = nx - 3;
@@ -923,9 +934,9 @@ pub fn measured_velocity_profile(
 /// The numbers of the first parenthesised list in `rest` (`( (a b c) (d e f) ... )`), three per
 /// vector, up to the matching closing parenthesis.
 fn parse_vector_numbers(rest: &str) -> Result<Vec<f64>, String> {
-    let open = rest
-        .find('(')
-        .ok_or("The velocity file has a field that is not a list. Run simpleFoam again.")?;
+    let open = rest.find('(').ok_or(ui_text::tr!(
+        "case_writer.pipe.the_velocity_file_has_a_field"
+    ))?;
     let mut depth = 0;
     let mut end = open;
     for (i, c) in rest[open..].char_indices() {
@@ -945,8 +956,9 @@ fn parse_vector_numbers(rest: &str) -> Result<Vec<f64>, String> {
         .split(|c: char| c == '(' || c == ')' || c.is_whitespace())
         .filter(|t| !t.is_empty())
         .map(|t| {
-            t.parse::<f64>()
-                .map_err(|_| "The velocity file has a value that is not a number.".to_string())
+            t.parse::<f64>().map_err(|_| {
+                ui_text::tr!("case_writer.pipe.the_velocity_file_has_a_value").to_string()
+            })
         })
         .collect()
 }
@@ -960,40 +972,40 @@ pub fn exit_profile_difference(case_dir: &Path, spec: &PipeSpec) -> Result<f64, 
     let (nx, ny) = (mesh.axial_cells, mesh.radial_cells);
     let time = latest_time_dir(case_dir)?;
     let text = std::fs::read_to_string(time.join("U")).map_err(|e| {
-        format!(
-            "The latest time has no velocity file U ({}). Run simpleFoam in the case first.",
-            e.kind()
+        ui_text::tr!(
+            "case_writer.pipe.the_latest_time_has_no_velocity",
+            kind = e.kind()
         )
     })?;
-    let internal = text
-        .find("internalField")
-        .ok_or("The velocity file has no internalField. Run simpleFoam again.")?;
+    let internal = text.find("internalField").ok_or(ui_text::tr!(
+        "case_writer.pipe.the_velocity_file_has_no_internalfield"
+    ))?;
     let cells = parse_vector_numbers(&text[internal..])?;
     if cells.len() != 3 * nx * ny {
-        return Err(format!(
-            "The velocity field has {} cells but the case's mesh has {}. Run blockMesh again.",
-            cells.len() / 3,
-            nx * ny
+        return Err(ui_text::tr!(
+            "case_writer.pipe.the_velocity_field_has_cells_but_2",
+            cells = cells.len() / 3,
+            ny = nx * ny
         ));
     }
-    let boundary = text
-        .find("boundaryField")
-        .ok_or("The velocity file has no boundaryField. Run simpleFoam again.")?;
+    let boundary = text.find("boundaryField").ok_or(ui_text::tr!(
+        "case_writer.pipe.the_velocity_file_has_no_boundaryfield"
+    ))?;
     let inlet = text[boundary..]
         .find("inlet")
         .map(|i| boundary + i)
-        .ok_or("The velocity file has no inlet patch. Run simpleFoam again.")?;
+        .ok_or(ui_text::tr!(
+            "case_writer.pipe.the_velocity_file_has_no_inlet"
+        ))?;
     let value = text[inlet..]
         .find("value")
         .map(|i| inlet + i)
-        .ok_or("The inlet patch has no values. Run simpleFoam again.")?;
+        .ok_or(ui_text::tr!(
+            "case_writer.pipe.the_inlet_patch_has_no_values"
+        ))?;
     let patch = parse_vector_numbers(&text[value..])?;
     if patch.len() != 3 * ny {
-        return Err(
-            "The inlet patch of U is not a list of values. A developed inlet writes one value per \
-             face: make the case with the developed inlet turned on and run simpleFoam."
-                .into(),
-        );
+        return Err(ui_text::tr!("case_writer.pipe.the_inlet_patch_of_u_is").into());
     }
     let peak = (0..ny).map(|j| patch[3 * j]).fold(f64::MIN, f64::max);
     Ok((0..ny)
@@ -1005,9 +1017,9 @@ pub fn exit_profile_difference(case_dir: &Path, spec: &PipeSpec) -> Result<f64, 
 fn latest_time_dir(case_dir: &Path) -> Result<std::path::PathBuf, String> {
     let mut best: Option<(f64, std::path::PathBuf)> = None;
     let entries = std::fs::read_dir(case_dir).map_err(|e| {
-        format!(
-            "Could not read the case folder ({}). Check the case folder.",
-            e.kind()
+        ui_text::tr!(
+            "case_writer.pipe.could_not_read_the_case_folder",
+            kind = e.kind()
         )
     })?;
     for entry in entries.flatten() {
@@ -1020,28 +1032,28 @@ fn latest_time_dir(case_dir: &Path) -> Result<std::path::PathBuf, String> {
         }
     }
     best.map(|b| b.1)
-        .ok_or_else(|| "The case has no written result. Run simpleFoam in the case first.".into())
+        .ok_or_else(|| ui_text::tr!("case_writer.pipe.the_case_has_no_written_result").into())
 }
 
 /// The numbers of `internalField nonuniform List<scalar> N ( ... )` (or a uniform value, repeated
 /// by the caller's length check).
 fn parse_internal_scalars(text: &str) -> Result<Vec<f64>, String> {
-    let at = text
-        .find("internalField")
-        .ok_or("The pressure file has no internalField. Run simpleFoam again.")?;
+    let at = text.find("internalField").ok_or(ui_text::tr!(
+        "case_writer.pipe.the_pressure_file_has_no_internalfield"
+    ))?;
     let rest = &text[at..];
-    let open = rest
-        .find('(')
-        .ok_or("The pressure file's internalField is not a list. Run simpleFoam again.")?;
-    let close = rest[open..]
-        .find(')')
-        .ok_or("The pressure file's internalField list is not closed. Run simpleFoam again.")?
-        + open;
+    let open = rest.find('(').ok_or(ui_text::tr!(
+        "case_writer.pipe.the_pressure_file_s_internalfield_is"
+    ))?;
+    let close = rest[open..].find(')').ok_or(ui_text::tr!(
+        "case_writer.pipe.the_pressure_file_s_internalfield_list"
+    ))? + open;
     rest[open + 1..close]
         .split_whitespace()
         .map(|t| {
-            t.parse::<f64>()
-                .map_err(|_| "The pressure file has a value that is not a number.".to_string())
+            t.parse::<f64>().map_err(|_| {
+                ui_text::tr!("case_writer.pipe.the_pressure_file_has_a_value").to_string()
+            })
         })
         .collect()
 }

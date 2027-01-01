@@ -11,9 +11,10 @@ use study::sampling::{Distribution, Variable};
 
 fn number(text: &str, spec: &str) -> Result<f64, String> {
     text.trim().parse::<f64>().map_err(|_| {
-        format!(
-            "'{text}' in '{spec}' is not a number. Write it as NAME=LOW:HIGH or \
-             NAME=normal:MEAN:STDDEV."
+        ui_text::tr!(
+            "study_design.in_is_not_a_number_write",
+            text = text,
+            spec = spec
         )
     })
 }
@@ -21,12 +22,7 @@ fn number(text: &str, spec: &str) -> Result<f64, String> {
 fn split_spec(spec: &str) -> Result<(&str, &str), String> {
     spec.split_once('=')
         .filter(|(n, r)| !n.trim().is_empty() && !r.trim().is_empty())
-        .ok_or_else(|| {
-            format!(
-                "'{spec}' is not a parameter range. Write it as NAME=LOW:HIGH, for example \
-                 alpha=-2:8."
-            )
-        })
+        .ok_or_else(|| ui_text::tr!("study_design.is_not_a_parameter_range_write", spec = spec))
 }
 
 /// `alpha=-2:8` (uniform) or `speed=normal:40:2` (normal).
@@ -43,9 +39,9 @@ pub fn parse_variable(spec: &str) -> Result<Variable, String> {
             std_dev: number(sd, spec)?,
         },
         _ => {
-            return Err(format!(
-                "'{spec}' is not a parameter range. Write it as NAME=LOW:HIGH or \
-                 NAME=normal:MEAN:STDDEV."
+            return Err(ui_text::tr!(
+                "study_design.is_not_a_parameter_range_write_2",
+                spec = spec
             ))
         }
     };
@@ -66,8 +62,9 @@ pub fn parse_bound(spec: &str) -> Result<Bound, String> {
             min,
             max,
         }),
-        _ => Err(format!(
-            "'{spec}' is not a pair of bounds. Write it as NAME=LOW:HIGH, for example alpha=-2:8."
+        _ => Err(ui_text::tr!(
+            "study_design.is_not_a_pair_of_bounds",
+            spec = spec
         )),
     }
 }
@@ -76,9 +73,9 @@ pub fn parse_bound(spec: &str) -> Result<Bound, String> {
 pub fn parse_point(spec: &str) -> Result<BTreeMap<String, f64>, String> {
     let mut point = BTreeMap::new();
     for item in spec.split(',') {
-        let (name, value) = item.split_once('=').ok_or_else(|| {
-            format!("'{item}' is not a value. Write the point as NAME=VALUE,NAME=VALUE.")
-        })?;
+        let (name, value) = item
+            .split_once('=')
+            .ok_or_else(|| ui_text::tr!("study_design.is_not_a_value_write_the", item = item))?;
         point.insert(name.trim().to_string(), number(value, item)?);
     }
     Ok(point)
@@ -109,11 +106,11 @@ fn coefficient_values(
     coefficient: &str,
 ) -> Result<(Vec<f64>, usize), String> {
     if !results.coefficient_names.iter().any(|c| c == coefficient) {
-        return Err(format!(
-            "No case has a coefficient called '{coefficient}' (the study has {}). Choose one of \
-             them with --coefficient.",
-            if results.coefficient_names.is_empty() {
-                "none yet: run its cases".to_string()
+        return Err(ui_text::tr!(
+            "study_design.no_case_has_a_coefficient_called",
+            coefficient = coefficient,
+            coefficient_names = if results.coefficient_names.is_empty() {
+                ui_text::tr!("study_design.none_yet_run_its_cases").to_string()
             } else {
                 results.coefficient_names.join(", ")
             }
@@ -132,19 +129,24 @@ fn coefficient_values(
 pub fn propagation_text(results: &StudyResults, coefficient: &str) -> Result<String, String> {
     let (values, missing) = coefficient_values(results, coefficient)?;
     let m = study::sampling::moments(&values).ok_or_else(|| {
-        format!("Fewer than 2 cases have a {coefficient} result. Run the study's cases first.")
+        ui_text::tr!(
+            "study_design.fewer_than_2_cases_have_a",
+            coefficient = coefficient
+        )
     })?;
-    let mut out = format!(
-        "{coefficient}: mean {}, variance {}, standard deviation {} over {} samples",
-        study::parameters::format_number(m.mean),
-        study::parameters::format_number(m.variance),
-        study::parameters::format_number(m.std_dev),
-        m.samples
+    let mut out = ui_text::tr!(
+        "study_design.mean_variance_standard_deviation_over",
+        coefficient = coefficient,
+        mean = study::parameters::format_number(m.mean),
+        variance = study::parameters::format_number(m.variance),
+        std_dev = study::parameters::format_number(m.std_dev),
+        samples = m.samples
     );
     if missing > 0 {
-        out.push_str(&format!(
-            "; {missing} case{} without a result left out",
-            if missing == 1 { "" } else { "s" }
+        out.push_str(&ui_text::tr!(
+            "study_design.case_without_a_result_left_out",
+            missing = missing,
+            else_value = if missing == 1 { "" } else { "s" }
         ));
     }
     Ok(out)
@@ -164,11 +166,7 @@ pub fn fit_surrogate(
         parameters.to_vec()
     };
     if names.is_empty() {
-        return Err(
-            "The study varies no parameter, so there is nothing to build a surrogate over. \
-                    Vary a parameter in the study and run it."
-                .into(),
-        );
+        return Err(ui_text::tr!("study_design.the_study_varies_no_parameter_so").into());
     }
     let mut points = Vec::new();
     let mut values = Vec::new();
@@ -197,16 +195,19 @@ pub fn surrogate_text(
 ) -> Result<String, String> {
     let e = s.model_error();
     let fmt = study::parameters::format_number;
-    let mut out = format!(
-        "Surrogate of {coefficient} over {} from {} cases. Model error (leave one out): largest \
-         {}% of the {coefficient} range, root mean square {}%",
-        s.parameters.join(", "),
-        e.cases,
-        fmt(e.max_percent_of_range),
-        fmt(e.rms_percent_of_range)
+    let mut out = ui_text::tr!(
+        "study_design.surrogate_of_over_from_cases_model",
+        coefficient = coefficient,
+        parameters = s.parameters.join(", "),
+        cases = e.cases,
+        max_percent_of_range = fmt(e.max_percent_of_range),
+        rms_percent_of_range = fmt(e.rms_percent_of_range)
     );
     if let Some(v) = e.max_percent_of_value {
-        out.push_str(&format!(", largest {}% of the case's own value", fmt(v)));
+        out.push_str(&ui_text::tr!(
+            "study_design.largest_of_the_case_s_own",
+            v = fmt(v)
+        ));
     }
     out.push('.');
     if let Some(at) = at {
@@ -216,20 +217,18 @@ pub fn surrogate_text(
             .map(|n| {
                 at.get(n)
                     .copied()
-                    .ok_or_else(|| format!("Give a value for {n} in --at, for example {n}=3."))
+                    .ok_or_else(|| ui_text::tr!("study_design.give_a_value_for_in_at", n = n))
             })
             .collect::<Result<Vec<f64>, String>>()?;
         let y = s.predict(&x)?;
-        out.push_str(&format!(
-            "\n{coefficient} at {} = {}",
-            point_text(s, &x),
-            fmt(y)
+        out.push_str(&ui_text::tr!(
+            "study_design.at",
+            coefficient = coefficient,
+            s_x = point_text(s, &x),
+            fmt_y = fmt(y)
         ));
         if !s.inside(&x) {
-            out.push_str(
-                " (outside the range of the study's cases: an extrapolation, the model error \
-                 above does not apply)",
-            );
+            out.push_str(ui_text::tr!("study_design.outside_the_range_of_the_study"));
         }
     }
     Ok(out)
@@ -257,9 +256,9 @@ pub fn run_evaluator(
         .stdin(std::process::Stdio::null())
         .output()
         .map_err(|_| {
-            format!(
-                "Could not start the evaluator '{program}'. Check the program name and that it \
-                 is installed."
+            ui_text::tr!(
+                "study_design.could_not_start_the_evaluator_check",
+                program = program
             )
         })?;
     if !output.status.success() {
@@ -269,11 +268,11 @@ pub fn run_evaluator(
             .rev()
             .find(|l| !l.trim().is_empty())
             .unwrap_or("");
-        return Err(format!(
-            "The evaluator '{program}' failed ({}){}. Run it by hand with the same arguments to \
-             see why.",
-            output.status,
-            if last.is_empty() {
+        return Err(ui_text::tr!(
+            "study_design.the_evaluator_failed_run_it_by",
+            program = program,
+            status = output.status,
+            else_value = if last.is_empty() {
                 String::new()
             } else {
                 format!(": {last}")
@@ -287,10 +286,10 @@ pub fn run_evaluator(
         .find(|l| !l.trim().is_empty())
         .unwrap_or("");
     line.trim().parse::<f64>().map_err(|_| {
-        format!(
-            "The evaluator '{program}' did not write the objective as the last line of its output \
-             (it wrote '{}'). Make it print one number.",
-            line.chars().take(60).collect::<String>()
+        ui_text::tr!(
+            "study_design.the_evaluator_did_not_write_the",
+            program = program,
+            take = line.chars().take(60).collect::<String>()
         )
     })
 }
@@ -307,7 +306,7 @@ pub struct SearchRequest<'a> {
 }
 
 /// The message of a search stopped by its caller.
-pub const SEARCH_STOPPED: &str = "The search was stopped before it finished.";
+pub const SEARCH_STOPPED: ui_text::Text = ui_text::text!("study_design.search_stopped");
 
 /// INT-12: runs the search `request` describes. `progress` is told each evaluation (its number
 /// and the objective or the problem); once `cancel` is set the next evaluation fails with

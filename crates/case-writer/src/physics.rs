@@ -44,13 +44,13 @@ impl PhysicsType {
 
     pub fn label(self) -> &'static str {
         match self {
-            PhysicsType::Incompressible => "Incompressible",
-            PhysicsType::Compressible => "Compressible",
-            PhysicsType::Hypersonic => "Hypersonic",
-            PhysicsType::Multiphase => "Multiphase (free surface)",
-            PhysicsType::HeatTransfer => "Heat transfer (buoyant)",
-            PhysicsType::Combustion => "Combustion",
-            PhysicsType::Particles => "Particles",
+            PhysicsType::Incompressible => ui_text::tr!("case_writer.physics.incompressible"),
+            PhysicsType::Compressible => ui_text::tr!("case_writer.physics.compressible"),
+            PhysicsType::Hypersonic => ui_text::tr!("case_writer.physics.hypersonic"),
+            PhysicsType::Multiphase => ui_text::tr!("case_writer.physics.multiphase_free_surface"),
+            PhysicsType::HeatTransfer => ui_text::tr!("case_writer.physics.heat_transfer_buoyant"),
+            PhysicsType::Combustion => ui_text::tr!("case_writer.physics.combustion"),
+            PhysicsType::Particles => ui_text::tr!("case_writer.physics.particles"),
         }
     }
 }
@@ -60,8 +60,8 @@ impl TimeTreatment {
 
     pub fn label(self) -> &'static str {
         match self {
-            TimeTreatment::Steady => "Steady",
-            TimeTreatment::Transient => "Transient",
+            TimeTreatment::Steady => ui_text::tr!("case_writer.physics.steady"),
+            TimeTreatment::Transient => ui_text::tr!("case_writer.physics.transient"),
         }
     }
 }
@@ -76,7 +76,7 @@ impl TurbulenceApproach {
 
     pub fn label(self) -> &'static str {
         match self {
-            TurbulenceApproach::Laminar => "Laminar",
+            TurbulenceApproach::Laminar => ui_text::tr!("case_writer.physics.laminar"),
             TurbulenceApproach::Rans => "RANS",
             TurbulenceApproach::Les => "LES",
             TurbulenceApproach::Des => "DES",
@@ -149,17 +149,15 @@ pub fn solver_for(choice: PhysicsChoice) -> Result<SolverChoice, String> {
     use TurbulenceApproach as Tu;
     let steady = choice.time == T::Steady;
     if steady && matches!(choice.turbulence, Tu::Les | Tu::Des) {
-        return Err(format!(
-            "{} resolves unsteady eddies, so it needs a transient run. Choose Transient, or \
-             RANS for a steady run.",
-            choice.turbulence.label()
+        return Err(ui_text::tr!(
+            "case_writer.physics.resolves_unsteady_eddies_so_it_needs",
+            label = choice.turbulence.label()
         ));
     }
     if steady && matches!(choice.physics, P::Multiphase | P::Combustion | P::Particles) {
-        return Err(format!(
-            "{} flows are solved in time in OpenFOAM, so there is no steady solver. Choose \
-             Transient.",
-            choice.physics.label()
+        return Err(ui_text::tr!(
+            "case_writer.physics.flows_are_solved_in_time_in",
+            label = choice.physics.label()
         ));
     }
     let (v2406, of11_module, note) = match (choice.physics, steady) {
@@ -174,10 +172,9 @@ pub fn solver_for(choice: PhysicsChoice) -> Result<SolverChoice, String> {
         (P::Hypersonic, s) => (
             "rhoCentralFoam",
             "shockFluid",
-            s.then_some(
-                "The density-based shock solver marches in time; a steady result is the end of \
-                 that march, judged by the residuals and coefficients settling.",
-            ),
+            s.then_some(ui_text::tr!(
+                "case_writer.physics.the_density_based_shock_solver_marches"
+            )),
         ),
         (P::HeatTransfer, true) => ("buoyantSimpleFoam", "fluid", None),
         (P::HeatTransfer, false) => ("buoyantPimpleFoam", "fluid", None),
@@ -420,88 +417,76 @@ pub fn recommend(a: HelpAnswers) -> Recommendation {
     let mut reasons = Vec::new();
     let physics = match (a.geometry, a.speed, a.goal) {
         (FlowGeometry::FreeSurface, ..) => {
-            reasons.push("A free surface needs a volume-of-fluid multiphase solver.".into());
+            reasons.push(ui_text::tr!("case_writer.physics.a_free_surface_needs_a_volume").into());
             P::Multiphase
         }
         (FlowGeometry::Combustor, ..) => {
-            reasons.push("Burning fuel needs a reacting multicomponent solver.".into());
+            reasons.push(ui_text::tr!("case_writer.physics.burning_fuel_needs_a_reacting").into());
             P::Combustion
         }
         (FlowGeometry::ParticleLaden, ..) => {
-            reasons.push("Particles carried by the flow need a Lagrangian particle solver.".into());
+            reasons.push(
+                ui_text::tr!("case_writer.physics.particles_carried_by_the_flow_need").into(),
+            );
             P::Particles
         }
         (_, FlowSpeed::Hypersonic, _) => {
-            reasons.push(
-                "At Mach 5 and above strong shocks need the density-based shock solver.".into(),
-            );
+            reasons.push(ui_text::tr!("case_writer.physics.at_mach_5_and_above_strong").into());
             P::Hypersonic
         }
         (_, FlowSpeed::Transonic | FlowSpeed::Supersonic, _) => {
-            reasons.push(
-                "Above Mach 0.3 the density changes matter, so the flow is compressible.".into(),
-            );
+            reasons.push(ui_text::tr!("case_writer.physics.above_mach_0_3_the_density").into());
             P::Compressible
         }
         (_, _, Goal::HeatTransfer) => {
             reasons
-                .push("Heat transfer at low speed needs the energy equation with buoyancy.".into());
+                .push(ui_text::tr!("case_writer.physics.heat_transfer_at_low_speed_needs").into());
             P::HeatTransfer
         }
         _ => {
-            reasons.push("Below Mach 0.3 the flow can be treated as incompressible.".into());
+            reasons.push(ui_text::tr!("case_writer.physics.below_mach_0_3_the_flow").into());
             P::Incompressible
         }
     };
     let transient_only = matches!(physics, P::Multiphase | P::Combustion | P::Particles);
     let unsteady = a.behaviour == Behaviour::Unsteady || a.goal == Goal::UnsteadyLoads;
     let time = if transient_only {
-        reasons.push(format!("{} flows are solved in time.", physics.label()));
+        reasons.push(ui_text::tr!(
+            "case_writer.physics.flows_are_solved_in_time",
+            label = physics.label()
+        ));
         TimeTreatment::Transient
     } else if unsteady {
-        reasons.push(
-            "The flow keeps changing (or its unsteady loads are wanted), so it is solved in \
-             time."
-                .into(),
-        );
+        reasons.push(ui_text::tr!("case_writer.physics.the_flow_keeps_changing_or_its").into());
         TimeTreatment::Transient
     } else {
-        reasons.push("The flow settles, so a steady solution gives the answer fastest.".into());
+        reasons.push(ui_text::tr!("case_writer.physics.the_flow_settles_so_a_steady").into());
         TimeTreatment::Steady
     };
     let turbulence = if a.speed == FlowSpeed::Creeping {
-        reasons.push("At a Reynolds number below about 2,000 the flow stays laminar.".into());
+        reasons.push(ui_text::tr!("case_writer.physics.at_a_reynolds_number_below_about").into());
         TurbulenceApproach::Laminar
     } else if time == TimeTreatment::Transient
         && a.goal == Goal::UnsteadyLoads
         && a.compute != Compute::Desktop
     {
         if a.geometry == FlowGeometry::ExternalBody && a.compute != Compute::Cluster {
-            reasons.push(
-                "Unsteady loads on a body: DES resolves the separated eddies and models the \
-                 attached boundary layers, which a workstation can afford."
-                    .into(),
-            );
+            reasons.push(ui_text::tr!("case_writer.physics.unsteady_loads_on_a_body_des").into());
             TurbulenceApproach::Des
         } else if a.geometry == FlowGeometry::ExternalBody {
-            reasons.push(
-                "Unsteady loads on a body with a cluster: DES still, because resolving the \
-                 attached boundary layers of a full body with LES is far too costly."
-                    .into(),
-            );
+            reasons.push(ui_text::tr!("case_writer.physics.unsteady_loads_on_a_body_with").into());
             TurbulenceApproach::Des
         } else {
             reasons.push(
-                "Unsteady loads inside a bounded flow: LES resolves the eddies that make them."
-                    .into(),
+                ui_text::tr!("case_writer.physics.unsteady_loads_inside_a_bounded_flow").into(),
             );
             TurbulenceApproach::Les
         }
     } else {
         reasons.push(if a.goal == Goal::UnsteadyLoads {
-            "RANS (unsteady): eddy-resolving models need more than a desktop.".to_string()
+            ui_text::tr!("case_writer.physics.rans_unsteady_eddy_resolving_models_need").to_string()
         } else {
-            "RANS gives forces, pressures and heat transfer at an affordable cost.".to_string()
+            ui_text::tr!("case_writer.physics.rans_gives_forces_pressures_and_heat").to_string()
         });
         TurbulenceApproach::Rans
     };

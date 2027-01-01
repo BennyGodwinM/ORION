@@ -9,17 +9,24 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// The export buttons' labels.
-pub const EXPORT_RESIDUALS_CSV_LABEL: &str = "Export residuals (CSV)…";
-pub const EXPORT_RESIDUALS_IMAGE_LABEL: &str = "Export residual plot…";
-pub const EXPORT_COEFFS_CSV_LABEL: &str = "Export coefficients (CSV)…";
-pub const EXPORT_COEFFS_IMAGE_LABEL: &str = "Export coefficient plot…";
-pub const EXPORT_CONTINUITY_CSV_LABEL: &str = "Export continuity (CSV)…";
-pub const EXPORT_CONTINUITY_IMAGE_LABEL: &str = "Export continuity plot…";
-pub const EXPORT_FIELD_RANGE_CSV_LABEL: &str = "Export range (CSV)…";
-pub const EXPORT_FIELD_RANGE_IMAGE_LABEL: &str = "Export range plot…";
+pub const EXPORT_RESIDUALS_CSV_LABEL: ui_text::Text =
+    ui_text::text!("plot_export.export_residuals_csv_label");
+pub const EXPORT_RESIDUALS_IMAGE_LABEL: ui_text::Text =
+    ui_text::text!("plot_export.export_residuals_image_label");
+pub const EXPORT_COEFFS_CSV_LABEL: ui_text::Text =
+    ui_text::text!("plot_export.export_coeffs_csv_label");
+pub const EXPORT_COEFFS_IMAGE_LABEL: ui_text::Text =
+    ui_text::text!("plot_export.export_coeffs_image_label");
+pub const EXPORT_CONTINUITY_CSV_LABEL: ui_text::Text =
+    ui_text::text!("plot_export.export_continuity_csv_label");
+pub const EXPORT_CONTINUITY_IMAGE_LABEL: ui_text::Text =
+    ui_text::text!("plot_export.export_continuity_image_label");
+pub const EXPORT_FIELD_RANGE_CSV_LABEL: ui_text::Text =
+    ui_text::text!("plot_export.export_field_range_csv_label");
+pub const EXPORT_FIELD_RANGE_IMAGE_LABEL: ui_text::Text =
+    ui_text::text!("plot_export.export_field_range_image_label");
 
-const CAPTURE_FAILED: &str = "Could not capture the plot. Try again, or use Windows' Snipping \
-     Tool (Win+Shift+S).";
+const CAPTURE_FAILED: ui_text::Text = ui_text::text!("plot_export.capture_failed");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlotKind {
@@ -72,6 +79,7 @@ pub fn residuals_csv(
         .collect();
     iterations.sort_unstable();
     iterations.dedup();
+    // not-ui-text: CSV header
     let mut text = format!("iteration,{}\n", fields.join(","));
     for &iteration in &iterations {
         text.push_str(&iteration.to_string());
@@ -103,6 +111,7 @@ pub fn quantities_csv(
             row.1[column] = Some(point[1]);
         }
     }
+    // not-ui-text: CSV header
     let mut text = format!("time,{}\n", names.join(","));
     for (time, values) in rows.values() {
         text.push_str(&format!("{time}"));
@@ -119,6 +128,7 @@ pub fn quantities_csv(
 
 /// The CSV of the force coefficients: `iteration,Cl,Cd,Cm` and one row per sample.
 pub fn force_coeffs_csv(samples: &[ForceCoeffSample]) -> (String, usize) {
+    // not-ui-text: CSV header
     let mut text = "iteration,Cl,Cd,Cm\n".to_string();
     for s in samples {
         text.push_str(&format!(
@@ -150,7 +160,7 @@ impl PlotExporter {
 
     fn name(path: &Path) -> String {
         path.file_name().map_or_else(
-            || "the file".to_string(),
+            || ui_text::tr!("plot_export.the_file").to_string(),
             |n| n.to_string_lossy().into_owned(),
         )
     }
@@ -161,16 +171,18 @@ impl PlotExporter {
         self.note = Some(
             project_store::atomic_write::atomic_write(path, self.stamp.csv(text).as_bytes())
                 .map(|()| {
-                    format!(
-                        "Exported {rows} rows of the {} plot to {name}.",
-                        kind.name()
+                    ui_text::tr!(
+                        "plot_export.exported_rows_of_the_plot_to",
+                        rows = rows,
+                        kind = kind.name(),
+                        name = name
                     )
                 })
                 .map_err(|e| {
-                    format!(
-                        "Could not write {name} ({}). Choose a folder you can write to, then \
-                         export again.",
-                        e.kind()
+                    ui_text::tr!(
+                        "plot_export.could_not_write_choose_a_folder",
+                        name = name,
+                        kind = e.kind()
                     )
                 }),
         );
@@ -245,11 +257,18 @@ impl PlotExporter {
                             project_store::atomic_write::atomic_write(path, &bytes)
                                 .map_err(|e| e.kind().to_string())
                         })
-                        .map(|()| format!("Exported the {} plot to {name}.", kind.name()))
+                        .map(|()| {
+                            ui_text::tr!(
+                                "plot_export.exported_the_plot_to",
+                                kind = kind.name(),
+                                name = name
+                            )
+                        })
                         .map_err(|e| {
-                            format!(
-                                "Could not write {name} ({e}). Choose a folder you can write \
-                                 to, then export again."
+                            ui_text::tr!(
+                                "plot_export.could_not_write_choose_a_folder_2",
+                                name = name,
+                                e = e
                             )
                         })
                 }

@@ -70,7 +70,7 @@ fn frames_until_pipeline_ends(ctx: &egui::Context, app: &mut OrionApp) {
 fn test_run_01_run_meshes_an_unmeshed_case_then_starts_the_solver() {
     let (dir, _case_dir, mut app, ctx, solves) =
         unmeshed_case_app("run01-mesh-then-solve", passing_mesher());
-    let output = frames_until_visible(&ctx, &mut app, &["Run", NEEDS_MESH_TEXT]);
+    let output = frames_until_visible(&ctx, &mut app, &["Run", NEEDS_MESH_TEXT.get()]);
     assert_eq!(
         solves.load(Ordering::SeqCst),
         0,
@@ -163,7 +163,7 @@ fn test_run_01_cancel_during_meshing_stops_the_run() {
     let (dir, _case_dir, mut app, ctx, solves) = unmeshed_case_app("run01-cancel", slow);
     let output = frames_until_visible(&ctx, &mut app, &["Run"]);
     click(&ctx, &mut app, &output, "Run");
-    let output = frames_until_visible(&ctx, &mut app, &["Cancel", MESHING_BEFORE_RUN_TEXT]);
+    let output = frames_until_visible(&ctx, &mut app, &["Cancel", MESHING_BEFORE_RUN_TEXT.get()]);
     click(&ctx, &mut app, &output, "Cancel");
     frames_until_pipeline_ends(&ctx, &mut app);
     let output = frames_until_visible(&ctx, &mut app, &["Run"]);
@@ -203,12 +203,16 @@ fn test_run_01_load_template_copies_the_tutorial_and_opens_the_run_tab() {
     let (dir, _case_dir, mut app, ctx) =
         template_app("run01-template", StubBackend::new().with_exit_code(0));
     assert!(!app.tab_enabled(3), "the Run tab waits for a case");
-    let output = frames_until_visible(&ctx, &mut app, &[crate::run_pipeline::LOAD_TEMPLATE_LABEL]);
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &[crate::run_pipeline::LOAD_TEMPLATE_LABEL.get()],
+    );
     click(
         &ctx,
         &mut app,
         &output,
-        crate::run_pipeline::LOAD_TEMPLATE_LABEL,
+        crate::run_pipeline::LOAD_TEMPLATE_LABEL.get(),
     );
     frames_until_template_ends(&ctx, &mut app);
     let output = frame(&ctx, &mut app, vec![]);
@@ -229,12 +233,16 @@ fn test_run_01_load_template_copies_the_tutorial_and_opens_the_run_tab() {
 fn test_run_01_load_template_never_overwrites_a_case() {
     let (dir, case_dir, mut app, ctx) = template_app("run01-template-refused", StubBackend::new());
     std::fs::create_dir_all(case_dir.join("system")).unwrap();
-    let output = frames_until_visible(&ctx, &mut app, &[crate::run_pipeline::LOAD_TEMPLATE_LABEL]);
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &[crate::run_pipeline::LOAD_TEMPLATE_LABEL.get()],
+    );
     click(
         &ctx,
         &mut app,
         &output,
-        crate::run_pipeline::LOAD_TEMPLATE_LABEL,
+        crate::run_pipeline::LOAD_TEMPLATE_LABEL.get(),
     );
     assert!(app.template_load.is_none(), "no copy started");
     let output = frame(&ctx, &mut app, vec![]);
@@ -280,12 +288,16 @@ fn real_one_button_case(cores: u32, label: &str) -> (PathBuf, PathBuf) {
     assert_eq!(app.openfoam.usable(), Ok(installation));
     app.active_tab = 1;
     let ctx = egui::Context::default();
-    let output = frames_until_visible(&ctx, &mut app, &[crate::run_pipeline::LOAD_TEMPLATE_LABEL]);
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &[crate::run_pipeline::LOAD_TEMPLATE_LABEL.get()],
+    );
     click(
         &ctx,
         &mut app,
         &output,
-        crate::run_pipeline::LOAD_TEMPLATE_LABEL,
+        crate::run_pipeline::LOAD_TEMPLATE_LABEL.get(),
     );
     frames_until_template_ends(&ctx, &mut app);
     assert!(

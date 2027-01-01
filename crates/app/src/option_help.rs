@@ -29,10 +29,13 @@ impl OptionHelp {
     /// The four parts in order, each with the heading the popup shows.
     pub fn parts(&self) -> [(&'static str, &str); 4] {
         [
-            ("What it is", &self.what),
-            ("What it does", &self.does),
-            ("Normal values", &self.normal),
-            ("Risk of a wrong value", &self.risk),
+            (ui_text::tr!("option_help.what_it_is"), &self.what),
+            (ui_text::tr!("option_help.what_it_does"), &self.does),
+            (ui_text::tr!("option_help.normal_values"), &self.normal),
+            (
+                ui_text::tr!("option_help.risk_of_a_wrong_value"),
+                &self.risk,
+            ),
         ]
     }
 }
@@ -48,23 +51,25 @@ pub fn parse(text: &str) -> Result<Vec<OptionHelp>, String> {
         };
         for (heading, text) in help.parts() {
             if text.trim().is_empty() {
-                return Err(format!(
-                    "option_help.txt line {line}: '{}' has no \"{heading}\" part. Add a line \
-                     starting with {}.",
-                    help.id,
-                    match heading {
-                        "What it is" => "what:",
-                        "What it does" => "does:",
-                        "Normal values" => "normal:",
-                        _ => "risk:",
+                return Err(ui_text::tr!(
+                    "option_help.option_help_txt_line_has_no",
+                    line = line,
+                    id = help.id,
+                    heading = heading,
+                    tr = match heading {
+                        "What it is" => ui_text::tr!("option_help.what"),
+                        "What it does" => ui_text::tr!("option_help.does"),
+                        "Normal values" => ui_text::tr!("option_help.normal"),
+                        _ => ui_text::tr!("option_help.risk"),
                     }
                 ));
             }
         }
         if out.iter().any(|h| h.id == help.id) {
-            return Err(format!(
-                "option_help.txt line {line}: '{}' is listed twice. Keep one block.",
-                help.id
+            return Err(ui_text::tr!(
+                "option_help.option_help_txt_line_is_listed",
+                line = line,
+                id = help.id
             ));
         }
         out.push(help);
@@ -78,9 +83,9 @@ pub fn parse(text: &str) -> Result<Vec<OptionHelp>, String> {
         }
         if let Some(rest) = line.strip_prefix('[') {
             let Some((id, label)) = rest.split_once(']') else {
-                return Err(format!(
-                    "option_help.txt line {number}: a block starts with \"[id] Label\"; this \
-                     line has no closing ']'."
+                return Err(ui_text::tr!(
+                    "option_help.option_help_txt_line_a_block",
+                    number = number
                 ));
             };
             finish(current.take(), &mut out)?;
@@ -98,14 +103,15 @@ pub fn parse(text: &str) -> Result<Vec<OptionHelp>, String> {
             continue;
         }
         let Some((_, help)) = current.as_mut() else {
-            return Err(format!(
-                "option_help.txt line {number}: text before the first \"[id] Label\" line. \
-                 Start a block first."
+            return Err(ui_text::tr!(
+                "option_help.option_help_txt_line_text_before",
+                number = number
             ));
         };
         let Some((key, value)) = line.split_once(':') else {
-            return Err(format!(
-                "option_help.txt line {number}: expected what:, does:, normal: or risk:."
+            return Err(ui_text::tr!(
+                "option_help.option_help_txt_line_expected_what",
+                number = number
             ));
         };
         let slot = match key.trim() {
@@ -114,9 +120,10 @@ pub fn parse(text: &str) -> Result<Vec<OptionHelp>, String> {
             "normal" => &mut help.normal,
             "risk" => &mut help.risk,
             other => {
-                return Err(format!(
-                    "option_help.txt line {number}: unknown part '{other}'. Use what:, does:, \
-                     normal: or risk:."
+                return Err(ui_text::tr!(
+                    "option_help.option_help_txt_line_unknown_part",
+                    number = number,
+                    other = other
                 ))
             }
         };
@@ -139,7 +146,7 @@ pub fn get(id: &str) -> Option<&'static OptionHelp> {
 
 /// The name the help button gives assistive technology.
 pub fn button_name(help: &OptionHelp) -> String {
-    format!("Help on {}", help.label)
+    ui_text::tr!("option_help.help_on", label = help.label)
 }
 
 /// Draws the help button of `option_id` (the Help icon alone) and, while it is open, its popup with the
@@ -161,9 +168,9 @@ pub fn button(ui: &mut egui::Ui, option_id: &str) -> Option<egui::Response> {
             tool_button::icon_only_button(ui, Icon::Help, &name)
         })
         .inner
-        .on_hover_text(format!(
-            "{}: what it is, what it does, normal values and the risk of a wrong value",
-            button_name(help)
+        .on_hover_text(ui_text::tr!(
+            "option_help.what_it_is_what_it_does",
+            help = button_name(help)
         ));
     if response.clicked() {
         ui.memory_mut(|m| m.toggle_popup(popup_id));

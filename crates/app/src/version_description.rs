@@ -16,7 +16,7 @@ pub fn build_id() -> String {
     option_env!("ORION_BUILD_ID")
         .filter(|s| !s.trim().is_empty())
         .map_or_else(
-            || "not stamped (set ORION_BUILD_ID when building the release)".to_string(),
+            || ui_text::tr!("version_description.not_stamped_set_orion_build_id").to_string(),
             str::to_string,
         )
 }
@@ -52,7 +52,13 @@ pub fn delivered(files: &[PathBuf]) -> Result<Vec<Delivered>, String> {
         .map(|f| {
             let sha256 = post_processing::provenance::file_sha256(f)?;
             let bytes = std::fs::metadata(f)
-                .map_err(|e| format!("could not read the size of {} ({e})", file_name(f)))?
+                .map_err(|e| {
+                    ui_text::tr!(
+                        "version_description.could_not_read_the_size_of",
+                        f = file_name(f),
+                        e = e
+                    )
+                })?
                 .len();
             Ok(Delivered {
                 name: file_name(f),
@@ -83,76 +89,102 @@ pub struct Inputs<'a> {
 /// The build environment this binary was built for.
 pub fn environment() -> Vec<String> {
     vec![
-        format!(
-            "Target: {} {}",
-            std::env::consts::OS,
-            std::env::consts::ARCH
+        ui_text::tr!(
+            "version_description.target",
+            consts = std::env::consts::OS,
+            consts2 = std::env::consts::ARCH
         ),
-        format!(
-            "Profile: {}",
-            if cfg!(debug_assertions) {
+        ui_text::tr!(
+            "version_description.profile",
+            else_value = if cfg!(debug_assertions) {
                 "debug"
             } else {
                 "release"
             }
         ),
-        format!("Package: orion {ORION_VERSION}"),
+        ui_text::tr!(
+            "version_description.package_orion",
+            ORION_VERSION = ORION_VERSION
+        ),
     ]
 }
 
 pub fn render(i: &Inputs<'_>) -> String {
-    let mut out = format!("# Software Version Description: ORION v{}\n\n", i.version);
-    out.push_str(&format!("Written {}.\n\n", i.generated_on));
-    out.push_str(&format!(
-        "## 1. Version and build\n\n- Version: {}\n- Build identifier: {}\n\n",
-        i.version, i.build_id
+    let mut out = ui_text::tr!(
+        "version_description.software_version_description_orion_v",
+        version = i.version
+    );
+    out.push_str(&ui_text::tr!(
+        "version_description.written",
+        generated_on = i.generated_on
     ));
-    out.push_str("## 2. Content of the release\n\n");
+    out.push_str(&ui_text::tr!(
+        "version_description.n_1_version_and_build_version_build",
+        version = i.version,
+        build_id = i.build_id
+    ));
+    out.push_str(ui_text::tr!(
+        "version_description.n_2_content_of_the_release"
+    ));
     if i.delivered.is_empty() {
-        out.push_str("Not provided: no delivered file was given.\n\n");
+        out.push_str(ui_text::tr!(
+            "version_description.not_provided_no_delivered_file_was"
+        ));
     } else {
         for d in i.delivered {
-            out.push_str(&format!("- {} ({} bytes)\n", d.name, d.bytes));
+            out.push_str(&ui_text::tr!(
+                "version_description.bytes",
+                d = d.name,
+                bytes = d.bytes
+            ));
         }
         out.push('\n');
     }
-    out.push_str("## 3. Changes from the previous release\n\n");
+    out.push_str(ui_text::tr!(
+        "version_description.n_3_changes_from_the_previous_release"
+    ));
     let section = changelog_section(i.changelog, i.version)
+        // not-ui-text: CHANGELOG.md section name
         .or_else(|| changelog_section(i.changelog, "Unreleased"));
     match section {
         Some(text) if !text.trim().is_empty() => {
             out.push_str(text);
             out.push_str("\n\n");
         }
-        _ => out.push_str("Not provided: the release notes have no section for this version.\n\n"),
+        _ => out.push_str(ui_text::tr!(
+            "version_description.not_provided_the_release_notes_have"
+        )),
     }
-    out.push_str("## 4. Known problems\n\n");
+    out.push_str(ui_text::tr!("version_description.n_4_known_problems"));
     if i.known_problems.is_empty() {
-        out.push_str(
-            "No result-affecting problem is known (`docs/result-affecting-problems.md`). \
-             Other known issues are in the release notes.\n\n",
-        );
+        out.push_str(ui_text::tr!(
+            "version_description.no_result_affecting_problem_is_known"
+        ));
     } else {
         for p in i.known_problems {
-            out.push_str(&format!(
-                "- {} ({}): functions {}. Workaround: {}\n",
-                p.title,
-                p.id,
-                p.functions.join(", "),
-                p.workaround
+            out.push_str(&ui_text::tr!(
+                "version_description.functions_workaround",
+                title = p.title,
+                id = p.id,
+                functions = p.functions.join(", "),
+                workaround = p.workaround
             ));
         }
         out.push('\n');
     }
-    out.push_str("## 5. Build environment\n\n");
+    out.push_str(ui_text::tr!("version_description.n_5_build_environment"));
     for line in i.environment {
         out.push_str(&format!("- {line}\n"));
     }
-    out.push_str("\n## 6. SHA-256 of each delivered file\n\n");
+    out.push_str(ui_text::tr!(
+        "version_description.n_6_sha_256_of_each_delivered"
+    ));
     if i.delivered.is_empty() {
-        out.push_str("Not provided: no delivered file was given.\n");
+        out.push_str(ui_text::tr!(
+            "version_description.not_provided_no_delivered_file_was_2"
+        ));
     } else {
-        out.push_str("| File | SHA-256 |\n| --- | --- |\n");
+        out.push_str(ui_text::tr!("version_description.file_sha_256"));
         for d in i.delivered {
             out.push_str(&format!("| {} | {} |\n", d.name, d.sha256));
         }
@@ -174,14 +206,16 @@ pub fn write(files: &[PathBuf], out: &Path, now: &str) -> Result<String, String>
         generated_on: now,
     });
     project_store::atomic_write::atomic_write(out, text.as_bytes()).map_err(|e| {
-        format!(
-            "could not write {} ({e}). Choose a folder you can write to",
-            file_name(out)
+        ui_text::tr!(
+            "version_description.could_not_write_choose_a_folder",
+            out = file_name(out),
+            e = e
         )
     })?;
-    Ok(format!(
-        "Wrote the version description of ORION v{ORION_VERSION} with {} delivered files.",
-        delivered.len()
+    Ok(ui_text::tr!(
+        "version_description.wrote_the_version_description_of_orion",
+        ORION_VERSION = ORION_VERSION,
+        delivered = delivered.len()
     ))
 }
 

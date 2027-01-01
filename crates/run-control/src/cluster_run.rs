@@ -41,14 +41,11 @@ pub struct RemoteRun {
 
 /// The remote case folder after a push of `case_name` into `to`.
 pub fn remote_case(to: &Target, case_name: &str) -> Result<Target, String> {
-    let host = to
-        .host
-        .clone()
-        .ok_or("Running on a cluster needs HOST:FOLDER, not a local folder. Give the host.")?;
+    let host = to.host.clone().ok_or(ui_text::tr!(
+        "run_control.cluster_run.running_on_a_cluster_needs_host"
+    ))?;
     if case_name.is_empty() || case_name.contains(['\'', '/', '\\', ':']) || to.dir.contains('\'') {
-        return Err(
-            "The case folder name must not contain a quote, slash or colon. Rename it.".into(),
-        );
+        return Err(ui_text::tr!("run_control.cluster_run.the_case_folder_name_must_not").into());
     }
     let dir = if to.dir.ends_with('/') {
         format!("{}{case_name}", to.dir)
@@ -100,9 +97,7 @@ pub fn parse_job_id(scheduler: Scheduler, output: &str) -> Option<String> {
 /// `ssh` arguments that ask for the job's state.
 pub fn state_args(run: &RemoteRun) -> Result<Vec<String>, String> {
     if !job_word_ok(&run.job_id) {
-        return Err(
-            "The job id has characters that are not allowed. Submit the case again.".into(),
-        );
+        return Err(ui_text::tr!("run_control.cluster_run.the_job_id_has_characters_that").into());
     }
     let remote = match run.scheduler {
         Scheduler::Slurm => format!("scontrol -o show job {} 2>&1; true", run.job_id),
@@ -116,7 +111,9 @@ pub fn state_args(run: &RemoteRun) -> Result<Vec<String>, String> {
 /// about the job, which may still be running.
 pub fn answers_state(scheduler: Scheduler, output: &str) -> bool {
     let (state, unknown) = match scheduler {
+        // not-ui-text: matched against scheduler output
         Scheduler::Slurm => ("JobState=", "Invalid job id"),
+        // not-ui-text: matched against scheduler output
         Scheduler::Pbs => ("job_state", "Unknown Job Id"),
     };
     output.contains(state) || output.contains(unknown)
@@ -152,7 +149,10 @@ pub fn parse_state(scheduler: Scheduler, output: &str) -> JobState {
                 Some("R") | Some("E") | Some("B") => JobState::Running,
                 Some("F") => match field("Exit_status").as_deref() {
                     Some("0") | None => JobState::Completed,
-                    Some(code) => JobState::Failed(format!("exit status {code}")),
+                    Some(code) => JobState::Failed(ui_text::tr!(
+                        "run_control.cluster_run.exit_status",
+                        code = code
+                    )),
                 },
                 Some(other) => JobState::Failed(other.to_string()),
                 None => JobState::Gone,
@@ -164,11 +164,12 @@ pub fn parse_state(scheduler: Scheduler, output: &str) -> JobState {
 /// `ssh` arguments that print the solver log from byte `offset` on.
 pub fn tail_args(run: &RemoteRun, offset: u64) -> Result<Vec<String>, String> {
     if run.dir.contains('\'') || run.log_name.contains(['\'', '/', ' ']) {
-        return Err("The case folder and the log name must not contain a quote.".into());
+        return Err(ui_text::tr!("run_control.cluster_run.the_case_folder_and_the_log").into());
     }
     Ok(ssh_prefix(
         &run.host,
         format!(
+            // not-ui-text: remote shell command
             "cd {} || exit 3; tail -c +{} '{}' 2>/dev/null; true",
             quoted_dir(&run.dir),
             offset + 1,
@@ -180,7 +181,9 @@ pub fn tail_args(run: &RemoteRun, offset: u64) -> Result<Vec<String>, String> {
 /// `ssh` arguments that cancel the job.
 pub fn cancel_args(run: &RemoteRun) -> Result<Vec<String>, String> {
     if !job_word_ok(&run.job_id) {
-        return Err("The job id has characters that are not allowed.".into());
+        return Err(
+            ui_text::tr!("run_control.cluster_run.the_job_id_has_characters_that_2").into(),
+        );
     }
     let tool = match run.scheduler {
         Scheduler::Slurm => "scancel",
@@ -239,9 +242,9 @@ impl Follower {
         if !answers_state(self.run.scheduler, &state_text) {
             self.unanswered += 1;
             if self.unanswered >= UNANSWERED_LIMIT {
-                return Err(format!(
-                    "the scheduler gave no answer about job {}. It may still be running: check it on the cluster, then copy the case back with cluster-pull",
-                    self.run.job_id
+                return Err(ui_text::tr!(
+                    "run_control.cluster_run.the_scheduler_gave_no_answer_about",
+                    job_id = self.run.job_id
                 ));
             }
             state = self.last.clone();
@@ -275,15 +278,21 @@ impl Transport for SshTransport {
             .args(args)
             .output()
             .map_err(|e| {
-                format!("ssh could not start ({e}). Install it, or add it to the PATH.")
+                ui_text::tr!(
+                    "run_control.cluster_run.ssh_could_not_start_install_it",
+                    e = e
+                )
             })?;
         if out.status.success() {
             return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
         }
         let text = String::from_utf8_lossy(&out.stderr);
-        Err(format!(
-            "ssh failed: {}. Check the host name and your key, then try again.",
-            text.lines().next().unwrap_or("no message")
+        Err(ui_text::tr!(
+            "run_control.cluster_run.ssh_failed_check_the_host_name",
+            tr = text
+                .lines()
+                .next()
+                .unwrap_or(ui_text::tr!("run_control.cluster_run.no_message"))
         ))
     }
 }

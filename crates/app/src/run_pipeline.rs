@@ -14,22 +14,20 @@ use std::time::{Duration, Instant};
 use wsl2_bridge::{Backend, OpenFoamInstallation, OpenFoamVersion};
 
 /// The "Copy pitzDaily template" button that copies the installed pitzDaily tutorial into an empty case folder.
-pub const LOAD_TEMPLATE_LABEL: &str = "Copy pitzDaily template";
+pub const LOAD_TEMPLATE_LABEL: ui_text::Text = ui_text::text!("run_pipeline.load_template_label");
 
 /// The action of the Run screen's banner when the mesh stage failed: it opens the Mesh tab.
-pub const OPEN_MESH_LABEL: &str = "Open Mesh";
+pub const OPEN_MESH_LABEL: ui_text::Text = ui_text::text!("run_pipeline.open_mesh_label");
 
 /// The tooltip of that button.
-pub const LOAD_TEMPLATE_TIP: &str =
-    "Copy the pitzDaily tutorial of the chosen OpenFOAM into this case, ready to run";
+pub const LOAD_TEMPLATE_TIP: ui_text::Text = ui_text::text!("run_pipeline.load_template_tip");
 
 /// What the Run screen says while the one-button run is meshing before the solve.
-pub const MESHING_BEFORE_RUN_TEXT: &str =
-    "Meshing the case with blockMesh and checkMesh, then the solver starts by itself.";
+pub const MESHING_BEFORE_RUN_TEXT: ui_text::Text =
+    ui_text::text!("run_pipeline.meshing_before_run_text");
 
 /// What the Run screen says before Run when the case has no mesh yet.
-pub const NEEDS_MESH_TEXT: &str =
-    "This case has no mesh yet. Run makes the mesh first, then solves.";
+pub const NEEDS_MESH_TEXT: ui_text::Text = ui_text::text!("run_pipeline.needs_mesh_text");
 
 /// A template copy that takes longer than this is stopped (a tutorial is a few small files).
 const COPY_TIMEOUT: Duration = Duration::from_secs(120);
@@ -80,11 +78,7 @@ pub fn tutorial_source(installation: &OpenFoamInstallation) -> String {
 /// already holds a case is never overwritten.
 pub fn template_refusal(case_dir: &Path) -> Option<String> {
     if case_dir.join("system").exists() {
-        return Some(
-            "This case folder already holds a case, so the template was not copied. Choose or \
-             create an empty case folder, then load the template again."
-                .to_string(),
-        );
+        return Some(ui_text::tr!("run_pipeline.this_case_folder_already_holds_a").to_string());
     }
     None
 }
@@ -101,9 +95,8 @@ pub fn clone_template(
     if let Some(reason) = template_refusal(case_dir) {
         return Err(reason);
     }
-    std::fs::create_dir_all(case_dir).map_err(|e| {
-        format!("The case folder could not be created ({e}). Check the project folder is writable.")
-    })?;
+    std::fs::create_dir_all(case_dir)
+        .map_err(|e| ui_text::tr!("run_pipeline.the_case_folder_could_not_be", e = e))?;
     let target = wsl2_bridge::windows_to_wsl_path(case_dir).map_err(|e| e.to_string())?;
     let source = format!("{}/.", tutorial_source(installation));
     backend
@@ -113,10 +106,9 @@ pub fn clone_template(
             &["-r".to_string(), source, target],
         )
         .map_err(|e| {
-            format!(
-                "The template could not be copied ({}). Open Settings > OpenFOAM and check the \
-                 installation.",
-                e.describe()
+            ui_text::tr!(
+                "run_pipeline.the_template_could_not_be_copied",
+                describe = e.describe()
             )
         })?;
     let deadline = Instant::now() + COPY_TIMEOUT;
@@ -127,31 +119,29 @@ pub fn clone_template(
         }
         if let Some(code) = backend.try_wait() {
             let code = code.map_err(|e| {
-                format!(
-                    "The template copy could not be waited for ({}). Try loading it again.",
-                    e.describe()
+                ui_text::tr!(
+                    "run_pipeline.the_template_copy_could_not_be",
+                    describe = e.describe()
                 )
             })?;
             if code != 0 {
-                return Err(format!(
-                    "The template copy failed with exit code {code}: {tail}. Check that this \
-                     OpenFOAM installation ships its tutorials, or choose another one in \
-                     Settings > OpenFOAM."
+                return Err(ui_text::tr!(
+                    "run_pipeline.the_template_copy_failed_with_exit",
+                    code = code,
+                    tail = tail
                 ));
             }
             return Ok(());
         }
         if cancel.load(Ordering::Relaxed) {
             let _ = backend.cancel();
-            return Err("The template copy was cancelled. Load it again when ready.".to_string());
+            return Err(
+                ui_text::tr!("run_pipeline.the_template_copy_was_cancelled_load").to_string(),
+            );
         }
         if Instant::now() > deadline {
             let _ = backend.cancel();
-            return Err(
-                "The template copy took more than 2 minutes and was stopped. Try loading it \
-                 again."
-                    .to_string(),
-            );
+            return Err(ui_text::tr!("run_pipeline.the_template_copy_took_more_than").to_string());
         }
         std::thread::sleep(Duration::from_millis(20));
     }

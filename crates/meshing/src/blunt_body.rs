@@ -34,7 +34,9 @@ pub enum FluxScheme {
 impl FluxScheme {
     pub fn keyword(self) -> &'static str {
         match self {
+            // not-ui-text: OpenFOAM flux scheme keyword
             FluxScheme::Kurganov => "Kurganov",
+            // not-ui-text: OpenFOAM flux scheme keyword
             FluxScheme::Tadmor => "Tadmor",
         }
     }
@@ -55,6 +57,7 @@ impl Limiter {
     pub fn keyword(self) -> &'static str {
         match self {
             Limiter::VanLeer => "vanLeer",
+            // not-ui-text: OpenFOAM limiter keyword
             Limiter::Minmod => "Minmod",
             Limiter::SuperBee => "SuperBee",
         }
@@ -76,6 +79,7 @@ impl BluntGas {
             BluntGas::Perfect => {
                 let m = case_writer::gas_properties::AIR_MOL_WEIGHT;
                 GasModel::perfect_gas(
+                    // not-ui-text: gas model name saved with the case
                     "inviscid air, gamma 1.4",
                     m,
                     3.5 * case_writer::gas_properties::RR / m,
@@ -163,31 +167,24 @@ impl BluntSpec {
     pub fn problems(&self) -> Vec<String> {
         let mut out = Vec::new();
         if !(self.mach.is_finite() && self.mach >= 4.0) {
-            out.push(
-                "The Mach number must be 4 or more. Enter a hypersonic value such as 10.".into(),
-            );
+            out.push(ui_text::tr!("meshing.blunt_body.the_mach_number_must_be_4").into());
         }
         if ![self.radius_m, self.pressure_pa, self.temperature_k]
             .into_iter()
             .all(|v| v > 0.0 && v.is_finite())
         {
-            out.push("Radius, pressure and temperature must be positive. Enter SI values.".into());
+            out.push(
+                ui_text::tr!("meshing.blunt_body.radius_pressure_and_temperature_must_be").into(),
+            );
         }
         if self.tangential_cells < 20 || self.radial_cells < 20 {
-            out.push("Use at least 20 cells each way. Enter 120 round and 80 outward.".into());
+            out.push(ui_text::tr!("meshing.blunt_body.use_at_least_20_cells_each").into());
         }
         if !(self.outer_ahead_radii >= 0.6 && self.outer_height_radii >= 2.0) {
-            out.push(
-                "The outer boundary must lie at least 0.6 radii ahead of the nose and 2 radii \
-                 above the shoulder, or it cuts the shock. Enter 0.9 and 3."
-                    .into(),
-            );
+            out.push(ui_text::tr!("meshing.blunt_body.the_outer_boundary_must_lie_at").into());
         }
         if !(self.flow_throughs > 0.0 && self.max_courant > 0.0 && self.max_courant <= 0.5) {
-            out.push(
-                "The run length must be positive and the Courant limit at most 0.5. Enter 30 and 0.2."
-                    .into(),
-            );
+            out.push(ui_text::tr!("meshing.blunt_body.the_run_length_must_be_positive").into());
         }
         if let Err(e) = self.gas.model().validate() {
             out.push(e);
@@ -372,13 +369,10 @@ pub fn count_carbuncles(front_m: &[f64], tolerance_m: f64) -> usize {
 pub fn carbuncle_advice(flux: FluxScheme) -> &'static str {
     match flux {
         FluxScheme::Kurganov => {
-            "The bow shock shows a carbuncle (a spurious bulge on the stagnation line). Switch the \
-             flux scheme to Tadmor, which adds dissipation across the shock, and run again."
+            ui_text::tr!("meshing.blunt_body.the_bow_shock_shows_a_carbuncle")
         }
         FluxScheme::Tadmor => {
-            "The bow shock shows a carbuncle (a spurious bulge on the stagnation line). Tadmor is \
-             already the most dissipative flux: switch the limiter to Minmod or use a coarser cell \
-             across the shock, and run again."
+            ui_text::tr!("meshing.blunt_body.the_bow_shock_shows_a_carbuncle_2")
         }
     }
 }
@@ -394,11 +388,10 @@ pub fn detect_standoff(
     let nt = spec.tangential_cells as usize;
     let nr = spec.radial_cells as usize;
     if centres.len() != nt * nr || rho.len() != nt * nr {
-        return Err(format!(
-            "The result has {} cells but the case has {}. Run postProcess -func writeCellCentres \
-             -latestTime and rhoCentralFoam on this case.",
-            rho.len().min(centres.len()),
-            nt * nr
+        return Err(ui_text::tr!(
+            "meshing.blunt_body.the_result_has_cells_but_the",
+            centres = rho.len().min(centres.len()),
+            nr = nt * nr
         ));
     }
     // Cell numbering of the single block: tangential index fastest, so the stagnation-line row is
@@ -417,7 +410,7 @@ pub fn detect_standoff(
     }
     let k = best.0;
     if k == 0 || best.1 <= 0.0 {
-        return Err("No shock was found on the stagnation line. Run the solver longer.".into());
+        return Err(ui_text::tr!("meshing.blunt_body.no_shock_was_found_on_the").into());
     }
     // Parabola through the gradient at k-1, k, k+1 (cell-centre gradients).
     let grad =
@@ -484,9 +477,11 @@ pub fn shock_front(spec: &BluntSpec, centres: &[[f64; 3]], p: &[f64]) -> Vec<f64
 pub fn case_report(dir: &Path, time: &str, spec: &BluntSpec) -> Result<StandoffResult, String> {
     let read = |f: &str| {
         std::fs::read_to_string(dir.join(time).join(f)).map_err(|e| {
-            format!(
-                "Could not read {time}/{f} ({}). Run rhoCentralFoam and `postProcess -func writeCellCentres -latestTime` in the case first.",
-                e.kind()
+            ui_text::tr!(
+                "meshing.blunt_body.could_not_read_run_rhocentralfoam_and",
+                time = time,
+                f = f,
+                kind = e.kind()
             )
         })
     };

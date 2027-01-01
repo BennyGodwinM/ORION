@@ -341,31 +341,25 @@ impl StoreSpec {
         let mut out = Vec::new();
         if !(self.mach > 0.3 && self.mach < 3.0) {
             out.push(
-                "The Mach number must be between 0.3 and 3. Enter a value in that range.".into(),
+                ui_text::tr!("meshing.store_separation.the_mach_number_must_be_between").into(),
             );
         }
         if !(self.pressure_pa > 0.0 && self.temperature_k > 0.0) {
             out.push(
-                "The pressure and temperature must be positive. Enter positive values.".into(),
+                ui_text::tr!("meshing.store_separation.the_pressure_and_temperature_must_be")
+                    .into(),
             );
         }
         if release_state(self.start_time_s).is_none() {
-            out.push(
-                "The release time must be one of the published times (0.00 to 0.33 s in 0.01 s steps). Choose one of them."
-                    .into(),
-            );
+            out.push(ui_text::tr!("meshing.store_separation.the_release_time_must_be_one").into());
         }
         if !(self.end_time_s > self.start_time_s && self.end_time_s <= 0.33 + 1e-9) {
-            out.push(
-                "The end time must be after the release time and at most 0.33 s, the end of the published path. Choose a time in that range."
-                    .into(),
-            );
+            out.push(ui_text::tr!("meshing.store_separation.the_end_time_must_be_after").into());
         }
         if !(self.background_cell_m > 0.0 && self.max_courant > 0.0) || self.settle_iterations == 0
         {
             out.push(
-                "The cell size, Courant number and settling iterations must be positive. Enter positive values."
-                    .into(),
+                ui_text::tr!("meshing.store_separation.the_cell_size_courant_number_and").into(),
             );
         }
         let levels = [
@@ -375,7 +369,9 @@ impl StoreSpec {
             self.path_level,
         ];
         if levels.iter().any(|l| *l > 8) {
-            out.push("Refinement levels must be 8 or less. Choose a smaller level.".into());
+            out.push(
+                ui_text::tr!("meshing.store_separation.refinement_levels_must_be_8_or").into(),
+            );
         }
         out
     }
@@ -469,6 +465,7 @@ impl Shell {
 }
 
 fn stl(name: &str, shells: &[Shell]) -> String {
+    // not-ui-text: STL file syntax
     let mut s = format!("solid {name}\n");
     for shell in shells {
         for [a, b, c] in &shell.tris {
@@ -481,6 +478,7 @@ fn stl(name: &str, shells: &[Shell]) -> String {
             ];
             let l = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-300);
             s.push_str(&format!(
+                // not-ui-text: STL file syntax
                 "facet normal {:e} {:e} {:e}\n outer loop\n",
                 n[0] / l,
                 n[1] / l,
@@ -488,13 +486,16 @@ fn stl(name: &str, shells: &[Shell]) -> String {
             ));
             for p in [a, b, c] {
                 s.push_str(&format!(
+                    // not-ui-text: STL file syntax
                     "  vertex {:.7e} {:.7e} {:.7e}\n",
                     p[0], p[1], p[2]
                 ));
             }
+            // not-ui-text: STL file syntax
             s.push_str(" endloop\nendfacet\n");
         }
     }
+    // not-ui-text: STL file syntax
     s.push_str(&format!("endsolid {name}\n"));
     s
 }
@@ -844,6 +845,7 @@ fn release_control(spec: &StoreSpec) -> String {
 /// diverge within ten iterations of the uniform start, from the settled first-order flow they do
 /// not.
 fn fv_schemes(local_time_stepping: bool, second_order: bool) -> String {
+    // not-ui-text-block: OpenFOAM fvSchemes text
     let text = format!(
         "ddtSchemes\n{{\n    default         {};\n}}\n\ngradSchemes\n{{\n    default         Gauss linear;\n    limited         cellLimited Gauss linear 1;\n    grad(U)         $limited;\n    grad(e)         $limited;\n}}\n\ndivSchemes\n{{\n    default         none;\n    div(phi,U)      Gauss linearUpwindV grad(U);\n    div(phi,e)      Gauss linearUpwind grad(e);\n    div(phi,K)      Gauss limitedLinear 1;\n    div(phiv,p)     Gauss limitedLinear 1;\n    div(phid,p)     Gauss limitedLinear 1;\n    div(meshPhi,p)  Gauss linear;\n    div(((rho*nuEff)*dev2(T(grad(U))))) Gauss linear;\n}}\n\nlaplacianSchemes\n{{\n    default         Gauss linear limited 0.5;\n}}\n\ninterpolationSchemes\n{{\n    default         linear;\n}}\n\nsnGradSchemes\n{{\n    default         limited 0.5;\n}}\n\nwallDist\n{{\n    method meshWave;\n}}\n",
         if local_time_stepping { "localEuler" } else { "Euler" }
@@ -893,6 +895,7 @@ fn thermo() -> String {
 fn fields(dir: &Path, time: &str, spec: &StoreSpec, moving: bool) -> Result<(), String> {
     let u = spec.velocity_m_s();
     let walls_u = if moving {
+        // not-ui-text: OpenFOAM dictionary text
         "movingWallVelocity; value uniform (0 0 0)"
     } else {
         "slip"
@@ -949,7 +952,7 @@ fn spec_text(spec: &StoreSpec) -> String {
 /// Reads the spec record back.
 pub fn read_spec(dir: &Path) -> Result<StoreSpec, String> {
     let text = std::fs::read_to_string(dir.join(SPEC_FILE)).map_err(|_| {
-        "This folder has no ORION store release case (constant/storeRelease is missing). Write one with 'orion store-separation CASE' first.".to_string()
+        ui_text::tr!("meshing.store_separation.this_folder_has_no_orion_store").to_string()
     })?;
     let mut spec = StoreSpec::default();
     for line in text.lines() {
@@ -986,8 +989,9 @@ pub fn write_store_case(dir: &Path, spec: &StoreSpec) -> Result<(), Vec<String>>
     if !problems.is_empty() {
         return Err(problems);
     }
-    let state = release_state(spec.start_time_s)
-        .ok_or_else(|| vec!["No published state at the release time.".to_string()])?;
+    let state = release_state(spec.start_time_s).ok_or_else(|| {
+        vec![ui_text::tr!("meshing.store_separation.no_published_state_at_the_release").to_string()]
+    })?;
     let one = |r: Result<(), String>| r.map_err(|e| vec![e]);
     for (name, text) in surfaces(&state) {
         one(write_raw(
@@ -1106,30 +1110,28 @@ pub enum ReleaseStep {
 pub fn start_release(dir: &Path) -> Result<ReleaseStep, String> {
     let spec = read_spec(dir)?;
     if !dir.join("constant/polyMesh/boundary").is_file() {
-        return Err("The case has no mesh yet. Run blockMesh, snappyHexMesh -overwrite and createPatch -overwrite first.".into());
+        return Err(ui_text::tr!("meshing.store_separation.the_case_has_no_mesh_yet").into());
     }
     let boundary =
         std::fs::read_to_string(dir.join("constant/polyMesh/boundary")).unwrap_or_default();
     if !boundary.contains("store") || boundary.contains("storeBody") {
-        return Err(
-            "The mesh has no single store patch. Run createPatch -overwrite after snappyHexMesh."
-                .into(),
-        );
+        return Err(ui_text::tr!("meshing.store_separation.the_mesh_has_no_single_store").into());
     }
-    let (t, settled) = settled_time(dir, spec.start_time_s).ok_or(
-        "The case has no settled flow. Run rhoPimpleFoam to the end of the settling run first (after a parallel run, reconstructPar -latestTime).",
-    )?;
+    let (t, settled) = settled_time(dir, spec.start_time_s).ok_or(ui_text::tr!(
+        "meshing.store_separation.the_case_has_no_settled_flow"
+    ))?;
     let eps = 0.25 * settle_step(&spec);
     if t < settle_end(&spec, 1) - eps {
         return Err(
-            "The first settling part has not finished. Run rhoPimpleFoam to its end time first."
-                .into(),
+            ui_text::tr!("meshing.store_separation.the_first_settling_part_has_not").into(),
         );
     }
     if t < settle_end(&spec, 2) - eps {
         let schemes = std::fs::read_to_string(dir.join("system/fvSchemes")).unwrap_or_default();
         if schemes.contains("linearUpwindV") {
-            return Err("The second settling part has not finished. Run rhoPimpleFoam to its end time first.".into());
+            return Err(
+                ui_text::tr!("meshing.store_separation.the_second_settling_part_has_not").into(),
+            );
         }
         write(
             dir,
@@ -1146,18 +1148,25 @@ pub fn start_release(dir: &Path) -> Result<ReleaseStep, String> {
         return Ok(ReleaseStep::SecondOrderSettle);
     }
     let start = time_name(spec.start_time_s);
-    let state =
-        release_state(spec.start_time_s).ok_or("No published state at the release time.")?;
+    let state = release_state(spec.start_time_s).ok_or(ui_text::tr!(
+        "meshing.store_separation.no_published_state_at_the_release"
+    ))?;
     fields(dir, &start, &spec, true)?;
     // The settled internal fields replace the uniform ones.
     for name in ["U", "p", "T"] {
         let settled_text = std::fs::read_to_string(settled.join(name)).map_err(|_| {
-            format!("The settled flow has no {name} field. Run the settling run again.")
+            ui_text::tr!(
+                "meshing.store_separation.the_settled_flow_has_no_field",
+                name = name
+            )
         })?;
         let new_text =
             std::fs::read_to_string(dir.join(&start).join(name)).map_err(|e| e.to_string())?;
         let merged = splice_internal(&new_text, &settled_text).ok_or_else(|| {
-            format!("Could not read the settled {name} field. Run the settling run again.")
+            ui_text::tr!(
+                "meshing.store_separation.could_not_read_the_settled_field",
+                name = name
+            )
         })?;
         write_raw(dir, &format!("{start}/{name}"), &merged)?;
     }
@@ -1375,7 +1384,9 @@ fn distance(a: &[f64], b: &[f64]) -> f64 {
 /// Compares written samples with the published path at every published time after the release
 /// that the run reached.
 pub fn compare_path(samples: &[StoreSample], start: f64) -> Result<StoreResult, String> {
-    let p0 = row(&REFERENCE_POSITION, start).ok_or("No published state at the release time.")?;
+    let p0 = row(&REFERENCE_POSITION, start).ok_or(ui_text::tr!(
+        "meshing.store_separation.no_published_state_at_the_release"
+    ))?;
     let mut points = Vec::new();
     for (t, published) in REFERENCE_POSITION.iter().filter(|(t, _)| *t > start + 1e-9) {
         let Some((cg, q)) = sample_at(samples, *t) else {
@@ -1389,9 +1400,9 @@ pub fn compare_path(samples: &[StoreSample], start: f64) -> Result<StoreResult, 
             miss_ft: distance(&computed, published),
         });
     }
-    let last = points.last().ok_or(
-        "The run has written no store states after the release. Run rhoPimpleFoam past the first 0.01 s.",
-    )?;
+    let last = points.last().ok_or(ui_text::tr!(
+        "meshing.store_separation.the_run_has_written_no_store"
+    ))?;
     let travel_ft = distance(&last.published, &p0);
     let path_error_percent =
         100.0 * points.iter().map(|p| p.miss_ft).fold(0.0, f64::max) / travel_ft;
@@ -1418,14 +1429,14 @@ pub fn store_report(dir: &Path) -> Result<StoreResult, String> {
 
 /// The settled-flow header text, for a quick check that the solver wrote the store patch.
 pub fn describe(spec: &StoreSpec) -> String {
-    format!(
-        "Eglin store release: Mach {:.2}, {:.0} Pa, {:.1} K ({:.0} m/s), released at {} s and flown to {} s.",
-        spec.mach,
-        spec.pressure_pa,
-        spec.temperature_k,
-        spec.velocity_m_s(),
-        time_name(spec.start_time_s),
-        time_name(spec.end_time_s)
+    ui_text::tr!(
+        "meshing.store_separation.eglin_store_release_mach_pa_k",
+        mach = format!("{:.2}", spec.mach),
+        pressure_pa = format!("{:.0}", spec.pressure_pa),
+        temperature_k = format!("{:.1}", spec.temperature_k),
+        velocity_m_s = format!("{:.0}", spec.velocity_m_s()),
+        start_time_s = time_name(spec.start_time_s),
+        end_time_s = time_name(spec.end_time_s)
     )
 }
 

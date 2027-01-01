@@ -34,17 +34,18 @@ impl ComplianceLink {
     pub fn problem(&self) -> Option<String> {
         if self.section.trim().is_empty() {
             return Some(
-                "Enter the 14 CFR section and paragraph, for example 14 CFR 25.301(b).".into(),
+                ui_text::tr!("numerical_trust.compliance.enter_the_14_cfr_section_and").into(),
             );
         }
         if self.plan_item.trim().is_empty() {
             return Some(
-                "Enter the certification plan or compliance checklist item this result supports."
-                    .into(),
+                ui_text::tr!("numerical_trust.compliance.enter_the_certification_plan_or").into(),
             );
         }
         if self.statement.trim().is_empty() {
-            return Some("Enter a short statement of what the result shows.".into());
+            return Some(
+                ui_text::tr!("numerical_trust.compliance.enter_a_short_statement_of_what").into(),
+            );
         }
         None
     }
@@ -60,11 +61,23 @@ impl ComplianceLink {
             self.means.trim()
         };
         vec![
-            "Compliance claim:".to_string(),
-            format!("- Regulation: {}", self.section.trim()),
-            format!("- Means of compliance: {means}"),
-            format!("- Plan item: {}", self.plan_item.trim()),
-            format!("- Statement: {}", self.statement.trim()),
+            ui_text::tr!("numerical_trust.compliance.compliance_claim").to_string(),
+            ui_text::tr!(
+                "numerical_trust.compliance.regulation",
+                section = self.section.trim()
+            ),
+            ui_text::tr!(
+                "numerical_trust.compliance.means_of_compliance",
+                means = means
+            ),
+            ui_text::tr!(
+                "numerical_trust.compliance.plan_item",
+                plan_item = self.plan_item.trim()
+            ),
+            ui_text::tr!(
+                "numerical_trust.compliance.statement",
+                statement = self.statement.trim()
+            ),
         ]
     }
 }

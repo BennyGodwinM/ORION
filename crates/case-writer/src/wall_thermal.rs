@@ -27,6 +27,7 @@ impl WallThermalKind {
         WallThermalKind::RadiativeEquilibrium,
     ];
 
+    // not-ui-text-block: saved in history and parsed back by from_label
     pub fn label(self) -> &'static str {
         match self {
             WallThermalKind::Adiabatic => "Adiabatic (no heat flux)",

@@ -59,8 +59,11 @@ impl OutputQuantity {
 
     pub fn label(self) -> &'static str {
         match self {
+            // not-ui-text: coefficient symbol
             OutputQuantity::Cd => "Cd",
+            // not-ui-text: coefficient symbol
             OutputQuantity::Cl => "Cl",
+            // not-ui-text: coefficient symbol
             OutputQuantity::Cm => "Cm",
         }
     }
@@ -93,11 +96,11 @@ pub enum CaseStatus {
 impl CaseStatus {
     pub fn label(&self) -> String {
         match self {
-            CaseStatus::Queued => "Queued".to_string(),
-            CaseStatus::Meshing => "Meshing".to_string(),
-            CaseStatus::Solving => "Solving".to_string(),
-            CaseStatus::Done => "Done".to_string(),
-            CaseStatus::Failed(why) => format!("Failed — {why}"),
+            CaseStatus::Queued => ui_text::tr!("numerical_trust.study.queued").to_string(),
+            CaseStatus::Meshing => ui_text::tr!("numerical_trust.study.meshing").to_string(),
+            CaseStatus::Solving => ui_text::tr!("numerical_trust.study.solving").to_string(),
+            CaseStatus::Done => ui_text::tr!("numerical_trust.study.done").to_string(),
+            CaseStatus::Failed(why) => ui_text::tr!("numerical_trust.study.failed", why = why),
         }
     }
 }
@@ -352,16 +355,32 @@ pub enum CoverRefusal {
 impl std::fmt::Display for CoverRefusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            CoverRefusal::NoRun => write!(f, "this case has not been run yet"),
+            CoverRefusal::NoRun => write!(
+                f,
+                "{}",
+                ui_text::tr!("numerical_trust.study.this_case_has_not_been_run")
+            ),
             CoverRefusal::RunNotFinished { run_id, status } => write!(
                 f,
-                "the latest run of this case ({run_id}) did not finish successfully ({status})"
+                "{}",
+                ui_text::tr!(
+                    "numerical_trust.study.the_latest_run_of_this_case",
+                    run_id = run_id,
+                    status = status
+                )
             ),
-            CoverRefusal::NoMesh => write!(f, "this case has no mesh (constant/polyMesh)"),
+            CoverRefusal::NoMesh => write!(
+                f,
+                "{}",
+                ui_text::tr!("numerical_trust.study.this_case_has_no_mesh_constant")
+            ),
             CoverRefusal::ReMeshed { run_id } => write!(
                 f,
-                "this case was re-meshed after its latest run ({run_id}), so no run used the \
-                 current mesh"
+                "{}",
+                ui_text::tr!(
+                    "numerical_trust.study.this_case_was_re_meshed_after",
+                    run_id = run_id
+                )
             ),
         }
     }
@@ -371,15 +390,13 @@ impl CoverRefusal {
     pub fn next_action(&self) -> &'static str {
         match self {
             CoverRefusal::NoMesh => {
-                "Generate the mesh on the Mesh Workspace, run the case on Run & \
-                 Monitoring, then start the study again."
+                ui_text::tr!("numerical_trust.study.generate_the_mesh_on_the_mesh")
             }
             CoverRefusal::NoRun => {
-                "Run the base case on Run & Monitoring first, then start the study again."
+                ui_text::tr!("numerical_trust.study.run_the_base_case_on_run")
             }
             CoverRefusal::RunNotFinished { .. } | CoverRefusal::ReMeshed { .. } => {
-                "Run the base case again on Run & Monitoring until it finishes, then \
-                 start the study again."
+                ui_text::tr!("numerical_trust.study.run_the_base_case_again_on")
             }
         }
     }
@@ -455,7 +472,10 @@ pub fn planned_case_dirs(study_dir: &Path) -> [PathBuf; 3] {
 }
 
 fn cancelled_error() -> io::Error {
-    io::Error::new(io::ErrorKind::Interrupted, "the study was cancelled")
+    io::Error::new(
+        io::ErrorKind::Interrupted,
+        ui_text::tr!("numerical_trust.study.the_study_was_cancelled"),
+    )
 }
 
 fn check(cancelled: &AtomicBool) -> io::Result<()> {
@@ -500,11 +520,13 @@ pub fn study_geometry(case_dir: &Path) -> io::Result<StudyGeometry> {
             .map_err(|e| {
                 io::Error::new(
                     e.kind(),
-                    format!("the case has no readable mesh (constant/polyMesh/boundary: {e})"),
+                    ui_text::tr!("numerical_trust.study.the_case_has_no_readable_mesh", e = e),
                 )
             })?;
     let patches = post_processing::poly_mesh::parse_boundary(&boundary_text).map_err(|_| {
-        invalid("the case's constant/polyMesh/boundary file could not be read".to_string())
+        invalid(
+            ui_text::tr!("numerical_trust.study.the_case_s_constant_polymesh_boundary").to_string(),
+        )
     })?;
     // Only a patch that has faces makes the case 2D: an `empty` or `wedge` patch with no faces
     // (e.g. a leftover default patch) is in a 3D mesh too (PR #119 review).
@@ -521,7 +543,10 @@ pub fn study_geometry(case_dir: &Path) -> io::Result<StudyGeometry> {
         std::fs::read_to_string(case_dir.join("system").join("blockMeshDict")).map_err(|e| {
             io::Error::new(
                 e.kind(),
-                format!("the case has no readable system/blockMeshDict ({e})"),
+                ui_text::tr!(
+                    "numerical_trust.study.the_case_has_no_readable_system",
+                    e = e
+                ),
             )
         })?;
     // Scaling by a tiny factor sets every count to 1; keeping axis k changes nothing exactly
@@ -537,9 +562,7 @@ pub fn study_geometry(case_dir: &Path) -> io::Result<StudyGeometry> {
             one_cell_axis: Some(*axis),
         }),
         _ => Err(invalid(
-            "the case is 2D (it has an empty or wedge patch). But its blockMeshDict blocks do not \
-             share exactly one direction that is one cell thick, so it cannot be refined in-plane"
-                .to_string(),
+            ui_text::tr!("numerical_trust.study.the_case_is_2d_it_has").to_string(),
         )),
     }
 }
@@ -612,15 +635,17 @@ fn prepare_study_files(
     if contains_shell_metacharacters(&study_dir.to_string_lossy()) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "the study folder path contains characters that are not safe to pass to the WSL2 \
-             distribution; rename the project folder and try again",
+            ui_text::tr!("numerical_trust.study.the_study_folder_path_contains_characters"),
         ));
     }
     let block_mesh = original_case.join("system").join("blockMeshDict");
     let block_mesh_text = std::fs::read_to_string(&block_mesh).map_err(|e| {
         io::Error::new(
             e.kind(),
-            format!("the case has no readable system/blockMeshDict ({e})"),
+            ui_text::tr!(
+                "numerical_trust.study.the_case_has_no_readable_system",
+                e = e
+            ),
         )
     })?;
     // Fail before copying anything if the dict cannot be refined. Issue #41: a 2D case keeps
@@ -656,12 +681,11 @@ fn prepare_study_files(
             .join(", ");
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            format!(
-                "the background mesh is too coarse to refine by {} evenly. The cell counts \
-                 ({cells}) give a ratio of {worst:.3} per direction, more than 5 % off. Choose \
-                 the ratio 2.0, or give the background mesh's blocks more cells, then start \
-                 the study again",
-                ratio.label()
+            ui_text::tr!(
+                "numerical_trust.study.the_background_mesh_is_too_coarse",
+                label = ratio.label(),
+                cells = cells,
+                worst = format!("{:.3}", worst)
             ),
         ));
     }
@@ -760,15 +784,19 @@ pub fn read_cell_count(case_dir: &Path) -> Result<usize, String> {
     let mesh_dir = case_dir.join("constant").join("polyMesh");
     let owner_path = mesh_dir.join("owner");
     if !owner_path.is_file() {
-        return Err("has no mesh (constant/polyMesh/owner)".to_string());
+        return Err(
+            ui_text::tr!("numerical_trust.study.has_no_mesh_constant_polymesh_owner").to_string(),
+        );
     }
-    let owner = read_mesh_labels(&owner_path)
-        .ok_or_else(|| "has an unreadable mesh owner file".to_string())?;
+    let owner = read_mesh_labels(&owner_path).ok_or_else(|| {
+        ui_text::tr!("numerical_trust.study.has_an_unreadable_mesh_owner_file").to_string()
+    })?;
     // A mesh with a single cell (or no internal faces) may have no neighbour file entries.
     let neighbour_path = mesh_dir.join("neighbour");
     let neighbour = if neighbour_path.is_file() {
-        read_mesh_labels(&neighbour_path)
-            .ok_or_else(|| "has an unreadable mesh neighbour file".to_string())?
+        read_mesh_labels(&neighbour_path).ok_or_else(|| {
+            ui_text::tr!("numerical_trust.study.has_an_unreadable_mesh_neighbour_file").to_string()
+        })?
     } else {
         Vec::new()
     };
@@ -776,14 +804,15 @@ pub fn read_cell_count(case_dir: &Path) -> Result<usize, String> {
         .iter()
         .chain(neighbour.iter())
         .max()
-        .ok_or_else(|| "has an empty mesh".to_string())?;
+        .ok_or_else(|| ui_text::tr!("numerical_trust.study.has_an_empty_mesh").to_string())?;
     // A valid mesh never has more cells than faces. A larger index means a corrupt (or
     // hostile) mesh file — rejected rather than trusted, which also rules out `max + 1`
     // overflowing.
     if max >= owner.len() {
-        return Err(format!(
-            "has a corrupt mesh owner file (cell index {max} with only {} faces)",
-            owner.len()
+        return Err(ui_text::tr!(
+            "numerical_trust.study.has_a_corrupt_mesh_owner_file",
+            max = max,
+            owner = owner.len()
         ));
     }
     Ok(max + 1)
@@ -817,7 +846,7 @@ pub fn mesh_version(case_dir: &Path) -> io::Result<String> {
     if !has_owner {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
-            "the case has no mesh (constant/polyMesh/owner)",
+            ui_text::tr!("numerical_trust.study.the_case_has_no_mesh_constant"),
         ));
     }
     Ok(project_store::snapshots::sha256_hex(digest.as_bytes()))
@@ -840,10 +869,10 @@ pub enum MeshLink {
 impl MeshLink {
     pub fn label(self) -> &'static str {
         match self {
-            MeshLink::Matches => "Matches",
-            MeshLink::Missing => "Missing",
-            MeshLink::Changed => "Changed since the run",
-            MeshLink::NotRecorded => "Not recorded",
+            MeshLink::Matches => ui_text::tr!("numerical_trust.study.matches"),
+            MeshLink::Missing => ui_text::tr!("numerical_trust.study.missing"),
+            MeshLink::Changed => ui_text::tr!("numerical_trust.study.changed_since_the_run"),
+            MeshLink::NotRecorded => ui_text::tr!("numerical_trust.study.not_recorded"),
         }
     }
 }
@@ -860,13 +889,15 @@ fn read_mesh_labels(path: &Path) -> Option<Vec<usize>> {
 
 /// (MSH-38: the quantities collected for each study mesh, exactly as the case wrote them.)
 pub(crate) fn read_final_values(case_dir: &Path) -> Result<ForceValues, String> {
-    let path =
-        find_force_coeffs_file(case_dir).ok_or_else(|| "wrote no forceCoeffs file".to_string())?;
-    let samples = read_force_coeffs_samples(&path)
-        .ok_or_else(|| "has an unreadable forceCoeffs file".to_string())?;
-    let last = samples
-        .last()
-        .ok_or_else(|| "wrote an empty forceCoeffs file".to_string())?;
+    let path = find_force_coeffs_file(case_dir).ok_or_else(|| {
+        ui_text::tr!("numerical_trust.study.wrote_no_forcecoeffs_file").to_string()
+    })?;
+    let samples = read_force_coeffs_samples(&path).ok_or_else(|| {
+        ui_text::tr!("numerical_trust.study.has_an_unreadable_forcecoeffs_file").to_string()
+    })?;
+    let last = samples.last().ok_or_else(|| {
+        ui_text::tr!("numerical_trust.study.wrote_an_empty_forcecoeffs_file").to_string()
+    })?;
     Ok(ForceValues {
         cd: last.cd,
         cl: last.cl,
@@ -878,7 +909,10 @@ pub(crate) fn read_final_values(case_dir: &Path) -> Result<ForceValues, String> 
 /// chosen quantity, from three completed cases. Any failure names the quantity.
 pub fn compute_results(study: &ConvergenceStudy) -> Result<Vec<QuantityResult>, String> {
     if study.cases.len() != 3 {
-        return Err("a convergence study needs exactly three meshes".to_string());
+        return Err(
+            ui_text::tr!("numerical_trust.study.a_convergence_study_needs_exactly_three")
+                .to_string(),
+        );
     }
     // Celik's numbering is fine → coarse; the study's cases are coarse → fine.
     let ordered = [&study.cases[2], &study.cases[1], &study.cases[0]];
@@ -889,15 +923,20 @@ pub fn compute_results(study: &ConvergenceStudy) -> Result<Vec<QuantityResult>, 
         cm: 0.0,
     }; 3];
     for (i, case) in ordered.iter().enumerate() {
-        cell_counts[i] = case
-            .cell_count
-            .ok_or_else(|| format!("{} has no cell count", case.name))?;
-        values[i] = case
-            .final_values
-            .ok_or_else(|| format!("{} has no final force coefficients", case.name))?;
+        cell_counts[i] = case.cell_count.ok_or_else(|| {
+            ui_text::tr!("numerical_trust.study.has_no_cell_count", case = case.name)
+        })?;
+        values[i] = case.final_values.ok_or_else(|| {
+            ui_text::tr!(
+                "numerical_trust.study.has_no_final_force_coefficients",
+                case = case.name
+            )
+        })?;
     }
     if study.quantities.is_empty() {
-        return Err("no output quantity was chosen".to_string());
+        return Err(
+            ui_text::tr!("numerical_trust.study.no_output_quantity_was_chosen").to_string(),
+        );
     }
     study
         .quantities
@@ -986,13 +1025,17 @@ pub fn run_study(
                 return fail(
                     study,
                     i,
-                    "the study was cancelled".to_string(),
+                    ui_text::tr!("numerical_trust.study.the_study_was_cancelled").to_string(),
                     StopLog::Cancelled,
                     on_update,
                 );
             }
             if let Some(stage) = outcome.stage_failed {
-                let why = format!("{name}: {} failed", stage.program());
+                let why = ui_text::tr!(
+                    "numerical_trust.study.failed_2",
+                    name = name,
+                    program = stage.program()
+                );
                 return fail(study, i, why.clone(), StopLog::Failed(why), on_update);
             }
         }
@@ -1010,15 +1053,23 @@ pub fn run_study(
                 // case and the kind of error.
                 let (why, logged) = match e {
                     wsl2_bridge::BackendError::Unreachable { distribution } => {
-                        let why = format!(
-                            "{name}: the solver could not start (WSL2 distribution \
-                             '{distribution}' was not found)"
+                        let why = ui_text::tr!(
+                            "numerical_trust.study.the_solver_could_not_start_wsl2",
+                            name = name,
+                            distribution = distribution
                         );
                         (why.clone(), why)
                     }
                     wsl2_bridge::BackendError::ProcessError(msg) => (
-                        format!("{name}: the solver could not start ({msg})"),
-                        format!("{name}: the solver could not start (process error)"),
+                        ui_text::tr!(
+                            "numerical_trust.study.the_solver_could_not_start",
+                            name = name,
+                            msg = msg
+                        ),
+                        ui_text::tr!(
+                            "numerical_trust.study.the_solver_could_not_start_process",
+                            name = name
+                        ),
                     ),
                 };
                 return fail(study, i, why, StopLog::Failed(logged), on_update);
@@ -1030,12 +1081,15 @@ pub fn run_study(
                 // the user knows to end it by hand before running anything else on the case —
                 // and it is an ERROR in the log: a solver may still be running.
                 let (mut why, mut log) = match session.cancel() {
-                    Ok(()) => ("the study was cancelled".to_string(), StopLog::Cancelled),
+                    Ok(()) => (
+                        ui_text::tr!("numerical_trust.study.the_study_was_cancelled").to_string(),
+                        StopLog::Cancelled,
+                    ),
                     Err(e) => (
-                        format!("the study was cancelled, but {e}"),
-                        StopLog::Failed(format!(
-                            "{name}: the study was cancelled, but the solver could not be \
-                             stopped cleanly and may still be running"
+                        ui_text::tr!("numerical_trust.study.the_study_was_cancelled_but", e = e),
+                        StopLog::Failed(ui_text::tr!(
+                            "numerical_trust.study.the_study_was_cancelled_but_the",
+                            name = name
                         )),
                     ),
                 };
@@ -1047,7 +1101,11 @@ pub fn run_study(
                 }
                 if let Some(note) = &session.stop_note {
                     why = format!("{why}; {note}");
-                    log = StopLog::Failed(format!("{name}: the study was cancelled, but {note}"));
+                    log = StopLog::Failed(ui_text::tr!(
+                        "numerical_trust.study.the_study_was_cancelled_but_2",
+                        name = name,
+                        note = note
+                    ));
                 }
                 return fail(study, i, why, log, on_update);
             }
@@ -1058,7 +1116,7 @@ pub fn run_study(
         }
         let _ = std::fs::write(dir.join("run.log"), session.log_text());
         if !matches!(session.status, RunStatus::Converged | RunStatus::Finished) {
-            let why = format!("{name}: the solver run failed");
+            let why = ui_text::tr!("numerical_trust.study.the_solver_run_failed", name = name);
             return fail(study, i, why.clone(), StopLog::Failed(why), on_update);
         }
 
@@ -1090,17 +1148,24 @@ pub fn run_study(
     match compute_results(study) {
         Ok(results) => {
             for r in &results {
-                let line = format!(
-                    "Convergence study {}: finished — {}: GCI (fine) {:.3}%, observed order \
-                     p = {:.3}, verdict {} (tolerance {}%), asymptotic range {} (ratio {:.4})",
-                    study.id,
-                    r.quantity.label(),
-                    r.gci.gci_fine21 * 100.0,
-                    r.gci.p,
-                    if r.verdict.pass { "Pass" } else { "Fail" },
-                    r.verdict.tolerance_percent,
-                    if r.asymptotic.pass { "met" } else { "not met" },
-                    r.asymptotic.ratio
+                let line = ui_text::tr!(
+                    "numerical_trust.study.convergence_study_finished_gci_fine",
+                    id = study.id,
+                    label = r.quantity.label(),
+                    gci_fine21 = format!("{:.3}", r.gci.gci_fine21 * 100.0),
+                    p = format!("{:.3}", r.gci.p),
+                    tr = if r.verdict.pass {
+                        ui_text::tr!("numerical_trust.study.pass")
+                    } else {
+                        ui_text::tr!("numerical_trust.study.fail")
+                    },
+                    tolerance_percent = r.verdict.tolerance_percent,
+                    tr2 = if r.asymptotic.pass {
+                        "met"
+                    } else {
+                        ui_text::tr!("numerical_trust.study.not_met")
+                    },
+                    ratio = format!("{:.4}", r.asymptotic.ratio)
                 );
                 if r.verdict.pass {
                     tracing::info!("{line}");

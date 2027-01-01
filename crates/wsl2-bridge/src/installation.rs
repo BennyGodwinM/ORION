@@ -46,8 +46,8 @@ impl OpenFoamVersion {
     /// The name shown on screen: "OpenFOAM v2406", "OpenFOAM 11".
     pub fn display_name(self) -> &'static str {
         match self {
-            Self::V2406 => "OpenFOAM v2406",
-            Self::V11 => "OpenFOAM 11",
+            Self::V2406 => ui_text::tr!("wsl2_bridge.installation.openfoam_v2406"),
+            Self::V11 => ui_text::tr!("wsl2_bridge.installation.openfoam_11"),
         }
     }
 
@@ -180,7 +180,11 @@ impl OpenFoamInstallation {
 
     /// "OpenFOAM 11 at /opt/openfoam11".
     pub fn display(&self) -> String {
-        format!("{} at {}", self.version.display_name(), self.path)
+        ui_text::tr!(
+            "wsl2_bridge.installation.at",
+            display_name = self.version.display_name(),
+            path = self.path
+        )
     }
 
     /// Whether this is the same installation as `other` (same distribution and folder).
@@ -337,8 +341,16 @@ pub enum ProbeError {
 impl std::fmt::Display for ProbeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ProbeError::WslMissing => write!(f, "WSL is not installed on this computer"),
-            ProbeError::NoShell => write!(f, "the distribution has no bash shell"),
+            ProbeError::WslMissing => write!(
+                f,
+                "{}",
+                ui_text::tr!("wsl2_bridge.installation.wsl_is_not_installed_on_this")
+            ),
+            ProbeError::NoShell => write!(
+                f,
+                "{}",
+                ui_text::tr!("wsl2_bridge.installation.the_distribution_has_no_bash_shell")
+            ),
             ProbeError::Failed(message) => write!(f, "{message}"),
         }
     }
@@ -396,9 +408,9 @@ fn failure_text(output: &std::process::Output) -> String {
         .unwrap_or("")
         .to_string();
     if message.is_empty() {
-        format!(
-            "wsl.exe exited with code {}",
-            output.status.code().unwrap_or(-1)
+        ui_text::tr!(
+            "wsl2_bridge.installation.wsl_exe_exited_with_code",
+            code = output.status.code().unwrap_or(-1)
         )
     } else {
         message
@@ -453,7 +465,12 @@ impl InstallationProbe for WslProbe {
             .into_iter()
             .next()
             .map(FolderProbe::Found)
-            .ok_or_else(|| ProbeError::Failed("the folder check printed nothing".to_string()))
+            .ok_or_else(|| {
+                ProbeError::Failed(
+                    ui_text::tr!("wsl2_bridge.installation.the_folder_check_printed_nothing")
+                        .to_string(),
+                )
+            })
     }
 }
 
@@ -510,7 +527,10 @@ pub fn detect_all(probe: &dyn InstallationProbe) -> Result<Detection, ProbeError
                 h.join().unwrap_or_else(|_| {
                     Some(DistributionResult {
                         name: name.clone(),
-                        installations: Err("the check stopped unexpectedly".to_string()),
+                        installations: Err(ui_text::tr!(
+                            "wsl2_bridge.installation.the_check_stopped_unexpectedly"
+                        )
+                        .to_string()),
                     })
                 })
             })

@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 /// The checkpoint's file name in the case folder.
 pub const MESH_CHECKPOINT_FILE: &str = "mesh-run.checkpoint";
 
+// not-ui-text: checkpoint file format
 const HEADER: &str = "orion-mesh-checkpoint 1";
 
 /// What a running mesh run records about itself.
@@ -42,13 +43,19 @@ impl MeshCheckpoint {
     fn to_text(&self) -> String {
         let mut text = format!("{HEADER}\n");
         if let Some(cores) = self.num_cores {
+            // not-ui-text: checkpoint file format
             text.push_str(&format!("cores={cores}\n"));
         }
+        // not-ui-text: checkpoint file format
         text.push_str(&format!("polyhedral={}\n", self.polyhedral));
+        // not-ui-text: checkpoint file format
         text.push_str(&format!("topo_set={}\n", self.topo_set));
+        // not-ui-text: checkpoint file format
         text.push_str(&format!("create_baffles={}\n", self.create_baffles));
+        // not-ui-text: checkpoint file format
         text.push_str(&format!("export_vtk={}\n", self.export_vtk));
         if let Some(stage) = &self.stage {
+            // not-ui-text: checkpoint file format
             text.push_str(&format!("stage={stage}\n"));
         }
         text

@@ -1,0 +1,7 @@
+the_two_runs_are_on_different = "the two runs are on different meshes ({why}). Compare runs of the same mesh"
+cells_against = "{cell_count} cells against {cell_count2}"
+their_faces_differ = "their faces differ"
+their_point_counts_differ = "their point counts differ"
+their_points_have_moved = "their points have moved"
+the_field_has_too_few_values = "the field {name} has too few values for the mesh. Run the cases again"
+the_field_is_a_scalar_in = "the field {name} is a scalar in one run and a vector in the other"

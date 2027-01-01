@@ -304,11 +304,14 @@ pub fn suggest_fix(
         });
         if to != from {
             return Some(SuggestedFix {
-                remedy: format!(
-                    "snappyHexMesh did not finish snapping the mesh to the surface: use more \
-                     snap iterations (nSolveIter {} → {}, nRelaxIter {} → {}, \
-                     nFeatureSnapIter {} → {}).",
-                    from[0], to[0], from[1], to[1], from[2], to[2]
+                remedy: ui_text::tr!(
+                    "meshing.suggested_fix.snappyhexmesh_did_not_finish_snapping_the",
+                    from = from[0],
+                    to = to[0],
+                    from2 = from[1],
+                    to2 = to[1],
+                    from3 = from[2],
+                    to3 = to[2]
                 ),
                 change: SettingsChange::SnapIterations { from, to },
             });
@@ -323,11 +326,9 @@ pub fn suggest_fix(
     // Rule 4: the quality checks removed layers (the coverage fell after the first iteration).
     if illegal && !t.relaxed_quality && first - coverage > QUALITY_LOSS_POINTS {
         return Some(SuggestedFix {
-            remedy: format!(
-                "Only {coverage:.1}% of the wall faces got layers, and snappyHexMesh removed \
-                 layers that broke its quality limits: relax the quality controls for layers \
-                 (twist, determinant, interpolation weight and concavity; the non-orthogonality \
-                 and skewness limits stay)."
+            remedy: ui_text::tr!(
+                "meshing.suggested_fix.only_of_the_wall_faces_got",
+                coverage = format!("{:.1}", coverage)
             ),
             change: SettingsChange::RelaxedLayerQuality,
         });
@@ -344,11 +345,13 @@ pub fn suggest_fix(
         .min(MAX_LAYER_RELAX_ITERATIONS)
         .max(t.layer_relax_iter);
     Some(SuggestedFix {
-        remedy: format!(
-            "Only {coverage:.1}% of the wall faces got layers: relax the layer extrusion \
-             (layers round corners up to {angle_to}°, was {}°; layer nRelaxIter {} → \
-             {relax_to}).",
-            t.layer_feature_angle_deg, t.layer_relax_iter
+        remedy: ui_text::tr!(
+            "meshing.suggested_fix.only_of_the_wall_faces_got_2",
+            coverage = format!("{:.1}", coverage),
+            angle_to = angle_to,
+            layer_feature_angle_deg = t.layer_feature_angle_deg,
+            layer_relax_iter = t.layer_relax_iter,
+            relax_to = relax_to
         ),
         change: SettingsChange::LayerRelaxation {
             feature_angle: (t.layer_feature_angle_deg, angle_to),
@@ -385,9 +388,10 @@ fn feature_non_orthogonality(
     }
     let to = from + 1;
     Some(SuggestedFix {
-        remedy: format!(
-            "Non-orthogonal cells are at a sharp feature: add a refinement level at sharp \
-             features (level {from} → {to})."
+        remedy: ui_text::tr!(
+            "meshing.suggested_fix.non_orthogonal_cells_are_at_a",
+            from = from,
+            to = to
         ),
         change: SettingsChange::FeatureRefinementLevel { from, to },
     })
@@ -425,9 +429,10 @@ fn surface_skewness(
         return None;
     }
     Some(SuggestedFix {
-        remedy: format!(
-            "Skewed cells are at the surface, where snapping pulled them: smooth the surface \
-             patches more before snapping (nSmoothPatch {from} → {to})."
+        remedy: ui_text::tr!(
+            "meshing.suggested_fix.skewed_cells_are_at_the_surface",
+            from = from,
+            to = to
         ),
         change: SettingsChange::PatchSmoothing { from, to },
     })

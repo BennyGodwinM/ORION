@@ -1,0 +1,4 @@
+fixed_in = "fixed in {f}"
+not_fixed_yet = "not fixed yet"
+run_of_this_project_was_made = "Run {run_ids} of this project was made by ORION v{version}, which has a result-affecting problem: {title} ({id}; {fixed}). Affected functions: {functions}. Workaround: {workaround}"
+the_list_of_result_affecting_problems = "The list of result-affecting problems in this build cannot be read ({e}). Reinstall ORION."

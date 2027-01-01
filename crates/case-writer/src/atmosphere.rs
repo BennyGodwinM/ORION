@@ -69,16 +69,20 @@ impl AtmosphereModel {
     /// The model's name as the calculator shows it.
     pub fn name(&self) -> &'static str {
         match self {
-            AtmosphereModel::Standard => "1976 US Standard Atmosphere",
-            AtmosphereModel::Hot => "MIL-HDBK-310 hot atmosphere (1-percent high temperature)",
-            AtmosphereModel::Cold => "MIL-HDBK-310 cold atmosphere (1-percent low temperature)",
+            AtmosphereModel::Standard => {
+                ui_text::tr!("case_writer.atmosphere.n_1976_us_standard_atmosphere")
+            }
+            AtmosphereModel::Hot => {
+                ui_text::tr!("case_writer.atmosphere.mil_hdbk_310_hot_atmosphere_1")
+            }
+            AtmosphereModel::Cold => {
+                ui_text::tr!("case_writer.atmosphere.mil_hdbk_310_cold_atmosphere_1")
+            }
             AtmosphereModel::Tropical => {
-                "Tropical atmosphere (AFGL-TR-86-0110 model 1, 15 N annual mean; substitute for \
-                 MIL-HDBK-310)"
+                ui_text::tr!("case_writer.atmosphere.tropical_atmosphere_afgl_tr_86_0110")
             }
             AtmosphereModel::Polar => {
-                "Polar atmosphere (AFGL-TR-86-0110 model 5, subarctic winter 60 N January; \
-                 substitute for MIL-HDBK-310)"
+                ui_text::tr!("case_writer.atmosphere.polar_atmosphere_afgl_tr_86_0110")
             }
         }
     }
@@ -86,11 +90,15 @@ impl AtmosphereModel {
     /// The short label for a choice list.
     pub fn label(&self) -> &'static str {
         match self {
-            AtmosphereModel::Standard => "Standard (1976 US)",
-            AtmosphereModel::Hot => "Hot (MIL-HDBK-310)",
-            AtmosphereModel::Cold => "Cold (MIL-HDBK-310)",
-            AtmosphereModel::Tropical => "Tropical (AFGL, substitute)",
-            AtmosphereModel::Polar => "Polar (AFGL subarctic winter, substitute)",
+            AtmosphereModel::Standard => ui_text::tr!("case_writer.atmosphere.standard_1976_us"),
+            AtmosphereModel::Hot => ui_text::tr!("case_writer.atmosphere.hot_mil_hdbk_310"),
+            AtmosphereModel::Cold => ui_text::tr!("case_writer.atmosphere.cold_mil_hdbk_310"),
+            AtmosphereModel::Tropical => {
+                ui_text::tr!("case_writer.atmosphere.tropical_afgl_substitute")
+            }
+            AtmosphereModel::Polar => {
+                ui_text::tr!("case_writer.atmosphere.polar_afgl_subarctic_winter_substitute")
+            }
         }
     }
 
@@ -127,9 +135,10 @@ pub fn speed_of_sound(temperature_k: f64) -> f64 {
 /// The standard atmosphere at geometric altitude `altitude_m`. `Err` names the valid range.
 pub fn standard_atmosphere(altitude_m: f64) -> Result<AtmosphereState, String> {
     if !altitude_m.is_finite() || !(MIN_ALTITUDE_M..=MAX_ALTITUDE_M).contains(&altitude_m) {
-        return Err(format!(
-            "Altitude must be between {MIN_ALTITUDE_M} m and {MAX_ALTITUDE_M} m (the standard \
-             atmosphere's range). Enter an altitude in that range."
+        return Err(ui_text::tr!(
+            "case_writer.atmosphere.altitude_must_be_between_m_and",
+            MIN_ALTITUDE_M = MIN_ALTITUDE_M,
+            MAX_ALTITUDE_M = MAX_ALTITUDE_M
         ));
     }
     let h = EARTH_RADIUS_M * altitude_m / (EARTH_RADIUS_M + altitude_m);
@@ -181,9 +190,9 @@ impl SpeedInput {
 
     pub fn label(&self) -> &'static str {
         match self {
-            SpeedInput::Velocity => "Velocity",
-            SpeedInput::Mach => "Mach number",
-            SpeedInput::Reynolds => "Reynolds number",
+            SpeedInput::Velocity => ui_text::tr!("case_writer.atmosphere.velocity"),
+            SpeedInput::Mach => ui_text::tr!("case_writer.atmosphere.mach_number"),
+            SpeedInput::Reynolds => ui_text::tr!("case_writer.atmosphere.reynolds_number"),
         }
     }
 }
@@ -232,13 +241,13 @@ pub fn flow_condition_in(
     let atmosphere = model.at(altitude_m)?;
     if !(reference_length_m.is_finite() && reference_length_m > 0.0) {
         return Err(
-            "Reference length must be a positive number. Enter the chord or body length.".into(),
+            ui_text::tr!("case_writer.atmosphere.reference_length_must_be_a_positive").into(),
         );
     }
     if !(value.is_finite() && value > 0.0) {
-        return Err(format!(
-            "{} must be a positive number. Enter a value above 0.",
-            input.label()
+        return Err(ui_text::tr!(
+            "case_writer.atmosphere.must_be_a_positive_number_enter",
+            label = input.label()
         ));
     }
     let velocity = match input {

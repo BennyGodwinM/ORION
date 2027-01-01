@@ -23,15 +23,14 @@ use release_update as ru;
 
 fn usage() -> ExitCode {
     eprintln!(
-        "Error: invalid invocation. Usage: orion-release keygen | public-key | manifest <dir> <version> <notes-file> | \
-         feed <out.json> <package-dir>... | verify <dir> <public-hex> | apply <package-dir> <install-dir> <installed-version> <public-hex> | \
-         rollback <install-dir>"
+        "{}",
+        ui_text::tr!("release_update.error_invalid_invocation_usage_orion")
     );
     ExitCode::from(2)
 }
 
 fn fail(e: impl std::fmt::Display) -> ExitCode {
-    eprintln!("Error: {e}");
+    eprintln!("{}", ui_text::tr!("release_update.error", e = e));
     ExitCode::from(1)
 }
 
@@ -40,17 +39,19 @@ fn main() -> ExitCode {
     let a = |i: usize| args.get(i).map(String::as_str);
     match (a(0), args.len()) {
         (Some("--version"), 1) => {
+            // not-ui-text: parseable stdout output
             println!("orion-release v{}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
         (Some("keygen"), 1) => {
             let (secret, public) = ru::generate_keypair();
+            // not-ui-text: parseable stdout output
             println!("secret={secret}\npublic={public}");
             ExitCode::SUCCESS
         }
         (Some("public-key"), 1) => {
             let Ok(secret) = std::env::var("ORION_RELEASE_KEY") else {
-                return fail("ORION_RELEASE_KEY is not set. Set it to the signing key made by 'orion-release keygen'.");
+                return fail(ui_text::tr!("release_update.orion_release_key_is_not_set"));
             };
             match ru::public_key_of(&secret) {
                 Ok(p) => {
@@ -62,19 +63,21 @@ fn main() -> ExitCode {
         }
         (Some("manifest"), 4) => {
             let Ok(secret) = std::env::var("ORION_RELEASE_KEY") else {
-                return fail("ORION_RELEASE_KEY is not set. Set it to the signing key made by 'orion-release keygen'.");
+                return fail(ui_text::tr!("release_update.orion_release_key_is_not_set"));
             };
             let notes = match std::fs::read_to_string(args[3].as_str()) {
                 Ok(n) => n,
                 Err(e) => {
-                    return fail(format!(
-                        "could not read the release notes '{}': {e}. Check the path.",
-                        args[3]
+                    return fail(ui_text::tr!(
+                        "release_update.could_not_read_the_release_notes",
+                        args = args[3],
+                        e = e
                     ))
                 }
             };
             match ru::write_signed_manifest(Path::new(&args[1]), &args[2], &notes, &secret) {
                 Ok(m) => {
+                    // not-ui-text: parseable stdout output
                     println!("manifest v{} {} files", m.version, m.files.len());
                     ExitCode::SUCCESS
                 }
@@ -92,17 +95,20 @@ fn main() -> ExitCode {
                 .and_then(|body| std::fs::write(&args[1], body));
             match written {
                 Ok(()) => {
+                    // not-ui-text: parseable stdout output
                     println!("feed {} releases", feed.releases.len());
                     ExitCode::SUCCESS
                 }
-                Err(e) => fail(format!(
-                    "could not write the feed ({e}). Check the folder exists, then try again."
+                Err(e) => fail(ui_text::tr!(
+                    "release_update.could_not_write_the_feed_check",
+                    e = e
                 )),
             }
         }
         (Some("verify"), 3) => match ru::verify_package(Path::new(&args[1]), &args[2]) {
             Ok(p) => {
                 println!(
+                    // not-ui-text: parseable stdout output
                     "ok v{} {} files",
                     p.manifest.version,
                     p.manifest.files.len()
@@ -114,6 +120,7 @@ fn main() -> ExitCode {
         (Some("apply"), 5) => {
             match ru::apply_update(Path::new(&args[1]), Path::new(&args[2]), &args[3], &args[4]) {
                 Ok(a) => {
+                    // not-ui-text: parseable stdout output
                     println!("updated v{} -> v{}", a.from_version, a.to_version);
                     ExitCode::SUCCESS
                 }
@@ -122,6 +129,7 @@ fn main() -> ExitCode {
         }
         (Some("rollback"), 2) => match ru::roll_back(Path::new(&args[1])) {
             Ok(v) => {
+                // not-ui-text: parseable stdout output
                 println!("restored v{v}");
                 ExitCode::SUCCESS
             }

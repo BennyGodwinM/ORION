@@ -20,14 +20,15 @@ struct Address {
 }
 
 fn parse(url: &str) -> Result<Address, String> {
-    let fix = "Change Settings > All settings > Update location, then check again.";
+    let fix = ui_text::tr!("update_http.change_settings_all_settings_update");
     let lower = url.to_ascii_lowercase();
     if lower.starts_with("https://") {
-        return Err(format!(
-            "ORION cannot read https:// addresses. Use an http:// address (updates are checked against their signature) or a local folder. {fix}"
+        return Err(ui_text::tr!(
+            "update_http.orion_cannot_read_https_addresses_use",
+            fix = fix
         ));
     }
-    let bad = || format!("The update URL is not an http:// address ORION can read. {fix}");
+    let bad = || ui_text::tr!("update_http.the_update_url_is_not_an", fix = fix);
     if !lower.starts_with("http://") || url.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Err(bad());
     }
@@ -53,6 +54,7 @@ fn parse(url: &str) -> Result<Address, String> {
 /// The exact bytes of a request.
 fn request(a: &Address) -> String {
     format!(
+        // not-ui-text: HTTP request
         "GET {} HTTP/1.0\r\nHost: {}:{}\r\n\r\n",
         a.path, a.host, a.port
     )
@@ -60,8 +62,8 @@ fn request(a: &Address) -> String {
 
 /// The body of a response.
 fn body(response: &[u8]) -> Result<Vec<u8>, String> {
-    let fix = "Check Settings > All settings > Update location, then check again.";
-    let bad = || format!("The update server's answer could not be read. {fix}");
+    let fix = ui_text::tr!("update_http.check_settings_all_settings_update");
+    let bad = || ui_text::tr!("update_http.the_update_server_s_answer_could", fix = fix);
     let end = response
         .windows(4)
         .position(|w| w == b"\r\n\r\n")
@@ -69,8 +71,10 @@ fn body(response: &[u8]) -> Result<Vec<u8>, String> {
     let head = String::from_utf8_lossy(&response[..end]);
     let status = head.split_whitespace().nth(1).ok_or_else(bad)?;
     if status != "200" {
-        return Err(format!(
-            "The update server answered with status {status}. {fix}"
+        return Err(ui_text::tr!(
+            "update_http.the_update_server_answered_with_status",
+            status = status,
+            fix = fix
         ));
     }
     let body = &response[end + 4..];
@@ -80,8 +84,9 @@ fn body(response: &[u8]) -> Result<Vec<u8>, String> {
             .then(|| value.trim().parse::<usize>().ok())?
     });
     if length.is_some_and(|n| n != body.len()) {
-        return Err(format!(
-            "The download from the update server was cut short. {fix}"
+        return Err(ui_text::tr!(
+            "update_http.the_download_from_the_update_server",
+            fix = fix
         ));
     }
     Ok(body.to_vec())
@@ -110,11 +115,8 @@ impl release_update::source::Fetcher for HttpFetcher {
             crate::access_log::record(dir, outcome, "update", &format!("host={}", address.host));
         }
         allowed?;
-        let unreachable = |e: std::io::Error| {
-            format!(
-                "The update server could not be reached ({e}). Check the network connection and Settings > All settings > Update location, then check again."
-            )
-        };
+        let unreachable =
+            |e: std::io::Error| ui_text::tr!("update_http.the_update_server_could_not_be", e = e);
         let socket = (address.host.as_str(), address.port)
             .to_socket_addrs()
             .map_err(unreachable)?

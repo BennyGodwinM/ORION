@@ -834,8 +834,8 @@ fn test_tor_08_9psr1ek_recover_prompt_visible_within_3s_on_every_tab() {
     const ATTEMPTS: usize = 3;
     let budget = std::time::Duration::from_secs(3);
     let wanted = [
-        RECOVER_DIALOG_TITLE,
-        RECOVER_DIALOG_BODY,
+        RECOVER_DIALOG_TITLE.get(),
+        RECOVER_DIALOG_BODY.get(),
         "Discard",
         "Recover",
     ];
@@ -914,7 +914,7 @@ fn test_tor_08_9psr1ek_recover_dialog_traps_focus_and_escape_recovers() {
     let persisted = force_stopped_mid_edit(&dir, name, 5);
     let mut app = relaunch(persisted);
     let ctx = egui::Context::default();
-    frames_until_visible(&ctx, &mut app, &[RECOVER_DIALOG_TITLE]);
+    frames_until_visible(&ctx, &mut app, &[RECOVER_DIALOG_TITLE.get()]);
     frame(&ctx, &mut app, vec![]);
     let (discard_id, recover_id) = app.geometry.recover_button_ids.unwrap();
     let focused = |ctx: &egui::Context| ctx.memory(|m| m.focused());
@@ -981,12 +981,12 @@ fn test_rel_05_recover_prompt_compare_lists_changes_against_the_last_save() {
 
     let mut app = relaunch(persisted);
     let ctx = egui::Context::default();
-    let shown = frames_until_visible(&ctx, &mut app, &[RECOVER_DIALOG_TITLE, "Compare"]);
+    let shown = frames_until_visible(&ctx, &mut app, &[RECOVER_DIALOG_TITLE.get(), "Compare"]);
     // Wireframe order plus Compare: Discard, Compare, Recover.
     assert!(rect_of(&shown, "Discard").min.x < rect_of(&shown, "Compare").min.x);
     assert!(rect_of(&shown, "Compare").min.x < rect_of(&shown, "Recover").min.x);
     click(&ctx, &mut app, &shown, "Compare");
-    frames_until_visible(&ctx, &mut app, &[RECOVER_COMPARE_HEADING]);
+    frames_until_visible(&ctx, &mut app, &[RECOVER_COMPARE_HEADING.get()]);
     assert!(
         app.geometry.recover_dialog_open,
         "Compare keeps the prompt open"
@@ -1027,9 +1027,9 @@ fn test_rel_05_compare_says_when_the_recovered_state_matches_the_last_save() {
     let persisted = force_stop(app);
     let mut app = relaunch(persisted);
     let ctx = egui::Context::default();
-    let shown = frames_until_visible(&ctx, &mut app, &[RECOVER_DIALOG_TITLE, "Compare"]);
+    let shown = frames_until_visible(&ctx, &mut app, &[RECOVER_DIALOG_TITLE.get(), "Compare"]);
     click(&ctx, &mut app, &shown, "Compare");
-    frames_until_visible(&ctx, &mut app, &[RECOVER_COMPARE_SAME]);
+    frames_until_visible(&ctx, &mut app, &[RECOVER_COMPARE_SAME.get()]);
     assert!(app.geometry.recover_dialog_open);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -1079,7 +1079,7 @@ fn relaunch_and_click_recover(
 ) -> (OrionApp, egui::Context, egui::FullOutput) {
     let mut app = relaunch(persisted);
     let ctx = egui::Context::default();
-    let shown = frames_until_visible(&ctx, &mut app, &[RECOVER_DIALOG_TITLE, "Recover"]);
+    let shown = frames_until_visible(&ctx, &mut app, &[RECOVER_DIALOG_TITLE.get(), "Recover"]);
     let after = click(&ctx, &mut app, &shown, "Recover");
     (app, ctx, after)
 }
@@ -1147,7 +1147,7 @@ fn test_tor_08_jxirl4l_recover_from_autosave_alone_and_prompt_suspends_autosave(
 
     let mut app = relaunch(run.persisted);
     let ctx = egui::Context::default();
-    let shown = frames_until_visible(&ctx, &mut app, &[RECOVER_DIALOG_TITLE, "Recover"]);
+    let shown = frames_until_visible(&ctx, &mut app, &[RECOVER_DIALOG_TITLE.get(), "Recover"]);
     app.last_autosave = Instant::now()
         .checked_sub(project_store::autosave::AUTOSAVE_INTERVAL)
         .unwrap();
@@ -2299,7 +2299,7 @@ fn test_tor_06_itpxv3j_suppress_37_rebuilds_case_and_shows_exact_diff_at_min_win
         "row #37 starts below the fold"
     );
     let output = scroll_to_row(&ctx, &mut app, MIN_WINDOW, 37);
-    let button = row_button(&output, 37, SUPPRESS_BUTTON);
+    let button = row_button(&output, 37, SUPPRESS_BUTTON.get());
     click_pos(&ctx, &mut app, MIN_WINDOW, button.center());
     let dialog = settled_with(
         &ctx,
@@ -2373,7 +2373,7 @@ fn test_tor_06_girs165_reopened_table_shows_suppression_entry_and_restore_undoes
         &ctx,
         &mut app,
         HISTORY_TALL,
-        row_button(&output, 37, SUPPRESS_BUTTON).center(),
+        row_button(&output, 37, SUPPRESS_BUTTON.get()).center(),
     );
     let dialog = settled_with(&ctx, &mut app, HISTORY_TALL, &["Suppress change #37?"]);
     click_pos(
@@ -2417,7 +2417,7 @@ fn test_tor_06_girs165_reopened_table_shows_suppression_entry_and_restore_undoes
         &ctx,
         &mut app,
         HISTORY_TALL,
-        row_button(&output, 37, RESTORE_BUTTON).center(),
+        row_button(&output, 37, RESTORE_BUTTON.get()).center(),
     );
     let output = settled_with(
         &ctx,
@@ -2498,14 +2498,19 @@ fn test_tor_06_xjqfbcf_conflict_dialog_names_41_blocks_and_is_modal() {
         &ctx,
         &mut app,
         HISTORY_TALL,
-        row_button(&output, 37, SUPPRESS_BUTTON).center(),
+        row_button(&output, 37, SUPPRESS_BUTTON.get()).center(),
     );
 
     let output = settled_with(
         &ctx,
         &mut app,
         HISTORY_TALL,
-        &[CONFLICT_TITLE, CONFLICT_BODY, "Cancel", RESOLVE_BUTTON],
+        &[
+            CONFLICT_TITLE,
+            CONFLICT_BODY,
+            "Cancel",
+            RESOLVE_BUTTON.get(),
+        ],
     );
     assert!(app.any_modal_open());
     // Suppression has not proceeded: nothing appended, #37 still offers Suppress, case as-is.
@@ -2542,7 +2547,7 @@ fn test_tor_06_xjqfbcf_conflict_dialog_names_41_blocks_and_is_modal() {
         &ctx,
         &mut app,
         HISTORY_TALL,
-        row_button(&output, 12, SUPPRESS_BUTTON).center(),
+        row_button(&output, 12, SUPPRESS_BUTTON.get()).center(),
     );
     assert!(app.history_trust.conflict_dialog.is_some());
     assert_eq!(app.history_trust.confirm_suppress_dialog, None);
@@ -2580,20 +2585,20 @@ fn test_tor_06_yoalij_i_resolve_and_suppress_suppresses_37_and_updates_41() {
         &ctx,
         &mut app,
         HISTORY_TALL,
-        row_button(&output, 37, SUPPRESS_BUTTON).center(),
+        row_button(&output, 37, SUPPRESS_BUTTON.get()).center(),
     );
     let dialog = settled_with(
         &ctx,
         &mut app,
         HISTORY_TALL,
-        &[CONFLICT_TITLE, RESOLVE_BUTTON],
+        &[CONFLICT_TITLE, RESOLVE_BUTTON.get()],
     );
 
     click_pos(
         &ctx,
         &mut app,
         HISTORY_TALL,
-        rect_of(&dialog, RESOLVE_BUTTON).center(),
+        rect_of(&dialog, RESOLVE_BUTTON.get()).center(),
     );
 
     let output = settled_with(
@@ -2638,7 +2643,7 @@ fn test_suppress_confirm_is_modal_cancel_default_escape_returns_focus() {
         &ctx,
         &mut app,
         HISTORY_TALL,
-        row_button(&output, 37, SUPPRESS_BUTTON).center(),
+        row_button(&output, 37, SUPPRESS_BUTTON.get()).center(),
     );
     let dialog = settled_with(&ctx, &mut app, HISTORY_TALL, &["Suppress change #37?"]);
     assert!(text_list(&dialog).iter().any(|i| i
@@ -2881,7 +2886,7 @@ fn repaint_delay(output: &egui::FullOutput) -> Duration {
 #[test]
 fn test_tor_04_62vw5nx_empty_state_shows_exact_text_and_a_run_button() {
     let (dir, _, _, mut app, ctx) = s04_app("s04-empty");
-    let output = frames_until_visible(&ctx, &mut app, &[S04_EMPTY_TEXT, RUN_BUTTON]);
+    let output = frames_until_visible(&ctx, &mut app, &[S04_EMPTY_TEXT.get(), RUN_BUTTON.get()]);
     assert_eq!(S04_EMPTY_TEXT, "No run started yet.");
     assert!(painted(&output, "No run started yet."));
     assert!(painted(&output, "Run"));
@@ -2917,10 +2922,10 @@ fn test_tor_04_alxx3vv_run_adds_one_residual_point_per_iteration() {
         ])
         .with_keeps_running();
     let taken = queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
 
     // When the user clicks "Run".
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     assert_eq!(taken.load(Ordering::SeqCst), 1);
     assert!(app.run_monitoring.samples().is_empty());
 
@@ -2972,9 +2977,13 @@ fn test_mon_22_monitoring_view_lists_run_warnings() {
         .with_output_per_poll(vec![quiet, loud])
         .with_keeps_running();
     queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON, COURANT_WARNING_LABEL]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_WARNINGS_HEADING]);
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &[RUN_BUTTON.get(), COURANT_WARNING_LABEL.get()],
+    );
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_WARNINGS_HEADING.get()]);
     let warning_line = |output: &egui::FullOutput| {
         text_list(output)
             .into_iter()
@@ -3020,9 +3029,9 @@ fn test_mon_12_plot_exports_write_a_csv_row_per_point_and_a_cropped_png() {
         .with_output_per_poll(batches)
         .with_keeps_running();
     queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
-    let mut output = frames_until_visible(&ctx, &mut app, &[EXPORT_RESIDUALS_CSV_LABEL]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
+    let mut output = frames_until_visible(&ctx, &mut app, &[EXPORT_RESIDUALS_CSV_LABEL.get()]);
     for _ in 0..60 {
         if app.run_monitoring.samples().len() >= 39 {
             break;
@@ -3036,7 +3045,7 @@ fn test_mon_12_plot_exports_write_a_csv_row_per_point_and_a_cropped_png() {
     let csv_path = dir.join("residuals.csv");
     let p = csv_path.clone();
     app.line_csv_dialog = Box::new(move |_| Some(p.clone()));
-    press_and_release(&ctx, &mut app, &output, EXPORT_RESIDUALS_CSV_LABEL);
+    press_and_release(&ctx, &mut app, &output, EXPORT_RESIDUALS_CSV_LABEL.get());
     frame(&ctx, &mut app, vec![]);
     let text = std::fs::read_to_string(&csv_path).expect("the CSV was written");
     // MIL-03: the table starts with the configuration identity as `# ` comment lines.
@@ -3057,7 +3066,7 @@ fn test_mon_12_plot_exports_write_a_csv_row_per_point_and_a_cropped_png() {
     let p = png_path.clone();
     app.image_save_dialog = Box::new(move |_| Some(p.clone()));
     let output = frame(&ctx, &mut app, vec![]);
-    press_and_release(&ctx, &mut app, &output, EXPORT_RESIDUALS_IMAGE_LABEL);
+    press_and_release(&ctx, &mut app, &output, EXPORT_RESIDUALS_IMAGE_LABEL.get());
     let shot = std::sync::Arc::new(egui::ColorImage::new(
         [TALL_WINDOW.x as usize * 2, TALL_WINDOW.y as usize * 2],
         egui::Color32::from_rgb(10, 20, 30),
@@ -3102,9 +3111,9 @@ fn test_mon_04_residual_plot_switches_between_initial_and_final() {
         .with_output_per_poll(batches)
         .with_keeps_running();
     queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
-    let mut output = frames_until_visible(&ctx, &mut app, &[RESIDUAL_KIND_LABEL]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
+    let mut output = frames_until_visible(&ctx, &mut app, &[RESIDUAL_KIND_LABEL.get()]);
     for _ in 0..40 {
         if app.run_monitoring.samples().len() >= 11 {
             break;
@@ -3160,11 +3169,12 @@ fn test_mon_07_continuity_and_field_range_plots_follow_the_log() {
         .with_output_per_poll(batches)
         .with_keeps_running();
     queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     let output = frames_until_visible(&ctx, &mut app, &["Continuity errors"]);
     assert!(
-        painted(&output, CONTINUITY_EMPTY_TEXT) || !app.run_monitoring.log_quantities().is_empty()
+        painted(&output, CONTINUITY_EMPTY_TEXT.get())
+            || !app.run_monitoring.log_quantities().is_empty()
     );
     for _ in 0..40 {
         if app
@@ -3190,8 +3200,8 @@ fn test_mon_07_continuity_and_field_range_plots_follow_the_log() {
     assert_eq!(q["max k"][0], [8.0, 2.5]);
     // The plots' text: no empty-state text once there are points; the cell count is shown.
     let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
-    assert!(!painted(&output, CONTINUITY_EMPTY_TEXT));
-    assert!(!painted(&output, FIELD_RANGE_EMPTY_TEXT));
+    assert!(!painted(&output, CONTINUITY_EMPTY_TEXT.get()));
+    assert!(!painted(&output, FIELD_RANGE_EMPTY_TEXT.get()));
     assert!(text_list(&output)
         .iter()
         .any(|t| t.starts_with(&format!("{CELL_COUNT_LABEL}: "))));
@@ -3222,14 +3232,14 @@ fn test_mon_06_probes_are_added_removed_and_plotted_during_a_run() {
         .with_output_per_poll(batches)
         .with_keeps_running();
     queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     for _ in 0..5 {
         frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
     }
     let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
-    assert!(painted(&output, PROBES_HEADING));
-    assert!(painted(&output, PROBES_NONE_TEXT));
+    assert!(painted(&output, PROBES_HEADING.get()));
+    assert!(painted(&output, PROBES_NONE_TEXT.get()));
 
     let field = egui::Id::new("run_probe_point");
     type_into_field(&ctx, &mut app, field, "1 2");
@@ -3261,7 +3271,7 @@ fn test_mon_06_probes_are_added_removed_and_plotted_during_a_run() {
     )
     .unwrap();
     let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
-    assert!(painted(&output, ADD_PROBE_LABEL));
+    assert!(painted(&output, ADD_PROBE_LABEL.get()));
     assert!(painted(&output, "Remove probe 1"));
     assert!(painted(&output, "Probe 0: (0.1 0 0.02)"));
     assert!(
@@ -3300,14 +3310,14 @@ fn test_mon_06_surface_averages_are_plotted_from_the_solver_output() {
         .with_output_per_poll(batches)
         .with_keeps_running();
     queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     for _ in 0..5 {
         frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
     }
     let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
-    assert!(painted(&output, SURFACE_AVERAGES_HEADING));
-    assert!(painted(&output, SURFACE_AVERAGES_NONE_TEXT));
+    assert!(painted(&output, SURFACE_AVERAGES_HEADING.get()));
+    assert!(painted(&output, SURFACE_AVERAGES_NONE_TEXT.get()));
 
     let post = case.join("postProcessing/surfaceAverage_outlet/0");
     std::fs::create_dir_all(&post).unwrap();
@@ -3320,7 +3330,7 @@ fn test_mon_06_surface_averages_are_plotted_from_the_solver_output() {
     let mut shown = false;
     for _ in 0..30 {
         let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
-        if !painted(&output, SURFACE_AVERAGES_NONE_TEXT) {
+        if !painted(&output, SURFACE_AVERAGES_NONE_TEXT.get()) {
             shown = true;
             break;
         }
@@ -3364,8 +3374,8 @@ fn test_mon_09_monitoring_view_with_20_variables_stays_within_its_frame_budget()
         .with_output_per_poll(batches)
         .with_keeps_running();
     queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     for _ in 0..200 {
         frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
         if app.run_monitoring.samples().len() >= 10_000 {
@@ -3485,8 +3495,8 @@ fn test_mon_09_one_hour_run_with_20_variables_cpu_and_memory() {
     }
     let backend = StubBackend::new().with_output_generator(batch);
     queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     for _ in 0..20 {
         frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
     }
@@ -3546,8 +3556,8 @@ fn test_active_run_is_polled_while_another_tab_shows() {
         ])
         .with_keeps_running();
     queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     app.active_tab = 0;
     frame(&ctx, &mut app, vec![]);
     frame(&ctx, &mut app, vec![]);
@@ -3587,14 +3597,14 @@ fn test_tor_04_j9u9mft_stop_at_iteration_500_ends_process_and_resumes() {
     let solver_alive = solver.running_flag();
     let resumed = StubBackend::new().with_keeps_running();
     let taken = queue_stub_backends(&mut app, vec![solver, resumed]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
 
     // Given a solver running at iteration 500.
     let output = frames_until_visible(
         &ctx,
         &mut app,
-        &["Iteration 500 · Status: Running", STOP_BUTTON],
+        &["Iteration 500 · Status: Running", STOP_BUTTON.get()],
     );
     assert!(solver_alive.load(Ordering::SeqCst));
     assert!(
@@ -3604,7 +3614,7 @@ fn test_tor_04_j9u9mft_stop_at_iteration_500_ends_process_and_resumes() {
 
     // When the user clicks "Stop".
     let clicked_at = Instant::now();
-    press_and_release(&ctx, &mut app, &output, STOP_BUTTON);
+    press_and_release(&ctx, &mut app, &output, STOP_BUTTON.get());
     let output = frame(&ctx, &mut app, vec![]);
 
     // Then the solver process has exited, well within 10 seconds.
@@ -3631,8 +3641,8 @@ fn test_tor_04_j9u9mft_stop_at_iteration_500_ends_process_and_resumes() {
         &output,
         "Iteration 500 · Status: Stopped (resumable)"
     ));
-    assert!(painted(&output, RESUME_BUTTON));
-    assert!(!painted(&output, STOP_BUTTON));
+    assert!(painted(&output, RESUME_BUTTON.get()));
+    assert!(!painted(&output, STOP_BUTTON.get()));
     assert_eq!(
         saved_runs(&dir, name).records[0].status,
         run_control::history::RunStatusRecord::Stopped
@@ -3640,7 +3650,7 @@ fn test_tor_04_j9u9mft_stop_at_iteration_500_ends_process_and_resumes() {
 
     // Resume starts the solver again on the same case; REL-15: it continues the same Run
     // History record instead of starting a new one.
-    press_and_release(&ctx, &mut app, &output, RESUME_BUTTON);
+    press_and_release(&ctx, &mut app, &output, RESUME_BUTTON.get());
     assert_eq!(taken.load(Ordering::SeqCst), 2);
     assert!(app.run_monitoring.is_running());
     let runs = saved_runs(&dir, name);
@@ -3666,8 +3676,8 @@ fn test_tor_04_toxhzlq_converged_run_is_marked_and_opens_post_processing() {
         ])
         .with_exit_code(0);
     queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     let output = frame(&ctx, &mut app, vec![]);
     assert!(painted(&output, "Iteration 1 · Status: Running"));
     // The user wanders off to the Geometry tab while the residuals keep falling.
@@ -3725,8 +3735,8 @@ fn test_uix_41_a_project_in_a_non_ascii_folder_saves_runs_and_reopens() {
         ])
         .with_exit_code(0);
     queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     for _ in 0..20 {
         frame(&ctx, &mut app, vec![]);
         if app.active_tab == 4 {
@@ -3763,8 +3773,8 @@ fn test_tor_04_g5mazhl_mid_run_unreachable_shows_named_cause_and_retry_reruns() 
         .with_unreachable_after_output();
     let retried = StubBackend::new().with_keeps_running();
     let taken = queue_stub_backends(&mut app, vec![lost, retried]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     // The run gets going (iterations plotted) before the distribution is lost.
     let output = frame(&ctx, &mut app, vec![]);
     assert!(painted(&output, "Iteration 1 · Status: Running"));
@@ -3810,8 +3820,8 @@ fn test_solver_crash_mid_run_names_its_exit_code_and_the_log() {
         .with_output_per_poll(vec![iteration_lines(1, 0.5, 0.5)])
         .with_exit_code(139);
     queue_stub_backends(&mut app, vec![crashed]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     let output = frames_until_visible(
         &ctx,
         &mut app,
@@ -3851,8 +3861,8 @@ fn test_arc_05_gui_input_delay_stays_under_100_ms_and_a_stopped_solver_shows_a_f
         .with_output_per_poll(batches)
         .with_exit_code(139);
     queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     let input = |x: f32| {
         vec![egui::Event::PointerMoved(egui::pos2(
             200.0 + x,
@@ -3953,8 +3963,8 @@ fn test_run_16_each_way_a_run_ends_raises_one_notification() {
         let recorder = record_notifications(&mut app);
         app.general.saved.notification_sound = expected == RunNotice::Failed;
         queue_stub_backends(&mut app, vec![backend]);
-        let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-        press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+        let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+        press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
         frames_until(&ctx, &mut app, "the run ending", |app| {
             !app.run_monitoring.is_running()
         });
@@ -3986,8 +3996,8 @@ fn test_run_16_a_run_the_user_stops_raises_no_notification() {
             .with_keeps_running()
             .with_write_now_final_time("7")],
     );
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     frame(&ctx, &mut app, vec![]);
     app.run_monitoring.stop();
     frames_until(&ctx, &mut app, "the run stopping", |app| {
@@ -4008,8 +4018,8 @@ fn test_loading_state_offers_cancel_after_10_s_and_cancel_stops_the_run() {
         .with_exit_after_cancel_polls(5);
     let alive = slow.running_flag();
     queue_stub_backends(&mut app, vec![slow]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     let output = frames_until_visible(&ctx, &mut app, &["Starting solver…"]);
     assert!(!painted(&output, "Cancel"), "no Cancel before 10 s");
 
@@ -4022,7 +4032,7 @@ fn test_loading_state_offers_cancel_after_10_s_and_cancel_stops_the_run() {
     assert!(painted(&output, "Status: Stopping the solver…"));
     assert!(alive.load(Ordering::SeqCst), "not ended yet");
     assert!(
-        !painted(&output, RESUME_BUTTON),
+        !painted(&output, RESUME_BUTTON.get()),
         "no Resume while the solver is stopping"
     );
     frames_until(&ctx, &mut app, "the stopped solver ending", |app| {
@@ -4145,8 +4155,8 @@ fn test_tor_04_5xawmfi_run_history_lists_headless_and_interactive_runs_and_opens
         ])
         .with_exit_code(0);
     queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     frames_until_visible(&ctx, &mut app, &["Status: Finished (not converged)"]);
     // ... and 2 headless runs (a real headless sweep naming this project) have completed,
     // while the user is on another tab.
@@ -4439,7 +4449,7 @@ fn add_cut_plane_and_click(
     last: &egui::FullOutput,
     target: [f32; 3],
 ) -> egui::FullOutput {
-    let output = click_text_at(ctx, app, TALL_WINDOW, last, ADD_CUT_PLANE_LABEL);
+    let output = click_text_at(ctx, app, TALL_WINDOW, last, ADD_CUT_PLANE_LABEL.get());
     assert!(
         painted(&output, "Cut plane: z = 0.5 m"),
         "{:?}",
@@ -4525,7 +4535,7 @@ fn test_tor_05_z7skugs_add_cut_plane_then_click_viewport_reads_exact_value() {
         run_control::history::RunStatusRecord::Converged,
         Some(1204),
     );
-    let output = open_s05(&ctx, &mut app, &[ADD_CUT_PLANE_LABEL]);
+    let output = open_s05(&ctx, &mut app, &[ADD_CUT_PLANE_LABEL.get()]);
     assert!(painted(&output, "Run 1 · Converged at iteration 1,204"));
 
     add_cut_plane_and_click(&ctx, &mut app, &output, READOUT_TARGET);
@@ -4556,13 +4566,19 @@ fn test_tor_05_z7skugs_keyboard_picks_the_plane_centre() {
         run_control::history::RunStatusRecord::Converged,
         Some(10),
     );
-    let output = open_s05(&ctx, &mut app, &[ADD_CUT_PLANE_LABEL]);
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, ADD_CUT_PLANE_LABEL);
+    let output = open_s05(&ctx, &mut app, &[ADD_CUT_PLANE_LABEL.get()]);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        ADD_CUT_PLANE_LABEL.get(),
+    );
 
     let focused_pick = |output: &egui::FullOutput| {
         output.platform_output.events.iter().any(|e| {
             matches!(e, egui::output::OutputEvent::FocusGained(info)
-                if info.label.as_deref() == Some(PICK_CENTRE_LABEL))
+                if info.label.as_deref() == Some(PICK_CENTRE_LABEL.get()))
         })
     };
     let mut reached = false;
@@ -4613,11 +4629,23 @@ fn test_tor_05_7bqk6wh_export_report_writes_case_values_and_metadata() {
         asked_sink.lock().unwrap().push(name.to_string());
         Some(path_source.lock().unwrap().clone())
     });
-    let output = open_s05(&ctx, &mut app, &[ADD_CUT_PLANE_LABEL]);
-    let output = click_text_at(&ctx, &mut app, TALL_WINDOW, &output, ADD_CUT_PLANE_LABEL);
+    let output = open_s05(&ctx, &mut app, &[ADD_CUT_PLANE_LABEL.get()]);
+    let output = click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        ADD_CUT_PLANE_LABEL.get(),
+    );
 
     // Export with the cut plane but no point picked yet.
-    let output = click_text_at(&ctx, &mut app, TALL_WINDOW, &output, EXPORT_REPORT_LABEL);
+    let output = click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        EXPORT_REPORT_LABEL.get(),
+    );
     assert_eq!(
         *asked.lock().unwrap(),
         vec!["Post Study-report.pdf".to_string()]
@@ -4632,7 +4660,13 @@ fn test_tor_05_7bqk6wh_export_report_writes_case_values_and_metadata() {
     add_cut_plane_and_click(&ctx, &mut app, &output, READOUT_TARGET);
     let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[REFERENCE_READOUT]);
     *next_path.lock().unwrap() = dir.join("report-2.txt");
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, EXPORT_REPORT_LABEL);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        EXPORT_REPORT_LABEL.get(),
+    );
     let report = std::fs::read_to_string(dir.join("report-2.txt")).expect("the report exists");
     for line in [
         "Case: Post Study, rhoSimpleFoam, 10 cells.".to_string(),
@@ -4694,8 +4728,14 @@ fn test_pst_14_report_as_pdf_has_setup_mesh_convergence_and_history_state() {
     let target = dir.join("report.pdf");
     let t = target.clone();
     app.report_save_dialog = Box::new(move |_| Some(t.clone()));
-    let output = open_s05(&ctx, &mut app, &[EXPORT_REPORT_LABEL]);
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, EXPORT_REPORT_LABEL);
+    let output = open_s05(&ctx, &mut app, &[EXPORT_REPORT_LABEL.get()]);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        EXPORT_REPORT_LABEL.get(),
+    );
     let bytes = std::fs::read(&target).expect("the PDF exists");
     assert!(bytes.starts_with(b"%PDF-1.4"), "a PDF, not text");
     let pdf = String::from_utf8_lossy(&bytes).into_owned();
@@ -4730,9 +4770,21 @@ fn test_tor_05_7bqk6wh_report_write_failure_shows_banner() {
     let unwritable = dir.join("no-such-folder").join("report.txt");
     let target = unwritable.clone();
     app.report_save_dialog = Box::new(move |_| Some(target.clone()));
-    let output = open_s05(&ctx, &mut app, &[ADD_CUT_PLANE_LABEL]);
-    let output = click_text_at(&ctx, &mut app, TALL_WINDOW, &output, ADD_CUT_PLANE_LABEL);
-    let output = click_text_at(&ctx, &mut app, TALL_WINDOW, &output, EXPORT_REPORT_LABEL);
+    let output = open_s05(&ctx, &mut app, &[ADD_CUT_PLANE_LABEL.get()]);
+    let output = click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        ADD_CUT_PLANE_LABEL.get(),
+    );
+    let output = click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        EXPORT_REPORT_LABEL.get(),
+    );
 
     assert!(!unwritable.exists());
     let texts = text_list(&output);
@@ -4784,11 +4836,16 @@ fn test_tor_05_qgkx7gx_empty_state_until_a_run_converges_links_to_run_monitor() 
     std::fs::create_dir_all(case_dir.join("0")).unwrap();
     let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[S05_TAB]);
     click_text_at(&ctx, &mut app, TALL_WINDOW, &output, S05_TAB);
-    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[EMPTY_TEXT, GO_TO_RUN_LINK]);
+    let output = settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &[EMPTY_TEXT.get(), GO_TO_RUN_LINK.get()],
+    );
     assert_eq!(EMPTY_TEXT, "No converged run to inspect yet.");
     assert!(painted(&output, "No converged run to inspect yet."));
     assert!(painted(&output, "Go to Run"));
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, GO_TO_RUN_LINK);
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, GO_TO_RUN_LINK.get());
     assert_eq!(app.active_tab, 3, "the link opens Run & Monitoring");
 
     // A run in progress (fields already on disk) or one that ended without converging.
@@ -4802,13 +4859,18 @@ fn test_tor_05_qgkx7gx_empty_state_until_a_run_converges_links_to_run_monitor() 
         app.active_tab = 0;
         let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[S05_TAB]);
         click_text_at(&ctx, &mut app, TALL_WINDOW, &output, S05_TAB);
-        let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[EMPTY_TEXT, GO_TO_RUN_LINK]);
+        let output = settled_with(
+            &ctx,
+            &mut app,
+            TALL_WINDOW,
+            &[EMPTY_TEXT.get(), GO_TO_RUN_LINK.get()],
+        );
         assert_eq!(
             app.post_processing.state,
             PostProcessingScreenState::Empty,
             "{status:?}"
         );
-        assert!(painted(&output, EMPTY_TEXT));
+        assert!(painted(&output, EMPTY_TEXT.get()));
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -4827,7 +4889,7 @@ fn test_tor_05_ndyx1ws_half_written_time_directory_shows_error_and_retry_loads()
         run_control::history::RunStatusRecord::Converged,
         Some(1000),
     );
-    let output = open_s05(&ctx, &mut app, &[RETRY_LABEL]);
+    let output = open_s05(&ctx, &mut app, &[RETRY_LABEL.get()]);
     assert!(painted(
         &output,
         "Could not read the case: 1000/U is incomplete: the file is not in the time directory (OpenFOAM may not have written it yet)."
@@ -4838,7 +4900,7 @@ fn test_tor_05_ndyx1ws_half_written_time_directory_shows_error_and_retry_loads()
     ));
 
     write_reference_case(&case_dir); // the solver finishes writing U.
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, RETRY_LABEL);
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, RETRY_LABEL.get());
     app.post_processing.wait_for_load();
     let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[REFERENCE_P_SUMMARY]);
     assert_eq!(
@@ -4882,18 +4944,21 @@ fn test_s05_loading_state_shows_progress_and_cancel_after_10_s() {
         app.post_processing.state,
         PostProcessingScreenState::Loading
     );
-    assert!(painted(&output, LOADING_TEXT));
+    assert!(painted(&output, LOADING_TEXT.get()));
     assert!(painted(&output, "Elapsed: 0 s"));
-    assert!(!painted(&output, CANCEL_LABEL), "no Cancel before 10 s");
+    assert!(
+        !painted(&output, CANCEL_LABEL.get()),
+        "no Cancel before 10 s"
+    );
     assert!(repaint_delay(&output) <= Duration::from_millis(100));
 
     app.clock_offset += Duration::from_secs(11);
     let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
     assert!(painted(&output, "Elapsed: 11 s"));
-    let output = click_text_at(&ctx, &mut app, TALL_WINDOW, &output, CANCEL_LABEL);
+    let output = click_text_at(&ctx, &mut app, TALL_WINDOW, &output, CANCEL_LABEL.get());
     assert_eq!(app.post_processing.state, PostProcessingScreenState::Error);
     assert!(painted(&output, "Loading the result fields was cancelled."));
-    assert!(painted(&output, RETRY_LABEL));
+    assert!(painted(&output, RETRY_LABEL.get()));
     for _ in 0..2000 {
         if cancel_seen.load(Ordering::SeqCst) {
             break;
@@ -4906,7 +4971,7 @@ fn test_s05_loading_state_shows_progress_and_cancel_after_10_s() {
     );
 
     release_tx.send(()).unwrap();
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, RETRY_LABEL);
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, RETRY_LABEL.get());
     app.post_processing.wait_for_load();
     let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[REFERENCE_P_SUMMARY]);
     assert_eq!(
@@ -5162,7 +5227,7 @@ fn test_tor_01_puc1mpt_wrap_surface_2mm_watertight_and_both_deviations_match_ind
     assert!(
         text_list(&output)
             .into_iter()
-            .any(|t| t.ends_with(crate::screens::geometry_workspace::WRAP_ORIGINAL_HINT)),
+            .any(|t| t.ends_with(crate::screens::geometry_workspace::WRAP_ORIGINAL_HINT.get())),
         "the hint on the original-to-wrapped line"
     );
     assert!(wrapped_to_original_mm <= 2.0, "{wrapped_to_original_mm} mm");
@@ -5220,7 +5285,7 @@ fn test_geo_17_repair_is_undone_by_edit_undo() {
     let output = frames_until_visible(
         &ctx,
         &mut app,
-        &[crate::screens::geometry_workspace::REPAIR_CONFIRM_TEXT],
+        &[crate::screens::geometry_workspace::REPAIR_CONFIRM_TEXT.get()],
     );
     assert!(app.geometry.repair_confirm_open, "{:?}", text_list(&output));
     // The dialog's own Repair button (as gui.rs's confirm does).
@@ -5349,7 +5414,7 @@ fn test_wrap_clears_stale_patches_with_notice_and_undo_restores_them() {
     assert!(painted(&output, &report_text), "{:?}", text_list(&output));
     assert!(app.geometry.patches.patches.is_empty());
     assert!(
-        painted(&output, GeometryWorkspace::WRAP_CLEARED_PATCHES),
+        painted(&output, GeometryWorkspace::WRAP_CLEARED_PATCHES.get()),
         "{:?}",
         text_list(&output)
     );
@@ -5366,7 +5431,10 @@ fn test_wrap_clears_stale_patches_with_notice_and_undo_restores_them() {
         "{:?}",
         text_list(&output)
     );
-    assert!(!painted(&output, GeometryWorkspace::WRAP_CLEARED_PATCHES));
+    assert!(!painted(
+        &output,
+        GeometryWorkspace::WRAP_CLEARED_PATCHES.get()
+    ));
     // Issue #125: redo brings the wrapped surface back, and its report with it — and undo hides
     // it again: the two are symmetric.
     for round in 0..2 {
@@ -5626,7 +5694,7 @@ fn test_tor_02_u3uohxx_layer_coverage_rows_equal_the_snappy_log() {
             log[4]
         );
     }
-    assert!(!painted(&output, LAYER_COVERAGE_EMPTY_TEXT));
+    assert!(!painted(&output, LAYER_COVERAGE_EMPTY_TEXT.get()));
     // MSH-14: the share of all wall faces that got layers, exactly as the log's last
     // `Extruding N out of M faces (P%)` line gave it.
     let extruding = stub_backend::fixtures::SNAPPY_PARALLEL_LAYERS
@@ -5722,10 +5790,10 @@ fn test_tor_02_ioz8qju_yplus_through_s02_and_inline_field_error() {
         (shown - expected).abs() / expected < 0.01,
         "{shown} vs {expected}"
     );
-    assert!(painted(&output, meshing::yplus::CF_FORMULA_STATEMENT));
+    assert!(painted(&output, meshing::yplus::CF_FORMULA_STATEMENT.get()));
     assert!(painted(
         &output,
-        meshing::yplus::Y_PLUS_CONVENTION_STATEMENT
+        meshing::yplus::Y_PLUS_CONVENTION_STATEMENT.get()
     ));
 
     type_into_field(&ctx, &mut app, yplus_field_id(2), "-1");
@@ -5771,8 +5839,8 @@ fn test_tor_04_rgqujrc_core_count_defaults_to_physical_minus_one_and_runs_on_4()
         .with_simulated_decomposition(4, "1000");
     let observations = solver.observations();
     queue_stub_backends(&mut app, vec![solver]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     frames_until(&ctx, &mut app, "the run ending", |app| {
         !app.run_monitoring.is_running()
     });
@@ -5806,7 +5874,7 @@ fn test_undetectable_core_count_shows_reason_and_refuses_run() {
         .iter()
         .any(|t| t.starts_with("Could not detect this computer's physical core count")));
     let taken = queue_stub_backends(&mut app, vec![StubBackend::new()]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     let output = frame(&ctx, &mut app, vec![]);
     assert_eq!(taken.load(Ordering::SeqCst), 1, "Run was clicked");
     assert!(
@@ -5876,8 +5944,8 @@ fn test_tor_04_vlvhbd1_cd_criterion_converges_with_final_write_resumable() {
         .with_write_now_final_time("101");
     let observations = solver.observations();
     queue_stub_backends(&mut app, vec![solver]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     frames_until(&ctx, &mut app, "the run converging", |app| {
         !app.run_monitoring.is_running()
     });
@@ -5925,8 +5993,8 @@ fn test_tor_04_vlvhbd1_parallel_final_write_is_reconstructed() {
         .with_simulated_decomposition(2, "101");
     let observations = solver.observations();
     queue_stub_backends(&mut app, vec![solver]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     frames_until(&ctx, &mut app, "the run converging", |app| {
         !app.run_monitoring.is_running()
     });
@@ -6051,13 +6119,13 @@ fn test_tor_04_pazj5rl_force_coefficient_plot_grows_per_iteration_and_ends_on_la
         ])
         .with_exit_code(0);
     queue_stub_backends(&mut app, vec![solver]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
 
     // Iteration 1's residuals arrive before its forceCoeffs row: the plot's empty state.
     let output = frame(&ctx, &mut app, vec![]);
     assert!(
-        painted(&output, FORCE_COEFFS_EMPTY_TEXT),
+        painted(&output, FORCE_COEFFS_EMPTY_TEXT.get()),
         "{:?}",
         text_list(&output)
     );
@@ -6074,7 +6142,7 @@ fn test_tor_04_pazj5rl_force_coefficient_plot_grows_per_iteration_and_ends_on_la
         std::fs::write(&file, &rows).unwrap();
         let output = frame(&ctx, &mut app, vec![]);
         assert_eq!(app.run_monitoring.force_coeff_samples().len(), i as usize);
-        assert!(!painted(&output, FORCE_COEFFS_EMPTY_TEXT));
+        assert!(!painted(&output, FORCE_COEFFS_EMPTY_TEXT.get()));
         if i >= 2 {
             // (A one-point line is drawn as no path.) The residual lines hold i + 1 points by
             // now, so the lines of exactly i points are the force coefficients.
@@ -6228,7 +6296,7 @@ fn painted_force_rows(
     output: &egui::FullOutput,
 ) -> std::collections::BTreeMap<(String, String, String), [String; 3]> {
     let all = texts(output);
-    let header_y = rect_of(output, FORCE_TABLE_HEADERS[3]).center().y;
+    let header_y = rect_of(output, FORCE_TABLE_HEADERS[3].get()).center().y;
     let columns: Vec<f32> = FORCE_TABLE_HEADERS
         .iter()
         .map(|h| {
@@ -6314,17 +6382,23 @@ fn test_tor_05_vvxfhwy_force_breakdown_lists_every_patch_and_total_matching_forc
         }
 
         // When: the user opens S-05, then opens the Force Breakdown by its caption.
-        let output = open_s05(&ctx, &mut app, &[FORCE_BREAKDOWN_TITLE]);
+        let output = open_s05(&ctx, &mut app, &[FORCE_BREAKDOWN_TITLE.get()]);
         assert!(
-            !painted(&output, FORCE_TABLE_HEADERS[3]),
+            !painted(&output, FORCE_TABLE_HEADERS[3].get()),
             "the table is closed until opened"
         );
-        click_text_at(&ctx, &mut app, TALL_WINDOW, &output, FORCE_BREAKDOWN_TITLE);
+        click_text_at(
+            &ctx,
+            &mut app,
+            TALL_WINDOW,
+            &output,
+            FORCE_BREAKDOWN_TITLE.get(),
+        );
         let output = settled_with(
             &ctx,
             &mut app,
             TALL_WINDOW,
-            &[FORCE_TABLE_HEADERS[5], "Total"],
+            &[FORCE_TABLE_HEADERS[5].get(), "Total"],
         );
 
         // Then: the moment centre and units are stated …
@@ -6385,12 +6459,12 @@ fn open_force_breakdown(
     app: &mut OrionApp,
     wanted: &[&str],
 ) -> egui::FullOutput {
-    let mut output = open_s05(ctx, app, &[FORCE_BREAKDOWN_TITLE]);
+    let mut output = open_s05(ctx, app, &[FORCE_BREAKDOWN_TITLE.get()]);
     // Sections above the title can still change height after the screen settles (a result
     // finishing on a background thread under a loaded test run), moving the title between
     // the settled frame and the click; a click that opened nothing is tried again.
     for _ in 0..3 {
-        click_text_at(ctx, app, TALL_WINDOW, &output, FORCE_BREAKDOWN_TITLE);
+        click_text_at(ctx, app, TALL_WINDOW, &output, FORCE_BREAKDOWN_TITLE.get());
         for n in 0..200 {
             if n >= 20 {
                 std::thread::sleep(std::time::Duration::from_millis(10));
@@ -6401,7 +6475,7 @@ fn open_force_breakdown(
                 return settled_with(ctx, app, TALL_WINDOW, wanted);
             }
         }
-        output = settled_with(ctx, app, TALL_WINDOW, &[FORCE_BREAKDOWN_TITLE]);
+        output = settled_with(ctx, app, TALL_WINDOW, &[FORCE_BREAKDOWN_TITLE.get()]);
     }
     settled_with(ctx, app, TALL_WINDOW, wanted)
 }
@@ -6425,7 +6499,11 @@ fn test_tor_05_icihwpf_axis_columns_rendered_from_case_axes() {
     assert_eq!(headers[1], "Drag (N)");
     assert_eq!(headers[2], "Lift (N)");
     assert_eq!(headers[3], "Pitching moment (N·m)");
-    let output = open_force_breakdown(&ctx, &mut app, &[AXIS_TABLE_TITLE, "Pitching moment (N·m)"]);
+    let output = open_force_breakdown(
+        &ctx,
+        &mut app,
+        &[AXIS_TABLE_TITLE.get(), "Pitching moment (N·m)"],
+    );
     let all = texts(&output);
     let header_y = rect_of(&output, "Pitching moment (N·m)").center().y;
     let column_x: Vec<f32> = headers
@@ -6494,7 +6572,7 @@ fn test_pst_08_choose_moment_centre_and_axes_in_force_breakdown() {
     use post_processing::forces_reader::ForceBreakdownState;
     let (dir, _case_dir, mut app, ctx) =
         s05_force_case("pst08", ForcesLayout::Nested, ForcesLayout::Flat);
-    let output = open_force_breakdown(&ctx, &mut app, &[FORCE_FRAME_APPLY_LABEL]);
+    let output = open_force_breakdown(&ctx, &mut app, &[FORCE_FRAME_APPLY_LABEL.get()]);
     let Some(ForceBreakdownState::Ready(case)) = app.post_processing.forces.clone() else {
         panic!("force breakdown not ready");
     };
@@ -6505,13 +6583,18 @@ fn test_pst_08_choose_moment_centre_and_axes_in_force_breakdown() {
     assert!(painted(&output, &moment_centre_caption(case.moment_centre)));
 
     app.post_processing.force_frame.centre = ["1", "2", "3"].map(String::from);
-    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[FORCE_FRAME_APPLY_LABEL]);
+    let output = settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &[FORCE_FRAME_APPLY_LABEL.get()],
+    );
     click_text_at(
         &ctx,
         &mut app,
         TALL_WINDOW,
         &output,
-        FORCE_FRAME_APPLY_LABEL,
+        FORCE_FRAME_APPLY_LABEL.get(),
     );
     let caption = chosen_centre_caption([1.0, 2.0, 3.0], case.moment_centre);
     let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[caption.as_str()]);
@@ -6536,7 +6619,7 @@ fn test_pst_08_choose_moment_centre_and_axes_in_force_breakdown() {
         &mut app,
         TALL_WINDOW,
         &output,
-        FORCE_FRAME_APPLY_LABEL,
+        FORCE_FRAME_APPLY_LABEL.get(),
     );
     let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[caption.as_str()]);
     let error = app
@@ -6560,7 +6643,7 @@ fn test_pst_08_choose_moment_centre_and_axes_in_force_breakdown() {
         &mut app,
         TALL_WINDOW,
         &output,
-        FORCE_FRAME_RESET_LABEL,
+        FORCE_FRAME_RESET_LABEL.get(),
     );
     let back = moment_centre_caption(case.moment_centre);
     settled_with(&ctx, &mut app, TALL_WINDOW, &[back.as_str()]);
@@ -6582,7 +6665,7 @@ fn test_mil_09_choose_axis_system_in_force_breakdown() {
     use post_processing::forces_reader::ForceBreakdownState;
     let (dir, _case_dir, mut app, ctx) =
         s05_force_case("mil09", ForcesLayout::Nested, ForcesLayout::Flat);
-    let output = open_force_breakdown(&ctx, &mut app, &[FORCE_FRAME_APPLY_LABEL]);
+    let output = open_force_breakdown(&ctx, &mut app, &[FORCE_FRAME_APPLY_LABEL.get()]);
     let Some(ForceBreakdownState::Ready(case)) = app.post_processing.forces.clone() else {
         panic!("force breakdown not ready");
     };
@@ -6593,13 +6676,18 @@ fn test_mil_09_choose_axis_system_in_force_breakdown() {
     frame.system = AxisSystem::Wind;
     frame.alpha = "10".into();
     frame.beta = "5".into();
-    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[FORCE_FRAME_APPLY_LABEL]);
+    let output = settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &[FORCE_FRAME_APPLY_LABEL.get()],
+    );
     click_text_at(
         &ctx,
         &mut app,
         TALL_WINDOW,
         &output,
-        FORCE_FRAME_APPLY_LABEL,
+        FORCE_FRAME_APPLY_LABEL.get(),
     );
     let caption = axis_system_caption((AxisSystem::Wind, 10.0, 5.0), case.references);
     let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[caption.as_str()]);
@@ -6620,9 +6708,14 @@ fn test_mil_09_choose_axis_system_in_force_breakdown() {
         &mut app,
         TALL_WINDOW,
         &output,
-        FORCE_FRAME_APPLY_LABEL,
+        FORCE_FRAME_APPLY_LABEL.get(),
     );
-    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[FORCE_FRAME_APPLY_LABEL]);
+    let output = settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &[FORCE_FRAME_APPLY_LABEL.get()],
+    );
     let error = app
         .post_processing
         .force_frame
@@ -6788,8 +6881,14 @@ fn test_s05_force_breakdown_empty_and_error_states_are_explicit() {
     // and moment monitoring switched off (its controlDict has no force function object), When
     // the user opens the Force Breakdown table, Then it shows the monitoring-off text, And no
     // force or moment value and no "Total" row.
-    let output = open_s05(&ctx, &mut app, &[FORCE_BREAKDOWN_TITLE]);
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, FORCE_BREAKDOWN_TITLE);
+    let output = open_s05(&ctx, &mut app, &[FORCE_BREAKDOWN_TITLE.get()]);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        FORCE_BREAKDOWN_TITLE.get(),
+    );
     let output = settled_with(
         &ctx,
         &mut app,
@@ -6797,7 +6896,7 @@ fn test_s05_force_breakdown_empty_and_error_states_are_explicit() {
         &["Force and moment monitoring was off for this run. Turn it on in Case Setup and solve again."],
     );
     assert!(!painted(&output, "Total"), "{:?}", text_list(&output));
-    assert!(!painted(&output, FORCE_TABLE_HEADERS[3]));
+    assert!(!painted(&output, FORCE_TABLE_HEADERS[3].get()));
     assert_eq!(
         crate::screens::post_processing::FORCE_MONITORING_OFF_TEXT,
         "Force and moment monitoring was off for this run. Turn it on in Case Setup and solve again."
@@ -6858,7 +6957,7 @@ fn test_s05_force_breakdown_empty_and_error_states_are_explicit() {
         &ctx,
         &mut app,
         TALL_WINDOW,
-        &[crate::screens::post_processing::FORCE_EMPTY_TEXT],
+        &[crate::screens::post_processing::FORCE_EMPTY_TEXT.get()],
     );
     assert!(!painted(&output, error));
     let _ = std::fs::remove_dir_all(&dir);
@@ -6873,7 +6972,7 @@ fn test_s05_force_breakdown_columns_reachable_at_minimum_window() {
         ForcesLayout::Nested,
         ForcesLayout::Nested,
     );
-    open_s05(&ctx, &mut app, &[FORCE_BREAKDOWN_TITLE]);
+    open_s05(&ctx, &mut app, &[FORCE_BREAKDOWN_TITLE.get()]);
     let over_body = egui::pos2(MIN_WINDOW.x - 40.0, MIN_WINDOW.y / 2.0);
     let wheel = egui::Event::MouseWheel {
         unit: egui::MouseWheelUnit::Point,
@@ -6922,8 +7021,8 @@ fn test_s05_force_breakdown_columns_reachable_at_minimum_window() {
             {
                 // The wheel's smooth scrolling is still moving the page: let it settle, then
                 // click the title where it really is.
-                let settled = settle(&ctx, &mut app, &[FORCE_BREAKDOWN_TITLE]);
-                let rect = rect_of(&settled, FORCE_BREAKDOWN_TITLE);
+                let settled = settle(&ctx, &mut app, &[FORCE_BREAKDOWN_TITLE.get()]);
+                let rect = rect_of(&settled, FORCE_BREAKDOWN_TITLE.get());
                 if on_screen(rect) {
                     click_pos(&ctx, &mut app, MIN_WINDOW, rect.center());
                     opened = true;
@@ -6936,16 +7035,20 @@ fn test_s05_force_breakdown_columns_reachable_at_minimum_window() {
                 .filter_map(|h| all.iter().find(|(t, _)| t == h).map(|(_, r)| *r))
                 .collect();
             if headers.len() == FORCE_TABLE_HEADERS.len() && headers.iter().all(|r| on_screen(*r)) {
-                found = Some(settle(&ctx, &mut app, &FORCE_TABLE_HEADERS));
+                found = Some(settle(
+                    &ctx,
+                    &mut app,
+                    &FORCE_TABLE_HEADERS.map(|h| h.get()),
+                ));
                 break;
             }
         }
         frame_at(&ctx, &mut app, MIN_WINDOW, vec![wheel.clone()]);
     }
     let output = found.expect("the Force Breakdown's headers never scrolled into view");
-    let z_header = rect_of(&output, FORCE_TABLE_HEADERS[5]);
+    let z_header = rect_of(&output, FORCE_TABLE_HEADERS[5].get());
     for header in FORCE_TABLE_HEADERS {
-        let rect = rect_of(&output, header);
+        let rect = rect_of(&output, header.get());
         assert!(
             rect.max.x <= MIN_WINDOW.x && rect.max.y <= MIN_WINDOW.y,
             "{header} clipped at 1024x768: {rect:?}"
@@ -6969,7 +7072,7 @@ fn test_pst_04_surface_pressure_force_per_wall_patch_beside_the_forces_output() 
     use crate::screens::post_processing::SURFACE_PRESSURE_TITLE;
     let (dir, _case_dir, mut app, ctx) =
         s05_force_case("pst04", ForcesLayout::Flat, ForcesLayout::Flat);
-    open_s05(&ctx, &mut app, &[SURFACE_PRESSURE_TITLE]);
+    open_s05(&ctx, &mut app, &[SURFACE_PRESSURE_TITLE.get()]);
     let lines = app.post_processing.surface_pressure_lines().unwrap();
     assert!(
         lines
@@ -6994,13 +7097,19 @@ fn test_num_16_force_comparison_section_shows_inputs_errors_and_the_missing_resu
     use crate::screens::post_processing::{FORCE_COMPARISON_BUTTON, FORCE_COMPARISON_TITLE};
     let (dir, case_dir, mut app, ctx) = s05_app("num16-gui");
     write_reference_case(&case_dir);
-    let output = open_s05(&ctx, &mut app, &[FORCE_COMPARISON_TITLE]);
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, FORCE_COMPARISON_TITLE);
+    let output = open_s05(&ctx, &mut app, &[FORCE_COMPARISON_TITLE.get()]);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        FORCE_COMPARISON_TITLE.get(),
+    );
     let opened = settled_with(
         &ctx,
         &mut app,
         TALL_WINDOW,
-        &[FORCE_COMPARISON_BUTTON, "Force direction (x, y, z)"],
+        &[FORCE_COMPARISON_BUTTON.get(), "Force direction (x, y, z)"],
     );
     assert!(painted(&opened, "surface integral"));
     assert!(painted(&opened, "momentum balance"));
@@ -7020,7 +7129,7 @@ fn test_num_16_force_comparison_section_shows_inputs_errors_and_the_missing_resu
         &mut app,
         TALL_WINDOW,
         &opened,
-        FORCE_COMPARISON_BUTTON,
+        FORCE_COMPARISON_BUTTON.get(),
     );
     let refused = settled_with(
         &ctx,
@@ -7037,10 +7146,15 @@ fn test_num_16_force_comparison_section_shows_inputs_errors_and_the_missing_resu
         &mut app,
         TALL_WINDOW,
         &refused,
-        FORCE_COMPARISON_BUTTON,
+        FORCE_COMPARISON_BUTTON.get(),
     );
     for _ in 0..200 {
-        settled_with(&ctx, &mut app, TALL_WINDOW, &[FORCE_COMPARISON_BUTTON]);
+        settled_with(
+            &ctx,
+            &mut app,
+            TALL_WINDOW,
+            &[FORCE_COMPARISON_BUTTON.get()],
+        );
         if app.post_processing.force_cmp.result.is_some() {
             break;
         }
@@ -7063,9 +7177,13 @@ fn test_pst_13_export_vtk_and_cell_values_buttons_write_the_cases_cells() {
     use crate::screens::post_processing::{CELL_CSV_EXPORT_LABEL, VTK_EXPORT_LABEL};
     let (dir, case_dir, mut app, ctx) = s05_app("pst13");
     write_reference_case(&case_dir);
-    let output = open_s05(&ctx, &mut app, &[VTK_EXPORT_LABEL, CELL_CSV_EXPORT_LABEL]);
-    assert!(painted(&output, VTK_EXPORT_LABEL));
-    assert!(painted(&output, CELL_CSV_EXPORT_LABEL));
+    let output = open_s05(
+        &ctx,
+        &mut app,
+        &[VTK_EXPORT_LABEL.get(), CELL_CSV_EXPORT_LABEL.get()],
+    );
+    assert!(painted(&output, VTK_EXPORT_LABEL.get()));
+    assert!(painted(&output, CELL_CSV_EXPORT_LABEL.get()));
     let cells = fixtures::cell_centres().len();
 
     let vtu = dir.join("out.vtu");
@@ -7074,7 +7192,7 @@ fn test_pst_13_export_vtk_and_cell_values_buttons_write_the_cases_cells() {
     app.vtk_save_dialog = Box::new(move |_| Some(v.clone()));
     app.cell_csv_dialog = Box::new(move |_| Some(c.clone()));
 
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, VTK_EXPORT_LABEL);
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, VTK_EXPORT_LABEL.get());
     let shown = settled_with(
         &ctx,
         &mut app,
@@ -7092,7 +7210,13 @@ fn test_pst_13_export_vtk_and_cell_values_buttons_write_the_cases_cells() {
         &format!("Exported {cells} cells to out.vtu.")
     ));
 
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, CELL_CSV_EXPORT_LABEL);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        CELL_CSV_EXPORT_LABEL.get(),
+    );
     settled_with(
         &ctx,
         &mut app,
@@ -7120,14 +7244,20 @@ fn test_int_10_export_cgns_button_writes_the_cases_cells_results_and_stamp() {
     let (dir, case_dir, mut app, ctx) = s05_app("int10-cgns");
     write_reference_case(&case_dir);
     app.marking.saved.distribution = Some(project_store::marking::Distribution::A);
-    let output = open_s05(&ctx, &mut app, &[CGNS_EXPORT_LABEL]);
-    assert!(painted(&output, CGNS_EXPORT_LABEL));
+    let output = open_s05(&ctx, &mut app, &[CGNS_EXPORT_LABEL.get()]);
+    assert!(painted(&output, CGNS_EXPORT_LABEL.get()));
     let cells = fixtures::cell_centres().len();
 
     let file = dir.join("out.cgns");
     let f = file.clone();
     app.cgns_save_dialog = Box::new(move |_| Some(f.clone()));
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, CGNS_EXPORT_LABEL);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        CGNS_EXPORT_LABEL.get(),
+    );
     let note = format!("Exported {cells} cells to out.cgns.");
     let shown = settled_with(&ctx, &mut app, TALL_WINDOW, &[&note]);
     assert!(painted(&shown, &note));
@@ -7173,7 +7303,11 @@ fn test_pst_13_export_runs_in_background_with_progress_and_cancel() {
     use std::sync::Arc;
     let (dir, case_dir, mut app, ctx) = s05_app("pst13-bg");
     write_reference_case(&case_dir);
-    let output = open_s05(&ctx, &mut app, &[VTK_EXPORT_LABEL, CELL_CSV_EXPORT_LABEL]);
+    let output = open_s05(
+        &ctx,
+        &mut app,
+        &[VTK_EXPORT_LABEL.get(), CELL_CSV_EXPORT_LABEL.get()],
+    );
     let cells = fixtures::cell_centres().len();
     let vtu = dir.join("bg.vtu");
     let csv = dir.join("bg.csv");
@@ -7191,9 +7325,9 @@ fn test_pst_13_export_runs_in_background_with_progress_and_cancel() {
     }));
 
     // Start: the progress line and Cancel appear, the window is not blocked.
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, VTK_EXPORT_LABEL);
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, VTK_EXPORT_LABEL.get());
     assert!(app.post_processing.export_running());
-    let running = settled_with(&ctx, &mut app, TALL_WINDOW, &[EXPORT_CANCEL_LABEL]);
+    let running = settled_with(&ctx, &mut app, TALL_WINDOW, &[EXPORT_CANCEL_LABEL.get()]);
     assert!(
         text_list(&running)
             .iter()
@@ -7204,12 +7338,24 @@ fn test_pst_13_export_runs_in_background_with_progress_and_cancel() {
     assert!(app.post_processing.export_fraction().is_some());
 
     // A second export cannot start while one runs.
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &running, CELL_CSV_EXPORT_LABEL);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &running,
+        CELL_CSV_EXPORT_LABEL.get(),
+    );
     frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
     assert!(!csv.exists());
 
     // Cancel: the thread stops, nothing is written, the note says so.
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &running, EXPORT_CANCEL_LABEL);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &running,
+        EXPORT_CANCEL_LABEL.get(),
+    );
     let note = "Export cancelled. No file was written.";
     let cancelled = settled_with(&ctx, &mut app, TALL_WINDOW, &[note]);
     assert!(painted(&cancelled, note));
@@ -7229,7 +7375,7 @@ fn test_pst_13_export_runs_in_background_with_progress_and_cancel() {
         &mut app,
         TALL_WINDOW,
         &cancelled,
-        CELL_CSV_EXPORT_LABEL,
+        CELL_CSV_EXPORT_LABEL.get(),
     );
     settled_with(
         &ctx,
@@ -7247,12 +7393,18 @@ fn test_pst_13_export_image_button_writes_the_cropped_viewport_png() {
     use crate::screens::post_processing::IMAGE_EXPORT_LABEL;
     let (dir, case_dir, mut app, ctx) = s05_app("pst13-img");
     write_reference_case(&case_dir);
-    let output = open_s05(&ctx, &mut app, &[IMAGE_EXPORT_LABEL]);
-    assert!(painted(&output, IMAGE_EXPORT_LABEL));
+    let output = open_s05(&ctx, &mut app, &[IMAGE_EXPORT_LABEL.get()]);
+    assert!(painted(&output, IMAGE_EXPORT_LABEL.get()));
     let png_path = dir.join("view.png");
     let p = png_path.clone();
     app.image_save_dialog = Box::new(move |_| Some(p.clone()));
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, IMAGE_EXPORT_LABEL);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        IMAGE_EXPORT_LABEL.get(),
+    );
     assert!(app.post_processing.pending_image.is_some());
     let rect = app.post_processing.viewport_rect.expect("viewport drawn");
     let (w, h) = (TALL_WINDOW.x as usize, TALL_WINDOW.y as usize);
@@ -7358,8 +7510,14 @@ fn test_mon_15_numeric_cut_plane_slices_the_field_and_validates() {
     };
     let (dir, case_dir, mut app, ctx) = s05_app("mon15-gui");
     write_reference_case(&case_dir);
-    let output = open_s05(&ctx, &mut app, &[ADD_CUT_PLANE_LABEL]);
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, ADD_CUT_PLANE_LABEL);
+    let output = open_s05(&ctx, &mut app, &[ADD_CUT_PLANE_LABEL.get()]);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        ADD_CUT_PLANE_LABEL.get(),
+    );
     settled_with(
         &ctx,
         &mut app,
@@ -7426,12 +7584,24 @@ fn test_pst_03_vectors_show_arrows_of_the_vector_field_on_the_cut_plane() {
     use crate::screens::post_processing::{ADD_CUT_PLANE_LABEL, SHOW_VECTORS_LABEL};
     let (dir, case_dir, mut app, ctx) = s05_app("pst03-vectors-gui");
     write_reference_case(&case_dir);
-    let output = open_s05(&ctx, &mut app, &[ADD_CUT_PLANE_LABEL]);
+    let output = open_s05(&ctx, &mut app, &[ADD_CUT_PLANE_LABEL.get()]);
     assert!(!text_list(&output).iter().any(|t| t.starts_with("Vectors:")));
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, ADD_CUT_PLANE_LABEL);
-    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[SHOW_VECTORS_LABEL]);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        ADD_CUT_PLANE_LABEL.get(),
+    );
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[SHOW_VECTORS_LABEL.get()]);
     assert!(!app.post_processing.show_vectors);
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, SHOW_VECTORS_LABEL);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        SHOW_VECTORS_LABEL.get(),
+    );
     let output = settled_with(&ctx, &mut app, TALL_WINDOW, &["Vector field"]);
     assert!(app.post_processing.show_vectors);
     assert_eq!(
@@ -7458,14 +7628,26 @@ fn test_pst_03_contours_show_lines_of_the_scalar_on_the_cut_plane() {
     use crate::screens::post_processing::{ADD_CUT_PLANE_LABEL, SHOW_CONTOURS_LABEL};
     let (dir, case_dir, mut app, ctx) = s05_app("pst03-contours-gui");
     write_reference_case(&case_dir);
-    let output = open_s05(&ctx, &mut app, &[ADD_CUT_PLANE_LABEL]);
+    let output = open_s05(&ctx, &mut app, &[ADD_CUT_PLANE_LABEL.get()]);
     assert!(!text_list(&output)
         .iter()
         .any(|t| t.starts_with("Contours:")));
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, ADD_CUT_PLANE_LABEL);
-    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[SHOW_CONTOURS_LABEL]);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        ADD_CUT_PLANE_LABEL.get(),
+    );
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[SHOW_CONTOURS_LABEL.get()]);
     assert!(!app.post_processing.show_contours);
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, SHOW_CONTOURS_LABEL);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        SHOW_CONTOURS_LABEL.get(),
+    );
     let output = settled_with(&ctx, &mut app, TALL_WINDOW, &["Contour field", "Levels"]);
     assert!(app.post_processing.show_contours);
     assert_eq!(
@@ -7510,7 +7692,7 @@ fn test_pst_03_iso_surface_replaces_the_boundary_faces_and_reports_its_area() {
     };
     let (dir, case_dir, mut app, ctx) = s05_app("pst03-iso-gui");
     write_reference_case(&case_dir);
-    let output = open_s05(&ctx, &mut app, &[SHOW_ISO_SURFACE_LABEL]);
+    let output = open_s05(&ctx, &mut app, &[SHOW_ISO_SURFACE_LABEL.get()]);
     assert!(!text_list(&output)
         .iter()
         .any(|t| t.starts_with("Iso-surface:")));
@@ -7521,12 +7703,18 @@ fn test_pst_03_iso_surface_replaces_the_boundary_faces_and_reports_its_area() {
         .0
         .triangles
         .len();
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, SHOW_ISO_SURFACE_LABEL);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        SHOW_ISO_SURFACE_LABEL.get(),
+    );
     let output = settled_with(
         &ctx,
         &mut app,
         TALL_WINDOW,
-        &["Iso-surface field", ISO_VALUE_LABEL],
+        &["Iso-surface field", ISO_VALUE_LABEL.get()],
     );
     assert!(app.post_processing.show_iso_surface);
     // The default value is the middle of the field's range.
@@ -7572,7 +7760,7 @@ fn test_pst_03_iso_surface_replaces_the_boundary_faces_and_reports_its_area() {
 
     // A value far outside the range says so, and the boundary faces stay.
     type_into_field(&ctx, &mut app, iso_level_field_id(), "1e9");
-    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[ISO_VALUE_LABEL]);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[ISO_VALUE_LABEL.get()]);
     let line = text_list(&output)
         .into_iter()
         .find(|t| t.starts_with("Iso-surface:"))
@@ -7594,7 +7782,7 @@ fn test_pst_03_volume_rendering_replaces_the_boundary_faces_and_renders_once_per
     use post_processing::volume_render::OpacityMode;
     let (dir, case_dir, mut app, ctx) = s05_app("pst03-volume-gui");
     write_reference_case(&case_dir);
-    let output = open_s05(&ctx, &mut app, &[SHOW_VOLUME_LABEL]);
+    let output = open_s05(&ctx, &mut app, &[SHOW_VOLUME_LABEL.get()]);
     assert!(!text_list(&output)
         .iter()
         .any(|t| t.starts_with("Volume rendering:")));
@@ -7608,7 +7796,13 @@ fn test_pst_03_volume_rendering_replaces_the_boundary_faces_and_renders_once_per
     assert!(boundary_triangles > 0);
     assert_eq!(app.post_processing.volume.renders, 0);
 
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, SHOW_VOLUME_LABEL);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        SHOW_VOLUME_LABEL.get(),
+    );
     let output = settled_with(
         &ctx,
         &mut app,
@@ -7655,7 +7849,7 @@ fn test_pst_03_volume_rendering_replaces_the_boundary_faces_and_renders_once_per
     // Unticking brings the boundary faces back and removes the line.
     app.post_processing.volume.show = false;
     app.post_processing.refresh_view();
-    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[SHOW_VOLUME_LABEL]);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[SHOW_VOLUME_LABEL.get()]);
     assert!(!text_list(&output)
         .iter()
         .any(|t| t.starts_with("Volume rendering:")));
@@ -7682,7 +7876,7 @@ fn test_pst_03_streamlines_add_tubes_and_report_the_seeds() {
     };
     let (dir, case_dir, mut app, ctx) = s05_app("pst03-streamlines-gui");
     write_reference_case(&case_dir);
-    let output = open_s05(&ctx, &mut app, &[SHOW_STREAMLINES_LABEL]);
+    let output = open_s05(&ctx, &mut app, &[SHOW_STREAMLINES_LABEL.get()]);
     assert!(!text_list(&output)
         .iter()
         .any(|t| t.starts_with("Streamlines:")));
@@ -7693,12 +7887,22 @@ fn test_pst_03_streamlines_add_tubes_and_report_the_seeds() {
         .0
         .triangles
         .len();
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, SHOW_STREAMLINES_LABEL);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        SHOW_STREAMLINES_LABEL.get(),
+    );
     let output = settled_with(
         &ctx,
         &mut app,
         TALL_WINDOW,
-        &["Streamline field", SEED_START_LABEL, SEED_COUNT_LABEL],
+        &[
+            "Streamline field",
+            SEED_START_LABEL.get(),
+            SEED_COUNT_LABEL.get(),
+        ],
     );
     assert!(app.post_processing.show_streamlines);
     let line = text_list(&output)
@@ -7762,7 +7966,7 @@ fn test_pst_03_streamlines_add_tubes_and_report_the_seeds() {
         crate::screens::post_processing::seed_end_field_id(),
         "901 900 900",
     );
-    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[SEED_START_LABEL]);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[SEED_START_LABEL.get()]);
     let line = text_list(&output)
         .into_iter()
         .find(|t| t.starts_with("Streamlines:"))
@@ -7785,8 +7989,12 @@ fn test_pst_02_step_back_button_shows_the_earlier_time() {
     for entry in std::fs::read_dir(case_dir.join("1000")).unwrap().flatten() {
         std::fs::copy(entry.path(), case_dir.join("500").join(entry.file_name())).unwrap();
     }
-    let output = open_s05(&ctx, &mut app, &[STEP_BACK_LABEL, "Time 1000 (2 of 2)"]);
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, STEP_BACK_LABEL);
+    let output = open_s05(
+        &ctx,
+        &mut app,
+        &[STEP_BACK_LABEL.get(), "Time 1000 (2 of 2)"],
+    );
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, STEP_BACK_LABEL.get());
     // The step may already have arrived during the click's frames.
     app.post_processing.wait_for_load();
     settled_with(&ctx, &mut app, TALL_WINDOW, &["Time 500 (1 of 2)"]);
@@ -7808,16 +8016,22 @@ fn test_pst_12_animation_writes_every_frame_in_time_order() {
             std::fs::copy(entry.path(), target.join(entry.file_name())).unwrap();
         }
     }
-    open_s05(&ctx, &mut app, &[ANIMATION_EXPORT_LABEL]);
+    open_s05(&ctx, &mut app, &[ANIMATION_EXPORT_LABEL.get()]);
     app.post_processing
         .select_time(2, std::time::Instant::now());
     app.post_processing.wait_for_load();
     assert_eq!(app.post_processing.time_name, "300");
-    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[ANIMATION_EXPORT_LABEL]);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[ANIMATION_EXPORT_LABEL.get()]);
     let out = dir.join("frames");
     let folder = out.clone();
     app.animation_dialog = Box::new(move |_| Some(folder.clone()));
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, ANIMATION_EXPORT_LABEL);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        ANIMATION_EXPORT_LABEL.get(),
+    );
     assert!(app.post_processing.animation.is_some());
     let shot = std::sync::Arc::new(egui::ColorImage::new(
         [TALL_WINDOW.x as usize, TALL_WINDOW.y as usize],
@@ -7834,7 +8048,7 @@ fn test_pst_12_animation_writes_every_frame_in_time_order() {
                 image: shot.clone(),
             }],
         );
-        saw_progress |= painted(&output, ANIMATION_CANCEL_LABEL);
+        saw_progress |= painted(&output, ANIMATION_CANCEL_LABEL.get());
         if app.post_processing.animation.is_none() {
             break;
         }
@@ -7893,12 +8107,18 @@ fn test_pst_12_1_a_100_frame_animation_has_every_frame_in_time_order() {
             std::fs::copy(entry.path(), target.join(entry.file_name())).unwrap();
         }
     }
-    open_s05(&ctx, &mut app, &[ANIMATION_EXPORT_LABEL]);
-    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[ANIMATION_EXPORT_LABEL]);
+    open_s05(&ctx, &mut app, &[ANIMATION_EXPORT_LABEL.get()]);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[ANIMATION_EXPORT_LABEL.get()]);
     let out = dir.join("frames");
     let folder = out.clone();
     app.animation_dialog = Box::new(move |_| Some(folder.clone()));
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, ANIMATION_EXPORT_LABEL);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        ANIMATION_EXPORT_LABEL.get(),
+    );
     assert!(app.post_processing.animation.is_some());
     let shot = std::sync::Arc::new(egui::ColorImage::new(
         [TALL_WINDOW.x as usize, TALL_WINDOW.y as usize],
@@ -7960,7 +8180,7 @@ fn test_pst_12_animation_can_be_cancelled_and_needs_two_times() {
     use crate::screens::post_processing::{ANIMATION_EXPORT_LABEL, ANIMATION_NEEDS_TIMES};
     let (dir, case_dir, mut app, ctx) = s05_app("pst12-cancel");
     write_reference_case(&case_dir);
-    open_s05(&ctx, &mut app, &[ANIMATION_EXPORT_LABEL]);
+    open_s05(&ctx, &mut app, &[ANIMATION_EXPORT_LABEL.get()]);
     let out = dir.join("frames");
     app.post_processing
         .begin_animation(&ctx, out.clone(), std::time::Instant::now());
@@ -7978,7 +8198,7 @@ fn test_pst_12_animation_can_be_cancelled_and_needs_two_times() {
     }
     app.post_processing.retry(std::time::Instant::now());
     app.post_processing.wait_for_load();
-    settled_with(&ctx, &mut app, TALL_WINDOW, &[ANIMATION_EXPORT_LABEL]);
+    settled_with(&ctx, &mut app, TALL_WINDOW, &[ANIMATION_EXPORT_LABEL.get()]);
     app.post_processing
         .begin_animation(&ctx, out.clone(), std::time::Instant::now());
     assert!(app.post_processing.animation.is_some());
@@ -8020,7 +8240,7 @@ fn test_pst_12_study_animation_writes_one_frame_per_case() {
         }
     })
     .collect();
-    open_s05(&ctx, &mut app, &[ANIMATION_EXPORT_LABEL]);
+    open_s05(&ctx, &mut app, &[ANIMATION_EXPORT_LABEL.get()]);
     let out = dir.join("study-frames");
     app.post_processing.begin_study_animation(
         &ctx,
@@ -8111,13 +8331,13 @@ fn test_pst_12_study_animation_without_cases_says_so() {
     };
     let (dir, case_dir, mut app, ctx) = s05_app("pst12-study-none");
     write_reference_case(&case_dir);
-    let output = open_s05(&ctx, &mut app, &[ANIMATION_EXPORT_LABEL]);
+    let output = open_s05(&ctx, &mut app, &[ANIMATION_EXPORT_LABEL.get()]);
     click_text_at(
         &ctx,
         &mut app,
         TALL_WINDOW,
         &output,
-        STUDY_ANIMATION_EXPORT_LABEL,
+        STUDY_ANIMATION_EXPORT_LABEL.get(),
     );
     frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
     assert!(app.post_processing.animation.is_none());
@@ -8146,16 +8366,34 @@ fn test_s05_frames_after_load_do_no_file_io_or_recomputation() {
     let output = open_s05(
         &ctx,
         &mut app,
-        &[FORCE_BREAKDOWN_TITLE, ADD_CUT_PLANE_LABEL],
+        &[FORCE_BREAKDOWN_TITLE.get(), ADD_CUT_PLANE_LABEL.get()],
     );
-    let output = click_text_at(&ctx, &mut app, TALL_WINDOW, &output, FORCE_BREAKDOWN_TITLE);
-    let output = click_text_at(&ctx, &mut app, TALL_WINDOW, &output, ADD_CUT_PLANE_LABEL);
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, PICK_CENTRE_LABEL);
+    let output = click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        FORCE_BREAKDOWN_TITLE.get(),
+    );
+    let output = click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        ADD_CUT_PLANE_LABEL.get(),
+    );
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        PICK_CENTRE_LABEL.get(),
+    );
     let before = settled_with(
         &ctx,
         &mut app,
         TALL_WINDOW,
-        &[FORCE_TABLE_HEADERS[5], "Total pressure"],
+        &[FORCE_TABLE_HEADERS[5].get(), "Total pressure"],
     );
     let shown_before = text_list(&before);
     assert!(
@@ -8209,7 +8447,7 @@ fn readout_value(output: &egui::FullOutput, label: &str) -> (f64, String) {
 /// Opens the field selector and picks `label` from its rendered list.
 fn select_derived_field(ctx: &egui::Context, app: &mut OrionApp, label: &str) {
     let output = frame_at(ctx, app, TALL_WINDOW, vec![]);
-    let field_label = rect_of(&output, FIELD_SELECTOR_LABEL);
+    let field_label = rect_of(&output, FIELD_SELECTOR_LABEL.get());
     // The combo's button is the text left of its "Field" label, on the same row.
     let current = app.post_processing.selected_field.label();
     let button = texts(&output)
@@ -8258,11 +8496,15 @@ fn test_tor_05_qfryven_field_selector_lists_derived_fields_matching_analytic_val
         |_| ROTATION_P0,
         |c| [-ROTATION_K * c[1], ROTATION_K * c[0], 0.0],
     );
-    let output = open_s05(&ctx, &mut app, &[FIELD_SELECTOR_LABEL, ADD_CUT_PLANE_LABEL]);
+    let output = open_s05(
+        &ctx,
+        &mut app,
+        &[FIELD_SELECTOR_LABEL.get(), ADD_CUT_PLANE_LABEL.get()],
+    );
 
     // When the user opens the field selector: exactly these six, in this order (PST-06 added
     // Mach number).
-    let field_label = rect_of(&output, FIELD_SELECTOR_LABEL);
+    let field_label = rect_of(&output, FIELD_SELECTOR_LABEL.get());
     let button = texts(&output)
         .into_iter()
         .find(|(t, r)| t == "Total pressure" && (r.center().y - field_label.center().y).abs() < 4.0)
@@ -8296,8 +8538,14 @@ fn test_tor_05_qfryven_field_selector_lists_derived_fields_matching_analytic_val
         vec![key(egui::Key::Escape, egui::Modifiers::NONE)],
     );
 
-    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[ADD_CUT_PLANE_LABEL]);
-    let output = click_text_at(&ctx, &mut app, TALL_WINDOW, &output, ADD_CUT_PLANE_LABEL);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[ADD_CUT_PLANE_LABEL.get()]);
+    let output = click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        ADD_CUT_PLANE_LABEL.get(),
+    );
     assert!(painted(&output, "Cut plane: z = 0.5 m"));
     let nu = fixtures::NU;
     let k = ROTATION_K;
@@ -8556,7 +8804,7 @@ fn test_tor_04_telvvgt_file_settings_opens_s07_without_accelerator() {
         shown(
             &ctx,
             &mut app,
-            &[SETTINGS_TITLE, "OpenFOAM 11   /opt/openfoam11"],
+            &[SETTINGS_TITLE.get(), "OpenFOAM 11   /opt/openfoam11"],
         );
         assert!(app.openfoam.open, "tab {tab}");
     }
@@ -8569,7 +8817,7 @@ fn test_tor_04_telvvgt_file_settings_opens_s07_without_accelerator() {
 fn test_tor_04_wpradcj_open_settings_action_opens_s07() {
     let (dir, _, _, mut app, ctx) = s04_app("wpradcj");
     queue_stub_backends(&mut app, vec![StubBackend::forced_unreachable("Ubuntu")]);
-    let output = shown(&ctx, &mut app, &[RUN_BUTTON]);
+    let output = shown(&ctx, &mut app, &[RUN_BUTTON.get()]);
     press_and_release(&ctx, &mut app, &output, "Run");
     assert_eq!(app.run_monitoring.state, RunScreenState::Error);
     let banner = app.run_monitoring.error.clone().unwrap();
@@ -8580,7 +8828,7 @@ fn test_tor_04_wpradcj_open_settings_action_opens_s07() {
     );
     let output = shown(&ctx, &mut app, &["Open Settings"]);
     press_and_release(&ctx, &mut app, &output, "Open Settings");
-    let output = shown(&ctx, &mut app, &[SETTINGS_TITLE]);
+    let output = shown(&ctx, &mut app, &[SETTINGS_TITLE.get()]);
     assert!(app.openfoam.open);
     assert!(painted(&output, "Close"));
     frame(
@@ -8668,7 +8916,7 @@ fn test_int_21_each_project_uses_the_installation_chosen_for_it() {
         ],
     );
     let output = click(&ctx, &mut app, &output, "OpenFOAM 11   /opt/openfoam11");
-    click(&ctx, &mut app, &output, SAVE_LABEL);
+    click(&ctx, &mut app, &output, SAVE_LABEL.get());
     frame(&ctx, &mut app, vec![]);
     assert_eq!(
         crate::project_openfoam::load(&eleven, "Eleven"),
@@ -8695,7 +8943,7 @@ fn test_int_21_each_project_uses_the_installation_chosen_for_it() {
         &output,
         "OpenFOAM v2406   /usr/lib/openfoam/openfoam2406",
     );
-    click(&ctx, &mut app, &output, SAVE_LABEL);
+    click(&ctx, &mut app, &output, SAVE_LABEL.get());
     frame(&ctx, &mut app, vec![]);
     app.openfoam.close_screen(&ctx);
     assert_eq!(
@@ -8736,7 +8984,11 @@ fn test_bas_16_first_start_check_guides_the_install_then_finds_it() {
     let probe = Arc::new(FixtureProbe::new().with_distribution("Ubuntu"));
     app.openfoam.set_probe(probe.clone());
     let ctx = egui::Context::default();
-    let output = frames_until_visible(&ctx, &mut app, &[SETUP_GUIDE_TITLE, CHECK_AGAIN_LABEL]);
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &[SETUP_GUIDE_TITLE.get(), CHECK_AGAIN_LABEL.get()],
+    );
     assert!(app.any_modal_open(), "the guide is modal");
     let shown = text_list(&output);
     assert!(
@@ -8757,7 +9009,7 @@ fn test_bas_16_first_start_check_guides_the_install_then_finds_it() {
     // The user installs OpenFOAM v2406, then checks again.
     probe.install("Ubuntu", "/usr/lib/openfoam/openfoam2406", "v2406");
     let shown = frame(&ctx, &mut app, vec![]);
-    click(&ctx, &mut app, &shown, CHECK_AGAIN_LABEL);
+    click(&ctx, &mut app, &shown, CHECK_AGAIN_LABEL.get());
     frames_until(&ctx, &mut app, "the check again finishing", |app| {
         !app.setup_guide.open
     });
@@ -8896,7 +9148,7 @@ fn mesh_refusal(
         ],
     );
     press_and_release(&ctx, &mut app, &output, "Open Settings");
-    shown(&ctx, &mut app, &[SETTINGS_TITLE]);
+    shown(&ctx, &mut app, &[SETTINGS_TITLE.get()]);
     assert!(app.openfoam.open);
     assert!(
         seen.lock().unwrap().is_empty(),
@@ -8954,7 +9206,7 @@ fn run_refusal(
     let (dir, _, _, mut app, ctx) = s04_app(label);
     with_installations(&mut app, &probe, chosen);
     let taken = queue_stub_backends(&mut app, vec![StubBackend::new().with_keeps_running()]);
-    let output = shown(&ctx, &mut app, &[RUN_BUTTON]);
+    let output = shown(&ctx, &mut app, &[RUN_BUTTON.get()]);
     press_and_release(&ctx, &mut app, &output, "Run");
     assert_eq!(taken.load(Ordering::SeqCst), 0, "no solver started");
     assert_eq!(app.run_monitoring.state, RunScreenState::Error);
@@ -8969,7 +9221,7 @@ fn run_refusal(
         ],
     );
     press_and_release(&ctx, &mut app, &output, "Open Settings");
-    shown(&ctx, &mut app, &[SETTINGS_TITLE]);
+    shown(&ctx, &mut app, &[SETTINGS_TITLE.get()]);
     assert_eq!(
         taken.load(Ordering::SeqCst),
         0,
@@ -9066,7 +9318,7 @@ fn test_issue_98_run_refusal_clears_once_an_installation_is_chosen() {
     let (dir, _, _, mut app, ctx) = s04_app("issue98-run");
     with_installations(&mut app, &FixtureProbe::reference(), None);
     let taken = queue_stub_backends(&mut app, vec![StubBackend::new().with_keeps_running()]);
-    let output = shown(&ctx, &mut app, &[RUN_BUTTON]);
+    let output = shown(&ctx, &mut app, &[RUN_BUTTON.get()]);
     press_and_release(&ctx, &mut app, &output, "Run");
     assert_eq!(app.run_monitoring.state, RunScreenState::Error);
     let refusal = app.run_monitoring.error.clone().unwrap().problem;
@@ -9074,7 +9326,7 @@ fn test_issue_98_run_refusal_clears_once_an_installation_is_chosen() {
     press_and_release(&ctx, &mut app, &output, "Open Settings");
     choose_v11_in_settings(&ctx, &mut app);
 
-    let output = shown(&ctx, &mut app, &[RUN_BUTTON]);
+    let output = shown(&ctx, &mut app, &[RUN_BUTTON.get()]);
     assert!(!painted(&output, &refusal), "the stale refusal is gone");
     assert!(!painted(&output, "Open Settings"));
     assert_eq!(app.run_monitoring.state, RunScreenState::Empty);
@@ -9132,7 +9384,7 @@ fn test_tor_04_ypbpmsh_mesh_run_and_study_use_the_chosen_installation() {
         record.lock().unwrap().push(installation.clone());
         Box::new(slot.lock().unwrap().take().unwrap())
     });
-    let output = shown(&ctx, &mut app, &[RUN_BUTTON]);
+    let output = shown(&ctx, &mut app, &[RUN_BUTTON.get()]);
     press_and_release(&ctx, &mut app, &output, "Run");
     assert_eq!(*installs.lock().unwrap(), vec![v11()]);
     let started = observations.lock().unwrap().clone();
@@ -10410,7 +10662,7 @@ fn test_s04_shows_a_notice_when_residuals_cannot_be_read() {
             ])
             .with_keeps_running()],
     );
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
     press_and_release(&ctx, &mut app, &output, "Run");
     frames_until_visible(
         &ctx,
@@ -11441,11 +11693,11 @@ fn test_adv_34_chemistry_section_is_shown_and_not_clipped_at_the_minimum_window(
     let words = text_list(&output);
     for want in [
         "Chemistry",
-        crate::screens::case_setup_wizard::CHEMISTRY_BUILTIN_TEXT,
-        crate::screens::case_setup_wizard::CHEMISTRY_IMPORT_LABEL,
-        crate::screens::case_setup_wizard::CHEMISTRY_CHEMKIN_LABEL,
-        crate::screens::case_setup_wizard::CHEMISTRY_REFERENCE_LABEL,
-        crate::screens::case_setup_wizard::CHEMISTRY_BUILTIN_LABEL,
+        crate::screens::case_setup_wizard::CHEMISTRY_BUILTIN_TEXT.get(),
+        crate::screens::case_setup_wizard::CHEMISTRY_IMPORT_LABEL.get(),
+        crate::screens::case_setup_wizard::CHEMISTRY_CHEMKIN_LABEL.get(),
+        crate::screens::case_setup_wizard::CHEMISTRY_REFERENCE_LABEL.get(),
+        crate::screens::case_setup_wizard::CHEMISTRY_BUILTIN_LABEL.get(),
     ] {
         assert!(
             words.iter().any(|w| w == want),
@@ -12052,7 +12304,7 @@ fn test_issue_98_run_refusal_stays_when_detection_finds_it_still_missing() {
         FixtureProbe::new().with_install("Ubuntu", "/usr/lib/openfoam/openfoam2406", "v2406");
     with_installations(&mut app, &probe, Some(v11()));
     let taken = queue_stub_backends(&mut app, vec![StubBackend::new().with_keeps_running()]);
-    let output = shown(&ctx, &mut app, &[RUN_BUTTON]);
+    let output = shown(&ctx, &mut app, &[RUN_BUTTON.get()]);
     press_and_release(&ctx, &mut app, &output, "Run");
     assert_eq!(app.run_monitoring.state, RunScreenState::Error);
     probe.set_delay(DETECTION_DELAY);
@@ -12193,14 +12445,14 @@ fn test_issue_98_focus_moves_to_the_restored_control_when_settings_closes() {
 
     let (dir, _, _, mut app, ctx) = s04_app("issue98-focus-run");
     with_installations(&mut app, &FixtureProbe::reference(), None);
-    let output = shown(&ctx, &mut app, &[RUN_BUTTON]);
+    let output = shown(&ctx, &mut app, &[RUN_BUTTON.get()]);
     press_and_release(&ctx, &mut app, &output, "Run");
     let output = shown(&ctx, &mut app, &["Open Settings"]);
     press_and_release(&ctx, &mut app, &output, "Open Settings");
     settle_detection(&mut app);
     choose_v11_in_settings(&ctx, &mut app);
     let output = frame(&ctx, &mut app, vec![]);
-    let run_button = rect_of(&output, RUN_BUTTON);
+    let run_button = rect_of(&output, RUN_BUTTON.get());
     let focused = focused_rect(&ctx).expect("something has focus");
     assert!(
         focused.contains(run_button.center()),
@@ -12247,9 +12499,9 @@ fn test_issue_125_both_refusals_cleared_leaves_no_pending_run_focus() {
     }
     assert!(ctx.memory(|m| m.focused()).is_none());
     app.active_tab = 3;
-    let output = shown(&ctx, &mut app, &[RUN_BUTTON]);
+    let output = shown(&ctx, &mut app, &[RUN_BUTTON.get()]);
     let output2 = frame(&ctx, &mut app, vec![]);
-    let run_button = rect_of(&output2, RUN_BUTTON);
+    let run_button = rect_of(&output2, RUN_BUTTON.get());
     let _ = output;
     let on_run = focused_rect(&ctx).is_some_and(|f| f.contains(run_button.center()));
     assert!(!on_run, "focus jumped to Run: {:?}", focused_rect(&ctx));
@@ -12323,7 +12575,7 @@ fn test_issue_138_new_project_while_another_is_open_switches_projects() {
     // The user creates Beta from the New Project dialog.
     app.geometry.new_project_name = beta.to_string();
     let output = frames_until_visible(&ctx, &mut app, &["New Project"]);
-    click_new_project(&ctx, &mut app, &output, UNSAVED_DISCARD);
+    click_new_project(&ctx, &mut app, &output, UNSAVED_DISCARD.get());
     let output = frames_until_visible(&ctx, &mut app, &["Create"]);
     click(&ctx, &mut app, &output, "Create");
     frame(&ctx, &mut app, vec![]);
@@ -12441,7 +12693,7 @@ fn test_issue_138_new_project_with_an_existing_name_never_overwrites_it() {
     app.geometry.new_project_name = name.to_string();
     app.geometry.new_project_units = crate::project::Units::Inches;
     let output = frames_until_visible(&ctx, &mut app, &["New Project"]);
-    click_new_project(&ctx, &mut app, &output, UNSAVED_DISCARD);
+    click_new_project(&ctx, &mut app, &output, UNSAVED_DISCARD.get());
     let output = frames_until_visible(&ctx, &mut app, &["Create"]);
     click(&ctx, &mut app, &output, "Create");
     frames_until_visible(&ctx, &mut app, &[&message]);
@@ -12770,7 +13022,7 @@ fn test_issue_49_the_dash_is_explained_on_screen() {
         "{cells:?}"
     );
     assert_eq!(
-        painted(&output, SUPPRESS_BUTTON),
+        painted(&output, SUPPRESS_BUTTON.get()),
         verdict == "Can be suppressed",
         "{cells:?}"
     );
@@ -13104,7 +13356,7 @@ fn test_issue_125_no_text_is_clipped_in_empty_error_and_dialog_states() {
         &ctx,
         &mut app,
         "Recover Project? dialog",
-        RECOVER_DIALOG_TITLE,
+        RECOVER_DIALOG_TITLE.get(),
         &mut problems,
     );
 
@@ -13408,7 +13660,7 @@ fn test_issue_149_a_failed_history_flush_refuses_the_switch_and_never_leaks() {
         frame(&ctx, &mut app, vec![]);
     }
     let output = frames_until_visible(&ctx, &mut app, &["New Project"]);
-    click_new_project(&ctx, &mut app, &output, UNSAVED_SAVE);
+    click_new_project(&ctx, &mut app, &output, UNSAVED_SAVE.get());
     let output = frames_until_visible(&ctx, &mut app, &["Create"]);
     click(&ctx, &mut app, &output, "Create");
     frame(&ctx, &mut app, vec![]);
@@ -13889,13 +14141,13 @@ fn open_general_settings(ctx: &egui::Context, app: &mut OrionApp) -> egui::FullO
         ctx,
         app,
         &[
-            crate::screens::openfoam_settings::SETTINGS_TITLE,
-            GENERAL_PAGE_LABEL,
+            crate::screens::openfoam_settings::SETTINGS_TITLE.get(),
+            GENERAL_PAGE_LABEL.get(),
         ],
     );
-    click(ctx, app, &output, GENERAL_PAGE_LABEL);
+    click(ctx, app, &output, GENERAL_PAGE_LABEL.get());
     assert!(app.general.open && !app.openfoam.open);
-    shown(ctx, app, &[GENERAL_TITLE])
+    shown(ctx, app, &[GENERAL_TITLE.get()])
 }
 
 /// Whether the window is drawn with the dark colours.
@@ -13917,7 +14169,10 @@ fn test_tor_01_6l9iss9_the_theme_is_fixed_to_dark_and_an_old_choice_is_ignored()
     assert_eq!(app.mode, Mode::Dark);
     let output = open_general_settings(&ctx, &mut app);
     assert!(
-        painted(&output, crate::screens::general_settings::THEME_FIXED_TEXT),
+        painted(
+            &output,
+            crate::screens::general_settings::THEME_FIXED_TEXT.get()
+        ),
         "the dialog says the theme is fixed: {:?}",
         text_list(&output)
     );
@@ -14200,15 +14455,15 @@ fn test_issue_73_closing_the_settings_pages_returns_focus_to_what_opened_them() 
     let output = shown(
         &ctx,
         &mut app,
-        &[crate::screens::general_settings::GENERAL_PAGE_LABEL],
+        &[crate::screens::general_settings::GENERAL_PAGE_LABEL.get()],
     );
     click(
         &ctx,
         &mut app,
         &output,
-        crate::screens::general_settings::GENERAL_PAGE_LABEL,
+        crate::screens::general_settings::GENERAL_PAGE_LABEL.get(),
     );
-    shown(&ctx, &mut app, &[GENERAL_TITLE]);
+    shown(&ctx, &mut app, &[GENERAL_TITLE.get()]);
     frame(
         &ctx,
         &mut app,
@@ -14228,15 +14483,15 @@ fn test_issue_73_closing_the_settings_pages_returns_focus_to_what_opened_them() 
     let output = shown(
         &ctx,
         &mut app,
-        &[crate::screens::general_settings::GENERAL_PAGE_LABEL],
+        &[crate::screens::general_settings::GENERAL_PAGE_LABEL.get()],
     );
     click(
         &ctx,
         &mut app,
         &output,
-        crate::screens::general_settings::GENERAL_PAGE_LABEL,
+        crate::screens::general_settings::GENERAL_PAGE_LABEL.get(),
     );
-    let output = shown(&ctx, &mut app, &[GENERAL_TITLE]);
+    let output = shown(&ctx, &mut app, &[GENERAL_TITLE.get()]);
     click(
         &ctx,
         &mut app,
@@ -14246,7 +14501,7 @@ fn test_issue_73_closing_the_settings_pages_returns_focus_to_what_opened_them() 
     shown(
         &ctx,
         &mut app,
-        &[crate::screens::openfoam_settings::SETTINGS_TITLE],
+        &[crate::screens::openfoam_settings::SETTINGS_TITLE.get()],
     );
     frame(
         &ctx,
@@ -14423,7 +14678,7 @@ fn test_tor_08_etznluv_a_bad_autosave_interval_is_refused_next_to_its_field() {
         let output = frame(&ctx, &mut app, vec![]);
         let output = click(&ctx, &mut app, &output, "Save");
         assert!(
-            painted(&output, AUTOSAVE_ERROR),
+            painted(&output, AUTOSAVE_ERROR.get()),
             "{bad:?}: {:?}",
             text_list(&output)
         );
@@ -14449,7 +14704,7 @@ fn test_tor_08_etznluv_a_bad_autosave_interval_is_refused_next_to_its_field() {
     );
     let output = frame(&ctx, &mut app, vec![]);
     let output = click(&ctx, &mut app, &output, "Save");
-    assert!(!painted(&output, AUTOSAVE_ERROR));
+    assert!(!painted(&output, AUTOSAVE_ERROR.get()));
     assert_eq!(app.general.saved.autosave_seconds, 20);
 }
 
@@ -14479,7 +14734,7 @@ fn test_issue_73_general_settings_is_a_modal_dialog_that_pairs_with_settings_ope
     shown(
         &ctx,
         &mut app,
-        &[crate::screens::openfoam_settings::SETTINGS_TITLE],
+        &[crate::screens::openfoam_settings::SETTINGS_TITLE.get()],
     );
     // The S-07 "never leaves empty-handed" focus still goes to its Close button.
     let mut problems = Vec::new();
@@ -14487,14 +14742,14 @@ fn test_issue_73_general_settings_is_a_modal_dialog_that_pairs_with_settings_ope
         &ctx,
         &mut app,
         "Settings > OpenFOAM",
-        crate::screens::openfoam_settings::SETTINGS_TITLE,
+        crate::screens::openfoam_settings::SETTINGS_TITLE.get(),
         &mut problems,
     );
     assert!(problems.is_empty(), "{problems:#?}");
 
-    let output = shown(&ctx, &mut app, &[GENERAL_PAGE_LABEL]);
-    click(&ctx, &mut app, &output, GENERAL_PAGE_LABEL);
-    shown(&ctx, &mut app, &[GENERAL_TITLE]);
+    let output = shown(&ctx, &mut app, &[GENERAL_PAGE_LABEL.get()]);
+    click(&ctx, &mut app, &output, GENERAL_PAGE_LABEL.get());
+    shown(&ctx, &mut app, &[GENERAL_TITLE.get()]);
     type_into_field(
         &ctx,
         &mut app,
@@ -14507,7 +14762,7 @@ fn test_issue_73_general_settings_is_a_modal_dialog_that_pairs_with_settings_ope
         &ctx,
         &mut app,
         "Settings > General",
-        GENERAL_TITLE,
+        GENERAL_TITLE.get(),
         &mut problems,
     );
     assert!(problems.is_empty(), "{problems:#?}");
@@ -14901,7 +15156,7 @@ fn test_issue_149_save_anyway_and_switch_to_a_new_project() {
         frame(&ctx, &mut app, vec![]);
     }
     let output = frames_until_visible(&ctx, &mut app, &["New Project"]);
-    click_new_project(&ctx, &mut app, &output, UNSAVED_SAVE);
+    click_new_project(&ctx, &mut app, &output, UNSAVED_SAVE.get());
     let output = frames_until_visible(&ctx, &mut app, &["Create"]);
     click(&ctx, &mut app, &output, "Create");
     frame(&ctx, &mut app, vec![]);
@@ -16130,7 +16385,7 @@ fn test_issue_149_unrecorded_edits_survive_launches_and_a_recovery_until_acknowl
     frames_until_visible(
         &ctx,
         &mut again,
-        &[UNRECORDED_TITLE, UNRECORDED_DISCARD_LABEL],
+        &[UNRECORDED_TITLE.get(), UNRECORDED_DISCARD_LABEL.get()],
     );
     drop(again);
     let _ = std::fs::remove_dir_all(&dir);
@@ -16793,12 +17048,12 @@ fn test_issue_149_discarding_the_unrecorded_record_asks_first() {
     let output = frames_until_visible(
         &ctx,
         &mut app,
-        &[UNRECORDED_TITLE, UNRECORDED_DISCARD_LABEL],
+        &[UNRECORDED_TITLE.get(), UNRECORDED_DISCARD_LABEL.get()],
     );
 
     // A click on the button only opens the question.
-    click(&ctx, &mut app, &output, UNRECORDED_DISCARD_LABEL);
-    let dialog = frames_until_visible(&ctx, &mut app, &[UNRECORDED_CONFIRM_TITLE, "Cancel"]);
+    click(&ctx, &mut app, &output, UNRECORDED_DISCARD_LABEL.get());
+    let dialog = frames_until_visible(&ctx, &mut app, &[UNRECORDED_CONFIRM_TITLE.get(), "Cancel"]);
     let painted = text_list(&dialog);
     assert!(
         painted.iter().any(|t| t.contains("'Alpha Study': 3 edits"))
@@ -16827,9 +17082,9 @@ fn test_issue_149_discarding_the_unrecorded_record_asks_first() {
     );
 
     // Escape keeps it too, and focus goes back to the button that opened the dialog.
-    let output = frames_until_visible(&ctx, &mut app, &[UNRECORDED_DISCARD_LABEL]);
-    click(&ctx, &mut app, &output, UNRECORDED_DISCARD_LABEL);
-    frames_until_visible(&ctx, &mut app, &[UNRECORDED_CONFIRM_TITLE]);
+    let output = frames_until_visible(&ctx, &mut app, &[UNRECORDED_DISCARD_LABEL.get()]);
+    click(&ctx, &mut app, &output, UNRECORDED_DISCARD_LABEL.get());
+    frames_until_visible(&ctx, &mut app, &[UNRECORDED_CONFIRM_TITLE.get()]);
     let invoker = app
         .unrecorded_confirm_return
         .expect("the dialog remembers its invoker");
@@ -16848,25 +17103,32 @@ fn test_issue_149_discarding_the_unrecorded_record_asks_first() {
     );
 
     // The strip can be hidden without clearing anything, and shown again.
-    let output = frames_until_visible(&ctx, &mut app, &[UNRECORDED_HIDE_LABEL]);
-    click(&ctx, &mut app, &output, UNRECORDED_HIDE_LABEL);
-    let hidden = frames_until_visible(&ctx, &mut app, &[UNRECORDED_TITLE, UNRECORDED_SHOW_LABEL]);
+    let output = frames_until_visible(&ctx, &mut app, &[UNRECORDED_HIDE_LABEL.get()]);
+    click(&ctx, &mut app, &output, UNRECORDED_HIDE_LABEL.get());
+    let hidden = frames_until_visible(
+        &ctx,
+        &mut app,
+        &[UNRECORDED_TITLE.get(), UNRECORDED_SHOW_LABEL.get()],
+    );
     assert!(!text_list(&hidden)
         .iter()
         .any(|t| t == UNRECORDED_DISCARD_LABEL));
     assert_eq!(app.unrecorded_history.len(), 2, "hiding keeps the record");
     assert_eq!(app.persisted_state().unrecorded_history.len(), 2);
-    click(&ctx, &mut app, &hidden, UNRECORDED_SHOW_LABEL);
+    click(&ctx, &mut app, &hidden, UNRECORDED_SHOW_LABEL.get());
 
     // Only the explicit button clears it.
-    let output = frames_until_visible(&ctx, &mut app, &[UNRECORDED_DISCARD_LABEL]);
-    click(&ctx, &mut app, &output, UNRECORDED_DISCARD_LABEL);
+    let output = frames_until_visible(&ctx, &mut app, &[UNRECORDED_DISCARD_LABEL.get()]);
+    click(&ctx, &mut app, &output, UNRECORDED_DISCARD_LABEL.get());
     let dialog = frames_until_visible(
         &ctx,
         &mut app,
-        &[UNRECORDED_CONFIRM_TITLE, UNRECORDED_CONFIRM_LABEL],
+        &[
+            UNRECORDED_CONFIRM_TITLE.get(),
+            UNRECORDED_CONFIRM_LABEL.get(),
+        ],
     );
-    click(&ctx, &mut app, &dialog, UNRECORDED_CONFIRM_LABEL);
+    click(&ctx, &mut app, &dialog, UNRECORDED_CONFIRM_LABEL.get());
     assert!(app.unrecorded_history.is_empty());
     assert!(app.persisted_state().unrecorded_history.is_empty());
     assert!(!app.unrecorded_confirm_open);
@@ -17175,8 +17437,8 @@ fn test_mon_23_layouts_are_saved_on_the_screen_and_survive_a_restart() {
             frame_at(ctx, app, TALL_WINDOW, vec![pointer(pos, true)]);
             frame_at(ctx, app, TALL_WINDOW, vec![pointer(pos, false)]);
         };
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     for _ in 0..5 {
         frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
     }
@@ -17234,8 +17496,8 @@ fn test_mon_23_delete_layout_asks_first_and_escape_keeps_it() {
         .with_output_per_poll(batches)
         .with_keeps_running();
     queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     for _ in 0..5 {
         frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
     }
@@ -17354,14 +17616,14 @@ fn test_run10_queue_cases_from_run_monitoring_and_run_them_in_order() {
 
     let ctx = egui::Context::default();
     let add = crate::screens::run_queue::ADD_CASE_LABEL;
-    let output = frames_until_visible(&ctx, &mut app, &[add]);
-    let output = click_text_at(&ctx, &mut app, TALL_WINDOW, &output, add);
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, add);
+    let output = frames_until_visible(&ctx, &mut app, &[add.get()]);
+    let output = click_text_at(&ctx, &mut app, TALL_WINDOW, &output, add.get());
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, add.get());
     let refusal = "That folder is not an OpenFOAM case: it has no system/controlDict. Choose a \
                    case folder.";
     let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[refusal]);
-    let output = click_text_at(&ctx, &mut app, TALL_WINDOW, &output, add);
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, add);
+    let output = click_text_at(&ctx, &mut app, TALL_WINDOW, &output, add.get());
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, add.get());
     settled_with(
         &ctx,
         &mut app,
@@ -17383,7 +17645,7 @@ fn test_run10_queue_cases_from_run_monitoring_and_run_them_in_order() {
         &mut app,
         TALL_WINDOW,
         &output,
-        crate::screens::run_queue::START_LABEL,
+        crate::screens::run_queue::START_LABEL.get(),
     );
     assert_eq!(app.run_queue.problem, None);
     assert!(app
@@ -17442,17 +17704,17 @@ fn test_phy_31_cases_at_once_field_refuses_a_bad_value_then_runs_the_queue() {
     let ctx = egui::Context::default();
     let start = crate::screens::run_queue::START_LABEL;
     app.run_queue.cases_at_once = "0".into();
-    let output = frames_until_visible(&ctx, &mut app, &[start, "Cases at once"]);
-    let output = click_text_at(&ctx, &mut app, TALL_WINDOW, &output, start);
+    let output = frames_until_visible(&ctx, &mut app, &[start.get(), "Cases at once"]);
+    let output = click_text_at(&ctx, &mut app, TALL_WINDOW, &output, start.get());
     let problem = crate::screens::run_queue::CASES_AT_ONCE_PROBLEM;
-    settled_with(&ctx, &mut app, TALL_WINDOW, &[problem]);
+    settled_with(&ctx, &mut app, TALL_WINDOW, &[problem.get()]);
     assert!(app.run_queue.queue.started_order().is_empty());
     assert_eq!(app.run_queue.problem, None);
     let _ = output;
 
     app.run_queue.cases_at_once = "2".into();
-    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[start]);
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, start);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[start.get()]);
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, start.get());
     assert!(app
         .run_queue
         .queue
@@ -17957,7 +18219,7 @@ fn test_destructive_solve_asks_before_overwriting_hand_edited_case_files() {
     let edited = "// edited by hand\ninternalField uniform (1 2 3);\n";
     std::fs::write(case_dir.join("0/U"), edited).unwrap();
     click(&ctx, &mut app, &output, "Solve");
-    let output = frames_until_visible(&ctx, &mut app, &[OVERWRITE_DIALOG_TITLE]);
+    let output = frames_until_visible(&ctx, &mut app, &[OVERWRITE_DIALOG_TITLE.get()]);
     assert_eq!(app.case_setup.overwrite_confirm, Some(vec!["0/U"]));
     assert!(text_list(&output)
         .iter()
@@ -18048,8 +18310,8 @@ fn test_rel_17_keep_running_and_close_leaves_the_solver_running() {
     let backend = StubBackend::new().with_keeps_running();
     let alive = backend.running_flag();
     queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     frames_until(&ctx, &mut app, "the solver being recorded", |app| {
         app.run_monitoring.can_leave_running()
     });
@@ -18058,16 +18320,16 @@ fn test_rel_17_keep_running_and_close_leaves_the_solver_running() {
     let output = frames_until_visible(
         &ctx,
         &mut app,
-        &[CLOSE_CONFIRM_KEEP, CLOSE_CONFIRM_STOP_NOW],
+        &[CLOSE_CONFIRM_KEEP.get(), CLOSE_CONFIRM_STOP_NOW.get()],
     );
-    press_and_release(&ctx, &mut app, &output, CLOSE_CONFIRM_KEEP);
+    press_and_release(&ctx, &mut app, &output, CLOSE_CONFIRM_KEEP.get());
     assert!(!app.close_confirm_open);
     assert!(!app.close_after_stop, "nothing is stopped");
     // What is left to ask is the project's unsaved changes.
     if app.has_unsaved_changes() {
         assert!(app.close_requested());
-        let output = frames_until_visible(&ctx, &mut app, &[UNSAVED_DISCARD]);
-        press_and_release(&ctx, &mut app, &output, UNSAVED_DISCARD);
+        let output = frames_until_visible(&ctx, &mut app, &[UNSAVED_DISCARD.get()]);
+        press_and_release(&ctx, &mut app, &output, UNSAVED_DISCARD.get());
     }
     assert!(!app.close_requested(), "the window may close");
     assert!(alive.load(Ordering::SeqCst), "the solver keeps running");
@@ -18086,17 +18348,17 @@ fn test_rel_17_cancelling_the_close_asks_about_the_solve_again() {
     let (dir, _, _case_dir, mut app, ctx) = s04_app("close-keep-cancel");
     let backend = StubBackend::new().with_keeps_running();
     queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     frames_until(&ctx, &mut app, "the solver being recorded", |app| {
         app.run_monitoring.can_leave_running()
     });
     assert!(app.close_requested());
-    let output = frames_until_visible(&ctx, &mut app, &[CLOSE_CONFIRM_KEEP]);
-    press_and_release(&ctx, &mut app, &output, CLOSE_CONFIRM_KEEP);
+    let output = frames_until_visible(&ctx, &mut app, &[CLOSE_CONFIRM_KEEP.get()]);
+    press_and_release(&ctx, &mut app, &output, CLOSE_CONFIRM_KEEP.get());
     if app.has_unsaved_changes() {
         assert!(app.close_requested());
-        frames_until_visible(&ctx, &mut app, &[UNSAVED_DISCARD]);
+        frames_until_visible(&ctx, &mut app, &[UNSAVED_DISCARD.get()]);
         frame(
             &ctx,
             &mut app,
@@ -18119,13 +18381,13 @@ fn test_rel_17_stop_now_and_close_ends_the_solver_without_a_final_write() {
         .with_write_now_final_time("7");
     let alive = backend.running_flag();
     queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     frame(&ctx, &mut app, vec![]);
     assert!(app.run_monitoring.is_running());
     assert!(app.close_requested());
-    let output = frames_until_visible(&ctx, &mut app, &[CLOSE_CONFIRM_STOP_NOW]);
-    press_and_release(&ctx, &mut app, &output, CLOSE_CONFIRM_STOP_NOW);
+    let output = frames_until_visible(&ctx, &mut app, &[CLOSE_CONFIRM_STOP_NOW.get()]);
+    press_and_release(&ctx, &mut app, &output, CLOSE_CONFIRM_STOP_NOW.get());
     assert!(app.close_after_stop);
     frames_until(&ctx, &mut app, "the solver stopping", |app| {
         !app.run_monitoring.is_running()
@@ -18149,14 +18411,14 @@ fn test_close_during_a_solve_asks_first_and_stop_and_close_stops_the_solver() {
         .with_write_now_final_time("7");
     let alive = backend.running_flag();
     queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     frame(&ctx, &mut app, vec![]);
     assert!(app.run_monitoring.is_running());
 
     // The window is asked to close: the close is held and the confirmation opens.
     assert!(app.close_requested(), "close held during a solve");
-    frames_until_visible(&ctx, &mut app, &[CLOSE_CONFIRM_STOP]);
+    frames_until_visible(&ctx, &mut app, &[CLOSE_CONFIRM_STOP.get()]);
     assert!(app.any_modal_open());
     // Escape cancels: the window stays and the solve keeps running.
     frame(
@@ -18172,8 +18434,8 @@ fn test_close_during_a_solve_asks_first_and_stop_and_close_stops_the_solver() {
 
     // Asked again, "Stop and close" stops the solver with a final write.
     assert!(app.close_requested());
-    let output = frames_until_visible(&ctx, &mut app, &[CLOSE_CONFIRM_STOP]);
-    press_and_release(&ctx, &mut app, &output, CLOSE_CONFIRM_STOP);
+    let output = frames_until_visible(&ctx, &mut app, &[CLOSE_CONFIRM_STOP.get()]);
+    press_and_release(&ctx, &mut app, &output, CLOSE_CONFIRM_STOP.get());
     assert!(app.close_after_stop);
     frames_until(&ctx, &mut app, "the solver stopping", |app| {
         !app.run_monitoring.is_running()
@@ -18187,8 +18449,8 @@ fn test_close_during_a_solve_asks_first_and_stop_and_close_stops_the_solver() {
     // run changed the project, so "Save changes?" asks first; Discard lets the window close.
     if app.has_unsaved_changes() {
         assert!(app.close_requested());
-        let output = frames_until_visible(&ctx, &mut app, &[UNSAVED_DISCARD]);
-        press_and_release(&ctx, &mut app, &output, UNSAVED_DISCARD);
+        let output = frames_until_visible(&ctx, &mut app, &[UNSAVED_DISCARD.get()]);
+        press_and_release(&ctx, &mut app, &output, UNSAVED_DISCARD.get());
     }
     assert!(!app.close_requested());
     let _ = std::fs::remove_dir_all(&dir);
@@ -18294,9 +18556,9 @@ fn test_tor_08_gt80cpn_closing_with_unsaved_changes_asks_save_discard_cancel() {
         app.with_undo_snapshot(|app| app.geometry.domain.downstream_chords = 34.0);
 
         assert!(app.close_requested(), "the close is held");
-        let output = frames_until_visible(&ctx, &mut app, &[UNSAVED_CONFIRM_TITLE]);
+        let output = frames_until_visible(&ctx, &mut app, &[UNSAVED_CONFIRM_TITLE.get()]);
         let painted = text_list(&output);
-        for choice in ["Cancel", UNSAVED_SAVE, UNSAVED_DISCARD] {
+        for choice in ["Cancel", UNSAVED_SAVE.get(), UNSAVED_DISCARD.get()] {
             assert!(painted.iter().any(|t| t == choice), "{choice}: {painted:?}");
         }
         assert!(app.any_modal_open());
@@ -18322,8 +18584,8 @@ fn test_tor_08_gt80cpn_closing_with_unsaved_changes_asks_save_discard_cancel() {
 
         // Asked again, the user answers.
         assert!(app.close_requested());
-        let output = frames_until_visible(&ctx, &mut app, &[answer]);
-        press_and_release(&ctx, &mut app, &output, answer);
+        let output = frames_until_visible(&ctx, &mut app, &[answer.get()]);
+        press_and_release(&ctx, &mut app, &output, answer.get());
         assert!(app.unsaved_confirm.is_none());
         assert!(!app.close_requested(), "{answer}: the close goes ahead");
         eframe::App::on_exit(&mut app, None);
@@ -18354,14 +18616,14 @@ fn test_tor_08_gt80cpn_opening_another_project_asks_about_unsaved_changes() {
     app.with_undo_snapshot(|app| app.geometry.domain.downstream_chords = 35.0);
     app.open_picked_project(gamma_file.clone());
     assert_eq!(app.open_project_name.as_deref(), Some(alpha), "asked first");
-    let output = frames_until_visible(&ctx, &mut app, &[UNSAVED_CONFIRM_TITLE]);
+    let output = frames_until_visible(&ctx, &mut app, &[UNSAVED_CONFIRM_TITLE.get()]);
     press_and_release(&ctx, &mut app, &output, "Cancel");
     assert_eq!(app.open_project_name.as_deref(), Some(alpha));
     assert_eq!(app.geometry.domain.downstream_chords, 35.0);
 
     app.open_picked_project(gamma_file.clone());
-    let output = frames_until_visible(&ctx, &mut app, &[UNSAVED_DISCARD]);
-    press_and_release(&ctx, &mut app, &output, UNSAVED_DISCARD);
+    let output = frames_until_visible(&ctx, &mut app, &[UNSAVED_DISCARD.get()]);
+    press_and_release(&ctx, &mut app, &output, UNSAVED_DISCARD.get());
     assert_eq!(app.open_project_name.as_deref(), Some(gamma));
     assert!(!app.has_unsaved_changes());
     assert_eq!(saved_downstream(&dir, alpha), 20.0, "Alpha as last saved");
@@ -18467,7 +18729,7 @@ fn test_rel_02_a_damaged_recovery_file_leaves_the_saved_project_byte_identical()
     // Relaunched after the crash: recovering falls back to the saved project, which opens.
     let mut app = relaunch(persisted);
     let ctx = egui::Context::default();
-    let shown = frames_until_visible(&ctx, &mut app, &[RECOVER_DIALOG_TITLE, "Recover"]);
+    let shown = frames_until_visible(&ctx, &mut app, &[RECOVER_DIALOG_TITLE.get(), "Recover"]);
     click(&ctx, &mut app, &shown, "Recover");
     frame(&ctx, &mut app, vec![]);
     assert!(!app.geometry.recover_dialog_open);
@@ -18675,8 +18937,8 @@ fn test_prj_01_a_zipped_project_folder_opens_complete_in_another_place() {
         .with_exit_code(0);
     queue_stub_backends(&mut app, vec![backend]);
     let ctx = egui::Context::default();
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     for _ in 0..20 {
         frame(&ctx, &mut app, vec![]);
         if app.active_tab == 4 {
@@ -19005,7 +19267,7 @@ fn test_uix_32_compact_toolbar_tooltips_and_labels() {
     ctx.enable_accesskit();
     let size = egui::vec2(1920.0, 1080.0);
     let output = frame_at(&ctx, &mut app, size, vec![]);
-    for tab in WORKFLOW_TABS.iter().chain(["Layouts"].iter()) {
+    for tab in WORKFLOW_TABS.iter().map(|t| t.get()).chain(["Layouts"]) {
         assert!(painted(&output, tab), "{tab} shows its label");
         assert!(label_word_count(tab) <= 3, "{tab}");
     }
@@ -19820,7 +20082,7 @@ fn test_tor_06_emazp5m_a_roll_back_works_after_a_legacy_case_setup_suppression()
     // Suppress #2 (the gradient scheme) the screen's own way.
     open_history_tab(&ctx, &mut app, MIN_WINDOW);
     let output = scroll_to_row(&ctx, &mut app, MIN_WINDOW, 2);
-    let button = row_button(&output, 2, SUPPRESS_BUTTON);
+    let button = row_button(&output, 2, SUPPRESS_BUTTON.get());
     click_pos(&ctx, &mut app, MIN_WINDOW, button.center());
     let dialog = settled_with(
         &ctx,
@@ -19969,8 +20231,8 @@ fn test_phy_39_a_run_is_linked_to_its_exact_inputs_and_rebuilds_them() {
     queue_stub_backends(&mut app, vec![backend]);
     let before = post_processing::provenance::case_inputs_sha256(&case_dir).unwrap();
     let original_u = std::fs::read(case_dir.join("0/U")).unwrap();
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     for _ in 0..10 {
         frame(&ctx, &mut app, vec![]);
     }
@@ -19996,7 +20258,7 @@ fn test_phy_39_a_run_is_linked_to_its_exact_inputs_and_rebuilds_them() {
     let output = frames_until_visible(
         &ctx,
         &mut app,
-        &[crate::screens::run_monitoring::REBUILD_INPUTS_LABEL],
+        &[crate::screens::run_monitoring::REBUILD_INPUTS_LABEL.get()],
     );
     let dest = dir.join("rebuilt");
     let picked = dest.clone();
@@ -20005,7 +20267,7 @@ fn test_phy_39_a_run_is_linked_to_its_exact_inputs_and_rebuilds_them() {
         &ctx,
         &mut app,
         &output,
-        crate::screens::run_monitoring::REBUILD_INPUTS_LABEL,
+        crate::screens::run_monitoring::REBUILD_INPUTS_LABEL.get(),
     );
     frame(&ctx, &mut app, vec![]);
     assert!(app.project_banner.is_none(), "{:?}", app.project_banner);
@@ -20028,12 +20290,12 @@ fn test_run_18_time_remaining_is_shown_during_a_run() {
     let polls: Vec<Vec<String>> = (1..=60).map(|i| iteration_lines(i, 0.5, 0.5)).collect();
     let backend = StubBackend::new().with_output_per_poll(polls);
     queue_stub_backends(&mut app, vec![backend]);
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     let line = |output: &egui::FullOutput| {
         text_list(output)
             .into_iter()
-            .find(|t| t.starts_with(crate::screens::run_monitoring::TIME_REMAINING_LABEL))
+            .find(|t| t.starts_with(crate::screens::run_monitoring::TIME_REMAINING_LABEL.get()))
     };
     let output = frame(&ctx, &mut app, vec![]);
     assert_eq!(
@@ -20261,7 +20523,7 @@ fn test_uix_35_mesh_workspace_cell_pick_opens_the_query_panel() {
     );
     assert!(text.contains("Patch: domain"), "{text}");
     assert!(text.contains("Size: volume 1 m³"), "{text}");
-    assert!(text.contains(crate::cell_query::NO_RESULTS), "{text}");
+    assert!(text.contains(crate::cell_query::NO_RESULTS.get()), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -20480,7 +20742,7 @@ fn test_phy_24_parameters_show_unit_and_range_and_are_saved_with_the_project() {
         &mut app,
         &[
             crate::screens::study_parameters::HEADING,
-            crate::screens::study_parameters::EMPTY_TEXT,
+            crate::screens::study_parameters::EMPTY_TEXT.get(),
         ],
     );
     assert!(text_list(&ctx_empty).iter().any(|i| i == "Add parameter"));
@@ -20591,7 +20853,7 @@ fn test_phy_24_add_button_adds_a_parameter_and_undo_removes_it() {
     let output = frames_until_visible(
         &ctx,
         &mut app,
-        &[crate::screens::study_parameters::EMPTY_TEXT],
+        &[crate::screens::study_parameters::EMPTY_TEXT.get()],
     );
     assert!(text_list(&output).iter().any(|i| i == "Add parameter"));
     press_undo_keys(&ctx, &mut app, true);
@@ -20663,7 +20925,7 @@ fn test_phy_28_study_matrix_preview_shows_24_cases_for_3_by_4_by_2() {
         &mut app,
         &[
             crate::screens::study_matrix::HEADING,
-            crate::screens::study_matrix::EMPTY_TEXT,
+            crate::screens::study_matrix::EMPTY_TEXT.get(),
         ],
     );
     assert!(text_list(&empty).iter().any(|i| i == "Add factor"));
@@ -21316,8 +21578,8 @@ fn test_phy_34_remake_out_of_date_cases_after_confirmation() {
     let output = click(&ctx, &mut app, &output, "Refresh");
     drop(output);
     let label = crate::screens::study_results::REMAKE_LABEL;
-    let output = frames_until_visible(&ctx, &mut app, &[label]);
-    click(&ctx, &mut app, &output, label);
+    let output = frames_until_visible(&ctx, &mut app, &[label.get()]);
+    click(&ctx, &mut app, &output, label.get());
     let output = frames_until_visible(&ctx, &mut app, &["Remake 2 out-of-date cases?"]);
     drop(output);
     let focused = ctx.memory(|m| m.focused());
@@ -21331,19 +21593,19 @@ fn test_phy_34_remake_out_of_date_cases_after_confirmation() {
     frame(&ctx, &mut app, vec![]);
     assert!(!app.study_results.remake_confirm_open());
     assert!(old_result.exists());
-    let output = frames_until_visible(&ctx, &mut app, &[label]);
-    let output = click(&ctx, &mut app, &output, label);
+    let output = frames_until_visible(&ctx, &mut app, &[label.get()]);
+    let output = click(&ctx, &mut app, &output, label.get());
     drop(output);
     let output = frames_until_visible(
         &ctx,
         &mut app,
-        &[crate::screens::study_results::REMAKE_CONFIRM_LABEL],
+        &[crate::screens::study_results::REMAKE_CONFIRM_LABEL.get()],
     );
     click(
         &ctx,
         &mut app,
         &output,
-        crate::screens::study_results::REMAKE_CONFIRM_LABEL,
+        crate::screens::study_results::REMAKE_CONFIRM_LABEL.get(),
     );
     let deadline = std::time::Instant::now() + Duration::from_secs(180);
     while app.study_run.is_some() {
@@ -21489,8 +21751,8 @@ fn test_int_13_merge_with_another_study_writes_one_table() {
         Some(t.clone())
     });
     let label = crate::screens::study_results::MERGE_LABEL;
-    let output = frames_until_visible(&ctx, &mut app, &["3 of 3 cases have results", label]);
-    click(&ctx, &mut app, &output, label);
+    let output = frames_until_visible(&ctx, &mut app, &["3 of 3 cases have results", label.get()]);
+    click(&ctx, &mut app, &output, label.get());
     let _ = frames_until_visible(
         &ctx,
         &mut app,
@@ -21562,14 +21824,14 @@ fn test_num_12_measured_data_on_the_plot_with_a_difference_table() {
         Some(o.clone())
     });
     let label = crate::screens::study_results::MEASURED_LABEL;
-    let output = frames_until_visible(&ctx, &mut app, &["3 of 3 cases have results", label]);
-    click(&ctx, &mut app, &output, label);
+    let output = frames_until_visible(&ctx, &mut app, &["3 of 3 cases have results", label.get()]);
+    click(&ctx, &mut app, &output, label.get());
     let output = frames_until_visible(
         &ctx,
         &mut app,
         &[
             "Measured data: wt.csv, 100 points (Cl against alpha).",
-            crate::screens::study_results::DIFFERENCE_HEADING,
+            crate::screens::study_results::DIFFERENCE_HEADING.get(),
             "Measured (wt.csv)",
         ],
     );
@@ -21577,7 +21839,7 @@ fn test_num_12_measured_data_on_the_plot_with_a_difference_table() {
         &ctx,
         &mut app,
         &output,
-        crate::screens::study_results::DIFFERENCE_EXPORT_LABEL,
+        crate::screens::study_results::DIFFERENCE_EXPORT_LABEL.get(),
     );
     let _ = frames_until_visible(&ctx, &mut app, &["Exported 100 differences to diff.csv."]);
     let csv = std::fs::read_to_string(&out).unwrap();
@@ -21634,8 +21896,8 @@ fn test_int_06_export_and_import_case_setup_text() {
     });
     app.setup_file_open_dialog = Box::new(move |_| Some(f2.clone()));
     let export = crate::screens::case_setup_wizard::SETUP_EXPORT_LABEL;
-    let output = frames_until_visible(&ctx, &mut app, &[export]);
-    click(&ctx, &mut app, &output, export);
+    let output = frames_until_visible(&ctx, &mut app, &[export.get()]);
+    click(&ctx, &mut app, &output, export.get());
     let _ = frames_until_visible(&ctx, &mut app, &["Exported the case setup to setup.toml."]);
     let exported = std::fs::read_to_string(&file).unwrap();
     assert!(
@@ -21654,8 +21916,8 @@ fn test_int_06_export_and_import_case_setup_text() {
     assert_eq!(differing, 1);
     std::fs::write(&file, &edited).unwrap();
     let import = crate::screens::case_setup_wizard::SETUP_IMPORT_LABEL;
-    let output = frames_until_visible(&ctx, &mut app, &[import]);
-    click(&ctx, &mut app, &output, import);
+    let output = frames_until_visible(&ctx, &mut app, &[import.get()]);
+    click(&ctx, &mut app, &output, import.get());
     let _ = frames_until_visible(
         &ctx,
         &mut app,
@@ -21672,8 +21934,8 @@ fn test_int_06_export_and_import_case_setup_text() {
     );
     // A file that is not a setup is refused, naming the file and the fix; nothing changes.
     std::fs::write(&file, "hello = 1\n").unwrap();
-    let output = frames_until_visible(&ctx, &mut app, &[import]);
-    click(&ctx, &mut app, &output, import);
+    let output = frames_until_visible(&ctx, &mut app, &[import.get()]);
+    click(&ctx, &mut app, &output, import.get());
     let _ = frames_until_visible(
         &ctx,
         &mut app,
@@ -21977,10 +22239,10 @@ fn test_pst_11_compare_with_another_run_in_post_processing() {
     );
     let same = dir.join("same");
     write_reference_case(&same);
-    let output = open_s05(&ctx, &mut app, &[COMPARE_HEADING]);
-    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, COMPARE_HEADING);
-    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[COMPARE_PATH_LABEL]);
-    assert!(painted(&output, COMPARE_LABEL));
+    let output = open_s05(&ctx, &mut app, &[COMPARE_HEADING.get()]);
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, COMPARE_HEADING.get());
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[COMPARE_PATH_LABEL.get()]);
+    assert!(painted(&output, COMPARE_LABEL.get()));
 
     let compare = |app: &mut OrionApp, other: &std::path::Path| {
         type_into_field(
@@ -22095,8 +22357,8 @@ fn test_orn_c_004_import_design_point_fills_references_with_sources() {
         Some(f.clone())
     });
     let label = crate::screens::case_setup_wizard::DESIGN_POINT_IMPORT_LABEL;
-    let output = frames_until_visible(&ctx, &mut app, &[label]);
-    click(&ctx, &mut app, &output, label);
+    let output = frames_until_visible(&ctx, &mut app, &[label.get()]);
+    click(&ctx, &mut app, &output, label.get());
     frame(&ctx, &mut app, vec![]);
     let Some(Ok(lines)) = app.case_setup.design_point_note.clone() else {
         panic!("{:?}", app.case_setup.design_point_note);
@@ -22223,7 +22485,7 @@ fn test_int_05_a_plugin_template_shows_in_the_new_project_dialog_and_writes_its_
     let ctx = egui::Context::default();
     app.geometry.new_project_name = "Cavity Plugin".to_string();
     let output = frames_until_visible(&ctx, &mut app, &["New Project"]);
-    click_new_project(&ctx, &mut app, &output, UNSAVED_DISCARD);
+    click_new_project(&ctx, &mut app, &output, UNSAVED_DISCARD.get());
     // The dialog read the plugins when it opened; this test points it at the sample.
     app.geometry.plugins_found = Some(crate::plugins::load_all(&plugins));
     let output = frames_until_visible(&ctx, &mut app, &["Create", "Empty project"]);
@@ -22242,7 +22504,11 @@ fn test_int_05_a_plugin_template_shows_in_the_new_project_dialog_and_writes_its_
     let output = frames_until_visible(&ctx, &mut app, &["Create"]);
     assert!(app.geometry.new_project_plugin_template.is_some());
     click(&ctx, &mut app, &output, "Create");
-    frames_until_visible(&ctx, &mut app, &[crate::screens::template_picker::HEADING]);
+    frames_until_visible(
+        &ctx,
+        &mut app,
+        &[crate::screens::template_picker::HEADING.get()],
+    );
     let case = crate::project::case_dir(&dir, "Cavity Plugin");
     for f in ["system/controlDict", "system/blockMeshDict", "0/U", "0/p"] {
         assert!(case.join(f).is_file(), "the plugin template wrote no {f}");
@@ -22281,10 +22547,14 @@ fn test_prj_02_new_project_from_a_template_writes_the_case_folder() {
     app.geometry.new_project_name = "Wing Template".to_string();
     app.geometry.new_project_template = Some(CaseTemplate::ExternalAerodynamics);
     let output = frames_until_visible(&ctx, &mut app, &["New Project"]);
-    click_new_project(&ctx, &mut app, &output, UNSAVED_DISCARD);
+    click_new_project(&ctx, &mut app, &output, UNSAVED_DISCARD.get());
     let output = frames_until_visible(&ctx, &mut app, &["Create"]);
     click(&ctx, &mut app, &output, "Create");
-    frames_until_visible(&ctx, &mut app, &[crate::screens::template_picker::HEADING]);
+    frames_until_visible(
+        &ctx,
+        &mut app,
+        &[crate::screens::template_picker::HEADING.get()],
+    );
     let case = crate::project::case_dir(&dir, "Wing Template");
     assert_eq!(app.mesh.case_dir, case);
     for f in ["system/controlDict", "system/blockMeshDict", "0/U"] {
@@ -22301,13 +22571,13 @@ fn test_prj_02_new_project_from_a_template_writes_the_case_folder() {
     let output = frames_until_visible(
         &ctx,
         &mut app,
-        &[crate::screens::template_picker::DISMISS_LABEL],
+        &[crate::screens::template_picker::DISMISS_LABEL.get()],
     );
     click(
         &ctx,
         &mut app,
         &output,
-        crate::screens::template_picker::DISMISS_LABEL,
+        crate::screens::template_picker::DISMISS_LABEL.get(),
     );
     frame(&ctx, &mut app, vec![]);
     assert!(app.template_note.is_none());
@@ -22320,7 +22590,7 @@ fn test_prj_02_new_project_from_a_template_writes_the_case_folder() {
     app.geometry.new_project_name = "Empty One".to_string();
     app.geometry.new_project_template = None;
     let output = frames_until_visible(&ctx, &mut app, &["New Project"]);
-    click_new_project(&ctx, &mut app, &output, UNSAVED_DISCARD);
+    click_new_project(&ctx, &mut app, &output, UNSAVED_DISCARD.get());
     let output = frames_until_visible(&ctx, &mut app, &["Create"]);
     click(&ctx, &mut app, &output, "Create");
     frame(&ctx, &mut app, vec![]);
@@ -22379,13 +22649,13 @@ fn test_ver_23_ten_update_offers_during_a_run_warn_and_leave_it_running() {
         app.show_about = true;
         let output = frames_until_visible(&ctx, &mut app, &["Check for Updates"]);
         click(&ctx, &mut app, &output, "Check for Updates");
-        frames_until_visible(&ctx, &mut app, &[INSTALL_LABEL]);
+        frames_until_visible(&ctx, &mut app, &[INSTALL_LABEL.get()]);
         // The dialog takes its final size over its first frames.
         frame(&ctx, &mut app, vec![]);
         let output = frame(&ctx, &mut app, vec![]);
-        assert!(painted(&output, RUN_ACTIVE_WARNING), "trial {trial}");
+        assert!(painted(&output, RUN_ACTIVE_WARNING.get()), "trial {trial}");
         assert!(painted(&output, "What changed."), "trial {trial}");
-        click(&ctx, &mut app, &output, INSTALL_LABEL);
+        click(&ctx, &mut app, &output, INSTALL_LABEL.get());
         while app.update.busy() {
             std::thread::sleep(Duration::from_millis(2));
             frame(&ctx, &mut app, vec![]);

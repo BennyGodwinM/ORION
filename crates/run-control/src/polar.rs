@@ -134,19 +134,16 @@ pub(crate) fn entry<'a>(body: &'a str, key: &str) -> Option<&'a str> {
 
 /// The freestream velocity: `0/U`'s `internalField uniform (x y z);`.
 pub fn read_freestream(case_dir: &Path) -> Result<[f64; 3], String> {
-    let text = std::fs::read_to_string(case_dir.join("0").join("U")).map_err(|e| {
-        format!("could not read 0/U ({e}); export the polar from a case folder ORION set up")
-    })?;
+    let text = std::fs::read_to_string(case_dir.join("0").join("U"))
+        .map_err(|e| ui_text::tr!("run_control.polar.could_not_read_0_u_export", e = e))?;
     let value = entry(&text, "internalField")
         .and_then(|v| v.strip_prefix("uniform"))
         .and_then(parse_vector)
         .ok_or_else(|| {
-            "0/U has no 'internalField uniform (x y z)' freestream; set the inflow in Case Setup \
-             and write the case again"
-                .to_string()
+            ui_text::tr!("run_control.polar.n_0_u_has_no_internalfield_uniform").to_string()
         })?;
     if norm(value) <= 0.0 || !value.iter().all(|c| c.is_finite()) {
-        return Err("0/U's freestream velocity is zero; set a non-zero inflow speed".into());
+        return Err(ui_text::tr!("run_control.polar.n_0_u_s_freestream_velocity_is").into());
     }
     Ok(value)
 }
@@ -154,29 +151,41 @@ pub fn read_freestream(case_dir: &Path) -> Result<[f64; 3], String> {
 /// The `forceCoeffs` object's references from `system/controlDict` (ORION writes it as
 /// `forceCoeffs1`; another `type forceCoeffs;` entry is used when that one is missing).
 pub fn read_references(case_dir: &Path) -> Result<CaseReferences, String> {
-    let text = std::fs::read_to_string(case_dir.join("system").join("controlDict"))
-        .map_err(|e| format!("could not read system/controlDict ({e}); is this a case folder?"))?;
+    let text =
+        std::fs::read_to_string(case_dir.join("system").join("controlDict")).map_err(|e| {
+            ui_text::tr!(
+                "run_control.polar.could_not_read_system_controldict_is",
+                e = e
+            )
+        })?;
     let names = case_writer::functions_entry_names(&text);
     let body = names
         .iter()
         .filter_map(|n| case_writer::functions_entry_body(&text, n))
         .find(|b| entry(b, "type") == Some("forceCoeffs"))
         .ok_or_else(|| {
-            "system/controlDict has no forceCoeffs function object; turn on force coefficients \
-             in Case Setup (reference area and length) and run the case again"
-                .to_string()
+            ui_text::tr!("run_control.polar.system_controldict_has_no_forcecoeffs").to_string()
         })?;
     let num = |key: &str| -> Result<f64, String> {
         entry(body, key)
             .and_then(|v| v.parse::<f64>().ok())
-            .ok_or_else(|| format!("the forceCoeffs object has no numeric '{key}'"))
+            .ok_or_else(|| {
+                ui_text::tr!(
+                    "run_control.polar.the_forcecoeffs_object_has_no_numeric",
+                    key = key
+                )
+            })
     };
     let vec = |key: &str| -> Result<[f64; 3], String> {
-        entry(body, key)
-            .and_then(parse_vector)
-            .ok_or_else(|| format!("the forceCoeffs object has no '{key} (x y z)'"))
+        entry(body, key).and_then(parse_vector).ok_or_else(|| {
+            ui_text::tr!(
+                "run_control.polar.the_forcecoeffs_object_has_no_x",
+                key = key
+            )
+        })
     };
     Ok(CaseReferences {
+        // not-ui-text: forceCoeffs keyword
         a_ref_m2: num("Aref")?,
         l_ref_m: num("lRef")?,
         mag_u_inf_mps: num("magUInf")?,
@@ -201,7 +210,9 @@ pub fn wind_axis_coefficients(
 ) -> Result<(f64, f64), String> {
     let (nd, nl, nu) = (norm(drag_dir), norm(lift_dir), norm(u));
     if nd <= 0.0 || nl <= 0.0 || nu <= 0.0 {
-        return Err("dragDir, liftDir and the freestream must be non-zero".into());
+        return Err(
+            ui_text::tr!("run_control.polar.dragdir_liftdir_and_the_freestream_must").into(),
+        );
     }
     let (d, l, u) = (
         scale(drag_dir, 1.0 / nd),
@@ -209,16 +220,14 @@ pub fn wind_axis_coefficients(
         scale(u, 1.0 / nu),
     );
     if dot(d, l).abs() > 1e-6 {
-        return Err("dragDir and liftDir are not perpendicular".into());
+        return Err(
+            ui_text::tr!("run_control.polar.dragdir_and_liftdir_are_not_perpendicular").into(),
+        );
     }
     // Component of u out of the lift-drag plane.
     let in_plane = dot(u, d).powi(2) + dot(u, l).powi(2);
     if (1.0 - in_plane).abs() > 1e-6 {
-        return Err(
-            "the freestream is not in the lift-drag plane (sideslip); the polar export needs \
-             zero sideslip"
-                .into(),
-        );
+        return Err(ui_text::tr!("run_control.polar.the_freestream_is_not_in_the").into());
     }
     let force = [
         cd * d[0] + cl * l[0],
@@ -261,12 +270,11 @@ pub fn read_case_point(case_dir: &Path) -> Result<PolarPoint, String> {
         .unwrap_or_else(|| "case".into());
     let refs = read_references(case_dir)?;
     let u = read_freestream(case_dir)?;
-    let file = find_force_coeffs_file(case_dir).ok_or_else(|| {
-        "no forceCoeffs output under postProcessing/; run the case to completion first".to_string()
-    })?;
+    let file = find_force_coeffs_file(case_dir)
+        .ok_or_else(|| ui_text::tr!("run_control.polar.no_forcecoeffs_output_under").to_string())?;
     let samples: Vec<ForceCoeffSample> = read_force_coeffs_samples(&file).unwrap_or_default();
     if samples.is_empty() {
-        return Err("the forceCoeffs output has no data rows; run the case first".into());
+        return Err(ui_text::tr!("run_control.polar.the_forcecoeffs_output_has_no_data").into());
     }
     let tail = &samples[samples.len().saturating_sub(SETTLE_WINDOW)..];
     let mut cls = Vec::with_capacity(tail.len());
@@ -403,32 +411,26 @@ pub fn build_polar(mut points: Vec<PolarPoint>) -> Polar {
                 && close(r.l_ref_m, r0.l_ref_m)
                 && (0..3).all(|i| close(r.cof_r_m[i], r0.cof_r_m[i])))
             {
-                warnings.push(format!(
-                    "case '{}' uses different reference area, length or moment centre from '{}'; \
-                     its coefficients are not on the same basis",
-                    p.case, first.case
+                warnings.push(ui_text::tr!(
+                    "run_control.polar.case_uses_different_reference_area_length",
+                    case = p.case,
+                    case2 = first.case
                 ));
             }
         }
     }
     for p in points.iter().filter(|p| !p.converged) {
-        warnings.push(format!(
-            "case '{}' has not settled (CL/CD still changing over its last {} samples); run it \
-             longer before relying on it",
-            p.case, SETTLE_WINDOW
+        warnings.push(ui_text::tr!(
+            "run_control.polar.case_has_not_settled_cl_cd",
+            case = p.case,
+            value = SETTLE_WINDOW
         ));
     }
     let fit = fit_polar(&points);
     if fit.is_none() && points.len() >= 2 {
-        warnings.push(
-            "no drag polar could be fitted (CD does not rise with CL^2 over these cases); \
-             aero_cfd.toml was not written"
-                .into(),
-        );
+        warnings.push(ui_text::tr!("run_control.polar.no_drag_polar_could_be_fitted").into());
     } else if points.len() < 2 {
-        warnings.push(
-            "a polar fit needs at least two angles of attack; aero_cfd.toml was not written".into(),
-        );
+        warnings.push(ui_text::tr!("run_control.polar.a_polar_fit_needs_at_least").into());
     }
     Polar {
         points,
@@ -447,6 +449,7 @@ fn csv_field(s: &str) -> String {
 
 /// `polar.csv`: `# ` comment lines with the configuration identity (MIL-03), a header row,
 /// then one row per case in alpha order.
+// not-ui-text-block: writes polar.csv
 pub fn polar_csv(polar: &Polar, producer: &Producer) -> String {
     let openfoam = polar
         .points
@@ -489,6 +492,7 @@ pub fn polar_csv(polar: &Polar, producer: &Producer) -> String {
 }
 
 /// `polar.json`: schema `orion-polar` 1.0 (see `docs/contracts/polar-format.md`).
+// not-ui-text-block: writes polar.json
 pub fn polar_json(polar: &Polar, producer: &Producer) -> String {
     let refs = polar.points.first().map(|p| {
         let r = p.references;
@@ -576,6 +580,7 @@ fn toml_string(s: &str) -> String {
 
 /// `aero_cfd.toml`: the `[aero_cfd]` table AVIDES reads into its project file, or `None` when
 /// there is no fit or AVIDES would refuse it.
+// not-ui-text-block: writes aero_cfd.toml
 pub fn aero_cfd_toml(polar: &Polar, producer: &Producer) -> Option<String> {
     let (orion_version, created_utc) = (producer.orion_version, producer.created_utc);
     let fit = polar.fit.filter(avides_accepts)?;

@@ -45,6 +45,7 @@ const TOP_FLAP: [usize; 3] = [5, 4, 7];
 /// The same over the bottom face (diagonal `0-2`): new open edge `1-3`.
 const BOTTOM_FLAP: [usize; 3] = [1, 0, 3];
 
+// not-ui-text-block: STL file
 fn facet(out: &mut String, corners: &[[f32; 3]; 8], tri: [usize; 3]) {
     out.push_str("facet normal 0 0 0\n  outer loop\n");
     for i in tri {
@@ -55,6 +56,7 @@ fn facet(out: &mut String, corners: &[[f32; 3]; 8], tri: [usize; 3]) {
 }
 
 /// The TOR-01-puC1MPt fixture as ASCII STL text (see the module doc).
+// not-ui-text-block: STL file
 pub fn two_overlapping_parts_with_gaps_stl() -> String {
     let mut out = String::from("solid two_parts\n");
     // Part A: 4 mm box at the origin, bottom face missing, one flap on top.

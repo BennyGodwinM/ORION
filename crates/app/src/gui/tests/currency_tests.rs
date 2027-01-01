@@ -93,7 +93,7 @@ fn test_tor_06_7j3ftmm_s02_s04_s05_each_name_the_change() {
         app.active_tab = tab;
         let output = frames_until_visible(&ctx, &mut app, &[&expected]);
         assert!(
-            painted(&output, crate::mesh_currency::NOTICE_HEADING),
+            painted(&output, crate::mesh_currency::NOTICE_HEADING.get()),
             "{screen} has the heading: {:?}",
             text_list(&output)
         );
@@ -172,20 +172,20 @@ fn test_tor_06_7j3ftmm_credibility_record_is_marked_in_its_card_and_attached_lin
     assert!(!app
         .post_processing
         .report_text()
-        .contains(OUT_OF_DATE_MESH_FLAG));
+        .contains(OUT_OF_DATE_MESH_FLAG.get()));
 
     suppress_change_4(&mut app);
 
     // The attached lines (and so the report preview and the exported report) carry the flag.
     let lines = app.post_processing.attached_credibility.clone().unwrap();
     assert!(
-        lines[1].starts_with(OUT_OF_DATE_MESH_FLAG) && lines[1].contains("change #4"),
+        lines[1].starts_with(OUT_OF_DATE_MESH_FLAG.get()) && lines[1].contains("change #4"),
         "{lines:?}"
     );
     assert!(app
         .post_processing
         .report_text()
-        .contains(OUT_OF_DATE_MESH_FLAG));
+        .contains(OUT_OF_DATE_MESH_FLAG.get()));
 
     // The card says so on screen (S-06, with the record of the run open).
     let flag = lines[1].clone();
@@ -209,7 +209,7 @@ fn test_tor_06_7j3ftmm_credibility_record_is_marked_in_its_card_and_attached_lin
     assert!(!app
         .post_processing
         .report_text()
-        .contains(OUT_OF_DATE_MESH_FLAG));
+        .contains(OUT_OF_DATE_MESH_FLAG.get()));
     assert_eq!(
         app.history_trust
             .credibility
@@ -234,10 +234,10 @@ fn test_tor_06_cgm1u0g_run_is_refused_on_an_out_of_date_mesh() {
     let taken = queue_stub_backends(&mut app, vec![backend]);
     suppress_change_4(&mut app);
     app.active_tab = 3;
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
 
     // When the user clicks "Run".
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     let output = frame(&ctx, &mut app, vec![]);
 
     // Then no solver run starts...
@@ -271,14 +271,14 @@ fn test_tor_06_cgm1u0g_f5_is_refused_and_its_action_opens_the_mesh_workspace() {
     let taken = queue_stub_backends(&mut app, vec![backend]);
     suppress_change_4(&mut app);
     app.active_tab = 3;
-    frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
 
     app.run_command();
     assert_eq!(taken.load(Ordering::SeqCst), 0);
-    let output = frames_until_visible(&ctx, &mut app, &[currency::GO_TO_MESH_LABEL]);
+    let output = frames_until_visible(&ctx, &mut app, &[currency::GO_TO_MESH_LABEL.get()]);
     assert!(any_text_contains(&output, "change #4"));
 
-    click(&ctx, &mut app, &output, currency::GO_TO_MESH_LABEL);
+    click(&ctx, &mut app, &output, currency::GO_TO_MESH_LABEL.get());
     assert_eq!(app.active_tab, 1, "the Mesh Workspace is open");
     assert_eq!(app.run_monitoring.state, RunScreenState::Empty);
     assert_eq!(taken.load(Ordering::SeqCst), 0);
@@ -288,7 +288,7 @@ fn test_tor_06_cgm1u0g_f5_is_refused_and_its_action_opens_the_mesh_workspace() {
     app.run_monitoring
         .show_refusal(app.out_of_date_refusal().unwrap());
     app.mesh.out_of_date = None;
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
     assert!(!any_text_contains(&output, "Cannot run the solver"));
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -305,8 +305,8 @@ fn test_run_is_not_refused_on_a_current_mesh() {
     // only the currency rule is under test.
     app.mesh.override_recorded = true;
     app.active_tab = 3;
-    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
     assert_eq!(taken.load(Ordering::SeqCst), 1);
     let _ = std::fs::remove_dir_all(&dir);
 }

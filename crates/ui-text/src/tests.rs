@@ -76,3 +76,17 @@ fn test_uix_41_a_language_folder_is_read_without_a_code_change() {
     });
     assert_eq!(problems.len(), 2, "{problems:?}");
 }
+
+#[test]
+fn a_shown_text_is_traced_back_to_its_english() {
+    let (id, (_, english)) = ENGLISH
+        .iter()
+        .enumerate()
+        .find(|(_, (_, text))| text.chars().filter(|c| c.is_alphabetic()).count() > 8)
+        .unwrap();
+    with_language(longer_language(), || {
+        assert_eq!(english_of(get(id)), *english);
+        assert_eq!(english_of("no such text"), "no such text");
+    });
+    assert_eq!(english_of(english), *english);
+}

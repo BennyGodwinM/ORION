@@ -90,8 +90,12 @@ impl ForceMethod {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::SurfaceIntegral => "surface integral",
-            Self::MomentumBalance => "momentum balance",
+            Self::SurfaceIntegral => {
+                ui_text::tr!("post_processing.domain_balance.surface_integral")
+            }
+            Self::MomentumBalance => {
+                ui_text::tr!("post_processing.domain_balance.momentum_balance")
+            }
         }
     }
 }
@@ -127,26 +131,23 @@ impl ForceComparison {
     /// The comparison as report lines.
     pub fn report(&self, method: ForceMethod) -> String {
         let d = self.direction;
-        let mut out = format!(
-            "Force on the walls along ({:.4}, {:.4}, {:.4}):\n  Pressure force: {:.6e} N\n  \
-             Viscous force: {:.6e} N\n  Total, surface integral: {:.6e} N\n  Total, momentum \
-             balance: {:.6e} N\n  Difference: {:.3} percent\n  Selected method ({}): {:.6e} N\n",
-            d[0],
-            d[1],
-            d[2],
-            self.pressure,
-            self.viscous,
-            self.surface_total,
-            self.momentum_balance,
-            self.difference_percent,
-            method.label(),
-            self.selected(method)
+        let mut out = ui_text::tr!(
+            "post_processing.domain_balance.force_on_the_walls_along_pressure",
+            d = format!("{:.4}", d[0]),
+            d2 = format!("{:.4}", d[1]),
+            d3 = format!("{:.4}", d[2]),
+            pressure = format!("{:.6e}", self.pressure),
+            viscous = format!("{:.6e}", self.viscous),
+            surface_total = format!("{:.6e}", self.surface_total),
+            momentum_balance = format!("{:.6e}", self.momentum_balance),
+            difference_percent = format!("{:.3}", self.difference_percent),
+            label = method.label(),
+            method = format!("{:.6e}", self.selected(method))
         );
         if !self.viscous_included {
-            out.push_str(
-                "  The viscous force is zero because there is no wallShearStress field. Run \
-                 'postProcess -func wallShearStress -latestTime' to add it.\n",
-            );
+            out.push_str(ui_text::tr!(
+                "post_processing.domain_balance.the_viscous_force_is_zero_because"
+            ));
         }
         out
     }
@@ -158,9 +159,10 @@ impl MomentumBalance {
     pub fn force_comparison(&self, direction: [f64; 3]) -> Result<ForceComparison, String> {
         let len = norm(direction);
         if !len.is_finite() || len == 0.0 {
-            return Err(
-                "The force direction has no length. Give a direction such as 1,0,0.".to_string(),
-            );
+            return Err(ui_text::tr!(
+                "post_processing.domain_balance.the_force_direction_has_no_length"
+            )
+            .to_string());
         }
         let d = direction.map(|c| c / len);
         let dot = |v: [f64; 3]| v[0] * d[0] + v[1] * d[1] + v[2] * d[2];
@@ -264,8 +266,7 @@ pub fn energy_balance(faces: &[BoundaryFaceState], cp: f64) -> EnergyBalance {
     for f in faces.iter().filter(|f| f.kind == FaceKind::Open) {
         let Some(t) = f.temperature else {
             return EnergyBalance::NotComputed(
-                "the temperature field T has no value on an open patch. Run a compressible \
-                 solver that writes T, then check again."
+                ui_text::tr!("post_processing.domain_balance.the_temperature_field_t_has_no")
                     .into(),
             );
         };
@@ -294,35 +295,46 @@ impl DomainBalance {
     pub fn report(&self) -> String {
         let m = &self.momentum;
         let v = |x: [f64; 3]| format!("({:.4e}, {:.4e}, {:.4e}) N", x[0], x[1], x[2]);
-        let mut out = format!(
-            "Momentum balance (steady): imbalance {:.3} percent\n",
-            m.imbalance_percent
+        let mut out = ui_text::tr!(
+            "post_processing.domain_balance.momentum_balance_steady_imbalance_percent",
+            imbalance_percent = format!("{:.3}", m.imbalance_percent)
         );
-        out.push_str(&format!("  Residual: {}\n", v(m.residual)));
-        out.push_str(&format!("  Momentum flux out: {}\n", v(m.flux_out)));
-        out.push_str(&format!(
-            "  Pressure force of open and symmetry patches: {}\n",
-            v(m.plane_and_open_pressure)
+        out.push_str(&ui_text::tr!(
+            "post_processing.domain_balance.residual",
+            residual = v(m.residual)
         ));
-        out.push_str(&format!("  Force on the walls: {}\n", v(m.wall_force)));
+        out.push_str(&ui_text::tr!(
+            "post_processing.domain_balance.momentum_flux_out",
+            flux_out = v(m.flux_out)
+        ));
+        out.push_str(&ui_text::tr!(
+            "post_processing.domain_balance.pressure_force_of_open_and_symmetry",
+            plane_and_open_pressure = v(m.plane_and_open_pressure)
+        ));
+        out.push_str(&ui_text::tr!(
+            "post_processing.domain_balance.force_on_the_walls",
+            wall_force = v(m.wall_force)
+        ));
         if !m.viscous_included {
-            out.push_str(
-                "  The wall force is the pressure part only, as there is no wallShearStress \
-                 field. Run 'postProcess -func wallShearStress -latestTime' for the viscous part.\n",
-            );
+            out.push_str(ui_text::tr!(
+                "post_processing.domain_balance.the_wall_force_is_the_pressure"
+            ));
         }
         match &self.energy {
             EnergyBalance::Computed {
                 inflow,
                 outflow,
                 imbalance_percent,
-            } => out.push_str(&format!(
-                "Energy balance (adiabatic walls): total enthalpy in {inflow:.4e} W, out \
-                 {outflow:.4e} W: imbalance {imbalance_percent:.3} percent\n"
+            } => out.push_str(&ui_text::tr!(
+                "post_processing.domain_balance.energy_balance_adiabatic_walls_total",
+                inflow = format!("{:.4e}", inflow),
+                outflow = format!("{:.4e}", outflow),
+                imbalance_percent = format!("{:.3}", imbalance_percent)
             )),
-            EnergyBalance::NotComputed(why) => {
-                out.push_str(&format!("Energy balance: not computed, {why}\n"))
-            }
+            EnergyBalance::NotComputed(why) => out.push_str(&ui_text::tr!(
+                "post_processing.domain_balance.energy_balance_not_computed",
+                why = why
+            )),
         }
         out
     }
@@ -404,46 +416,50 @@ pub fn domain_balance(
     density: f64,
     compressible: bool,
 ) -> Result<DomainBalance, String> {
-    let time = crate::field_reader::find_latest_time_dir(case_dir)
-        .ok_or("The case has no written result. Run the solver in the case first.")?;
+    let time = crate::field_reader::find_latest_time_dir(case_dir).ok_or(ui_text::tr!(
+        "post_processing.domain_balance.the_case_has_no_written_result"
+    ))?;
     let mesh_error = |what: &str, e: crate::foam_files::FileError| {
-        format!(
-            "The mesh {what} could not be read ({}). Make the mesh first.",
-            e.problem()
+        ui_text::tr!(
+            "post_processing.domain_balance.the_mesh_could_not_be_read",
+            what = what,
+            problem = e.problem()
         )
     };
     let boundary_text = std::fs::read_to_string(case_dir.join("constant/polyMesh/boundary"))
         .map_err(|e| {
-            format!(
-                "The case has no readable constant/polyMesh/boundary ({}). Make the mesh first.",
-                e.kind()
+            ui_text::tr!(
+                "post_processing.domain_balance.the_case_has_no_readable_constant",
+                kind = e.kind()
             )
         })?;
     let defs = parse_boundary(&strip_comments(&boundary_text)).map_err(|_| {
-        "The mesh boundary file could not be read. Make the mesh again.".to_string()
+        ui_text::tr!("post_processing.domain_balance.the_mesh_boundary_file_could_not").to_string()
     })?;
     let points = crate::foam_files::read_points(&case_dir.join("constant/polyMesh/points"))
         .map_err(|e| mesh_error("points", e))?;
     let faces = crate::foam_files::read_faces(&case_dir.join("constant/polyMesh/faces"))
         .map_err(|e| mesh_error("faces", e))?;
     let owner = crate::foam_files::read_labels(&case_dir.join("constant/polyMesh/owner"))
-        .map_err(|e| mesh_error("owner list", e))?;
+        .map_err(|e| mesh_error(ui_text::tr!("post_processing.domain_balance.owner_list"), e))?;
     let cells = owner.iter().copied().max().map_or(0, |m| m + 1);
-    let fields = crate::field_reader::read_result_fields(&time)
-        .map_err(|_| "The result fields could not be read. Run the solver again.".to_string())?;
-    let p_cell = fields
-        .scalar_values("p", cells)
-        .ok_or("The pressure field p could not be read. Run the solver again.")?;
-    let u_cell = fields
-        .vector_values("U", cells)
-        .ok_or("The velocity field U could not be read. Run the solver again.")?;
+    let fields = crate::field_reader::read_result_fields(&time).map_err(|_| {
+        ui_text::tr!("post_processing.domain_balance.the_result_fields_could_not_be").to_string()
+    })?;
+    let p_cell = fields.scalar_values("p", cells).ok_or(ui_text::tr!(
+        "post_processing.domain_balance.the_pressure_field_p_could_not"
+    ))?;
+    let u_cell = fields.vector_values("U", cells).ok_or(ui_text::tr!(
+        "post_processing.domain_balance.the_velocity_field_u_could_not"
+    ))?;
     let read_text = |name: &str| -> Result<String, String> {
         crate::foam_files::read_boundary_field_text(&time.join(name))
             .map(|t| strip_comments(&t))
             .map_err(|e| {
-                format!(
-                    "The field {name} could not be read ({}). Run the solver so that it writes {name}.",
-                    e.problem()
+                ui_text::tr!(
+                    "post_processing.domain_balance.the_field_could_not_be_read",
+                    name = name,
+                    problem = e.problem()
                 )
             })
     };
@@ -481,9 +497,9 @@ pub fn domain_balance(
         let u = patch_vectors(&u_text, &def.name, n);
         let phi = if kind == FaceKind::Open {
             Some(patch_scalars(&phi_text, &def.name, n).ok_or_else(|| {
-                format!(
-                    "The flux of patch '{}' has no readable values. Run the solver again.",
-                    def.name
+                ui_text::tr!(
+                    "post_processing.domain_balance.the_flux_of_patch_has_no",
+                    def = def.name
                 )
             })?)
         } else {
@@ -494,12 +510,12 @@ pub fn domain_balance(
             .and_then(|text| patch_scalars(text, &def.name, n));
         let wall_shear = shear.as_ref().and_then(|m| m.get(&def.name));
         for (k, face_index) in range.enumerate() {
-            let face = faces
-                .get(face_index)
-                .ok_or("The mesh faces do not match the boundary file. Make the mesh again.")?;
-            let cell = *owner
-                .get(face_index)
-                .ok_or("The mesh owner list does not match the faces. Make the mesh again.")?;
+            let face = faces.get(face_index).ok_or(ui_text::tr!(
+                "post_processing.domain_balance.the_mesh_faces_do_not_match"
+            ))?;
+            let cell = *owner.get(face_index).ok_or(ui_text::tr!(
+                "post_processing.domain_balance.the_mesh_owner_list_does_not"
+            ))?;
             let a = area_vector(&points, face);
             let area = polygon_area(&points, face);
             let p_face = p.as_ref().map(|v| v[k]).unwrap_or_else(|| p_cell[cell]) * density;
@@ -522,19 +538,19 @@ pub fn domain_balance(
     }
     if !states.iter().any(|s| s.kind == FaceKind::Open) {
         return Err(
-            "The case has no open patch (inlet or outlet), so there is no flow to balance.".into(),
+            ui_text::tr!("post_processing.domain_balance.the_case_has_no_open_patch").into(),
         );
     }
     let momentum = momentum_balance(&states, shear.is_some());
     let energy = if !compressible {
         EnergyBalance::NotComputed(
-            "this solver does not solve an energy equation. Use a compressible solver to get an energy balance.".into(),
+            ui_text::tr!("post_processing.domain_balance.this_solver_does_not_solve_an").into(),
         )
     } else if let Some(cp) = constant_cp(case_dir) {
         energy_balance(&states, cp)
     } else {
         EnergyBalance::NotComputed(
-            "the thermophysical model is not a constant-Cp one (hConst or eConst). Set a constant-Cp thermo, or check the energy balance by hand.".into(),
+            ui_text::tr!("post_processing.domain_balance.the_thermophysical_model_is_not_a").into(),
         )
     };
     Ok(DomainBalance { momentum, energy })

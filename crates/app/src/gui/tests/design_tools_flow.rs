@@ -39,17 +39,17 @@ fn test_num_11_the_design_buttons_make_a_design_and_use_it_as_study_cases() {
     WINDOW_SIZE.with(|s| s.set(HISTORY_TALL));
     add_parameter(&mut app, "alpha", study::ParameterKind::Alpha, "0", "");
     let mut clock = 1.0;
-    for heading in [dt::HEADING, dt::LHS_HEADING] {
+    for heading in [dt::HEADING, dt::LHS_HEADING.get()] {
         click_text(&ctx, &mut app, &mut clock, heading);
     }
     app.design_tools.lhs_vars = "alpha=-2:8".into();
     app.design_tools.lhs_samples = "6".into();
-    click_text(&ctx, &mut app, &mut clock, dt::LHS_WRITE_LABEL);
+    click_text(&ctx, &mut app, &mut clock, dt::LHS_WRITE_LABEL.get());
     assert_eq!(app.design_tools.lhs_cases.len(), 6);
     let note = app.design_tools.lhs_note.clone().unwrap().unwrap();
     assert!(note.contains("6 samples"), "{note}");
     // Use in study puts the six cases into the study matrix as a list of cases.
-    click_text(&ctx, &mut app, &mut clock, dt::LHS_USE_LABEL);
+    click_text(&ctx, &mut app, &mut clock, dt::LHS_USE_LABEL.get());
     assert_eq!(app.case_setup.study.matrix.case_rows.len(), 6);
     assert!(app.case_setup.study.matrix.case_rows[0].starts_with("alpha"));
     let _ = std::fs::remove_dir_all(dir);
@@ -63,11 +63,11 @@ fn test_prj_03_the_branch_button_branches_the_projects_case() {
     let case = app.mesh.case_dir.clone();
     crate::branch_case::tests::make_case(&case, 2048);
     let mut clock = 1.0;
-    for heading in [dt::HEADING, dt::BRANCH_HEADING] {
+    for heading in [dt::HEADING, dt::BRANCH_HEADING.get()] {
         click_text(&ctx, &mut app, &mut clock, heading);
     }
     app.design_tools.branch_value = "35".into();
-    click_text(&ctx, &mut app, &mut clock, dt::BRANCH_LABEL);
+    click_text(&ctx, &mut app, &mut clock, dt::BRANCH_LABEL.get());
     for _ in 0..200 {
         std::thread::sleep(Duration::from_millis(25));
         clock += 0.1;

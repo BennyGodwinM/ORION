@@ -33,7 +33,11 @@ pub fn gather(
         (!a.is_empty()).then(|| a.to_string())
     };
     let mut activities = vec![Activity {
-        what: format!("Solver run {} ({})", run.id, run.status.label()),
+        what: ui_text::tr!(
+            "vv_inputs.solver_run",
+            id = run.id,
+            label = run.status.label()
+        ),
         date: Some(run.started_at.clone()),
         author: author.clone(),
     }];
@@ -63,16 +67,16 @@ pub fn gather(
     }
     if let Some(file) = run_control::force_coeffs::find_force_coeffs_file(case_dir) {
         data_sources.push(DataSource {
-            name: format!(
-                "Force coefficients of the run: {}",
-                file.file_name().unwrap_or_default().to_string_lossy()
+            name: ui_text::tr!(
+                "vv_inputs.force_coefficients_of_the_run",
+                file = file.file_name().unwrap_or_default().to_string_lossy()
             ),
             date: modified(&file),
         });
     }
     for (what, rel) in [
-        ("Case setup", "system/controlDict"),
-        ("Mesh", "constant/polyMesh/owner"),
+        (ui_text::tr!("vv_inputs.case_setup"), "system/controlDict"),
+        (ui_text::tr!("vv_inputs.mesh"), "constant/polyMesh/owner"),
     ] {
         let path = case_dir.join(rel);
         if path.is_file() {
@@ -83,18 +87,26 @@ pub fn gather(
         }
     }
 
-    let mut versions = vec![format!("ORION v{ORION_VERSION}")];
+    let mut versions = vec![ui_text::tr!(
+        "vv_inputs.orion_v",
+        ORION_VERSION = ORION_VERSION
+    )];
     versions.push(match OpenFoamIdentity::from_case(case_dir) {
-        Some(id) => format!("OpenFOAM {} ({})", id.version, id.flavour),
-        None => "OpenFOAM: no solver log names a version".to_string(),
+        Some(id) => ui_text::tr!(
+            "vv_inputs.openfoam",
+            version = id.version,
+            flavour = id.flavour
+        ),
+        None => ui_text::tr!("vv_inputs.openfoam_no_solver_log_names_a").to_string(),
     });
     if let Some(solver) = run.summary.solver.as_deref().filter(|s| !s.is_empty()) {
-        versions.push(format!("Solver: {solver}"));
+        versions.push(ui_text::tr!("vv_inputs.solver", solver = solver));
     }
     if let Some(inputs) = &run.inputs {
-        versions.push(format!(
-            "Case inputs: {} files, SHA-256 {}",
-            inputs.files, inputs.inputs_sha256
+        versions.push(ui_text::tr!(
+            "vv_inputs.case_inputs_files_sha_256",
+            files = inputs.files,
+            inputs_sha256 = inputs.inputs_sha256
         ));
     }
     versions.extend(
@@ -102,9 +114,9 @@ pub fn gather(
             .into_iter()
             .filter(|l| l.contains("turbulence"))
             .map(|l| {
-                format!(
-                    "Model:{}",
-                    l.trim_start_matches(' ').trim_start_matches("turbulence")
+                ui_text::tr!(
+                    "vv_inputs.model",
+                    trim_start_matches = l.trim_start_matches(' ').trim_start_matches("turbulence")
                 )
             }),
     );
@@ -130,9 +142,11 @@ pub fn gather(
             .map(|l| l.trim().to_string()),
     );
     if let Some(m) = measured {
-        results.push(format!(
-            "Settled force coefficients: CL {}, CD {}, Cm {}",
-            m.cl, m.cd, m.cm
+        results.push(ui_text::tr!(
+            "vv_inputs.settled_force_coefficients_cl_cd_cm",
+            cl = m.cl,
+            cd = m.cd,
+            cm = m.cm
         ));
     }
     results.extend(analysis.iter().cloned());
@@ -157,7 +171,11 @@ pub fn gather(
     }
 
     VvInputs {
-        subject: format!("Run {} (started {})", run.id, run.started_at),
+        subject: ui_text::tr!(
+            "vv_inputs.run_started",
+            id = run.id,
+            started_at = run.started_at
+        ),
         generated_on: now.to_string(),
         activities,
         versions,
@@ -193,13 +211,19 @@ pub fn add_measured_data(inputs: &mut VvInputs, table: &crate::measured_data::Me
         .map(|l| l.trim_start_matches("# ").to_string())
         .collect();
     inputs.data_sources.push(DataSource {
-        name: format!("Measured data {} — {}", table.file_name, given.join("; ")),
+        name: ui_text::tr!(
+            "vv_inputs.measured_data",
+            table = table.file_name,
+            given = given.join("; ")
+        ),
         date: table.pedigree.date.clone(),
     });
     if let Some(mark) = table.pedigree.mark() {
-        inputs
-            .risks
-            .push(format!("Measured data {}: {mark}", table.file_name));
+        inputs.risks.push(ui_text::tr!(
+            "vv_inputs.measured_data_2",
+            table = table.file_name,
+            mark = mark
+        ));
     }
 }
 
@@ -213,19 +237,18 @@ pub fn analysis_lines(
 ) -> Vec<String> {
     use numerical_trust::uncertainty::{number, NumericalUncertainty};
     let Some(m) = measured else {
-        return vec![
-            "No force coefficients were written by this run, so there is no result to give an \
-             uncertainty for."
-                .to_string(),
-        ];
+        return vec![ui_text::tr!("vv_inputs.no_force_coefficients_were_written_by").to_string()];
     };
     let samples = run_control::force_coeffs::find_force_coeffs_file(case_dir)
         .and_then(|f| run_control::force_coeffs::read_force_coeffs_samples(&f))
         .unwrap_or_default();
     type Pick = fn(&run_control::force_coeffs::ForceCoeffSample) -> f64;
     let rows: [(&str, &str, f64, Pick); 3] = [
+        // not-ui-text: coefficient symbols
         ("CL", "Cl", m.cl, |s| s.cl),
+        // not-ui-text: coefficient symbols
         ("CD", "Cd", m.cd, |s| s.cd),
+        // not-ui-text: coefficient symbols
         ("Cm", "Cm", m.cm, |s| s.cm),
     ];
     rows.iter()
@@ -242,16 +265,18 @@ pub fn analysis_lines(
             }
             let u = u.with_history(&history);
             match u.combined() {
-                Some(c) => format!(
-                    "{name} {}: numerical uncertainty {} ({})",
-                    number(*value),
-                    number(c),
-                    u.explanation()
+                Some(c) => ui_text::tr!(
+                    "vv_inputs.numerical_uncertainty",
+                    name = name,
+                    value = number(*value),
+                    c = number(c),
+                    explanation = u.explanation()
                 ),
-                None => format!(
-                    "{name} {}: numerical uncertainty unquantified ({})",
-                    number(*value),
-                    u.explanation()
+                None => ui_text::tr!(
+                    "vv_inputs.numerical_uncertainty_unquantified",
+                    name = name,
+                    value = number(*value),
+                    explanation = u.explanation()
                 ),
             }
         })
@@ -267,8 +292,16 @@ pub fn faa_inputs(
     analysis: &[String],
 ) -> numerical_trust::faa_report::FaaInputs {
     let mut limits = vv.limitations.clone();
-    limits.extend(vv.assumptions.iter().map(|a| format!("Assumption: {a}")));
-    limits.extend(vv.risks.iter().map(|r| format!("Risk: {r}")));
+    limits.extend(
+        vv.assumptions
+            .iter()
+            .map(|a| ui_text::tr!("vv_inputs.assumption", a = a)),
+    );
+    limits.extend(
+        vv.risks
+            .iter()
+            .map(|r| ui_text::tr!("vv_inputs.risk", r = r)),
+    );
     numerical_trust::faa_report::FaaInputs {
         subject: vv.subject.clone(),
         generated_on: vv.generated_on.clone(),

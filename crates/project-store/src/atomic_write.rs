@@ -31,7 +31,10 @@ pub enum CutPoint {
 }
 
 fn power_cut() -> io::Error {
-    io::Error::new(io::ErrorKind::Interrupted, "simulated power cut")
+    io::Error::new(
+        io::ErrorKind::Interrupted,
+        ui_text::tr!("project_store.atomic_write.simulated_power_cut"),
+    )
 }
 
 /// (REL-03: write a temporary file, flush it to disk, then rename it.)

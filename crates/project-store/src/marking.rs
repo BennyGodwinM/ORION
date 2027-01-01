@@ -43,6 +43,7 @@ impl Distribution {
     }
 
     /// Who the statement releases the document to (B to E).
+    // not-ui-text-block: legally prescribed marking wording
     fn audience(self) -> &'static str {
         match self {
             Distribution::B => "U.S. Government agencies only",
@@ -68,6 +69,7 @@ impl Distribution {
 }
 
 /// The DoDD 5230.25 export-control warning.
+// not-ui-text-block: legally prescribed marking wording
 pub const EXPORT_CONTROL_WARNING: &str = "WARNING - This document contains technical data whose \
      export is restricted by the Arms Export Control Act (Title 22, U.S.C., Sec 2751, et seq.) or \
      the Export Administration Act of 1979 (Title 50, U.S.C., App. 2401 et seq.), as amended. \
@@ -118,29 +120,27 @@ impl HandlingMarking {
         if d.needs_reason() && self.reason.trim().is_empty() {
             out.push((
                 MarkingField::Reason,
-                format!(
-                    "Distribution Statement {} needs a reason. Type it, for example Critical \
-                     Technology.",
-                    d.letter()
+                ui_text::tr!(
+                    "project_store.marking.distribution_statement_needs_a_reason",
+                    letter = d.letter()
                 ),
             ));
         }
         if d.needs_office() && self.date.trim().is_empty() {
             out.push((
                 MarkingField::Date,
-                format!(
-                    "Distribution Statement {} needs the date of determination. Type it, for \
-                     example 13 Dec 2026.",
-                    d.letter()
+                ui_text::tr!(
+                    "project_store.marking.distribution_statement_needs_the_date_of",
+                    letter = d.letter()
                 ),
             ));
         }
         if d.needs_office() && self.office.trim().is_empty() {
             out.push((
                 MarkingField::Office,
-                format!(
-                    "Distribution Statement {} needs the controlling DoD office. Type it.",
-                    d.letter()
+                ui_text::tr!(
+                    "project_store.marking.distribution_statement_needs_the",
+                    letter = d.letter()
                 ),
             ));
         }
@@ -148,6 +148,7 @@ impl HandlingMarking {
     }
 
     /// The distribution statement's full text.
+    // not-ui-text-block: legally prescribed marking wording
     pub fn distribution_text(&self) -> Option<String> {
         let d = self.distribution?;
         let (reason, date, office) = (self.reason.trim(), self.date.trim(), self.office.trim());
@@ -170,6 +171,7 @@ impl HandlingMarking {
 
     /// The one-line banner for the main window: "CUI · DISTRIBUTION STATEMENT D · EXPORT
     /// CONTROLLED"; `None` with nothing set.
+    // not-ui-text-block: legally prescribed marking wording
     pub fn banner(&self) -> Option<String> {
         let mut parts = Vec::new();
         if self.cui {
@@ -244,12 +246,10 @@ impl HandlingMarking {
                 None => statement = Some(m),
                 Some(first) if first.distribution_text() == m.distribution_text() => {}
                 Some(first) => {
-                    return Err(format!(
-                        "the cases carry different distribution statements ({} and {}). Export \
-                         cases with the same statement together, or set one statement for all \
-                         of them",
-                        first.distribution.map_or("", Distribution::letter),
-                        m.distribution.map_or("", Distribution::letter)
+                    return Err(ui_text::tr!(
+                        "project_store.marking.the_cases_carry_different_distribution",
+                        letter = first.distribution.map_or("", Distribution::letter),
+                        letter2 = m.distribution.map_or("", Distribution::letter)
                     ))
                 }
             }

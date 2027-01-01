@@ -1,0 +1,8 @@
+versions_heading = "Earlier versions"
+restore_label = "Restore"
+refresh_label = "Refresh"
+loading_text = "Loading the kept versions…"
+empty_text = "No earlier versions yet. Autosave keeps the last 10 versions and Save keeps the last 5."
+could_not_list_the_kept_versions = "Could not list the kept versions ({e}). Check that the project folder can be read, then click {REFRESH_LABEL}."
+read_the_list_of_saved_versions = "Read the list of saved versions again"
+bring_back_the_project_as_it = "Bring back the project as it was in this version"

@@ -43,9 +43,12 @@ struct Manifest {
 
 fn input_files(case_dir: &Path) -> Result<Vec<(String, PathBuf)>, String> {
     fn walk(dir: &Path, rel: &str, out: &mut Vec<(String, PathBuf)>) -> Result<(), String> {
-        let entries = std::fs::read_dir(dir).map_err(|e| format!("could not list {rel}/ ({e})"))?;
+        let entries = std::fs::read_dir(dir)
+            .map_err(|e| ui_text::tr!("run_control.run_inputs.could_not_list", rel = rel, e = e))?;
         for entry in entries {
-            let entry = entry.map_err(|e| format!("could not list {rel}/ ({e})"))?;
+            let entry = entry.map_err(|e| {
+                ui_text::tr!("run_control.run_inputs.could_not_list", rel = rel, e = e)
+            })?;
             let name = entry.file_name().to_string_lossy().into_owned(); // path-ok: a name
             let path = entry.path();
             let child = format!("{rel}/{name}");
@@ -65,7 +68,7 @@ fn input_files(case_dir: &Path) -> Result<Vec<(String, PathBuf)>, String> {
         }
     }
     if files.is_empty() {
-        return Err("the case has no input files in 0/, constant/ or system/".into());
+        return Err(ui_text::tr!("run_control.run_inputs.the_case_has_no_input_files").into());
     }
     files.sort();
     Ok(files)
@@ -81,10 +84,11 @@ pub fn capture(
     let files = input_files(case_dir)?;
     let mut listed = Vec::with_capacity(files.len());
     for (rel, path) in &files {
-        let bytes = std::fs::read(path).map_err(|e| format!("could not read {rel} ({e})"))?;
-        let hash = store
-            .put_object(&bytes)
-            .map_err(|e| format!("could not store {rel} ({e})"))?;
+        let bytes = std::fs::read(path)
+            .map_err(|e| ui_text::tr!("run_control.run_inputs.could_not_read", rel = rel, e = e))?;
+        let hash = store.put_object(&bytes).map_err(|e| {
+            ui_text::tr!("run_control.run_inputs.could_not_store", rel = rel, e = e)
+        })?;
         listed.push((rel.clone(), hash));
     }
     let manifest = Manifest {
@@ -93,9 +97,12 @@ pub fn capture(
         files: listed,
     };
     let text = serde_json::to_vec_pretty(&manifest).map_err(|e| e.to_string())?;
-    let manifest_hash = store
-        .put_object(&text)
-        .map_err(|e| format!("could not store the input list ({e})"))?;
+    let manifest_hash = store.put_object(&text).map_err(|e| {
+        ui_text::tr!(
+            "run_control.run_inputs.could_not_store_the_input_list",
+            e = e
+        )
+    })?;
     Ok(RunInputs {
         manifest: manifest_hash,
         inputs_sha256: case_inputs_sha256(case_dir)?,
@@ -107,13 +114,14 @@ pub fn capture(
 fn read_manifest(store: &SnapshotStore, hash: &str) -> Result<Manifest, String> {
     let bytes = store
         .get_object(hash)
-        .map_err(|e| format!("the run's input list could not be read ({e})"))?;
+        .map_err(|e| ui_text::tr!("run_control.run_inputs.the_run_s_input_list_could", e = e))?;
     let manifest: Manifest = serde_json::from_slice(&bytes)
-        .map_err(|e| format!("the run's input list is damaged ({e})"))?;
+        .map_err(|e| ui_text::tr!("run_control.run_inputs.the_run_s_input_list_is", e = e))?;
     if manifest.schema != SCHEMA || manifest.version > VERSION {
-        return Err(format!(
-            "the run's input list is in a format this version cannot read ({} {})",
-            manifest.schema, manifest.version
+        return Err(ui_text::tr!(
+            "run_control.run_inputs.the_run_s_input_list_is_2",
+            schema = manifest.schema,
+            version = manifest.version
         ));
     }
     Ok(manifest)
@@ -128,7 +136,7 @@ pub fn rebuild(store: &SnapshotStore, inputs: &RunInputs, dest: &Path) -> Result
             .map(|mut d| d.next().is_some())
             .unwrap_or(true)
     {
-        return Err("the chosen folder is not empty".into());
+        return Err(ui_text::tr!("run_control.run_inputs.the_chosen_folder_is_not_empty").into());
     }
     let manifest = read_manifest(store, &inputs.manifest)?;
     for (rel, hash) in &manifest.files {
@@ -140,23 +148,38 @@ pub fn rebuild(store: &SnapshotStore, inputs: &RunInputs, dest: &Path) -> Result
                 .split('/')
                 .any(|part| part.is_empty() || part == "." || part == "..");
         if !safe {
-            return Err(format!("the run's input list names an unsafe path ({rel})"));
+            return Err(ui_text::tr!(
+                "run_control.run_inputs.the_run_s_input_list_names",
+                rel = rel
+            ));
         }
-        let bytes = store
-            .get_object(hash)
-            .map_err(|e| format!("{rel} could not be read from the project's store ({e})"))?;
+        let bytes = store.get_object(hash).map_err(|e| {
+            ui_text::tr!(
+                "run_control.run_inputs.could_not_be_read_from_the",
+                rel = rel,
+                e = e
+            )
+        })?;
         let path = dest.join(rel);
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(|e| format!("could not create the folder for {rel} ({e})"))?;
+            std::fs::create_dir_all(parent).map_err(|e| {
+                ui_text::tr!(
+                    "run_control.run_inputs.could_not_create_the_folder_for",
+                    rel = rel,
+                    e = e
+                )
+            })?;
         }
-        std::fs::write(&path, bytes).map_err(|e| format!("could not write {rel} ({e})"))?;
+        std::fs::write(&path, bytes).map_err(|e| {
+            ui_text::tr!("run_control.run_inputs.could_not_write", rel = rel, e = e)
+        })?;
     }
     let rebuilt = case_inputs_sha256(dest)?;
     if rebuilt != inputs.inputs_sha256 {
-        return Err(format!(
-            "the rebuilt inputs do not match the run (SHA-256 {rebuilt}, recorded {})",
-            inputs.inputs_sha256
+        return Err(ui_text::tr!(
+            "run_control.run_inputs.the_rebuilt_inputs_do_not_match",
+            rebuilt = rebuilt,
+            inputs_sha256 = inputs.inputs_sha256
         ));
     }
     Ok(manifest.files.len())

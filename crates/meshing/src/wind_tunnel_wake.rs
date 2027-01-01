@@ -131,8 +131,7 @@ pub fn wake_report(dir: &Path, time: &str, spec: &DiskSpec) -> Result<WakeResult
     let u = internal_vectors(&read_field(dir, time, "U")?)?;
     if centres.len() != u.len() || centres.is_empty() {
         return Err(
-            "The solved fields differ in size. Run the solver and the post-processing again."
-                .into(),
+            ui_text::tr!("meshing.wind_tunnel_wake.the_solved_fields_differ_in_size").into(),
         );
     }
     let x_target = WAKE_DISTANCE_DIAMETERS * 2.0 * spec.radius_m;
@@ -142,8 +141,9 @@ pub fn wake_report(dir: &Path, time: &str, spec: &DiskSpec) -> Result<WakeResult
         .min_by(|a, b| (a - x_target).abs().total_cmp(&(b - x_target).abs()))
         .unwrap_or(0.0);
     if (nearest - x_target).abs() > 0.2 * 2.0 * spec.radius_m {
-        return Err(format!(
-            "The domain ends before the plane {WAKE_DISTANCE_DIAMETERS} diameters behind the rotor. Make it longer."
+        return Err(ui_text::tr!(
+            "meshing.wind_tunnel_wake.the_domain_ends_before_the_plane",
+            WAKE_DISTANCE_DIAMETERS = WAKE_DISTANCE_DIAMETERS
         ));
     }
     let mut column: Vec<(f64, f64)> = (0..centres.len())

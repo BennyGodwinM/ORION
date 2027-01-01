@@ -33,29 +33,26 @@ pub struct ExportReport {
 impl ExportReport {
     /// The one-paragraph outcome shown on screen and printed by the CLI.
     pub fn summary(&self, folder_name: &str) -> String {
-        let mut text = format!(
-            "Exported {} files to '{folder_name}'. Run it from a WSL terminal with ./Allrun.",
-            self.files_copied
+        let mut text = ui_text::tr!(
+            "case_export.exported_files_to_run_it_from",
+            files_copied = self.files_copied,
+            folder_name = folder_name
         );
         if !self.absolute_paths_left.is_empty() {
             let places: Vec<String> = self
                 .absolute_paths_left
                 .iter()
-                .map(|(f, l)| format!("{f} line {l}"))
+                .map(|(f, l)| ui_text::tr!("case_export.line", f = f, l = l))
                 .collect();
-            text.push_str(&format!(
-                " These lines name a file outside the case by its full path and will not work on \
-                 another machine: {}. Copy that file into the case and refer to it with \
-                 $FOAM_CASE.",
-                places.join(", ")
+            text.push_str(&ui_text::tr!(
+                "case_export.these_lines_name_a_file_outside",
+                places = places.join(", ")
             ));
         }
         if !self.unmarked.is_empty() {
-            text.push_str(&format!(
-                " The handling marking is at the top of every text file and in MARKING.txt; {} \
-                 binary or surface files cannot hold it inside them, so keep them with \
-                 MARKING.txt.",
-                self.unmarked.len()
+            text.push_str(&ui_text::tr!(
+                "case_export.the_handling_marking_is_at_the",
+                unmarked = self.unmarked.len()
             ));
         }
         text
@@ -100,14 +97,7 @@ else
 fi
 ";
 
-const README: &str = "This OpenFOAM case was exported by ORION.
-
-To run it on any machine with OpenFOAM v2406 or OpenFOAM 11:
-  1. Copy this folder into your Linux or WSL home folder.
-  2. Open a terminal there and load OpenFOAM (for example: source /opt/openfoam2406/etc/bashrc).
-  3. Run: ./Allrun   (or: sh Allrun)
-The solver log is written to log.<solver>, the results to new time folders.
-";
+const README: ui_text::Text = ui_text::text!("case_export.readme");
 
 /// Top-level entries copied into the export.
 const KEPT: [&str; 3] = ["system", "constant", "0"];
@@ -125,15 +115,14 @@ pub fn export_case(
 ) -> Result<ExportReport, ExportError> {
     if !case_dir.join("system/controlDict").is_file() {
         return Err(ExportError::new(
-            "Could not export the case: it has no system/controlDict.",
-            "Generate the mesh and set up the case first.",
+            ui_text::tr!("case_export.could_not_export_the_case_it"),
+            ui_text::tr!("case_export.generate_the_mesh_and_set_up"),
         ));
     }
     if !case_dir.join("constant/polyMesh").is_dir() {
         return Err(ExportError::new(
-            "Could not export the case: it has no mesh in constant/polyMesh (a decomposed \
-             mesh alone cannot be moved).",
-            "Generate the mesh, or run reconstructParMesh, then export again.",
+            ui_text::tr!("case_export.could_not_export_the_case_it_2"),
+            ui_text::tr!("case_export.generate_the_mesh_or_run"),
         ));
     }
     if dest.exists() {
@@ -142,31 +131,33 @@ pub fn export_case(
             .unwrap_or(false);
         if !empty {
             return Err(ExportError::new(
-                "Could not export the case: the chosen folder is not empty.",
-                "Choose an empty folder or a new folder name.",
+                ui_text::tr!("case_export.could_not_export_the_case_the"),
+                ui_text::tr!("case_export.choose_an_empty_folder_or_a"),
             ));
         }
     }
     if dest.starts_with(case_dir) {
         return Err(ExportError::new(
-            "Could not export the case into its own folder.",
-            "Choose a folder outside the case.",
+            ui_text::tr!("case_export.could_not_export_the_case_into"),
+            ui_text::tr!("case_export.choose_a_folder_outside_the_case"),
         ));
     }
     let io = |what: &str, e: std::io::Error| {
         ExportError::new(
-            format!(
-                "Could not export the case: writing {what} failed ({}).",
-                e.kind()
+            ui_text::tr!(
+                "case_export.could_not_export_the_case_writing",
+                what = what,
+                kind = e.kind()
             ),
-            "Check the folder is writable and has free space, then export again.",
+            ui_text::tr!("case_export.check_the_folder_is_writable_and"),
         )
     };
-    std::fs::create_dir_all(dest).map_err(|e| io("the export folder", e))?;
+    std::fs::create_dir_all(dest)
+        .map_err(|e| io(ui_text::tr!("case_export.the_export_folder"), e))?;
 
     let mut report = ExportReport::default();
     let mut names: Vec<String> = std::fs::read_dir(case_dir)
-        .map_err(|e| io("the case listing", e))?
+        .map_err(|e| io(ui_text::tr!("case_export.the_case_listing"), e))?
         .flatten()
         .map(|e| e.file_name().to_string_lossy().into_owned()) // path-ok: a file name, not a path
         .collect();
@@ -197,6 +188,7 @@ pub fn export_case(
         )
         .map_err(|e| io(target, e))?;
     }
+    // not-ui-text: script file name
     std::fs::write(dest.join("Allrun"), marked_allrun(marking)).map_err(|e| io("Allrun", e))?;
     #[cfg(unix)]
     {
@@ -204,7 +196,7 @@ pub fn export_case(
         let _ =
             std::fs::set_permissions(dest.join("Allrun"), std::fs::Permissions::from_mode(0o755));
     }
-    std::fs::write(dest.join("README.txt"), marking.mark_text(README, ""))
+    std::fs::write(dest.join("README.txt"), marking.mark_text(README.get(), ""))
         .map_err(|e| io("README.txt", e))?;
     if !marking.is_empty() {
         std::fs::write(dest.join(MARKING_FILE), marking.mark_text("", ""))
@@ -325,6 +317,7 @@ fn has_absolute_path(line: &str) -> bool {
         }
     }
     [
+        // not-ui-text: path prefixes searched for in case files
         "\"/mnt/", " /mnt/", "\"/home/", " /home/", "\"/tmp/", " /tmp/", "\"/opt/", " /opt/",
     ]
     .iter()

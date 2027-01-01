@@ -164,11 +164,14 @@ pub fn remove_times(case_dir: &Path, names: &[String]) -> std::io::Result<u64> {
 pub fn gb_text(bytes: u64) -> String {
     let b = bytes as f64;
     if b >= 1e9 {
-        format!("{:.1} GB", b / 1e9)
+        ui_text::tr!("run_control.storage.gb", b = format!("{:.1}", b / 1e9))
     } else if b >= 1e6 {
-        format!("{:.0} MB", b / 1e6)
+        ui_text::tr!("run_control.storage.mb", b = format!("{:.0}", b / 1e6))
     } else {
-        format!("{:.0} KB", (b / 1e3).ceil())
+        ui_text::tr!(
+            "run_control.storage.kb",
+            ceil = format!("{:.0}", (b / 1e3).ceil())
+        )
     }
 }
 

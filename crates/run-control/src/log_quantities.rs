@@ -15,8 +15,11 @@
 use std::collections::BTreeMap;
 
 /// The series names.
+// not-ui-text: series name stored in plot settings and matched by prefix
 pub const CONTINUITY_LOCAL: &str = "Continuity sum local";
+// not-ui-text: series name stored in plot settings and matched by prefix
 pub const CONTINUITY_GLOBAL: &str = "Continuity global";
+// not-ui-text: series name stored in plot settings and matched by prefix
 pub const CONTINUITY_CUMULATIVE: &str = "Continuity cumulative";
 
 /// Follows a run's log and collects its quantities by name, each as `[time, value]` points.
@@ -80,8 +83,11 @@ impl QuantityTracker {
                 self.time = t.parse().ok();
             } else if let Some(rest) = line.strip_prefix("time step continuity errors :") {
                 for (key, name) in [
+                    // not-ui-text: matched against the solver log
                     ("sum local = ", CONTINUITY_LOCAL),
+                    // not-ui-text: matched against the solver log
                     ("global = ", CONTINUITY_GLOBAL),
+                    // not-ui-text: matched against the solver log
                     ("cumulative = ", CONTINUITY_CUMULATIVE),
                 ] {
                     if let Some(value) = number_after(rest, key) {
@@ -95,12 +101,15 @@ impl QuantityTracker {
                         .split_whitespace()
                         .next()
                         .and_then(|v| v.parse().ok());
+                    // not-ui-text: matched against the solver log
                     let max = number_after(values, "max: ");
                     if let (Some(min), Some(max)) = (min, max) {
                         if !(min.is_finite() && max.is_finite()) {
                             continue;
                         }
+                        // not-ui-text: series name stored in plot settings and matched by prefix
                         self.push(format!("min {field}"), min);
+                        // not-ui-text: series name stored in plot settings and matched by prefix
                         self.push(format!("max {field}"), max);
                     }
                 }

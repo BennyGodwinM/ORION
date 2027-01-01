@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+ui-text = { path = "../ui-text" }
 wsl2-bridge = { path = "../wsl2-bridge" }
 log-parser = { path = "../log-parser" }
 project-store = { path = "../project-store" }

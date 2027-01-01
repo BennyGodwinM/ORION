@@ -473,6 +473,21 @@ fn test_uix_16_text_at_200_percent_on_100_screens() {
     );
 }
 
+/// UIX-41.2: the same 100 or more screen states in the test language, whose text is 40 percent
+/// longer than English: nothing is cut, shortened or overlapping.
+#[test]
+fn test_uix_41_the_longer_language_on_100_screens() {
+    let (screens, problems) = ui_text::with_language(ui_text::longer_language(), || {
+        super::tooltip_audit::scan_scaled_with(&walk_all_screens, 1.0, egui::vec2(1920.0, 1080.0))
+    });
+    assert!(screens >= 100, "only {screens} screens were scanned");
+    assert!(
+        problems.is_empty(),
+        "{} problems: {problems:#?}",
+        problems.len()
+    );
+}
+
 /// Case Setup shows the four steps and one closed group for the optional tools: the Study panel
 /// and the add-ons are not on screen until the user opens it, and the group says what is inside.
 #[test]

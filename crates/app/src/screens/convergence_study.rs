@@ -32,13 +32,14 @@ pub enum StudyPanelState {
 }
 
 /// The Empty state's exact text.
-pub const EMPTY_TEXT: &str = "No convergence study yet for this case.";
+pub const EMPTY_TEXT: ui_text::Text = ui_text::text!("convergence_study.empty_text");
 
 /// The Loading state's text while the three case copies are being made.
-pub const PREPARING_TEXT: &str = "Preparing meshes — copying the case for the three-mesh study…";
+pub const PREPARING_TEXT: ui_text::Text = ui_text::text!("convergence_study.preparing_text");
 
 /// Starts the failure text of a study whose case copies could not be made.
-const PREPARE_FAILURE_PREFIX: &str = "could not prepare the meshes";
+const PREPARE_FAILURE_PREFIX: ui_text::Text =
+    ui_text::text!("convergence_study.prepare_failure_prefix");
 
 /// The stable id scope of the "New Convergence Study…" button (Keyboard & focus baseline).
 pub fn open_button_id() -> egui::Id {
@@ -89,18 +90,18 @@ impl StudyForm {
             .zip(self.quantities)
             .filter_map(|(q, on)| on.then_some(q))
             .collect();
-        self.quantities_error = quantities
-            .is_empty()
-            .then(|| "Choose at least one output quantity.".to_string());
+        self.quantities_error = quantities.is_empty().then(|| {
+            ui_text::tr!("convergence_study.choose_at_least_one_output_quantity").to_string()
+        });
         let tolerance = self
             .tolerance_text
             .trim()
             .parse::<f64>()
             .ok()
             .and_then(|t| validate_tolerance(t).ok());
-        self.tolerance_error = tolerance
-            .is_none()
-            .then(|| "Tolerance must be a number greater than 0 and at most 100.".to_string());
+        self.tolerance_error = tolerance.is_none().then(|| {
+            ui_text::tr!("convergence_study.tolerance_must_be_a_number_greater").to_string()
+        });
         self.pending_focus = if self.quantities_error.is_some() {
             Some(FormField::Quantities)
         } else if self.tolerance_error.is_some() {
@@ -204,9 +205,9 @@ impl ConvergenceStudyPanel {
             }
             Err(_) => {
                 self.load_error = Some(ErrorBanner::new(
-                    "Could not load the convergence studies: the study file could not be read.",
-                    "Open the project folder to check the .convergence.json file.",
-                    "Retry",
+                    ui_text::tr!("convergence_study.could_not_load_the_convergence_studies"),
+                    ui_text::tr!("convergence_study.open_the_project_folder_to_check"),
+                    ui_text::tr!("convergence_study.retry"),
                 ));
             }
         }
@@ -236,10 +237,9 @@ impl ConvergenceStudyPanel {
         if bad.is_empty() {
             return None;
         }
-        Some(format!(
-            "The results no longer match their meshes: {}. Start a new convergence study to \
-             remake the meshes and results together.",
-            bad.join(", ")
+        Some(ui_text::tr!(
+            "convergence_study.the_results_no_longer_match_their",
+            bad = bad.join(", ")
         ))
     }
 
@@ -287,9 +287,12 @@ impl ConvergenceStudyPanel {
     fn covered_run(&self) -> Result<String, ErrorBanner> {
         let refused = |why: String, action: &str| {
             ErrorBanner::new(
-                format!("Cannot start the convergence study: {why}."),
+                ui_text::tr!(
+                    "convergence_study.cannot_start_the_convergence_study",
+                    why = why
+                ),
                 action,
-                "OK",
+                ui_text::tr!("convergence_study.ok"),
             )
         };
         let path =
@@ -297,12 +300,12 @@ impl ConvergenceStudyPanel {
         let runs = if path.exists() {
             run_control::history::RunHistory::load(&path).map_err(|e| {
                 refused(
-                    format!(
-                        "the project's run history ({}) could not be read ({e})",
-                        run_control::history::history_file_name(&self.project_name)
+                    ui_text::tr!(
+                        "convergence_study.the_project_s_run_history_could",
+                        project_name = run_control::history::history_file_name(&self.project_name),
+                        e = e
                     ),
-                    "Check that the project folder is readable and the run history file is not \
-                     open in another program, then start the study again.",
+                    ui_text::tr!("convergence_study.check_that_the_project_folder_is"),
                 )
             })?
         } else {
@@ -339,10 +342,9 @@ impl ConvergenceStudyPanel {
         };
         let Some(num_cores) = self.num_cores else {
             self.start_error = Some(ErrorBanner::new(
-                "Cannot start the convergence study: the project has no core count.",
-                "Enter a core count from 1 to 256 in the Mesh Workspace's \"Parallel core \
-                 count\", then start the study again.",
-                "OK",
+                ui_text::tr!("convergence_study.cannot_start_the_convergence_study_the"),
+                ui_text::tr!("convergence_study.enter_a_core_count_from_1"),
+                ui_text::tr!("convergence_study.ok"),
             ));
             return false;
         };
@@ -361,10 +363,12 @@ impl ConvergenceStudyPanel {
             Ok(geometry) => geometry,
             Err(e) => {
                 self.start_error = Some(ErrorBanner::new(
-                    format!("Cannot start the convergence study: {e}."),
-                    "Generate the mesh on the Mesh Workspace from a blockMeshDict whose \
-                     blocks are refinable, then start the study again.",
-                    "OK",
+                    ui_text::tr!(
+                        "convergence_study.cannot_start_the_convergence_study_2",
+                        e = e
+                    ),
+                    ui_text::tr!("convergence_study.generate_the_mesh_on_the_mesh"),
+                    ui_text::tr!("convergence_study.ok"),
                 ));
                 return false;
             }
@@ -466,10 +470,13 @@ impl ConvergenceStudyPanel {
             Ok(()) => self.save_error = None,
             Err(e) => {
                 self.save_error = Some(ErrorBanner::new(
-                    format!("The convergence study {when} but could not be saved: {e}."),
-                    "Check the project folder is writable; the study's results are kept on \
-                     screen until you leave this case.",
-                    "Dismiss",
+                    ui_text::tr!(
+                        "convergence_study.the_convergence_study_but_could_not",
+                        when = when,
+                        e = e
+                    ),
+                    ui_text::tr!("convergence_study.check_the_project_folder_is_writable"),
+                    ui_text::tr!("convergence_study.dismiss"),
                 ));
             }
         }
@@ -507,34 +514,38 @@ impl ConvergenceStudyPanel {
                     .position(|c| c.status == CaseStatus::Queued)
             });
         match active {
-            Some(i) => format!(
-                "Running convergence study — mesh {} of {}: {}…",
-                i + 1,
-                study.cases.len(),
-                study.cases[i].status.label().to_lowercase()
+            Some(i) => ui_text::tr!(
+                "convergence_study.running_convergence_study_mesh_of",
+                i = i + 1,
+                cases = study.cases.len(),
+                label = study.cases[i].status.label().to_lowercase()
             ),
-            None => "Running convergence study — computing the GCI…".to_string(),
+            None => ui_text::tr!("convergence_study.running_convergence_study_computing_the")
+                .to_string(),
         }
     }
 
     /// TOR-07-m4G4lEn / TOR-07-oj6yD5f: one result line per chosen quantity, following the
     /// wireframe ("GCI = 1.8% · Asymptotic range: Pass · Verdict: Pass (tolerance 3%)").
     pub fn result_line(result: &QuantityResult) -> String {
-        format!(
-            "{}: GCI = {:.1}% · p = {:.2} · Asymptotic range: {} (ratio {:.2}, band ±{:.0}%) · \
-             Verdict: {} (tolerance {}%)",
-            result.quantity.label(),
-            result.verdict.gci_percent,
-            result.gci.p,
-            if result.asymptotic.pass {
-                "Pass"
+        ui_text::tr!(
+            "convergence_study.gci_p_asymptotic_range_ratio_band",
+            label = result.quantity.label(),
+            gci_percent = format!("{:.1}", result.verdict.gci_percent),
+            p = format!("{:.2}", result.gci.p),
+            tr = if result.asymptotic.pass {
+                ui_text::tr!("convergence_study.pass")
             } else {
-                "Fail"
+                ui_text::tr!("convergence_study.fail")
             },
-            result.asymptotic.ratio,
-            result.asymptotic.band * 100.0,
-            if result.verdict.pass { "Pass" } else { "Fail" },
-            result.verdict.tolerance_percent,
+            ratio = format!("{:.2}", result.asymptotic.ratio),
+            band = format!("{:.0}", result.asymptotic.band * 100.0),
+            tr2 = if result.verdict.pass {
+                ui_text::tr!("convergence_study.pass")
+            } else {
+                ui_text::tr!("convergence_study.fail")
+            },
+            tolerance_percent = result.verdict.tolerance_percent
         )
     }
 
@@ -550,16 +561,18 @@ impl ConvergenceStudyPanel {
             return Some(b);
         }
         let failure = self.current.as_ref()?.failure.clone()?;
-        let next_action = if failure.starts_with(PREPARE_FAILURE_PREFIX) {
-            "Generate the mesh on the Mesh tab first, then start a new study."
+        let next_action = if failure.starts_with(PREPARE_FAILURE_PREFIX.get()) {
+            ui_text::tr!("convergence_study.generate_the_mesh_on_the_mesh_2")
         } else {
-            "Check the case has force coefficients enabled in Case Setup and meshes on the \
-             Mesh tab, then start a new study."
+            ui_text::tr!("convergence_study.check_the_case_has_force_coefficients")
         };
         Some(ErrorBanner::new(
-            format!("Convergence study failed: {failure}."),
+            ui_text::tr!(
+                "convergence_study.convergence_study_failed",
+                failure = failure
+            ),
             next_action,
-            "New Convergence Study…",
+            ui_text::tr!("convergence_study.new_convergence_study"),
         ))
     }
 
@@ -569,7 +582,10 @@ impl ConvergenceStudyPanel {
         self.poll();
         let mut start_button = None;
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new("Mesh Convergence / GCI Study").strong());
+            ui.label(
+                egui::RichText::new(ui_text::tr!("convergence_study.mesh_convergence_gci_study"))
+                    .strong(),
+            );
             // Keyboard & focus baseline (TOR-01-21o2j3S pattern): the button carries a stable
             // id so focus returns to it when the form it opens is closed.
             let running = self.is_running();
@@ -578,7 +594,7 @@ impl ConvergenceStudyPanel {
                     tool_button::with_icon(
                         ui,
                         Icon::New,
-                        "New Convergence Study…",
+                        ui_text::tr!("convergence_study.new_convergence_study"),
                         None,
                         |ui, text| {
                             crate::widgets::skippable::add_enabled_skippable(
@@ -588,10 +604,7 @@ impl ConvergenceStudyPanel {
                             )
                         },
                     )
-                    .on_hover_text(
-                        "Run the case on finer and finer meshes to see how the result changes \
-                         with the mesh",
-                    )
+                    .on_hover_text(ui_text::tr!("convergence_study.run_the_case_on_finer_and"))
                 })
                 .inner;
             self.open_button = Some(start.id);
@@ -621,8 +634,10 @@ impl ConvergenceStudyPanel {
                     Self::render_case_table(ui, study, &[]);
                 }
                 let cancel = ui
-                    .button("Cancel study")
-                    .on_hover_text("Stop the mesh convergence study");
+                    .button(ui_text::tr!("convergence_study.cancel_study"))
+                    .on_hover_text(ui_text::tr!(
+                        "convergence_study.stop_the_mesh_convergence_study"
+                    ));
                 // The study button disabled itself when it was pressed: focus goes to Cancel, the
                 // nearest control still enabled, not back to the menu bar.
                 if let Some(start) = &start_button {
@@ -652,10 +667,10 @@ impl ConvergenceStudyPanel {
             }
             StudyPanelState::Populated => {
                 if let Some(study) = &self.current {
-                    ui.label(format!(
-                        "Last study: refinement ratio {} · tolerance {}%",
-                        study.ratio.label(),
-                        study.tolerance_percent
+                    ui.label(ui_text::tr!(
+                        "convergence_study.last_study_refinement_ratio_tolerance",
+                        label = study.ratio.label(),
+                        tolerance_percent = study.tolerance_percent
                     ));
                     for result in &study.results {
                         let line = Self::result_line(result);
@@ -701,7 +716,10 @@ impl ConvergenceStudyPanel {
 
     /// MSH-40: the heading of a quantity's convergence plot.
     pub fn plot_heading(label: &str) -> String {
-        format!("{label} against cell size (extrapolated to zero cell size)")
+        ui_text::tr!(
+            "convergence_study.against_cell_size_extrapolated_to_zero",
+            label = label
+        )
     }
 
     /// MSH-40: one quantity's plot (mesh values, GCI error bars, extrapolated value at h = 0)
@@ -715,64 +733,75 @@ impl ConvergenceStudyPanel {
             .height(180.0)
             .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
                 ui,
-                "Cell size h = N^(-1/d)",
+                ui_text::tr!("convergence_study.cell_size_h_n_1_d"),
             )])
             .y_axis_label(label)
             .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
             .allow_scroll(false)
             .allow_drag(false)
             .include_x(0.0)
-            .show_named(ui, "Convergence study plot", |plot_ui| {
-                let values: Vec<[f64; 2]> = plot.meshes.iter().map(|p| [p.h, p.value]).collect();
-                plot_ui.line(
-                    egui_plot::Line::new(egui_plot::PlotPoints::from(values.clone()))
-                        .color(accent)
-                        .name(label),
-                );
-                plot_ui.points(
-                    egui_plot::Points::new(egui_plot::PlotPoints::from(values))
-                        .radius(4.0_f32)
-                        .color(accent)
-                        .name(label),
-                );
-                for point in &plot.meshes {
-                    if let Some(e) = point.error {
+            .show_named(
+                ui,
+                ui_text::tr!("convergence_study.convergence_study_plot"),
+                |plot_ui| {
+                    let values: Vec<[f64; 2]> =
+                        plot.meshes.iter().map(|p| [p.h, p.value]).collect();
+                    plot_ui.line(
+                        egui_plot::Line::new(egui_plot::PlotPoints::from(values.clone()))
+                            .color(accent)
+                            .name(label),
+                    );
+                    plot_ui.points(
+                        egui_plot::Points::new(egui_plot::PlotPoints::from(values))
+                            .radius(4.0_f32)
+                            .color(accent)
+                            .name(label),
+                    );
+                    for point in &plot.meshes {
+                        if let Some(e) = point.error {
+                            plot_ui.line(
+                                egui_plot::Line::new(egui_plot::PlotPoints::from(vec![
+                                    [point.h, point.value - e],
+                                    [point.h, point.value + e],
+                                ]))
+                                .color(accent)
+                                .name(ui_text::tr!("convergence_study.gci_error_bar")),
+                            );
+                        }
+                    }
+                    if let Some(fine) = plot.meshes.last() {
                         plot_ui.line(
                             egui_plot::Line::new(egui_plot::PlotPoints::from(vec![
-                                [point.h, point.value - e],
-                                [point.h, point.value + e],
+                                [fine.h, fine.value],
+                                [plot.extrapolated.0, plot.extrapolated.1],
                             ]))
-                            .color(accent)
-                            .name("GCI error bar"),
+                            .color(extrapolated_color)
+                            .style(egui_plot::LineStyle::dashed_dense())
+                            .name(ui_text::tr!("convergence_study.extrapolated")),
                         );
                     }
-                }
-                if let Some(fine) = plot.meshes.last() {
-                    plot_ui.line(
-                        egui_plot::Line::new(egui_plot::PlotPoints::from(vec![
-                            [fine.h, fine.value],
-                            [plot.extrapolated.0, plot.extrapolated.1],
-                        ]))
+                    plot_ui.points(
+                        egui_plot::Points::new(egui_plot::PlotPoints::from(vec![[
+                            plot.extrapolated.0,
+                            plot.extrapolated.1,
+                        ]]))
+                        .radius(5.0_f32)
+                        .shape(egui_plot::MarkerShape::Diamond)
                         .color(extrapolated_color)
-                        .style(egui_plot::LineStyle::dashed_dense())
-                        .name("Extrapolated"),
+                        .name(ui_text::tr!("convergence_study.extrapolated")),
                     );
-                }
-                plot_ui.points(
-                    egui_plot::Points::new(egui_plot::PlotPoints::from(vec![[
-                        plot.extrapolated.0,
-                        plot.extrapolated.1,
-                    ]]))
-                    .radius(5.0_f32)
-                    .shape(egui_plot::MarkerShape::Diamond)
-                    .color(extrapolated_color)
-                    .name("Extrapolated"),
-                );
-            });
+                },
+            );
         egui::Grid::new(("convergence_plot_table", label))
             .striped(true)
             .show(ui, |ui| {
-                for header in ["Mesh", "Cells", "h", label, "± GCI"] {
+                for header in [
+                    ui_text::tr!("convergence_study.mesh"),
+                    ui_text::tr!("convergence_study.cells"),
+                    "h",
+                    label,
+                    ui_text::tr!("convergence_study.gci"),
+                ] {
                     ui.label(header);
                 }
                 ui.end_row();
@@ -784,7 +813,7 @@ impl ConvergenceStudyPanel {
                     ui.label(p.error.map_or("—".to_string(), format_significant));
                     ui.end_row();
                 }
-                ui.label("Extrapolated");
+                ui.label(ui_text::tr!("convergence_study.extrapolated"));
                 ui.label("—");
                 ui.label("0");
                 ui.label(format_significant(plot.extrapolated.1));
@@ -797,11 +826,11 @@ impl ConvergenceStudyPanel {
         egui::Grid::new("convergence_study_cases")
             .striped(true)
             .show(ui, |ui| {
-                ui.label("Mesh");
-                ui.label("Cells");
-                ui.label("Status");
-                ui.label("Mesh version");
-                ui.label("Mesh on disk");
+                ui.label(ui_text::tr!("convergence_study.mesh"));
+                ui.label(ui_text::tr!("convergence_study.cells"));
+                ui.label(ui_text::tr!("convergence_study.status"));
+                ui.label(ui_text::tr!("convergence_study.mesh_version"));
+                ui.label(ui_text::tr!("convergence_study.mesh_on_disk"));
                 ui.end_row();
                 for (i, case) in study.cases.iter().enumerate() {
                     ui.label(
@@ -836,71 +865,81 @@ impl ConvergenceStudyPanel {
         // The form's focusable controls in Tab order, for the modal focus cycle.
         let mut order: Vec<egui::Id> = Vec::new();
         modal::backdrop(ui.ctx(), "convergence_study_form_backdrop");
-        modal::dialog_window("New Convergence Study").show(ui.ctx(), |ui| {
-            let ratio_label = ui.label("Refinement ratio");
-            ui.horizontal(|ui| {
-                for ratio in RefinementRatio::ALL {
-                    let r = ui
-                        .radio_value(&mut form.ratio, ratio, ratio.label())
-                        .on_hover_text(crate::option_hints::refinement_ratio(ratio))
-                        .labelled_by(ratio_label.id);
-                    order.push(r.id);
-                }
-            });
-
-            let quantities_label = ui.label("Output quantities");
-            ui.horizontal(|ui| {
-                for (i, q) in OutputQuantity::ALL.into_iter().enumerate() {
-                    let r = ui
-                        .checkbox(&mut form.quantities[i], q.label())
-                        .on_hover_text("Judge convergence on this quantity")
-                        .labelled_by(quantities_label.id);
-                    order.push(r.id);
-                    if i == 0 && form.pending_focus == Some(FormField::Quantities) {
-                        r.request_focus();
-                        form.pending_focus = None;
+        modal::dialog_window(ui_text::tr!("convergence_study.new_convergence_study_2")).show(
+            ui.ctx(),
+            |ui| {
+                let ratio_label = ui.label(ui_text::tr!("convergence_study.refinement_ratio"));
+                ui.horizontal(|ui| {
+                    for ratio in RefinementRatio::ALL {
+                        let r = ui
+                            .radio_value(&mut form.ratio, ratio, ratio.label())
+                            .on_hover_text(crate::option_hints::refinement_ratio(ratio))
+                            .labelled_by(ratio_label.id);
+                        order.push(r.id);
                     }
-                }
-            });
-            if let Some(err) = &form.quantities_error {
-                ui.colored_label(ui.visuals().error_fg_color, err);
-            }
+                });
 
-            let tolerance_label = ui.label("GCI tolerance (%)");
-            let tol = ui
-                .text_edit_singleline(&mut form.tolerance_text)
-                .on_hover_text("The largest change between meshes that still counts as converged")
-                .labelled_by(tolerance_label.id);
-            order.push(tol.id);
-            if form.pending_focus == Some(FormField::Tolerance) {
-                tol.request_focus();
-                form.pending_focus = None;
-            }
-            if let Some(err) = &form.tolerance_error {
-                ui.colored_label(ui.visuals().error_fg_color, err);
-            }
+                let quantities_label =
+                    ui.label(ui_text::tr!("convergence_study.output_quantities"));
+                ui.horizontal(|ui| {
+                    for (i, q) in OutputQuantity::ALL.into_iter().enumerate() {
+                        let r = ui
+                            .checkbox(&mut form.quantities[i], q.label())
+                            .on_hover_text(ui_text::tr!(
+                                "convergence_study.judge_convergence_on_this_quantity"
+                            ))
+                            .labelled_by(quantities_label.id);
+                        order.push(r.id);
+                        if i == 0 && form.pending_focus == Some(FormField::Quantities) {
+                            r.request_focus();
+                            form.pending_focus = None;
+                        }
+                    }
+                });
+                if let Some(err) = &form.quantities_error {
+                    ui.colored_label(ui.visuals().error_fg_color, err);
+                }
 
-            ui.horizontal(|ui| {
-                let c = ui
-                    .button("Cancel")
-                    .on_hover_text("Close without starting a study");
-                order.push(c.id);
-                if form.needs_initial_focus {
-                    c.request_focus();
-                    form.needs_initial_focus = false;
+                let tolerance_label = ui.label(ui_text::tr!("convergence_study.gci_tolerance"));
+                let tol = ui
+                    .text_edit_singleline(&mut form.tolerance_text)
+                    .on_hover_text(ui_text::tr!(
+                        "convergence_study.the_largest_change_between_meshes_that"
+                    ))
+                    .labelled_by(tolerance_label.id);
+                order.push(tol.id);
+                if form.pending_focus == Some(FormField::Tolerance) {
+                    tol.request_focus();
+                    form.pending_focus = None;
                 }
-                if c.clicked() {
-                    cancel = true;
+                if let Some(err) = &form.tolerance_error {
+                    ui.colored_label(ui.visuals().error_fg_color, err);
                 }
-                let start = ui
-                    .button("Start study")
-                    .on_hover_text("Run the case on the three meshes");
-                order.push(start.id);
-                if start.clicked() {
-                    submit = true;
-                }
-            });
-        });
+
+                ui.horizontal(|ui| {
+                    let c = ui
+                        .button(ui_text::tr!("convergence_study.cancel"))
+                        .on_hover_text(ui_text::tr!(
+                            "convergence_study.close_without_starting_a_study"
+                        ));
+                    order.push(c.id);
+                    if form.needs_initial_focus {
+                        c.request_focus();
+                        form.needs_initial_focus = false;
+                    }
+                    if c.clicked() {
+                        cancel = true;
+                    }
+                    let start = ui
+                        .button(ui_text::tr!("convergence_study.start_study"))
+                        .on_hover_text(ui_text::tr!("convergence_study.run_the_case_on_the_three"));
+                    order.push(start.id);
+                    if start.clicked() {
+                        submit = true;
+                    }
+                });
+            },
+        );
         self.modal_focus.cycle(ui.ctx(), &order);
         if cancel {
             self.close_form(ui);

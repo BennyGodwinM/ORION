@@ -92,9 +92,9 @@ fn append(history: &mut SurfaceHistory, text: &str) -> Result<(), String> {
             continue;
         }
         if history.columns.is_empty() {
-            return Err(format!(
-                "the surface values file for {name} has no column header; is it a \
-                 surfaceFieldValue output?"
+            return Err(ui_text::tr!(
+                "post_processing.surface_values.the_surface_values_file_for_has",
+                name = name
             ));
         }
         let Some((time, groups)) = parse_row(line) else {
@@ -125,9 +125,9 @@ pub fn parse_surface_values(name: &str, text: &str) -> Result<SurfaceHistory, St
     };
     append(&mut history, text)?;
     if history.times.is_empty() {
-        return Err(format!(
-            "the surface values file for {name} has no data rows. Run the case longer, then \
-             try again"
+        return Err(ui_text::tr!(
+            "post_processing.surface_values.the_surface_values_file_for_has_2",
+            name = name
         ));
     }
     Ok(history)
@@ -154,9 +154,9 @@ pub fn read_surface_values(set: &Path) -> Result<SurfaceHistory, String> {
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     let files = start_files(set, FILE_NAME);
     if files.is_empty() {
-        return Err(format!(
-            "no surface values were found for {name}. Turn on Surface averages in Case Setup \
-             and run the case"
+        return Err(ui_text::tr!(
+            "post_processing.surface_values.no_surface_values_were_found_for",
+            name = name
         ));
     }
     let mut history = SurfaceHistory {
@@ -167,14 +167,18 @@ pub fn read_surface_values(set: &Path) -> Result<SurfaceHistory, String> {
     };
     for file in files {
         let text = std::fs::read_to_string(&file).map_err(|e| {
-            format!("a surface values file for {name} could not be read ({e}). Try again")
+            ui_text::tr!(
+                "post_processing.surface_values.a_surface_values_file_for_could",
+                name = name,
+                e = e
+            )
         })?;
         append(&mut history, &text)?;
     }
     if history.times.is_empty() {
-        return Err(format!(
-            "the surface values for {name} have no data rows. Run the case longer, then try \
-             again"
+        return Err(ui_text::tr!(
+            "post_processing.surface_values.the_surface_values_for_have_no",
+            name = name
         ));
     }
     Ok(history)

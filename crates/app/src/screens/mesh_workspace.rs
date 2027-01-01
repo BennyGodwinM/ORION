@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 use wsl2_bridge::{Backend, OpenFoamInstallation};
 
 /// MSH-35: the Mesh Workspace switch that writes the checked mesh for ParaView.
-pub const EXPORT_VTK_LABEL: &str = "Write the mesh for ParaView (foamToVTK)";
+pub const EXPORT_VTK_LABEL: ui_text::Text = ui_text::text!("mesh_workspace.export_vtk_label");
 
 /// MSH-35: what the report says about the ParaView file of the last run: where it is (relative
 /// to the case) and whether its cell count, read back from the file, is the mesh's.
@@ -45,34 +45,42 @@ pub fn vtk_export_text(case_dir: &std::path::Path, mesh_cells: Option<usize>) ->
             mesh_cells,
         ) {
             (Ok(n), Some(mesh)) if n as usize == mesh => {
-                format!("ParaView file: {shown} ({n} cells, the same as the mesh)")
+                ui_text::tr!(
+                    "mesh_workspace.paraview_file_cells_the_same_as",
+                    shown = shown,
+                    n = n
+                )
             }
-            (Ok(n), Some(mesh)) => format!(
-                "ParaView file: {shown} has {n} cells but the mesh has {mesh}. Mesh again to \
-             rewrite it."
+            (Ok(n), Some(mesh)) => ui_text::tr!(
+                "mesh_workspace.paraview_file_has_cells_but_the",
+                shown = shown,
+                n = n,
+                mesh = mesh
             ),
-            (Ok(n), None) => format!("ParaView file: {shown} ({n} cells)"),
-            (Err(e), _) => format!("ParaView file: {shown} could not be checked: {e}."),
+            (Ok(n), None) => {
+                ui_text::tr!("mesh_workspace.paraview_file_cells", shown = shown, n = n)
+            }
+            (Err(e), _) => ui_text::tr!(
+                "mesh_workspace.paraview_file_could_not_be_checked",
+                shown = shown,
+                e = e
+            ),
         },
     )
 }
 
 /// MSH-04: the Mesh Workspace switch that converts the finished mesh to polyhedral cells.
-pub const POLYHEDRAL_LABEL: &str = "Convert to polyhedral cells (polyDualMesh)";
+pub const POLYHEDRAL_LABEL: ui_text::Text = ui_text::text!("mesh_workspace.polyhedral_label");
 /// MSH-04: shown under the switch while it is on.
-pub const POLYHEDRAL_NOTE: &str =
-    "After meshing, polyDualMesh replaces the cells with polyhedra; checkMesh then checks them.";
+pub const POLYHEDRAL_NOTE: ui_text::Text = ui_text::text!("mesh_workspace.polyhedral_note");
 /// Label of the Mesh Workspace's log action on a failure banner.
-pub const VIEW_LOG_LABEL: &str = "View log";
+pub const VIEW_LOG_LABEL: ui_text::Text = ui_text::text!("mesh_workspace.view_log_label");
 /// Label of the Error state's way back: starts a new mesh run with the current settings.
 pub const REMESH_LABEL: &str = "Re-mesh";
 /// Issue #101 review: the button shown while the mesher is stopping — ends it at once.
-pub const KILL_NOW_LABEL: &str = "Kill now";
+pub const KILL_NOW_LABEL: ui_text::Text = ui_text::text!("mesh_workspace.kill_now_label");
 /// Issue #81: the note under the Mesh Check table when it has advisory rows.
-pub const ADVISORY_NOTE: &str = "Advisory rows (Face tets, Cell determinant, Concave cells, \
-     Interpolation weight) come from checkMesh -allGeometry checks that plain checkMesh does not \
-     run. They never fail the mesh; snappyHexMesh's refinement transitions always show concave \
-     cells. A low cell determinant or bad face tets can still slow or destabilise the solver.";
+pub const ADVISORY_NOTE: ui_text::Text = ui_text::text!("mesh_workspace.advisory_note");
 /// BAS-07 (and TOR-02-eWkXWt8 / TOR-01-1Dpr8YH, which it tightens): Cancel is offered with
 /// the progress indicator, once an operation has been going 1 s — so every operation over
 /// 1 s, and therefore every one over 10 s, can be cancelled. The one value every screen uses.
@@ -86,38 +94,61 @@ pub fn override_justification_field_id() -> egui::Id {
 /// MSH-14: the Layer Coverage summary line — wall faces that got layers, the percentage exactly
 /// as snappyHexMesh's log printed it.
 pub fn wall_face_coverage_text(c: &meshing::layer_coverage::WallFaceCoverage) -> String {
-    format!(
-        "Wall faces with layers: {}% ({} of {} faces)",
-        c.percent, c.extruded_faces, c.total_faces
+    ui_text::tr!(
+        "mesh_workspace.wall_faces_with_layers_of_faces",
+        percent = c.percent,
+        extruded_faces = c.extruded_faces,
+        total_faces = c.total_faces
     )
 }
 
 /// MSH-13: the y-plus calculator's button that sizes the boundary layers from its result.
-pub const USE_FIRST_LAYER_LABEL: &str = "Set first layer";
+pub const USE_FIRST_LAYER_LABEL: ui_text::Text =
+    ui_text::text!("mesh_workspace.use_first_layer_label");
 /// MSH-13: the button that goes back to layers sized relative to the cell.
-pub const RELATIVE_LAYERS_LABEL: &str = "Relative layer size";
+pub const RELATIVE_LAYERS_LABEL: ui_text::Text =
+    ui_text::text!("mesh_workspace.relative_layers_label");
 
 /// MSH-13: the layer settings' line while an absolute first layer is set.
 pub fn first_layer_text(t: f64) -> String {
-    format!("First layer thickness: {t:.3e} m (from the y-plus calculator)")
+    ui_text::tr!(
+        "mesh_workspace.first_layer_thickness_m_from_the",
+        t = format!("{:.3e}", t)
+    )
 }
 
 /// TOR-02-u3UOhXx / UX Baseline "Screen states": the Layer Coverage section when the last
 /// run's snappyHexMesh log has no layer-addition summary.
-pub const LAYER_COVERAGE_EMPTY_TEXT: &str =
-    "No layer-addition summary in the snappyHexMesh log — no boundary layers were reported.";
+pub const LAYER_COVERAGE_EMPTY_TEXT: ui_text::Text =
+    ui_text::text!("mesh_workspace.layer_coverage_empty_text");
 
 /// TOR-02-Ioz8qju: the y-plus calculator's fields, in order: (label, name in messages, unit).
-pub const YPLUS_FIELDS: [(&str, &str, &str); 5] = [
-    ("Freestream speed (m/s)", "freestream speed", "m/s"),
-    ("Reference length (m)", "reference length", "m"),
-    ("Density (kg/m^3)", "density", "kg/m^3"),
+pub const YPLUS_FIELDS: [(ui_text::Text, ui_text::Text, ui_text::Text); 5] = [
     (
-        "Kinematic viscosity (m^2/s)",
-        "kinematic viscosity",
-        "m^2/s",
+        ui_text::text!("mesh_workspace.freestream_speed_m_s"),
+        ui_text::text!("mesh_workspace.freestream_speed"),
+        ui_text::text!("mesh_workspace.m_s"),
     ),
-    ("Target y-plus", "target y-plus", "(dimensionless)"),
+    (
+        ui_text::text!("mesh_workspace.reference_length_m"),
+        ui_text::text!("mesh_workspace.reference_length"),
+        ui_text::text!("mesh_workspace.m"),
+    ),
+    (
+        ui_text::text!("mesh_workspace.density_kg_m_3"),
+        ui_text::text!("mesh_workspace.density"),
+        ui_text::text!("mesh_workspace.kg_m_3"),
+    ),
+    (
+        ui_text::text!("mesh_workspace.kinematic_viscosity_m_2_s"),
+        ui_text::text!("mesh_workspace.kinematic_viscosity"),
+        ui_text::text!("mesh_workspace.m_2_s"),
+    ),
+    (
+        ui_text::text!("mesh_workspace.target_y_plus_2"),
+        ui_text::text!("mesh_workspace.target_y_plus"),
+        ui_text::text!("mesh_workspace.dimensionless"),
+    ),
 ];
 
 /// The y-plus calculator field `i`'s stable id (focus target on a rejected Calculate).
@@ -126,7 +157,8 @@ pub fn yplus_field_id(i: usize) -> egui::Id {
 }
 
 /// The Override dialog's window title — also its `egui::Window` id source.
-pub const OVERRIDE_DIALOG_TITLE: &str = "Override mesh-quality gate?";
+pub const OVERRIDE_DIALOG_TITLE: ui_text::Text =
+    ui_text::text!("mesh_workspace.override_dialog_title");
 
 /// REL-08: the full meshing sequence with a checkpoint in the case folder for as long as it
 /// runs, updated with each stage the run reaches (the caller removes it when the run is over).
@@ -187,35 +219,44 @@ pub struct HighlightLayer {
 
 /// MSH-33: the colour map switch and the cell-set choice.
 /// RUN-02: checks the existing mesh alone.
-pub const CHECK_ONLY_LABEL: &str = "Check mesh only";
+pub const CHECK_ONLY_LABEL: ui_text::Text = ui_text::text!("mesh_workspace.check_only_label");
 /// REL-08: the notice after a meshing run was cut off, and its two controls.
-pub const INTERRUPTED_HEADING: &str = "Meshing was interrupted";
-pub const RERUN_INTERRUPTED_LABEL: &str = "Re-run same dictionaries";
-pub const DISMISS_INTERRUPTED_LABEL: &str = "Dismiss";
+pub const INTERRUPTED_HEADING: ui_text::Text = ui_text::text!("mesh_workspace.interrupted_heading");
+pub const RERUN_INTERRUPTED_LABEL: ui_text::Text =
+    ui_text::text!("mesh_workspace.rerun_interrupted_label");
+pub const DISMISS_INTERRUPTED_LABEL: ui_text::Text =
+    ui_text::text!("mesh_workspace.dismiss_interrupted_label");
 /// MSH-05: the control that imports a Gmsh or Fluent mesh file.
-pub const IMPORT_MESH_LABEL: &str = "Import mesh\u{2026}";
+pub const IMPORT_MESH_LABEL: ui_text::Text = ui_text::text!("mesh_workspace.import_mesh_label");
 /// INT-09 / INT-10: the control that writes the mesh to a Gmsh or VTK file.
-pub const EXPORT_MESH_LABEL: &str = "Export mesh\u{2026}";
+pub const EXPORT_MESH_LABEL: ui_text::Text = ui_text::text!("mesh_workspace.export_mesh_label");
 /// The tooltip of every Import mesh button.
-const IMPORT_MESH_TIP: &str = "Use a mesh made elsewhere (a Fluent .msh file) instead of meshing";
-pub const COLOUR_BY_CHECK_LABEL: &str = "Colour failed cells by check";
-pub const CELL_SET_LABEL: &str = "Cell set";
-pub const NO_CELL_SET: &str = "None";
+const IMPORT_MESH_TIP: ui_text::Text = ui_text::text!("mesh_workspace.import_mesh_tip");
+pub const COLOUR_BY_CHECK_LABEL: ui_text::Text =
+    ui_text::text!("mesh_workspace.colour_by_check_label");
+pub const CELL_SET_LABEL: ui_text::Text = ui_text::text!("mesh_workspace.cell_set_label");
+pub const NO_CELL_SET: ui_text::Text = ui_text::text!("mesh_workspace.no_cell_set");
 
 /// MSH-21 / MSH-22: the guidance section's heading and the LES input's label.
 /// The viewport outline of the rotating zone (UIX-09).
-pub const ROTATING_ZONE_OUTLINE: &str = "Rotating zone";
-pub const GUIDANCE_HEADING: &str = "Meshing guidance";
-pub const LES_LENGTH_SCALE_LABEL: &str = "Integral length scale L11";
+pub const ROTATING_ZONE_OUTLINE: ui_text::Text =
+    ui_text::text!("mesh_workspace.rotating_zone_outline");
+pub const GUIDANCE_HEADING: ui_text::Text = ui_text::text!("mesh_workspace.guidance_heading");
+pub const LES_LENGTH_SCALE_LABEL: ui_text::Text =
+    ui_text::text!("mesh_workspace.les_length_scale_label");
 /// MSH-23: the interface band field's caption.
-pub const INTERFACE_BAND_LABEL: &str = "Interface band thickness";
+pub const INTERFACE_BAND_LABEL: ui_text::Text =
+    ui_text::text!("mesh_workspace.interface_band_label");
 /// MSH-24: the interface cell size fields' captions.
-pub const INTERFACE_FLUID_CELL_LABEL: &str = "Fluid cell size at the interface";
-pub const INTERFACE_SOLID_CELL_LABEL: &str = "Solid cell size at the interface";
+pub const INTERFACE_FLUID_CELL_LABEL: ui_text::Text =
+    ui_text::text!("mesh_workspace.interface_fluid_cell_label");
+pub const INTERFACE_SOLID_CELL_LABEL: ui_text::Text =
+    ui_text::text!("mesh_workspace.interface_solid_cell_label");
 /// MSH-25: the chord field's caption.
-pub const CHORD_LABEL: &str = "Chord length";
+pub const CHORD_LABEL: ui_text::Text = ui_text::text!("mesh_workspace.chord_label");
 /// MSH-19: the heading of the solver family guidance.
-pub const SOLVER_FAMILY_HEADING: &str = "Solver family";
+pub const SOLVER_FAMILY_HEADING: ui_text::Text =
+    ui_text::text!("mesh_workspace.solver_family_heading");
 
 pub struct MeshWorkspace {
     pub state: ScreenState,
@@ -569,35 +610,30 @@ impl MeshWorkspace {
         };
         if let Some(patch) = meshing::case_writer::patch_outside_domain(mesh, patches, domain) {
             self.error = Some(ErrorBanner::new(
-                format!(
-                    "Cannot mesh: patch '{patch}' lies on or outside the domain boundary, so the \
-                     mesh would not contain it."
+                ui_text::tr!("mesh_workspace.cannot_mesh_patch_lies_on_or", patch = patch),
+                ui_text::tr!(
+                    "mesh_workspace.set_the_upstream_and_downstream_distances",
+                    patch = patch
                 ),
-                format!(
-                    "Set the upstream and downstream distances above 0 on the Geometry \
-                     Workspace so the domain encloses '{patch}'."
-                ),
-                "OK",
+                ui_text::tr!("mesh_workspace.ok"),
             ));
             self.state = ScreenState::Error;
             return false;
         }
         let Some(unit) = self.length_unit else {
             self.error = Some(ErrorBanner::new(
-                "Cannot mesh: the project has no length unit, so the case could not be written \
-                 in metres.",
-                "Create a project with \"New Project\" on the Geometry Workspace to choose \
-                 its unit, then click Mesh.",
-                "OK",
+                ui_text::tr!("mesh_workspace.cannot_mesh_the_project_has_no"),
+                ui_text::tr!("mesh_workspace.create_a_project_with_new_project"),
+                ui_text::tr!("mesh_workspace.ok"),
             ));
             self.state = ScreenState::Error;
             return false;
         };
         let Some(num_cores) = self.cores.value else {
             self.error = Some(ErrorBanner::new(
-                "Cannot mesh: the project has no core count.",
-                "Enter a core count from 1 to 256 in \"Parallel core count\", then click Mesh.",
-                "OK",
+                ui_text::tr!("mesh_workspace.cannot_mesh_the_project_has_no_2"),
+                ui_text::tr!("mesh_workspace.enter_a_core_count_from_1"),
+                ui_text::tr!("mesh_workspace.ok"),
             ));
             self.state = ScreenState::Error;
             return false;
@@ -608,12 +644,20 @@ impl MeshWorkspace {
         // `write_case` repeats this check for every other route; here it shows the banner.
         if let Err(message) = meshing::case_writer::check_shell_cell_limit(mesh, domain, &settings)
         {
-            let (problem, fix) = message
-                .split_once(" Use fewer")
-                .map_or((message.clone(), String::new()), |(p, rest)| {
-                    (p.to_string(), format!("Use fewer{rest}"))
-                });
-            self.error = Some(ErrorBanner::new(problem, fix, "OK"));
+            let (problem, fix) = message.split_once(" Use fewer").map_or(
+                (message.clone(), String::new()),
+                |(p, rest)| {
+                    (
+                        p.to_string(),
+                        ui_text::tr!("mesh_workspace.use_fewer", rest = rest),
+                    )
+                },
+            );
+            self.error = Some(ErrorBanner::new(
+                problem,
+                fix,
+                ui_text::tr!("mesh_workspace.ok"),
+            ));
             self.state = ScreenState::Error;
             return false;
         }
@@ -630,9 +674,9 @@ impl MeshWorkspace {
             &self.mesh_settings,
         ) {
             self.error = Some(ErrorBanner::new(
-                "Could not start meshing: the case files could not be written.",
-                format!("{e} Check the project folder is writable and try again."),
-                "Retry",
+                ui_text::tr!("mesh_workspace.could_not_start_meshing_the_case"),
+                ui_text::tr!("mesh_workspace.check_the_project_folder_is_writable", e = e),
+                ui_text::tr!("mesh_workspace.retry"),
             ));
             self.state = ScreenState::Error;
             // Some files may already have been replaced before the failure.
@@ -655,9 +699,9 @@ impl MeshWorkspace {
                 },
             ) {
                 self.error = Some(ErrorBanner::new(
-                    format!("Could not start meshing: the run's resolution could not be recorded in the change history ({e})."),
-                    "Check the project folder is writable, then click Mesh again.",
-                    "OK",
+                    ui_text::tr!("mesh_workspace.could_not_start_meshing_the_run", e = e),
+                    ui_text::tr!("mesh_workspace.check_the_project_folder_is_writable_2"),
+                    ui_text::tr!("mesh_workspace.ok"),
                 ));
                 self.state = ScreenState::Error;
                 return true;
@@ -777,10 +821,9 @@ impl MeshWorkspace {
         let Some(num_cores) = found.num_cores.or(self.cores.value) else {
             self.interrupted = Some(found);
             self.error = Some(ErrorBanner::new(
-                "Cannot re-run meshing: the project has no core count.",
-                "Enter a core count from 1 to 256 in \"Parallel core count\", then click \
-                 \"Re-run same dictionaries\".",
-                "OK",
+                ui_text::tr!("mesh_workspace.cannot_re_run_meshing_the_project"),
+                ui_text::tr!("mesh_workspace.enter_a_core_count_from_1_2"),
+                ui_text::tr!("mesh_workspace.ok"),
             ));
             self.state = ScreenState::Error;
             return false;
@@ -863,11 +906,8 @@ impl MeshWorkspace {
     pub fn template_loaded(&mut self) {
         self.error = None;
         self.state = ScreenState::Empty;
-        self.template_note = Some(
-            "The pitzDaily template is loaded. Open Run & Monitoring and click Run: it meshes the \
-             case first, then solves."
-                .to_string(),
-        );
+        self.template_note =
+            Some(ui_text::tr!("mesh_workspace.the_pitzdaily_template_is_loaded_open").to_string());
     }
 
     /// MSH-05: imports a Gmsh or Fluent `.msh` file as the case's mesh (`gmshToFoam` or
@@ -1001,9 +1041,9 @@ impl MeshWorkspace {
                 self.pending_mesh = None;
                 self.mesh_started_at = None;
                 self.error = Some(ErrorBanner::new(
-                    "Mesh generation failed: the run stopped unexpectedly.",
-                    "Try meshing again.",
-                    "Retry",
+                    ui_text::tr!("mesh_workspace.mesh_generation_failed_the_run_stopped"),
+                    ui_text::tr!("mesh_workspace.try_meshing_again"),
+                    ui_text::tr!("mesh_workspace.retry"),
                 ));
                 self.state = ScreenState::Error;
                 true
@@ -1077,8 +1117,8 @@ impl MeshWorkspace {
             // H1: an empty check table is never a pass.
             tracing::error!("meshing: checkMesh reported no quality checks");
             self.error = Some(ErrorBanner::new(
-                "Mesh quality could not be checked: checkMesh reported no quality checks.",
-                "See the log for checkMesh's output, then click Re-mesh.",
+                ui_text::tr!("mesh_workspace.mesh_quality_could_not_be_checked"),
+                ui_text::tr!("mesh_workspace.see_the_log_for_checkmesh_s"),
                 VIEW_LOG_LABEL,
             ));
             self.last_outcome = Some(outcome);
@@ -1119,9 +1159,9 @@ impl MeshWorkspace {
                 Ok(topology) => Some(topology),
                 Err(e) => {
                     // Issue #62: the same explanation the highlight path gives, not silence.
-                    self.suggested_fix_problem = Some(format!(
-                        "No Suggested Fix could be worked out: the mesh could not be read: {e}. \
-                         Re-mesh, then try again."
+                    self.suggested_fix_problem = Some(ui_text::tr!(
+                        "mesh_workspace.no_suggested_fix_could_be_worked",
+                        e = e
                     ));
                     return None;
                 }
@@ -1143,7 +1183,7 @@ impl MeshWorkspace {
         // Issue #38: the mesh is in metres; the geometry it is drawn over and compared with is
         // in the project's unit.
         let unit = self.length_unit.ok_or_else(|| {
-            "the project's length unit is not known (no project is open)".to_string()
+            ui_text::tr!("mesh_workspace.the_project_s_length_unit_is").to_string()
         })?;
         // Issue #38 review: a mm/inch case meshed before the SI fix is in the geometry's unit;
         // converting it again would put every cell 1000× (or 39.37×) off — refuse instead.
@@ -1166,22 +1206,39 @@ impl MeshWorkspace {
         let program = outcome
             .stage_failed
             .map(|s| s.program())
-            .unwrap_or("the mesher");
+            .unwrap_or(ui_text::tr!("mesh_workspace.the_mesher"));
         match outcome.cause().unwrap_or(FailureCause::ExitedWithError) {
-            FailureCause::ExitedWithError => format!("{program} exited with an error"),
+            FailureCause::ExitedWithError => {
+                ui_text::tr!("mesh_workspace.exited_with_an_error", program = program)
+            }
             FailureCause::OpenFoamMissing => {
-                format!("{program} could not start: the OpenFOAM installation {named} is missing")
+                ui_text::tr!(
+                    "mesh_workspace.could_not_start_the_openfoam_installation",
+                    program = program,
+                    named = named
+                )
             }
             FailureCause::ProgramMissing => {
-                format!("{program} was not found in the OpenFOAM installation {named}")
+                ui_text::tr!(
+                    "mesh_workspace.was_not_found_in_the_openfoam",
+                    program = program,
+                    named = named
+                )
             }
-            FailureCause::DistributionUnreachable { distribution } => format!(
-                "{program} could not start: WSL2 distribution '{distribution}' was not found"
+            FailureCause::DistributionUnreachable { distribution } => ui_text::tr!(
+                "mesh_workspace.could_not_start_wsl2_distribution_was",
+                program = program,
+                distribution = distribution
             ),
-            FailureCause::CouldNotStart(_) => format!("{program} could not start (process error)"),
-            FailureCause::Setup(_) => format!("{program}: the run could not be set up"),
+            FailureCause::CouldNotStart(_) => ui_text::tr!(
+                "mesh_workspace.could_not_start_process_error",
+                program = program
+            ),
+            FailureCause::Setup(_) => {
+                ui_text::tr!("mesh_workspace.the_run_could_not_be_set", program = program)
+            }
             FailureCause::QualityReportUnreadable(_) => {
-                "mesh quality could not be checked: the checkMesh report is unreadable".to_string()
+                ui_text::tr!("mesh_workspace.mesh_quality_could_not_be_checked_2").to_string()
             }
         }
     }
@@ -1193,55 +1250,68 @@ impl MeshWorkspace {
         installation: Option<&OpenFoamInstallation>,
     ) -> ErrorBanner {
         let named = installation
-            .map(|i| format!("'{}' at {}", i.key(), i.path))
+            .map(|i| ui_text::tr!("mesh_workspace.at", key = i.key(), path = i.path))
             .unwrap_or_else(|| "chosen".to_string());
         let program = outcome
             .stage_failed
             .map(|s| s.program())
-            .unwrap_or("the mesher");
+            .unwrap_or(ui_text::tr!("mesh_workspace.the_mesher"));
         match outcome.cause().unwrap_or(FailureCause::ExitedWithError) {
             FailureCause::ExitedWithError => ErrorBanner::new(
-                format!("Mesh generation failed: {program} exited with an error."),
-                "See the log for the failing stage.",
+                ui_text::tr!(
+                    "mesh_workspace.mesh_generation_failed_exited_with_an",
+                    program = program
+                ),
+                ui_text::tr!("mesh_workspace.see_the_log_for_the_failing"),
                 VIEW_LOG_LABEL,
             ),
             FailureCause::OpenFoamMissing => ErrorBanner::new(
-                format!(
-                    "Mesh generation failed: {program} could not start because the OpenFOAM \
-                     installation {named} is missing."
+                ui_text::tr!(
+                    "mesh_workspace.mesh_generation_failed_could_not_start",
+                    program = program,
+                    named = named
                 ),
-                "Open Settings > OpenFOAM to choose another installation, then click Re-mesh.",
+                ui_text::tr!("mesh_workspace.open_settings_openfoam_to_choose_another"),
                 VIEW_LOG_LABEL,
             ),
             FailureCause::ProgramMissing => ErrorBanner::new(
-                format!(
-                    "Mesh generation failed: {program} was not found in the OpenFOAM \
-                     installation {named}."
+                ui_text::tr!(
+                    "mesh_workspace.mesh_generation_failed_was_not_found",
+                    program = program,
+                    named = named
                 ),
-                "Reinstall that installation in full, or open Settings > OpenFOAM to choose \
-                 another, then click Re-mesh.",
+                ui_text::tr!("mesh_workspace.reinstall_that_installation_in_full_or"),
                 VIEW_LOG_LABEL,
             ),
             FailureCause::DistributionUnreachable { distribution } => ErrorBanner::new(
-                format!(
-                    "Mesh generation failed: {program} could not start because WSL2 \
-                     distribution '{distribution}' was not found."
+                ui_text::tr!(
+                    "mesh_workspace.mesh_generation_failed_could_not_start_2",
+                    program = program,
+                    distribution = distribution
                 ),
-                "Open Settings > OpenFOAM to choose a distribution, then click Re-mesh.",
+                ui_text::tr!("mesh_workspace.open_settings_openfoam_to_choose_a"),
                 VIEW_LOG_LABEL,
             ),
             FailureCause::CouldNotStart(message) => ErrorBanner::new(
-                format!("Mesh generation failed: {program} could not start ({message})."),
-                "Check WSL2 and the OpenFOAM installation in Settings > OpenFOAM, then click \
-                 Re-mesh.",
+                ui_text::tr!(
+                    "mesh_workspace.mesh_generation_failed_could_not_start_3",
+                    program = program,
+                    message = message
+                ),
+                ui_text::tr!("mesh_workspace.check_wsl2_and_the_openfoam_installation"),
                 VIEW_LOG_LABEL,
             ),
-            FailureCause::Setup(sentence) => {
-                ErrorBanner::new(sentence, "Then click Re-mesh.", VIEW_LOG_LABEL)
-            }
+            FailureCause::Setup(sentence) => ErrorBanner::new(
+                sentence,
+                ui_text::tr!("mesh_workspace.then_click_re_mesh"),
+                VIEW_LOG_LABEL,
+            ),
             FailureCause::QualityReportUnreadable(problem) => ErrorBanner::new(
-                format!("Mesh quality could not be checked: {problem}."),
-                "See the log for checkMesh's output, then click Re-mesh.",
+                ui_text::tr!(
+                    "mesh_workspace.mesh_quality_could_not_be_checked_3",
+                    problem = problem
+                ),
+                ui_text::tr!("mesh_workspace.see_the_log_for_checkmesh_s"),
                 VIEW_LOG_LABEL,
             ),
         }
@@ -1286,19 +1356,22 @@ impl MeshWorkspace {
             .map(|c| c.name.as_str())
             .collect();
         let named = if failing.is_empty() {
-            "the mesh has no passing quality check".to_string()
+            ui_text::tr!("mesh_workspace.the_mesh_has_no_passing_quality").to_string()
         } else {
-            format!("the mesh failed {}", failing.join(", "))
+            ui_text::tr!(
+                "mesh_workspace.the_mesh_failed",
+                failing = failing.join(", ")
+            )
         };
         Some(if self.non_overridable_failure() {
-            format!(
-                "Could not start the solver: {named}, which cannot be overridden. Open Mesh, \
-                 fix the mesh settings and mesh again."
+            ui_text::tr!(
+                "mesh_workspace.could_not_start_the_solver_which",
+                named = named
             )
         } else {
-            format!(
-                "Could not start the solver: {named}. Open Mesh to fix the mesh, or click \
-                 \"Override…\" there and give a reason to run on this mesh anyway."
+            ui_text::tr!(
+                "mesh_workspace.could_not_start_the_solver_open",
+                named = named
             )
         })
     }
@@ -1324,7 +1397,7 @@ impl MeshWorkspace {
         let outcome = self
             .last_outcome
             .as_ref()
-            .ok_or_else(|| "there is no mesh run log yet".to_string())?;
+            .ok_or_else(|| ui_text::tr!("mesh_workspace.there_is_no_mesh_run_log").to_string())?;
         let text = match outcome.stage_failed {
             Some(stage) => meshing::runner::log_from_stage(&outcome.log_text, stage),
             None => &outcome.log_text,
@@ -1332,7 +1405,7 @@ impl MeshWorkspace {
         let path = self.case_dir.join(MESH_RUN_LOG_FILE);
         std::fs::create_dir_all(&self.case_dir)
             .and_then(|()| std::fs::write(&path, text))
-            .map_err(|e| format!("the mesh log could not be written ({e})"))?;
+            .map_err(|e| ui_text::tr!("mesh_workspace.the_mesh_log_could_not_be", e = e))?;
         Ok(path)
     }
 
@@ -1343,10 +1416,9 @@ impl MeshWorkspace {
     /// field is focused.
     pub fn s01_field_banner(field_problem: &str) -> ErrorBanner {
         ErrorBanner::new(
-            format!("Cannot mesh: {field_problem}"),
-            "Correct it under Domain & Refinement on the Geometry Workspace; the field is \
-             selected there. Then click Mesh.",
-            "OK",
+            ui_text::tr!("mesh_workspace.cannot_mesh", field_problem = field_problem),
+            ui_text::tr!("mesh_workspace.correct_it_under_domain_refinement_on"),
+            ui_text::tr!("mesh_workspace.ok"),
         )
     }
 
@@ -1358,15 +1430,14 @@ impl MeshWorkspace {
         let (domain_min, domain_max) = domain.world_bounds(mesh);
         match geometry::domain::check_material_point(material_point, mesh, domain_min, domain_max) {
             Some(MaterialPointProblem::InsideGeometry) => Some(ErrorBanner::new(
-                "Cannot mesh: the material point is inside the geometry, so the wrong region \
-                 would be meshed.",
-                "Move the material point into the fluid region on the Geometry Workspace.",
-                "OK",
+                ui_text::tr!("mesh_workspace.cannot_mesh_the_material_point_is"),
+                ui_text::tr!("mesh_workspace.move_the_material_point_into_the"),
+                ui_text::tr!("mesh_workspace.ok"),
             )),
             Some(MaterialPointProblem::OutsideDomain) => Some(ErrorBanner::new(
-                "Cannot mesh: the material point is outside the domain.",
-                "Move the material point inside the domain box on the Geometry Workspace.",
-                "OK",
+                ui_text::tr!("mesh_workspace.cannot_mesh_the_material_point_is_2"),
+                ui_text::tr!("mesh_workspace.move_the_material_point_inside_the"),
+                ui_text::tr!("mesh_workspace.ok"),
             )),
             None => None,
         }
@@ -1390,13 +1461,24 @@ impl MeshWorkspace {
             let value = match text.trim().parse::<f64>() {
                 Ok(v) if v.is_finite() => v,
                 _ => {
-                    let message = format!("Enter a number for {name}, in {unit}.");
+                    let message = ui_text::tr!(
+                        "mesh_workspace.enter_a_number_for_in",
+                        name = name,
+                        unit = unit
+                    );
                     self.fail_yplus(i, message);
                     return;
                 }
             };
             if value <= 0.0 {
-                self.fail_yplus(i, format!("Enter a {name} greater than 0 {unit}."));
+                self.fail_yplus(
+                    i,
+                    ui_text::tr!(
+                        "mesh_workspace.enter_a_greater_than_0",
+                        name = name,
+                        unit = unit
+                    ),
+                );
                 return;
             }
             values[i] = value;
@@ -1409,10 +1491,9 @@ impl MeshWorkspace {
             target_y_plus: values[4],
         };
         self.yplus_error = None;
-        self.yplus_result = Some(
-            yplus::first_layer_thickness_m(&inputs)
-                .map_err(|_| "Every value must be greater than 0.".to_string()),
-        );
+        self.yplus_result = Some(yplus::first_layer_thickness_m(&inputs).map_err(|_| {
+            ui_text::tr!("mesh_workspace.every_value_must_be_greater_than").to_string()
+        }));
     }
 
     fn fail_yplus(&mut self, field: usize, message: String) {
@@ -1445,9 +1526,9 @@ impl MeshWorkspace {
             self.highlight_problem = Some(
                 check
                     .failed_cells_problem
-                    .map(|p| format!("The failed cells could not be read: {p}. See the log."))
+                    .map(|p| ui_text::tr!("mesh_workspace.the_failed_cells_could_not_be", p = p))
                     .unwrap_or_else(|| {
-                        "checkMesh recorded no individual cells for this check. See the log."
+                        ui_text::tr!("mesh_workspace.checkmesh_recorded_no_individual_cells")
                             .to_string()
                     }),
             );
@@ -1461,9 +1542,9 @@ impl MeshWorkspace {
                 cells
             }
             Err(e) => {
-                self.highlight_problem = Some(format!(
-                    "The mesh could not be read to highlight its cells: {e}. Re-mesh, then try \
-                     again."
+                self.highlight_problem = Some(ui_text::tr!(
+                    "mesh_workspace.the_mesh_could_not_be_read",
+                    e = e
                 ));
                 Vec::new()
             }
@@ -1486,8 +1567,7 @@ impl MeshWorkspace {
         let groups = meshing::poly_topology::disjoint_failed_cell_groups(&checks);
         if groups.is_empty() {
             self.highlight_problem = Some(
-                "No failed check recorded individual cells, so there is nothing to colour. See \
-                 the log."
+                ui_text::tr!("mesh_workspace.no_failed_check_recorded_individual_cells")
                     .to_string(),
             );
             return 0;
@@ -1495,9 +1575,9 @@ impl MeshWorkspace {
         let topology = match self.topology() {
             Ok(t) => t,
             Err(e) => {
-                self.highlight_problem = Some(format!(
-                    "The mesh could not be read to colour its cells: {e}. Re-mesh, then try \
-                     again."
+                self.highlight_problem = Some(ui_text::tr!(
+                    "mesh_workspace.the_mesh_could_not_be_read_2",
+                    e = e
                 ));
                 return 0;
             }
@@ -1548,9 +1628,9 @@ impl MeshWorkspace {
                 return Ok(name);
             }
         }
-        Err(format!(
-            "No cell or face set holds cell {cell}. Pick a highlighted cell, or choose a set from \
-             the list."
+        Err(ui_text::tr!(
+            "mesh_workspace.no_cell_or_face_set_holds",
+            cell = cell
         ))
     }
 
@@ -1585,8 +1665,10 @@ impl MeshWorkspace {
                 cells
             }
             Err(e) => {
-                self.highlight_problem = Some(format!(
-                    "The set '{name}' could not be shown: {e}. See the log."
+                self.highlight_problem = Some(ui_text::tr!(
+                    "mesh_workspace.the_set_could_not_be_shown",
+                    name = name,
+                    e = e
                 ));
                 Vec::new()
             }
@@ -1640,15 +1722,12 @@ impl MeshWorkspace {
         self.override_write_error = None;
         if self.non_overridable_failure() {
             self.override_dialog_open = false;
-            return Err(
-                "A named patch has 0 faces, so this mesh cannot be overridden. \
-                        Re-mesh with a finer resolution."
-                    .to_string(),
-            );
+            return Err(ui_text::tr!("mesh_workspace.a_named_patch_has_0_faces").to_string());
         }
         let justification = self.override_justification.trim();
         if justification.is_empty() {
-            let err = "Enter a one-line justification before overriding.".to_string();
+            let err =
+                ui_text::tr!("mesh_workspace.enter_a_one_line_justification_before").to_string();
             self.override_validation_error = Some(err.clone());
             self.override_focus_field = true;
             return Err(err);
@@ -1660,15 +1739,16 @@ impl MeshWorkspace {
             &change_history::ChangeEntry {
                 timestamp: change_history::now_rfc3339(),
                 kind: "mesh_quality_override".to_string(),
-                description: "Mesh quality gate overridden".to_string(),
+                description: ui_text::tr!("mesh_workspace.mesh_quality_gate_overridden")
+                    .to_string(),
                 justification: Some(justification.to_string()),
                 ..Default::default()
             },
         ) {
             let banner = ErrorBanner::new(
-                format!("Could not record the override in the change history: {e}."),
-                "Check the project folder is writable, then click Override and Solve again.",
-                "Override and Solve",
+                ui_text::tr!("mesh_workspace.could_not_record_the_override_in", e = e),
+                ui_text::tr!("mesh_workspace.check_the_project_folder_is_writable_3"),
+                ui_text::tr!("mesh_workspace.override_and_solve"),
             );
             let text = banner.display_text();
             self.override_write_error = Some(banner);
@@ -1736,8 +1816,13 @@ impl MeshWorkspace {
 impl MeshWorkspace {
     /// TOR-02-yyvFKQN: the Empty state's text and its one action.
     pub fn render_empty_state(ui: &mut egui::Ui) -> egui::Response {
-        ui.add(crate::widgets::shell::primary_button(ui, "Mesh"))
-            .on_hover_text("Generate the mesh from the geometry with the settings below")
+        ui.add(crate::widgets::shell::primary_button(
+            ui,
+            ui_text::tr!("mesh_workspace.mesh"),
+        ))
+        .on_hover_text(ui_text::tr!(
+            "mesh_workspace.generate_the_mesh_from_the_geometry"
+        ))
     }
 
     /// TOR-02-beIdTso: the project's parallel core count, used by both meshing and solving.
@@ -1745,9 +1830,10 @@ impl MeshWorkspace {
         ui.horizontal(|ui| {
             self.cores.ui(
                 ui,
-                "Parallel core count",
+                ui_text::tr!("mesh_workspace.parallel_core_count"),
                 egui::Id::new("mesh_core_count_field"),
             );
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "mesh.parallel_cores");
         });
     }
@@ -1758,44 +1844,55 @@ impl MeshWorkspace {
         let unit = self
             .length_unit
             .map(|u| u.label())
-            .unwrap_or("project unit");
+            .unwrap_or(ui_text::tr!("mesh_workspace.project_unit"));
         self.resolution.ui(ui, unit)
     }
 
     /// UIX-37: the settings of the Mesh Workspace in collapsible sections, under a search box
     /// that finds an option by name. Returns the refinement zone whose Browse button was pressed.
     pub fn render_settings(&mut self, ui: &mut egui::Ui) -> Option<usize> {
+        // not-ui-text: panel name, matched with options.csv
         const PANEL: &str = "Mesh Workspace";
         let mut view = std::mem::take(&mut self.options_view);
         ui.add_space(6.0);
         view.header(ui, PANEL);
         ui.add_space(6.0);
         let mut browse_zone = None;
+        // not-ui-text: section name, matched with options.csv
         view.section_card(ui, PANEL, "Parallel run", |ui| {
             self.render_core_count_field(ui);
         });
+        // not-ui-text: section name, matched with options.csv
         view.section_card(ui, PANEL, "Mesh resolution", |ui| {
             browse_zone = self.render_resolution(ui).browse_zone;
         });
+        // not-ui-text: section name, matched with options.csv
         view.section_card(ui, PANEL, "snappyHexMesh stages", |ui| {
             self.render_stage_switches(ui);
         });
+        // not-ui-text: section name, matched with options.csv
         view.section_card(ui, PANEL, "Rotor zone", |ui| {
             self.render_rotor_zone(ui);
         });
+        // not-ui-text: section name, matched with options.csv
         view.section_card(ui, PANEL, "Rotating zones (AMI)", |ui| {
             self.render_ami_zones(ui);
         });
+        // not-ui-text: section name, matched with options.csv
         view.section_card(ui, PANEL, "Adaptive refinement", |ui| {
             self.render_adaptive(ui);
         });
+        // not-ui-text: section name, matched with options.csv
         view.section_card(ui, PANEL, "Boundary layers", |ui| {
             if self.mesh_settings.stages.add_layers {
                 self.render_boundary_layers(ui);
             } else {
-                ui.weak("Boundary layers are off. Turn on Add boundary layers to set them.");
+                ui.weak(ui_text::tr!(
+                    "mesh_workspace.boundary_layers_are_off_turn_on"
+                ));
             }
         });
+        // not-ui-text: section name, matched with options.csv
         view.section_card(ui, PANEL, "Feature edges", |ui| {
             self.render_feature_angle(ui);
         });
@@ -1849,28 +1946,28 @@ impl MeshWorkspace {
     pub fn render_feature_angle(&mut self, ui: &mut egui::Ui) {
         let mut angle = self.mesh_settings.feature_angle();
         ui.horizontal(|ui| {
-            let label = ui.label("Feature edge angle (deg)");
+            let label = ui.label(ui_text::tr!("mesh_workspace.feature_edge_angle_deg"));
             let changed = ui
                 .add(
                     egui::DragValue::new(&mut angle)
                         .range(1.0..=179.0)
                         .speed(0.5),
                 )
-                .on_hover_text(
-                    "The angle between two faces above which snappyHexMesh treats their shared \
-                     edge as a feature to follow",
-                )
+                .on_hover_text(ui_text::tr!(
+                    "mesh_workspace.the_angle_between_two_faces_above"
+                ))
                 .labelled_by(label.id)
                 .changed();
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "mesh.feature_angle");
             if changed {
                 self.mesh_settings.feature_angle_deg = Some(angle);
             }
         });
         if self.mesh_settings.feature_angle_deg.is_none() {
-            ui.weak(format!(
-                "Default: {} degrees (edges whose faces meet more sharply are snapped to).",
-                geometry::features::DEFAULT_FEATURE_ANGLE_DEG
+            ui.weak(ui_text::tr!(
+                "mesh_workspace.default_degrees_edges_whose_faces_meet",
+                features = geometry::features::DEFAULT_FEATURE_ANGLE_DEG
             ));
         }
     }
@@ -1888,19 +1985,34 @@ impl MeshWorkspace {
     fn render_stage_switches(&mut self, ui: &mut egui::Ui) {
         let before = self.mesh_settings.stages;
         let stages = &mut self.mesh_settings.stages;
-        ui.label("snappyHexMesh stages");
+        ui.label(ui_text::tr!("mesh_workspace.snappyhexmesh_stages"));
         ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut stages.castellated, "Castellated mesh")
-                .on_hover_text(
-                    "snappyHexMesh stage 1: refine the background mesh toward the surface and \
-                     remove the cells outside the flow",
-                );
+            ui.checkbox(
+                &mut stages.castellated,
+                ui_text::tr!("mesh_workspace.castellated_mesh"),
+            )
+            .on_hover_text(ui_text::tr!(
+                "mesh_workspace.snappyhexmesh_stage_1_refine_the"
+            ));
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "mesh.castellated");
-            ui.checkbox(&mut stages.snap, "Snap to surface")
-                .on_hover_text("snappyHexMesh stage 2: move the mesh points onto the surface");
+            ui.checkbox(
+                &mut stages.snap,
+                ui_text::tr!("mesh_workspace.snap_to_surface"),
+            )
+            .on_hover_text(ui_text::tr!(
+                "mesh_workspace.snappyhexmesh_stage_2_move_the_mesh"
+            ));
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "mesh.snap");
-            ui.checkbox(&mut stages.add_layers, "Add boundary layers")
-                .on_hover_text("snappyHexMesh stage 3: add thin prism layers on the wall patches");
+            ui.checkbox(
+                &mut stages.add_layers,
+                ui_text::tr!("mesh_workspace.add_boundary_layers"),
+            )
+            .on_hover_text(ui_text::tr!(
+                "mesh_workspace.snappyhexmesh_stage_3_add_thin_prism"
+            ));
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "mesh.add_layers");
         });
         // Snapping and layers act on the castellated mesh: turning castellation off turns them
@@ -1912,15 +2024,17 @@ impl MeshWorkspace {
             stages.castellated = true;
         }
         if !stages.castellated {
-            ui.weak("Only the blockMesh background mesh is made.");
+            ui.weak(ui_text::tr!(
+                "mesh_workspace.only_the_blockmesh_background_mesh_is"
+            ));
         }
         // MSH-04: polyDualMesh after meshing, before the quality check.
         ui.horizontal(|ui| {
             ui.checkbox(&mut self.mesh_settings.polyhedral, POLYHEDRAL_LABEL)
-                .on_hover_text(
-                    "Convert the finished mesh to polyhedral cells with polyDualMesh: fewer \
-                     cells, smoother gradients, a longer meshing time",
-                );
+                .on_hover_text(ui_text::tr!(
+                    "mesh_workspace.convert_the_finished_mesh_to_polyhedral"
+                ));
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "mesh.polyhedral");
         });
         if self.mesh_settings.polyhedral {
@@ -1929,10 +2043,10 @@ impl MeshWorkspace {
         // MSH-35: foamToVTK after the quality check.
         ui.horizontal(|ui| {
             ui.checkbox(&mut self.mesh_settings.export_vtk, EXPORT_VTK_LABEL)
-                .on_hover_text(
-                    "After the quality check, write the mesh with foamToVTK to the case's VTK \
-                     folder, to open in ParaView",
-                );
+                .on_hover_text(ui_text::tr!(
+                    "mesh_workspace.after_the_quality_check_write_the"
+                ));
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "mesh.export_vtk");
         });
     }
@@ -1949,28 +2063,34 @@ impl MeshWorkspace {
         }
         let layers = &mut self.mesh_settings.layers;
         let defaults = meshing::case_writer::LayerSettings::default();
-        ui.label("Boundary layers (every wall patch)");
+        ui.label(ui_text::tr!(
+            "mesh_workspace.boundary_layers_every_wall_patch"
+        ));
         egui::Grid::new("layer_settings_grid").show(ui, |ui| {
-            let label = ui.label("Layers per wall patch");
+            let label = ui.label(ui_text::tr!("mesh_workspace.layers_per_wall_patch"));
             ui.horizontal(|ui| {
                 ui.add(
                     egui::DragValue::new(&mut layers.n_surface_layers)
                         .range(1..=meshing::case_writer::MAX_SURFACE_LAYERS),
                 )
-                .on_hover_text("How many prism layers to grow on each wall patch")
+                .on_hover_text(ui_text::tr!("mesh_workspace.how_many_prism_layers_to_grow"))
                 .labelled_by(label.id);
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "mesh.layer_count");
             });
             ui.end_row();
-            let label = ui.label("Expansion ratio");
+            let label = ui.label(ui_text::tr!("mesh_workspace.expansion_ratio"));
             ui.horizontal(|ui| {
                 ui.add(
                     egui::DragValue::new(&mut layers.expansion_ratio)
                         .range(1.0..=meshing::case_writer::MAX_EXPANSION_RATIO)
                         .speed(0.01),
                 )
-                .on_hover_text("How much thicker each layer is than the one below it (1 = equal)")
+                .on_hover_text(ui_text::tr!(
+                    "mesh_workspace.how_much_thicker_each_layer_is"
+                ))
                 .labelled_by(label.id);
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "mesh.layer_expansion");
             });
             ui.end_row();
@@ -1979,21 +2099,26 @@ impl MeshWorkspace {
             if layers.first_layer_thickness_m.is_some() {
                 return;
             }
-            let label = ui.label("Final layer thickness (ratio to cell)");
+            let label = ui.label(ui_text::tr!(
+                "mesh_workspace.final_layer_thickness_ratio_to_cell"
+            ));
             ui.horizontal(|ui| {
                 ui.add(
                     egui::DragValue::new(&mut layers.final_layer_thickness)
                         .range(0.01..=1.0)
                         .speed(0.01),
                 )
-                .on_hover_text(
-                    "Thickness of the outermost layer as a fraction of the cell next to it",
-                )
+                .on_hover_text(ui_text::tr!(
+                    "mesh_workspace.thickness_of_the_outermost_layer_as"
+                ))
                 .labelled_by(label.id);
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "mesh.layer_final");
             });
             ui.end_row();
-            let label = ui.label("Minimum thickness (ratio to cell)");
+            let label = ui.label(ui_text::tr!(
+                "mesh_workspace.minimum_thickness_ratio_to_cell"
+            ));
             let max_min = layers.final_layer_thickness;
             ui.horizontal(|ui| {
                 ui.add(
@@ -2001,11 +2126,11 @@ impl MeshWorkspace {
                         .range(0.001..=max_min)
                         .speed(0.005),
                 )
-                .on_hover_text(
-                    "The thinnest a layer may become before the layer is dropped, as a \
-                     fraction of the cell next to it",
-                )
+                .on_hover_text(ui_text::tr!(
+                    "mesh_workspace.the_thinnest_a_layer_may_become"
+                ))
                 .labelled_by(label.id);
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "mesh.layer_min");
             });
             ui.end_row();
@@ -2014,19 +2139,18 @@ impl MeshWorkspace {
             ui.label(first_layer_text(t));
             if ui
                 .button(RELATIVE_LAYERS_LABEL)
-                .on_hover_text("Go back to the relative final and minimum layer thicknesses")
+                .on_hover_text(ui_text::tr!("mesh_workspace.go_back_to_the_relative_final"))
                 .clicked()
             {
                 layers.first_layer_thickness_m = None;
             }
         }
-        ui.weak(format!(
-            "Default: {} layers, expansion {}, final layer {}, minimum {} (OpenFOAM motorBike \
-             tutorial values).",
-            defaults.n_surface_layers,
-            defaults.expansion_ratio,
-            defaults.final_layer_thickness,
-            defaults.min_thickness
+        ui.weak(ui_text::tr!(
+            "mesh_workspace.default_layers_expansion_final_layer",
+            n_surface_layers = defaults.n_surface_layers,
+            expansion_ratio = defaults.expansion_ratio,
+            final_layer_thickness = defaults.final_layer_thickness,
+            min_thickness = defaults.min_thickness
         ));
     }
 
@@ -2053,8 +2177,7 @@ impl MeshWorkspace {
             .ok()
             .and_then(|l11| meshing::guidance::les_guidance(l11, unit))
             .ok_or_else(|| {
-                "Enter the integral length scale as a number greater than 0, such as 0.05."
-                    .to_string()
+                ui_text::tr!("mesh_workspace.enter_the_integral_length_scale_as").to_string()
             })
     }
 
@@ -2120,23 +2243,27 @@ impl MeshWorkspace {
         ui.label(egui::RichText::new(ADAPTIVE_HEADING).strong());
         let mut changed = ui
             .checkbox(&mut self.adaptive_fields.enabled, ADAPTIVE_SWITCH_LABEL)
-            .on_hover_text(
-                "Refine the mesh again while the solver runs, where the solution needs it",
-            )
+            .on_hover_text(ui_text::tr!(
+                "mesh_workspace.refine_the_mesh_again_while_the"
+            ))
             .changed();
         if self.adaptive_fields.enabled {
             for (i, caption) in FIELD_LABELS.iter().enumerate() {
                 if i == 7 && !self.adaptive_fields.unrefine {
                     changed |= ui
                         .checkbox(&mut self.adaptive_fields.unrefine, UNREFINE_LABEL)
-                        .on_hover_text("Also merge cells back where the solution is smooth")
+                        .on_hover_text(ui_text::tr!(
+                            "mesh_workspace.also_merge_cells_back_where_the"
+                        ))
                         .changed();
                     continue;
                 }
                 if i == 7 {
                     changed |= ui
                         .checkbox(&mut self.adaptive_fields.unrefine, UNREFINE_LABEL)
-                        .on_hover_text("Also merge cells back where the solution is smooth")
+                        .on_hover_text(ui_text::tr!(
+                            "mesh_workspace.also_merge_cells_back_where_the"
+                        ))
                         .changed();
                 }
                 ui.horizontal(|ui| {
@@ -2146,8 +2273,9 @@ impl MeshWorkspace {
                             egui::TextEdit::singleline(&mut self.adaptive_fields.text[i])
                                 .desired_width(90.0),
                         )
-                        .on_hover_text(format!(
-                            "{caption}: a number; a problem with it shows beside the field"
+                        .on_hover_text(ui_text::tr!(
+                            "mesh_workspace.a_number_a_problem_with_it",
+                            caption = caption
                         ))
                         .labelled_by(label.id)
                         .changed();
@@ -2158,10 +2286,9 @@ impl MeshWorkspace {
                     }
                 });
             }
-            ui.weak(
-                "OpenFOAM can split every cell in one step, so ORION writes maxCells as one eighth \
-                 of the maximum cell count. The mesh then never has more cells than the maximum. Not used together with rotating AMI zones.",
-            );
+            ui.weak(ui_text::tr!(
+                "mesh_workspace.openfoam_can_split_every_cell_in"
+            ));
         }
         if changed {
             match self.adaptive_fields.parse(&self.adaptive_fluxes()) {
@@ -2208,7 +2335,9 @@ impl MeshWorkspace {
         let mut remove = None;
         for r in 0..self.ami_fields.rows.len() {
             ui.push_id(("ami_zone", r), |ui| {
-                ui.label(egui::RichText::new(format!("Zone {}", r + 1)).strong());
+                ui.label(
+                    egui::RichText::new(ui_text::tr!("mesh_workspace.zone", r = r + 1)).strong(),
+                );
                 for (i, caption) in FIELD_LABELS.iter().enumerate() {
                     let caption = match i {
                         1..=3 | 7 | 8 if !unit.is_empty() => format!("{caption} ({unit})"),
@@ -2228,10 +2357,10 @@ impl MeshWorkspace {
                                 )
                                 .desired_width(90.0),
                             )
-                            .on_hover_text(format!(
-                                "{caption} of rotating zone {}; a problem with it shows beside \
-                                 the field",
-                                r + 1
+                            .on_hover_text(ui_text::tr!(
+                                "mesh_workspace.of_rotating_zone_a_problem_with",
+                                caption = caption,
+                                r = r + 1
                             ))
                             .labelled_by(label.id)
                             .changed();
@@ -2251,7 +2380,9 @@ impl MeshWorkspace {
                                     }
                                 })
                                 .response
-                                .on_hover_text("The unit the rotation rate is typed in");
+                                .on_hover_text(ui_text::tr!(
+                                    "mesh_workspace.the_unit_the_rotation_rate_is"
+                                ));
                         }
                         if let Some(p) = &self.ami_error {
                             if p.place == Some((r, i)) {
@@ -2267,7 +2398,9 @@ impl MeshWorkspace {
                             egui::TextEdit::singleline(&mut self.ami_fields.rows[r].level)
                                 .desired_width(40.0),
                         )
-                        .on_hover_text("The refinement level of the cells at this zone's interface")
+                        .on_hover_text(ui_text::tr!(
+                            "mesh_workspace.the_refinement_level_of_the_cells"
+                        ))
                         .labelled_by(label.id)
                         .changed();
                     if let Some(p) = &self.ami_error {
@@ -2277,8 +2410,10 @@ impl MeshWorkspace {
                     }
                 });
                 if ui
-                    .button(format!("Remove zone {}", r + 1))
-                    .on_hover_text("Remove this rotating zone from the mesh")
+                    .button(ui_text::tr!("mesh_workspace.remove_zone", r = r + 1))
+                    .on_hover_text(ui_text::tr!(
+                        "mesh_workspace.remove_this_rotating_zone_from_the"
+                    ))
                     .clicked()
                 {
                     remove = Some(r);
@@ -2300,7 +2435,9 @@ impl MeshWorkspace {
             room,
             egui::Button::new(AMI_ADD_LABEL),
         )
-        .on_hover_text("Add another rotating zone to the mesh")
+        .on_hover_text(ui_text::tr!(
+            "mesh_workspace.add_another_rotating_zone_to_the"
+        ))
         .clicked()
         {
             let n = self.ami_fields.rows.len() + 1;
@@ -2316,12 +2453,7 @@ impl MeshWorkspace {
                 Err(problem) => self.ami_error = Some(problem),
             }
         }
-        ui.weak(
-            "Each zone is a cylinder about its own axis, meshed with a smooth sliding (AMI) \
-             interface. constant/dynamicMeshDict turns each zone at its own rate. A rotor and a \
-             stator, or two zones turning in opposite directions, run transient. Use either \
-             these or the steady MRF zone above.",
-        );
+        ui.weak(ui_text::tr!("mesh_workspace.each_zone_is_a_cylinder_about"));
     }
 
     /// MSH-26: the zone a project save records: the fields as they stand if they parse,
@@ -2374,11 +2506,11 @@ impl MeshWorkspace {
             .horizontal(|ui| {
                 let changed = ui
                     .checkbox(&mut self.rotor_enabled, ROTOR_SWITCH_LABEL)
-                    .on_hover_text(
-                        "Mesh a cylindrical zone that spins at a fixed rate (a rotor or \
-                         propeller disc)",
-                    )
+                    .on_hover_text(ui_text::tr!(
+                        "mesh_workspace.mesh_a_cylindrical_zone_that_spins"
+                    ))
                     .changed();
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "mesh.rotor_zone");
                 changed
             })
@@ -2407,8 +2539,9 @@ impl MeshWorkspace {
                         egui::TextEdit::singleline(&mut self.rotor_fields.text[i])
                             .desired_width(90.0),
                     )
-                    .on_hover_text(format!(
-                        "{caption} of the rotating zone; a problem with it shows beside the field"
+                    .on_hover_text(ui_text::tr!(
+                        "mesh_workspace.of_the_rotating_zone_a_problem",
+                        caption = caption
                     ))
                     .labelled_by(label.id);
                 if focus == Some(i) {
@@ -2416,6 +2549,7 @@ impl MeshWorkspace {
                 }
                 changed |= response.changed();
                 if i == 1 {
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "mesh.rotor_fields");
                 }
                 if i == 9 {
@@ -2434,7 +2568,10 @@ impl MeshWorkspace {
                             }
                         })
                         .response
-                        .on_hover_text("The unit the rotation rate is typed in");
+                        .on_hover_text(ui_text::tr!(
+                            "mesh_workspace.the_unit_the_rotation_rate_is"
+                        ));
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "mesh.rotor_rate");
                 }
                 if let Some((bad, message)) = &self.rotor_error {
@@ -2450,7 +2587,9 @@ impl MeshWorkspace {
                 .add(
                     egui::TextEdit::singleline(&mut self.rotor_fields.patches).desired_width(160.0),
                 )
-                .on_hover_text("The patches of the rotating zone, separated by spaces")
+                .on_hover_text(ui_text::tr!(
+                    "mesh_workspace.the_patches_of_the_rotating_zone"
+                ))
                 .labelled_by(label.id)
                 .changed();
         });
@@ -2463,10 +2602,9 @@ impl MeshWorkspace {
                 Err(problem) => self.rotor_error = Some(problem),
             }
         }
-        ui.weak(
-            "The zone is a cylinder centred on the origin, about the axis, made with topoSet; \
-             constant/MRFProperties spins it at the rate given (MRF).",
-        );
+        ui.weak(ui_text::tr!(
+            "mesh_workspace.the_zone_is_a_cylinder_centred"
+        ));
     }
 
     /// MSH-19: follows the physics type chosen in Case Setup.
@@ -2484,7 +2622,9 @@ impl MeshWorkspace {
             .ok()
             .filter(|v| v.is_finite() && *v > 0.0)
             .map(Some)
-            .ok_or_else(|| format!("Enter the {what} as a number greater than 0, such as 0.05."))
+            .ok_or_else(|| {
+                ui_text::tr!("mesh_workspace.enter_the_as_a_number_greater", what = what)
+            })
     }
 
     /// MSH-23: the interface refinement lines for the typed band thickness (empty: nothing
@@ -2492,7 +2632,10 @@ impl MeshWorkspace {
     pub fn interface_band_lines(&self) -> Result<Vec<String>, String> {
         let unit = self.length_unit.map_or("", |u| u.label());
         Ok(
-            match Self::typed_size(&self.interface_band, "interface band thickness")? {
+            match Self::typed_size(
+                &self.interface_band,
+                ui_text::tr!("mesh_workspace.interface_band_thickness"),
+            )? {
                 Some(band) => {
                     meshing::guidance::interface_band_guidance(band, unit).unwrap_or_default()
                 }
@@ -2505,28 +2648,37 @@ impl MeshWorkspace {
     /// the problem with it.
     pub fn leading_edge_lines(&self) -> Result<Vec<String>, String> {
         let unit = self.length_unit.map_or("", |u| u.label());
-        Ok(match Self::typed_size(&self.chord, "chord length")? {
-            Some(chord) => meshing::guidance::leading_edge_guidance(chord, unit)
-                .into_iter()
-                .collect(),
-            None => Vec::new(),
-        })
+        Ok(
+            match Self::typed_size(&self.chord, ui_text::tr!("mesh_workspace.chord_length"))? {
+                Some(chord) => meshing::guidance::leading_edge_guidance(chord, unit)
+                    .into_iter()
+                    .collect(),
+                None => Vec::new(),
+            },
+        )
     }
 
     /// MSH-24: the fluid to solid size ratio line (and a warning when it is over the limit)
     /// for the typed sizes (empty until both are typed), or the problem with one.
     pub fn interface_size_lines(&self) -> Result<(Vec<String>, Option<String>), String> {
-        let fluid = Self::typed_size(&self.interface_fluid_cell, "fluid cell size")?;
-        let solid = Self::typed_size(&self.interface_solid_cell, "solid cell size")?;
+        let fluid = Self::typed_size(
+            &self.interface_fluid_cell,
+            ui_text::tr!("mesh_workspace.fluid_cell_size"),
+        )?;
+        let solid = Self::typed_size(
+            &self.interface_solid_cell,
+            ui_text::tr!("mesh_workspace.solid_cell_size"),
+        )?;
         let (Some(fluid), Some(solid)) = (fluid, solid) else {
             return Ok((Vec::new(), None));
         };
         Ok(
             match meshing::guidance::interface_size_check(fluid, solid) {
                 Some((ratio, warning)) => (
-                    vec![format!(
-                        "Fluid to solid cell size ratio at the interface: {ratio:.2} (at most {}).",
-                        meshing::guidance::MAX_INTERFACE_SIZE_RATIO
+                    vec![ui_text::tr!(
+                        "mesh_workspace.fluid_to_solid_cell_size_ratio",
+                        ratio = format!("{:.2}", ratio),
+                        guidance = meshing::guidance::MAX_INTERFACE_SIZE_RATIO
                     )],
                     warning,
                 ),
@@ -2559,10 +2711,9 @@ impl MeshWorkspace {
         use case_writer::physics::PhysicsType;
         ui.label(egui::RichText::new(SOLVER_FAMILY_HEADING).strong());
         let Some(physics) = self.physics else {
-            ui.label(
-                "Answer the Physics questions on Case Setup to see the guidance for your solver \
-                 family here.",
-            );
+            ui.label(ui_text::tr!(
+                "mesh_workspace.answer_the_physics_questions_on_case"
+            ));
             ui.separator();
             return;
         };
@@ -2570,8 +2721,10 @@ impl MeshWorkspace {
             ui.label(line);
         }
         let error = self.leading_edge_lines().err();
-        let unit = self.length_unit.map_or("model units", |u| u.label());
-        Self::guidance_field(ui, CHORD_LABEL, unit, &mut self.chord, error.as_ref());
+        let unit = self
+            .length_unit
+            .map_or(ui_text::tr!("mesh_workspace.model_units"), |u| u.label());
+        Self::guidance_field(ui, CHORD_LABEL.get(), unit, &mut self.chord, error.as_ref());
         if let Ok(lines) = self.leading_edge_lines() {
             for line in lines {
                 ui.label(line);
@@ -2582,7 +2735,7 @@ impl MeshWorkspace {
                 let error = self.interface_band_lines().err();
                 Self::guidance_field(
                     ui,
-                    INTERFACE_BAND_LABEL,
+                    INTERFACE_BAND_LABEL.get(),
                     unit,
                     &mut self.interface_band,
                     error.as_ref(),
@@ -2597,14 +2750,14 @@ impl MeshWorkspace {
                 let error = self.interface_size_lines().err();
                 Self::guidance_field(
                     ui,
-                    INTERFACE_FLUID_CELL_LABEL,
+                    INTERFACE_FLUID_CELL_LABEL.get(),
                     unit,
                     &mut self.interface_fluid_cell,
                     error.as_ref(),
                 );
                 Self::guidance_field(
                     ui,
-                    INTERFACE_SOLID_CELL_LABEL,
+                    INTERFACE_SOLID_CELL_LABEL.get(),
                     unit,
                     &mut self.interface_solid_cell,
                     error.as_ref(),
@@ -2629,7 +2782,10 @@ impl MeshWorkspace {
             .default_open(false)
             .show_remembered(ui, "mesh_workspace/meshing_guidance", |ui| {
                 self.render_family_guidance(ui);
-                ui.label(egui::RichText::new("RANS (incompressible)").strong());
+                ui.label(
+                    egui::RichText::new(ui_text::tr!("mesh_workspace.rans_incompressible"))
+                        .strong(),
+                );
                 match self.wall_treatment {
                     Some(treatment) => {
                         for line in meshing::guidance::rans_guidance(treatment) {
@@ -2637,16 +2793,17 @@ impl MeshWorkspace {
                         }
                     }
                     None => {
-                        ui.label(
-                            "Choose the wall treatment on Case Setup's Boundary Conditions step \
-                             to see its y+ target here.",
-                        );
+                        ui.label(ui_text::tr!(
+                            "mesh_workspace.choose_the_wall_treatment_on_case"
+                        ));
                     }
                 }
                 ui.separator();
-                ui.label(egui::RichText::new("LES and DES").strong());
+                ui.label(egui::RichText::new(ui_text::tr!("mesh_workspace.les_and_des")).strong());
                 ui.horizontal(|ui| {
-                    let unit = self.length_unit.map_or("model units", |u| u.label());
+                    let unit = self
+                        .length_unit
+                        .map_or(ui_text::tr!("mesh_workspace.model_units"), |u| u.label());
                     let label = ui.label(format!("{LES_LENGTH_SCALE_LABEL} ({unit})"));
                     let response = ui
                         .add(
@@ -2654,9 +2811,7 @@ impl MeshWorkspace {
                                 .desired_width(80.0),
                         )
                         .labelled_by(label.id)
-                        .on_hover_text(
-                            "Enter the size of the large eddies, to check the mesh resolves them",
-                        );
+                        .on_hover_text(ui_text::tr!("mesh_workspace.enter_the_size_of_the_large"));
                     if response.changed() {
                         self.les_length_scale_error = self.les_guidance_lines().err();
                     }
@@ -2666,10 +2821,9 @@ impl MeshWorkspace {
                 });
                 match self.les_guidance_lines() {
                     Ok(lines) if lines.is_empty() => {
-                        ui.label(
-                            "Enter the integral length scale of the turbulence to get the cell \
-                             size that resolves 80 % of its kinetic energy.",
-                        );
+                        ui.label(ui_text::tr!(
+                            "mesh_workspace.enter_the_integral_length_scale_of"
+                        ));
                     }
                     Ok(lines) => {
                         for line in lines {
@@ -2686,7 +2840,7 @@ impl MeshWorkspace {
     /// uses stated alongside the result. UX Baseline "Forms": every field is labelled, and an
     /// invalid field's error is shown next to it and takes focus.
     pub fn render_yplus_calculator(&mut self, ui: &mut egui::Ui) {
-        ui.label(egui::RichText::new("y-plus calculator").strong());
+        ui.label(egui::RichText::new(ui_text::tr!("mesh_workspace.y_plus_calculator")).strong());
         let focus = self.yplus_focus.take();
         let error = self.yplus_error.clone();
         egui::Grid::new("yplus_calculator_grid").show(ui, |ui| {
@@ -2703,9 +2857,9 @@ impl MeshWorkspace {
                 let label = ui.label(YPLUS_FIELDS[i].0);
                 let response = ui
                     .add(egui::TextEdit::singleline(value).id(yplus_field_id(i)))
-                    .on_hover_text(format!(
-                        "{}: a number; a problem with it shows beside the field",
-                        YPLUS_FIELDS[i].0
+                    .on_hover_text(ui_text::tr!(
+                        "mesh_workspace.a_number_a_problem_with_it_2",
+                        i = YPLUS_FIELDS[i].0
                     ))
                     .labelled_by(label.id);
                 if focus == Some(i) {
@@ -2723,8 +2877,10 @@ impl MeshWorkspace {
             }
         });
         if ui
-            .button("Calculate")
-            .on_hover_text("Work out the first layer thickness that gives the target y-plus")
+            .button(ui_text::tr!("mesh_workspace.calculate"))
+            .on_hover_text(ui_text::tr!(
+                "mesh_workspace.work_out_the_first_layer_thickness"
+            ))
             .clicked()
         {
             self.calculate_yplus();
@@ -2734,11 +2890,16 @@ impl MeshWorkspace {
         match &self.yplus_result {
             Some(Ok(value)) => {
                 let value = *value;
-                ui.label(format!("First-layer thickness: {value:.3e} m"));
+                ui.label(ui_text::tr!(
+                    "mesh_workspace.first_layer_thickness_m",
+                    value = format!("{:.3e}", value)
+                ));
                 // MSH-13: the result feeds the boundary layers.
                 if ui
                     .button(USE_FIRST_LAYER_LABEL)
-                    .on_hover_text("Use this thickness for the boundary layers and turn layers on")
+                    .on_hover_text(ui_text::tr!(
+                        "mesh_workspace.use_this_thickness_for_the_boundary"
+                    ))
                     .clicked()
                 {
                     self.mesh_settings.layers.first_layer_thickness_m = Some(value);
@@ -2756,11 +2917,13 @@ impl MeshWorkspace {
     /// run has been going for at least `CANCEL_AFTER`. Mirrors
     /// `GeometryWorkspace::render_loading_state`'s elapsed-time gate.
     pub fn render_loading_state(ui: &mut egui::Ui, elapsed: Duration) -> bool {
-        ui.label("Generating mesh…");
+        ui.label(ui_text::tr!("mesh_workspace.generating_mesh"));
         ui.spinner();
         if elapsed >= CANCEL_AFTER {
-            ui.button("Cancel")
-                .on_hover_text("Stop meshing; the geometry and settings stay as they are")
+            ui.button(ui_text::tr!("mesh_workspace.cancel"))
+                .on_hover_text(ui_text::tr!(
+                    "mesh_workspace.stop_meshing_the_geometry_and_settings"
+                ))
                 .clicked()
         } else {
             false
@@ -2777,10 +2940,13 @@ impl MeshWorkspace {
             .unwrap_or_default();
         let stage = self.current_stage.lock().ok().and_then(|s| *s);
         if let Some(stage) = stage {
-            ui.label(format!("Running {}", stage.program()));
+            ui.label(ui_text::tr!(
+                "mesh_workspace.running",
+                program = stage.program()
+            ));
         }
         if self.mesh_stopping {
-            ui.label("Stopping the mesher…");
+            ui.label(ui_text::tr!("mesh_workspace.stopping_the_mesher"));
             ui.spinner();
             if ui.button(KILL_NOW_LABEL).clicked() {
                 self.kill_now();
@@ -2861,10 +3027,13 @@ impl MeshWorkspace {
     /// TOR-02-8ZWRzWX: the Error state — the banner (problem, next action, and its own action,
     /// usually "View log"), plus "Re-mesh" so the screen is never a dead end.
     pub fn render_error_state(&self, ui: &mut egui::Ui) -> ErrorAction {
-        let banner = self
-            .error
-            .clone()
-            .unwrap_or_else(|| ErrorBanner::new("Mesh generation failed.", "Try again.", "Retry"));
+        let banner = self.error.clone().unwrap_or_else(|| {
+            ErrorBanner::new(
+                ui_text::tr!("mesh_workspace.mesh_generation_failed"),
+                ui_text::tr!("mesh_workspace.try_again"),
+                ui_text::tr!("mesh_workspace.retry"),
+            )
+        });
         let mut action = ErrorAction {
             // An "Open Settings" action already asked the shell for S-07 (TOR-04-WPrADCJ).
             banner_clicked: banner.ui(ui).clicked() && !banner.opens_settings(),
@@ -2873,7 +3042,7 @@ impl MeshWorkspace {
         if banner.action_label == VIEW_LOG_LABEL
             && ui
                 .button(REMESH_LABEL)
-                .on_hover_text("Run the mesh again with the current settings")
+                .on_hover_text(ui_text::tr!("mesh_workspace.run_the_mesh_again_with_the"))
                 .clicked()
         {
             action.remesh = true;
@@ -2904,7 +3073,9 @@ impl MeshWorkspace {
         let mut on = !self.highlight_layers.is_empty();
         if ui
             .checkbox(&mut on, COLOUR_BY_CHECK_LABEL)
-            .on_hover_text("Colour the cells that failed a mesh check in the 3D view")
+            .on_hover_text(ui_text::tr!(
+                "mesh_workspace.colour_the_cells_that_failed_a"
+            ))
             .changed()
         {
             self.set_colour_by_check(on);
@@ -2915,15 +3086,15 @@ impl MeshWorkspace {
                     ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::hover());
                 ui.painter()
                     .rect_filled(rect, 2.0, crate::theme::color32(layer.colour));
-                ui.label(format!(
-                    "{}: {} cells",
-                    layer.check_name,
-                    layer.highlight.cells.len()
+                ui.label(ui_text::tr!(
+                    "mesh_workspace.cells",
+                    check_name = layer.check_name,
+                    cells = layer.highlight.cells.len()
                 ));
             });
         }
         if self.highlight_layers.len() > 1 {
-            ui.weak("A cell that failed more than one check shows the first check's colour.");
+            ui.weak(ui_text::tr!("mesh_workspace.a_cell_that_failed_more_than"));
         }
         let sets = self.available_sets().to_vec();
         let label = ui.label(CELL_SET_LABEL);
@@ -2938,7 +3109,7 @@ impl MeshWorkspace {
                     None,
                     NO_CELL_SET,
                 )
-                .on_hover_text("Show no set of failed cells")
+                .on_hover_text(ui_text::tr!("mesh_workspace.show_no_set_of_failed_cells"))
                 .changed();
                 for name in &sets {
                     changed |= crate::widgets::selectable::selectable_value(
@@ -2947,12 +3118,15 @@ impl MeshWorkspace {
                         Some(name.clone()),
                         name,
                     )
-                    .on_hover_text(format!("Show the cells of the {name} set"))
+                    .on_hover_text(ui_text::tr!(
+                        "mesh_workspace.show_the_cells_of_the_set",
+                        name = name
+                    ))
                     .changed();
                 }
             })
             .response
-            .on_hover_text("Choose a saved set of cells to show in the 3D view")
+            .on_hover_text(ui_text::tr!("mesh_workspace.choose_a_saved_set_of_cells"))
             .labelled_by(label.id);
         if !sets.is_empty()
             && crate::picking::pick_button(ui, crate::picking::PickTarget::CellSet, self.pick_armed)
@@ -2960,7 +3134,7 @@ impl MeshWorkspace {
             self.pick_request = Some(crate::picking::PickTarget::CellSet);
         }
         if sets.is_empty() {
-            ui.weak("No cell or face sets in this case.");
+            ui.weak(ui_text::tr!("mesh_workspace.no_cell_or_face_sets_in"));
         }
         if changed {
             self.select_cell_set(chosen);
@@ -2972,15 +3146,15 @@ impl MeshWorkspace {
         egui::Grid::new("mesh_check_table")
             .striped(false)
             .show(ui, |ui| {
-                ui.label("Check");
-                ui.label("Value");
-                ui.label("Limit");
-                ui.label("Status");
+                ui.label(ui_text::tr!("mesh_workspace.check"));
+                ui.label(ui_text::tr!("mesh_workspace.value"));
+                ui.label(ui_text::tr!("mesh_workspace.limit"));
+                ui.label(ui_text::tr!("mesh_workspace.status"));
                 ui.end_row();
                 for (i, check) in checks.iter().enumerate() {
                     let selected = self.highlighted_check == Some(i);
                     if crate::widgets::selectable::selectable_label(ui, selected, &check.name)
-                        .on_hover_text("Show the cells that fail this check")
+                        .on_hover_text(ui_text::tr!("mesh_workspace.show_the_cells_that_fail_this"))
                         .clicked()
                     {
                         action.row_clicked = Some(i);
@@ -3019,9 +3193,9 @@ impl MeshWorkspace {
         }
         self.render_cell_colour_controls(ui);
         if let Some(highlight) = &self.highlight {
-            ui.label(format!(
-                "Highlighting {} failed cells in the viewport.",
-                highlight.cells.len()
+            ui.label(ui_text::tr!(
+                "mesh_workspace.highlighting_failed_cells_in_the_viewport",
+                cells = highlight.cells.len()
             ));
         }
         if let Some(problem) = &self.highlight_problem {
@@ -3038,17 +3212,17 @@ impl MeshWorkspace {
         // the percentage exactly as the log printed it; an explicit empty state otherwise.
         let layer_coverage = self.layer_coverage().to_vec();
         ui.separator();
-        ui.label("Layer Coverage");
+        ui.label(ui_text::tr!("mesh_workspace.layer_coverage"));
         if layer_coverage.is_empty() {
             ui.label(LAYER_COVERAGE_EMPTY_TEXT);
         } else {
             egui::Grid::new("layer_coverage_table")
                 .striped(false)
                 .show(ui, |ui| {
-                    ui.label("Patch");
-                    ui.label("Faces");
-                    ui.label("Average layers");
-                    ui.label("Layer thickness (% of requested)");
+                    ui.label(ui_text::tr!("mesh_workspace.patch"));
+                    ui.label(ui_text::tr!("mesh_workspace.faces"));
+                    ui.label(ui_text::tr!("mesh_workspace.average_layers"));
+                    ui.label(ui_text::tr!("mesh_workspace.layer_thickness_of_requested"));
                     ui.end_row();
                     for row in &layer_coverage {
                         ui.label(&row.patch);
@@ -3068,7 +3242,10 @@ impl MeshWorkspace {
             ui.label(wall_face_coverage_text(&c));
         }
         if let Some(n) = self.last_outcome.as_ref().and_then(|o| o.snappy_processes) {
-            ui.label(format!("snappyHexMesh log: nProcs {n}"));
+            ui.label(ui_text::tr!(
+                "mesh_workspace.snappyhexmesh_log_nprocs",
+                n = n
+            ));
         }
         // MSH-35: the ParaView file the run wrote, with its cell count against the mesh's.
         if let Some(outcome) = self.last_outcome.as_ref() {
@@ -3087,7 +3264,9 @@ impl MeshWorkspace {
         if let Some(problem) = &self.suggested_fix_problem {
             ui.separator();
             egui::Frame::group(ui.style()).show(ui, |ui| {
-                ui.label(egui::RichText::new("Suggested Fix").strong());
+                ui.label(
+                    egui::RichText::new(ui_text::tr!("mesh_workspace.suggested_fix")).strong(),
+                );
                 ui.label(problem.as_str());
             });
         }
@@ -3095,9 +3274,14 @@ impl MeshWorkspace {
             let remedy = fix.remedy.clone();
             ui.separator();
             egui::Frame::group(ui.style()).show(ui, |ui| {
-                ui.label(egui::RichText::new("Suggested Fix").strong());
+                ui.label(
+                    egui::RichText::new(ui_text::tr!("mesh_workspace.suggested_fix")).strong(),
+                );
                 ui.label(remedy);
-                if ui.button("Apply and Re-mesh").clicked() {
+                if ui
+                    .button(ui_text::tr!("mesh_workspace.apply_and_re_mesh"))
+                    .clicked()
+                {
                     action.apply_fix = self.apply_suggested_fix();
                 }
             });
@@ -3105,15 +3289,19 @@ impl MeshWorkspace {
 
         ui.separator();
         if self.case_setup_unlocked() {
-            ui.label("Case Setup is unlocked.");
+            ui.label(ui_text::tr!("mesh_workspace.case_setup_is_unlocked"));
         } else if self.non_overridable_failure() {
             // TOR-02-JUj2d4X: no override is offered for a named patch with 0 faces.
-            ui.label("Case Setup stays locked until every named patch has faces in the mesh.");
+            ui.label(ui_text::tr!(
+                "mesh_workspace.case_setup_stays_locked_until_every"
+            ));
         } else {
             let response = ui
                 .push_id("mesh_override_open_button", |ui| {
-                    ui.button("Override…")
-                        .on_hover_text("Give a reason and continue with this mesh anyway")
+                    ui.button(ui_text::tr!("mesh_workspace.override"))
+                        .on_hover_text(ui_text::tr!(
+                            "mesh_workspace.give_a_reason_and_continue_with"
+                        ))
                 })
                 .inner;
             self.override_button_id = Some(response.id);
@@ -3180,17 +3368,16 @@ impl MeshWorkspace {
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .movable(false)
             .show(ctx, |ui| {
-                ui.label(
-                    "Solving on a mesh that failed checks may give an unreliable result. \
-                     This override is recorded in the change history.",
-                );
-                let label = ui.label("Justification");
+                ui.label(ui_text::tr!("mesh_workspace.solving_on_a_mesh_that_failed"));
+                let label = ui.label(ui_text::tr!("mesh_workspace.justification"));
                 let field = ui
                     .add(
                         egui::TextEdit::singleline(&mut self.override_justification)
                             .id(override_justification_field_id()),
                     )
-                    .on_hover_text("Why you accept the failed checks")
+                    .on_hover_text(ui_text::tr!(
+                        "mesh_workspace.why_you_accept_the_failed_checks"
+                    ))
                     .labelled_by(label.id);
                 if self.override_focus_field {
                     field.request_focus();
@@ -3205,8 +3392,8 @@ impl MeshWorkspace {
                 }
                 ui.horizontal(|ui| {
                     let cancel_button = ui
-                        .button("Cancel")
-                        .on_hover_text("Keep the mesh blocked (Escape)");
+                        .button(ui_text::tr!("mesh_workspace.cancel"))
+                        .on_hover_text(ui_text::tr!("mesh_workspace.keep_the_mesh_blocked_escape"));
                     cancel_id = Some(cancel_button.id);
                     if self.override_needs_initial_focus {
                         cancel_button.request_focus();
@@ -3214,8 +3401,10 @@ impl MeshWorkspace {
                     }
                     cancel = cancel_button.clicked();
                     let submit_button = ui
-                        .button("Override and Solve")
-                        .on_hover_text("Record your reason and allow the solve");
+                        .button(ui_text::tr!("mesh_workspace.override_and_solve"))
+                        .on_hover_text(ui_text::tr!(
+                            "mesh_workspace.record_your_reason_and_allow_the"
+                        ));
                     submit_id = Some(submit_button.id);
                     submit = submit_button.clicked();
                 });
@@ -3283,7 +3472,7 @@ impl MeshWorkspace {
         }
         match self.state {
             ScreenState::Empty => {
-                ui.label("No mesh generated yet.");
+                ui.label(ui_text::tr!("mesh_workspace.no_mesh_generated_yet"));
                 ui.horizontal_wrapped(|ui| {
                     let mesh_button = Self::render_empty_state(ui);
                     self.take_restored_focus(ui, &mesh_button);
@@ -3323,7 +3512,7 @@ impl MeshWorkspace {
                     action.start_mesh = true;
                 } else if error_action.banner_clicked {
                     let label = self.error.as_ref().map(|b| b.action_label.clone());
-                    if label.as_deref() == Some(VIEW_LOG_LABEL) {
+                    if label.as_deref() == Some(VIEW_LOG_LABEL.get()) {
                         action.view_log = true;
                     } else {
                         self.error = None;
@@ -3341,10 +3530,11 @@ impl MeshWorkspace {
                 action.browse_zone = self.render_settings(ui);
             }
             ScreenState::Populated => {
-                let populated =
-                    crate::widgets::shell::card(ui, Some("Mesh quality checks"), |ui| {
-                        self.render_populated_state(ui)
-                    });
+                let populated = crate::widgets::shell::card(
+                    ui,
+                    Some(ui_text::tr!("mesh_workspace.mesh_quality_checks")),
+                    |ui| self.render_populated_state(ui),
+                );
                 ui.add_space(8.0);
                 if populated.apply_fix {
                     action.start_mesh = true;
@@ -3356,18 +3546,18 @@ impl MeshWorkspace {
                         // Issue #55: the resolution is editable here, so a new run with it must be
                         // one click away (seen on screen: no way to mesh again otherwise).
                         ui.horizontal_wrapped(|ui| {
-                            let remesh = ui
-                                .button(REMESH_LABEL)
-                                .on_hover_text("Run the mesh again with the current settings");
+                            let remesh = ui.button(REMESH_LABEL).on_hover_text(ui_text::tr!(
+                                "mesh_workspace.run_the_mesh_again_with_the"
+                            ));
                             self.take_restored_focus(ui, &remesh);
                             if remesh.clicked() {
                                 action.start_mesh = true;
                             }
                             if ui
                                 .button(CHECK_ONLY_LABEL)
-                                .on_hover_text(
-                                    "Run the mesh checks on the existing mesh without meshing again",
-                                )
+                                .on_hover_text(ui_text::tr!(
+                                    "mesh_workspace.run_the_mesh_checks_on_the"
+                                ))
                                 .clicked()
                             {
                                 action.check_only = true;
@@ -3381,9 +3571,9 @@ impl MeshWorkspace {
                             }
                             if ui
                                 .button(EXPORT_MESH_LABEL)
-                                .on_hover_text(
-                                    "Write this mesh to a Gmsh (.msh) or VTK (.vtu) file for other tools",
-                                )
+                                .on_hover_text(ui_text::tr!(
+                                    "mesh_workspace.write_this_mesh_to_a_gmsh"
+                                ))
                                 .clicked()
                             {
                                 action.export_mesh = true;
@@ -3407,22 +3597,23 @@ impl MeshWorkspace {
         let mut dismiss = false;
         egui::Frame::group(ui.style()).show(ui, |ui| {
             ui.label(egui::RichText::new(INTERRUPTED_HEADING).strong());
-            let stage = found
-                .stage
-                .as_deref()
-                .map_or(String::new(), |s| format!(" It had reached {s}."));
-            ui.label(format!(
-                "A meshing run was cut off when ORION closed.{stage} The case's mesh \
-                 dictionaries were kept. Re-run meshing with them, or dismiss this notice."
+            let stage = found.stage.as_deref().map_or(String::new(), |s| {
+                ui_text::tr!("mesh_workspace.it_had_reached", s = s)
+            });
+            ui.label(ui_text::tr!(
+                "mesh_workspace.a_meshing_run_was_cut_off",
+                stage = stage
             ));
             ui.horizontal(|ui| {
                 rerun = ui
                     .button(RERUN_INTERRUPTED_LABEL)
-                    .on_hover_text("Run meshing again with the dictionaries the cut-off run used")
+                    .on_hover_text(ui_text::tr!(
+                        "mesh_workspace.run_meshing_again_with_the_dictionaries"
+                    ))
                     .clicked();
                 dismiss = ui
                     .button(DISMISS_INTERRUPTED_LABEL)
-                    .on_hover_text("Hide this notice; the case's files are not changed")
+                    .on_hover_text(ui_text::tr!("mesh_workspace.hide_this_notice_the_case_s"))
                     .clicked();
             });
         });
@@ -3441,9 +3632,9 @@ impl MeshWorkspace {
                 Some(path)
             }
             Err(e) => {
-                self.log_problem = Some(format!(
-                    "Could not open the log: {e}. Check the project folder is writable and try \
-                     again."
+                self.log_problem = Some(ui_text::tr!(
+                    "mesh_workspace.could_not_open_the_log_check",
+                    e = e
                 ));
                 None
             }
@@ -3934,7 +4125,7 @@ pub(crate) mod tests {
             run(screen, vec![])
         };
 
-        let output = click(&mut screen, USE_FIRST_LAYER_LABEL);
+        let output = click(&mut screen, USE_FIRST_LAYER_LABEL.get());
         assert_eq!(
             screen.mesh_settings.layers.first_layer_thickness_m,
             Some(value)
@@ -3952,7 +4143,7 @@ pub(crate) mod tests {
             "the relative final thickness is not offered alongside"
         );
 
-        click(&mut screen, RELATIVE_LAYERS_LABEL);
+        click(&mut screen, RELATIVE_LAYERS_LABEL.get());
         assert_eq!(screen.mesh_settings.layers.first_layer_thickness_m, None);
     }
 
@@ -4456,7 +4647,7 @@ pub(crate) mod tests {
         assert!(text_list(&stopping).contains(&"Stopping the mesher…".to_string()));
         assert!(text_list(&stopping).contains(&KILL_NOW_LABEL.to_string()));
         assert!(!ws.kill_now_requested());
-        let pos = rect_of(&stopping, KILL_NOW_LABEL).center();
+        let pos = rect_of(&stopping, KILL_NOW_LABEL.get()).center();
         screen_frame(
             &ctx,
             &mut ws,
@@ -4591,7 +4782,7 @@ pub(crate) mod tests {
             "the Error state offers a way back"
         );
 
-        let (_, action) = click_text(&ctx, &mut ws, &output, VIEW_LOG_LABEL, now, &dir);
+        let (_, action) = click_text(&ctx, &mut ws, &output, VIEW_LOG_LABEL.get(), now, &dir);
         assert!(action.view_log);
         let log_path = ws.view_log().expect("log written");
         let log = std::fs::read_to_string(log_path).unwrap();
@@ -4895,7 +5086,14 @@ pub(crate) mod tests {
         let (_, action) = screen_frame(&ctx, &mut ws, vec![], now, &dir);
         assert!(!action.rerun_interrupted);
         let (output, _) = screen_frame(&ctx, &mut ws, vec![], now, &dir);
-        let (_, action) = click_text(&ctx, &mut ws, &output, RERUN_INTERRUPTED_LABEL, now, &dir);
+        let (_, action) = click_text(
+            &ctx,
+            &mut ws,
+            &output,
+            RERUN_INTERRUPTED_LABEL.get(),
+            now,
+            &dir,
+        );
         assert!(action.rerun_interrupted);
 
         let backend = StubBackend::new()
@@ -4946,8 +5144,14 @@ pub(crate) mod tests {
         screen_frame(&ctx, &mut ws, vec![], now, &dir);
         let (output, _) = screen_frame(&ctx, &mut ws, vec![], now, &dir);
         assert!(text_list(&output).iter().any(|t| t == INTERRUPTED_HEADING));
-        let (output, action) =
-            click_text(&ctx, &mut ws, &output, DISMISS_INTERRUPTED_LABEL, now, &dir);
+        let (output, action) = click_text(
+            &ctx,
+            &mut ws,
+            &output,
+            DISMISS_INTERRUPTED_LABEL.get(),
+            now,
+            &dir,
+        );
         assert!(!action.rerun_interrupted);
         assert_eq!(meshing::checkpoint::MeshCheckpoint::read(&dir), None);
         assert!(ws.interrupted.is_none());
@@ -4984,7 +5188,7 @@ pub(crate) mod tests {
         let now = Instant::now();
         screen_frame(&ctx, &mut ws, vec![], now, &dir);
         let (output, _) = screen_frame(&ctx, &mut ws, vec![], now, &dir);
-        let (_, action) = click_text(&ctx, &mut ws, &output, CHECK_ONLY_LABEL, now, &dir);
+        let (_, action) = click_text(&ctx, &mut ws, &output, CHECK_ONLY_LABEL.get(), now, &dir);
         assert!(action.check_only);
 
         let backend = StubBackend::new()
@@ -5032,7 +5236,7 @@ pub(crate) mod tests {
         let now = Instant::now();
         screen_frame(&ctx, &mut ws, vec![], now, &dir);
         let (output, _) = screen_frame(&ctx, &mut ws, vec![], now, &dir);
-        let (_, action) = click_text(&ctx, &mut ws, &output, IMPORT_MESH_LABEL, now, &dir);
+        let (_, action) = click_text(&ctx, &mut ws, &output, IMPORT_MESH_LABEL.get(), now, &dir);
         assert!(action.import_mesh);
         assert!(!action.start_mesh);
 
@@ -5113,7 +5317,14 @@ pub(crate) mod tests {
         let now = Instant::now();
         screen_frame(&ctx, &mut ws, vec![], now, &dir);
         let (output, _) = screen_frame(&ctx, &mut ws, vec![], now, &dir);
-        click_text(&ctx, &mut ws, &output, COLOUR_BY_CHECK_LABEL, now, &dir);
+        click_text(
+            &ctx,
+            &mut ws,
+            &output,
+            COLOUR_BY_CHECK_LABEL.get(),
+            now,
+            &dir,
+        );
         let layers = ws.highlight_layers.clone();
         assert_eq!(
             layers

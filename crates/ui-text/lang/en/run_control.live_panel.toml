@@ -1,0 +1,4 @@
+n_a_steady = "n/a (steady)"
+mean_max = "mean {mean}, max {max}"
+mean = "mean {mean}"
+time_time_step_courant_clock_time = "Time {time} · Time step {delta_t} · Courant {courant} · Clock time {clock}"

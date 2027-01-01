@@ -59,10 +59,10 @@ const STEPS: [WizardStep; 4] = [
 impl WizardStep {
     fn label(&self) -> &'static str {
         match self {
-            WizardStep::PatchRoles => "Patch Roles",
-            WizardStep::BoundaryConditions => "Boundary Conditions",
-            WizardStep::Numerics => "Numerics",
-            WizardStep::Review => "Review",
+            WizardStep::PatchRoles => ui_text::tr!("case_setup_wizard.patch_roles"),
+            WizardStep::BoundaryConditions => ui_text::tr!("case_setup_wizard.boundary_conditions"),
+            WizardStep::Numerics => ui_text::tr!("case_setup_wizard.numerics"),
+            WizardStep::Review => ui_text::tr!("case_setup_wizard.review"),
         }
     }
 
@@ -80,25 +80,29 @@ impl WizardStep {
 
 /// UX Baseline "Destructive actions": the title of the confirmation Solve shows before it
 /// overwrites case files that were edited outside ORION.
-pub const OVERWRITE_DIALOG_TITLE: &str = "Overwrite edited case files?";
+pub const OVERWRITE_DIALOG_TITLE: ui_text::Text =
+    ui_text::text!("case_setup_wizard.overwrite_dialog_title");
 
 /// PHY-17: the initial-conditions field's label.
-pub const INITIAL_CONDITIONS_LABEL: &str = "Initial conditions";
+pub const INITIAL_CONDITIONS_LABEL: ui_text::Text =
+    ui_text::text!("case_setup_wizard.initial_conditions_label");
 /// PHY-19: the linear-solver preset's label.
-pub const LINEAR_SOLVERS_LABEL: &str = "Linear solvers";
+pub const LINEAR_SOLVERS_LABEL: ui_text::Text =
+    ui_text::text!("case_setup_wizard.linear_solvers_label");
 /// PHY-17: the button that picks the previous case to map from.
-pub const CHOOSE_MAP_SOURCE_LABEL: &str = "Choose previous case…";
+pub const CHOOSE_MAP_SOURCE_LABEL: ui_text::Text =
+    ui_text::text!("case_setup_wizard.choose_map_source_label");
 /// PHY-17: what a mapped start does, under the choice.
-pub const MAP_NOTE: &str =
-    "Each run that starts from the beginning first maps the latest solution \
-    of the previous case onto this mesh with mapFields. The previous case needs the same domain \
-    and patches, on any mesh. A resumed run keeps the fields it reached.";
+pub const MAP_NOTE: ui_text::Text = ui_text::text!("case_setup_wizard.map_note");
 /// INT-06: the setup file buttons.
-pub const SETUP_EXPORT_LABEL: &str = "Export setup (text)…";
-pub const SETUP_IMPORT_LABEL: &str = "Import setup (text)…";
+pub const SETUP_EXPORT_LABEL: ui_text::Text =
+    ui_text::text!("case_setup_wizard.setup_export_label");
+pub const SETUP_IMPORT_LABEL: ui_text::Text =
+    ui_text::text!("case_setup_wizard.setup_import_label");
 /// ORN-C-002 / ORN-C-004: reads reference values and the flight condition from a design-point
 /// file (`orion-design-point/1`, e.g. written by AVIDES next to its geometry).
-pub const DESIGN_POINT_IMPORT_LABEL: &str = "Import design point…";
+pub const DESIGN_POINT_IMPORT_LABEL: ui_text::Text =
+    ui_text::text!("case_setup_wizard.design_point_import_label");
 
 /// A path's file name for a note (never the whole path).
 fn file_name_of(path: &Path) -> String {
@@ -108,9 +112,8 @@ fn file_name_of(path: &Path) -> String {
 }
 
 /// PHY-17: what a potential-flow start does, under the choice.
-pub const POTENTIAL_FLOW_NOTE: &str = "Each run that starts from the beginning first runs \
-    potentialFoam, which replaces the uniform U and p in 0/ with a potential-flow solution. A \
-    resumed run keeps the fields it reached.";
+pub const POTENTIAL_FLOW_NOTE: ui_text::Text =
+    ui_text::text!("case_setup_wizard.potential_flow_note");
 
 /// ADV-34: which Import chemistry button of a reacting case was pressed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -122,14 +125,18 @@ pub enum ChemistryRequest {
 }
 
 /// ADV-34: the Chemistry section's heading and buttons.
-pub const CHEMISTRY_HEADING: &str = "Chemistry";
-pub const CHEMISTRY_IMPORT_LABEL: &str = "Import OpenFOAM chemistry...";
-pub const CHEMISTRY_CHEMKIN_LABEL: &str = "Import CHEMKIN mechanism...";
-pub const CHEMISTRY_REFERENCE_LABEL: &str = "Reference flame chemistry";
-pub const CHEMISTRY_BUILTIN_LABEL: &str = "Built-in chemistry";
+pub const CHEMISTRY_HEADING: ui_text::Text = ui_text::text!("case_setup_wizard.chemistry_heading");
+pub const CHEMISTRY_IMPORT_LABEL: ui_text::Text =
+    ui_text::text!("case_setup_wizard.chemistry_import_label");
+pub const CHEMISTRY_CHEMKIN_LABEL: ui_text::Text =
+    ui_text::text!("case_setup_wizard.chemistry_chemkin_label");
+pub const CHEMISTRY_REFERENCE_LABEL: ui_text::Text =
+    ui_text::text!("case_setup_wizard.chemistry_reference_label");
+pub const CHEMISTRY_BUILTIN_LABEL: ui_text::Text =
+    ui_text::text!("case_setup_wizard.chemistry_builtin_label");
 /// What the Chemistry section says while the built-in chemistry is in use.
-pub const CHEMISTRY_BUILTIN_TEXT: &str =
-    "Built-in chemistry: one-step methane and air (OpenFOAM's counterFlowFlame2D tutorial).";
+pub const CHEMISTRY_BUILTIN_TEXT: ui_text::Text =
+    ui_text::text!("case_setup_wizard.chemistry_builtin_text");
 
 #[derive(Default)]
 pub struct CaseSetupWizard {
@@ -222,17 +229,24 @@ pub enum CaseRebuild {
 }
 
 /// TOR-03-U7VCOFp: the force and moment monitoring checkbox's label.
-pub const FORCE_MONITORING_LABEL: &str = "Monitor forces and moments";
+pub const FORCE_MONITORING_LABEL: ui_text::Text =
+    ui_text::text!("case_setup_wizard.force_monitoring_label");
 /// PHY-26: the checkbox that makes the force axes follow alpha and beta.
-pub const FORCE_AXES_FOLLOW_LABEL: &str = "Force axes follow the inflow (alpha, beta)";
+pub const FORCE_AXES_FOLLOW_LABEL: ui_text::Text =
+    ui_text::text!("case_setup_wizard.force_axes_follow_label");
 /// PHY-21: the function-object list's heading and choices.
-pub const FUNCTION_OBJECTS_HEADING: &str = "Function objects";
-pub const PROBES_LABEL: &str = "Probes (p and U at points, every iteration)";
-pub const RESIDUALS_LABEL: &str = "Residuals (written every iteration)";
-pub const FIELD_AVERAGE_LABEL: &str = "Field averaging (mean U and p)";
-pub const SURFACE_SAMPLING_LABEL: &str = "Surface sampling (p and U on Wall patches, VTK)";
-pub const FIELD_MIN_MAX_LABEL: &str = "Field minimum and maximum (plotted while running)";
-pub const SURFACE_AVERAGES_LABEL: &str = "Surface averages (p and U on Inlet and Outlet patches)";
+pub const FUNCTION_OBJECTS_HEADING: ui_text::Text =
+    ui_text::text!("case_setup_wizard.function_objects_heading");
+pub const PROBES_LABEL: ui_text::Text = ui_text::text!("case_setup_wizard.probes_label");
+pub const RESIDUALS_LABEL: ui_text::Text = ui_text::text!("case_setup_wizard.residuals_label");
+pub const FIELD_AVERAGE_LABEL: ui_text::Text =
+    ui_text::text!("case_setup_wizard.field_average_label");
+pub const SURFACE_SAMPLING_LABEL: ui_text::Text =
+    ui_text::text!("case_setup_wizard.surface_sampling_label");
+pub const FIELD_MIN_MAX_LABEL: ui_text::Text =
+    ui_text::text!("case_setup_wizard.field_min_max_label");
+pub const SURFACE_AVERAGES_LABEL: ui_text::Text =
+    ui_text::text!("case_setup_wizard.surface_averages_label");
 
 /// A direction as the Review step and the pitch read-out show it: `(1, 0, 0)` — components at
 /// full precision, with a negative zero shown as `0`.
@@ -274,9 +288,7 @@ pub fn mesh_patches(case_dir: &Path, geometry: &PatchSet) -> Result<Vec<MeshPatc
                     .collect()
             })
             .map_err(|_| {
-                "The mesh's patch list (constant/polyMesh/boundary) could not be read. \
-                 Re-run meshing on the Mesh Workspace, then click Retry."
-                    .to_string()
+                ui_text::tr!("case_setup_wizard.the_mesh_s_patch_list_constant").to_string()
             }),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             let mut patches: Vec<MeshPatch> = geometry
@@ -298,44 +310,73 @@ pub fn mesh_patches(case_dir: &Path, geometry: &PatchSet) -> Result<Vec<MeshPatc
             );
             Ok(patches)
         }
-        Err(e) => Err(format!(
-            "The mesh's patch list (constant/polyMesh/boundary) could not be opened: {e}. \
-             Check the project folder is readable, then click Retry."
+        Err(e) => Err(ui_text::tr!(
+            "case_setup_wizard.the_mesh_s_patch_list_constant_2",
+            e = e
         )),
     }
 }
 
 /// PHY-10: a transient family's Numerics-step time controls, in on-screen order.
-const TRANSIENT_CONTROL_FIELDS: [(FieldId, &str); 4] = [
-    (FieldId::EndTime, "End time (s)"),
-    (FieldId::TimeStep, "Time step (s)"),
-    (FieldId::MaxCourant, "Maximum Courant number"),
-    (FieldId::WriteInterval, "Write interval (s)"),
+const TRANSIENT_CONTROL_FIELDS: [(FieldId, ui_text::Text); 4] = [
+    (
+        FieldId::EndTime,
+        ui_text::text!("case_setup_wizard.end_time_s"),
+    ),
+    (
+        FieldId::TimeStep,
+        ui_text::text!("case_setup_wizard.time_step_s"),
+    ),
+    (
+        FieldId::MaxCourant,
+        ui_text::text!("case_setup_wizard.maximum_courant_number"),
+    ),
+    (
+        FieldId::WriteInterval,
+        ui_text::text!("case_setup_wizard.write_interval_s"),
+    ),
 ];
 
 /// PHY-10: the adjustable time step checkbox.
-pub const TIME_SCHEME_LABEL: &str = "Time scheme";
-pub const ADJUST_TIME_STEP_LABEL: &str = "Adjust the time step to the maximum Courant number";
+pub const TIME_SCHEME_LABEL: ui_text::Text = ui_text::text!("case_setup_wizard.time_scheme_label");
+pub const ADJUST_TIME_STEP_LABEL: ui_text::Text =
+    ui_text::text!("case_setup_wizard.adjust_time_step_label");
 
 /// PHY-07: the Numerics step's solver-control fields, in on-screen order.
-const SOLVER_CONTROL_FIELDS: [(FieldId, &str); 7] = [
-    (FieldId::Iterations, "Number of iterations"),
-    (FieldId::ResidualTargetP, "Residual target, p"),
-    (FieldId::ResidualTargetU, "Residual target, U"),
+const SOLVER_CONTROL_FIELDS: [(FieldId, ui_text::Text); 7] = [
+    (
+        FieldId::Iterations,
+        ui_text::text!("case_setup_wizard.number_of_iterations"),
+    ),
+    (
+        FieldId::ResidualTargetP,
+        ui_text::text!("case_setup_wizard.residual_target_p"),
+    ),
+    (
+        FieldId::ResidualTargetU,
+        ui_text::text!("case_setup_wizard.residual_target_u"),
+    ),
     (
         FieldId::ResidualTargetTurbulence,
-        "Residual target, turbulence fields",
+        ui_text::text!("case_setup_wizard.residual_target_turbulence_fields"),
     ),
-    (FieldId::RelaxationP, "Relaxation factor, p"),
-    (FieldId::RelaxationU, "Relaxation factor, U"),
+    (
+        FieldId::RelaxationP,
+        ui_text::text!("case_setup_wizard.relaxation_factor_p"),
+    ),
+    (
+        FieldId::RelaxationU,
+        ui_text::text!("case_setup_wizard.relaxation_factor_u"),
+    ),
     (
         FieldId::RelaxationTurbulence,
-        "Relaxation factor, turbulence fields",
+        ui_text::text!("case_setup_wizard.relaxation_factor_turbulence_fields"),
     ),
 ];
 
 /// ADV-02: how a nonequilibrium warning starts.
-const NONEQUILIBRIUM_PREFIX: &str = "Chemistry and thermal nonequilibrium: ";
+const NONEQUILIBRIUM_PREFIX: ui_text::Text =
+    ui_text::text!("case_setup_wizard.nonequilibrium_prefix");
 
 /// PHY-15: the standard-atmosphere flow-condition calculator's inputs, in the project's unit
 /// system. Not saved: "Use these values" copies the result into the saved fields.
@@ -460,8 +501,9 @@ fn text_field(
     let label = ui.label(label);
     let mut add_field = |ui: &mut egui::Ui| {
         ui.add(egui::TextEdit::singleline(text).id(id))
-            .on_hover_text(format!(
-                "{caption}: a value; a problem with it shows beside the field"
+            .on_hover_text(ui_text::tr!(
+                "case_setup_wizard.a_value_a_problem_with_it",
+                caption = caption
             ))
             .labelled_by(label.id)
     };
@@ -496,7 +538,7 @@ impl CaseSetupWizard {
     fn render_family_change(&mut self, ui: &mut egui::Ui) {
         let Some(change) = self.family_change.clone() else {
             let current = self.wizard.family();
-            let label = ui.label("Change solver family");
+            let label = ui.label(ui_text::tr!("case_setup_wizard.change_solver_family"));
             let mut picked = None;
             ui.horizontal(|ui| {
                 egui::ComboBox::from_id_source("case_setup_change_family")
@@ -507,7 +549,11 @@ impl CaseSetupWizard {
                                 ui,
                                 family == current,
                                 family.label(),
-                            ).on_hover_text(format!("Change the case to {}", family.label()))
+                            )
+                            .on_hover_text(ui_text::tr!(
+                                "case_setup_wizard.change_the_case_to",
+                                label = family.label()
+                            ))
                             .clicked()
                                 && family != current
                             {
@@ -516,10 +562,11 @@ impl CaseSetupWizard {
                         }
                     })
                     .response
-                    .on_hover_text(
-                        "Pick another solver family to see what the change would do before it is made",
-                    )
+                    .on_hover_text(ui_text::tr!(
+                        "case_setup_wizard.pick_another_solver_family_to_see"
+                    ))
                     .labelled_by(label.id);
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "case.change_family");
             });
             if let Some(to) = picked {
@@ -534,34 +581,40 @@ impl CaseSetupWizard {
         let mut apply = false;
         let mut cancel = ui.input(|i| i.key_pressed(egui::Key::Escape));
         ui.group(|ui| {
-            ui.strong(format!(
-                "Change the solver family from {} to {}?",
-                change.from.label(),
-                change.to.label()
+            ui.strong(ui_text::tr!(
+                "case_setup_wizard.change_the_solver_family_from_to",
+                label = change.from.label(),
+                label2 = change.to.label()
             ));
-            ui.label("Settings of the old family that the new one does not have are removed; the new family adds its own. Settings both have are kept. Nothing changes until you press Apply.");
+            ui.label(ui_text::tr!(
+                "case_setup_wizard.settings_of_the_old_family_that"
+            ));
             let list = |ui: &mut egui::Ui, title: &str, rows: Vec<String>| {
                 ui.label(format!("{title} ({}):", rows.len()));
                 if rows.is_empty() {
-                    ui.label("  none");
+                    ui.label(ui_text::tr!("case_setup_wizard.none"));
                 }
                 for row in rows {
                     ui.label(format!("  {row}"));
                 }
             };
-            list(ui, "Settings removed", change.removed.clone());
             list(
                 ui,
-                "Settings added",
+                ui_text::tr!("case_setup_wizard.settings_removed"),
+                change.removed.clone(),
+            );
+            list(
+                ui,
+                ui_text::tr!("case_setup_wizard.settings_added"),
                 change
                     .added
                     .iter()
-                    .map(|(n, v)| format!("{n} (starts at {v})"))
+                    .map(|(n, v)| ui_text::tr!("case_setup_wizard.starts_at", n = n, v = v))
                     .collect(),
             );
             list(
                 ui,
-                "Settings whose value changes",
+                ui_text::tr!("case_setup_wizard.settings_whose_value_changes"),
                 change
                     .changed
                     .iter()
@@ -569,23 +622,35 @@ impl CaseSetupWizard {
                     .collect(),
             );
             if change.files_known {
-                list(ui, "Case files removed", change.files_removed.clone());
-                list(ui, "Case files added", change.files_added.clone());
+                list(
+                    ui,
+                    ui_text::tr!("case_setup_wizard.case_files_removed"),
+                    change.files_removed.clone(),
+                );
+                list(
+                    ui,
+                    ui_text::tr!("case_setup_wizard.case_files_added"),
+                    change.files_added.clone(),
+                );
             } else {
-                ui.label("Case files: listed once the case is complete enough to be written.");
+                ui.label(ui_text::tr!(
+                    "case_setup_wizard.case_files_listed_once_the_case"
+                ));
             }
             ui.horizontal(|ui| {
                 let cancel_button = ui
-                    .button("Cancel")
-                    .on_hover_text("Keep the case as it is (Escape)");
+                    .button(ui_text::tr!("case_setup_wizard.cancel"))
+                    .on_hover_text(ui_text::tr!("case_setup_wizard.keep_the_case_as_it_is"));
                 if !ui.memory(|m| m.has_focus(cancel_button.id)) && !self.family_change_focused {
                     cancel_button.request_focus();
                     self.family_change_focused = true;
                 }
                 cancel |= cancel_button.clicked();
                 apply = ui
-                    .button("Apply change")
-                    .on_hover_text("Change the solver family and add and remove the settings listed above")
+                    .button(ui_text::tr!("case_setup_wizard.apply_change"))
+                    .on_hover_text(ui_text::tr!(
+                        "case_setup_wizard.change_the_solver_family_and_add"
+                    ))
                     .clicked();
             });
         });
@@ -651,7 +716,9 @@ impl CaseSetupWizard {
                     self.wizard.migrate_legacy_reference_units(unit);
                 }
                 if self.solved {
-                    ui.label("Case written — no manual dictionary edit required.");
+                    ui.label(ui_text::tr!(
+                        "case_setup_wizard.case_written_no_manual_dictionary_edit"
+                    ));
                     return;
                 }
                 if self.committed_values.is_none() {
@@ -725,23 +792,25 @@ impl CaseSetupWizard {
         crate::widgets::modal::backdrop(ctx, "case_overwrite_backdrop");
         let mut cancel = None;
         let mut overwrite = None;
-        crate::widgets::modal::dialog_window(OVERWRITE_DIALOG_TITLE).show(ctx, |ui| {
-            ui.label(format!(
-                "{} changed outside ORION since it last wrote {}. Solve replaces {} with \
-                 the Case Setup values, and the edits are lost. This cannot be undone.",
-                files.join(", "),
-                if files.len() == 1 { "it" } else { "them" },
-                if files.len() == 1 { "it" } else { "them" },
+        crate::widgets::modal::dialog_window(OVERWRITE_DIALOG_TITLE.get()).show(ctx, |ui| {
+            ui.label(ui_text::tr!(
+                "case_setup_wizard.changed_outside_orion_since_it_last",
+                files = files.join(", "),
+                else_value = if files.len() == 1 { "it" } else { "them" }
             ));
             ui.horizontal(|ui| {
                 cancel = Some(
-                    ui.button("Cancel")
-                        .on_hover_text("Keep the edited files and do not solve (Escape)"),
+                    ui.button(ui_text::tr!("case_setup_wizard.cancel"))
+                        .on_hover_text(ui_text::tr!(
+                            "case_setup_wizard.keep_the_edited_files_and_do"
+                        )),
                 );
-                overwrite =
-                    Some(ui.button("Overwrite").on_hover_text(
-                        "Write ORION's settings over the files edited outside ORION",
-                    ));
+                overwrite = Some(
+                    ui.button(ui_text::tr!("case_setup_wizard.overwrite"))
+                        .on_hover_text(ui_text::tr!(
+                            "case_setup_wizard.write_orion_s_settings_over_the"
+                        )),
+                );
             });
         });
         let (Some(cancel), Some(overwrite)) = (cancel, overwrite) else {
@@ -763,13 +832,18 @@ impl CaseSetupWizard {
 
     /// The Error state: what went wrong and what to do next, then Retry.
     fn render_error_state(&mut self, ui: &mut egui::Ui) {
-        ui.colored_label(ui.visuals().error_fg_color, "Could not set up the case.");
+        ui.colored_label(
+            ui.visuals().error_fg_color,
+            ui_text::tr!("case_setup_wizard.could_not_set_up_the_case"),
+        );
         for message in &self.error_messages {
             ui.colored_label(ui.visuals().error_fg_color, message);
         }
         if ui
-            .button("Retry")
-            .on_hover_text("Clear these messages and check the setup again")
+            .button(ui_text::tr!("case_setup_wizard.retry"))
+            .on_hover_text(ui_text::tr!(
+                "case_setup_wizard.clear_these_messages_and_check_the"
+            ))
             .clicked()
         {
             self.error_messages.clear();
@@ -794,16 +868,21 @@ impl CaseSetupWizard {
             ui.label(no_family_message(physics));
             return None;
         }
-        ui.label("Choose a solver family to begin.");
+        ui.label(ui_text::tr!(
+            "case_setup_wizard.choose_a_solver_family_to_begin"
+        ));
         let mut chosen = None;
-        let label = ui.label("Solver family");
+        let label = ui.label(ui_text::tr!("case_setup_wizard.solver_family"));
         ui.horizontal(|ui| {
             egui::ComboBox::from_id_source("case_setup_solver_family")
-                .selected_text("Select a solver family")
+                .selected_text(ui_text::tr!("case_setup_wizard.select_a_solver_family"))
                 .show_ui(ui, |ui| {
                     for family in &families {
                         if crate::widgets::selectable::selectable_label(ui, false, family.label())
-                            .on_hover_text(format!("Set the case up for {}", family.label()))
+                            .on_hover_text(ui_text::tr!(
+                                "case_setup_wizard.set_the_case_up_for",
+                                label = family.label()
+                            ))
                             .clicked()
                         {
                             chosen = Some(*family);
@@ -811,8 +890,11 @@ impl CaseSetupWizard {
                     }
                 })
                 .response
-                .on_hover_text("The solver family the case is set up for")
+                .on_hover_text(ui_text::tr!(
+                    "case_setup_wizard.the_solver_family_the_case_is"
+                ))
                 .labelled_by(label.id);
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "case.solver_family");
         });
         chosen
@@ -967,7 +1049,9 @@ impl CaseSetupWizard {
         ui.horizontal(|ui| {
             if ui
                 .button(SETUP_EXPORT_LABEL)
-                .on_hover_text("Save every Case Setup input as a text file, one setting per line")
+                .on_hover_text(ui_text::tr!(
+                    "case_setup_wizard.save_every_case_setup_input_as"
+                ))
                 .clicked()
             {
                 self.setup_export_request = true;
@@ -978,8 +1062,12 @@ impl CaseSetupWizard {
                 can_import,
                 egui::Button::new(SETUP_IMPORT_LABEL),
             )
-            .on_hover_text("Read every Case Setup input from a text file written by Export")
-            .on_disabled_hover_text("Start Case Setup first, then import a file");
+            .on_hover_text(ui_text::tr!(
+                "case_setup_wizard.read_every_case_setup_input_from"
+            ))
+            .on_disabled_hover_text(ui_text::tr!(
+                "case_setup_wizard.start_case_setup_first_then_import"
+            ));
             if import.clicked() {
                 self.setup_import_request = true;
             }
@@ -988,11 +1076,12 @@ impl CaseSetupWizard {
                 can_import,
                 egui::Button::new(DESIGN_POINT_IMPORT_LABEL),
             )
-            .on_hover_text(
-                "Fill the reference area, chord, moment centre, speed, density and angles from a \
-                 design-point file (for example one AVIDES writes next to its geometry)",
-            )
-            .on_disabled_hover_text("Start Case Setup first, then import a design point");
+            .on_hover_text(ui_text::tr!(
+                "case_setup_wizard.fill_the_reference_area_chord_moment"
+            ))
+            .on_disabled_hover_text(ui_text::tr!(
+                "case_setup_wizard.start_case_setup_first_then_import_2"
+            ));
             if design_point.clicked() {
                 self.design_point_request = true;
             }
@@ -1026,18 +1115,27 @@ impl CaseSetupWizard {
         use case_writer::design_point;
         let name = file_name_of(path);
         if self.state != ScreenState::Populated {
-            self.design_point_note = Some(Err(
-                "Generate the mesh first, then import the design point.".to_string(),
-            ));
+            self.design_point_note = Some(Err(ui_text::tr!(
+                "case_setup_wizard.generate_the_mesh_first_then_import"
+            )
+            .to_string()));
             return;
         }
         let parsed = std::fs::read_to_string(path)
-            .map_err(|e| format!("Could not read {name} ({e}). Choose a file you can open."))
+            .map_err(|e| {
+                ui_text::tr!(
+                    "case_setup_wizard.could_not_read_choose_a_file",
+                    name = name,
+                    e = e
+                )
+            })
             .and_then(|text| {
                 design_point::parse(&text).map_err(|e| {
-                    format!(
-                        "Could not import {name}: {e}. Choose a file in the {} format.",
-                        design_point::SCHEMA
+                    ui_text::tr!(
+                        "case_setup_wizard.could_not_import_choose_a_file",
+                        name = name,
+                        e = e,
+                        design_point = design_point::SCHEMA
                     )
                 })
             });
@@ -1052,7 +1150,11 @@ impl CaseSetupWizard {
         let applied = match design_point::apply(&dp, &mut wizard, self.length_unit, &name) {
             Ok(a) => a,
             Err(e) => {
-                self.design_point_note = Some(Err(format!("Could not import {name}: {e}.")));
+                self.design_point_note = Some(Err(ui_text::tr!(
+                    "case_setup_wizard.could_not_import",
+                    name = name,
+                    e = e
+                )));
                 return;
             }
         };
@@ -1072,8 +1174,8 @@ impl CaseSetupWizard {
                     .any(|(id, n)| *id == v.id && *n == field)
             });
             entry.justification = Some(match source {
-                Some(v) => format!("Imported from {}", v.source),
-                None => format!("Imported with design point {name}"),
+                Some(v) => ui_text::tr!("case_setup_wizard.imported_from", source = v.source),
+                None => ui_text::tr!("case_setup_wizard.imported_with_design_point", name = name),
             });
         }
         if self.solved {
@@ -1082,40 +1184,45 @@ impl CaseSetupWizard {
             self.show_step_errors = false;
         }
         let producer = &dp.producer;
-        let mut lines = vec![format!(
-            "Imported {name} from {}{}{}. Review the setup, then press Solve to write the case.",
-            producer.tool.trim(),
-            producer
+        let mut lines = vec![ui_text::tr!(
+            "case_setup_wizard.imported_from_review_the_setup_then",
+            name = name,
+            tool = producer.tool.trim(),
+            v = producer
                 .tool_version
                 .as_deref()
                 .map(|v| format!(" {v}"))
                 .unwrap_or_default(),
-            producer
+            p = producer
                 .project_name
                 .as_deref()
-                .map(|p| format!(" (project \"{p}\")"))
-                .unwrap_or_default(),
+                .map(|p| ui_text::tr!("case_setup_wizard.project", p = p))
+                .unwrap_or_default()
         )];
         for v in &applied.values {
-            lines.push(format!("{}: {} (from {})", v.field, v.value, v.source));
+            lines.push(ui_text::tr!(
+                "case_setup_wizard.from",
+                field = v.field,
+                value = v.value,
+                source = v.source
+            ));
         }
         if !applied.shown_only.is_empty() {
-            lines.push(format!(
-                "Also in the file (not a Case Setup input): {}",
-                applied.shown_only.join(", ")
+            lines.push(ui_text::tr!(
+                "case_setup_wizard.also_in_the_file_not_a",
+                shown_only = applied.shown_only.join(", ")
             ));
         }
         if let Some(g) = &dp.geometry {
             if let Ok(t) = design_point::geometry_transform(g) {
                 let unit_differs = self.length_unit.is_some_and(|u| u != t.length_unit);
                 if !t.is_identity_rotation() || unit_differs {
-                    lines.push(format!(
-                        "The file's geometry is in {} with x {}, y {}, z {}; ORION uses x aft, y \
-                         right, z up. Transform the geometry to match before meshing.",
-                        t.length_unit.label(),
-                        g.axes.x,
-                        g.axes.y,
-                        g.axes.z
+                    lines.push(ui_text::tr!(
+                        "case_setup_wizard.the_file_s_geometry_is_in",
+                        label = t.length_unit.label(),
+                        axes_x = g.axes.x,
+                        axes_y = g.axes.y,
+                        axes_z = g.axes.z
                     ));
                 }
             }
@@ -1136,7 +1243,7 @@ impl CaseSetupWizard {
                         let candidates: Vec<String> =
                             c.fuel_candidates().iter().map(|s| s.to_string()).collect();
                         let mut fuel = c.fuel.clone();
-                        egui::ComboBox::from_label("Fuel species")
+                        egui::ComboBox::from_label(ui_text::tr!("case_setup_wizard.fuel_species"))
                             .selected_text(fuel.as_str())
                             .show_ui(ui, |ui| {
                                 for name in &candidates {
@@ -1146,15 +1253,25 @@ impl CaseSetupWizard {
                                         name.clone(),
                                         name,
                                     )
-                                    .on_hover_text(format!("Burn {name} as the fuel"));
+                                    .on_hover_text(
+                                        ui_text::tr!(
+                                            "case_setup_wizard.burn_as_the_fuel",
+                                            name = name
+                                        ),
+                                    );
                                 }
                             })
                             .response
-                            .on_hover_text("The species in the mechanism that burns as the fuel");
+                            .on_hover_text(ui_text::tr!(
+                                "case_setup_wizard.the_species_in_the_mechanism_that"
+                            ));
                         if fuel != c.fuel {
                             let mut changed = c.clone();
                             changed.fuel = fuel;
-                            self.set_chemistry(Some(changed), "fuel species changed");
+                            self.set_chemistry(
+                                Some(changed),
+                                ui_text::tr!("case_setup_wizard.fuel_species_changed"),
+                            );
                         }
                     }
                     None => {
@@ -1164,26 +1281,32 @@ impl CaseSetupWizard {
                 ui.horizontal_wrapped(|ui| {
                     if ui
                         .button(CHEMISTRY_IMPORT_LABEL)
-                        .on_hover_text("Choose a reactions file and its thermo file")
+                        .on_hover_text(ui_text::tr!(
+                            "case_setup_wizard.choose_a_reactions_file_and_its"
+                        ))
                         .clicked()
                     {
                         self.chemistry_request = Some(ChemistryRequest::OpenFoamFiles);
                     }
                     if ui
                         .button(CHEMISTRY_CHEMKIN_LABEL)
-                        .on_hover_text("Convert a CHEMKIN mechanism with chemkinToFoam")
+                        .on_hover_text(ui_text::tr!(
+                            "case_setup_wizard.convert_a_chemkin_mechanism_with"
+                        ))
                         .clicked()
                     {
                         self.chemistry_request = Some(ChemistryRequest::Chemkin);
                     }
                     if ui
                         .button(CHEMISTRY_REFERENCE_LABEL)
-                        .on_hover_text("One-step methane tuned to a flame speed of 0.36 m/s")
+                        .on_hover_text(ui_text::tr!(
+                            "case_setup_wizard.one_step_methane_tuned_to_a"
+                        ))
                         .clicked()
                     {
                         self.set_chemistry(
                             Some(case_writer::chemistry_import::reference_flame()),
-                            "reference flame chemistry",
+                            ui_text::tr!("case_setup_wizard.reference_flame_chemistry"),
                         );
                     }
                     let imported = self.wizard.imported_chemistry.is_some();
@@ -1192,11 +1315,16 @@ impl CaseSetupWizard {
                         imported,
                         egui::Button::new(CHEMISTRY_BUILTIN_LABEL),
                     )
-                    .on_hover_text("Go back to the built-in one-step methane chemistry")
-                    .on_disabled_hover_text("The built-in chemistry is already in use")
+                    .on_hover_text(ui_text::tr!("case_setup_wizard.go_back_to_the_built_in"))
+                    .on_disabled_hover_text(ui_text::tr!(
+                        "case_setup_wizard.the_built_in_chemistry_is_already"
+                    ))
                     .clicked()
                     {
-                        self.set_chemistry(None, "built-in chemistry");
+                        self.set_chemistry(
+                            None,
+                            ui_text::tr!("case_setup_wizard.built_in_chemistry"),
+                        );
                     }
                 });
                 match &self.chemistry_note {
@@ -1233,15 +1361,17 @@ impl CaseSetupWizard {
             self.rebaseline_history();
         }
         self.wizard.imported_chemistry = chemistry;
+        // not-ui-text: change history field name
         let mut entry = ChangeEntry::field_edit("Chemistry".to_string(), old, new.clone());
-        entry.justification = Some(format!("Chemistry: {source}"));
+        entry.justification = Some(ui_text::tr!("case_setup_wizard.chemistry", source = source));
         self.pending_history.push(entry);
         if self.solved {
             self.solved = false;
             self.show_step_errors = false;
         }
-        self.chemistry_note = Some(Ok(format!(
-            "Chemistry changed ({source}). Press Solve to write the case again."
+        self.chemistry_note = Some(Ok(ui_text::tr!(
+            "case_setup_wizard.chemistry_changed_press_solve_to_write",
+            source = source
         )));
     }
 
@@ -1250,19 +1380,21 @@ impl CaseSetupWizard {
     pub fn import_chemistry_from(&mut self, reactions: &Path, thermo: &Path) {
         let read = |path: &Path| {
             std::fs::read_to_string(path).map_err(|e| {
-                format!(
-                    "Could not read {} ({e}). Choose a file you can open.",
-                    file_name_of(path)
+                ui_text::tr!(
+                    "case_setup_wizard.could_not_read_choose_a_file_2",
+                    path = file_name_of(path),
+                    e = e
                 )
             })
         };
         let result = read(reactions).and_then(|r| {
             let t = read(thermo)?;
             case_writer::chemistry_import::import_chemistry(&r, &t).map_err(|e| {
-                format!(
-                    "Could not import {} and {}: {e}",
-                    file_name_of(reactions),
-                    file_name_of(thermo)
+                ui_text::tr!(
+                    "case_setup_wizard.could_not_import_and",
+                    reactions = file_name_of(reactions),
+                    thermo = file_name_of(thermo),
+                    e = e
                 )
             })
         });
@@ -1277,9 +1409,10 @@ impl CaseSetupWizard {
         source: &str,
     ) {
         match result {
-            Ok(chemistry) => {
-                self.set_chemistry(Some(chemistry), &format!("imported from {source}"))
-            }
+            Ok(chemistry) => self.set_chemistry(
+                Some(chemistry),
+                &ui_text::tr!("case_setup_wizard.imported_from_2", source = source),
+            ),
             Err(e) => self.chemistry_note = Some(Err(e)),
         }
     }
@@ -1290,14 +1423,13 @@ impl CaseSetupWizard {
         self.setup_note = Some(
             crate::setup_file::to_text(&self.wizard)
                 .and_then(|text| {
-                    project_store::atomic_write::atomic_write(path, text.as_bytes())
-                        .map_err(|e| format!("{name} could not be written ({e})"))
+                    project_store::atomic_write::atomic_write(path, text.as_bytes()).map_err(|e| {
+                        ui_text::tr!("case_setup_wizard.could_not_be_written", name = name, e = e)
+                    })
                 })
-                .map(|()| format!("Exported the case setup to {name}."))
+                .map(|()| ui_text::tr!("case_setup_wizard.exported_the_case_setup_to", name = name))
                 .map_err(|e| {
-                    format!(
-                        "Could not export the case setup: {e}. Choose a folder you can write to."
-                    )
+                    ui_text::tr!("case_setup_wizard.could_not_export_the_case_setup", e = e)
                 }),
         );
     }
@@ -1308,18 +1440,27 @@ impl CaseSetupWizard {
     pub fn import_setup_from(&mut self, path: &Path) {
         let name = file_name_of(path);
         if self.state != ScreenState::Populated {
-            self.setup_note = Some(Err(
-                "Generate the mesh first, then import the case setup.".to_string()
-            ));
+            self.setup_note = Some(Err(ui_text::tr!(
+                "case_setup_wizard.generate_the_mesh_first_then_import_2"
+            )
+            .to_string()));
             return;
         }
         let imported = std::fs::read_to_string(path)
-            .map_err(|e| format!("Could not read {name} ({e}). Choose a file you can open."))
+            .map_err(|e| {
+                ui_text::tr!(
+                    "case_setup_wizard.could_not_read_choose_a_file",
+                    name = name,
+                    e = e
+                )
+            })
             .and_then(|text| {
                 crate::setup_file::from_text(&text).map_err(|e| {
-                    format!(
-                        "Could not import {name}: {e}. Choose a file made by {}.",
-                        SETUP_EXPORT_LABEL.trim_end_matches('…')
+                    ui_text::tr!(
+                        "case_setup_wizard.could_not_import_choose_a_file_2",
+                        name = name,
+                        e = e,
+                        trim_end_matches = SETUP_EXPORT_LABEL.trim_end_matches('…')
                     )
                 })
             });
@@ -1343,16 +1484,26 @@ impl CaseSetupWizard {
             self.show_step_errors = false;
         }
         let mut note = if !changed {
-            format!("Imported {name}: it matches the current setup.")
+            ui_text::tr!(
+                "case_setup_wizard.imported_it_matches_the_current_setup",
+                name = name
+            )
         } else {
-            format!("Imported {name}. Review the setup, then press Solve to write the case.")
+            ui_text::tr!(
+                "case_setup_wizard.imported_review_the_setup_then_press",
+                name = name
+            )
         };
         if !missing.is_empty() {
-            note.push_str(&format!(
-                " This mesh has no patch named {}, so {} role{} not used.",
-                missing.join(", "),
-                if missing.len() == 1 { "its" } else { "their" },
-                if missing.len() == 1 { " was" } else { "s were" },
+            note.push_str(&ui_text::tr!(
+                "case_setup_wizard.this_mesh_has_no_patch_named",
+                missing = missing.join(", "),
+                else_value = if missing.len() == 1 { "its" } else { "their" },
+                tr = if missing.len() == 1 {
+                    ui_text::tr!("case_setup_wizard.was")
+                } else {
+                    ui_text::tr!("case_setup_wizard.s_were")
+                }
             ));
         }
         self.setup_note = Some(Ok(note));
@@ -1367,9 +1518,9 @@ impl CaseSetupWizard {
         for change in changes {
             let Some(value) = &change.after else {
                 if wizard.apply_history_field(&change.field, "")? {
-                    return Err(format!(
-                        "{} would have no recorded value after the rebuild",
-                        change.field
+                    return Err(ui_text::tr!(
+                        "case_setup_wizard.would_have_no_recorded_value_after",
+                        field = change.field
                     ));
                 }
                 continue;
@@ -1418,7 +1569,10 @@ impl CaseSetupWizard {
                         .into_iter()
                         .next()
                         .map(|e| e.message)
-                        .unwrap_or_else(|| "the case could not be written".to_string()),
+                        .unwrap_or_else(|| {
+                            ui_text::tr!("case_setup_wizard.the_case_could_not_be_written")
+                                .to_string()
+                        }),
                 )
             }
         }
@@ -1467,9 +1621,10 @@ impl CaseSetupWizard {
             })
             .collect();
         egui::Grid::new("case_setup_patch_roles").show(ui, |ui| {
-            ui.label("Patch");
+            ui.label(ui_text::tr!("case_setup_wizard.patch"));
             ui.horizontal(|ui| {
-                ui.label("Role");
+                ui.label(ui_text::tr!("case_setup_wizard.role"));
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "case.patch_role");
             });
             // PHY-14: the condition type per field, from the types valid for that field.
@@ -1481,7 +1636,10 @@ impl CaseSetupWizard {
                 let location = ErrorLocation::Patch(name.clone());
                 let name_label = ui.label(name);
                 if let Some(constraint) = constraint {
-                    ui.label(format!("{constraint} (set by the mesh)"));
+                    ui.label(ui_text::tr!(
+                        "case_setup_wizard.set_by_the_mesh",
+                        constraint = constraint
+                    ));
                     for _ in BoundaryField::ALL {
                         ui.label(constraint.as_str());
                     }
@@ -1503,8 +1661,9 @@ impl CaseSetupWizard {
                             }
                         })
                         .response
-                        .on_hover_text(format!(
-                            "What the {name} patch is: inlet, outlet, wall, symmetry, …"
+                        .on_hover_text(ui_text::tr!(
+                            "case_setup_wizard.what_the_patch_is_inlet_outlet",
+                            name = name
                         ))
                         .labelled_by(name_label.id);
                     self.commit_requested |= selected;
@@ -1548,29 +1707,38 @@ impl CaseSetupWizard {
         let fields = [
             (
                 FieldId::InletVelocity,
-                format!("Inlet velocity ({})", unit(FieldId::InletVelocity)),
+                ui_text::tr!(
+                    "case_setup_wizard.inlet_velocity",
+                    unit = unit(FieldId::InletVelocity)
+                ),
             ),
             (
                 FieldId::TurbulenceIntensity,
-                "Turbulence intensity (%)".to_string(),
+                ui_text::tr!("case_setup_wizard.turbulence_intensity").to_string(),
             ),
             (
                 FieldId::TurbulenceLengthScale,
-                format!(
-                    "Turbulence length scale ({})",
-                    unit(FieldId::TurbulenceLengthScale)
+                ui_text::tr!(
+                    "case_setup_wizard.turbulence_length_scale",
+                    unit = unit(FieldId::TurbulenceLengthScale)
                 ),
             ),
             (
                 FieldId::KinematicViscosity,
-                format!(
-                    "Kinematic viscosity ({})",
-                    unit(FieldId::KinematicViscosity)
+                ui_text::tr!(
+                    "case_setup_wizard.kinematic_viscosity",
+                    unit = unit(FieldId::KinematicViscosity)
                 ),
             ),
             // PHY-16: the flow direction.
-            (FieldId::AngleOfAttack, "Angle of attack (deg)".to_string()),
-            (FieldId::Sideslip, "Sideslip angle (deg)".to_string()),
+            (
+                FieldId::AngleOfAttack,
+                ui_text::tr!("case_setup_wizard.angle_of_attack_deg").to_string(),
+            ),
+            (
+                FieldId::Sideslip,
+                ui_text::tr!("case_setup_wizard.sideslip_angle_deg").to_string(),
+            ),
         ];
         // PHY-10: a compressible family's freestream state, after the fluid's viscosity.
         let thermo = self
@@ -1581,13 +1749,13 @@ impl CaseSetupWizard {
                 [
                     (
                         FieldId::FreestreamTemperature,
-                        "Freestream temperature (K)".to_string(),
+                        ui_text::tr!("case_setup_wizard.freestream_temperature_k").to_string(),
                     ),
                     (
                         FieldId::FreestreamPressure,
-                        format!(
-                            "Freestream pressure, absolute ({})",
-                            unit(FieldId::FreestreamPressure)
+                        ui_text::tr!(
+                            "case_setup_wizard.freestream_pressure_absolute",
+                            unit = unit(FieldId::FreestreamPressure)
                         ),
                     ),
                 ]
@@ -1599,12 +1767,12 @@ impl CaseSetupWizard {
             (
                 self.wizard.family().uses_gravity(),
                 FieldId::Gravity,
-                "Gravity (m/s^2, x y z)",
+                ui_text::tr!("case_setup_wizard.gravity_m_s_2_x_y"),
             ),
             (
                 self.wizard.family().is_buoyant(),
                 FieldId::WallTemperature,
-                "Wall temperature (K, blank: adiabatic walls)",
+                ui_text::tr!("case_setup_wizard.wall_temperature_k_blank_adiabatic_walls"),
             ),
         ]
         .into_iter()
@@ -1615,16 +1783,21 @@ impl CaseSetupWizard {
             match self.wizard.wall_thermal {
                 WallThermalKind::Adiabatic => Vec::new(),
                 WallThermalKind::Isothermal => {
-                    vec![(FieldId::WallTemperature, "Wall temperature (K)".to_string())]
+                    vec![(
+                        FieldId::WallTemperature,
+                        ui_text::tr!("case_setup_wizard.wall_temperature_k").to_string(),
+                    )]
                 }
                 WallThermalKind::RadiativeEquilibrium => vec![
                     (
                         FieldId::WallEmissivity,
-                        "Wall emissivity (above 0, at most 1)".to_string(),
+                        ui_text::tr!("case_setup_wizard.wall_emissivity_above_0_at_most")
+                            .to_string(),
                     ),
                     (
                         FieldId::SurroundingsTemperature,
-                        "Surroundings temperature (K, what the wall radiates to)".to_string(),
+                        ui_text::tr!("case_setup_wizard.surroundings_temperature_k_what_the_wall")
+                            .to_string(),
                     ),
                 ],
             }
@@ -1632,9 +1805,10 @@ impl CaseSetupWizard {
             Vec::new()
         };
         // A reacting family's inflow mixture and starting gas temperature follow.
-        let fuel_label = format!(
-            "Fuel mass fraction ({}, 0 to 0.3)",
-            self.wizard
+        let fuel_label = ui_text::tr!(
+            "case_setup_wizard.fuel_mass_fraction_0_to_0",
+            fuel = self
+                .wizard
                 .imported_chemistry
                 .as_ref()
                 .map_or("methane", |c| c.fuel.as_str())
@@ -1643,7 +1817,7 @@ impl CaseSetupWizard {
             (FieldId::FuelMassFraction, fuel_label.as_str()),
             (
                 FieldId::IgnitionTemperature,
-                "Ignition temperature (K, gas in the domain at the start)",
+                ui_text::tr!("case_setup_wizard.ignition_temperature_k_gas_in_the"),
             ),
         ]
         .into_iter()
@@ -1667,7 +1841,7 @@ impl CaseSetupWizard {
             self.wizard.uses_turbulence_intensity(),
             self.wizard.uses_turbulence_length_scale(),
         );
-        egui::CollapsingHeader::new("Inflow and fluid")
+        egui::CollapsingHeader::new(ui_text::tr!("case_setup_wizard.inflow_and_fluid"))
             .default_open(true)
             .show_remembered(ui, "case_setup/inflow", |ui| {
                 if self.wizard.has_wall_thermal_choice() {
@@ -1677,8 +1851,9 @@ impl CaseSetupWizard {
                         "case_setup_wall_thermal",
                         self.wizard.wall_thermal,
                         &WallThermalKind::ALL,
-                        |k| k.label().to_string(), crate::option_hints::wall_thermal,
-                        "What the walls do with heat: none crosses, held temperature, or radiated away",
+                        |k| k.label().to_string(),
+                        crate::option_hints::wall_thermal,
+                        ui_text::tr!("case_setup_wizard.what_the_walls_do_with_heat"),
                         "case.wall_thermal",
                     ) {
                         self.wizard.wall_thermal = kind;
@@ -1724,11 +1899,20 @@ impl CaseSetupWizard {
                 if let Some(warning) = self.wizard.separated_flow_warning() {
                     ui.colored_label(
                         ui.visuals().warn_fg_color,
-                        format!("Separated flow: {}", warning.message),
+                        ui_text::tr!(
+                            "case_setup_wizard.separated_flow",
+                            message = warning.message
+                        ),
                     );
                     if ui
-                        .button(format!("Use {} instead", warning.offer.v2406_application()))
-                        .on_hover_text(format!("Switch the case to {}", warning.offer.label()))
+                        .button(ui_text::tr!(
+                            "case_setup_wizard.use_instead",
+                            v2406_application = warning.offer.v2406_application()
+                        ))
+                        .on_hover_text(ui_text::tr!(
+                            "case_setup_wizard.switch_the_case_to",
+                            label = warning.offer.label()
+                        ))
                         .clicked()
                     {
                         self.wizard.switch_to_transient();
@@ -1740,12 +1924,21 @@ impl CaseSetupWizard {
                 if let Some(warning) = self.wizard.low_mach_warning() {
                     ui.colored_label(
                         ui.visuals().warn_fg_color,
-                        format!("Low Mach number: {}", warning.message),
+                        ui_text::tr!(
+                            "case_setup_wizard.low_mach_number",
+                            message = warning.message
+                        ),
                     );
                     ui.label(case_writer::wizard_state::LOW_MACH_GUIDANCE);
                     if ui
-                        .button(format!("Use {} instead", warning.offer.v2406_application()))
-                        .on_hover_text(format!("Switch the case to {}", warning.offer.label()))
+                        .button(ui_text::tr!(
+                            "case_setup_wizard.use_instead",
+                            v2406_application = warning.offer.v2406_application()
+                        ))
+                        .on_hover_text(ui_text::tr!(
+                            "case_setup_wizard.switch_the_case_to",
+                            label = warning.offer.label()
+                        ))
                         .clicked()
                     {
                         self.wizard.switch_to_incompressible();
@@ -1758,19 +1951,21 @@ impl CaseSetupWizard {
         if self.wizard.family().is_reacting() {
             self.render_chemistry(ui);
         }
-        egui::CollapsingHeader::new("Force monitoring")
+        egui::CollapsingHeader::new(ui_text::tr!("case_setup_wizard.force_monitoring"))
             .default_open(true)
             .show_remembered(ui, "case_setup/force_monitoring", |ui| {
                 self.render_force_monitoring(ui, &errors);
             });
-        egui::CollapsingHeader::new("Function objects")
+        egui::CollapsingHeader::new(ui_text::tr!("case_setup_wizard.function_objects_heading"))
             .default_open(true)
             .show_remembered(ui, "case_setup/function_objects", |ui| {
                 self.render_function_objects(ui, &errors);
             });
 
         if laminar {
-            ui.label("Laminar flow: no turbulence model is used.");
+            ui.label(ui_text::tr!(
+                "case_setup_wizard.laminar_flow_no_turbulence_model_is"
+            ));
             return;
         }
         let des = self.wizard.family().is_des();
@@ -1782,10 +1977,10 @@ impl CaseSetupWizard {
         if self.wizard.family().is_des() {
             self.render_des_settings(ui, &errors);
         }
-        egui::CollapsingHeader::new("Turbulence model")
+        egui::CollapsingHeader::new(ui_text::tr!("case_setup_wizard.turbulence_model"))
             .default_open(true)
             .show_remembered(ui, "case_setup/turbulence", |ui| {
-                let label = ui.label("Turbulence model");
+                let label = ui.label(ui_text::tr!("case_setup_wizard.turbulence_model"));
                 let model = &mut self.wizard.schemes.turbulence_model;
                 let mut selected = false;
                 ui.horizontal(|ui| {
@@ -1807,8 +2002,11 @@ impl CaseSetupWizard {
                             }
                         })
                         .response
-                        .on_hover_text("The turbulence model the solver uses")
+                        .on_hover_text(ui_text::tr!(
+                            "case_setup_wizard.the_turbulence_model_the_solver_uses"
+                        ))
                         .labelled_by(label.id);
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "case.turbulence_model");
                 });
                 self.commit_requested |= selected;
@@ -1827,23 +2025,25 @@ impl CaseSetupWizard {
                 let response = ui
                     .horizontal(|ui| {
                         let r = egui::ComboBox::from_id_source("case_setup_wall_treatment")
-                    .selected_text(treatment.label())
-                    .show_ui(ui, |ui| {
-                        for candidate in WallTreatment::ALL {
-                            selected |= crate::widgets::selectable::selectable_value(
-                                ui,
-                                treatment,
-                                candidate,
-                                candidate.label(),
-                            ).on_hover_text(crate::option_hints::wall_treatment(candidate))
-                            .changed();
-                        }
-                    })
-                    .response
-                    .on_hover_text(
-                        "How the flow is modelled next to walls: wall functions or resolved",
-                    )
-                    .labelled_by(label.id);
+                            .selected_text(treatment.label())
+                            .show_ui(ui, |ui| {
+                                for candidate in WallTreatment::ALL {
+                                    selected |= crate::widgets::selectable::selectable_value(
+                                        ui,
+                                        treatment,
+                                        candidate,
+                                        candidate.label(),
+                                    )
+                                    .on_hover_text(crate::option_hints::wall_treatment(candidate))
+                                    .changed();
+                                }
+                            })
+                            .response
+                            .on_hover_text(ui_text::tr!(
+                                "case_setup_wizard.how_the_flow_is_modelled_next"
+                            ))
+                            .labelled_by(label.id);
+                        // not-ui-text: option help id (option_help.txt, options.csv)
                         crate::option_help::button(ui, "case.wall_treatment");
                         r
                     })
@@ -1866,7 +2066,7 @@ impl CaseSetupWizard {
     /// averaging starts (no default) and the inflow turbulence.
     fn render_les_settings(&mut self, ui: &mut egui::Ui, errors: &[FieldError]) {
         use case_writer::les::{LesDelta, SgsModel, LES_DELTA_FIELD, SGS_MODEL_FIELD};
-        egui::CollapsingHeader::new("Large-eddy simulation")
+        egui::CollapsingHeader::new(ui_text::tr!("case_setup_wizard.large_eddy_simulation"))
             .default_open(true)
             .show_remembered(ui, "case_setup/les", |ui| {
                 if let Some(model) = labelled_choice(
@@ -1875,8 +2075,9 @@ impl CaseSetupWizard {
                     "case_setup_sgs_model",
                     self.wizard.les.sgs_model,
                     &SgsModel::ALL,
-                    |m| m.name().to_string(), crate::option_hints::sgs_model,
-                    "The sub-grid-scale model: how the eddies smaller than a cell act on the resolved flow",
+                    |m| m.name().to_string(),
+                    crate::option_hints::sgs_model,
+                    ui_text::tr!("case_setup_wizard.the_sub_grid_scale_model_how"),
                     "case.sgs_model",
                 ) {
                     self.wizard.les.sgs_model = model;
@@ -1888,8 +2089,9 @@ impl CaseSetupWizard {
                     "case_setup_les_delta",
                     self.wizard.les.delta,
                     &LesDelta::ALL,
-                    |d| d.name().to_string(), crate::option_hints::les_delta,
-                    "How the cell size sets the filter width the model works at",
+                    |d| d.name().to_string(),
+                    crate::option_hints::les_delta,
+                    ui_text::tr!("case_setup_wizard.how_the_cell_size_sets_the"),
                     "case.les_delta",
                 ) {
                     self.wizard.les.delta = delta;
@@ -1911,7 +2113,7 @@ impl CaseSetupWizard {
             &InflowGeneration::ALL,
             |g| g.label().to_string(),
             crate::option_hints::inflow,
-            "Whether the inlet adds random fluctuations to the mean inflow",
+            ui_text::tr!("case_setup_wizard.whether_the_inlet_adds_random"),
             "case.inflow_turbulence",
         ) {
             self.wizard.les.inflow = inflow;
@@ -1940,7 +2142,7 @@ impl CaseSetupWizard {
     /// averaging start time.
     fn render_des_settings(&mut self, ui: &mut egui::Ui, errors: &[FieldError]) {
         use case_writer::les::{DesVariant, DES_VARIANT_FIELD};
-        egui::CollapsingHeader::new("Detached-eddy simulation")
+        egui::CollapsingHeader::new(ui_text::tr!("case_setup_wizard.detached_eddy_simulation"))
             .default_open(true)
             .show_remembered(ui, "case_setup/des", |ui| {
                 if let Some(variant) = labelled_choice(
@@ -1949,8 +2151,9 @@ impl CaseSetupWizard {
                     "case_setup_des_variant",
                     self.wizard.des.variant,
                     &DesVariant::ALL,
-                    |v| v.label().to_string(), crate::option_hints::des_variant,
-                    "Which detached-eddy model: DES, delayed DES (shielded boundary layer) or improved delayed DES",
+                    |v| v.label().to_string(),
+                    crate::option_hints::des_variant,
+                    ui_text::tr!("case_setup_wizard.which_detached_eddy_model_des_delayed"),
                     "case.des_variant",
                 ) {
                     self.wizard.des.variant = variant;
@@ -1959,18 +2162,20 @@ impl CaseSetupWizard {
                 for (id, label) in [
                     (
                         FieldId::SeparatedCellSize,
-                        format!(
-                            "Separated-region cell size ({})",
-                            self.wizard
+                        ui_text::tr!(
+                            "case_setup_wizard.separated_region_cell_size",
+                            unit_of = self
+                                .wizard
                                 .unit_of(FieldId::SeparatedCellSize)
                                 .unwrap_or("m")
                         ),
                     ),
                     (
                         FieldId::ShearLayerThickness,
-                        format!(
-                            "Shear-layer thickness ({})",
-                            self.wizard
+                        ui_text::tr!(
+                            "case_setup_wizard.shear_layer_thickness",
+                            unit_of = self
+                                .wizard
                                 .unit_of(FieldId::ShearLayerThickness)
                                 .unwrap_or("m")
                         ),
@@ -2006,26 +2211,25 @@ impl CaseSetupWizard {
     fn render_function_objects(&mut self, ui: &mut egui::Ui, errors: &[FieldError]) {
         ui.add_space(4.0);
         ui.strong(FUNCTION_OBJECTS_HEADING);
-        ui.weak(format!(
-            "Forces and force coefficients: {} (\"{FORCE_MONITORING_LABEL}\" above)",
-            if self.wizard.force_monitoring {
+        ui.weak(ui_text::tr!(
+            "case_setup_wizard.forces_and_force_coefficients_above",
+            else_value = if self.wizard.force_monitoring {
                 "on"
             } else {
                 "off"
-            }
+            },
+            FORCE_MONITORING_LABEL = FORCE_MONITORING_LABEL
         ));
         let mut changed = false;
         changed |= ui
             .checkbox(&mut self.wizard.function_objects.probes, PROBES_LABEL)
-            .on_hover_text(
-                "Write p and U at the typed points every iteration, to plot while running",
-            )
+            .on_hover_text(ui_text::tr!("case_setup_wizard.write_p_and_u_at_the"))
             .changed();
         if self.wizard.function_objects.probes {
             let unit = self
                 .length_unit
                 .map(LengthUnit::label)
-                .unwrap_or("no project unit");
+                .unwrap_or(ui_text::tr!("case_setup_wizard.no_project_unit"));
             let id = FieldId::ProbeLocations;
             let location = ErrorLocation::Field(id);
             let focus = self.take_focus(errors, &location);
@@ -2035,7 +2239,10 @@ impl CaseSetupWizard {
                 .map(str::to_string);
             changed |= text_field(
                 ui,
-                &format!("Probe locations ({unit}; separate points with ';')"),
+                &ui_text::tr!(
+                    "case_setup_wizard.probe_locations_separate_points_with",
+                    unit = unit
+                ),
                 self.text_of_mut(id),
                 field_id(id),
                 error.as_deref(),
@@ -2045,7 +2252,9 @@ impl CaseSetupWizard {
         }
         changed |= ui
             .checkbox(&mut self.wizard.function_objects.residuals, RESIDUALS_LABEL)
-            .on_hover_text("Write the residuals of every field at every iteration")
+            .on_hover_text(ui_text::tr!(
+                "case_setup_wizard.write_the_residuals_of_every_field"
+            ))
             .changed();
         // UIX-37 / A.3: function objects beyond forces, probes and residuals are advanced options,
         // hidden until the toggle is on. One that is already checked stays in view so it cannot
@@ -2053,9 +2262,11 @@ impl CaseSetupWizard {
         changed |= ui
             .checkbox(
                 &mut self.options_view.show_advanced,
-                "Show advanced options (more function objects)",
+                ui_text::tr!("case_setup_wizard.show_advanced_options_more_function"),
             )
-            .on_hover_text("Also show the less common quantities the solver can write")
+            .on_hover_text(ui_text::tr!(
+                "case_setup_wizard.also_show_the_less_common_quantities"
+            ))
             .changed();
         let f = &self.wizard.function_objects;
         let any_checked =
@@ -2066,8 +2277,11 @@ impl CaseSetupWizard {
                 .horizontal(|ui| {
                     let r = ui
                         .checkbox(&mut f.field_average, FIELD_AVERAGE_LABEL)
-                        .on_hover_text("Write the time-averaged U and p")
+                        .on_hover_text(ui_text::tr!(
+                            "case_setup_wizard.write_the_time_averaged_u_and"
+                        ))
                         .changed();
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "case.fo_field_average");
                     r
                 })
@@ -2076,8 +2290,9 @@ impl CaseSetupWizard {
                 .horizontal(|ui| {
                     let r = ui
                         .checkbox(&mut f.surface_sampling, SURFACE_SAMPLING_LABEL)
-                        .on_hover_text("Write p and U on the wall surfaces as VTK files")
+                        .on_hover_text(ui_text::tr!("case_setup_wizard.write_p_and_u_on_the"))
                         .changed();
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "case.fo_surface_sampling");
                     r
                 })
@@ -2085,18 +2300,19 @@ impl CaseSetupWizard {
             changed |= ui
                 .horizontal(|ui| {
                     let r = ui
-                .checkbox(&mut f.field_min_max, FIELD_MIN_MAX_LABEL)
-                .on_hover_text(
-                    "Write the smallest and largest value of each field, to plot while running",
-                )
-                .changed();
+                        .checkbox(&mut f.field_min_max, FIELD_MIN_MAX_LABEL)
+                        .on_hover_text(ui_text::tr!(
+                            "case_setup_wizard.write_the_smallest_and_largest_value"
+                        ))
+                        .changed();
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "case.fo_field_min_max");
                     r
                 })
                 .inner;
             changed |= ui
                 .checkbox(&mut f.surface_averages, SURFACE_AVERAGES_LABEL)
-                .on_hover_text("Write the average p and U over the inlet and outlet surfaces")
+                .on_hover_text(ui_text::tr!("case_setup_wizard.write_the_average_p_and_u"))
                 .changed();
         }
         if let Some(error) = self
@@ -2113,7 +2329,7 @@ impl CaseSetupWizard {
         let f = &self.wizard.function_objects;
         let mut picked = Vec::new();
         if self.wizard.force_monitoring {
-            picked.push("forces, force coefficients".to_string());
+            picked.push(ui_text::tr!("case_setup_wizard.forces_force_coefficients").to_string());
         }
         if f.probes {
             let count = f
@@ -2121,27 +2337,33 @@ impl CaseSetupWizard {
                 .split(';')
                 .filter(|p| !p.trim().is_empty())
                 .count();
-            picked.push(format!("probes ({count} points)"));
+            picked.push(ui_text::tr!(
+                "case_setup_wizard.probes_points",
+                count = count
+            ));
         }
         if f.residuals {
             picked.push("residuals".to_string());
         }
         if f.field_average {
-            picked.push("field averaging".to_string());
+            picked.push(ui_text::tr!("case_setup_wizard.field_averaging").to_string());
         }
         if f.surface_sampling {
-            picked.push("surface sampling".to_string());
+            picked.push(ui_text::tr!("case_setup_wizard.surface_sampling").to_string());
         }
         if f.field_min_max {
-            picked.push("field minimum and maximum".to_string());
+            picked.push(ui_text::tr!("case_setup_wizard.field_minimum_and_maximum").to_string());
         }
         if f.surface_averages {
-            picked.push("surface averages".to_string());
+            picked.push(ui_text::tr!("case_setup_wizard.surface_averages").to_string());
         }
         if picked.is_empty() {
-            "Function objects: none".to_string()
+            ui_text::tr!("case_setup_wizard.function_objects_none").to_string()
         } else {
-            format!("Function objects: {}", picked.join(", "))
+            ui_text::tr!(
+                "case_setup_wizard.function_objects",
+                picked = picked.join(", ")
+            )
         }
     }
 
@@ -2156,7 +2378,9 @@ impl CaseSetupWizard {
     fn render_flow_calculator(&mut self, ui: &mut egui::Ui) {
         let units = self.wizard.unit_system;
         let length = units.unit(Quantity::Length);
-        let header = egui::CollapsingHeader::new("Flow condition calculator");
+        let header = egui::CollapsingHeader::new(ui_text::tr!(
+            "case_setup_wizard.flow_condition_calculator"
+        ));
         header.show_remembered(ui, "case_setup_wizard/flow_calculator", |ui| {
             if self.flow_calculator.reference_length_text.is_empty() {
                 if let Some(chord) = self.chord_m {
@@ -2165,7 +2389,7 @@ impl CaseSetupWizard {
                 }
             }
             let calc = &mut self.flow_calculator;
-            let model_label = ui.label("Atmosphere model");
+            let model_label = ui.label(ui_text::tr!("case_setup_wizard.atmosphere_model"));
             ui.horizontal(|ui| {
                 egui::ComboBox::from_id_source("flow_calculator_model")
                     .selected_text(calc.model.label())
@@ -2184,13 +2408,16 @@ impl CaseSetupWizard {
                         }
                     })
                     .response
-                    .on_hover_text("The standard atmosphere the flight conditions come from")
+                    .on_hover_text(ui_text::tr!(
+                        "case_setup_wizard.the_standard_atmosphere_the_flight"
+                    ))
                     .labelled_by(model_label.id);
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "case.atmosphere_model");
             });
             text_field(
                 ui,
-                &format!("Altitude ({length})"),
+                &ui_text::tr!("case_setup_wizard.altitude", length = length),
                 &mut calc.altitude_text,
                 egui::Id::new("flow_calculator_altitude"),
                 None,
@@ -2198,32 +2425,39 @@ impl CaseSetupWizard {
                 Some("case.altitude"),
             );
             let current = calc.speed_input.unwrap_or(SpeedInput::Mach);
-            let label = ui.label("Speed given as");
+            let label = ui.label(ui_text::tr!("case_setup_wizard.speed_given_as"));
             ui.horizontal(|ui| {
                 egui::ComboBox::from_id_source("flow_calculator_speed_input")
-                .selected_text(current.label())
-                .show_ui(ui, |ui| {
-                    for input in SpeedInput::ALL {
-                        if crate::widgets::selectable::selectable_label(
-                            ui,
-                            current == input,
-                            input.label(),
-                        ).on_hover_text(crate::option_hints::speed_input(input))
-                        .clicked()
-                        {
-                            calc.speed_input = Some(input);
+                    .selected_text(current.label())
+                    .show_ui(ui, |ui| {
+                        for input in SpeedInput::ALL {
+                            if crate::widgets::selectable::selectable_label(
+                                ui,
+                                current == input,
+                                input.label(),
+                            )
+                            .on_hover_text(crate::option_hints::speed_input(input))
+                            .clicked()
+                            {
+                                calc.speed_input = Some(input);
+                            }
                         }
-                    }
-                })
-                .response
-.on_hover_text("Whether the speed is typed as a Mach number, a true airspeed or a calibrated one")
-                .labelled_by(label.id);
+                    })
+                    .response
+                    .on_hover_text(ui_text::tr!(
+                        "case_setup_wizard.whether_the_speed_is_typed_as"
+                    ))
+                    .labelled_by(label.id);
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "case.speed_given_as");
             });
             let current = calc.speed_input.unwrap_or(SpeedInput::Mach);
             let value_label = match current {
                 SpeedInput::Velocity => {
-                    format!("Velocity ({})", units.unit(Quantity::Velocity))
+                    ui_text::tr!(
+                        "case_setup_wizard.velocity",
+                        unit = units.unit(Quantity::Velocity)
+                    )
                 }
                 other => other.label().to_string(),
             };
@@ -2238,7 +2472,10 @@ impl CaseSetupWizard {
             );
             text_field(
                 ui,
-                &format!("Reynolds reference length ({length})"),
+                &ui_text::tr!(
+                    "case_setup_wizard.reynolds_reference_length",
+                    length = length
+                ),
                 &mut calc.reference_length_text,
                 egui::Id::new("flow_calculator_length"),
                 None,
@@ -2247,7 +2484,9 @@ impl CaseSetupWizard {
             );
             match self.flow_calculator_result() {
                 None => {
-                    ui.weak("Enter an altitude and a speed to see the flow condition.");
+                    ui.weak(ui_text::tr!(
+                        "case_setup_wizard.enter_an_altitude_and_a_speed"
+                    ));
                 }
                 Some(Err(message)) => {
                     ui.colored_label(ui.visuals().error_fg_color, message);
@@ -2258,26 +2497,49 @@ impl CaseSetupWizard {
                         format!("{} {}", six_significant(units.from_si(q, v)), units.unit(q))
                     };
                     for line in [
-                        format!("Atmosphere model: {}", a.model.name()),
-                        format!("Temperature: {} K", six_significant(a.temperature_k)),
-                        format!("Pressure: {}", show(Quantity::Pressure, a.pressure_pa)),
-                        format!("Density: {}", show(Quantity::Density, a.density_kg_m3)),
-                        format!(
-                            "Kinematic viscosity: {}",
-                            show(Quantity::KinematicViscosity, a.kinematic_viscosity_m2_s)
+                        ui_text::tr!(
+                            "case_setup_wizard.atmosphere_model_2",
+                            model = a.model.name()
                         ),
-                        format!("Velocity: {}", show(Quantity::Velocity, c.velocity_mps)),
-                        format!("Mach number: {}", six_significant(c.mach)),
-                        format!("Reynolds number: {}", six_significant(c.reynolds)),
+                        ui_text::tr!(
+                            "case_setup_wizard.temperature_k",
+                            temperature_k = six_significant(a.temperature_k)
+                        ),
+                        ui_text::tr!(
+                            "case_setup_wizard.pressure",
+                            pressure_pa = show(Quantity::Pressure, a.pressure_pa)
+                        ),
+                        ui_text::tr!(
+                            "case_setup_wizard.density",
+                            density_kg_m3 = show(Quantity::Density, a.density_kg_m3)
+                        ),
+                        ui_text::tr!(
+                            "case_setup_wizard.kinematic_viscosity_2",
+                            kinematic_viscosity_m2_s =
+                                show(Quantity::KinematicViscosity, a.kinematic_viscosity_m2_s)
+                        ),
+                        ui_text::tr!(
+                            "case_setup_wizard.velocity_2",
+                            velocity_mps = show(Quantity::Velocity, c.velocity_mps)
+                        ),
+                        ui_text::tr!(
+                            "case_setup_wizard.mach_number",
+                            mach = six_significant(c.mach)
+                        ),
+                        ui_text::tr!(
+                            "case_setup_wizard.reynolds_number",
+                            reynolds = six_significant(c.reynolds)
+                        ),
                     ] {
                         ui.label(line);
                     }
                     // ADV-02: the stagnation temperature against the visible limit. The case's
                     // own warning, when it shows, is not repeated here.
                     let t0 = stagnation_temperature_k(c.mach, a.temperature_k, GAMMA_AIR);
-                    ui.label(format!(
-                        "Stagnation temperature: {t0:.0} K (nonequilibrium warning above \
-                         {NONEQUILIBRIUM_LIMIT_K:.0} K)"
+                    ui.label(ui_text::tr!(
+                        "case_setup_wizard.stagnation_temperature_k_nonequilibrium",
+                        t0 = format!("{:.0}", t0),
+                        NONEQUILIBRIUM_LIMIT_K = format!("{:.0}", NONEQUILIBRIUM_LIMIT_K)
                     ));
                     if self.wizard.nonequilibrium_warning().is_none() {
                         if let Some(warning) =
@@ -2292,13 +2554,14 @@ impl CaseSetupWizard {
                     if c.mach > case_writer::atmosphere::INCOMPRESSIBLE_MACH_LIMIT {
                         ui.colored_label(
                             ui.visuals().warn_fg_color,
-                            "Mach is above 0.3: the incompressible solver ignores \
-                             compressibility, so expect results to drift from flight values.",
+                            ui_text::tr!("case_setup_wizard.mach_is_above_0_3_the"),
                         );
                     }
                     if ui
-                        .button("Use these values")
-                        .on_hover_text("Copy this speed, viscosity and density into the setup")
+                        .button(ui_text::tr!("case_setup_wizard.use_these_values"))
+                        .on_hover_text(ui_text::tr!(
+                            "case_setup_wizard.copy_this_speed_viscosity_and_density"
+                        ))
                         .clicked()
                     {
                         self.wizard.inlet_velocity_text =
@@ -2328,11 +2591,16 @@ impl CaseSetupWizard {
                 .parse::<f64>()
                 .ok()
                 .filter(|v| v.is_finite())
-                .ok_or_else(|| format!("{what} is not a number. Enter a number such as 1000."))
+                .ok_or_else(|| {
+                    ui_text::tr!("case_setup_wizard.is_not_a_number_enter_a", what = what)
+                })
         };
         let input = calc.speed_input.unwrap_or(SpeedInput::Mach);
         Some((|| {
-            let altitude_m = units.to_si(Quantity::Length, number(altitude, "Altitude")?);
+            let altitude_m = units.to_si(
+                Quantity::Length,
+                number(altitude, ui_text::tr!("case_setup_wizard.altitude_2"))?,
+            );
             let mut value = number(value, input.label())?;
             if input == SpeedInput::Velocity {
                 value = units.to_si(Quantity::Velocity, value);
@@ -2341,7 +2609,13 @@ impl CaseSetupWizard {
             let length_m = if length_text.is_empty() {
                 1.0
             } else {
-                units.to_si(Quantity::Length, number(length_text, "Reference length")?)
+                units.to_si(
+                    Quantity::Length,
+                    number(
+                        length_text,
+                        ui_text::tr!("case_setup_wizard.reference_length"),
+                    )?,
+                )
             };
             flow_condition_in(calc.model, altitude_m, input, value, length_m)
         })())
@@ -2350,7 +2624,9 @@ impl CaseSetupWizard {
     fn render_force_monitoring(&mut self, ui: &mut egui::Ui, errors: &[FieldError]) {
         if ui
             .checkbox(&mut self.wizard.force_monitoring, FORCE_MONITORING_LABEL)
-            .on_hover_text("Write the force and moment on the body every iteration and plot them while running")
+            .on_hover_text(ui_text::tr!(
+                "case_setup_wizard.write_the_force_and_moment_on"
+            ))
             .changed()
         {
             self.commit_requested = true;
@@ -2367,38 +2643,52 @@ impl CaseSetupWizard {
         let unit = self
             .length_unit
             .map(LengthUnit::label)
-            .unwrap_or("no project unit");
+            .unwrap_or(ui_text::tr!("case_setup_wizard.no_project_unit"));
         let labels = [
-            (FieldId::MomentCentreX, format!("Moment centre X ({unit})")),
-            (FieldId::MomentCentreY, format!("Moment centre Y ({unit})")),
-            (FieldId::MomentCentreZ, format!("Moment centre Z ({unit})")),
+            (
+                FieldId::MomentCentreX,
+                ui_text::tr!("case_setup_wizard.moment_centre_x", unit = unit),
+            ),
+            (
+                FieldId::MomentCentreY,
+                ui_text::tr!("case_setup_wizard.moment_centre_y", unit = unit),
+            ),
+            (
+                FieldId::MomentCentreZ,
+                ui_text::tr!("case_setup_wizard.moment_centre_z", unit = unit),
+            ),
             (
                 FieldId::FreestreamDensity,
-                format!(
-                    "Freestream density ({})",
-                    self.wizard
+                ui_text::tr!(
+                    "case_setup_wizard.freestream_density",
+                    unit_of = self
+                        .wizard
                         .unit_of(FieldId::FreestreamDensity)
                         .unwrap_or("")
                 ),
             ),
             (
                 FieldId::ReferenceLength,
-                format!("Reference length ({unit})"),
+                ui_text::tr!("case_setup_wizard.reference_length_2", unit = unit),
             ),
-            (FieldId::ReferenceArea, format!("Reference area ({unit}^2)")),
+            (
+                FieldId::ReferenceArea,
+                ui_text::tr!("case_setup_wizard.reference_area_2", unit = unit),
+            ),
             (
                 FieldId::DragDirection,
-                "Drag direction (x, y, z)".to_string(),
+                ui_text::tr!("case_setup_wizard.drag_direction_x_y_z").to_string(),
             ),
             (
                 FieldId::LiftDirection,
-                "Lift direction (x, y, z)".to_string(),
+                ui_text::tr!("case_setup_wizard.lift_direction_x_y_z").to_string(),
             ),
             (
                 FieldId::ReferencePressure,
-                format!(
-                    "Reference pressure ({}, blank = 0)",
-                    self.wizard
+                ui_text::tr!(
+                    "case_setup_wizard.reference_pressure_blank_0",
+                    unit_of = self
+                        .wizard
                         .unit_of(FieldId::ReferencePressure)
                         .unwrap_or("")
                 ),
@@ -2430,9 +2720,9 @@ impl CaseSetupWizard {
                     field_help(id),
                 );
             }
-            ui.weak(format!(
-                "Pitch axis (lift x drag): {}",
-                self.pitch_axis_text()
+            ui.weak(ui_text::tr!(
+                "case_setup_wizard.pitch_axis_lift_x_drag",
+                pitch_axis_text = self.pitch_axis_text()
             ));
         });
     }
@@ -2444,7 +2734,9 @@ impl CaseSetupWizard {
         let mut follow = self.wizard.force_axes_follow_inflow();
         if ui
             .checkbox(&mut follow, FORCE_AXES_FOLLOW_LABEL)
-            .on_hover_text("Take the drag and lift directions from the inflow direction")
+            .on_hover_text(ui_text::tr!(
+                "case_setup_wizard.take_the_drag_and_lift_directions"
+            ))
             .changed()
         {
             self.wizard.force_axes_typed = !follow;
@@ -2452,8 +2744,14 @@ impl CaseSetupWizard {
         }
         if follow {
             let (drag, lift, _) = self.wizard.computed_force_axes();
-            ui.weak(format!("Drag direction: {}", vector_display(drag)));
-            ui.weak(format!("Lift direction: {}", vector_display(lift)));
+            ui.weak(ui_text::tr!(
+                "case_setup_wizard.drag_direction",
+                drag = vector_display(drag)
+            ));
+            ui.weak(ui_text::tr!(
+                "case_setup_wizard.lift_direction",
+                lift = vector_display(lift)
+            ));
         }
     }
 
@@ -2496,14 +2794,18 @@ impl CaseSetupWizard {
             .solver_family
             .unwrap_or(SolverFamily::SteadyIncompressibleRans);
         let current = self.wizard.schemes.preset(family);
-        egui::CollapsingHeader::new("Numerical schemes")
+        egui::CollapsingHeader::new(ui_text::tr!("case_setup_wizard.numerical_schemes"))
             .default_open(true)
             .show_remembered(ui, "case_setup/schemes", |ui| {
-                let label = ui.label("Scheme preset");
+                let label = ui.label(ui_text::tr!("case_setup_wizard.scheme_preset"));
                 let mut picked = None;
                 ui.horizontal(|ui| {
                     egui::ComboBox::from_id_source("case_setup_scheme_preset")
-                        .selected_text(current.map(|p| p.label()).unwrap_or("Custom"))
+                        .selected_text(
+                            current
+                                .map(|p| p.label())
+                                .unwrap_or(ui_text::tr!("case_setup_wizard.custom")),
+                        )
                         .show_ui(ui, |ui| {
                             for preset in SchemePreset::ALL {
                                 if crate::widgets::selectable::selectable_label(
@@ -2519,17 +2821,16 @@ impl CaseSetupWizard {
                             }
                         })
                         .response
-                        .on_hover_text(
-                            "A set of numerical schemes: pick one to fill the scheme entries",
-                        )
+                        .on_hover_text(ui_text::tr!(
+                            "case_setup_wizard.a_set_of_numerical_schemes_pick"
+                        ))
                         .labelled_by(label.id);
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "case.scheme_preset");
                 });
-                ui.label(
-                    current
-                        .map(|p| p.description())
-                        .unwrap_or("Custom schemes: your own entries below."),
-                );
+                ui.label(current.map(|p| p.description()).unwrap_or(ui_text::tr!(
+                    "case_setup_wizard.custom_schemes_your_own_entries_below"
+                )));
                 if let Some(preset) = picked.filter(|p| Some(*p) != current) {
                     self.wizard.schemes.apply_preset(preset, family);
                     self.commit_requested = true;
@@ -2538,11 +2839,11 @@ impl CaseSetupWizard {
                 // on. They stay in view while the schemes are already custom or one has a problem.
                 ui.checkbox(
                     &mut self.options_view.show_advanced,
-                    "Show advanced options (custom schemes)",
+                    ui_text::tr!("case_setup_wizard.show_advanced_options_custom_schemes"),
                 )
-                .on_hover_text(
-                    "Also show the custom divergence, gradient and Laplacian scheme entries",
-                );
+                .on_hover_text(ui_text::tr!(
+                    "case_setup_wizard.also_show_the_custom_divergence_gradient"
+                ));
                 let scheme_problem = [
                     FieldId::DivScheme,
                     FieldId::GradScheme,
@@ -2556,9 +2857,18 @@ impl CaseSetupWizard {
                 let show_schemes =
                     self.options_view.show_advanced || current.is_none() || scheme_problem;
                 for (id, label) in [
-                    (FieldId::DivScheme, "Divergence scheme"),
-                    (FieldId::GradScheme, "Gradient scheme"),
-                    (FieldId::LaplacianScheme, "Laplacian scheme"),
+                    (
+                        FieldId::DivScheme,
+                        ui_text::tr!("case_setup_wizard.divergence_scheme"),
+                    ),
+                    (
+                        FieldId::GradScheme,
+                        ui_text::tr!("case_setup_wizard.gradient_scheme"),
+                    ),
+                    (
+                        FieldId::LaplacianScheme,
+                        ui_text::tr!("case_setup_wizard.laplacian_scheme"),
+                    ),
                 ]
                 .into_iter()
                 .filter(|_| show_schemes)
@@ -2579,8 +2889,10 @@ impl CaseSetupWizard {
                     );
                 }
                 if ui
-                    .button("Reset to defaults")
-                    .on_hover_text("Put the numerical schemes back to the preset's defaults")
+                    .button(ui_text::tr!("case_setup_wizard.reset_to_defaults"))
+                    .on_hover_text(ui_text::tr!(
+                        "case_setup_wizard.put_the_numerical_schemes_back_to"
+                    ))
                     .clicked()
                 {
                     self.wizard.schemes = SchemeDefaults::default();
@@ -2590,10 +2902,10 @@ impl CaseSetupWizard {
 
         // PHY-07: the steady run's iteration count, convergence targets and relaxation.
         // PHY-10: a transient run's end time, time step, Courant limit and write interval.
-        egui::CollapsingHeader::new("Solver controls").default_open(true).show_remembered(ui, "case_setup/solver_controls", |ui| {
+        egui::CollapsingHeader::new(ui_text::tr!("case_setup_wizard.solver_controls")).default_open(true).show_remembered(ui, "case_setup/solver_controls", |ui| {
         let transient = self.wizard.family().is_transient();
         let adjusts = self.wizard.family().adjusts_time_step();
-        let control_fields: &[(FieldId, &str)] = if transient {
+        let control_fields: &[(FieldId, ui_text::Text)] = if transient {
             &TRANSIENT_CONTROL_FIELDS
         } else {
             &SOLVER_CONTROL_FIELDS
@@ -2609,7 +2921,7 @@ impl CaseSetupWizard {
                 .map(str::to_string);
             self.commit_requested |= text_field(
                 ui,
-                label,
+                label.get(),
                 self.text_of_mut(id),
                 field_id(id),
                 error.as_deref(),
@@ -2618,13 +2930,12 @@ impl CaseSetupWizard {
             );
         }
         if transient && !adjusts {
-            ui.label("Every step is the time step above (this solver cannot adapt its step).");
+            ui.label(ui_text::tr!("case_setup_wizard.every_step_is_the_time_step"));
         } else if transient {
             if self.wizard.family().is_scale_resolving() {
                 // PHY-03: the Courant number is the target an LES or DES time step is set from.
                 ui.label(
-                    "The time step follows the Courant number above (1 or less); the time step \
-                     above is only the first guess.",
+                    ui_text::tr!("case_setup_wizard.the_time_step_follows_the_courant"),
                 );
             } else {
                 self.commit_requested |= ui
@@ -2633,8 +2944,7 @@ impl CaseSetupWizard {
                     ADJUST_TIME_STEP_LABEL,
                 )
                 .on_hover_text(
-                    "Lets the solver grow or shrink the time step to keep the Courant number at \
-                     the maximum; off, every step is the time step above",
+                    ui_text::tr!("case_setup_wizard.lets_the_solver_grow_or_shrink"),
                 )
                 .changed();
             }
@@ -2660,10 +2970,10 @@ impl CaseSetupWizard {
                     })
                     .response
                     .on_hover_text(
-                        "How the solver marches in time: first-order Euler is the most stable; \
-                         the second-order schemes damp time-resolved features less",
+                        ui_text::tr!("case_setup_wizard.how_the_solver_marches_in_time"),
                     )
                     .labelled_by(label.id);
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "case.time_scheme");
             });
             if let Some(scheme) = picked {
@@ -2676,18 +2986,19 @@ impl CaseSetupWizard {
                     let changed = ui
                         .checkbox(
                             &mut self.wizard.controls.simplec,
-                            "Use SIMPLEC (consistent) pressure-velocity coupling",
+                            ui_text::tr!("case_setup_wizard.use_simplec_consistent_pressure_velocity"),
                         )
-                        .on_hover_text("SIMPLEC takes larger relaxation steps for steady runs; leave it off if the run is unstable")
+                        .on_hover_text(ui_text::tr!("case_setup_wizard.simplec_takes_larger_relaxation_steps_for"))
                         .changed();
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "case.simplec");
                     changed
                 })
                 .inner;
         }
         if ui
-            .button("Reset solver controls")
-            .on_hover_text("Put the iteration count, targets and relaxation back to the defaults")
+            .button(ui_text::tr!("case_setup_wizard.reset_solver_controls"))
+            .on_hover_text(ui_text::tr!("case_setup_wizard.put_the_iteration_count_targets_and"))
             .clicked()
         {
             self.wizard.controls = SolverControls {
@@ -2700,7 +3011,7 @@ impl CaseSetupWizard {
         });
 
         // PHY-19: the linear solvers and tolerances.
-        egui::CollapsingHeader::new("Linear solvers")
+        egui::CollapsingHeader::new(ui_text::tr!("case_setup_wizard.linear_solvers_label"))
             .default_open(true)
             .show_remembered(ui, "case_setup/linear_solvers", |ui| {
                 let label = ui.label(LINEAR_SOLVERS_LABEL);
@@ -2721,14 +3032,16 @@ impl CaseSetupWizard {
                         }
                     })
                     .response
-                    .on_hover_text("The linear solvers and tolerances written to fvSolution")
+                    .on_hover_text(ui_text::tr!(
+                        "case_setup_wizard.the_linear_solvers_and_tolerances_written"
+                    ))
                     .labelled_by(label.id);
                 self.commit_requested |= selected;
                 ui.weak(self.wizard.linear_solvers.description());
             });
 
         // PHY-17: how the flow fields start.
-        egui::CollapsingHeader::new("Initial conditions")
+        egui::CollapsingHeader::new(ui_text::tr!("case_setup_wizard.initial_conditions_label"))
             .default_open(true)
             .show_remembered(ui, "case_setup/initial_conditions", |ui| {
                 let label = ui.label(INITIAL_CONDITIONS_LABEL);
@@ -2749,9 +3062,9 @@ impl CaseSetupWizard {
                         }
                     })
                     .response
-                    .on_hover_text(
-                        "How the fields start: uniform values, or mapped from an earlier case",
-                    )
+                    .on_hover_text(ui_text::tr!(
+                        "case_setup_wizard.how_the_fields_start_uniform_values"
+                    ))
                     .labelled_by(label.id);
                 self.commit_requested |= selected;
                 match self.wizard.initial_condition {
@@ -2769,12 +3082,17 @@ impl CaseSetupWizard {
                                 .and_then(|p| p.file_name())
                                 .map(|n| n.to_string_lossy().into_owned());
                             ui.label(match &name {
-                                Some(n) => format!("Map from: {n}"),
-                                None => "Map from: no case chosen yet".to_string(),
+                                Some(n) => ui_text::tr!("case_setup_wizard.map_from", n = n),
+                                None => {
+                                    ui_text::tr!("case_setup_wizard.map_from_no_case_chosen_yet")
+                                        .to_string()
+                                }
                             });
-                            let button = ui.button(CHOOSE_MAP_SOURCE_LABEL).on_hover_text(
-                                "Pick the finished case whose result starts this run",
-                            );
+                            let button =
+                                ui.button(CHOOSE_MAP_SOURCE_LABEL)
+                                    .on_hover_text(ui_text::tr!(
+                                        "case_setup_wizard.pick_the_finished_case_whose_result"
+                                    ));
                             let location = ErrorLocation::InitialConditions;
                             if self.take_focus(&errors, &location) {
                                 button.request_focus();
@@ -2804,20 +3122,23 @@ impl CaseSetupWizard {
     /// new units; OpenFOAM always receives SI.
     fn render_unit_system_switch(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.label("Unit system");
+            ui.label(ui_text::tr!("case_setup_wizard.unit_system"));
             let current = self.wizard.unit_system;
             for system in UnitSystem::ALL {
                 let response =
                     ui.radio(current == system, system.label())
                         .on_hover_text(match system {
-                            UnitSystem::Si => "m/s, m, m^2/s, kg/m^3, Pa",
-                            UnitSystem::Imperial => "ft/s, ft, ft^2/s, lb/ft^3, psi",
+                            UnitSystem::Si => ui_text::tr!("case_setup_wizard.m_s_m_m_2_s"),
+                            UnitSystem::Imperial => {
+                                ui_text::tr!("case_setup_wizard.ft_s_ft_ft_2_s")
+                            }
                         });
                 if response.clicked() && current != system {
                     self.wizard.set_unit_system(system);
                     self.commit_requested = true;
                 }
             }
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "case.unit_system");
         });
     }
@@ -2829,20 +3150,20 @@ impl CaseSetupWizard {
             FieldId::KinematicViscosity
                 if text == self.wizard.kinematic_viscosity_default_text_shown() =>
             {
-                Some("Default: air at 20 °C".to_string())
+                Some(ui_text::tr!("case_setup_wizard.default_air_at_20_c").to_string())
             }
             FieldId::FreestreamTemperature
                 if text == case_writer::wizard_state::ISA_SEA_LEVEL_TEMPERATURE_TEXT =>
             {
-                Some("Default: ISA sea level".to_string())
+                Some(ui_text::tr!("case_setup_wizard.default_isa_sea_level").to_string())
             }
             FieldId::TurbulenceLengthScale => {
                 let chord = self.chord_m?;
                 (Some(text.to_string()) == self.wizard.length_scale_default_text_shown(Some(chord)))
                     .then(|| {
-                        format!(
-                            "Default: 0.07 × chord ({} m)",
-                            case_writer::wizard_state::default_text(chord)
+                        ui_text::tr!(
+                            "case_setup_wizard.default_0_07_chord_m",
+                            chord = case_writer::wizard_state::default_text(chord)
                         )
                     })
             }
@@ -2861,156 +3182,214 @@ impl CaseSetupWizard {
     /// TOR-03-sQ3UyPe: the review step's "Solve" button, disabled until every step's fields
     /// validate — checked against all of them, not just the currently visible step.
     fn render_review_step(&mut self, ui: &mut egui::Ui) -> bool {
-        crate::widgets::shell::card(ui, Some("Patches"), |ui| {
+        crate::widgets::shell::card(ui, Some(ui_text::tr!("case_setup_wizard.patches")), |ui| {
             for assignment in &self.wizard.patch_roles {
                 let role = match (assignment.constraint_type(), assignment.role) {
                     (Some(constraint), _) => constraint.to_string(),
                     (None, Some(role)) => role.label().to_string(),
-                    (None, None) => "not assigned".to_string(),
+                    (None, None) => ui_text::tr!("case_setup_wizard.not_assigned").to_string(),
                 };
                 ui.label(format!("{} — {role}", assignment.patch_name));
             }
         });
         ui.add_space(8.0);
-        crate::widgets::shell::card(ui, Some("Flow conditions"), |ui| {
-            for (id, label, unit) in [
-                (FieldId::InletVelocity, "Inlet velocity", ""),
-                (FieldId::TurbulenceIntensity, "Turbulence intensity", "%"),
-                (
-                    FieldId::TurbulenceLengthScale,
-                    "Turbulence length scale",
-                    "",
-                ),
-                (FieldId::KinematicViscosity, "Kinematic viscosity", ""),
-                (
-                    FieldId::FreestreamTemperature,
-                    "Freestream temperature",
-                    "K",
-                ),
-                (FieldId::FreestreamPressure, "Freestream pressure", ""),
-                (FieldId::Gravity, "Gravity", "m/s^2"),
-                (FieldId::WallTemperature, "Wall temperature", "K"),
-                (FieldId::WallEmissivity, "Wall emissivity", ""),
-                (
-                    FieldId::SurroundingsTemperature,
-                    "Surroundings temperature",
-                    "K",
-                ),
-                (FieldId::FuelMassFraction, "Fuel mass fraction", ""),
-                (FieldId::IgnitionTemperature, "Ignition temperature", "K"),
-                (FieldId::AngleOfAttack, "Angle of attack", "deg"),
-                (FieldId::Sideslip, "Sideslip angle", "deg"),
-            ] {
-                // Gravity and the wall temperature belong to a buoyant family only.
-                if (id == FieldId::Gravity && !self.wizard.family().uses_gravity())
-                    || (id == FieldId::WallTemperature
-                        && !self.wizard.family().is_buoyant()
-                        && !(self.wizard.has_wall_thermal_choice()
-                            && self.wizard.wall_thermal == WallThermalKind::Isothermal))
-                    || (matches!(
+        crate::widgets::shell::card(
+            ui,
+            Some(ui_text::tr!("case_setup_wizard.flow_conditions")),
+            |ui| {
+                for (id, label, unit) in [
+                    (
+                        FieldId::InletVelocity,
+                        ui_text::tr!("case_setup_wizard.inlet_velocity_2"),
+                        "",
+                    ),
+                    (
+                        FieldId::TurbulenceIntensity,
+                        ui_text::tr!("case_setup_wizard.turbulence_intensity_2"),
+                        "%",
+                    ),
+                    (
+                        FieldId::TurbulenceLengthScale,
+                        ui_text::tr!("case_setup_wizard.turbulence_length_scale_2"),
+                        "",
+                    ),
+                    (
+                        FieldId::KinematicViscosity,
+                        ui_text::tr!("case_setup_wizard.kinematic_viscosity_3"),
+                        "",
+                    ),
+                    (
+                        FieldId::FreestreamTemperature,
+                        ui_text::tr!("case_setup_wizard.freestream_temperature"),
+                        "K",
+                    ),
+                    (
+                        FieldId::FreestreamPressure,
+                        ui_text::tr!("case_setup_wizard.freestream_pressure"),
+                        "",
+                    ),
+                    (
+                        FieldId::Gravity,
+                        ui_text::tr!("case_setup_wizard.gravity"),
+                        "m/s^2",
+                    ),
+                    (
+                        FieldId::WallTemperature,
+                        ui_text::tr!("case_setup_wizard.wall_temperature"),
+                        "K",
+                    ),
+                    (
+                        FieldId::WallEmissivity,
+                        ui_text::tr!("case_setup_wizard.wall_emissivity"),
+                        "",
+                    ),
+                    (
+                        FieldId::SurroundingsTemperature,
+                        ui_text::tr!("case_setup_wizard.surroundings_temperature"),
+                        "K",
+                    ),
+                    (
+                        FieldId::FuelMassFraction,
+                        ui_text::tr!("case_setup_wizard.fuel_mass_fraction"),
+                        "",
+                    ),
+                    (
+                        FieldId::IgnitionTemperature,
+                        ui_text::tr!("case_setup_wizard.ignition_temperature"),
+                        "K",
+                    ),
+                    (
+                        FieldId::AngleOfAttack,
+                        ui_text::tr!("case_setup_wizard.angle_of_attack"),
+                        "deg",
+                    ),
+                    (
+                        FieldId::Sideslip,
+                        ui_text::tr!("case_setup_wizard.sideslip_angle"),
+                        "deg",
+                    ),
+                ] {
+                    // Gravity and the wall temperature belong to a buoyant family only.
+                    if (id == FieldId::Gravity && !self.wizard.family().uses_gravity())
+                        || (id == FieldId::WallTemperature
+                            && !self.wizard.family().is_buoyant()
+                            && !(self.wizard.has_wall_thermal_choice()
+                                && self.wizard.wall_thermal == WallThermalKind::Isothermal))
+                        || (matches!(
+                            id,
+                            FieldId::WallEmissivity | FieldId::SurroundingsTemperature
+                        ) && !(self.wizard.has_wall_thermal_choice()
+                            && self.wizard.wall_thermal == WallThermalKind::RadiativeEquilibrium))
+                        || (id == FieldId::KinematicViscosity
+                            && self.wizard.family().has_fixed_fluid())
+                        || (matches!(id, FieldId::FuelMassFraction | FieldId::IgnitionTemperature)
+                            && !self.wizard.family().is_reacting())
+                    {
+                        continue;
+                    }
+                    // A laminar family has no turbulence inputs; an LES case only the ones it uses.
+                    if (!self.wizard.uses_turbulence_intensity()
+                        && id == FieldId::TurbulenceIntensity)
+                        || (!self.wizard.uses_turbulence_length_scale()
+                            && id == FieldId::TurbulenceLengthScale)
+                    {
+                        continue;
+                    }
+                    // PHY-10: the freestream state only for a compressible family.
+                    if matches!(
                         id,
-                        FieldId::WallEmissivity | FieldId::SurroundingsTemperature
-                    ) && !(self.wizard.has_wall_thermal_choice()
-                        && self.wizard.wall_thermal == WallThermalKind::RadiativeEquilibrium))
-                    || (id == FieldId::KinematicViscosity && self.wizard.family().has_fixed_fluid())
-                    || (matches!(id, FieldId::FuelMassFraction | FieldId::IgnitionTemperature)
-                        && !self.wizard.family().is_reacting())
-                {
-                    continue;
+                        FieldId::FreestreamTemperature | FieldId::FreestreamPressure
+                    ) && !self.wizard.family().is_compressible()
+                    {
+                        continue;
+                    }
+                    let unit = self.wizard.unit_of(id).unwrap_or(unit);
+                    let text = self.text_of(id).trim();
+                    let text = if text.is_empty() { "—" } else { text };
+                    ui.label(format!("{label}: {text} {unit}"));
                 }
-                // A laminar family has no turbulence inputs; an LES case only the ones it uses.
-                if (!self.wizard.uses_turbulence_intensity() && id == FieldId::TurbulenceIntensity)
-                    || (!self.wizard.uses_turbulence_length_scale()
-                        && id == FieldId::TurbulenceLengthScale)
-                {
-                    continue;
-                }
-                // PHY-10: the freestream state only for a compressible family.
-                if matches!(
-                    id,
-                    FieldId::FreestreamTemperature | FieldId::FreestreamPressure
-                ) && !self.wizard.family().is_compressible()
-                {
-                    continue;
-                }
-                let unit = self.wizard.unit_of(id).unwrap_or(unit);
-                let text = self.text_of(id).trim();
-                let text = if text.is_empty() { "—" } else { text };
-                ui.label(format!("{label}: {text} {unit}"));
-            }
-        });
+            },
+        );
         ui.add_space(8.0);
-        crate::widgets::shell::card(ui, Some("Model and outputs"), |ui| {
-            ui.label(if self.wizard.family().is_laminar() {
-                "Turbulence model: none (laminar)".to_string()
-            } else if self.wizard.family().is_des() {
-                format!(
-                    "DES: {}{} model, averaging from {} s, inflow turbulence: {}",
-                    self.wizard.schemes.turbulence_model.name(),
-                    self.wizard.des.variant.suffix(),
-                    match self.wizard.les.averaging_start_text.trim() {
-                        "" => "—",
-                        t => t,
-                    },
-                    self.wizard.les.inflow.label()
-                )
-            } else if self.wizard.family().is_les() {
-                format!(
-                    "LES: {} model, {} filter width, averaging from {} s, inflow turbulence: {}",
-                    self.wizard.les.sgs_model.name(),
-                    self.wizard.les.delta.name(),
-                    match self.wizard.les.averaging_start_text.trim() {
-                        "" => "—",
-                        t => t,
-                    },
-                    self.wizard.les.inflow.label()
-                )
-            } else {
-                format!(
-                    "Turbulence model: {}",
-                    self.wizard.schemes.turbulence_model.name()
-                )
-            });
-            for line in self.force_monitoring_review_lines() {
-                ui.label(line);
-            }
-            ui.label(self.function_objects_review_line());
-        });
+        crate::widgets::shell::card(
+            ui,
+            Some(ui_text::tr!("case_setup_wizard.model_and_outputs")),
+            |ui| {
+                ui.label(if self.wizard.family().is_laminar() {
+                    ui_text::tr!("case_setup_wizard.turbulence_model_none_laminar").to_string()
+                } else if self.wizard.family().is_des() {
+                    ui_text::tr!(
+                        "case_setup_wizard.des_model_averaging_from_s_inflow",
+                        turbulence_model = self.wizard.schemes.turbulence_model.name(),
+                        suffix = self.wizard.des.variant.suffix(),
+                        t = match self.wizard.les.averaging_start_text.trim() {
+                            "" => "—",
+                            t => t,
+                        },
+                        label = self.wizard.les.inflow.label()
+                    )
+                } else if self.wizard.family().is_les() {
+                    ui_text::tr!(
+                        "case_setup_wizard.les_model_filter_width_averaging_from",
+                        sgs_model = self.wizard.les.sgs_model.name(),
+                        delta = self.wizard.les.delta.name(),
+                        t = match self.wizard.les.averaging_start_text.trim() {
+                            "" => "—",
+                            t => t,
+                        },
+                        label = self.wizard.les.inflow.label()
+                    )
+                } else {
+                    ui_text::tr!(
+                        "case_setup_wizard.turbulence_model_2",
+                        turbulence_model = self.wizard.schemes.turbulence_model.name()
+                    )
+                });
+                for line in self.force_monitoring_review_lines() {
+                    ui.label(line);
+                }
+                ui.label(self.function_objects_review_line());
+            },
+        );
         ui.add_space(8.0);
-        crate::widgets::shell::card(ui, Some("Solver controls"), |ui| {
-            let transient = self.wizard.family().is_transient();
-            let control_fields: &[(FieldId, &str)] = if transient {
-                &TRANSIENT_CONTROL_FIELDS
-            } else {
-                &SOLVER_CONTROL_FIELDS
-            };
-            let adjusts = self.wizard.family().adjusts_time_step();
-            for &(id, label) in control_fields
-                .iter()
-                .filter(|(id, _)| adjusts || *id != FieldId::MaxCourant)
-            {
-                let text = self.text_of(id).trim();
-                ui.label(format!(
-                    "{label}: {}",
-                    if text.is_empty() { "—" } else { text }
-                ));
-            }
-            let (name, on) = if transient {
-                (
-                    "Adjustable time step",
-                    self.wizard.controls.adjust_time_step,
-                )
-            } else {
-                ("SIMPLEC", self.wizard.controls.simplec)
-            };
-            ui.label(format!("{name}: {}", if on { "on" } else { "off" }));
-            if transient {
-                ui.label(format!(
-                    "{TIME_SCHEME_LABEL}: {}",
-                    self.wizard.controls.time_scheme.label()
-                ));
-            }
-        });
+        crate::widgets::shell::card(
+            ui,
+            Some(ui_text::tr!("case_setup_wizard.solver_controls")),
+            |ui| {
+                let transient = self.wizard.family().is_transient();
+                let control_fields: &[(FieldId, ui_text::Text)] = if transient {
+                    &TRANSIENT_CONTROL_FIELDS
+                } else {
+                    &SOLVER_CONTROL_FIELDS
+                };
+                let adjusts = self.wizard.family().adjusts_time_step();
+                for &(id, label) in control_fields
+                    .iter()
+                    .filter(|(id, _)| adjusts || *id != FieldId::MaxCourant)
+                {
+                    let text = self.text_of(id).trim();
+                    ui.label(format!(
+                        "{label}: {}",
+                        if text.is_empty() { "—" } else { text }
+                    ));
+                }
+                let (name, on) = if transient {
+                    (
+                        ui_text::tr!("case_setup_wizard.adjustable_time_step"),
+                        self.wizard.controls.adjust_time_step,
+                    )
+                } else {
+                    ("SIMPLEC", self.wizard.controls.simplec)
+                };
+                ui.label(format!("{name}: {}", if on { "on" } else { "off" }));
+                if transient {
+                    ui.label(format!(
+                        "{TIME_SCHEME_LABEL}: {}",
+                        self.wizard.controls.time_scheme.label()
+                    ));
+                }
+            },
+        );
         ui.add_space(8.0);
         ui.separator();
         use crate::screens::raw_file_editor::RawEditAction;
@@ -3018,9 +3397,11 @@ impl CaseSetupWizard {
         // Edits already saved keep the editor in view so they cannot be forgotten.
         ui.checkbox(
             &mut self.options_view.show_advanced,
-            "Show advanced options (manual dictionary edits)",
+            ui_text::tr!("case_setup_wizard.show_advanced_options_manual_dictionary"),
         )
-        .on_hover_text("Also show the editor for the case's raw dictionary files");
+        .on_hover_text(ui_text::tr!(
+            "case_setup_wizard.also_show_the_editor_for_the"
+        ));
         let raw_action = if self.options_view.show_advanced || !self.wizard.raw_overrides.is_empty()
         {
             self.raw_editor.ui(ui, &self.wizard, self.length_unit)
@@ -3046,7 +3427,7 @@ impl CaseSetupWizard {
         if !all_valid {
             ui.colored_label(
                 ui.visuals().error_fg_color,
-                "Solve is unavailable until every step is valid. Go Back and fix:",
+                ui_text::tr!("case_setup_wizard.solve_is_unavailable_until_every_step"),
             );
             for error in &errors {
                 ui.colored_label(ui.visuals().error_fg_color, &error.message);
@@ -3055,13 +3436,17 @@ impl CaseSetupWizard {
         // An unavailable Solve is a plain button: egui fades a disabled accent fill below the
         // contrast the label needs.
         let solve_button = if all_valid {
-            crate::widgets::shell::primary_button(ui, "Solve")
+            crate::widgets::shell::primary_button(ui, ui_text::tr!("case_setup_wizard.solve"))
         } else {
-            egui::Button::new("Solve")
+            egui::Button::new(ui_text::tr!("case_setup_wizard.solve"))
         };
         let solve = crate::widgets::skippable::add_enabled_skippable(ui, all_valid, solve_button)
-            .on_hover_text("Write the case and start the solver")
-            .on_disabled_hover_text("Fix the fields marked with a problem, then solve");
+            .on_hover_text(ui_text::tr!(
+                "case_setup_wizard.write_the_case_and_start_the"
+            ))
+            .on_disabled_hover_text(ui_text::tr!(
+                "case_setup_wizard.fix_the_fields_marked_with_a"
+            ));
         self.solve_button_id = Some(solve.id);
         solve.clicked() && all_valid
     }
@@ -3074,7 +3459,9 @@ impl CaseSetupWizard {
     /// with the derived pitch axis.
     pub fn force_monitoring_review_lines(&self) -> Vec<String> {
         if !self.wizard.force_monitoring {
-            return vec!["Force and moment monitoring: off".to_string()];
+            return vec![
+                ui_text::tr!("case_setup_wizard.force_and_moment_monitoring_off").to_string(),
+            ];
         }
         let unit = self.length_unit.map(LengthUnit::label).unwrap_or("—");
         let shown = |text: &str| -> String {
@@ -3090,37 +3477,52 @@ impl CaseSetupWizard {
         let refs = w.force_references(self.length_unit).ok().flatten();
         let direction = |v: Option<[f64; 3]>| v.map(vector_display).unwrap_or_else(|| "—".into());
         vec![
-            "Force and moment monitoring: on".to_string(),
-            format!("Moment centre: ({}) {unit}", centre.join(", ")),
-            format!(
-                "Freestream density: {} {}",
-                shown(&w.freestream_density_text),
-                w.unit_of(FieldId::FreestreamDensity).unwrap_or("")
+            ui_text::tr!("case_setup_wizard.force_and_moment_monitoring_on").to_string(),
+            ui_text::tr!(
+                "case_setup_wizard.moment_centre",
+                centre = centre.join(", "),
+                unit = unit
             ),
-            format!(
-                "Reference length: {} {unit}",
-                shown(&w.reference_length_text)
+            ui_text::tr!(
+                "case_setup_wizard.freestream_density_2",
+                freestream_density_text = shown(&w.freestream_density_text),
+                unit_of = w.unit_of(FieldId::FreestreamDensity).unwrap_or("")
             ),
-            format!("Reference area: {} {unit}^2", shown(&w.reference_area_text)),
-            format!(
-                "Freestream speed: {} {} (the inlet speed)",
-                shown(&w.inlet_velocity_text),
-                w.unit_of(FieldId::InletVelocity).unwrap_or("")
+            ui_text::tr!(
+                "case_setup_wizard.reference_length_3",
+                reference_length_text = shown(&w.reference_length_text),
+                unit = unit
             ),
-            format!(
-                "Reference pressure: {} {}",
-                if w.reference_pressure_text.trim().is_empty() {
+            ui_text::tr!(
+                "case_setup_wizard.reference_area_2_2",
+                reference_area_text = shown(&w.reference_area_text),
+                unit = unit
+            ),
+            ui_text::tr!(
+                "case_setup_wizard.freestream_speed_the_inlet_speed",
+                inlet_velocity_text = shown(&w.inlet_velocity_text),
+                unit_of = w.unit_of(FieldId::InletVelocity).unwrap_or("")
+            ),
+            ui_text::tr!(
+                "case_setup_wizard.reference_pressure",
+                reference_pressure_text = if w.reference_pressure_text.trim().is_empty() {
                     "0".to_string()
                 } else {
                     shown(&w.reference_pressure_text)
                 },
-                w.unit_of(FieldId::ReferencePressure).unwrap_or("")
+                unit_of = w.unit_of(FieldId::ReferencePressure).unwrap_or("")
             ),
-            format!("Drag direction: {}", direction(refs.map(|r| r.drag_dir))),
-            format!("Lift direction: {}", direction(refs.map(|r| r.lift_dir))),
-            format!(
-                "Pitch axis: {} as lift x drag",
-                direction(refs.map(|r| r.pitch_axis))
+            ui_text::tr!(
+                "case_setup_wizard.drag_direction_2",
+                drag_dir = direction(refs.map(|r| r.drag_dir))
+            ),
+            ui_text::tr!(
+                "case_setup_wizard.lift_direction_2",
+                lift_dir = direction(refs.map(|r| r.lift_dir))
+            ),
+            ui_text::tr!(
+                "case_setup_wizard.pitch_axis_as_lift_x_drag",
+                pitch_axis = direction(refs.map(|r| r.pitch_axis))
             ),
         ]
     }
@@ -3136,23 +3538,29 @@ impl CaseSetupWizard {
             self.render_family_change(ui);
         }
         match self.current_step() {
-            WizardStep::PatchRoles => crate::widgets::shell::card(ui, Some("Patch roles"), |ui| {
-                self.render_patch_roles_step(ui)
-            }),
-            WizardStep::BoundaryConditions => {
-                crate::widgets::shell::card(ui, Some("Boundary conditions"), |ui| {
-                    self.render_boundary_conditions_step(ui)
-                })
-            }
-            WizardStep::Numerics => crate::widgets::shell::card(ui, Some("Numerics"), |ui| {
-                self.render_numerics_step(ui)
-            }),
+            WizardStep::PatchRoles => crate::widgets::shell::card(
+                ui,
+                Some(ui_text::tr!("case_setup_wizard.patch_roles_2")),
+                |ui| self.render_patch_roles_step(ui),
+            ),
+            WizardStep::BoundaryConditions => crate::widgets::shell::card(
+                ui,
+                Some(ui_text::tr!("case_setup_wizard.boundary_conditions_2")),
+                |ui| self.render_boundary_conditions_step(ui),
+            ),
+            WizardStep::Numerics => crate::widgets::shell::card(
+                ui,
+                Some(ui_text::tr!("case_setup_wizard.numerics")),
+                |ui| self.render_numerics_step(ui),
+            ),
             WizardStep::Review => {
                 let solve_clicked = self.render_review_step(ui);
                 ui.add_space(6.0);
                 if ui
-                    .button("Back")
-                    .on_hover_text("Go back to the previous step; what you entered is kept")
+                    .button(ui_text::tr!("case_setup_wizard.back"))
+                    .on_hover_text(ui_text::tr!(
+                        "case_setup_wizard.go_back_to_the_previous_step"
+                    ))
                     .clicked()
                 {
                     self.go_back();
@@ -3165,15 +3573,20 @@ impl CaseSetupWizard {
         ui.horizontal(|ui| {
             if self.step_index > 0
                 && ui
-                    .button("Back")
-                    .on_hover_text("Go back to the previous step; what you entered is kept")
+                    .button(ui_text::tr!("case_setup_wizard.back"))
+                    .on_hover_text(ui_text::tr!(
+                        "case_setup_wizard.go_back_to_the_previous_step"
+                    ))
                     .clicked()
             {
                 self.go_back();
             }
             if ui
-                .add(crate::widgets::shell::primary_button(ui, "Next"))
-                .on_hover_text("Check this step and go to the next one")
+                .add(crate::widgets::shell::primary_button(
+                    ui,
+                    ui_text::tr!("case_setup_wizard.next"),
+                ))
+                .on_hover_text(ui_text::tr!("case_setup_wizard.check_this_step_and_go_to"))
                 .clicked()
             {
                 self.try_advance();
@@ -3231,14 +3644,21 @@ fn render_condition_choice(
     family: SolverFamily,
 ) -> bool {
     let default_text = match assignment.role {
-        Some(role) => format!("Default ({})", field.role_default(role).keyword()),
-        None => "Default (choose a role)".to_string(),
+        Some(role) => ui_text::tr!(
+            "case_setup_wizard.default",
+            keyword = field.role_default(role).keyword()
+        ),
+        None => ui_text::tr!("case_setup_wizard.default_choose_a_role").to_string(),
     };
     let selected_text = match assignment.chosen_condition(field) {
         Some(c) => c.keyword().to_string(),
         None => default_text.clone(),
     };
-    let label = format!("{} for {}", field.label(), assignment.patch_name);
+    let label = ui_text::tr!(
+        "case_setup_wizard.for",
+        label = field.label(),
+        patch_name = assignment.patch_name
+    );
     let assignment_role = assignment.role;
     let choice = assignment.chosen_condition_mut(field);
     let mut changed = false;
@@ -3246,7 +3666,9 @@ fn render_condition_choice(
         .selected_text(selected_text)
         .show_ui(ui, |ui| {
             changed |= crate::widgets::selectable::selectable_value(ui, choice, None, default_text)
-                .on_hover_text("Use the condition that the patch role sets")
+                .on_hover_text(ui_text::tr!(
+                    "case_setup_wizard.use_the_condition_that_the_patch"
+                ))
                 .changed();
             for condition in field.valid_conditions(family) {
                 // ADV-16: only a wall can move with the freestream.
@@ -3266,7 +3688,10 @@ fn render_condition_choice(
             }
         })
         .response
-        .on_hover_text(format!("The boundary condition for {label}"))
+        .on_hover_text(ui_text::tr!(
+            "case_setup_wizard.the_boundary_condition_for",
+            label = label
+        ))
         .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, &label));
     changed
 }
@@ -3706,7 +4131,7 @@ mod tests {
         let count = |h: &mut Harness| {
             text_list(&h.settle())
                 .iter()
-                .filter(|t| t.starts_with(NONEQUILIBRIUM_PREFIX))
+                .filter(|t| t.starts_with(NONEQUILIBRIUM_PREFIX.get()))
                 .count()
         };
         assert_eq!(count(&mut h), 1);
@@ -3849,8 +4274,8 @@ mod tests {
             "Time step (s)",
             "Maximum Courant number",
             "Write interval (s)",
-            ADJUST_TIME_STEP_LABEL,
-            TIME_SCHEME_LABEL,
+            ADJUST_TIME_STEP_LABEL.get(),
+            TIME_SCHEME_LABEL.get(),
         ] {
             assert!(shown.contains(&label.to_string()), "{label}: {shown:?}");
         }
@@ -4605,7 +5030,7 @@ mod tests {
             "{:?}",
             text_list(&output)
         );
-        h.click_text(CHOOSE_MAP_SOURCE_LABEL);
+        h.click_text(CHOOSE_MAP_SOURCE_LABEL.get());
         assert!(std::mem::take(&mut h.wizard.map_source_request));
         let coarse = dir.with_file_name("phy17-coarse");
         h.wizard.set_map_source(coarse.clone());
@@ -4969,7 +5394,7 @@ mod tests {
             "{shown:?}"
         );
         assert!(!shown.contains(&"Drag direction (x, y, z)".to_string()));
-        h.click_text(FORCE_AXES_FOLLOW_LABEL);
+        h.click_text(FORCE_AXES_FOLLOW_LABEL.get());
         assert!(h.wizard.wizard.force_axes_typed);
         let shown = text_list(&h.settle());
         assert!(
@@ -4977,7 +5402,7 @@ mod tests {
             "{shown:?}"
         );
         assert!(shown.contains(&"Lift direction (x, y, z)".to_string()));
-        h.click_text(FORCE_AXES_FOLLOW_LABEL);
+        h.click_text(FORCE_AXES_FOLLOW_LABEL.get());
         assert!(h.wizard.wizard.force_axes_follow_inflow());
     }
 
@@ -5069,7 +5494,7 @@ mod tests {
             h.wizard.wizard.function_objects,
             case_writer::wizard_state::FunctionObjectChoices::default()
         );
-        h.click_text(PROBES_LABEL);
+        h.click_text(PROBES_LABEL.get());
         assert!(h.wizard.wizard.function_objects.probes);
         let output = h.click_text("Next");
         assert!(
@@ -5083,10 +5508,10 @@ mod tests {
             field_id(FieldId::ProbeLocations),
             "(500, 0, 0); (1000, 0, 100)",
         );
-        h.click_text(RESIDUALS_LABEL);
-        h.click_text(FIELD_AVERAGE_LABEL);
-        h.click_text(SURFACE_SAMPLING_LABEL);
-        h.click_text(FIELD_MIN_MAX_LABEL);
+        h.click_text(RESIDUALS_LABEL.get());
+        h.click_text(FIELD_AVERAGE_LABEL.get());
+        h.click_text(SURFACE_SAMPLING_LABEL.get());
+        h.click_text(FIELD_MIN_MAX_LABEL.get());
         h.click_text("Next");
         let output = h.click_text("Next");
         assert_eq!(h.wizard.current_step(), WizardStep::Review);
@@ -5124,7 +5549,7 @@ mod tests {
     #[test]
     fn test_tor_03_n4s1gmg_check_shows_empty_fields_missing_z_message_and_focus() {
         let mut h = wing_wizard("n4s1gmg", LengthUnit::Millimetre);
-        let output = h.click_text(FORCE_MONITORING_LABEL);
+        let output = h.click_text(FORCE_MONITORING_LABEL.get());
         assert!(h.wizard.wizard.force_monitoring);
         for label in [
             "Moment centre X (mm)",
@@ -5169,7 +5594,7 @@ mod tests {
     #[test]
     fn test_tor_03_wd0rst2_density_zero_message_focus_solve_disabled() {
         let mut h = wing_wizard("wd0rst2", LengthUnit::Millimetre);
-        h.click_text(FORCE_MONITORING_LABEL);
+        h.click_text(FORCE_MONITORING_LABEL.get());
         type_references(&mut h, &[], "(0, 0, 1)", "0");
         let output = h.click_text("Next");
         assert_eq!(h.wizard.current_step(), WizardStep::BoundaryConditions);
@@ -5187,7 +5612,7 @@ mod tests {
     #[test]
     fn test_tor_03_hwxmiep_zero_directions_refused_tiny_accepted() {
         let mut h = wing_wizard("hwxmiep", LengthUnit::Millimetre);
-        h.click_text(FORCE_MONITORING_LABEL);
+        h.click_text(FORCE_MONITORING_LABEL.get());
         type_references(&mut h, &[], "(0, 0, 0)", "1.225");
         let output = h.click_text("Next");
         assert!(text_list(&output).contains(
@@ -5218,7 +5643,7 @@ mod tests {
     #[test]
     fn test_tor_03_96e74mf_non_perpendicular_lift_refused_within_tolerance_accepted() {
         let mut h = wing_wizard("96e74mf", LengthUnit::Millimetre);
-        h.click_text(FORCE_MONITORING_LABEL);
+        h.click_text(FORCE_MONITORING_LABEL.get());
         type_references(&mut h, &[], "(0.5, 0, 1)", "1.225");
         let output = h.click_text("Next");
         assert!(text_list(&output).contains(
@@ -5238,7 +5663,7 @@ mod tests {
     /// painted texts and the written controlDict.
     fn solved_mm_wing_case(label: &str) -> (Vec<String>, String) {
         let mut h = wing_wizard(label, LengthUnit::Millimetre);
-        h.click_text(FORCE_MONITORING_LABEL);
+        h.click_text(FORCE_MONITORING_LABEL.get());
         type_references(&mut h, &[FieldId::DragDirection], "(0, 0, 1)", "1.225");
         h.type_into(field_id(FieldId::DragDirection), "(2, 0, 0)");
         h.click_text("Next");
@@ -5390,36 +5815,34 @@ pub const DEFAULT_PHYSICS: case_writer::physics::PhysicsChoice =
 /// UIX-03: what the empty Case Setup screen says when no solver family of the wizard fits the
 /// Physics answers: the problem and what to choose instead.
 pub fn no_family_message(physics: case_writer::physics::PhysicsChoice) -> String {
-    format!(
-        "The Case Setup wizard has no solver family for {}, {}, {} yet. Choose Incompressible \
-         or Compressible, and RANS, under Physics to set up a case here.",
-        physics.physics.label(),
-        physics.time.label(),
-        physics.turbulence.label()
+    ui_text::tr!(
+        "case_setup_wizard.the_case_setup_wizard_has_no",
+        label = physics.physics.label(),
+        label2 = physics.time.label(),
+        label3 = physics.turbulence.label()
     )
 }
 
 /// PHY-01: the physics wizard's heading.
-pub const PHYSICS_HEADING: &str = "Physics";
+pub const PHYSICS_HEADING: ui_text::Text = ui_text::text!("case_setup_wizard.physics_heading");
 
 /// PHY-01: the solver line for `choice`: both distributions' solvers and the simulation type,
 /// whether ORION writes such a case yet, or why the combination is not valid (`Err`).
 pub fn physics_summary(choice: case_writer::physics::PhysicsChoice) -> Result<Vec<String>, String> {
     let s = case_writer::physics::solver_for(choice)?;
-    let mut lines = vec![format!(
-        "Solver: {} (OpenFOAM v2406), foamRun -solver {} (OpenFOAM 11); simulationType {}.",
-        s.v2406, s.of11_module, s.simulation_type
+    let mut lines = vec![ui_text::tr!(
+        "case_setup_wizard.solver_openfoam_v2406_foamrun_solver",
+        v2406 = s.v2406,
+        of11_module = s.of11_module,
+        simulation_type = s.simulation_type
     )];
     if let Some(note) = s.note {
         lines.push(note.to_string());
     }
     lines.push(if s.orion_writes {
-        "ORION writes this case: choose the solver family below.".to_string()
+        ui_text::tr!("case_setup_wizard.orion_writes_this_case_choose_the").to_string()
     } else {
-        "ORION does not write this kind of case yet. Today it writes RANS cases: steady or \
-         transient, incompressible or compressible; choose one below, or set this case up by \
-         hand."
-            .to_string()
+        ui_text::tr!("case_setup_wizard.orion_does_not_write_this_kind").to_string()
     });
     Ok(lines)
 }
@@ -5434,7 +5857,7 @@ fn render_physics_wizard(
     use case_writer::physics::{PhysicsType, TimeTreatment, TurbulenceApproach};
     ui.strong(PHYSICS_HEADING);
     egui::Grid::new("case_setup_physics_grid").show(ui, |ui| {
-        let l = ui.label("Physics type");
+        let l = ui.label(ui_text::tr!("case_setup_wizard.physics_type"));
         ui.horizontal(|ui| {
             egui::ComboBox::from_id_source("case_setup_physics_type")
                 .selected_text(choice.physics.label())
@@ -5450,14 +5873,15 @@ fn render_physics_wizard(
                     }
                 })
                 .response
-                .on_hover_text(
-                    "What is being modelled: incompressible, compressible, multiphase, …",
-                )
+                .on_hover_text(ui_text::tr!(
+                    "case_setup_wizard.what_is_being_modelled_incompressible"
+                ))
                 .labelled_by(l.id);
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "case.physics_type");
         });
         ui.end_row();
-        let l = ui.label("Time treatment");
+        let l = ui.label(ui_text::tr!("case_setup_wizard.time_treatment"));
         ui.horizontal(|ui| {
             egui::ComboBox::from_id_source("case_setup_time_treatment")
                 .selected_text(choice.time.label())
@@ -5473,12 +5897,15 @@ fn render_physics_wizard(
                     }
                 })
                 .response
-                .on_hover_text("Steady (iterate to a solution) or transient (step through time)")
+                .on_hover_text(ui_text::tr!(
+                    "case_setup_wizard.steady_iterate_to_a_solution_or"
+                ))
                 .labelled_by(l.id);
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "case.time_treatment");
         });
         ui.end_row();
-        let l = ui.label("Turbulence");
+        let l = ui.label(ui_text::tr!("case_setup_wizard.turbulence"));
         egui::ComboBox::from_id_source("case_setup_turbulence_approach")
             .selected_text(choice.turbulence.label())
             .show_ui(ui, |ui| {
@@ -5493,7 +5920,9 @@ fn render_physics_wizard(
                 }
             })
             .response
-            .on_hover_text("How turbulence is modelled: RANS, LES or none")
+            .on_hover_text(ui_text::tr!(
+                "case_setup_wizard.how_turbulence_is_modelled_rans_les"
+            ))
             .labelled_by(l.id);
         ui.end_row();
     });
@@ -5507,8 +5936,10 @@ fn render_physics_wizard(
             ui.colored_label(ui.visuals().error_fg_color, reason);
         }
     }
-    if tool_button::action_button(ui, Icon::Help, HELP_ME_CHOOSE_LABEL)
-        .on_hover_text("Answer five questions and get a recommended solver and setup")
+    if tool_button::action_button(ui, Icon::Help, HELP_ME_CHOOSE_LABEL.get())
+        .on_hover_text(ui_text::tr!(
+            "case_setup_wizard.answer_five_questions_and_get_a"
+        ))
         .clicked()
     {
         help.open = !help.open;
@@ -5519,9 +5950,10 @@ fn render_physics_wizard(
 }
 
 /// PHY-11: the button that starts Help Me Choose.
-pub const HELP_ME_CHOOSE_LABEL: &str = "Help Me Choose";
-pub const RECOMMEND_LABEL: &str = "Recommend";
-pub const ACCEPT_LABEL: &str = "Accept recommendation";
+pub const HELP_ME_CHOOSE_LABEL: ui_text::Text =
+    ui_text::text!("case_setup_wizard.help_me_choose_label");
+pub const RECOMMEND_LABEL: ui_text::Text = ui_text::text!("case_setup_wizard.recommend_label");
+pub const ACCEPT_LABEL: ui_text::Text = ui_text::text!("case_setup_wizard.accept_label");
 
 /// PHY-11 / PHY-12: Help Me Choose: five questions, a recommendation with its reasons, and
 /// Accept, which fills the Physics answers (each still changeable). Changing an answer and
@@ -5568,12 +6000,13 @@ fn help_combo<T: Copy + PartialEq>(
         .selected_text(selected)
         .show_ui(ui, |ui| {
             for (o, t) in options {
-                crate::widgets::selectable::selectable_value(ui, value, *o, *t)
-                    .on_hover_text(format!("Answer {label} with: {t}"));
+                crate::widgets::selectable::selectable_value(ui, value, *o, *t).on_hover_text(
+                    ui_text::tr!("case_setup_wizard.answer_with", label = label, t = t),
+                );
             }
         })
         .response
-        .on_hover_text(format!("{label}: choose one"))
+        .on_hover_text(ui_text::tr!("case_setup_wizard.choose_one", label = label))
         .labelled_by(l.id);
     ui.end_row();
     *value != before
@@ -5601,67 +6034,118 @@ impl HelpMeChoose {
             let a = &mut self.answers;
             changed |= help_combo(
                 ui,
-                "Flow speed",
+                ui_text::tr!("case_setup_wizard.flow_speed"),
                 "help_speed",
                 &mut a.speed,
                 &[
-                    (FlowSpeed::Creeping, "Very slow or tiny (Re below 2,000)"),
-                    (FlowSpeed::LowSpeed, "Below Mach 0.3"),
-                    (FlowSpeed::Transonic, "Mach 0.3 to 1.2"),
-                    (FlowSpeed::Supersonic, "Mach 1.2 to 5"),
-                    (FlowSpeed::Hypersonic, "Mach 5 and above"),
+                    (
+                        FlowSpeed::Creeping,
+                        ui_text::tr!("case_setup_wizard.very_slow_or_tiny_re_below"),
+                    ),
+                    (
+                        FlowSpeed::LowSpeed,
+                        ui_text::tr!("case_setup_wizard.below_mach_0_3"),
+                    ),
+                    (
+                        FlowSpeed::Transonic,
+                        ui_text::tr!("case_setup_wizard.mach_0_3_to_1_2"),
+                    ),
+                    (
+                        FlowSpeed::Supersonic,
+                        ui_text::tr!("case_setup_wizard.mach_1_2_to_5"),
+                    ),
+                    (
+                        FlowSpeed::Hypersonic,
+                        ui_text::tr!("case_setup_wizard.mach_5_and_above"),
+                    ),
                 ],
             );
             changed |= help_combo(
                 ui,
-                "Geometry",
+                ui_text::tr!("case_setup_wizard.geometry"),
                 "help_geometry",
                 &mut a.geometry,
                 &[
-                    (FlowGeometry::ExternalBody, "Flow around a body"),
-                    (FlowGeometry::Internal, "Flow inside a duct, intake or room"),
-                    (FlowGeometry::FreeSurface, "A free surface (liquid and gas)"),
-                    (FlowGeometry::Combustor, "Burning fuel"),
+                    (
+                        FlowGeometry::ExternalBody,
+                        ui_text::tr!("case_setup_wizard.flow_around_a_body"),
+                    ),
+                    (
+                        FlowGeometry::Internal,
+                        ui_text::tr!("case_setup_wizard.flow_inside_a_duct_intake_or"),
+                    ),
+                    (
+                        FlowGeometry::FreeSurface,
+                        ui_text::tr!("case_setup_wizard.a_free_surface_liquid_and_gas"),
+                    ),
+                    (
+                        FlowGeometry::Combustor,
+                        ui_text::tr!("case_setup_wizard.burning_fuel"),
+                    ),
                     (
                         FlowGeometry::ParticleLaden,
-                        "Particles or droplets in the flow",
+                        ui_text::tr!("case_setup_wizard.particles_or_droplets_in_the_flow"),
                     ),
                 ],
             );
             changed |= help_combo(
                 ui,
-                "Steady or unsteady",
+                ui_text::tr!("case_setup_wizard.steady_or_unsteady"),
                 "help_behaviour",
                 &mut a.behaviour,
                 &[
-                    (Behaviour::Steady, "It settles (attached flow, cruise)"),
+                    (
+                        Behaviour::Steady,
+                        ui_text::tr!("case_setup_wizard.it_settles_attached_flow_cruise"),
+                    ),
                     (
                         Behaviour::Unsteady,
-                        "It keeps changing (shedding, separation)",
+                        ui_text::tr!("case_setup_wizard.it_keeps_changing_shedding_separation"),
                     ),
                 ],
             );
             changed |= help_combo(
                 ui,
-                "What you want to learn",
+                ui_text::tr!("case_setup_wizard.what_you_want_to_learn"),
                 "help_goal",
                 &mut a.goal,
                 &[
-                    (Goal::Forces, "Forces and moments"),
-                    (Goal::Pressures, "Surface pressures and flow patterns"),
-                    (Goal::UnsteadyLoads, "Unsteady loads, buffet or noise"),
-                    (Goal::HeatTransfer, "Heat transfer and temperatures"),
+                    (
+                        Goal::Forces,
+                        ui_text::tr!("case_setup_wizard.forces_and_moments"),
+                    ),
+                    (
+                        Goal::Pressures,
+                        ui_text::tr!("case_setup_wizard.surface_pressures_and_flow_patterns"),
+                    ),
+                    (
+                        Goal::UnsteadyLoads,
+                        ui_text::tr!("case_setup_wizard.unsteady_loads_buffet_or_noise"),
+                    ),
+                    (
+                        Goal::HeatTransfer,
+                        ui_text::tr!("case_setup_wizard.heat_transfer_and_temperatures"),
+                    ),
                 ],
             );
             changed |= help_combo(
                 ui,
-                "Compute available",
+                ui_text::tr!("case_setup_wizard.compute_available"),
                 "help_compute",
                 &mut a.compute,
                 &[
-                    (Compute::Desktop, "A desktop (up to 8 cores)"),
-                    (Compute::Workstation, "A workstation (16 to 64 cores)"),
-                    (Compute::Cluster, "A cluster (hundreds of cores)"),
+                    (
+                        Compute::Desktop,
+                        ui_text::tr!("case_setup_wizard.a_desktop_up_to_8_cores"),
+                    ),
+                    (
+                        Compute::Workstation,
+                        ui_text::tr!("case_setup_wizard.a_workstation_16_to_64_cores"),
+                    ),
+                    (
+                        Compute::Cluster,
+                        ui_text::tr!("case_setup_wizard.a_cluster_hundreds_of_cores"),
+                    ),
                 ],
             );
         });
@@ -5671,27 +6155,34 @@ impl HelpMeChoose {
         }
         if ui
             .button(RECOMMEND_LABEL)
-            .on_hover_text("Suggest a solver and setup from the answers above")
+            .on_hover_text(ui_text::tr!(
+                "case_setup_wizard.suggest_a_solver_and_setup_from"
+            ))
             .clicked()
         {
             self.recommend();
         }
         if let Some(r) = &self.recommendation {
             let solver = solver_for(r.choice).map(|s| s.v2406).unwrap_or("");
-            ui.strong(format!(
-                "Recommended: {}, {}, {} ({solver})",
-                r.choice.physics.label(),
-                r.choice.time.label(),
-                r.choice.turbulence.label()
+            ui.strong(ui_text::tr!(
+                "case_setup_wizard.recommended",
+                label = r.choice.physics.label(),
+                label2 = r.choice.time.label(),
+                label3 = r.choice.turbulence.label(),
+                solver = solver
             ));
             for reason in &r.reasons {
                 ui.label(format!("• {reason}"));
             }
             if self.accepted {
-                ui.label("Accepted: the Physics answers above are filled in. Change any of them, or the questions, at any time.");
+                ui.label(ui_text::tr!(
+                    "case_setup_wizard.accepted_the_physics_answers_above_are"
+                ));
             } else if ui
                 .button(ACCEPT_LABEL)
-                .on_hover_text("Fill in the Physics answers with this recommendation")
+                .on_hover_text(ui_text::tr!(
+                    "case_setup_wizard.fill_in_the_physics_answers_with"
+                ))
                 .clicked()
             {
                 self.accept(choice);

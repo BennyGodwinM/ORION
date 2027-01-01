@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+ui-text = { path = "../ui-text" }
 meshing = { path = "../meshing" }
 run-control = { path = "../run-control" }
 change-history = { path = "../change-history" }

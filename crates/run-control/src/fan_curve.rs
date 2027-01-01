@@ -47,12 +47,22 @@ pub fn point(
         .patches
         .iter()
         .find(|p| p.name == outlet)
-        .ok_or_else(|| format!("The case has no open patch '{outlet}'."))?;
+        .ok_or_else(|| {
+            ui_text::tr!(
+                "run_control.fan_curve.the_case_has_no_open_patch",
+                outlet = outlet
+            )
+        })?;
     let inn = balance
         .patches
         .iter()
         .find(|p| p.name == inlet)
-        .ok_or_else(|| format!("The case has no open patch '{inlet}'."))?;
+        .ok_or_else(|| {
+            ui_text::tr!(
+                "run_control.fan_curve.the_case_has_no_open_patch_2",
+                inlet = inlet
+            )
+        })?;
     let head_out = 0.5 * density * (out.volume_flow.abs() / out.area_m2).powi(2);
     Ok(FanPoint {
         case: label.to_string(),
@@ -83,16 +93,17 @@ pub fn parse_reference(text: &str) -> Result<Vec<(f64, f64)>, String> {
             (Some(q), Some(dp)) => rows.push((q, dp)),
             _ if rows.is_empty() => {} // the header row
             _ => {
-                return Err(format!(
-                    "Line {} of the reference curve is not two numbers (flow, pressure rise). \
-                     Fix the line and try again.",
-                    i + 1
+                return Err(ui_text::tr!(
+                    "run_control.fan_curve.line_of_the_reference_curve_is",
+                    i = i + 1
                 ))
             }
         }
     }
     if rows.len() < 2 {
-        return Err("The reference curve needs at least 2 rows of flow and pressure rise.".into());
+        return Err(
+            ui_text::tr!("run_control.fan_curve.the_reference_curve_needs_at_least").into(),
+        );
     }
     rows.sort_by(|a, b| a.0.total_cmp(&b.0));
     Ok(rows)
@@ -143,11 +154,7 @@ pub fn compare(points: &[FanPoint], reference: &[(f64, f64)]) -> Result<Comparis
         })
         .collect();
     if rows.is_empty() {
-        return Err(
-            "No computed point lies inside the reference curve's flow range. Run flow rates \
-             the reference covers."
-                .into(),
-        );
+        return Err(ui_text::tr!("run_control.fan_curve.no_computed_point_lies_inside_the").into());
     }
     let max = rows.iter().map(|d| d.percent.abs()).fold(0.0, f64::max);
     Ok(Comparison {
@@ -161,6 +168,7 @@ pub fn curve_csv(points: &[FanPoint]) -> String {
     let mut sorted = points.to_vec();
     sorted.sort_by(|a, b| a.flow_m3_s.total_cmp(&b.flow_m3_s));
     let mut s = String::from(
+        // not-ui-text: CSV header
         "case,flow_m3_s,total_pressure_rise_Pa,static_pressure_rise_Pa,total_to_static_rise_Pa\n",
     );
     for p in &sorted {

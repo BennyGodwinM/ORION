@@ -1,0 +1,5 @@
+snappyhexmesh_did_not_finish_snapping_the = "snappyHexMesh did not finish snapping the mesh to the surface: use more snap iterations (nSolveIter {from} → {to}, nRelaxIter {from2} → {to2}, nFeatureSnapIter {from3} → {to3})."
+only_of_the_wall_faces_got = "Only {coverage}% of the wall faces got layers, and snappyHexMesh removed layers that broke its quality limits: relax the quality controls for layers (twist, determinant, interpolation weight and concavity; the non-orthogonality and skewness limits stay)."
+only_of_the_wall_faces_got_2 = "Only {coverage}% of the wall faces got layers: relax the layer extrusion (layers round corners up to {angle_to}°, was {layer_feature_angle_deg}°; layer nRelaxIter {layer_relax_iter} → {relax_to})."
+non_orthogonal_cells_are_at_a = "Non-orthogonal cells are at a sharp feature: add a refinement level at sharp features (level {from} → {to})."
+skewed_cells_are_at_the_surface = "Skewed cells are at the surface, where snapping pulled them: smooth the surface patches more before snapping (nSmoothPatch {from} → {to})."

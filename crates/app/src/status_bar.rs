@@ -24,13 +24,17 @@ impl StatusItems {
 /// The solver's state: not started, running, or how the last run ended.
 pub fn solver_text(status: Option<RunStatus>, iteration: Option<u64>) -> String {
     match (status, iteration) {
-        (None, _) => "Solver: not started".to_string(),
-        (Some(RunStatus::Running), Some(n)) => format!("Solver: running, iteration {n}"),
-        (Some(RunStatus::Running), None) => "Solver: running".to_string(),
-        (Some(RunStatus::Converged), _) => "Solver: converged".to_string(),
-        (Some(RunStatus::Finished), _) => "Solver: finished (end time reached)".to_string(),
-        (Some(RunStatus::Failed), _) => "Solver: failed".to_string(),
-        (Some(RunStatus::Stopped), _) => "Solver: stopped".to_string(),
+        (None, _) => ui_text::tr!("status_bar.solver_not_started").to_string(),
+        (Some(RunStatus::Running), Some(n)) => {
+            ui_text::tr!("status_bar.solver_running_iteration", n = n)
+        }
+        (Some(RunStatus::Running), None) => ui_text::tr!("status_bar.solver_running").to_string(),
+        (Some(RunStatus::Converged), _) => ui_text::tr!("status_bar.solver_converged").to_string(),
+        (Some(RunStatus::Finished), _) => {
+            ui_text::tr!("status_bar.solver_finished_end_time_reached").to_string()
+        }
+        (Some(RunStatus::Failed), _) => ui_text::tr!("status_bar.solver_failed").to_string(),
+        (Some(RunStatus::Stopped), _) => ui_text::tr!("status_bar.solver_stopped").to_string(),
     }
 }
 
@@ -55,11 +59,13 @@ fn grouped(n: u64) -> String {
 /// The mesh's size, or why there is none.
 pub fn mesh_text(outcome: Option<&MeshRunOutcome>) -> String {
     match outcome {
-        None => "Mesh: not generated".to_string(),
-        Some(o) if o.stage_failed.is_some() => "Mesh: last attempt failed".to_string(),
+        None => ui_text::tr!("status_bar.mesh_not_generated").to_string(),
+        Some(o) if o.stage_failed.is_some() => {
+            ui_text::tr!("status_bar.mesh_last_attempt_failed").to_string()
+        }
         Some(o) => match cells_in_log(&o.log_text) {
-            Some(n) => format!("Mesh: {} cells", grouped(n)),
-            None => "Mesh: generated (cell count not reported)".to_string(),
+            Some(n) => ui_text::tr!("status_bar.mesh_cells", n = grouped(n)),
+            None => ui_text::tr!("status_bar.mesh_generated_cell_count_not_reported").to_string(),
         },
     }
 }
@@ -67,8 +73,12 @@ pub fn mesh_text(outcome: Option<&MeshRunOutcome>) -> String {
 /// The unit system of the case setup and the project's length unit.
 pub fn units_text(system: UnitSystem, length_unit: Option<&str>) -> String {
     match length_unit {
-        Some(unit) => format!("Units: {} (geometry in {unit})", system.label()),
-        None => format!("Units: {}", system.label()),
+        Some(unit) => ui_text::tr!(
+            "status_bar.units_geometry_in",
+            label = system.label(),
+            unit = unit
+        ),
+        None => ui_text::tr!("status_bar.units", label = system.label()),
     }
 }
 
@@ -81,15 +91,18 @@ pub fn autosave_text(
     interval_secs: u64,
 ) -> String {
     if !project_open {
-        "Autosave: no project open".to_string()
+        ui_text::tr!("status_bar.autosave_no_project_open").to_string()
     } else if recovery_pending {
-        "Autosave: paused until Recover Project? is answered".to_string()
+        ui_text::tr!("status_bar.autosave_paused_until_recover_project_is").to_string()
     } else if !unsaved {
-        "Autosave: nothing to save".to_string()
+        ui_text::tr!("status_bar.autosave_nothing_to_save").to_string()
     } else if recovery_current {
-        "Autosave: recovery copy is current; project not saved".to_string()
+        ui_text::tr!("status_bar.autosave_recovery_copy_is_current_project").to_string()
     } else {
-        format!("Autosave: unsaved changes, copy every {interval_secs} s")
+        ui_text::tr!(
+            "status_bar.autosave_unsaved_changes_copy_every_s",
+            interval_secs = interval_secs
+        )
     }
 }
 

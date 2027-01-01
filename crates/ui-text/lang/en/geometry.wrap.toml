@@ -1,0 +1,4 @@
+the_wrap_resolution_must_be_greater = "the wrap resolution must be greater than 0"
+the_wrap_was_cancelled = "the wrap was cancelled"
+this_resolution_needs_about_voxels_more = "this resolution needs about {candidate_voxels} voxels, more than the {MAX_CANDIDATE_VOXELS} limit"
+the_geometry_has_no_triangles = "the geometry has no triangles"

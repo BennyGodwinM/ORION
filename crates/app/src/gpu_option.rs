@@ -40,14 +40,15 @@ impl GpuSupport {
     /// One line for the user: the option, or why there is none and what would give one.
     pub fn describe(&self) -> String {
         match (&self.gpu, &self.library) {
-            (Some(gpu), Some(lib)) => format!("GPU solver option available: {gpu} with {lib}"),
-            (None, _) => "No GPU solver option: no GPU answered nvidia-smi. The solvers run \
-                          on the CPU"
-                .to_string(),
-            (Some(gpu), None) => format!(
-                "No GPU solver option: {gpu} is present, but the OpenFOAM installation has no \
-                 AmgX library (libamgx*.so). Build OpenFOAM with the AmgX plug-in to enable it"
+            (Some(gpu), Some(lib)) => ui_text::tr!(
+                "gpu_option.gpu_solver_option_available_with",
+                gpu = gpu,
+                lib = lib
             ),
+            (None, _) => ui_text::tr!("gpu_option.no_gpu_solver_option_no_gpu").to_string(),
+            (Some(gpu), None) => {
+                ui_text::tr!("gpu_option.no_gpu_solver_option_is_present", gpu = gpu)
+            }
         }
     }
 }
@@ -88,12 +89,15 @@ pub fn cli(distribution: Option<&str>, prefix: &str) -> i32 {
     let support = detect(distribution, prefix);
     println!("{}", support.describe());
     println!(
-        "gpu-options: {}",
-        if support.available() {
-            "available"
-        } else {
-            "none"
-        }
+        "{}",
+        ui_text::tr!(
+            "gpu_option.gpu_options",
+            else_value = if support.available() {
+                "available"
+            } else {
+                "none"
+            }
+        )
     );
     crate::cli::EXIT_SUCCESS
 }

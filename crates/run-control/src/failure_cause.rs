@@ -39,29 +39,48 @@ impl FailureCause {
     /// The cause, in plain words.
     pub fn cause(&self) -> String {
         match self {
-            FailureCause::OutOfMemory => "the solver ran out of memory".to_string(),
-            FailureCause::DiskFull => "the disk the case is on is full".to_string(),
+            FailureCause::OutOfMemory => {
+                ui_text::tr!("run_control.failure_cause.the_solver_ran_out_of_memory").to_string()
+            }
+            FailureCause::DiskFull => {
+                ui_text::tr!("run_control.failure_cause.the_disk_the_case_is_on").to_string()
+            }
             FailureCause::NegativeVolume => {
-                "the mesh has cells with zero or negative volume".to_string()
+                ui_text::tr!("run_control.failure_cause.the_mesh_has_cells_with_zero").to_string()
             }
             FailureCause::Diverged { at_time: Some(t) } => {
-                format!("the solution diverged (residuals became infinite or not a number) at iteration {t}")
+                ui_text::tr!(
+                    "run_control.failure_cause.the_solution_diverged_residuals_became",
+                    t = t
+                )
             }
             FailureCause::Diverged { at_time: None } => {
-                "the solution diverged (residuals became infinite or not a number)".to_string()
+                ui_text::tr!("run_control.failure_cause.the_solution_diverged_residuals_became_2")
+                    .to_string()
             }
             FailureCause::FloatingPointException => {
-                "a calculation produced an invalid number (floating-point exception)".to_string()
+                ui_text::tr!("run_control.failure_cause.a_calculation_produced_an_invalid_number")
+                    .to_string()
             }
             FailureCause::CaseFileError {
                 message,
                 file: Some(file),
-            } => format!("a case file could not be read: {message} (in {file})"),
+            } => ui_text::tr!(
+                "run_control.failure_cause.a_case_file_could_not_be",
+                message = message,
+                file = file
+            ),
             FailureCause::CaseFileError {
                 message,
                 file: None,
-            } => format!("a case file could not be read: {message}"),
-            FailureCause::FatalError { message } => format!("OpenFOAM stopped with: {message}"),
+            } => ui_text::tr!(
+                "run_control.failure_cause.a_case_file_could_not_be_2",
+                message = message
+            ),
+            FailureCause::FatalError { message } => ui_text::tr!(
+                "run_control.failure_cause.openfoam_stopped_with",
+                message = message
+            ),
         }
     }
 
@@ -69,32 +88,25 @@ impl FailureCause {
     pub fn fix(&self) -> &'static str {
         match self {
             FailureCause::OutOfMemory => {
-                "Close other programs, give WSL2 more memory (memory= in .wslconfig), or use a \
-                 coarser mesh, then click Retry."
+                ui_text::tr!("run_control.failure_cause.close_other_programs_give_wsl2_more")
             }
             FailureCause::DiskFull => {
-                "Free at least 5 GB on the project's drive, then click Retry."
+                ui_text::tr!("run_control.failure_cause.free_at_least_5_gb_on")
             }
             FailureCause::NegativeVolume => {
-                "Re-mesh on the Mesh screen with a finer background mesh or fewer boundary \
-                 layers until checkMesh passes, then click Retry."
+                ui_text::tr!("run_control.failure_cause.re_mesh_on_the_mesh_screen")
             }
             FailureCause::Diverged { .. } => {
-                "Lower the relaxation factors on the Numerics step (for example U 0.5 and p 0.2) \
-                 and use the Gauss upwind divergence scheme. Check the mesh quality, then click \
-                 Retry."
+                ui_text::tr!("run_control.failure_cause.lower_the_relaxation_factors_on_the")
             }
             FailureCause::FloatingPointException => {
-                "Check that the inlet velocity and turbulence values are not zero, lower the \
-                 relaxation factors on the Numerics step, then click Retry."
+                ui_text::tr!("run_control.failure_cause.check_that_the_inlet_velocity_and")
             }
             FailureCause::CaseFileError { .. } => {
-                "Open Case Setup and check the value named above (or undo the last manual edit \
-                 of that file), then click Retry."
+                ui_text::tr!("run_control.failure_cause.open_case_setup_and_check_the")
             }
             FailureCause::FatalError { .. } => {
-                "Read the message above in this run's solver log (Run History), correct the \
-                 case, then click Retry."
+                ui_text::tr!("run_control.failure_cause.read_the_message_above_in_this")
             }
         }
     }
@@ -134,12 +146,14 @@ pub fn diagnose(log: &str, exit_code: Option<i32>) -> Option<FailureCause> {
     {
         return Some(FailureCause::FloatingPointException);
     }
+    // not-ui-text: matched against the solver log
     if let Some(message) = fatal_message(log, "FOAM FATAL IO ERROR") {
         return Some(FailureCause::CaseFileError {
             message,
             file: io_error_file(log),
         });
     }
+    // not-ui-text: matched against the solver log
     if let Some(message) = fatal_message(log, "FOAM FATAL ERROR") {
         return Some(FailureCause::FatalError { message });
     }

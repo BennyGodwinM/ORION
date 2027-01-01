@@ -1,0 +1,8 @@
+openfoam_v2406 = "OpenFOAM v2406"
+openfoam_11 = "OpenFOAM 11"
+at = "{display_name} at {path}"
+wsl_is_not_installed_on_this = "WSL is not installed on this computer"
+the_distribution_has_no_bash_shell = "the distribution has no bash shell"
+wsl_exe_exited_with_code = "wsl.exe exited with code {code}"
+the_folder_check_printed_nothing = "the folder check printed nothing"
+the_check_stopped_unexpectedly = "the check stopped unexpectedly"

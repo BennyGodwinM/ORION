@@ -49,7 +49,9 @@ impl CopyReport {
     /// `"hard links"`, `"copy"` or `"hard links and copy"`: how the mesh files were made.
     pub fn mesh_method(&self) -> &'static str {
         match (self.linked_files > 0, self.link_fallbacks > 0) {
+            // not-ui-text: method value written to the branch record
             (true, false) => "hard links",
+            // not-ui-text: method value written to the branch record
             (true, true) => "hard links and copy",
             (false, _) => "copy",
         }
@@ -66,13 +68,13 @@ pub fn copy_case(from: &Path, to: &Path) -> io::Result<CopyReport> {
     if !from.is_dir() {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
-            "the case folder does not exist",
+            ui_text::tr!("project_store.case_copy.the_case_folder_does_not_exist"),
         ));
     }
     if to.exists() && std::fs::read_dir(to)?.next().is_some() {
         return Err(io::Error::new(
             io::ErrorKind::AlreadyExists,
-            "the destination folder is not empty",
+            ui_text::tr!("project_store.case_copy.the_destination_folder_is_not_empty"),
         ));
     }
     let existed = to.exists();

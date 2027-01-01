@@ -86,22 +86,22 @@ impl FaceSelectMode {
 
     pub fn label(self) -> &'static str {
         match self {
-            FaceSelectMode::Click => "Click",
-            FaceSelectMode::Box => "Box",
-            FaceSelectMode::FeatureAngle => "Feature angle",
-            FaceSelectMode::ConnectedSurface => "Connected surface",
+            FaceSelectMode::Click => ui_text::tr!("geometry.select.click"),
+            FaceSelectMode::Box => ui_text::tr!("geometry.select.box"),
+            FaceSelectMode::FeatureAngle => ui_text::tr!("geometry.select.feature_angle"),
+            FaceSelectMode::ConnectedSurface => ui_text::tr!("geometry.select.connected_surface"),
         }
     }
 
     pub fn hint(self) -> &'static str {
         match self {
-            FaceSelectMode::Click => "Click a face to select that triangle.",
-            FaceSelectMode::Box => "Drag a rectangle to select every face inside it.",
+            FaceSelectMode::Click => ui_text::tr!("geometry.select.click_a_face_to_select_that"),
+            FaceSelectMode::Box => ui_text::tr!("geometry.select.drag_a_rectangle_to_select_every"),
             FaceSelectMode::FeatureAngle => {
-                "Click a face to select it and every face joined to it by edges flatter than the feature angle."
+                ui_text::tr!("geometry.select.click_a_face_to_select_it")
             }
             FaceSelectMode::ConnectedSurface => {
-                "Click a face to select the whole connected surface it belongs to."
+                ui_text::tr!("geometry.select.click_a_face_to_select_the")
             }
         }
     }
@@ -119,9 +119,8 @@ impl FaceSelectMode {
 
 /// The problem with a feature angle for face selection, naming the fix.
 pub fn selection_angle_problem(angle_deg: f64) -> Option<String> {
-    (!(angle_deg.is_finite() && angle_deg > 0.0 && angle_deg < 180.0)).then(|| {
-        "Feature angle must be between 0 and 180 degrees. Enter an angle such as 30.".to_string()
-    })
+    (!(angle_deg.is_finite() && angle_deg > 0.0 && angle_deg < 180.0))
+        .then(|| ui_text::tr!("geometry.select.feature_angle_must_be_between_0").to_string())
 }
 
 #[cfg(test)]

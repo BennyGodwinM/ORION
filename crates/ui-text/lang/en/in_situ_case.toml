@@ -1,0 +1,8 @@
+is_not_a_slice_write_name = "'{spec}' is not a slice. Write NAME=PX,PY,PZ:NX,NY,NZ (for example mid=0,0,0.005:0,0,1)."
+the_case_has_no_system_controldict = "The case has no system/controlDict. Give an OpenFOAM case folder."
+could_not_write_controldict_check_that = "Could not write controlDict ({e}). Check that you can write to the case."
+in_situ_case_removed_the_in = "in-situ-case: removed the in-situ slices and put the earlier write settings back"
+in_situ_case_this_case_has = "in-situ-case: this case has no in-situ slices from ORION. Nothing changed."
+every_step_s = "every {m} step(s)"
+once_at_the_end_of_the = "once, at the end of the run"
+in_situ_case_slice_s_of = "in-situ-case: {slices} slice(s) of {fields} every {every_steps} step(s); full fields {tr}"

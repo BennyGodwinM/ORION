@@ -119,8 +119,7 @@ fn candidate(
 fn folder_candidates(dir: &Path, public_hex: &str) -> Result<Vec<Option<Candidate>>, UpdateError> {
     let entries = fs::read_dir(dir).map_err(|_| {
         UpdateError::Io(
-            "The update folder could not be read. Connect the drive or share, or change Settings > All settings > Update location, then check again."
-                .to_string(),
+            ui_text::tr!("release_update.source.the_update_folder_could_not_be").to_string(),
         )
     })?;
     let mut folders = vec![dir.to_path_buf()];
@@ -165,8 +164,7 @@ fn url_candidates(
     let body = fetcher.fetch(url, FEED_LIMIT).map_err(UpdateError::Io)?;
     let feed: Feed = serde_json::from_slice(&body).map_err(|_| {
         UpdateError::Io(
-            "The update URL did not return an ORION update feed. Check Settings > All settings > Update location."
-                .to_string(),
+            ui_text::tr!("release_update.source.the_update_url_did_not_return").to_string(),
         )
     })?;
     let folder = url_folder(url);
@@ -237,8 +235,9 @@ pub fn package_folder(
             .map_or(Ok(()), fs::create_dir_all)
             .and_then(|()| fs::write(path, bytes))
             .map_err(|e| {
-                UpdateError::Io(format!(
-                    "The update could not be saved ({e}). Free some disk space, then try again."
+                UpdateError::Io(ui_text::tr!(
+                    "release_update.source.the_update_could_not_be_saved",
+                    e = e
                 ))
             })
     };
@@ -270,8 +269,10 @@ pub fn build_feed(packages: &[PathBuf]) -> Result<Feed, UpdateError> {
         .map(|dir| {
             let read = |name: &str| {
                 fs::read_to_string(dir.join(name)).map_err(|e| {
-                    UpdateError::Io(format!(
-                        "Could not read {name} of a package ({e}). Create it with 'orion-release manifest', then try again."
+                    UpdateError::Io(ui_text::tr!(
+                        "release_update.source.could_not_read_of_a_package",
+                        name = name,
+                        e = e
                     ))
                 })
             };

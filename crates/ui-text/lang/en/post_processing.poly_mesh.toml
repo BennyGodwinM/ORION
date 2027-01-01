@@ -1,0 +1,2 @@
+the_points_faces_owner_and_neighbour = "the points, faces, owner and neighbour files do not agree. A face names a point that does not exist, or an owner list does not match the faces"
+a_patch_entry_is_missing_or = "a patch entry is missing, or names faces the mesh does not have"

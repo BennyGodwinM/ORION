@@ -9,11 +9,16 @@ use post_processing::volume_render::{
 };
 
 /// PST-03: the volume rendering's controls.
-pub const SHOW_VOLUME_LABEL: &str = "Show volume rendering";
-pub const VOLUME_FIELD_LABEL: &str = "Volume field";
-pub const VOLUME_OPACITY_LABEL: &str = "Volume opacity";
-pub const VOLUME_STRENGTH_LABEL: &str = "Opacity strength";
-pub const VOLUME_DETAIL_LABEL: &str = "Volume detail";
+pub const SHOW_VOLUME_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.volume.show_volume_label");
+pub const VOLUME_FIELD_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.volume.volume_field_label");
+pub const VOLUME_OPACITY_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.volume.volume_opacity_label");
+pub const VOLUME_STRENGTH_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.volume.volume_strength_label");
+pub const VOLUME_DETAIL_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.volume.volume_detail_label");
 
 /// The picture's longest side in pixels (the picture is stretched to the view).
 const IMAGE_LONG_SIDE: f32 = 220.0;
@@ -36,9 +41,9 @@ impl VolumeDetail {
 
     pub fn label(self) -> &'static str {
         match self {
-            VolumeDetail::Draft => "Draft (32 voxels)",
-            VolumeDetail::Standard => "Standard (48 voxels)",
-            VolumeDetail::Fine => "Fine (80 voxels)",
+            VolumeDetail::Draft => ui_text::tr!("post_processing.volume.draft_32_voxels"),
+            VolumeDetail::Standard => ui_text::tr!("post_processing.volume.standard_48_voxels"),
+            VolumeDetail::Fine => ui_text::tr!("post_processing.volume.fine_80_voxels"),
         }
     }
 
@@ -152,25 +157,32 @@ impl PostProcessing {
     fn make_volume(&mut self, name: &str) -> Result<VolumeGrid, String> {
         let shown = self.display_name(name);
         let cells = self.cell_magnitudes(name).ok_or_else(|| {
-            format!(
-                "Volume rendering: {shown} is not available at this time. Choose another field."
+            ui_text::tr!(
+                "post_processing.volume.volume_rendering_is_not_available_at",
+                shown = shown
             )
         })?;
         if self.slice_mesh.is_none() {
             let mesh = ExportMesh::load(&self.case_dir).map_err(|e| {
-                format!(
-                    "The volume rendering could not be made: {e} Reload the results, then tick \
-                     Show volume rendering again."
+                ui_text::tr!(
+                    "post_processing.volume.the_volume_rendering_could_not_be",
+                    e = e
                 )
             })?;
             self.slice_mesh = Some(mesh);
         }
         let mesh = self.slice_mesh.as_ref().ok_or_else(String::new)?;
-        let grid = volume_render::build_grid(mesh, &cells, self.volume.detail.voxels())
-            .map_err(|e| format!("The volume rendering could not be made: {e}"))?;
+        let grid =
+            volume_render::build_grid(mesh, &cells, self.volume.detail.voxels()).map_err(|e| {
+                ui_text::tr!(
+                    "post_processing.volume.the_volume_rendering_could_not_be_2",
+                    e = e
+                )
+            })?;
         if grid.filled() == 0 {
-            return Err(format!(
-                "Volume rendering: {shown} has no values inside the mesh. Reload the results."
+            return Err(ui_text::tr!(
+                "post_processing.volume.volume_rendering_has_no_values_inside",
+                shown = shown
             ));
         }
         Ok(grid)
@@ -196,15 +208,15 @@ impl PostProcessing {
             Ok(grid) => {
                 let name = self.effective_volume_field()?;
                 let (lo, hi) = self.volume_range()?;
-                Some(format!(
-                    "Volume rendering: {}, {} x {} x {} voxels, {} filled, range {} to {}",
-                    self.display_name(&name),
-                    grid.dims[0],
-                    grid.dims[1],
-                    grid.dims[2],
-                    grid.filled(),
-                    format_number(lo),
-                    with_unit(format_number(hi), &self.unit_of(&name)),
+                Some(ui_text::tr!(
+                    "post_processing.volume.volume_rendering_x_x_voxels_filled",
+                    display_name = self.display_name(&name),
+                    dims = grid.dims[0],
+                    dims2 = grid.dims[1],
+                    dims3 = grid.dims[2],
+                    filled = grid.filled(),
+                    lo = format_number(lo),
+                    unit_of = with_unit(format_number(hi), &self.unit_of(&name))
                 ))
             }
         }
@@ -215,7 +227,9 @@ impl PostProcessing {
     pub fn render_volume_inputs(&mut self, ui: &mut egui::Ui) {
         let mut changed = ui
             .checkbox(&mut self.volume.show, SHOW_VOLUME_LABEL)
-            .on_hover_text("Draw the whole field as a see-through cloud")
+            .on_hover_text(ui_text::tr!(
+                "post_processing.volume.draw_the_whole_field_as_a"
+            ))
             .changed();
         if self.volume.show {
             let names = self.field_names();
@@ -232,11 +246,16 @@ impl PostProcessing {
                             name.clone(),
                             shown,
                         )
-                        .on_hover_text(format!("Draw the volume from the field {name}"));
+                        .on_hover_text(ui_text::tr!(
+                            "post_processing.volume.draw_the_volume_from_the_field",
+                            name = name
+                        ));
                     }
                 })
                 .response
-                .on_hover_text("Choose the field drawn as a volume");
+                .on_hover_text(ui_text::tr!(
+                    "post_processing.volume.choose_the_field_drawn_as_a"
+                ));
             if chosen != current {
                 self.volume.field = chosen;
                 changed = true;
@@ -257,7 +276,10 @@ impl PostProcessing {
                         }
                     })
                     .response
-                    .on_hover_text("Choose how values map to see-through level");
+                    .on_hover_text(ui_text::tr!(
+                        "post_processing.volume.choose_how_values_map_to_see"
+                    ));
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "post.volume_opacity");
             });
             // Opacity only changes the picture, not the grid: no `refresh_view` needed.
@@ -270,7 +292,9 @@ impl PostProcessing {
                 .logarithmic(true)
                 .text(VOLUME_STRENGTH_LABEL),
             )
-            .on_hover_text("Set how solid the volume looks");
+            .on_hover_text(ui_text::tr!(
+                "post_processing.volume.set_how_solid_the_volume_looks"
+            ));
             let mut detail = self.volume.detail;
             ui.horizontal(|ui| {
                 egui::ComboBox::from_label(VOLUME_DETAIL_LABEL)
@@ -287,7 +311,10 @@ impl PostProcessing {
                         }
                     })
                     .response
-                    .on_hover_text("Choose how finely the volume is drawn");
+                    .on_hover_text(ui_text::tr!(
+                        "post_processing.volume.choose_how_finely_the_volume_is"
+                    ));
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "post.volume_detail");
             });
             if detail != self.volume.detail {

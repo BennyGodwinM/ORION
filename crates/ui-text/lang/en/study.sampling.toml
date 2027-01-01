@@ -1,0 +1,8 @@
+a_uniform_range_needs_two_numbers = "A uniform range needs two numbers. Enter the lowest and highest value."
+a_uniform_range_needs_its_lowest = "A uniform range needs its lowest value below its highest. Swap or change the limits."
+a_normal_distribution_needs_a_mean = "A normal distribution needs a mean and a standard deviation as numbers."
+a_normal_distribution_needs_a_standard = "A normal distribution needs a standard deviation above 0. Enter a positive value."
+the_design_samples_no_parameter_add = "The design samples no parameter. Add at least one parameter with a range."
+a_latin_hypercube_design_needs_at = "A Latin hypercube design needs at least 2 samples. Raise the number of samples."
+a_design_may_have_at_most = "A design may have at most {MAX_SAMPLES} samples. Lower the number of samples."
+is_sampled_twice_give_it_one = "{parameter} is sampled twice. Give it one range."

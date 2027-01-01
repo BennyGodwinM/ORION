@@ -1,0 +1,4 @@
+the_update_folder_could_not_be = "The update folder could not be read. Connect the drive or share, or change Settings > All settings > Update location, then check again."
+the_update_url_did_not_return = "The update URL did not return an ORION update feed. Check Settings > All settings > Update location."
+the_update_could_not_be_saved = "The update could not be saved ({e}). Free some disk space, then try again."
+could_not_read_of_a_package = "Could not read {name} of a package ({e}). Create it with 'orion-release manifest', then try again."

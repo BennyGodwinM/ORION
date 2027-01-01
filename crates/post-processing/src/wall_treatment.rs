@@ -35,17 +35,17 @@ pub fn y_plus_range(nut_type: &str) -> Option<YPlusRange> {
         | "nutkAtmRoughWallFunction" => Some(YPlusRange {
             min: 30.0,
             max: 300.0,
-            label: "wall functions",
+            label: ui_text::tr!("post_processing.wall_treatment.wall_functions"),
         }),
         "nutLowReWallFunction" => Some(YPlusRange {
             min: 0.0,
             max: 1.0,
-            label: "resolved wall (low-Re)",
+            label: ui_text::tr!("post_processing.wall_treatment.resolved_wall_low_re"),
         }),
         "nutUSpaldingWallFunction" => Some(YPlusRange {
             min: 0.0,
             max: 300.0,
-            label: "Spalding's law",
+            label: ui_text::tr!("post_processing.wall_treatment.spalding_s_law"),
         }),
         _ => None,
     }
@@ -289,8 +289,7 @@ pub fn check_case(
             crate::foam_files::read_boundary_field_text(&case_dir.join(t).join("nut")).ok()
         })
         .ok_or_else(|| {
-            "No wall treatment to check: the case has no nut field (a laminar case, or one \
-             whose turbulence model writes none)."
+            ui_text::tr!("post_processing.wall_treatment.no_wall_treatment_to_check_the")
                 .to_string()
         })?;
     let groups = std::fs::read_to_string(case_dir.join("constant/polyMesh/boundary"))

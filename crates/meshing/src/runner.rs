@@ -27,10 +27,9 @@ fn force_stop_logged(backend: &mut (impl Backend + ?Sized), log_text: &mut Strin
     match backend.force_stop() {
         Ok(()) => true,
         Err(e) => {
-            log_text.push_str(&format!(
-                "ORION: the mesher could not be ended: {}. Run 'wsl --shutdown' in a \
-                 terminal to end it before meshing again\n",
-                e.describe()
+            log_text.push_str(&ui_text::tr!(
+                "meshing.runner.orion_the_mesher_could_not_be",
+                describe = e.describe()
             ));
             false
         }
@@ -69,24 +68,23 @@ fn stop_and_wait(
                 let sent = force_stop_logged(backend, log_text);
                 killed_at = Some(std::time::Instant::now());
                 if sent {
-                    log_text.push_str("ORION: Kill now; the mesher was ended at once\n");
+                    log_text.push_str(ui_text::tr!("meshing.runner.orion_kill_now_the_mesher_was"));
                 }
             }
             None if began.elapsed() >= timeout => {
                 let sent = force_stop_logged(backend, log_text);
                 killed_at = Some(std::time::Instant::now());
                 if sent {
-                    log_text.push_str(&format!(
-                        "ORION: the mesher did not stop within {} s, so it was ended\n",
-                        timeout.as_secs()
+                    log_text.push_str(&ui_text::tr!(
+                        "meshing.runner.orion_the_mesher_did_not_stop",
+                        as_secs = timeout.as_secs()
                     ));
                 }
             }
             Some(at) if at.elapsed() >= grace => {
-                log_text.push_str(
-                    "ORION: the mesher could not be confirmed stopped and may still be \
-                     running. Run 'wsl --shutdown' in a terminal to end it before meshing again\n",
-                );
+                log_text.push_str(ui_text::tr!(
+                    "meshing.runner.orion_the_mesher_could_not_be_2"
+                ));
                 return false;
             }
             _ => std::thread::sleep(POLL_INTERVAL),
@@ -356,9 +354,10 @@ fn attach_failed_cells(case_dir: &Path, checks: &mut [QualityCheck], log_text: &
         match result {
             Ok(cells) => check.failed_cells = cells,
             Err(e) => {
-                log_text.push_str(&format!(
-                    "ORION: could not read the failed cells for {}: {e}\n",
-                    check.name
+                log_text.push_str(&ui_text::tr!(
+                    "meshing.runner.orion_could_not_read_the_failed",
+                    check = check.name,
+                    e = e
                 ));
                 check.failed_cells_problem = Some(e);
             }
@@ -527,8 +526,7 @@ pub fn run_check_only_sequence(
         return MeshRunOutcome::failed(
             MeshStage::CheckMesh,
             FailureCause::Setup(
-                "The mesh could not be checked: the case has no mesh yet. Click Mesh first."
-                    .to_string(),
+                ui_text::tr!("meshing.runner.the_mesh_could_not_be_checked").to_string(),
             ),
             String::new(),
             Vec::new(),
@@ -583,12 +581,7 @@ impl MeshImportFormat {
         } else if start.starts_with('(') {
             Ok(MeshImportFormat::Fluent)
         } else {
-            Err(
-                "The file is not a Gmsh or Fluent mesh (it starts with neither \"$MeshFormat\" \
-                 nor a \"(\" section). Export the mesh from Gmsh or Fluent as .msh and import \
-                 that file."
-                    .to_string(),
-            )
+            Err(ui_text::tr!("meshing.runner.the_file_is_not_a_gmsh").to_string())
         }
     }
 
@@ -625,13 +618,17 @@ pub fn run_import_sequence(
     let format = match std::fs::read(mesh_file) {
         Ok(bytes) => match MeshImportFormat::detect(&bytes) {
             Ok(f) => f,
-            Err(why) => return fail(format!("The mesh could not be imported: {why}")),
+            Err(why) => {
+                return fail(ui_text::tr!(
+                    "meshing.runner.the_mesh_could_not_be_imported",
+                    why = why
+                ))
+            }
         },
         Err(e) => {
-            return fail(format!(
-                "The mesh could not be imported: the file could not be read ({}). Check that it \
-                 exists and is not open in another program.",
-                e.kind()
+            return fail(ui_text::tr!(
+                "meshing.runner.the_mesh_could_not_be_imported_2",
+                kind = e.kind()
             ))
         }
     };
@@ -639,17 +636,15 @@ pub fn run_import_sequence(
     if let Err(e) = std::fs::create_dir_all(case_dir.join("constant"))
         .and_then(|()| std::fs::copy(mesh_file, &target).map(|_| ()))
     {
-        return fail(format!(
-            "The mesh could not be imported: it could not be copied into the case ({}). Check \
-             that the project folder is writable.",
-            e.kind()
+        return fail(ui_text::tr!(
+            "meshing.runner.the_mesh_could_not_be_imported_3",
+            kind = e.kind()
         ));
     }
     if let Err(e) = crate::case_writer::write_mesh_system_files_if_missing(case_dir) {
-        return fail(format!(
-            "The mesh could not be imported: the case's system files could not be written ({}). \
-             Check that the project folder is writable.",
-            e.kind()
+        return fail(ui_text::tr!(
+            "meshing.runner.the_mesh_could_not_be_imported_4",
+            kind = e.kind()
         ));
     }
     run_sequence(
@@ -779,7 +774,10 @@ fn run_sequence(
     if let Some(reason) = wsl2_bridge::unconfirmed_refusal(case_dir) {
         return MeshRunOutcome::failed(
             MeshStage::BlockMesh,
-            FailureCause::Setup(format!("Mesh generation could not start: {reason}")),
+            FailureCause::Setup(ui_text::tr!(
+                "meshing.runner.mesh_generation_could_not_start",
+                reason = reason
+            )),
             String::new(),
             Vec::new(),
         );
@@ -799,7 +797,10 @@ fn run_sequence(
         Err(e) => {
             return MeshRunOutcome::failed(
                 MeshStage::BlockMesh,
-                FailureCause::Setup(format!("Mesh generation could not start: {e}")),
+                FailureCause::Setup(ui_text::tr!(
+                    "meshing.runner.mesh_generation_could_not_start_2",
+                    e = e
+                )),
                 String::new(),
                 Vec::new(),
             );
@@ -814,11 +815,11 @@ fn run_sequence(
     if let Err(e) = decompose_dict {
         return MeshRunOutcome::failed(
             MeshStage::DecomposePar,
-            FailureCause::Setup(format!(
-                "Mesh generation could not start: system/decomposeParDict could not be written \
-                 ({e}). Check the project folder is writable and try again."
+            FailureCause::Setup(ui_text::tr!(
+                "meshing.runner.mesh_generation_could_not_start_system",
+                e = e
             )),
-            format!("could not write decomposeParDict: {e}\n"),
+            ui_text::tr!("meshing.runner.could_not_write_decomposepardict", e = e),
             Vec::new(),
         );
     }
@@ -833,11 +834,11 @@ fn run_sequence(
     if let Err(e) = cleared {
         return MeshRunOutcome::failed(
             MeshStage::BlockMesh,
-            FailureCause::Setup(format!(
-                "Mesh generation could not start: the previous mesh could not be cleared ({e}). \
-                 Close any program using the case folder and try again."
+            FailureCause::Setup(ui_text::tr!(
+                "meshing.runner.mesh_generation_could_not_start_the",
+                e = e
             )),
-            format!("could not clear the previous mesh: {e}\n"),
+            ui_text::tr!("meshing.runner.could_not_clear_the_previous_mesh", e = e),
             Vec::new(),
         );
     }
@@ -891,7 +892,9 @@ fn run_sequence(
 
         let start_result = match stage {
             MeshStage::SnappyHexMesh if serial => {
-                log_text.push_str("Running snappyHexMesh serially on 1 core\n");
+                log_text.push_str(ui_text::tr!(
+                    "meshing.runner.running_snappyhexmesh_serially_on_1_core"
+                ));
                 backend.start(
                     distribution,
                     "snappyHexMesh",
@@ -903,8 +906,9 @@ fn run_sequence(
                 )
             }
             MeshStage::SnappyHexMesh => {
-                log_text.push_str(&format!(
-                    "Running snappyHexMesh in parallel on {num_cores} processes\n"
+                log_text.push_str(&ui_text::tr!(
+                    "meshing.runner.running_snappyhexmesh_in_parallel_on",
+                    num_cores = num_cores
                 ));
                 backend.start(
                     distribution,
@@ -1017,7 +1021,10 @@ fn run_sequence(
                 }
                 BackendError::ProcessError(message) => FailureCause::CouldNotStart(message),
             };
-            log_text.push_str(&format!("ORION: {} could not start\n", stage.program()));
+            log_text.push_str(&ui_text::tr!(
+                "meshing.runner.orion_could_not_start",
+                program = stage.program()
+            ));
             return MeshRunOutcome::failed(stage, cause, log_text, checks);
         }
 
@@ -1033,9 +1040,9 @@ fn run_sequence(
                     // Issue #101 review: nothing may start in or copy this case until the user
                     // confirms the mesher is gone.
                     if let Err(e) = wsl2_bridge::mark_unconfirmed(case_dir) {
-                        log_text.push_str(&format!(
-                            "ORION: the case folder could not be marked ({e}), so nothing \n                             stops a new run in it: do not start anything in this case until the \n                             mesher is gone
-"
+                        log_text.push_str(&ui_text::tr!(
+                            "meshing.runner.orion_the_case_folder_could_not",
+                            e = e
                         ));
                     }
                 }
@@ -1085,13 +1092,16 @@ fn run_sequence(
             match apply_constraint_patch_names(case_dir) {
                 Ok(changed) => {
                     for (name, patch_type) in changed {
-                        log_text.push_str(&format!(
-                            "ORION: patch '{name}' set to type {patch_type} because of its name\n"
+                        log_text.push_str(&ui_text::tr!(
+                            "meshing.runner.orion_patch_set_to_type_because",
+                            name = name,
+                            patch_type = patch_type
                         ));
                     }
                 }
-                Err(e) => log_text.push_str(&format!(
-                    "ORION: the patch types in constant/polyMesh/boundary could not be checked ({e})\n"
+                Err(e) => log_text.push_str(&ui_text::tr!(
+                    "meshing.runner.orion_the_patch_types_in_constant",
+                    e = e
                 )),
             }
         }

@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+ui-text = { path = "../ui-text" }
 # MIL-03: SHA-256 of a case's input files (pure Rust, RustCrypto).
 sha2 = "0.10"
 # NUM-04: quoted regular-expression patch keys in boundaryField.

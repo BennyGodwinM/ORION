@@ -1,10 +1,7 @@
 use clap::Parser;
 
-/// ORION — a Windows-native OpenFOAM GUI with a headless automation mode.
-///
-/// Running with no subcommand launches the GUI. `--headless <SCRIPT>` is shorthand for
-/// `run-script <SCRIPT> --headless`.
 #[derive(Parser, Debug)]
+#[command(about = ui_text::tr!("cli_args.orion_about"), long_about = ui_text::tr!("cli_args.orion_long_about"))]
 #[command(
     name = "orion",
     version = concat!("v", env!("CARGO_PKG_VERSION")),
@@ -14,16 +11,13 @@ use clap::Parser;
 pub struct Cli {
     #[command(subcommand)]
     pub command: Option<Command>,
-    /// Run a sweep script with no GUI — the same as `run-script <SCRIPT> --headless`.
+    #[arg(help = ui_text::tr!("cli_args.orion_headless_help"))]
     #[arg(long, value_name = "SCRIPT")]
     pub headless: Option<String>,
-    /// With `--headless`: the OpenFOAM installation to run with, as `<distribution>:<version>`
-    /// (e.g. `Ubuntu:v2406`, `Ubuntu:11`) — instead of the one chosen in Settings > OpenFOAM.
+    #[arg(help = ui_text::tr!("cli_args.orion_openfoam_help"))]
     #[arg(long, value_name = "DISTRIBUTION:VERSION", requires = "headless")]
     pub openfoam: Option<String>,
-    /// Run the GUI with its saved state (`app-state.json`) in `DIR` instead of the per-user
-    /// app-data folder, under a single-instance lock of its own: a second copy for a system
-    /// check or an on-screen check while another is open. Not for normal use.
+    #[arg(help = ui_text::tr!("cli_args.orion_app_data_help"))]
     #[arg(
         long,
         value_name = "DIR",
@@ -32,8 +26,7 @@ pub struct Cli {
     )]
     pub app_data: Option<std::path::PathBuf>,
     // ARC-06: the execution backend is a setting; the GUI code is the same for both.
-    /// What the GUI runs OpenFOAM through: `wsl2` (the default) or `stub`, the test backend,
-    /// which starts no process. Not for normal use.
+    #[arg(help = ui_text::tr!("cli_args.orion_backend_help"))]
     #[arg(
         long,
         value_enum,
@@ -46,1090 +39,778 @@ pub struct Cli {
 
 #[derive(clap::Subcommand, Debug)]
 pub enum Command {
-    /// Run one or more cases with no GUI (automation mode). TOR-04-QSCqMYm / TOR-04-UKZ58Gn /
-    /// TOR-04-dOtQK8Z / TOR-01-wCJb3Tc / TOR-01-3Vko3rn.
-    ///
-    /// A case that has no mesh yet but has a system/blockMeshDict is meshed before its solver
-    /// runs: with snappyHexMesh when it also has a system/snappyHexMeshDict (a case the app
-    /// wrote), otherwise with blockMesh alone. The mesh must pass checkMesh. Headless meshing
-    /// uses system/blockMeshDict only: a case with no mesh and no system/blockMeshDict fails, and
-    /// an OpenFOAM 11 tutorial whose Allrun runs 'blockMesh -dict
-    /// $FOAM_TUTORIALS/resources/blockMesh/<name>' needs that file copied to
-    /// system/blockMeshDict first. A case whose only mesh is decomposed (processor<N>
-    /// folders, no constant/polyMesh) fails rather than being re-meshed; reconstruct it first.
-    ///
-    /// Cores: the machine's default meshing core count (physical cores − 1) is shared between
-    /// the cases that run at once (the sweep's concurrency, or its number of cases if fewer):
-    /// each snappyHexMesh gets that count divided by them, rounded down, and at least 1. A case
-    /// left with 1 core meshes serially. The solver of every case runs on 1 core, or on
-    /// `cores_per_case = <N>` cores when the sweep file sets it (RUN-01): the case is then
-    /// decomposed, solved under `mpirun -np N` and reconstructed.
-    ///
-    /// Stopping: `case_timeout_minutes = <minutes>` in the sweep file is one budget for the
-    /// whole case, meshing plus solving, counted from when the case started; a case still
-    /// meshing or solving that long after it started is stopped (its OpenFOAM process too) and
-    /// fails as timed out; the sweep moves on to the next case. Ctrl+C stops every running case
-    /// and starts no more; a second Ctrl+C quits at once. Each case still prints its result
-    /// line. Exit code: 0 when every case ran to completion (converged or not), 1 when any case
-    /// failed (its mesh failed the quality gate, its solver crashed or could not start), timed
-    /// out or was cancelled, 2 for an invalid invocation (a missing or invalid sweep file, a
-    /// bad flag). stdout holds only the result lines; stderr names each failure.
-    ///
-    /// Meshing replaces the case's mesh: it deletes the case's `constant/polyMesh` folder and every
-    /// `processor<N>` folder, including the results of a parallel run that were never
-    /// reconstructed.
+    // TOR-04-QSCqMYm, TOR-04-UKZ58Gn, TOR-04-dOtQK8Z, TOR-01-wCJb3Tc, TOR-01-3Vko3rn, RUN-01
+    #[command(long_about = ui_text::tr!("cli_args.run_script_long_about"))]
     RunScript {
-        /// Path to a sweep/script file describing the cases to run.
+        #[arg(help = ui_text::tr!("cli_args.run_script_file_help"))]
         file: String,
-        /// Run with no GUI, writing results to stdout and diagnostics to stderr.
+        #[arg(help = ui_text::tr!("cli_args.run_script_headless_help"))]
         #[arg(long)]
         headless: bool,
-        /// TOR-04-b7idm8a: the OpenFOAM installation to run with, as `<distribution>:<version>`
-        /// (e.g. `Ubuntu:v2406`, `Ubuntu:11`) — instead of the one chosen in Settings > OpenFOAM.
+        // TOR-04-b7idm8a
+        #[arg(help = ui_text::tr!("cli_args.run_script_openfoam_help"))]
         #[arg(long, value_name = "DISTRIBUTION:VERSION")]
         openfoam: Option<String>,
-        /// Drive a fixed, deterministic stub backend instead of the real WSL2 bridge — used
-        /// only by this epic's own CLI tests, which have no WSL2/OpenFOAM installation to run
-        /// against. Debug builds only: a release build has no such flag.
+        #[arg(help = ui_text::tr!("cli_args.run_script_stub_backend_help"))]
         #[cfg(debug_assertions)]
         #[arg(long, hide = true)]
         stub_backend: bool,
-        /// The installations the CLI tests' fixture probe reports instead of asking WSL2:
-        /// `none`, `wsl-missing`, or `;`-separated `<distribution>` or `<distribution>|<version>|<folder>`
-        /// entries. Debug builds only.
+        #[arg(help = ui_text::tr!("cli_args.run_script_stub_installations_help"))]
         #[cfg(debug_assertions)]
         #[arg(long, hide = true)]
         stub_installations: Option<String>,
-        /// With `--stub-backend`: each case's fixed outcome, comma-separated in case order
-        /// (`fail`, `complete` or `hang`; a case past the list completes) instead of the
-        /// default (the first case fails, the rest complete). `hang` keeps running until the
-        /// sweep's `case_timeout_minutes` stops it. Debug builds only.
+        #[arg(help = ui_text::tr!("cli_args.run_script_stub_outcomes_help"))]
         #[cfg(debug_assertions)]
         #[arg(long, hide = true, requires = "stub_backend")]
         stub_outcomes: Option<String>,
-        /// The app state file to read the saved choice from instead of %APPDATA%. Debug
-        /// builds only (the CLI tests).
+        #[arg(help = ui_text::tr!("cli_args.run_script_app_state_help"))]
         #[cfg(debug_assertions)]
         #[arg(long, hide = true)]
         app_state: Option<std::path::PathBuf>,
     },
-    /// PRJ-07: export a clean, portable copy of a case folder — system/, constant/ (mesh
-    /// included) and 0/, with no processor folders, later time folders, logs or
-    /// postProcessing — plus an Allrun that runs it from a plain WSL terminal.
-    ///
-    /// DEST must not exist yet or be an empty folder. stdout gets the one-line outcome; exit
-    /// code 0 on success, 1 when the case cannot be exported (no controlDict or mesh, a folder
-    /// that is not empty or not writable).
+    // PRJ-07
+    #[command(long_about = ui_text::tr!("cli_args.export_case_long_about"))]
     ExportCase {
-        /// The case folder to export.
+        #[arg(help = ui_text::tr!("cli_args.export_case_case_help"))]
         case: std::path::PathBuf,
-        /// The new folder to write the clean copy to.
+        #[arg(help = ui_text::tr!("cli_args.export_case_dest_help"))]
         dest: std::path::PathBuf,
     },
-    /// PRJ-03: branch a case — copy CASE to the new folder OUT with one parameter changed.
-    ///
-    /// The mesh (`constant/polyMesh`, `constant/triSurface`) is hard-linked to CASE's, so a
-    /// large case branches in seconds; where links are not possible (another drive) it is
-    /// copied. Everything else is copied. `--set name=value` changes one parameter in the
-    /// branch only: `speed` (inlet speed, m/s), `alpha`, `beta` (degrees), or `end_time`,
-    /// `delta_t`, `write_interval`, `kinematic_viscosity`. The branch keeps `branch_case.json`
-    /// naming its parent case and the change. Re-meshing a branch first makes its mesh private,
-    /// so the two cases never affect each other. OUT must not exist or be an empty folder.
-    /// stdout gets one line (`branched case <name>: …`); exit code 0 on success, 1 when the
-    /// case cannot be branched (no controlDict, no room, the change does not apply), 2 for an
-    /// invalid invocation.
+    // PRJ-03
+    #[command(long_about = ui_text::tr!("cli_args.branch_case_long_about"))]
     BranchCase {
-        /// The case folder to branch.
+        #[arg(help = ui_text::tr!("cli_args.branch_case_case_help"))]
         case: std::path::PathBuf,
-        /// The new case folder to write.
+        #[arg(help = ui_text::tr!("cli_args.branch_case_out_help"))]
         #[arg(long)]
         out: std::path::PathBuf,
-        /// The one change, as name=value (for example speed=40).
+        #[arg(help = ui_text::tr!("cli_args.branch_case_set_help"))]
         #[arg(long = "set", value_name = "NAME=VALUE")]
         set: String,
     },
-    /// MIL-06: read an evidence package (a folder exported from the credibility record), check
-    /// the SHA-256 of every file against its manifest, and write its case to DEST, ready to run
-    /// again with ./Allrun.
-    ///
-    /// DEST must not exist yet or be an empty folder. Nothing is written when a hash does not
-    /// match (stderr names each file). stdout gets the one-line outcome; exit code 0 on success,
-    /// 1 when the package is damaged or DEST cannot be written, 2 for an invalid invocation.
+    // MIL-06
+    #[command(long_about = ui_text::tr!("cli_args.import_evidence_long_about"))]
     ImportEvidence {
-        /// The evidence package folder.
+        #[arg(help = ui_text::tr!("cli_args.import_evidence_package_help"))]
         package: std::path::PathBuf,
-        /// The new folder to write the case to.
+        #[arg(help = ui_text::tr!("cli_args.import_evidence_dest_help"))]
         dest: std::path::PathBuf,
     },
-    /// MIL-14: write the software version description of this build — the version, build
-    /// identifier (ORION_BUILD_ID), the delivered files and their sizes, this version's section
-    /// of the release notes, the known problems, the build environment, and the SHA-256 of each
-    /// delivered FILE — as Markdown to --out.
-    ///
-    /// Exit 0 when written, 1 when a file cannot be read or --out cannot be written (stderr
-    /// names the next action), 2 for an invalid invocation.
+    // MIL-14
+    #[command(long_about = ui_text::tr!("cli_args.version_description_long_about"))]
     VersionDescription {
-        /// The delivered files (the installer, the binary…).
+        #[arg(help = ui_text::tr!("cli_args.version_description_files_help"))]
         #[arg(required = true)]
         files: Vec<std::path::PathBuf>,
-        /// The Markdown file to write.
+        #[arg(help = ui_text::tr!("cli_args.version_description_out_help"))]
         #[arg(long, value_name = "FILE")]
         out: std::path::PathBuf,
     },
-    /// VER-17: go back to the version of ORION that the last in-app update replaced. Restores
-    /// the program files in the install folder; projects and settings are not touched.
-    ///
-    /// Exit 0 when the previous version is back, 1 when no previous version is kept or a file
-    /// cannot be replaced (stderr names the next action), 2 for an invalid invocation.
+    // VER-17
+    #[command(long_about = ui_text::tr!("cli_args.rollback_long_about"))]
     Rollback {
-        /// The install folder (default: the folder of this program).
+        #[arg(help = ui_text::tr!("cli_args.rollback_install_dir_help"))]
         #[arg(long, value_name = "DIR")]
         install_dir: Option<std::path::PathBuf>,
     },
-    /// ORN-C-005: export the CFD drag polar of a set of finished cases (one per angle of attack)
-    /// for AVIDES — `polar.csv`, `polar.json` (schema `orion-polar` 1.0) and `aero_cfd.toml`,
-    /// the `[aero_cfd]` table AVIDES sizes with. Format: docs/contracts/polar-format.md.
-    ///
-    /// Each case gives the mean wind-axis CL, CD and Cm of its last 50 forceCoeffs samples, at
-    /// the angle of attack of its 0/U freestream. A folder with no system/controlDict is taken
-    /// as a folder of cases (a sweep's variants folder) and each sub-folder that is a case is
-    /// read. Exit 0 when the files were written, 1 when a case cannot be read (nothing is
-    /// written), 2 for an invalid invocation. stdout gets one line per file written; stderr
-    /// gets warnings (unsettled cases, no fit).
+    // ORN-C-005
+    #[command(long_about = ui_text::tr!("cli_args.export_polar_long_about"))]
     ExportPolar {
-        /// The case folders, or one folder that holds them.
+        #[arg(help = ui_text::tr!("cli_args.export_polar_cases_help"))]
         #[arg(required = true)]
         cases: Vec<std::path::PathBuf>,
-        /// The folder to write the polar files to (created when missing).
+        #[arg(help = ui_text::tr!("cli_args.export_polar_out_help"))]
         #[arg(long, value_name = "DIR")]
         out: std::path::PathBuf,
     },
-    /// PST-11: compare two runs on the same mesh as a difference field (SECOND minus FIRST, at
-    /// each run's latest time). stdout gets one `<field> max_abs <m> rms <r>` line per field
-    /// both runs wrote (a vector's magnitude); stderr names fields only one run wrote. With
-    /// --out the differences are written as a VTK file (`<field>_diff` cell data; opens in
-    /// ParaView). Two identical runs give zero everywhere.
-    ///
-    /// Exit 0 on success, 1 when a run cannot be loaded or the meshes differ (stderr names the
-    /// reason; nothing is written), 2 for an invalid invocation.
+    // PST-11
+    #[command(long_about = ui_text::tr!("cli_args.compare_long_about"))]
     Compare {
-        /// The first (reference) case folder.
+        #[arg(help = ui_text::tr!("cli_args.compare_first_help"))]
         first: std::path::PathBuf,
-        /// The second case folder.
+        #[arg(help = ui_text::tr!("cli_args.compare_second_help"))]
         second: std::path::PathBuf,
-        /// Write the difference fields to this `.vtu` file.
+        #[arg(help = ui_text::tr!("cli_args.compare_out_help"))]
         #[arg(long, value_name = "FILE")]
         out: Option<std::path::PathBuf>,
     },
-    /// PST-09: the time average and RMS (of the fluctuation about the mean) of a transient run
-    /// from time FROM on. Without --field: the force coefficients CD, CL and Cm; with --field:
-    /// probe PROBE's signal of that field (a vector's COMPONENT, or its magnitude). FROM
-    /// defaults to the averaging start NUM-07 suggests from CD (or, for a probe, from its own
-    /// signal). Uneven time steps are weighted by the time they cover.
-    ///
-    /// stdout gets `from <T>` and then one `<name> mean <m> rms <r>` line per signal. Exit 0 on
-    /// success, 1 when the output is missing, too short, or has no suggested start (stderr names
-    /// the next action, such as giving --from), 2 for an invalid invocation.
+    // PST-09, NUM-07
+    #[command(long_about = ui_text::tr!("cli_args.average_long_about"))]
     Average {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.average_case_help"))]
         case: std::path::PathBuf,
-        /// Average from this time, seconds (default: the suggested averaging start).
+        #[arg(help = ui_text::tr!("cli_args.average_from_help"))]
         #[arg(long, value_name = "TIME")]
         from: Option<f64>,
-        /// Average a probed field instead of the force coefficients.
+        #[arg(help = ui_text::tr!("cli_args.average_field_help"))]
         #[arg(long)]
         field: Option<String>,
-        /// The probe, counting from 0 in the order of the probes output.
+        #[arg(help = ui_text::tr!("cli_args.average_probe_help"))]
         #[arg(long, default_value_t = 0)]
         probe: usize,
-        /// For a vector field: x, y, z or mag (the default).
+        #[arg(help = ui_text::tr!("cli_args.average_component_help"))]
         #[arg(long, value_parser = ["x", "y", "z", "mag"])]
         component: Option<String>,
     },
-    /// PST-10: the frequency spectrum of a probe signal. Reads the case's probes output for
-    /// FIELD (every start-time folder, in time order), takes probe PROBE's values (a vector's
-    /// COMPONENT, or its magnitude), optionally from time FROM on (to leave out the start-up
-    /// transient), and writes OUT as `frequency_hz,amplitude` rows (one-sided amplitude in the
-    /// field's unit, Hann window, evenly resampled). stdout gets OUT's name, then
-    /// `peak_hz <f>` and `peak_amplitude <a>`.
-    ///
-    /// Exit 0 when OUT was written, 1 when the probes output is missing or too short (stderr
-    /// names the next action; nothing is written), 2 for an invalid invocation.
+    // PST-10
+    #[command(long_about = ui_text::tr!("cli_args.spectrum_long_about"))]
     Spectrum {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.spectrum_case_help"))]
         case: std::path::PathBuf,
-        /// The probed field.
+        #[arg(help = ui_text::tr!("cli_args.spectrum_field_help"))]
         #[arg(long, default_value = "p")]
         field: String,
-        /// The probe, counting from 0 in the order of the probes output.
+        #[arg(help = ui_text::tr!("cli_args.spectrum_probe_help"))]
         #[arg(long, default_value_t = 0)]
         probe: usize,
-        /// For a vector field: x, y, z or mag (the default).
+        #[arg(help = ui_text::tr!("cli_args.spectrum_component_help"))]
         #[arg(long, value_parser = ["x", "y", "z", "mag"])]
         component: Option<String>,
-        /// Leave out samples before this time, seconds.
+        #[arg(help = ui_text::tr!("cli_args.spectrum_from_help"))]
         #[arg(long, value_name = "TIME")]
         from: Option<f64>,
-        /// The CSV file to write.
+        #[arg(help = ui_text::tr!("cli_args.spectrum_out_help"))]
         #[arg(long, value_name = "FILE")]
         out: std::path::PathBuf,
     },
-    /// MSH-02: write a structured multi-block O-grid around a cylinder on the z axis as
-    /// CASE/system/blockMeshDict: SECTORS graded hex blocks around the ring, curved (arc)
-    /// edges, patches `cylinder` (wall), `farfield` (patch) and `front`/`back` (empty when
-    /// --span-cells is 1, so the mesh is 2D). Run `blockMesh` in CASE to build it.
-    ///
-    /// stdout gets the file written and `blocks <n> cells <m>`. Exit 0 when written, 1 when an
-    /// input is out of range or a blockMeshDict already exists without --overwrite (stderr
-    /// names the fix; nothing is written), 2 for an invalid invocation.
+    // MSH-02
+    #[command(long_about = ui_text::tr!("cli_args.o_grid_long_about"))]
     OGrid {
-        /// The case folder (made if missing).
+        #[arg(help = ui_text::tr!("cli_args.o_grid_case_help"))]
         case: std::path::PathBuf,
-        /// Cylinder radius, m.
+        #[arg(help = ui_text::tr!("cli_args.o_grid_radius_help"))]
         #[arg(long)]
         radius: f64,
-        /// Outer boundary radius, m.
+        #[arg(help = ui_text::tr!("cli_args.o_grid_outer_radius_help"))]
         #[arg(long)]
         outer_radius: f64,
-        /// Span along z, m.
+        #[arg(help = ui_text::tr!("cli_args.o_grid_span_help"))]
         #[arg(long, default_value_t = 0.1)]
         span: f64,
-        /// Blocks around the cylinder (3 or more).
+        #[arg(help = ui_text::tr!("cli_args.o_grid_sectors_help"))]
         #[arg(long, default_value_t = 4)]
         sectors: usize,
-        /// Cells from the cylinder to the outer boundary.
+        #[arg(help = ui_text::tr!("cli_args.o_grid_radial_cells_help"))]
         #[arg(long, default_value_t = 40)]
         radial_cells: u32,
-        /// Cells around each block.
+        #[arg(help = ui_text::tr!("cli_args.o_grid_cells_per_sector_help"))]
         #[arg(long, default_value_t = 20)]
         cells_per_sector: u32,
-        /// Cells along z (1 = 2D mesh).
+        #[arg(help = ui_text::tr!("cli_args.o_grid_span_cells_help"))]
         #[arg(long, default_value_t = 1)]
         span_cells: u32,
-        /// Outermost radial cell over the cell at the cylinder.
+        #[arg(help = ui_text::tr!("cli_args.o_grid_radial_grading_help"))]
         #[arg(long, default_value_t = 10.0)]
         radial_grading: f64,
-        /// Replace an existing system/blockMeshDict.
+        #[arg(help = ui_text::tr!("cli_args.o_grid_overwrite_help"))]
         #[arg(long)]
         overwrite: bool,
     },
-    /// MSH-06: write a 2D O-grid around a symmetric NACA 4-digit airfoil (leading edge at the
-    /// origin, chord along +x) as CASE/system/blockMeshDict: 4 blocks whose inner edges follow
-    /// the airfoil, one cell thick, patches `airfoil` (wall), `farfield` (patch) and
-    /// `front`/`back` (empty). Run `blockMesh` in CASE to build it.
-    ///
-    /// stdout gets the file written and `blocks 4 cells <m>`. Exit 0 when written, 1 when an
-    /// input is out of range or a blockMeshDict already exists without --overwrite (stderr
-    /// names the fix; nothing is written), 2 for an invalid invocation.
+    // MSH-06
+    #[command(long_about = ui_text::tr!("cli_args.airfoil_grid_long_about"))]
     AirfoilGrid {
-        /// The case folder (made if missing).
+        #[arg(help = ui_text::tr!("cli_args.airfoil_grid_case_help"))]
         case: std::path::PathBuf,
-        /// Chord, m.
+        #[arg(help = ui_text::tr!("cli_args.airfoil_grid_chord_help"))]
         #[arg(long, default_value_t = 1.0)]
         chord: f64,
-        /// Thickness over chord (0.12 = NACA 0012).
+        #[arg(help = ui_text::tr!("cli_args.airfoil_grid_thickness_help"))]
         #[arg(long, default_value_t = 0.12)]
         thickness: f64,
-        /// Outer boundary radius about mid-chord, m (at least 2 chords).
+        #[arg(help = ui_text::tr!("cli_args.airfoil_grid_outer_radius_help"))]
         #[arg(long, default_value_t = 20.0)]
         outer_radius: f64,
-        /// Thickness of the 2D mesh along z, m.
+        #[arg(help = ui_text::tr!("cli_args.airfoil_grid_span_help"))]
         #[arg(long, default_value_t = 0.1)]
         span: f64,
-        /// Cells from the airfoil to the outer boundary.
+        #[arg(help = ui_text::tr!("cli_args.airfoil_grid_radial_cells_help"))]
         #[arg(long, default_value_t = 60)]
         radial_cells: u32,
-        /// Cells along each quarter of the airfoil.
+        #[arg(help = ui_text::tr!("cli_args.airfoil_grid_cells_per_sector_help"))]
         #[arg(long, default_value_t = 40)]
         cells_per_sector: u32,
-        /// Outermost radial cell over the cell at the airfoil.
+        #[arg(help = ui_text::tr!("cli_args.airfoil_grid_radial_grading_help"))]
         #[arg(long, default_value_t = 200.0)]
         radial_grading: f64,
-        /// The plane the 2D mesh lies in: `xy` (empty direction z, the default) or `xz` (empty
-        /// direction y). ORION turns the inflow by the angle of attack in the x-z plane, so an
-        /// airfoil swept over alpha needs `xz`.
+        #[arg(help = ui_text::tr!("cli_args.airfoil_grid_plane_help"))]
         #[arg(long, default_value = "xy", value_parser = ["xy", "xz"])]
         plane: String,
-        /// Replace an existing system/blockMeshDict.
+        #[arg(help = ui_text::tr!("cli_args.airfoil_grid_overwrite_help"))]
         #[arg(long)]
         overwrite: bool,
     },
-    /// MSH-07: write an axisymmetric (wedge) mesh of a pipe along the x axis as
-    /// CASE/system/blockMeshDict: one block one cell thick across a wedge of ANGLE degrees
-    /// (under 5), patches `front`/`back` (wedge), `wall`, `inlet` and `outlet`. Run `blockMesh`
-    /// in CASE to build it.
-    ///
-    /// stdout gets the file written and `blocks 1 cells <m>`. Exit 0 when written, 1 when an
-    /// input is out of range or a blockMeshDict already exists without --overwrite (stderr
-    /// names the fix; nothing is written), 2 for an invalid invocation.
+    // MSH-07
+    #[command(long_about = ui_text::tr!("cli_args.wedge_pipe_long_about"))]
     WedgePipe {
-        /// The case folder (made if missing).
+        #[arg(help = ui_text::tr!("cli_args.wedge_pipe_case_help"))]
         case: std::path::PathBuf,
-        /// Pipe radius, m.
+        #[arg(help = ui_text::tr!("cli_args.wedge_pipe_radius_help"))]
         #[arg(long)]
         radius: f64,
-        /// Pipe length along x, m.
+        #[arg(help = ui_text::tr!("cli_args.wedge_pipe_length_help"))]
         #[arg(long)]
         length: f64,
-        /// Whole wedge angle, degrees (more than 0, less than 5).
+        #[arg(help = ui_text::tr!("cli_args.wedge_pipe_angle_help"))]
         #[arg(long, default_value_t = 2.0)]
         angle: f64,
-        /// Cells from the axis to the wall.
+        #[arg(help = ui_text::tr!("cli_args.wedge_pipe_radial_cells_help"))]
         #[arg(long, default_value_t = 20)]
         radial_cells: u32,
-        /// Cells along the pipe.
+        #[arg(help = ui_text::tr!("cli_args.wedge_pipe_axial_cells_help"))]
         #[arg(long, default_value_t = 100)]
         axial_cells: u32,
-        /// Cell at the wall over the cell at the axis (below 1 = finer at the wall).
+        #[arg(help = ui_text::tr!("cli_args.wedge_pipe_radial_grading_help"))]
         #[arg(long, default_value_t = 1.0)]
         radial_grading: f64,
-        /// Replace an existing system/blockMeshDict.
+        #[arg(help = ui_text::tr!("cli_args.wedge_pipe_overwrite_help"))]
         #[arg(long)]
         overwrite: bool,
     },
-    /// ADV-27 / MIL-11: export a finished case's surface pressure loads for a structural tool:
-    /// OUT gets one row per wall face (`face,patch,x,y,z,ax,ay,az,p,fx,fy,fz`, SI units in the
-    /// header comments) and `<stem>-sections.csv` next to it the sectional loads (N equal strips
-    /// along a span or body axis: force, moment, normal force per metre), both headed by the
-    /// load-case label and the flight condition. Loads are pressure only unless the latest time
-    /// holds a wallShearStress field (the header says which). Body axes are the case frame.
-    /// Format: docs/contracts/alder-format.md.
-    ///
-    /// Exit 0 when both files were written (stdout gets their names), 1 when a value is missing
-    /// (stderr names it and the next action; nothing is written), 2 for an invalid invocation.
+    // ADV-27, MIL-11
+    #[command(long_about = ui_text::tr!("cli_args.export_loads_long_about"))]
     ExportLoads {
-        /// The finished case folder.
+        #[arg(help = ui_text::tr!("cli_args.export_loads_case_help"))]
         case: std::path::PathBuf,
-        /// The face CSV to write.
+        #[arg(help = ui_text::tr!("cli_args.export_loads_out_help"))]
         #[arg(long, value_name = "FILE")]
         out: std::path::PathBuf,
         #[command(flatten)]
         loads: LoadArgs,
     },
-    /// ORN-C-008: write the ALDER aero exchange (`orion-to-alder` schema 0.1) of a finished case:
-    /// forces per wall patch and in total, CL/CD/Cm, the frame and references, the ORION and
-    /// OpenFOAM identity, whether the run settled, the SHA-256 of each source file, and the
-    /// sectional loads (ORN-C-009) along the span axis.
-    /// Format: docs/contracts/alder-format.md. Import it with `alder import orion`.
-    ///
-    /// Exit 0 when OUT was written (stdout gets its name), 1 when a value is missing (stderr
-    /// names it and the next action; nothing is written), 2 for an invalid invocation.
+    // ORN-C-008, ORN-C-009
+    #[command(long_about = ui_text::tr!("cli_args.export_alder_long_about"))]
     ExportAlder {
         #[command(flatten)]
         loads: LoadArgs,
-        /// The ALDER surface name the sectional loads are filed under (it must match a surface
-        /// of the contract the importer adds them to); the patch names joined with `+` when
-        /// omitted.
+        #[arg(help = ui_text::tr!("cli_args.export_alder_surface_help"))]
         #[arg(long, value_name = "NAME")]
         surface: Option<String>,
-        /// The finished case folder.
+        #[arg(help = ui_text::tr!("cli_args.export_alder_case_help"))]
         case: std::path::PathBuf,
-        /// The TOML file to write.
+        #[arg(help = ui_text::tr!("cli_args.export_alder_out_help"))]
         #[arg(long, value_name = "FILE")]
         out: std::path::PathBuf,
-        /// Which results to export; only the latest are supported.
+        #[arg(help = ui_text::tr!("cli_args.export_alder_time_help"))]
         #[arg(long, value_name = "TIME", default_value = "latest", value_parser = ["latest"])]
         time: String,
     },
-    /// INT-13: merge two studies' results tables (Study results' Export results (CSV)) into one
-    /// table with no duplicate rows, written to OUT.
-    ///
-    /// The merged table has a `study` column first (each table's file name without `.csv`; a
-    /// merged table keeps its rows' names, so it can be merged again), then every parameter and
-    /// coefficient column of either table. Rows with the same value for every parameter are
-    /// duplicates: one is kept, a finished row (`status` ok) over one without, otherwise
-    /// SECOND's (taken as the newer study). Exit 0 when OUT was written, 1 when a table cannot
-    /// be read or OUT cannot be written (nothing is written), 2 for an invalid invocation.
-    /// stdout gets the one-line outcome.
+    // INT-13
+    #[command(long_about = ui_text::tr!("cli_args.merge_studies_long_about"))]
     MergeStudies {
-        /// The first (older) study's results CSV.
+        #[arg(help = ui_text::tr!("cli_args.merge_studies_first_help"))]
         first: std::path::PathBuf,
-        /// The second (newer) study's results CSV.
+        #[arg(help = ui_text::tr!("cli_args.merge_studies_second_help"))]
         second: std::path::PathBuf,
-        /// The merged table's file.
+        #[arg(help = ui_text::tr!("cli_args.merge_studies_out_help"))]
         #[arg(long, value_name = "FILE")]
         out: std::path::PathBuf,
     },
-    /// ADV-32 / FAA-11: write the droplet tracking files (cloud properties, release positions,
-    /// carrier air, the icing condition record) into CASE, a copy of a solved flow case, from a
-    /// JSON file that holds the icing condition and the release window
-    /// (`docs/droplet-tracking.md`). Exit 0 when the files were written, 1 when the file cannot be
-    /// read or holds an invalid case (stderr names each problem and the fix; nothing is written),
-    /// 2 for an invalid invocation.
+    // ADV-32, FAA-11
     DropletCase {
-        /// The case folder to write into.
+        #[arg(help = ui_text::tr!("cli_args.droplet_case_case_help"))]
         case: std::path::PathBuf,
-        /// The JSON file with the droplet case.
+        #[arg(help = ui_text::tr!("cli_args.droplet_case_conditions_help"))]
         #[arg(long, value_name = "FILE")]
         conditions: std::path::PathBuf,
     },
-    /// FAA-11: grow the analytical rime ice shape of a solved droplet case (`orion droplet-case`
-    /// with `ice_patches`, then `uncoupledKinematicParcelFoam`) on the wall patch PATCH and write
-    /// `ice-shape.csv`, `ice-shape.stl` and `ice-shape.json` into OUT. Every file carries the
-    /// analytical-ice-shape mark and the icing condition (`docs/droplet-tracking.md`). Exit 0
-    /// when the files were written, 1 when the case has no droplet hits or the patch is wrong
-    /// (stderr names the problem and the fix), 2 for an invalid invocation.
+    // FAA-11
     IceShape {
-        /// The solved droplet case folder.
+        #[arg(help = ui_text::tr!("cli_args.ice_shape_case_help"))]
         case: std::path::PathBuf,
-        /// The wall patch the ice grows on (one of the case's `ice_patches`).
+        #[arg(help = ui_text::tr!("cli_args.ice_shape_patch_help"))]
         #[arg(long)]
         patch: String,
-        /// The ice density, kg/m3 (rime ice is 600 to 900).
+        #[arg(help = ui_text::tr!("cli_args.ice_shape_ice_density_help"))]
         #[arg(long, value_name = "KG_M3", default_value_t = case_writer::ice_shape::RIME_DENSITY_KG_M3)]
         ice_density: f64,
-        /// The folder the three files are written into.
+        #[arg(help = ui_text::tr!("cli_args.ice_shape_out_help"))]
         #[arg(long, value_name = "DIR")]
         out: std::path::PathBuf,
     },
-    /// ADV-36: write the pipe flow template, an axisymmetric `simpleFoam` case of a straight pipe
-    /// (`docs/pipe-flow.md`), into CASE from the diameter, the length, the flow rate or the
-    /// pressure drop, and the fluid, and print the Reynolds number, the Moody chart friction
-    /// factor and the pressure drop it predicts. Exit 0 when the files were written, 1 when an
-    /// input is invalid (stderr names each problem and the fix; nothing is written), 2 for an
-    /// invalid invocation.
+    // ADV-36
     PipeCase {
-        /// The case folder to write into.
+        #[arg(help = ui_text::tr!("cli_args.pipe_case_case_help"))]
         case: std::path::PathBuf,
-        /// Pipe inner diameter, m.
+        #[arg(help = ui_text::tr!("cli_args.pipe_case_diameter_help"))]
         #[arg(long, value_name = "M")]
         diameter: f64,
-        /// Pipe length, m.
+        #[arg(help = ui_text::tr!("cli_args.pipe_case_length_help"))]
         #[arg(long, value_name = "M")]
         length: f64,
-        /// Volume flow rate, m3/s (give this or --pressure-drop).
+        #[arg(help = ui_text::tr!("cli_args.pipe_case_flow_rate_help"))]
         #[arg(long, value_name = "M3_S", conflicts_with = "pressure_drop")]
         flow_rate: Option<f64>,
-        /// Pressure drop over the length, Pa (give this or --flow-rate).
+        #[arg(help = ui_text::tr!("cli_args.pipe_case_pressure_drop_help"))]
         #[arg(long, value_name = "PA")]
         pressure_drop: Option<f64>,
-        /// Fluid of the library: `water` (20 degC) or `air` (15 degC, sea level).
+        #[arg(help = ui_text::tr!("cli_args.pipe_case_fluid_help"))]
         #[arg(long, value_name = "NAME", conflicts_with_all = ["density", "viscosity"])]
         fluid: Option<String>,
-        /// Fluid density, kg/m3 (with --viscosity, for a fluid not in the library).
+        #[arg(help = ui_text::tr!("cli_args.pipe_case_density_help"))]
         #[arg(long, value_name = "KG_M3", requires = "viscosity")]
         density: Option<f64>,
-        /// Fluid dynamic viscosity, Pa s.
+        #[arg(help = ui_text::tr!("cli_args.pipe_case_viscosity_help"))]
         #[arg(long, value_name = "PA_S", requires = "density")]
         viscosity: Option<f64>,
-        /// Equivalent sand roughness of the wall, m (default 0, smooth).
+        #[arg(help = ui_text::tr!("cli_args.pipe_case_roughness_help"))]
         #[arg(long, value_name = "M", default_value_t = 0.0)]
         roughness: f64,
-        /// ADV-38: a power-law fluid's consistency K, Pa s^n (with --power-law-index and
-        /// --density; laminar flow only).
+        // ADV-38
+        #[arg(help = ui_text::tr!("cli_args.pipe_case_power_law_consistency_help"))]
         #[arg(long, value_name = "PA_SN", requires_all = ["power_law_index", "density"], conflicts_with_all = ["fluid", "viscosity"])]
         power_law_consistency: Option<f64>,
-        /// The power-law flow behaviour index n.
+        #[arg(help = ui_text::tr!("cli_args.pipe_case_power_law_index_help"))]
         #[arg(long, value_name = "N", requires = "power_law_consistency")]
         power_law_index: Option<f64>,
-        /// ADV-39: a fully developed inlet profile as a mapped condition: the inlet copies the
-        /// velocity (at the mean velocity) and the turbulence of the section at 90 percent of the
-        /// pipe length. Needs a pipe of at least 4 diameters.
+        // ADV-39
+        #[arg(help = ui_text::tr!("cli_args.pipe_case_developed_inlet_help"))]
         #[arg(long)]
         developed_inlet: bool,
-        /// ADV-35: add a passive scalar `tracer` released on the inner FRACTION (0 to 1) of the
-        /// inlet radius (see `orion scalar-balance`).
+        // ADV-35
+        #[arg(help = ui_text::tr!("cli_args.pipe_case_tracer_core_help"))]
         #[arg(long, value_name = "FRACTION")]
         tracer_core: Option<f64>,
     },
-    /// ADV-40: write a venturi cavitation case, an axisymmetric `interPhaseChangeFoam` case
-    /// (`docs/pipe-flow.md`), into CASE and print the throat velocity, the single-phase
-    /// (Bernoulli) throat pressure and whether vapour is expected. Run `blockMesh` and
-    /// `interPhaseChangeFoam` in the folder afterwards. Exit 0 when the files were written, 1 when
-    /// an input is invalid (stderr names each problem and the fix; nothing is written).
+    // ADV-40
     VenturiCase {
-        /// The case folder to write into.
+        #[arg(help = ui_text::tr!("cli_args.venturi_case_case_help"))]
         case: std::path::PathBuf,
-        /// Inlet (and outlet pipe) diameter, m.
+        #[arg(help = ui_text::tr!("cli_args.venturi_case_inlet_diameter_help"))]
         #[arg(long, value_name = "M", default_value_t = 0.05)]
         inlet_diameter: f64,
-        /// Throat diameter, m.
+        #[arg(help = ui_text::tr!("cli_args.venturi_case_throat_diameter_help"))]
         #[arg(long, value_name = "M", default_value_t = 0.025)]
         throat_diameter: f64,
-        /// Length of the converging section, m.
+        #[arg(help = ui_text::tr!("cli_args.venturi_case_converging_length_help"))]
         #[arg(long, value_name = "M", default_value_t = 0.1)]
         converging_length: f64,
-        /// Length of the diverging section, m.
+        #[arg(help = ui_text::tr!("cli_args.venturi_case_diverging_length_help"))]
         #[arg(long, value_name = "M", default_value_t = 0.1)]
         diverging_length: f64,
-        /// Inlet velocity, m/s.
+        #[arg(help = ui_text::tr!("cli_args.venturi_case_inlet_velocity_help"))]
         #[arg(long, value_name = "M_S", default_value_t = 4.5)]
         inlet_velocity: f64,
-        /// Absolute outlet pressure, Pa.
+        #[arg(help = ui_text::tr!("cli_args.venturi_case_outlet_pressure_help"))]
         #[arg(long, value_name = "PA", default_value_t = 100000.0)]
         outlet_pressure: f64,
     },
-    /// ADV-03: print a gas model's viscosity, conductivity and Cp at each temperature, with the
-    /// published air values (Lemmon and Jacobsen 2004) and the difference in percent, and with
-    /// `--write CASE` write its `constant/thermophysicalProperties` into CASE. Exit 0 on success,
-    /// 1 when the model cannot be written for the energy variable (stderr names the fix).
+    // ADV-03
     GasProperties {
-        /// air-polynomial (default; sensible enthalpy only), air-sutherland-fitted,
-        /// air-sutherland (OpenFOAM's usual constants) or air-constant.
+        #[arg(help = ui_text::tr!("cli_args.gas_properties_model_help"))]
         #[arg(long, default_value = "air-polynomial")]
         model: String,
-        /// Temperatures to print, K (repeatable).
+        #[arg(help = ui_text::tr!("cli_args.gas_properties_temperatures_help"))]
         #[arg(long = "temperature", value_name = "K", default_values_t = vec![300.0, 1000.0])]
         temperatures: Vec<f64>,
-        /// The energy variable: enthalpy (sensibleEnthalpy) or internal (sensibleInternalEnergy).
+        #[arg(help = ui_text::tr!("cli_args.gas_properties_energy_help"))]
         #[arg(long, default_value = "enthalpy")]
         energy: String,
-        /// Write `constant/thermophysicalProperties` into this case folder.
+        #[arg(help = ui_text::tr!("cli_args.gas_properties_write_help"))]
         #[arg(long, value_name = "CASE")]
         write: Option<std::path::PathBuf>,
     },
-    /// PHY-08 / PHY-06: write a compressible, transient `rhoCentralFoam` case of the
-    /// forward-facing step (the OpenFOAM `forwardStep` geometry, scaled to the step height) into
-    /// CASE with the gas, flux scheme, limiter and time controls given, and print the freestream
-    /// speed and the first time step. Run `blockMesh` and `rhoCentralFoam` in the folder
-    /// afterwards. Exit 0 when written, 1 when an input is invalid (stderr names each problem and
-    /// the fix; nothing is written), 2 for an unknown scheme or limiter name.
+    // PHY-08, PHY-06
     ForwardStepCase(ForwardStepArgs),
-    /// NUM-20: reads the written definition of each reference case of a phase and prints one
-    /// line per case with its open data source, quantity and tolerance. Exit 0 when all 5
-    /// fields are filled for every case, 1 when a field is blank (stderr names it), 2 for an
-    /// unknown phase. Without `--phase` it reads every case.
+    // NUM-20
     CheckReferences {
-        /// The phase to check: 0 to 9, with 8a and 8b.
+        #[arg(help = ui_text::tr!("cli_args.check_references_phase_help"))]
         #[arg(long, value_name = "PHASE")]
         phase: Option<String>,
     },
-    /// MSH-20: checks the shock zone of a solved compressible blunt-body case (its latest `p`)
-    /// against the recommended cell size (Billig's standoff distance over 10) and prints the
-    /// shock faces, the largest spacing across the shock and, when it is too coarse, the
-    /// warning and the fix. Exit 0 when checked (warning or not), 1 when the case cannot be read
-    /// or an input is invalid, 2 for an unknown body.
+    // MSH-20
     ShockCheck {
-        /// The solved case folder.
+        #[arg(help = ui_text::tr!("cli_args.shock_check_case_help"))]
         case: std::path::PathBuf,
-        /// Freestream Mach number (above 1).
+        #[arg(help = ui_text::tr!("cli_args.shock_check_mach_help"))]
         #[arg(long)]
         mach: f64,
-        /// Nose radius of the body, m.
+        #[arg(help = ui_text::tr!("cli_args.shock_check_nose_radius_help"))]
         #[arg(long, value_name = "M")]
         nose_radius: f64,
-        /// Body shape: cylinder (2D, or a blunt leading edge) or sphere.
+        #[arg(help = ui_text::tr!("cli_args.shock_check_body_help"))]
         #[arg(long, default_value = "cylinder")]
         body: String,
     },
-    /// NUM-18: a symmetry check of a solved CASE: splits the wall faces by a mirror plane, adds up
-    /// the pressure and viscous force on each half and compares them. Prints the two forces, the
-    /// ratio of their magnitudes and the difference between one force and the mirror image of
-    /// the other; a symmetric result has both within the tolerance. A symmetric setup that gives
-    /// an asymmetric result is reported as such. Exit 0 when symmetric, 1 when asymmetric or the
-    /// case cannot give the forces (stderr names the problem and the next action), 2 for an
-    /// invalid input.
+    // NUM-18
     SymmetryCheck {
-        /// The solved case folder.
+        #[arg(help = ui_text::tr!("cli_args.symmetry_check_case_help"))]
         case: std::path::PathBuf,
-        /// The plane's normal: x, y, z or three numbers such as 0,1,0.
+        #[arg(help = ui_text::tr!("cli_args.symmetry_check_normal_help"))]
         #[arg(long, default_value = "y", value_name = "DIR")]
         normal: String,
-        /// A point on the plane, as x,y,z (default 0,0,0).
+        #[arg(help = ui_text::tr!("cli_args.symmetry_check_point_help"))]
         #[arg(long, value_name = "X,Y,Z")]
         point: Option<String>,
-        /// The largest accepted difference from symmetry, percent.
+        #[arg(help = ui_text::tr!("cli_args.symmetry_check_tolerance_help"))]
         #[arg(long, default_value_t = post_processing::symmetry_check::DEFAULT_TOLERANCE_PERCENT)]
         tolerance: f64,
-        /// Wall patches to include, comma-separated (default: every wall patch).
+        #[arg(help = ui_text::tr!("cli_args.symmetry_check_patches_help"))]
         #[arg(long, value_delimiter = ',')]
         patches: Vec<String>,
-        /// Fluid density, kg/m3, for an incompressible solver's kinematic pressure.
+        #[arg(help = ui_text::tr!("cli_args.symmetry_check_density_help"))]
         #[arg(long, value_name = "KG_M3", default_value_t = 1.0)]
         density: f64,
     },
-    /// NUM-18: a periodicity check of a solved CASE: for each pair of cyclic patches compares the
-    /// two sides (face count, area vectors, net flux, pressure force and momentum flux) and
-    /// prints the mismatch in percent. A pair inside the tolerance is periodic; a periodic setup
-    /// that gave a result that is not periodic is reported as such. Exit 0 when every pair is
-    /// periodic (or the case has no cyclic pair), 1 when a pair is not periodic or the case
-    /// cannot give the values (stderr names the problem and the next action), 2 for an invalid
-    /// input.
+    // NUM-18
     PeriodicityCheck {
-        /// The solved case folder.
+        #[arg(help = ui_text::tr!("cli_args.periodicity_check_case_help"))]
         case: std::path::PathBuf,
-        /// The largest accepted mismatch between the two sides, percent.
+        #[arg(help = ui_text::tr!("cli_args.periodicity_check_tolerance_help"))]
         #[arg(long, default_value_t = post_processing::periodicity_check::DEFAULT_TOLERANCE_PERCENT)]
         tolerance: f64,
-        /// Fluid density, kg/m3, for an incompressible solver's kinematic pressure and flux.
+        #[arg(help = ui_text::tr!("cli_args.periodicity_check_density_help"))]
         #[arg(long, value_name = "KG_M3", default_value_t = 1.0)]
         density: f64,
     },
-    /// INT-09 / INT-10: writes CASE's OpenFOAM mesh as a Gmsh 2.2 ASCII `.msh` file, one physical surface per
-    /// patch (the patch names survive a read back with `gmshToFoam`) and one physical volume. Every
-    /// cell must be a tetrahedron, hexahedron, prism or pyramid. Prints the cell and patch counts
-    /// written to stdout. Exit 0 on success, 1 when the mesh is missing or has a cell Gmsh has no
-    /// element for (stderr names the fix), 2 for an unknown format or an existing output file.
-    /// With `--format vtk` the output is a new folder in the layout `foamToVTK` writes (one
-    /// `internal.vtu` of the cells and one `boundary/<patch>.vtp` per patch) that ParaView opens
-    /// and `import-mesh` reads back with its patch names. With `--format cgns` the output is a
-    /// CGNS (HDF5) file of polyhedra with one boundary condition per patch; `--results` adds the
-    /// case's newest time folder (or `--time NAME`) as cell-centred solution data.
+    // INT-09, INT-10
     ExportMesh {
-        /// The meshed case folder.
+        #[arg(help = ui_text::tr!("cli_args.export_mesh_case_help"))]
         case: std::path::PathBuf,
-        /// The format: gmsh, vtk or cgns.
+        #[arg(help = ui_text::tr!("cli_args.export_mesh_format_help"))]
         #[arg(long, default_value = "gmsh")]
         format: String,
-        /// The file (gmsh, cgns) or new folder (vtk) to write; an existing one is never
-        /// overwritten.
+        #[arg(help = ui_text::tr!("cli_args.export_mesh_out_help"))]
         #[arg(long, value_name = "PATH")]
         out: std::path::PathBuf,
-        /// CGNS: also write the fields of the newest time folder.
+        #[arg(help = ui_text::tr!("cli_args.export_mesh_results_help"))]
         #[arg(long)]
         results: bool,
-        /// CGNS: the time folder to write the fields of (implies --results).
+        #[arg(help = ui_text::tr!("cli_args.export_mesh_time_help"))]
         #[arg(long, value_name = "NAME")]
         time: Option<String>,
     },
-    /// PRJ-06: makes an ORION project from the OpenFOAM case folder CASE, in the folder
-    /// given by --into: the case is copied verbatim, and its surfaces, mesh and settings are
-    /// read into the project. Prints what was recognised and what was kept as it is. Exit 0 on
-    /// success, 1 when the folder is not a case or the project cannot be written (stderr names
-    /// the fix).
+    // PRJ-06
     ImportCase {
-        /// The OpenFOAM case folder (the one that holds system and constant).
+        #[arg(help = ui_text::tr!("cli_args.import_case_case_help"))]
         case: std::path::PathBuf,
-        /// The folder to put the new project in.
+        #[arg(help = ui_text::tr!("cli_args.import_case_into_help"))]
         #[arg(long, value_name = "DIR")]
         into: std::path::PathBuf,
-        /// The project name; the case folder's name when omitted.
+        #[arg(help = ui_text::tr!("cli_args.import_case_name_help"))]
         #[arg(long, value_name = "NAME")]
         name: Option<String>,
     },
-    /// INT-09: reads a VTK folder (`foamToVTK -ascii` output or ORION's VTK export: an
-    /// `internal.vtu` and `boundary/*.vtp`) or a CGNS file of polyhedra (`--format cgns`, the
-    /// NGON_n and NFACE_n sections) into CASE's `constant/polyMesh`, keeping the patch
-    /// names. Faces that no patch file names go to the patch `defaultFaces`. Prints the cell and
-    /// patch counts. Exit 0 on success, 1 when the files cannot be read or are not a valid mesh
-    /// (stderr names the fix), 2 for an unknown format or a case that already has a mesh.
+    // INT-09
     ImportMesh {
-        /// The case folder to put the mesh in.
+        #[arg(help = ui_text::tr!("cli_args.import_mesh_case_help"))]
         case: std::path::PathBuf,
-        /// The format: vtk or cgns.
+        #[arg(help = ui_text::tr!("cli_args.import_mesh_format_help"))]
         #[arg(long, default_value = "vtk")]
         format: String,
-        /// The VTK folder or CGNS file to read.
+        #[arg(help = ui_text::tr!("cli_args.import_mesh_from_help"))]
         #[arg(long, value_name = "PATH")]
         from: std::path::PathBuf,
     },
-    /// INT-16: run CASE inside the container image of the OpenFOAM environment instead of in
-    /// WSL2: `blockMesh` when the case has no mesh, `checkMesh`, then the solver named by
-    /// `application` in system/controlDict, each in its own short-lived container with the case
-    /// folder mounted, its output in `log.<step>` in the case. Build the image once with
-    /// `docker build -t orion-openfoam:v2406 docker/openfoam-v2406`. stdout gets one `step` line
-    /// per step; exit 0 when every step finished, 1 when one failed or the engine or image is
-    /// missing (stderr names the fix), 2 for an invalid invocation.
+    // INT-16
     RunContainer {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.run_container_case_help"))]
         case: std::path::PathBuf,
-        /// The image to run in.
+        #[arg(help = ui_text::tr!("cli_args.run_container_image_help"))]
         #[arg(long, value_name = "IMAGE", default_value = run_control::container::DEFAULT_IMAGE)]
         image: String,
-        /// The container engine: docker (default) or podman.
+        #[arg(help = ui_text::tr!("cli_args.run_container_engine_help"))]
         #[arg(long, value_name = "ENGINE", default_value = run_control::container::DEFAULT_ENGINE)]
         engine: String,
     },
-    /// INT-04: record the actions made in a project's GUI sessions as a script file. Every change
-    /// the GUI makes is in the project's change history with a snapshot of the case after it;
-    /// this writes them, in order, as one plain-text JSON file (the imported geometry goes in a
-    /// folder named like the file with `.objects` added). The file is replayed with
-    /// `replay-actions`. Exit 0 on success, 1 when the project has no recorded changes or one
-    /// was made before snapshots were kept, 2 for an existing output file.
+    // INT-04
     RecordActions {
-        /// The folder that holds the project.
+        #[arg(help = ui_text::tr!("cli_args.record_actions_project_dir_help"))]
         project_dir: std::path::PathBuf,
-        /// The project's name.
+        #[arg(help = ui_text::tr!("cli_args.record_actions_name_help"))]
         name: String,
-        /// The script file to write; an existing file is never overwritten.
+        #[arg(help = ui_text::tr!("cli_args.record_actions_out_help"))]
         #[arg(long, value_name = "FILE")]
         out: std::path::PathBuf,
     },
-    /// INT-04: replay an action script into a new project NAME in PROJECT_DIR: every recorded
-    /// action is applied in order, each result is checked against the recorded one, and the same
-    /// change history is recorded. With `--write-case CASE`, Case Setup's files are then written
-    /// into the case folder CASE (which needs the system/controlDict meshing writes), exactly as
-    /// the Solve button writes them. Exit 0 on success, 1 when an action does not give the
-    /// recorded case or a file cannot be written, 2 for an unreadable script or a project name
-    /// that is already used.
+    // INT-04
     ReplayActions {
-        /// The script file written by `record-actions`.
+        #[arg(help = ui_text::tr!("cli_args.replay_actions_script_help"))]
         script: std::path::PathBuf,
-        /// The folder to make the new project in.
+        #[arg(help = ui_text::tr!("cli_args.replay_actions_project_dir_help"))]
         project_dir: std::path::PathBuf,
-        /// The new project's name.
+        #[arg(help = ui_text::tr!("cli_args.replay_actions_name_help"))]
         name: String,
-        /// Also write Case Setup's files into this case folder.
+        #[arg(help = ui_text::tr!("cli_args.replay_actions_write_case_help"))]
         #[arg(long, value_name = "CASE")]
         write_case: Option<std::path::PathBuf>,
     },
-    /// RUN-06: a preview of how CASE's mesh splits across CORES processors with a METHOD
-    /// (scotch, simple or hierarchical): decomposes a scratch copy of the mesh (the case is not
-    /// touched) and prints, on stdout, the cells on each processor, the load imbalance (the
-    /// busiest processor's cells above the average, in percent) and the faces at processor
-    /// boundaries; the independent count from `cellDecomposition` and `decomposePar`'s own
-    /// imbalance go to stderr. Exit 0 on success, 1 when the mesh is missing or decomposePar
-    /// fails, 2 for an invalid input (fewer than 2 cores, an unknown method).
+    // RUN-06
     DecompositionPreview {
-        /// The meshed case folder.
+        #[arg(help = ui_text::tr!("cli_args.decomposition_preview_case_help"))]
         case: std::path::PathBuf,
-        /// The number of processors (2 or more).
+        #[arg(help = ui_text::tr!("cli_args.decomposition_preview_cores_help"))]
         #[arg(long)]
         cores: u32,
-        /// The method: scotch, simple or hierarchical.
+        #[arg(help = ui_text::tr!("cli_args.decomposition_preview_method_help"))]
         #[arg(long, default_value = "scotch")]
         method: String,
-        /// The OpenFOAM installation, as `<distribution>:<version>` (default: Settings >
-        /// OpenFOAM).
+        #[arg(help = ui_text::tr!("cli_args.decomposition_preview_openfoam_help"))]
         #[arg(long, value_name = "DISTRIBUTION:VERSION")]
         openfoam: Option<String>,
     },
-    /// NUM-06: a time-step convergence study of a transient CASE (already meshed): three copies
-    /// in a new `time-step-study-<n>` folder beside it, with time steps DT, RATIO x DT and
-    /// RATIO^2 x DT (adjustTimeStep off, same end time), each solved in turn; then the chosen
-    /// quantity at the end time gives the observed order of convergence, the extrapolated value
-    /// and the time-step GCI, checked against the order of the case's time scheme. stdout holds
-    /// the report; exit 0 when the study completes, 1 when a run fails or the quantity cannot
-    /// be read, 2 for an invalid input (a step or ratio that is not valid, an end time that is
-    /// not a whole number of the coarsest step, no quantity).
+    // NUM-06
     TimeStepStudy {
-        /// The transient case folder (with its mesh).
+        #[arg(help = ui_text::tr!("cli_args.time_step_study_case_help"))]
         case: std::path::PathBuf,
-        /// The finest time step, s.
+        #[arg(help = ui_text::tr!("cli_args.time_step_study_dt_help"))]
         #[arg(long, value_name = "S")]
         dt: f64,
-        /// The ratio between consecutive time steps.
+        #[arg(help = ui_text::tr!("cli_args.time_step_study_ratio_help"))]
         #[arg(long, default_value_t = numerical_trust::time_step_study::DEFAULT_RATIO)]
         ratio: f64,
-        /// The quantity: a probed field (`probes` function object), e.g. `--probe-field p`.
+        #[arg(help = ui_text::tr!("cli_args.time_step_study_probe_field_help"))]
         #[arg(long, value_name = "FIELD", conflicts_with = "coefficient")]
         probe_field: Option<String>,
-        /// Which probe of the probes object (from 0).
+        #[arg(help = ui_text::tr!("cli_args.time_step_study_probe_help"))]
         #[arg(long, default_value_t = 0)]
         probe: usize,
-        /// A vector field's component: x, y or z (default: its magnitude).
+        #[arg(help = ui_text::tr!("cli_args.time_step_study_component_help"))]
         #[arg(long)]
         component: Option<String>,
-        /// The quantity: a force coefficient, cd, cl or cm (`forceCoeffs` function object).
+        #[arg(help = ui_text::tr!("cli_args.time_step_study_coefficient_help"))]
         #[arg(long)]
         coefficient: Option<String>,
-        /// The OpenFOAM installation, as `<distribution>:<version>` (default: Settings >
-        /// OpenFOAM).
+        #[arg(help = ui_text::tr!("cli_args.time_step_study_openfoam_help"))]
         #[arg(long, value_name = "DISTRIBUTION:VERSION")]
         openfoam: Option<String>,
     },
-    /// NUM-13 / VER-03: run a case of the validation library and compare it with the published
-    /// value in one step: writes the case, meshes it, solves it and prints a tab-separated
-    /// table on stdout (measured, published, difference, tolerance, PASS or FAIL). Needs
-    /// OpenFOAM v2406. Exit 0 when every case passes, 1 when a case fails or cannot run, 2 for
-    /// an unknown case or no choice.
+    // NUM-13, VER-03
     Validate {
-        /// The case id (see --list).
+        #[arg(help = ui_text::tr!("cli_args.validate_case_id_help"))]
         #[arg(value_name = "CASE_ID", conflicts_with_all = ["all", "list"])]
         case_id: Option<String>,
-        /// Run every case of the library.
+        #[arg(help = ui_text::tr!("cli_args.validate_all_help"))]
         #[arg(long)]
         all: bool,
-        /// List the cases with their published values and citations.
+        #[arg(help = ui_text::tr!("cli_args.validate_list_help"))]
         #[arg(long, conflicts_with = "all")]
         list: bool,
-        /// The folder for the case files (default: a new validation-run-<n> folder here).
+        #[arg(help = ui_text::tr!("cli_args.validate_into_help"))]
         #[arg(long, value_name = "DIR")]
         into: Option<std::path::PathBuf>,
-        /// The OpenFOAM installation, as `<distribution>:<version>` (default: Settings >
-        /// OpenFOAM).
+        #[arg(help = ui_text::tr!("cli_args.validate_openfoam_help"))]
         #[arg(long, value_name = "DISTRIBUTION:VERSION")]
         openfoam: Option<String>,
     },
-    /// ADV-12: write the reference transonic airfoil (inviscid NACA 0012, Mach 0.8, 1.25
-    /// degrees, an O-grid of 24 576 cells, or 73 728 for the pressure-based choice) into CASE for the chosen solver. Run `blockMesh`, the
-    /// solver and `postProcess -func writeCellCentres -latestTime` there, then the same command
-    /// with `--report` prints the shock positions and the lift and drag against the reference.
-    /// Exit 0 on success, 1 when the run is missing (stderr names the fix), 2 for an unknown
-    /// solver name.
+    // ADV-12
     TransonicAirfoil {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.transonic_airfoil_case_help"))]
         case: std::path::PathBuf,
-        /// density-based: rhoCentralFoam, central fluxes made for shocks; explicit, so the
-        /// smallest cell sets the time step. pressure-based: rhoPimpleFoam with transonic yes;
-        /// implicit, larger time steps, for mostly subsonic flow with local shocks.
+        #[arg(help = ui_text::tr!("cli_args.transonic_airfoil_solver_help"))]
         #[arg(long, default_value = "density-based")]
         solver: String,
-        /// Read the solved case and print the shock positions instead of writing the case.
+        #[arg(help = ui_text::tr!("cli_args.transonic_airfoil_report_help"))]
         #[arg(long)]
         report: bool,
-        /// Freestream Mach number (default 0.8).
+        #[arg(help = ui_text::tr!("cli_args.transonic_airfoil_mach_help"))]
         #[arg(long)]
         mach: Option<f64>,
-        /// Angle of attack, degrees (default 1.25).
+        #[arg(help = ui_text::tr!("cli_args.transonic_airfoil_alpha_help"))]
         #[arg(long)]
         alpha: Option<f64>,
-        /// Run length in chord transit times (default 40).
+        #[arg(help = ui_text::tr!("cli_args.transonic_airfoil_transits_help"))]
         #[arg(long)]
         transits: Option<f64>,
-        /// Cells along each of the four airfoil sectors (default 96, or 192 pressure-based).
+        #[arg(help = ui_text::tr!("cli_args.transonic_airfoil_sector_cells_help"))]
         #[arg(long)]
         sector_cells: Option<u32>,
-        /// Cells from the airfoil to the outer boundary (default 64, or 96 pressure-based).
+        #[arg(help = ui_text::tr!("cli_args.transonic_airfoil_radial_cells_help"))]
         #[arg(long)]
         radial_cells: Option<u32>,
-        /// Outer boundary radius, chords (default 20).
+        #[arg(help = ui_text::tr!("cli_args.transonic_airfoil_outer_radius_help"))]
         #[arg(long)]
         outer_radius: Option<f64>,
     },
-    /// ADV-04: write a laminar hypersonic flat plate (Mach 6 at 20 km, isothermal wall, a
-    /// 0.1 m plate, rhoCentralFoam) into CASE. Run `blockMesh`, `rhoCentralFoam` and
-    /// `postProcess -func writeCellCentres -latestTime` there, then the same command with
-    /// `--report` prints the wall heat flux and Stanton number along the plate against Eckert's
-    /// reference-temperature method. Exit 0 on success, 1 when an input is invalid or the run is
-    /// missing (stderr names the fix).
+    // ADV-04
     HypersonicPlate {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.hypersonic_plate_case_help"))]
         case: std::path::PathBuf,
-        /// Read the solved case and print the heat flux instead of writing the case.
+        #[arg(help = ui_text::tr!("cli_args.hypersonic_plate_report_help"))]
         #[arg(long)]
         report: bool,
-        /// Freestream Mach number (default 6).
+        #[arg(help = ui_text::tr!("cli_args.hypersonic_plate_mach_help"))]
         #[arg(long)]
         mach: Option<f64>,
-        /// Wall temperature, K (default 300).
+        #[arg(help = ui_text::tr!("cli_args.hypersonic_plate_wall_temperature_help"))]
         #[arg(long, value_name = "K")]
         wall_temperature: Option<f64>,
-        /// Run length in plate transits at the freestream speed (default 10).
+        #[arg(help = ui_text::tr!("cli_args.hypersonic_plate_transits_help"))]
         #[arg(long)]
         transits: Option<f64>,
-        /// Cells along the plate (default 150).
+        #[arg(help = ui_text::tr!("cli_args.hypersonic_plate_plate_cells_help"))]
         #[arg(long)]
         plate_cells: Option<u32>,
-        /// Cells across the height (default 100).
+        #[arg(help = ui_text::tr!("cli_args.hypersonic_plate_height_cells_help"))]
         #[arg(long)]
         height_cells: Option<u32>,
-        /// Air with constant viscosity (1.8e-5 Pa s) and Prandtl number 0.71 instead of
-        /// Sutherland's law, the same physics SU2 solves with a constant-viscosity model
-        /// (INT-11). Allows a Mach number down to 1.5.
+        // INT-11
+        #[arg(help = ui_text::tr!("cli_args.hypersonic_plate_constant_properties_help"))]
         #[arg(long)]
         constant_properties: bool,
     },
-    /// RUN-15: say whether a GPU solver option is available.
-    ///
-    /// It is available when a GPU answers `nvidia-smi` and the OpenFOAM installation has
-    /// an AmgX library (`libamgx*.so`). On a machine with no GPU the answer is "none" and the
-    /// application shows no GPU option. Exit 0.
+    // RUN-15
+    #[command(long_about = ui_text::tr!("cli_args.gpu_options_long_about"))]
     GpuOptions {
-        /// The WSL2 distribution to look in (Windows); omit to look on this machine.
+        #[arg(help = ui_text::tr!("cli_args.gpu_options_distribution_help"))]
         #[arg(long, value_name = "NAME")]
         distribution: Option<String>,
-        /// The OpenFOAM installation folder to search for the library.
+        #[arg(help = ui_text::tr!("cli_args.gpu_options_prefix_help"))]
         #[arg(long, value_name = "FOLDER", default_value = "/opt/openfoam2406")]
         prefix: String,
     },
-    /// INT-11: write an SU2 mesh and configuration from a meshed 2D OpenFOAM CASE into
-    /// `CASE/su2`, so the same project runs in SU2 (an interface to another open-source solver).
-    /// The case must use a perfect gas with constant viscosity (`transport const`), laminar flow,
-    /// and the patch types wall, symmetryPlane and patch. Prints the solver that will be used.
-    /// Exit 0 on success, 1 when the case cannot be read or converted (stderr names the fix).
+    // INT-11
     Su2Case {
-        /// The meshed OpenFOAM case folder.
+        #[arg(help = ui_text::tr!("cli_args.su2_case_case_help"))]
         case: std::path::PathBuf,
-        /// First-order Roe fluxes (no reconstruction): converges to residual 1e-11 where the
-        /// default second-order limited scheme stalls.
+        #[arg(help = ui_text::tr!("cli_args.su2_case_first_order_help"))]
         #[arg(long)]
         first_order: bool,
     },
-    /// INT-11: run SU2 (`SU2_CFD`, found on the PATH or in ORION_SU2) on the files written by
-    /// `su2-case`, log to `CASE/log.SU2_CFD` and print the drag and lift coefficients.
-    /// Exit 0 on success, 1 when SU2 is missing or stops with an error.
+    // INT-11
     Su2Run {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.su2_run_case_help"))]
         case: std::path::PathBuf,
     },
-    /// INT-11: print the drag coefficient of the OpenFOAM run and of the SU2 run of CASE side by
-    /// side, with the difference as a percentage. Exit 0 when they agree within `--limit`
-    /// percent (default 5), 1 when they differ more or a run is missing.
+    // INT-11
     Su2Compare {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.su2_compare_case_help"))]
         case: std::path::PathBuf,
-        /// The largest accepted difference, percent.
+        #[arg(help = ui_text::tr!("cli_args.su2_compare_limit_help"))]
         #[arg(long, value_name = "PERCENT", default_value_t = 5.0)]
         limit: f64,
     },
-    /// NUM-08 / NUM-10: a comparison study of a written, meshed CASE over one setting: `--vary
-    /// schemes` (first-order upwind, second-order linearUpwind and limited limitedLinear: the
-    /// Case Setup presets) or `--vary turbulence` (kEpsilon, kOmegaSST, SpalartAllmaras). SETUP
-    /// is the case's Case Setup file (Case Setup > Export setup). One case per option is made
-    /// in a new `compare-<setting>-<n>.study` folder beside CASE (the mesh is kept, each case
-    /// rewritten from SETUP with that one setting changed) and solved; then stdout holds the
-    /// comparison table as CSV (each case's final force coefficients, then the max-min and
-    /// percent-of-mean spread rows) and the study folder holds comparison-table.csv and
-    /// comparison-plot.pdf. Exit 0 when the study completes, 1 when a run fails or has no
-    /// coefficients, 2 for an invalid input (unknown --vary, unreadable setup).
+    // NUM-08, NUM-10
     CompareStudy {
-        /// The written and meshed case folder.
+        #[arg(help = ui_text::tr!("cli_args.compare_study_case_help"))]
         case: std::path::PathBuf,
-        /// The case's Case Setup file (TOML).
+        #[arg(help = ui_text::tr!("cli_args.compare_study_setup_help"))]
         #[arg(long, value_name = "FILE")]
         setup: std::path::PathBuf,
-        /// What to vary: `schemes` or `turbulence`.
+        #[arg(help = ui_text::tr!("cli_args.compare_study_vary_help"))]
         #[arg(long, value_name = "WHAT")]
         vary: String,
-        /// The length unit the setup's lengths are in: mm, cm, m, in or ft.
+        #[arg(help = ui_text::tr!("cli_args.compare_study_length_unit_help"))]
         #[arg(long, default_value = "m")]
         length_unit: String,
-        /// How many cases to solve at once.
+        #[arg(help = ui_text::tr!("cli_args.compare_study_parallel_help"))]
         #[arg(long, default_value_t = 1)]
         parallel: usize,
-        /// The OpenFOAM installation, as `<distribution>:<version>` (default: Settings >
-        /// OpenFOAM).
+        #[arg(help = ui_text::tr!("cli_args.compare_study_openfoam_help"))]
         #[arg(long, value_name = "DISTRIBUTION:VERSION")]
         openfoam: Option<String>,
     },
-    /// ADV-06: write a Mach 3 wedge (a 15 degree ramp, inviscid rhoCentralFoam) into CASE. Run
-    /// `blockMesh`, `rhoCentralFoam` and `postProcess -func writeCellCentres -latestTime` there,
-    /// then the same command with `--report` detects the oblique shock in the pressure field
-    /// and prints its angle and strength against oblique shock theory. Exit 0 on success, 1
-    /// when an input is invalid or the run is missing (stderr names the fix).
+    // ADV-06
     WedgeShock {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.wedge_shock_case_help"))]
         case: std::path::PathBuf,
-        /// Read the solved case and print the shock instead of writing the case.
+        #[arg(help = ui_text::tr!("cli_args.wedge_shock_report_help"))]
         #[arg(long)]
         report: bool,
-        /// Freestream Mach number (default 3).
+        #[arg(help = ui_text::tr!("cli_args.wedge_shock_mach_help"))]
         #[arg(long)]
         mach: Option<f64>,
-        /// Ramp angle, degrees (default 15).
+        #[arg(help = ui_text::tr!("cli_args.wedge_shock_theta_help"))]
         #[arg(long)]
         theta: Option<f64>,
-        /// Cell size, m (default 0.0005).
+        #[arg(help = ui_text::tr!("cli_args.wedge_shock_cell_help"))]
         #[arg(long)]
         cell: Option<f64>,
     },
-    /// ADV-01: write a Mach 10 blunt body case.
-    ///
-    /// A half cylinder in a hypersonic stream (inviscid rhoCentralFoam) is written into CASE, in a
-    /// perfect gas or in air with a specific heat that rises with temperature. Run `blockMesh`, `rhoCentralFoam` and `postProcess -func writeCellCentres
-    /// -latestTime` there, then the same command with `--report` reads the shock stand-off distance
-    /// on the stagnation line and prints it against Billig's perfect-gas correlation. Exit 0 on
-    /// success, 1 when an input is invalid or the run is missing (stderr names the fix).
+    // ADV-01
+    #[command(long_about = ui_text::tr!("cli_args.blunt_body_long_about"))]
     BluntBody {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.blunt_body_case_help"))]
         case: std::path::PathBuf,
-        /// Read the solved case and print the stand-off instead of writing the case.
+        #[arg(help = ui_text::tr!("cli_args.blunt_body_report_help"))]
         #[arg(long)]
         report: bool,
-        /// The gas: `perfect` (gamma 1.4, default) or `variable-cp` (JANAF air, no dissociation).
+        #[arg(help = ui_text::tr!("cli_args.blunt_body_gas_help"))]
         #[arg(long, default_value = "perfect")]
         gas: String,
-        /// The flux: `kurganov` (default) or `tadmor`.
+        #[arg(help = ui_text::tr!("cli_args.blunt_body_flux_help"))]
         #[arg(long, default_value = "kurganov")]
         flux: String,
-        /// Freestream Mach number (default 10).
+        #[arg(help = ui_text::tr!("cli_args.blunt_body_mach_help"))]
         #[arg(long)]
         mach: Option<f64>,
-        /// Cells round the body (default 120).
+        #[arg(help = ui_text::tr!("cli_args.blunt_body_round_cells_help"))]
         #[arg(long)]
         round_cells: Option<u32>,
-        /// Cells outward from the body (default 80).
+        #[arg(help = ui_text::tr!("cli_args.blunt_body_outward_cells_help"))]
         #[arg(long)]
         outward_cells: Option<u32>,
-        /// ADV-07, the shock-fitting aid: read the bow shock of this solved blunt-body case (run
-        /// `postProcess -func writeCellCentres -latestTime` there first) and write CASE as a mesh
-        /// fitted to it, with fine cells only across the shock.
+        // ADV-07
+        #[arg(help = ui_text::tr!("cli_args.blunt_body_shock_fit_from_help"))]
         #[arg(long, value_name = "SOLVED_CASE")]
         shock_fit_from: Option<std::path::PathBuf>,
-        /// With `--report` on a fitted case: compare its shock region with this solved case of
-        /// the same body refined both ways (cell count and shock thickness, ADV-07).
+        // ADV-07
+        #[arg(help = ui_text::tr!("cli_args.blunt_body_compare_help"))]
         #[arg(long, value_name = "REFINED_CASE", requires = "report")]
         compare: Option<std::path::PathBuf>,
     },
-    /// ADV-31: write the pulsating sphere far-field noise case.
-    ///
-    /// A sphere in still air pulses its surface in and out (inviscid rhoPimpleFoam, 3D), and
-    /// OpenFOAM's surfaces function object writes the pressure, velocity and density on the
-    /// sphere every time step. Run `blockMesh` and `rhoPimpleFoam` in CASE, then the same command
-    /// with `--report` carries the surface data to a far observer with the Ffowcs Williams-Hawkings
-    /// integral and prints the pressure against the analytic result. Exit 0 on success, 1 when an
-    /// input is invalid or the run is missing (stderr names the fix).
+    // ADV-31
+    #[command(about = ui_text::tr!("cli_args.pulsating_sphere_about"), long_about = ui_text::tr!("cli_args.pulsating_sphere_long_about"))]
     #[command(hide = true)]
     PulsatingSphere {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.pulsating_sphere_case_help"))]
         case: std::path::PathBuf,
-        /// Read the solved case and print the far-field pressure instead of writing the case.
+        #[arg(help = ui_text::tr!("cli_args.pulsating_sphere_report_help"))]
         #[arg(long)]
         report: bool,
-        /// Helmholtz number k a, which sets the frequency (default 1).
+        #[arg(help = ui_text::tr!("cli_args.pulsating_sphere_ka_help"))]
         #[arg(long)]
         ka: Option<f64>,
-        /// Run length in periods (default 8; the first 3 are left out of the comparison).
+        #[arg(help = ui_text::tr!("cli_args.pulsating_sphere_periods_help"))]
         #[arg(long)]
         periods: Option<f64>,
-        /// Observer distance from the centre, in sphere radii (default 100).
+        #[arg(help = ui_text::tr!("cli_args.pulsating_sphere_observer_help"))]
         #[arg(long, value_name = "RADII")]
         observer: Option<f64>,
     },
-    /// ADV-28: write the flexible flap fluid-structure interaction case (preCICE).
-    ///
-    /// Writes the coupled case into CASE: `precice-config.xml`, an OpenFOAM pimpleFoam moving-mesh
-    /// case in `fluid/` and a CalculiX model of the flap in `solid/`. Run `blockMesh` then
-    /// `pimpleFoam` in `fluid/` and, at the same time, `ccx_preCICE -i flap
-    /// -precice-participant Solid` in `solid/` (preCICE, the OpenFOAM adapter and the CalculiX
-    /// adapter must be installed), then the same command with `--report` prints the flap tip's
-    /// swing against the published reference. Exit 0 on success, 1 when an input is invalid or the
-    /// run is missing (stderr names the fix).
+    // ADV-28
+    #[command(about = ui_text::tr!("cli_args.fsi_flap_about"), long_about = ui_text::tr!("cli_args.fsi_flap_long_about"))]
     #[command(hide = true)]
     FsiFlap {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.fsi_flap_case_help"))]
         case: std::path::PathBuf,
-        /// Read the coupled run's flap-tip watch point instead of writing the case.
+        #[arg(help = ui_text::tr!("cli_args.fsi_flap_report_help"))]
         #[arg(long)]
         report: bool,
-        /// Run length, s (default 5).
+        #[arg(help = ui_text::tr!("cli_args.fsi_flap_end_time_help"))]
         #[arg(long, value_name = "S")]
         end_time: Option<f64>,
     },
-    /// ADV-26: write the Eglin wing, pylon and finned store release case.
-    ///
-    /// Writes the settling stage into CASE: the wing, pylon and store surfaces (the store at its
-    /// published position at the end of the ejector stroke), meshing dictionaries and a held store.
-    /// Run `blockMesh`, `snappyHexMesh -overwrite`, `createPatch -overwrite` and `rhoPimpleFoam`
-    /// there. Then `--release` switches the case to second-order settling; run `rhoPimpleFoam`
-    /// again. Then `--release` again releases the store on a moving mesh; run `rhoPimpleFoam` again.
-    /// Then `--report` compares the store path with the published one. Exit
-    /// 0 on success, 1 when an input is invalid or a stage is missing (stderr names the fix).
+    // ADV-26
+    #[command(about = ui_text::tr!("cli_args.store_separation_about"), long_about = ui_text::tr!("cli_args.store_separation_long_about"))]
     #[command(hide = true)]
     StoreSeparation {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.store_separation_case_help"))]
         case: std::path::PathBuf,
-        /// Move a settled case on: to second-order settling, then to the released store.
+        #[arg(help = ui_text::tr!("cli_args.store_separation_release_help"))]
         #[arg(long, conflicts_with = "report")]
         release: bool,
-        /// Compare the released run's store path with the published path.
+        #[arg(help = ui_text::tr!("cli_args.store_separation_report_help"))]
         #[arg(long)]
         report: bool,
-        /// Release time, s: a published time (default 0.06, the end of the ejector stroke).
+        #[arg(help = ui_text::tr!("cli_args.store_separation_start_time_help"))]
         #[arg(long, value_name = "S")]
         start_time: Option<f64>,
-        /// End time, s (default 0.33, the end of the published path).
+        #[arg(help = ui_text::tr!("cli_args.store_separation_end_time_help"))]
         #[arg(long, value_name = "S")]
         end_time: Option<f64>,
-        /// Coarsen every refinement level by this many steps, for a quick trial (default 0).
+        #[arg(help = ui_text::tr!("cli_args.store_separation_coarsen_help"))]
         #[arg(long, value_name = "N")]
         coarsen: Option<u32>,
     },
-    /// ADV-21: write a case with several rotors at their own speeds.
-    ///
-    /// Writes a box of air with flat pitched blades on each rotor, a rotating zone per rotor in
-    /// `MRFProperties` and a forces output per blade into CASE. Run `blockMesh`, `snappyHexMesh
-    /// -overwrite`, `topoSet` and `pimpleFoam` there (one revolution of the slowest rotor), then
-    /// the same command with `--report` prints each rotor's own thrust, torque and power. Exit 0
-    /// on success, 1 when an input is invalid or the run is missing (stderr names the fix).
+    // ADV-21
+    #[command(long_about = ui_text::tr!("cli_args.multi_rotor_long_about"))]
     MultiRotor {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.multi_rotor_case_help"))]
         case: std::path::PathBuf,
-        /// Read the solved case and print each rotor's thrust instead of writing the case.
+        #[arg(help = ui_text::tr!("cli_args.multi_rotor_report_help"))]
         #[arg(long)]
         report: bool,
-        /// One rotation rate per rotor, rpm (negative turns the other way). Default 1200,-1800.
+        #[arg(help = ui_text::tr!("cli_args.multi_rotor_rpm_help"))]
         #[arg(
             long,
             value_name = "A,B",
@@ -1137,545 +818,451 @@ pub enum Command {
             allow_negative_numbers = true
         )]
         rpm: Option<Vec<f64>>,
-        /// The blade tip radius, m (default 0.2).
+        #[arg(help = ui_text::tr!("cli_args.multi_rotor_radius_help"))]
         #[arg(long)]
         radius: Option<f64>,
-        /// Blades per rotor (default 2).
+        #[arg(help = ui_text::tr!("cli_args.multi_rotor_blades_help"))]
         #[arg(long)]
         blades: Option<u32>,
-        /// The blade pitch, degrees (default 10).
+        #[arg(help = ui_text::tr!("cli_args.multi_rotor_pitch_help"))]
         #[arg(long, allow_negative_numbers = true)]
         pitch: Option<f64>,
-        /// The air speed at the inlet along +x, m/s (default 0: static thrust).
+        #[arg(help = ui_text::tr!("cli_args.multi_rotor_inflow_help"))]
         #[arg(long)]
         inflow: Option<f64>,
-        /// How long to run, in revolutions of the slowest rotor (default 1).
+        #[arg(help = ui_text::tr!("cli_args.multi_rotor_revolutions_help"))]
         #[arg(long)]
         revolutions: Option<f64>,
-        /// Make the box a duct and run it steady for this many iterations (a fan curve case).
+        #[arg(help = ui_text::tr!("cli_args.multi_rotor_duct_iterations_help"))]
         #[arg(long)]
         duct_iterations: Option<u32>,
     },
-    /// ADV-24: print a fan curve from solved cases.
-    ///
-    /// Each CASE is one flow rate of a sweep. Gives the volume flow and the pressure rise
-    /// (total, static and total-to-static) between the inlet and outlet patches, writes
-    /// `fan-curve.csv` and `fan-curve.svg` into the output folder and, with `--reference fan-01`
-    /// (or a CSV file), the deviation from the published curve. The cases need the
-    /// `surfaceAverage_<patch>` outputs. Exit 0 on success, 1 when a case lacks them or no point
-    /// is inside the reference, 2 for a bad value.
+    // ADV-24
+    #[command(long_about = ui_text::tr!("cli_args.fan_curve_long_about"))]
     FanCurve {
-        /// The solved case folders, one per flow rate.
+        #[arg(help = ui_text::tr!("cli_args.fan_curve_cases_help"))]
         #[arg(required = true)]
         cases: Vec<std::path::PathBuf>,
-        /// The inlet patch (default `inlet`).
+        #[arg(help = ui_text::tr!("cli_args.fan_curve_inlet_help"))]
         #[arg(long, default_value = "inlet")]
         inlet: String,
-        /// The outlet patch (default `outlet`).
+        #[arg(help = ui_text::tr!("cli_args.fan_curve_outlet_help"))]
         #[arg(long, default_value = "outlet")]
         outlet: String,
-        /// The fluid density, kg/m3, for a solver whose pressure is kinematic (default 1.2).
+        #[arg(help = ui_text::tr!("cli_args.fan_curve_density_help"))]
         #[arg(long, default_value_t = 1.2)]
         density: f64,
-        /// The reference curve: `fan-01` (the benchmark fan) or a CSV file of flow and rise.
+        #[arg(help = ui_text::tr!("cli_args.fan_curve_reference_help"))]
         #[arg(long)]
         reference: Option<String>,
-        /// Where `fan-curve.csv` and `fan-curve.svg` go (default: the first case's parent).
+        #[arg(help = ui_text::tr!("cli_args.fan_curve_out_help"))]
         #[arg(long)]
         out: Option<std::path::PathBuf>,
     },
-    /// ADV-18: print a rotor's performance.
-    ///
-    /// Gives thrust, torque, power, thrust coefficient, power coefficient and figure of merit from
-    /// the forces on its blade patches in a solved CASE. The case must carry `<patch>_forces` function objects (Case Setup writes them). Exit 0 on
-    /// success, 1 when the forces are missing, 2 for a bad value.
+    // ADV-18
+    #[command(long_about = ui_text::tr!("cli_args.rotor_performance_long_about"))]
     RotorPerformance {
-        /// The solved case folder.
+        #[arg(help = ui_text::tr!("cli_args.rotor_performance_case_help"))]
         case: std::path::PathBuf,
-        /// The blade wall patches (comma separated).
+        #[arg(help = ui_text::tr!("cli_args.rotor_performance_patches_help"))]
         #[arg(long, value_name = "A,B", value_delimiter = ',', required = true)]
         patches: Vec<String>,
-        /// The rotor radius, m.
+        #[arg(help = ui_text::tr!("cli_args.rotor_performance_radius_help"))]
         #[arg(long)]
         radius: f64,
-        /// The rotation rate in revolutions per minute (negative turns the other way).
+        #[arg(help = ui_text::tr!("cli_args.rotor_performance_rpm_help"))]
         #[arg(long)]
         rpm: f64,
-        /// The rotation axis, thrust is measured along it (default 0,0,1).
+        #[arg(help = ui_text::tr!("cli_args.rotor_performance_axis_help"))]
         #[arg(long, value_name = "X,Y,Z", value_delimiter = ',', num_args = 3)]
         axis: Option<Vec<f64>>,
-        /// A point on the axis the moments are taken about (default 0,0,0).
+        #[arg(help = ui_text::tr!("cli_args.rotor_performance_origin_help"))]
         #[arg(long, value_name = "X,Y,Z", value_delimiter = ',', num_args = 3)]
         origin: Option<Vec<f64>>,
-        /// The freestream speed along the axis, m/s (default 0: hover).
+        #[arg(help = ui_text::tr!("cli_args.rotor_performance_speed_help"))]
         #[arg(long, default_value_t = 0.0)]
         speed: f64,
-        /// The air density the forces are in, kg/m3 (default 1.225).
+        #[arg(help = ui_text::tr!("cli_args.rotor_performance_density_help"))]
         #[arg(long, default_value_t = 1.225)]
         density: f64,
     },
-    /// ADV-23: make the cases of a rotor sweep, or plot their curve.
-    ///
-    /// Without `--report`, makes one case per value in OUT/case-NNNN from the BASE case (a rotor in a rotating zone: `constant/MRFProperties` with one `omega`),
-    /// each with its rotation rate and, for a stream, its freestream speed. Run the cases, then
-    /// the same command with `--report` and the blade patches writes `rotor-curve.csv` and the
-    /// power coefficient plot `rotor-curve.svg` into OUT. Exit 0 on success, 1 when the base case
-    /// or a forces output is missing, 2 for a bad value.
+    // ADV-23
+    #[command(long_about = ui_text::tr!("cli_args.rotor_sweep_long_about"))]
     RotorSweep {
-        /// The base case folder.
+        #[arg(help = ui_text::tr!("cli_args.rotor_sweep_base_help"))]
         base: std::path::PathBuf,
-        /// The folder the cases are written to (must not exist yet), and the report goes into.
+        #[arg(help = ui_text::tr!("cli_args.rotor_sweep_out_help"))]
         #[arg(long)]
         out: std::path::PathBuf,
-        /// What the values are: `tip-speed-ratio`, `advance-ratio` or `rotation-rate` (rpm).
+        #[arg(help = ui_text::tr!("cli_args.rotor_sweep_kind_help"))]
         #[arg(long, value_parser = ["tip-speed-ratio", "advance-ratio", "rotation-rate"])]
         kind: String,
-        /// The swept values (comma separated), for example 2,3,4,5,6,7,8,9.
+        #[arg(help = ui_text::tr!("cli_args.rotor_sweep_values_help"))]
         #[arg(long, value_delimiter = ',', required = true)]
         values: Vec<f64>,
-        /// The rotor radius, m.
+        #[arg(help = ui_text::tr!("cli_args.rotor_sweep_radius_help"))]
         #[arg(long)]
         radius: f64,
-        /// Held fixed: the freestream speed (m/s) for a tip speed ratio sweep, the rotation
-        /// rate (rpm) for an advance ratio sweep.
+        #[arg(help = ui_text::tr!("cli_args.rotor_sweep_fixed_help"))]
         #[arg(long, default_value_t = 0.0)]
         fixed: f64,
-        /// Read the run cases and write the curve instead of making the cases.
+        #[arg(help = ui_text::tr!("cli_args.rotor_sweep_report_help"))]
         #[arg(long)]
         report: bool,
-        /// The blade wall patches (comma separated), needed with `--report`.
+        #[arg(help = ui_text::tr!("cli_args.rotor_sweep_patches_help"))]
         #[arg(long, value_delimiter = ',')]
         patches: Vec<String>,
-        /// The rotation axis (default 0,0,1).
+        #[arg(help = ui_text::tr!("cli_args.rotor_sweep_axis_help"))]
         #[arg(long, value_name = "X,Y,Z", value_delimiter = ',', num_args = 3)]
         axis: Option<Vec<f64>>,
-        /// A point on the axis the moments are taken about (default 0,0,0).
+        #[arg(help = ui_text::tr!("cli_args.rotor_sweep_origin_help"))]
         #[arg(long, value_name = "X,Y,Z", value_delimiter = ',', num_args = 3)]
         origin: Option<Vec<f64>>,
-        /// The density the forces are in, kg/m3 (default 1.225).
+        #[arg(help = ui_text::tr!("cli_args.rotor_sweep_density_help"))]
         #[arg(long, default_value_t = 1.225)]
         density: f64,
     },
-    /// ADV-14: write a flat plate with boundary-layer transition (the ERCOFTAC T3A case,
-    /// `simpleFoam` with the kOmegaSSTLM transition model) into CASE from the freestream
-    /// turbulence level. Run `blockMesh` and `simpleFoam` there, then `postProcess -func
-    /// writeCellCentres -latestTime`; the same command with `--report` prints the transition
-    /// point (skin-friction minimum) against the empirical correlations. Exit 0 on success, 1
-    /// when an input is invalid or the run is missing (stderr names the fix).
+    // ADV-14
     FlatPlate {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.flat_plate_case_help"))]
         case: std::path::PathBuf,
-        /// Read the solved case and print the transition point instead of writing the case.
+        #[arg(help = ui_text::tr!("cli_args.flat_plate_report_help"))]
         #[arg(long)]
         report: bool,
-        /// Freestream turbulence intensity, percent (default 3.3).
+        #[arg(help = ui_text::tr!("cli_args.flat_plate_tu_help"))]
         #[arg(long, value_name = "PERCENT")]
         tu: Option<f64>,
-        /// Freestream speed, m/s (default 5.4).
+        #[arg(help = ui_text::tr!("cli_args.flat_plate_speed_help"))]
         #[arg(long, value_name = "M_S")]
         speed: Option<f64>,
-        /// Plate length, m (default 1.2).
+        #[arg(help = ui_text::tr!("cli_args.flat_plate_length_help"))]
         #[arg(long, value_name = "M")]
         length: Option<f64>,
-        /// Streamwise cell size, m (default 0.0025).
+        #[arg(help = ui_text::tr!("cli_args.flat_plate_cell_x_help"))]
         #[arg(long, value_name = "M")]
         cell_x: Option<f64>,
     },
-    /// ADV-19: write an actuator disk (OpenFOAM's actuationDiskSource in an axisymmetric wedge,
-    /// `simpleFoam`) into CASE from the thrust coefficient. Run `blockMesh` and `simpleFoam`
-    /// there, then `postProcess -func writeCellCentres -latestTime` and `postProcess -func
-    /// writeCellVolumes -latestTime`; the same command with `--report` prints the thrust the
-    /// solution delivers (a momentum balance around the disk) against the set value, and the
-    /// velocity through the disk against momentum theory. Exit 0 on success, 1 when an input is
-    /// invalid or the run is missing (stderr names the fix).
+    // ADV-19
     ActuatorDisk {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.actuator_disk_case_help"))]
         case: std::path::PathBuf,
-        /// Read the solved case and print the thrust instead of writing the case.
+        #[arg(help = ui_text::tr!("cli_args.actuator_disk_report_help"))]
         #[arg(long)]
         report: bool,
-        /// Thrust coefficient, above 0 and below 1 (default 0.75).
+        #[arg(help = ui_text::tr!("cli_args.actuator_disk_ct_help"))]
         #[arg(long)]
         ct: Option<f64>,
-        /// Freestream speed, m/s (default 10).
+        #[arg(help = ui_text::tr!("cli_args.actuator_disk_speed_help"))]
         #[arg(long, value_name = "M_S")]
         speed: Option<f64>,
-        /// Disk radius, m (default 1).
+        #[arg(help = ui_text::tr!("cli_args.actuator_disk_radius_help"))]
         #[arg(long, value_name = "M")]
         radius: Option<f64>,
-        /// The NTNU model wind turbine in its wind tunnel instead (ADV-20): a 0.894 m disk at
-        /// Ct 0.87 in 10 m/s with 13 percent blockage and 0.23 percent turbulence, `kOmegaSST`;
-        /// `--report` compares the wake 6 diameters behind it with the laser measurements.
+        // ADV-20
+        #[arg(help = ui_text::tr!("cli_args.actuator_disk_wind_tunnel_help"))]
         #[arg(long)]
         wind_tunnel: bool,
-        /// Multiply the radial and downstream cell counts by this whole number (default 1), for
-        /// a mesh check.
+        #[arg(help = ui_text::tr!("cli_args.actuator_disk_refine_help"))]
         #[arg(long, value_name = "N")]
         refine: Option<u32>,
-        /// With `--wind-tunnel`: the rotor as blade elements (the real NTNU blade, chord and
-        /// twist, with its airfoil's lift and drag) in the tunnel's own box instead of an
-        /// actuator disk; the pitch is trimmed to the measured thrust.
+        #[arg(help = ui_text::tr!("cli_args.actuator_disk_blade_element_help"))]
         #[arg(long)]
         blade_element: bool,
-        /// With `--blade-element`: the cell size around the rotor and wake, m (default 0.036).
+        #[arg(help = ui_text::tr!("cli_args.actuator_disk_cell_size_help"))]
         #[arg(long, value_name = "M")]
         cell_size: Option<f64>,
-        /// With `--blade-element`: a fixed collective pitch in degrees instead of the trim.
+        #[arg(help = ui_text::tr!("cli_args.actuator_disk_pitch_help"))]
         #[arg(long, value_name = "DEG")]
         pitch: Option<f64>,
     },
     #[command(hide = true)]
-    /// ADV-19: write an actuator line (a straight lifting line of body force with an elliptic
-    /// lift distribution across a uniform stream, laminar `simpleFoam`) into CASE. Run `blockMesh`,
-    /// `topoSet` and `simpleFoam` there and `postProcess -func writeCellCentres -latestTime`; the same command with `--report` prints the downwash at the line
-    /// against lifting-line theory. Exit 0 on success, 1 when an input is
-    /// invalid or the run is missing (stderr names the fix).
+    // ADV-19
+    #[command(about = ui_text::tr!("cli_args.actuator_line_about"))]
     ActuatorLine {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.actuator_line_case_help"))]
         case: std::path::PathBuf,
-        /// Read the solved case and print the downwash instead of writing the case.
+        #[arg(help = ui_text::tr!("cli_args.actuator_line_report_help"))]
         #[arg(long)]
         report: bool,
-        /// Lift divided by the density, m4/s2 (default 31.4).
+        #[arg(help = ui_text::tr!("cli_args.actuator_line_lift_help"))]
         #[arg(long, value_name = "M4_S2")]
         lift: Option<f64>,
     },
     #[command(hide = true)]
-    /// ADV-10: write a two-ramp external compression inlet (planar, inviscid `rhoCentralFoam`)
-    /// into CASE. Run `blockMesh` and `rhoCentralFoam` there and `postProcess -func
-    /// writeCellCentres -func writeCellVolumes -latestTime`; the same command with `--report`
-    /// reads the inlet face (the plane at the second ramp's end) with the inlet analysis tool and
-    /// compares the total pressure recovery with the published oblique shock relations. Exit 0
-    /// on success, 1 when an input is invalid or the run is missing (stderr names the fix).
+    // ADV-10
+    #[command(about = ui_text::tr!("cli_args.ramp_inlet_about"))]
     RampInlet {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.ramp_inlet_case_help"))]
         case: std::path::PathBuf,
-        /// Read the solved case and print the recovery instead of writing the case.
+        #[arg(help = ui_text::tr!("cli_args.ramp_inlet_report_help"))]
         #[arg(long)]
         report: bool,
-        /// Free stream Mach number (default 3).
+        #[arg(help = ui_text::tr!("cli_args.ramp_inlet_mach_help"))]
         #[arg(long, value_name = "MACH")]
         mach: Option<f64>,
-        /// Turn at the first ramp, degrees (default 10).
+        #[arg(help = ui_text::tr!("cli_args.ramp_inlet_turn1_help"))]
         #[arg(long, value_name = "DEG")]
         turn1: Option<f64>,
-        /// Further turn at the second ramp, degrees (default 14).
+        #[arg(help = ui_text::tr!("cli_args.ramp_inlet_turn2_help"))]
         #[arg(long, value_name = "DEG")]
         turn2: Option<f64>,
-        /// Cell size, m (default 0.0004).
+        #[arg(help = ui_text::tr!("cli_args.ramp_inlet_cell_help"))]
         #[arg(long, value_name = "M")]
         cell: Option<f64>,
     },
     #[command(hide = true)]
-    /// ADV-10: the supersonic inlet analysis tool. Reads a solved compressible CASE (after
-    /// `postProcess -func writeCellCentres -func writeCellVolumes -latestTime`) at a plane and
-    /// prints the total pressure recovery, the distortion and the mass flow ratio. The plane is the
-    /// layer of cells across `--axis` nearest `--position`, cut to `--range LO,HI` along
-    /// `--cut-axis`. The free stream is `--pressure`, `--temperature` and `--mach` (air).
+    // ADV-10
+    #[command(about = ui_text::tr!("cli_args.inlet_analysis_about"))]
     InletAnalysis {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.inlet_analysis_case_help"))]
         case: std::path::PathBuf,
-        /// Axis the plane is across: x, y or z (default x).
+        #[arg(help = ui_text::tr!("cli_args.inlet_analysis_axis_help"))]
         #[arg(long, value_name = "AXIS", default_value = "x")]
         axis: String,
-        /// Position of the plane along that axis, m.
+        #[arg(help = ui_text::tr!("cli_args.inlet_analysis_position_help"))]
         #[arg(long, value_name = "M", allow_hyphen_values = true)]
         position: f64,
-        /// Axis the cut range is on (default y).
+        #[arg(help = ui_text::tr!("cli_args.inlet_analysis_cut_axis_help"))]
         #[arg(long, value_name = "AXIS", default_value = "y")]
         cut_axis: String,
-        /// The part of the plane to read, lower and upper bound on the cut axis, m.
+        #[arg(help = ui_text::tr!("cli_args.inlet_analysis_range_help"))]
         #[arg(long, value_name = "LO,HI", allow_hyphen_values = true)]
         range: String,
-        /// Free stream static pressure, Pa.
+        #[arg(help = ui_text::tr!("cli_args.inlet_analysis_pressure_help"))]
         #[arg(long, value_name = "PA")]
         pressure: f64,
-        /// Free stream static temperature, K.
+        #[arg(help = ui_text::tr!("cli_args.inlet_analysis_temperature_help"))]
         #[arg(long, value_name = "K")]
         temperature: f64,
-        /// Free stream Mach number.
+        #[arg(help = ui_text::tr!("cli_args.inlet_analysis_mach_help"))]
         #[arg(long, value_name = "MACH")]
         mach: f64,
-        /// Capture area for the mass flow ratio, m2 (including the case's depth).
+        #[arg(help = ui_text::tr!("cli_args.inlet_analysis_capture_area_help"))]
         #[arg(long, value_name = "M2")]
         capture_area: Option<f64>,
     },
-    /// ADV-25: write a sphere falling in still air (axisymmetric wedge, `pimpleFoam` with
-    /// OpenFOAM's six-degree-of-freedom rigid body motion, held on the axis) into CASE. Run
-    /// `blockMesh` and `pimpleFoam` there (about 8 minutes); the same command with `--report`
-    /// prints the terminal speed the sphere reaches against the drag balance. Exit 0 on success,
-    /// 1 when an input is invalid or the run is missing (stderr names the fix).
+    // ADV-25
     FallingSphere {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.falling_sphere_case_help"))]
         case: std::path::PathBuf,
-        /// Read the solved case and print the terminal speed instead of writing the case.
+        #[arg(help = ui_text::tr!("cli_args.falling_sphere_report_help"))]
         #[arg(long)]
         report: bool,
-        /// Sphere diameter, m (default 0.0001).
+        #[arg(help = ui_text::tr!("cli_args.falling_sphere_diameter_help"))]
         #[arg(long, value_name = "M")]
         diameter: Option<f64>,
-        /// Sphere density, kg/m3 (default 120).
+        #[arg(help = ui_text::tr!("cli_args.falling_sphere_density_help"))]
         #[arg(long, value_name = "KG_M3")]
         density: Option<f64>,
-        /// Prescribed motion instead of free motion from the forces: the sphere moves along the
-        /// axis at this speed, m/s (the mesh translates by the `solidBody` motion solver), and
-        /// `--report` prints its steady drag against the Schiller-Naumann law.
+        #[arg(help = ui_text::tr!("cli_args.falling_sphere_prescribed_speed_help"))]
         #[arg(long, value_name = "M_S")]
         prescribed_speed: Option<f64>,
-        /// A 3D sphere spinning down in still air instead (OpenFOAM's rigid body motion turns
-        /// the mesh; the spin decays under Stokes's viscous torque, default density 2500
-        /// kg/m3), and `--report` compares the fitted decay time with Stokes's.
+        #[arg(help = ui_text::tr!("cli_args.falling_sphere_spin_help"))]
         #[arg(long)]
         spin: bool,
     },
-    /// ADV-18: write the Caradonna-Tung model rotor in hover (two untwisted NACA 0012 blades, 8
-    /// degrees collective, 1250 rpm; NASA TM 81232) into CASE as a steady multiple-reference-frame
-    /// `simpleFoam` run with `snappyHexMesh`. Run `blockMesh`, `surfaceFeatureExtract`,
-    /// `snappyHexMesh -overwrite`, `topoSet` and `simpleFoam` there; the same command with
-    /// `--report` prints the thrust, torque, power and coefficients and the thrust coefficient
-    /// against the published value. Exit 0 on success, 1 when an input is invalid or the run is
-    /// missing (stderr names the fix).
+    // ADV-18
     HoverRotor {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.hover_rotor_case_help"))]
         case: std::path::PathBuf,
-        /// Read the solved case and print the performance instead of writing the case.
+        #[arg(help = ui_text::tr!("cli_args.hover_rotor_report_help"))]
         #[arg(long)]
         report: bool,
-        /// Collective pitch, degrees (default 8).
+        #[arg(help = ui_text::tr!("cli_args.hover_rotor_collective_help"))]
         #[arg(long, value_name = "DEG")]
         collective: Option<f64>,
-        /// Rotation rate, rpm (default 1250).
+        #[arg(help = ui_text::tr!("cli_args.hover_rotor_rpm_help"))]
         #[arg(long, value_name = "RPM")]
         rpm: Option<f64>,
-        /// Blade surface refinement level, 3 to 6 (default 5, about 24 cells over the chord).
+        #[arg(help = ui_text::tr!("cli_args.hover_rotor_level_help"))]
         #[arg(long, value_name = "N")]
         level: Option<u32>,
-        /// Prism layers on the blade walls, 0 to 12 (default 0: wall functions on the surface
-        /// mesh). 6 gives a first cell centre at y+ near 60.
+        #[arg(help = ui_text::tr!("cli_args.hover_rotor_layers_help"))]
         #[arg(long, value_name = "N")]
         layers: Option<u32>,
-        /// Extra refinement levels on the blade's leading and trailing edges, 0 to 3 (default 0;
-        /// 2 makes the trailing edge about 2 mm thick).
+        #[arg(help = ui_text::tr!("cli_args.hover_rotor_edge_levels_help"))]
         #[arg(long, value_name = "N")]
         edge_levels: Option<u32>,
-        /// Solver iterations (default 2500).
+        #[arg(help = ui_text::tr!("cli_args.hover_rotor_iterations_help"))]
         #[arg(long, value_name = "N")]
         iterations: Option<u32>,
-        /// First-order upwind momentum scheme (default is second-order `linearUpwind`).
+        #[arg(help = ui_text::tr!("cli_args.hover_rotor_first_order_help"))]
         #[arg(long)]
         first_order: bool,
-        /// The Althoff baseline rotor instead (NASA TP-2832: four tapered, twisted NACA 0012 blades,
-        /// radius 0.8255 m, 2000 rpm): `--report` compares its torque coefficient with the
-        /// measured one at the same thrust coefficient. `--collective` is the pitch at 0.75 R.
+        #[arg(help = ui_text::tr!("cli_args.hover_rotor_althoff_help"))]
         #[arg(long)]
         althoff: bool,
     },
-    /// ADV-11: write a converging-diverging nozzle (planar half-nozzle, inviscid rhoCentralFoam,
-    /// total-pressure inlet, supersonic exit) into CASE from the nozzle pressure ratio and the
-    /// ambient conditions. Run `blockMesh` and `rhoCentralFoam` there, then the same command with
-    /// `--report` prints the exit-plane thrust and mass flow against the isentropic calculation.
-    /// Exit 0 on success, 1 when an input is invalid or the run is missing (stderr names the fix).
+    // ADV-11
     NozzleCase {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.nozzle_case_case_help"))]
         case: std::path::PathBuf,
-        /// Read the solved case and print the thrust instead of writing the case.
+        #[arg(help = ui_text::tr!("cli_args.nozzle_case_report_help"))]
         #[arg(long)]
         report: bool,
-        /// Total pressure over ambient pressure (default: the design ratio of the area ratio).
+        #[arg(help = ui_text::tr!("cli_args.nozzle_case_pressure_ratio_help"))]
         #[arg(long)]
         pressure_ratio: Option<f64>,
-        /// Ambient pressure, Pa (default 101325).
+        #[arg(help = ui_text::tr!("cli_args.nozzle_case_ambient_pressure_help"))]
         #[arg(long, value_name = "PA")]
         ambient_pressure: Option<f64>,
-        /// Exit over throat area ratio (default 2).
+        #[arg(help = ui_text::tr!("cli_args.nozzle_case_area_ratio_help"))]
         #[arg(long)]
         area_ratio: Option<f64>,
-        /// Add the free jet: its length beyond the exit, in exit half-heights (default 0: none).
+        #[arg(help = ui_text::tr!("cli_args.nozzle_case_plume_length_help"))]
         #[arg(long, value_name = "HEIGHTS")]
         plume_length: Option<f64>,
-        /// With a plume, the half-height of the ambient region, in exit half-heights (default 4).
+        #[arg(help = ui_text::tr!("cli_args.nozzle_case_plume_height_help"))]
         #[arg(long, value_name = "HEIGHTS")]
         plume_height: Option<f64>,
     },
-    /// ADV-09: write a 1D acoustic pulse case (`rhoCentralFoam`, still air, a 100 Pa pulse
-    /// running toward the outlet) into CASE with the outlet condition under test. Run `blockMesh`
-    /// and `rhoCentralFoam` in the folder, then `orion pulse-case CASE --report` (same options)
-    /// prints the outgoing and reflected amplitudes. Exit 0 on success, 1 when an input is
-    /// invalid or the run is missing (stderr names the fix), 2 for an unknown outlet name.
+    // ADV-09
     PulseCase {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.pulse_case_case_help"))]
         case: std::path::PathBuf,
-        /// non-reflecting (waveTransmissive on p, U and T), fixed-pressure or supersonic.
+        #[arg(help = ui_text::tr!("cli_args.pulse_case_outlet_help"))]
         #[arg(long, default_value = "non-reflecting")]
         outlet: String,
-        /// Relaxation length of the non-reflecting outlet, m.
+        #[arg(help = ui_text::tr!("cli_args.pulse_case_relaxation_length_help"))]
         #[arg(long, value_name = "M", default_value_t = 1.0)]
         relaxation_length: f64,
-        /// Read the solved case's probe and print the reflection instead of writing the case.
+        #[arg(help = ui_text::tr!("cli_args.pulse_case_report_help"))]
         #[arg(long)]
         report: bool,
     },
-    /// ADV-30: write a 1D channel (`simpleFoam`, laminar air) with a Darcy-Forchheimer porous
-    /// zone, or with `--screen-k` a screen of that loss coefficient, into CASE and print the
-    /// analytic pressure drop. After `blockMesh` and `simpleFoam`, the same command with
-    /// `--report` prints the measured drop and its difference. Exit 0 on success, 1 when an input
-    /// is invalid or the run is missing (stderr names the fix).
+    // ADV-30
     PorousCase {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.porous_case_case_help"))]
         case: std::path::PathBuf,
-        /// Darcy coefficient d, 1/m^2.
+        #[arg(help = ui_text::tr!("cli_args.porous_case_darcy_help"))]
         #[arg(long, value_name = "PER_M2", default_value_t = 1.0e6)]
         darcy: f64,
-        /// Forchheimer coefficient f, 1/m.
+        #[arg(help = ui_text::tr!("cli_args.porous_case_forchheimer_help"))]
         #[arg(long, value_name = "PER_M", default_value_t = 100.0)]
         forchheimer: f64,
-        /// Zone length along the flow, m (at least 3 cells of 5 mm).
+        #[arg(help = ui_text::tr!("cli_args.porous_case_zone_length_help"))]
         #[arg(long, value_name = "M", default_value_t = 0.2)]
         zone_length: f64,
-        /// Model a screen of this loss coefficient K instead (d 0, f K / zone length).
+        #[arg(help = ui_text::tr!("cli_args.porous_case_screen_k_help"))]
         #[arg(long, value_name = "K")]
         screen_k: Option<f64>,
-        /// Velocity through the channel, m/s.
+        #[arg(help = ui_text::tr!("cli_args.porous_case_velocity_help"))]
         #[arg(long, value_name = "M_S", default_value_t = 1.0)]
         velocity: f64,
-        /// Read the solved case's probes and print the measured drop.
+        #[arg(help = ui_text::tr!("cli_args.porous_case_report_help"))]
         #[arg(long)]
         report: bool,
     },
-    /// ADV-17: write a 2D flat-terrain case (`simpleFoam`, k-epsilon, rough ground) with an
-    /// atmospheric boundary layer (log-law) inlet into CASE, and print the friction velocity and
-    /// the log-law speed at 10 heights. Run `blockMesh` and `simpleFoam` in the folder afterwards.
-    /// Exit 0 when written, 1 when an input is invalid (stderr names each problem and the fix).
+    // ADV-17
     AblCase {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.abl_case_case_help"))]
         case: std::path::PathBuf,
-        /// Reference speed, m/s.
+        #[arg(help = ui_text::tr!("cli_args.abl_case_u_ref_help"))]
         #[arg(long, value_name = "M_S", default_value_t = 10.0)]
         u_ref: f64,
-        /// Height of the reference speed, m.
+        #[arg(help = ui_text::tr!("cli_args.abl_case_z_ref_help"))]
         #[arg(long, value_name = "M", default_value_t = 20.0)]
         z_ref: f64,
-        /// Aerodynamic roughness length, m (open grass 0.03, farmland 0.1, suburbs 0.5).
+        #[arg(help = ui_text::tr!("cli_args.abl_case_z0_help"))]
         #[arg(long, value_name = "M", default_value_t = 0.1)]
         z0: f64,
-        /// Displacement height, m.
+        #[arg(help = ui_text::tr!("cli_args.abl_case_displacement_help"))]
         #[arg(long, value_name = "M", default_value_t = 0.0)]
         displacement: f64,
     },
-    /// ADV-29: write a conjugate heat transfer case, a heated plate (solid) under a layer of
-    /// still air, into CASE and print the analytic surface and heated-face temperatures. Run
-    /// `blockMesh`, `splitMeshRegions -cellZones -overwrite` and `chtMultiRegionSimpleFoam`,
-    /// then the same command with `--report` prints the solved temperatures against them. Exit 0
-    /// on success, 1 when an input is invalid or the run is missing (stderr names the fix).
+    // ADV-29
     HeatedPlate {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.heated_plate_case_help"))]
         case: std::path::PathBuf,
-        /// Heat flux into the plate's bottom, W/m^2.
+        #[arg(help = ui_text::tr!("cli_args.heated_plate_heat_flux_help"))]
         #[arg(long, value_name = "W_M2", default_value_t = 1000.0)]
         heat_flux: f64,
-        /// Plate thickness, m.
+        #[arg(help = ui_text::tr!("cli_args.heated_plate_solid_thickness_help"))]
         #[arg(long, value_name = "M", default_value_t = 0.01)]
         solid_thickness: f64,
-        /// Plate conductivity, W/(m K).
+        #[arg(help = ui_text::tr!("cli_args.heated_plate_solid_conductivity_help"))]
         #[arg(long, value_name = "W_MK", default_value_t = 1.0)]
         solid_conductivity: f64,
-        /// Air layer thickness, m.
+        #[arg(help = ui_text::tr!("cli_args.heated_plate_fluid_thickness_help"))]
         #[arg(long, value_name = "M", default_value_t = 0.002)]
         fluid_thickness: f64,
-        /// Read the solved case and print the temperatures.
+        #[arg(help = ui_text::tr!("cli_args.heated_plate_report_help"))]
         #[arg(long)]
         report: bool,
     },
-    /// ADV-35: the scalar flow into and out of a solved pipe case with a passive scalar
-    /// (`orion pipe-case --tracer-core`): both flows and their balance error in percent. Exit 0
-    /// when it can be read, 1 when the case has no solved scalar (stderr names the next step).
+    // ADV-35
     ScalarBalance {
-        /// The solved case folder.
+        #[arg(help = ui_text::tr!("cli_args.scalar_balance_case_help"))]
         case: std::path::PathBuf,
-        /// The scalar's field name.
+        #[arg(help = ui_text::tr!("cli_args.scalar_balance_name_help"))]
         #[arg(long, default_value = "tracer")]
         name: String,
     },
-    /// ADV-37: write a 90 degree pipe bend with straight pipes before and after it (an O-grid
-    /// `blockMesh` case, `docs/pipe-flow.md`) into CASE, for turbulent water or air flow; prints
-    /// the Reynolds number and the straight pipe's Moody friction factor. Exit 0 when the files
-    /// were written, 1 when an input is invalid (stderr names each problem and the fix), 2 for an
-    /// invalid invocation.
+    // ADV-37
     BendCase {
-        /// The case folder to write into.
+        #[arg(help = ui_text::tr!("cli_args.bend_case_case_help"))]
         case: std::path::PathBuf,
-        /// Pipe inner diameter, m.
+        #[arg(help = ui_text::tr!("cli_args.bend_case_diameter_help"))]
         #[arg(long, value_name = "M")]
         diameter: f64,
-        /// Centre-line radius of the bend, m (at least the diameter).
+        #[arg(help = ui_text::tr!("cli_args.bend_case_bend_radius_help"))]
         #[arg(long, value_name = "M")]
         bend_radius: f64,
-        /// Length of the straight pipe before the bend, m.
+        #[arg(help = ui_text::tr!("cli_args.bend_case_inlet_length_help"))]
         #[arg(long, value_name = "M")]
         inlet_length: f64,
-        /// Length of the straight pipe after the bend, m.
+        #[arg(help = ui_text::tr!("cli_args.bend_case_outlet_length_help"))]
         #[arg(long, value_name = "M")]
         outlet_length: f64,
-        /// Volume flow rate, m3/s.
+        #[arg(help = ui_text::tr!("cli_args.bend_case_flow_rate_help"))]
         #[arg(long, value_name = "M3_S")]
         flow_rate: f64,
-        /// Fluid of the library: `water` (default) or `air`.
+        #[arg(help = ui_text::tr!("cli_args.bend_case_fluid_help"))]
         #[arg(long, value_name = "NAME")]
         fluid: Option<String>,
     },
-    /// ADV-37 / NUM-03: read a solved case and print the mass flow of each inlet and outlet patch,
-    /// the mass flow balance error, the momentum balance (and, with `--compressible`, the energy
-    /// balance) with its imbalance in percent and, with `--from` and `--to`, the static and total pressure drop
-    /// and the loss coefficient between two patches (needs the `surfaceAverage_<patch>` outputs of
-    /// the run). Exit 0 when printed, 1 when the case cannot give them (stderr names the problem
-    /// and the next action), 2 for an invalid invocation.
+    // ADV-37, NUM-03
     FlowBalance {
-        /// The solved case folder.
+        #[arg(help = ui_text::tr!("cli_args.flow_balance_case_help"))]
         case: std::path::PathBuf,
-        /// Fluid density, kg/m3 (for the incompressible solvers' kinematic flux and pressure).
+        #[arg(help = ui_text::tr!("cli_args.flow_balance_density_help"))]
         #[arg(long, value_name = "KG_M3", default_value_t = 1.0)]
         density: f64,
-        /// The case is from a compressible solver (its flux is kg/s and its pressure Pa, so keep
-        /// the default density of 1): the energy balance is computed too.
+        #[arg(help = ui_text::tr!("cli_args.flow_balance_compressible_help"))]
         #[arg(long)]
         compressible: bool,
-        /// The patch the flow enters through, for the pressure drop.
+        #[arg(help = ui_text::tr!("cli_args.flow_balance_from_help"))]
         #[arg(long, requires = "to")]
         from: Option<String>,
-        /// The patch the flow leaves through.
+        #[arg(help = ui_text::tr!("cli_args.flow_balance_to_help"))]
         #[arg(long, requires = "from")]
         to: Option<String>,
-        /// NUM-16: also compare the force on the walls along this direction (x, y, z or three
-        /// numbers such as 1,0,0): its pressure part, viscous part and total by the surface
-        /// integral, the total by the momentum balance, and how far apart the two are.
+        // NUM-16
+        #[arg(help = ui_text::tr!("cli_args.flow_balance_force_direction_help"))]
         #[arg(long, value_name = "DIR")]
         force_direction: Option<String>,
-        /// NUM-16: the method whose total is reported as the selected one: `surface` (default)
-        /// or `momentum`.
+        // NUM-16
+        #[arg(help = ui_text::tr!("cli_args.flow_balance_force_method_help"))]
         #[arg(long, value_name = "METHOD", default_value = "surface")]
         force_method: String,
     },
-    /// MIL-08: compute the static stability and control derivatives of a finished study (a
-    /// sweep over angle of attack, sideslip or a control deflection) and write them with their
-    /// axis systems, sign convention and reference values. Exit 0 when OUT was written, 1 when
-    /// the study cannot give them (stderr names the problem and the next action; nothing is
-    /// written), 2 for an invalid invocation.
+    // MIL-08
     StudyDerivatives {
-        /// The study folder (`<project name>.study`).
+        #[arg(help = ui_text::tr!("cli_args.study_derivatives_study_help"))]
         study: std::path::PathBuf,
-        /// The CSV to write.
+        #[arg(help = ui_text::tr!("cli_args.study_derivatives_out_help"))]
         #[arg(long, value_name = "FILE")]
         out: std::path::PathBuf,
-        /// The swept parameter: `alpha`, `beta`, or a control surface's name.
+        #[arg(help = ui_text::tr!("cli_args.study_derivatives_sweep_help"))]
         #[arg(long, value_name = "PARAMETER", default_value = "alpha")]
         sweep: String,
-        /// The study parameter holding each case's angle of attack (degrees).
+        #[arg(help = ui_text::tr!("cli_args.study_derivatives_alpha_param_help"))]
         #[arg(long, value_name = "PARAMETER", default_value = "alpha")]
         alpha_param: String,
-        /// The study parameter holding each case's sideslip (degrees).
+        #[arg(help = ui_text::tr!("cli_args.study_derivatives_beta_param_help"))]
         #[arg(long, value_name = "PARAMETER", default_value = "beta")]
         beta_param: String,
-        /// The reference angle of attack the stability and wind axes are fixed at, degrees.
+        #[arg(help = ui_text::tr!("cli_args.study_derivatives_alpha0_help"))]
         #[arg(
             long,
             value_name = "DEG",
@@ -1683,7 +1270,7 @@ pub enum Command {
             allow_negative_numbers = true
         )]
         alpha0: f64,
-        /// The reference sideslip the wind axes are fixed at, degrees.
+        #[arg(help = ui_text::tr!("cli_args.study_derivatives_beta0_help"))]
         #[arg(
             long,
             value_name = "DEG",
@@ -1691,363 +1278,292 @@ pub enum Command {
             allow_negative_numbers = true
         )]
         beta0: f64,
-        /// The axis systems to report (comma separated).
+        #[arg(help = ui_text::tr!("cli_args.study_derivatives_axes_help"))]
         #[arg(long, value_name = "A,B", value_delimiter = ',', default_value = "stability,body", value_parser = ["body", "stability", "wind"])]
         axes: Vec<String>,
     },
-    /// NUM-11: write a Latin hypercube design (a simple uncertainty-propagation sample) over the
-    /// parameters given with `--var`, as a CSV of `--samples` rows, one column per parameter.
-    ///
-    /// `--var alpha=-2:8` is uniform between the two limits; `--var speed=normal:40:2` is normal
-    /// with that mean and standard deviation. Each parameter's range is cut into `--samples`
-    /// equally likely strata, each used once, and the columns are paired so they are nearly
-    /// uncorrelated; the same `--seed` gives the same design. The sample has exactly each
-    /// parameter's mean and variance. Run the rows as an explicit-list study, then
-    /// `orion propagate-uncertainty` gives the output's mean and variance. Exit 0 when OUT was
-    /// written, 1 when the design is invalid or OUT cannot be written, 2 for an invalid
-    /// invocation.
+    // NUM-11
+    #[command(long_about = ui_text::tr!("cli_args.lhs_design_long_about"))]
     LhsDesign {
-        /// A sampled parameter: NAME=LOW:HIGH or NAME=normal:MEAN:STDDEV (repeat for each).
+        #[arg(help = ui_text::tr!("cli_args.lhs_design_vars_help"))]
         #[arg(long = "var", value_name = "SPEC", required = true)]
         vars: Vec<String>,
-        /// The number of samples (cases).
+        #[arg(help = ui_text::tr!("cli_args.lhs_design_samples_help"))]
         #[arg(long, value_name = "N", default_value_t = 100)]
         samples: usize,
-        /// The random seed.
+        #[arg(help = ui_text::tr!("cli_args.lhs_design_seed_help"))]
         #[arg(long, value_name = "N", default_value_t = 1)]
         seed: u64,
-        /// The CSV to write.
+        #[arg(help = ui_text::tr!("cli_args.lhs_design_out_help"))]
         #[arg(long, value_name = "FILE")]
         out: std::path::PathBuf,
     },
-    /// NUM-11: the mean and variance of one coefficient over the finished cases of a study that
-    /// ran a Latin hypercube design. stdout gets one line. Exit 0 on success, 1 when the study
-    /// cannot be read or has fewer than 2 results, 2 for an invalid invocation.
+    // NUM-11
     PropagateUncertainty {
-        /// The study folder (`<project name>.study`).
+        #[arg(help = ui_text::tr!("cli_args.propagate_uncertainty_study_help"))]
         study: std::path::PathBuf,
-        /// The coefficient column, for example `Cd`.
+        #[arg(help = ui_text::tr!("cli_args.propagate_uncertainty_coefficient_help"))]
         #[arg(long, value_name = "NAME")]
         coefficient: String,
     },
-    /// INT-12: optimize parameters against an objective, with a fixed number of evaluations.
-    ///
-    /// `--var alpha=-2:8` gives each parameter's bounds. Every evaluation runs the program given
-    /// with `--evaluator` (plus each `--evaluator-arg`), which receives the parameters as
-    /// `NAME=VALUE` arguments and writes the objective to minimize as the last line of its
-    /// output (it can run a solver case: see `orion branch-case`). The search is ORION's
-    /// built-in Nelder-Mead simplex, or, with `--tool`, an open-source optimizer or
-    /// design-of-experiments program that talks to ORION in JSON lines on its standard input and
-    /// output (the protocol is in the study crate's `optimize` module documentation). stdout gets
-    /// every evaluation and the best one as CSV; `--out` also writes it. Exit 0 on success, 1
-    /// when an evaluation or the tool fails, 2 for an invalid invocation.
+    // INT-12
+    #[command(long_about = ui_text::tr!("cli_args.optimize_long_about"))]
     Optimize {
-        /// A parameter and its bounds: NAME=LOW:HIGH (repeat for each).
+        #[arg(help = ui_text::tr!("cli_args.optimize_vars_help"))]
         #[arg(long = "var", value_name = "SPEC", required = true)]
         vars: Vec<String>,
-        /// The evaluator program.
+        #[arg(help = ui_text::tr!("cli_args.optimize_evaluator_help"))]
         #[arg(long, value_name = "PROGRAM")]
         evaluator: String,
-        /// An argument for the evaluator, before the parameters (repeatable).
+        #[arg(help = ui_text::tr!("cli_args.optimize_evaluator_args_help"))]
         #[arg(long = "evaluator-arg", value_name = "ARG", allow_hyphen_values = true)]
         evaluator_args: Vec<String>,
-        /// The number of evaluations.
+        #[arg(help = ui_text::tr!("cli_args.optimize_evals_help"))]
         #[arg(long, value_name = "N", default_value_t = 20)]
         evals: usize,
-        /// Stop early when every simplex vertex is within this of the best, in every parameter's
-        /// own unit (built-in optimizer only; 0 uses all evaluations).
+        #[arg(help = ui_text::tr!("cli_args.optimize_tolerance_help"))]
         #[arg(long, value_name = "TOL", default_value_t = 0.0)]
         tolerance: f64,
-        /// An external optimizer program to search instead of the built-in one.
+        #[arg(help = ui_text::tr!("cli_args.optimize_tool_help"))]
         #[arg(long, value_name = "PROGRAM")]
         tool: Option<String>,
-        /// An argument for the external optimizer (repeatable).
+        #[arg(help = ui_text::tr!("cli_args.optimize_tool_args_help"))]
         #[arg(long = "tool-arg", value_name = "ARG", allow_hyphen_values = true)]
         tool_args: Vec<String>,
-        /// Also write the evaluations to this CSV.
+        #[arg(help = ui_text::tr!("cli_args.optimize_out_help"))]
         #[arg(long, value_name = "FILE")]
         out: Option<std::path::PathBuf>,
     },
-    /// INT-14: build a surrogate table of one coefficient from a finished study (cubic radial
-    /// basis interpolation with a linear trend over the study's varied parameters) and print its
-    /// model error: each case predicted from all the others (leave one out), as a percent of the
-    /// coefficient's range and of its own value. With `--at alpha=3,flap=7` it also prints the
-    /// surrogate's value there (and says when that is outside the study's range). `--table`
-    /// writes the cases with their leave-one-out errors. Exit 0 on success, 1 when the study
-    /// cannot give a surrogate, 2 for an invalid invocation.
+    // INT-14
     Surrogate {
-        /// The study folder (`<project name>.study`).
+        #[arg(help = ui_text::tr!("cli_args.surrogate_study_help"))]
         study: std::path::PathBuf,
-        /// The coefficient column, for example `Cl`.
+        #[arg(help = ui_text::tr!("cli_args.surrogate_coefficient_help"))]
         #[arg(long, value_name = "NAME")]
         coefficient: String,
-        /// The parameters to interpolate over, comma separated (default: every varied one).
+        #[arg(help = ui_text::tr!("cli_args.surrogate_params_help"))]
         #[arg(long, value_name = "A,B", value_delimiter = ',')]
         params: Vec<String>,
-        /// A point to predict: NAME=VALUE,NAME=VALUE.
+        #[arg(help = ui_text::tr!("cli_args.surrogate_at_help"))]
         #[arg(long, value_name = "POINT", allow_hyphen_values = true)]
         at: Option<String>,
-        /// Write the cases and their leave-one-out errors to this CSV.
+        #[arg(help = ui_text::tr!("cli_args.surrogate_table_help"))]
         #[arg(long, value_name = "FILE")]
         table: Option<std::path::PathBuf>,
     },
-    /// PRJ-02: write a ready-made case template into CASE (made if missing): `external-aero`
-    /// (a NACA 0012 at 4 degrees, kOmegaSST), `internal-flow` (a straight water pipe) or
-    /// `icing-prep` (a cylinder in a 50 m/s stream, with `droplets.json` for the droplet
-    /// tracking). Each runs with `blockMesh` and `simpleFoam` and no edit. `--list` prints the
-    /// templates. stdout gets `template`, `cells` and each `step`; exit 0 when written, 1 when the
-    /// folder holds another case (stderr names the fix; nothing is overwritten), 2 for an invalid
-    /// invocation (an unknown template).
+    // PRJ-02
     NewCase {
-        /// The case folder to write into.
+        #[arg(help = ui_text::tr!("cli_args.new_case_case_help"))]
         #[arg(required_unless_present = "list")]
         case: Option<std::path::PathBuf>,
-        /// `external-aero`, `internal-flow` or `icing-prep`, or `plugin:<plugin>/<template>`
-        /// for a solver template a plugin adds (see `orion plugins`).
+        #[arg(help = ui_text::tr!("cli_args.new_case_template_help"))]
         #[arg(long, value_name = "NAME", required_unless_present = "list")]
         template: Option<String>,
-        /// Print the templates, those of installed plugins too, and exit.
+        #[arg(help = ui_text::tr!("cli_args.new_case_list_help"))]
         #[arg(long)]
         list: bool,
-        /// The plugins folder, instead of `%APPDATA%\ORION\plugins` (or `ORION_PLUGINS`).
+        #[arg(help = ui_text::tr!("cli_args.new_case_plugins_help"))]
         #[arg(long, value_name = "DIR")]
         plugins: Option<std::path::PathBuf>,
     },
-    /// INT-05: list the plugins installed in the plugins folder and what each adds (solver
-    /// templates for `orion new-case`, mesh recipes for `orion apply-mesh-recipe`), then the
-    /// problems found: a plugin folder that cannot be read, a part that did not load, or a kind
-    /// this version does not read. A plugin is a folder of plain files with a `plugin.toml`; it
-    /// holds no code. stdout gets one line per plugin part. Exit 0 always (a problem is a line on
-    /// stderr, not a failure).
+    // INT-05
     Plugins {
-        /// The plugins folder, instead of `%APPDATA%\ORION\plugins` (or `ORION_PLUGINS`).
+        #[arg(help = ui_text::tr!("cli_args.plugins_plugins_help"))]
         #[arg(long, value_name = "DIR")]
         plugins: Option<std::path::PathBuf>,
     },
-    /// INT-05: apply a mesh recipe that a plugin adds to CASE: the recipe's files are copied into
-    /// the case's system folder (a blockMeshDict, for one). A file already there is never
-    /// replaced unless `--replace` is given. stdout gets `recipe` and each `step`. Exit 0 on
-    /// success, 1 when the case cannot take it (stderr names the fix), 2 for an unknown recipe.
+    // INT-05
     ApplyMeshRecipe {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.apply_mesh_recipe_case_help"))]
         case: std::path::PathBuf,
-        /// The recipe, as `<plugin>/<recipe>` (see `orion plugins`).
+        #[arg(help = ui_text::tr!("cli_args.apply_mesh_recipe_recipe_help"))]
         recipe: String,
-        /// Replace files the case already has.
+        #[arg(help = ui_text::tr!("cli_args.apply_mesh_recipe_replace_help"))]
         #[arg(long)]
         replace: bool,
-        /// The plugins folder, instead of `%APPDATA%\ORION\plugins` (or `ORION_PLUGINS`).
+        #[arg(help = ui_text::tr!("cli_args.apply_mesh_recipe_plugins_help"))]
         #[arg(long, value_name = "DIR")]
         plugins: Option<std::path::PathBuf>,
     },
-    /// PRJ-10: add a note or tags to a project, one of its study cases or one of its runs, or show
-    /// them. They are kept in `NAME.notes.json` beside the project file and found by `orion
-    /// search`. `--on project` (the default), `--on case:case-004` or `--on run:run-1`; `--text`
-    /// replaces the note (an empty text clears it); `--add-tag` and `--remove-tag` can be
-    /// repeated. With none of the three, the note and tags are printed. Exit 0 on success, 1 when
-    /// the project has no project file in DIR, a tag or note is invalid, or the file cannot be
-    /// written (stderr names the fix; nothing is written), 2 for an invalid invocation.
+    // PRJ-10
     Note {
-        /// The folder holding the project file (`NAME.orion.json`).
+        #[arg(help = ui_text::tr!("cli_args.note_dir_help"))]
         dir: std::path::PathBuf,
-        /// The project's name.
+        #[arg(help = ui_text::tr!("cli_args.note_name_help"))]
         name: String,
-        /// What the note is on: `project`, `case:<folder>` or `run:<id>`.
+        #[arg(help = ui_text::tr!("cli_args.note_on_help"))]
         #[arg(long, value_name = "WHAT", default_value = "project")]
         on: String,
-        /// The note text (replaces any note; empty clears it).
+        #[arg(help = ui_text::tr!("cli_args.note_text_help"))]
         #[arg(long, value_name = "TEXT")]
         text: Option<String>,
-        /// A tag to add (repeatable).
+        #[arg(help = ui_text::tr!("cli_args.note_add_tags_help"))]
         #[arg(long = "add-tag", value_name = "TAG")]
         add_tags: Vec<String>,
-        /// A tag to remove (repeatable).
+        #[arg(help = ui_text::tr!("cli_args.note_remove_tags_help"))]
         #[arg(long = "remove-tag", value_name = "TAG")]
         remove_tags: Vec<String>,
     },
-    /// PRJ-11: search the projects in DIR, their study cases and their runs by name, tag, date or
-    /// solver; the notes (PRJ-10) are searched too. Every option given must match. stdout gets
-    /// one tab-separated line per match (kind, project, id, date, solver, tags, label or first
-    /// line of the note) and then the count. Exit 0 (also for no match), 1 when DIR cannot be
-    /// read or a date is invalid, 2 for an invalid invocation.
+    // PRJ-11, PRJ-10
     Search {
-        /// The folder holding the projects.
+        #[arg(help = ui_text::tr!("cli_args.search_dir_help"))]
         dir: std::path::PathBuf,
-        /// Words that must all appear (any case) in the name, label, id, tags or notes.
+        #[arg(help = ui_text::tr!("cli_args.search_text_help"))]
         #[arg(long, value_name = "WORDS", default_value = "")]
         text: String,
-        /// A tag the item must carry (repeatable; all must match).
+        #[arg(help = ui_text::tr!("cli_args.search_tags_help"))]
         #[arg(long = "tag", value_name = "TAG")]
         tags: Vec<String>,
-        /// The solver the item's controlDict names, for example `simpleFoam`.
+        #[arg(help = ui_text::tr!("cli_args.search_solver_help"))]
         #[arg(long, value_name = "SOLVER")]
         solver: Option<String>,
-        /// Only items dated on or after this day (YYYY-MM-DD).
+        #[arg(help = ui_text::tr!("cli_args.search_since_help"))]
         #[arg(long, value_name = "DATE")]
         since: Option<String>,
-        /// Only items dated on or before this day (YYYY-MM-DD).
+        #[arg(help = ui_text::tr!("cli_args.search_until_help"))]
         #[arg(long, value_name = "DATE")]
         until: Option<String>,
-        /// Only this kind: `project`, `case` or `run`.
+        #[arg(help = ui_text::tr!("cli_args.search_kind_help"))]
         #[arg(long, value_name = "KIND", value_parser = ["project", "case", "run"])]
         kind: Option<String>,
     },
-    /// INT-18: compress the stored time folders of a case (gzip, the form OpenFOAM reads), or
-    /// with `--restore` expand them again. The first and the latest time and small files stay
-    /// as they are. Without `--apply` nothing is changed: the command says what it would do.
-    /// A file is replaced only after the compressed copy reads back to the same bytes. Exit 0,
-    /// 1 when the folder is not a case or a file cannot be replaced.
+    // INT-18
     CompressCase {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.compress_case_case_help"))]
         case: std::path::PathBuf,
-        /// Do it (your consent); without it, only report.
+        #[arg(help = ui_text::tr!("cli_args.compress_case_apply_help"))]
         #[arg(long)]
         apply: bool,
-        /// Expand compressed files instead of compressing.
+        #[arg(help = ui_text::tr!("cli_args.compress_case_restore_help"))]
         #[arg(long)]
         restore: bool,
     },
-    /// INT-17: make a case write only the data you choose: cutting planes of the named fields
-    /// every `--every` steps (VTK in `postProcessing/inSituSlices`), and the full fields once at
-    /// the end of the run (or every `--full-every` steps), so a large case does not fill the
-    /// disk. `--off` removes the slices and puts the earlier write settings back. Exit 0, 1
-    /// when the case cannot be changed, 2 for an invalid invocation.
+    // INT-17
     InSituCase {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.in_situ_case_case_help"))]
         case: std::path::PathBuf,
-        /// A cutting plane: `NAME=PX,PY,PZ:NX,NY,NZ` (a point on it, then its normal). Repeat.
+        #[arg(help = ui_text::tr!("cli_args.in_situ_case_slices_help"))]
         #[arg(long = "slice", value_name = "NAME=P:N")]
         slices: Vec<String>,
-        /// A field to sample on every slice (repeat, or comma separated).
+        #[arg(help = ui_text::tr!("cli_args.in_situ_case_fields_help"))]
         #[arg(long = "field", value_name = "FIELD", value_delimiter = ',')]
         fields: Vec<String>,
-        /// Write the slices every this many time steps.
+        #[arg(help = ui_text::tr!("cli_args.in_situ_case_every_help"))]
         #[arg(long, value_name = "STEPS", default_value_t = 50)]
         every: u32,
-        /// Write the full fields every this many steps instead of once, at the end.
+        #[arg(help = ui_text::tr!("cli_args.in_situ_case_full_every_help"))]
         #[arg(long, value_name = "STEPS")]
         full_every: Option<u32>,
-        /// Remove the slices and put the earlier write settings back.
+        #[arg(help = ui_text::tr!("cli_args.in_situ_case_off_help"))]
         #[arg(long)]
         off: bool,
     },
-    /// INT-15: write a Slurm or PBS job script (`job.slurm`, `job.pbs`) into a case: decompose,
-    /// run the solver under `mpirun`, reconstruct. Every value is checked; nothing is run.
-    /// Exit 0, 1 when the script cannot be written, 2 for an invalid value.
+    // INT-15
     ClusterJob {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.cluster_job_case_help"))]
         case: std::path::PathBuf,
-        /// `slurm` or `pbs`.
+        #[arg(help = ui_text::tr!("cli_args.cluster_job_scheduler_help"))]
         #[arg(long, value_name = "SCHEDULER", value_parser = ["slurm", "pbs"])]
         scheduler: String,
-        /// MPI ranks in all (the case's `decomposeParDict` must name the same number).
+        #[arg(help = ui_text::tr!("cli_args.cluster_job_ranks_help"))]
         #[arg(long, value_name = "N", default_value_t = 1)]
         ranks: u32,
-        /// Nodes the ranks are spread over.
+        #[arg(help = ui_text::tr!("cli_args.cluster_job_nodes_help"))]
         #[arg(long, value_name = "N", default_value_t = 1)]
         nodes: u32,
-        /// Wall time, `HH:MM:SS`.
+        #[arg(help = ui_text::tr!("cli_args.cluster_job_wall_time_help"))]
         #[arg(long, value_name = "HH:MM:SS", default_value = "01:00:00")]
         wall_time: String,
-        /// The queue (Slurm: partition).
+        #[arg(help = ui_text::tr!("cli_args.cluster_job_queue_help"))]
         #[arg(long, value_name = "NAME")]
         queue: Option<String>,
-        /// The account to charge.
+        #[arg(help = ui_text::tr!("cli_args.cluster_job_account_help"))]
         #[arg(long, value_name = "NAME")]
         account: Option<String>,
-        /// The solver application.
+        #[arg(help = ui_text::tr!("cli_args.cluster_job_solver_help"))]
         #[arg(long, value_name = "APP", default_value = "simpleFoam")]
         solver: String,
-        /// OpenFOAM's `etc/bashrc` on the cluster.
+        #[arg(help = ui_text::tr!("cli_args.cluster_job_bashrc_help"))]
         #[arg(
             long,
             value_name = "PATH",
             default_value = "/opt/openfoam2406/etc/bashrc"
         )]
         bashrc: String,
-        /// The job's name; the case folder's name when omitted.
+        #[arg(help = ui_text::tr!("cli_args.cluster_job_name_help"))]
         #[arg(long, value_name = "NAME")]
         name: Option<String>,
     },
-    /// RUN-14: run a case on a Slurm or PBS cluster over SSH: write the job script, copy the case
-    /// to `HOST:FOLDER`, submit it, follow the job and print one `residual ...` line per
-    /// iteration as the solver log grows on the cluster (the log is mirrored to the case's
-    /// `log.<solver>`), then copy the case back. Exit 0 when the job completes, 1 when the
-    /// cluster or the job fails, 2 for an invalid value.
+    // RUN-14
     ClusterRun {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.cluster_run_case_help"))]
         case: std::path::PathBuf,
-        /// The cluster folder the case goes into: `USER@HOST:FOLDER`.
+        #[arg(help = ui_text::tr!("cli_args.cluster_run_to_help"))]
         #[arg(long, value_name = "HOST:FOLDER")]
         to: String,
-        /// `slurm` or `pbs`.
+        #[arg(help = ui_text::tr!("cli_args.cluster_run_scheduler_help"))]
         #[arg(long, value_name = "SCHEDULER", value_parser = ["slurm", "pbs"])]
         scheduler: String,
-        /// MPI ranks in all (the case's `decomposeParDict` must name the same number).
+        #[arg(help = ui_text::tr!("cli_args.cluster_run_ranks_help"))]
         #[arg(long, value_name = "N", default_value_t = 1)]
         ranks: u32,
-        /// Nodes the ranks are spread over.
+        #[arg(help = ui_text::tr!("cli_args.cluster_run_nodes_help"))]
         #[arg(long, value_name = "N", default_value_t = 1)]
         nodes: u32,
-        /// Wall time, `HH:MM:SS`.
+        #[arg(help = ui_text::tr!("cli_args.cluster_run_wall_time_help"))]
         #[arg(long, value_name = "HH:MM:SS", default_value = "01:00:00")]
         wall_time: String,
-        /// The queue (Slurm: partition).
+        #[arg(help = ui_text::tr!("cli_args.cluster_run_queue_help"))]
         #[arg(long, value_name = "NAME")]
         queue: Option<String>,
-        /// The account to charge.
+        #[arg(help = ui_text::tr!("cli_args.cluster_run_account_help"))]
         #[arg(long, value_name = "NAME")]
         account: Option<String>,
-        /// The solver application; the case's `application` when omitted.
+        #[arg(help = ui_text::tr!("cli_args.cluster_run_solver_help"))]
         #[arg(long, value_name = "APP")]
         solver: Option<String>,
-        /// OpenFOAM's `etc/bashrc` on the cluster.
+        #[arg(help = ui_text::tr!("cli_args.cluster_run_bashrc_help"))]
         #[arg(
             long,
             value_name = "PATH",
             default_value = "/opt/openfoam2406/etc/bashrc"
         )]
         bashrc: String,
-        /// Seconds between looks at the cluster.
+        #[arg(help = ui_text::tr!("cli_args.cluster_run_poll_seconds_help"))]
         #[arg(long, value_name = "SECONDS", default_value_t = 2)]
         poll_seconds: u64,
     },
-    /// INT-15: copy a case folder to a cluster folder (`HOST:FOLDER`, with `scp`). Exit 0, 1
-    /// when the copy fails, 2 for an invalid place.
+    // INT-15
     ClusterPush {
-        /// The case folder.
+        #[arg(help = ui_text::tr!("cli_args.cluster_push_case_help"))]
         case: std::path::PathBuf,
-        /// The cluster folder the case goes into: `USER@HOST:FOLDER`.
+        #[arg(help = ui_text::tr!("cli_args.cluster_push_to_help"))]
         #[arg(long, value_name = "HOST:FOLDER")]
         to: String,
     },
-    /// INT-15: copy a case folder back from a cluster (`HOST:FOLDER/case`, with `scp`) into a
-    /// local folder. Exit 0, 1 when the copy fails, 2 for an invalid place.
+    // INT-15
     ClusterPull {
-        /// The cluster case folder: `USER@HOST:FOLDER/case`.
+        #[arg(help = ui_text::tr!("cli_args.cluster_pull_from_help"))]
         from: String,
-        /// The local folder it is copied into.
+        #[arg(help = ui_text::tr!("cli_args.cluster_pull_into_help"))]
         #[arg(long, value_name = "FOLDER")]
         into: std::path::PathBuf,
     },
-    /// INT-15: submit the job script in a cluster case folder (`ssh HOST`, then `sbatch` or
-    /// `qsub`). Exit 0 with the scheduler's answer, 1 when it fails, 2 for an invalid place.
+    // INT-15
     ClusterSubmit {
-        /// The cluster case folder: `USER@HOST:FOLDER/case`.
+        #[arg(help = ui_text::tr!("cli_args.cluster_submit_case_help"))]
         case: String,
-        /// `slurm` or `pbs`.
+        #[arg(help = ui_text::tr!("cli_args.cluster_submit_scheduler_help"))]
         #[arg(long, value_name = "SCHEDULER", value_parser = ["slurm", "pbs"])]
         scheduler: String,
     },
-    /// INT-24: print the last lines of the access log (`access.log` beside the settings): one
-    /// line per start and per cluster command, allowed or refused. Exit 0.
+    // INT-24
     AccessLog {
-        /// How many lines to print.
+        #[arg(help = ui_text::tr!("cli_args.access_log_lines_help"))]
         #[arg(long, value_name = "N", default_value_t = 50)]
         lines: usize,
     },
-    /// Initialize logging and exit — used by this epic's own tests to observe the startup
-    /// log line and level formatting without launching the GUI or depending on run-script.
+    #[command(about = ui_text::tr!("cli_args.self_check_logging_about"))]
     #[command(hide = true)]
     SelfCheckLogging,
 }
@@ -2149,26 +1665,21 @@ pub fn resolve_installation(
     extra.extend(saved.chosen.iter().cloned());
     let refuse = |exit_code, message: String| NoInstallation { exit_code, message };
     // Review fix: a missing or unreachable WSL is named as itself, never as "no installation".
-    let found =
-        match crate::screens::openfoam_settings::scan(probe, &extra) {
-            Ok(listing) => listing.installations(),
-            Err(wsl2_bridge::installation::ProbeError::WslMissing) => return Err(refuse(
+    let found = match crate::screens::openfoam_settings::scan(probe, &extra) {
+        Ok(listing) => listing.installations(),
+        Err(wsl2_bridge::installation::ProbeError::WslMissing) => {
+            return Err(refuse(
                 EXIT_OPERATIONAL_FAILURE,
-                "Error: WSL is not installed on this computer, so no OpenFOAM installation can \
-                 be found. Install WSL2 with OpenFOAM v2406 or OpenFOAM 11 in a distribution, \
-                 then run again."
-                    .to_string(),
-            )),
-            Err(e) => {
-                return Err(refuse(
-                    EXIT_OPERATIONAL_FAILURE,
-                    format!(
-                        "Error: the WSL2 distributions could not be listed ({e}). Check that WSL2 \
-                     works with 'wsl --list --verbose' in a terminal, then run again."
-                    ),
-                ))
-            }
-        };
+                ui_text::tr!("cli.error_wsl_is_not_installed_on").to_string(),
+            ))
+        }
+        Err(e) => {
+            return Err(refuse(
+                EXIT_OPERATIONAL_FAILURE,
+                ui_text::tr!("cli.error_the_wsl2_distributions_could_not", e = e),
+            ))
+        }
+    };
     if let Some(option) = option {
         if let Some(found) = option.split_once(':').and_then(|(distribution, version)| {
             found
@@ -2183,9 +1694,10 @@ pub fn resolve_installation(
         let keys: Vec<String> = found.iter().map(|i| i.key()).collect();
         return Err(refuse(
             EXIT_INVALID_INVOCATION,
-            format!(
-                "Error: OpenFOAM installation '{option}' was not found. Use one of: {}.",
-                keys.join(", ")
+            ui_text::tr!(
+                "cli.error_openfoam_installation_was_not_found",
+                option = option,
+                keys = keys.join(", ")
             ),
         ));
     }
@@ -2197,12 +1709,10 @@ pub fn resolve_installation(
             .ok_or_else(|| {
                 refuse(
                     EXIT_OPERATIONAL_FAILURE,
-                    format!(
-                        "Error: the chosen OpenFOAM installation '{}' at {} no longer exists. \
-                         Choose another in Settings > OpenFOAM, or pass --openfoam \
-                         <distribution>:<version>.",
-                        chosen.key(),
-                        chosen.path
+                    ui_text::tr!(
+                        "cli.error_the_chosen_openfoam_installation_at",
+                        key = chosen.key(),
+                        path = chosen.path
                     ),
                 )
             });
@@ -2212,18 +1722,14 @@ pub fn resolve_installation(
         [only] => Ok(only.clone()),
         _ => Err(refuse(
             EXIT_OPERATIONAL_FAILURE,
-            "Error: no OpenFOAM installation is chosen. Pass --openfoam \
-             <distribution>:<version>, or choose one in Settings > OpenFOAM."
-                .to_string(),
+            ui_text::tr!("cli.error_no_openfoam_installation_is_chosen").to_string(),
         )),
     }
 }
 
 /// TOR-04-8860YfY.
 fn none_found_message() -> String {
-    "Error: no OpenFOAM installation was found in any WSL2 distribution. Install OpenFOAM v2406 \
-     or OpenFOAM 11 in WSL2, then run again."
-        .to_string()
+    ui_text::tr!("cli.error_no_openfoam_installation_was_found").to_string()
 }
 
 /// Exit codes per TOR-01-WdZJz4m: 0 success, 1 operational failure, 2 invalid invocation.
@@ -2255,7 +1761,7 @@ pub fn export_case(case: &std::path::Path, dest: &std::path::Path) -> i32 {
         }
         Err(e) => {
             tracing::error!("export-case: {e}");
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -2264,7 +1770,7 @@ pub fn export_case(case: &std::path::Path, dest: &std::path::Path) -> i32 {
 /// PRJ-03: `orion branch-case <CASE> --out <DIR> --set name=value`. Returns the exit code.
 pub fn branch_case(case: &std::path::Path, out: &std::path::Path, set: &str) -> i32 {
     if let Err(e) = crate::branch_case::parse_change(set) {
-        eprintln!("Error: {e}");
+        eprintln!("{}", ui_text::tr!("cli.error", e = e));
         return EXIT_INVALID_INVOCATION;
     }
     match crate::branch_case::branch_case(case, out, set) {
@@ -2283,7 +1789,7 @@ pub fn branch_case(case: &std::path::Path, out: &std::path::Path, set: &str) -> 
         }
         Err(e) => {
             tracing::error!("branch-case: {e}");
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -2303,7 +1809,7 @@ pub fn import_evidence(package: &std::path::Path, dest: &std::path::Path) -> i32
         }
         Err(e) => {
             tracing::error!("import-evidence: {e}");
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -2319,13 +1825,17 @@ pub fn rollback(install_dir: Option<&std::path::Path>) -> i32 {
             .map(std::path::Path::to_path_buf)
     });
     let Some(folder) = folder else {
-        eprintln!(
-            "Error: ORION could not find its own install folder. Give it with --install-dir."
-        );
+        eprintln!("{}", ui_text::tr!("cli.error_orion_could_not_find_its"));
         return 1;
     };
     if release_update::previous_version(&folder).is_none() {
-        eprintln!("Error: {}", release_update::UpdateError::NothingToRollBack);
+        eprintln!(
+            "{}",
+            ui_text::tr!(
+                "cli.error_2",
+                release_update = release_update::UpdateError::NothingToRollBack
+            )
+        );
         return 1;
     }
     // The program being replaced may be this one.
@@ -2333,19 +1843,20 @@ pub fn rollback(install_dir: Option<&std::path::Path>) -> i32 {
     if let Some(program) = running {
         if let Err(e) = release_update::free_running_program(&program) {
             eprintln!(
-                "Error: ORION's program file could not be replaced ({e}). Close every ORION \
-                 window, then run 'orion rollback' again."
+                "{}",
+                ui_text::tr!("cli.error_orion_s_program_file_could", e = e)
             );
             return 1;
         }
     }
     match release_update::roll_back(&folder) {
         Ok(version) => {
+            // not-ui-text: machine-read stdout line
             println!("restored v{version}");
             0
         }
         Err(e) => {
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             1
         }
     }
@@ -2360,7 +1871,10 @@ pub fn version_description(files: &[std::path::PathBuf], out: &std::path::Path) 
         }
         Err(e) => {
             tracing::error!("version-description: {e}");
-            eprintln!("Error: {e}. Check the file names, then run the command again.");
+            eprintln!(
+                "{}",
+                ui_text::tr!("cli.error_check_the_file_names_then", e = e)
+            );
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -2386,11 +1900,7 @@ pub fn cli_export_stamp(
 }
 
 fn marking_unreadable(e: &std::io::Error) -> String {
-    format!(
-        "Error: the project's handling marking (<project>.marking.json) could not be read \
-         ({e}). Nothing was exported. Open the project in ORION and set the marking again under \
-         History & Trust > Handling marking."
-    )
+    ui_text::tr!("cli.error_the_project_s_handling_marking", e = e)
 }
 
 /// The case folders `paths` name: each path that is a case (has system/controlDict) itself, and
@@ -2430,7 +1940,7 @@ pub fn merge_studies(
     let merged = match crate::study_merge::merge_files(first, second) {
         Ok(m) => m,
         Err(e) => {
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
@@ -2440,7 +1950,10 @@ pub fn merge_studies(
         .unwrap_or_default();
     let csv = crate::study_merge::table_csv(&merged.table);
     if let Err(e) = project_store::atomic_write::atomic_write(out, csv.as_bytes()) {
-        eprintln!("Error: could not write {name} ({e}). Choose a folder you can write to.");
+        eprintln!(
+            "{}",
+            ui_text::tr!("cli.error_could_not_write_choose_a", name = name, e = e)
+        );
         return EXIT_OPERATIONAL_FAILURE;
     }
     println!("{}", crate::study_merge::outcome_text(&merged, &name));
@@ -2457,8 +1970,12 @@ pub fn droplet_case(case: &std::path::Path, conditions: &std::path::Path) -> i32
         Ok(t) => t,
         Err(e) => {
             eprintln!(
-                "Error: could not read {name} ({}). Check the path of the --conditions file.",
-                e.kind()
+                "{}",
+                ui_text::tr!(
+                    "cli.error_could_not_read_check_the",
+                    name = name,
+                    kind = e.kind()
+                )
             );
             return EXIT_OPERATIONAL_FAILURE;
         }
@@ -2467,7 +1984,8 @@ pub fn droplet_case(case: &std::path::Path, conditions: &std::path::Path) -> i32
         Ok(d) => d,
         Err(e) => {
             eprintln!(
-                "Error: {name} is not a droplet case ({e}). See docs/droplet-tracking.md for the fields."
+                "{}",
+                ui_text::tr!("cli.error_is_not_a_droplet_case", name = name, e = e)
             );
             return EXIT_OPERATIONAL_FAILURE;
         }
@@ -2475,15 +1993,18 @@ pub fn droplet_case(case: &std::path::Path, conditions: &std::path::Path) -> i32
     match case_writer::icing::write_cloud_files(case, &droplets) {
         Ok(()) => {
             println!(
-                "droplet-case: wrote the droplet files ({} parcels, {:.3e} kg)",
-                droplets.window.positions().len(),
-                droplets.released_mass_kg()
+                "{}",
+                ui_text::tr!(
+                    "cli.droplet_case_wrote_the_droplet_files",
+                    positions = droplets.window.positions().len(),
+                    released_mass_kg = format!("{:.3e}", droplets.released_mass_kg())
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -2495,13 +2016,19 @@ pub fn scalar_balance(case: &std::path::Path, name: &str) -> i32 {
     match case_writer::passive_scalar::tracer_balance(case, name) {
         Ok(b) => {
             println!(
-                "scalar-balance: {name} in {:.6e}, out {:.6e}, balance error {:.5} percent",
-                b.inflow, b.outflow, b.error_percent
+                "{}",
+                ui_text::tr!(
+                    "cli.scalar_balance_in_out_balance_error",
+                    name = name,
+                    inflow = format!("{:.6e}", b.inflow),
+                    outflow = format!("{:.6e}", b.outflow),
+                    error_percent = format!("{:.5}", b.error_percent)
+                )
             );
             EXIT_SUCCESS
         }
         Err(problem) => {
-            eprintln!("Error: {problem}");
+            eprintln!("{}", ui_text::tr!("cli.error_4", problem = problem));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -2519,15 +2046,19 @@ pub fn ice_shape(
     {
         Ok(shape) => {
             println!(
-                "ice-shape: {} parcels stuck on {patch}, {:.4e} kg of water, largest rime thickness {:.4e} m; wrote ice-shape.csv, ice-shape.stl and ice-shape.json",
-                shape.hits(),
-                shape.water_mass_kg(),
-                shape.max_thickness_m()
+                "{}",
+                ui_text::tr!(
+                    "cli.ice_shape_parcels_stuck_on_kg",
+                    hits = shape.hits(),
+                    patch = patch,
+                    water_mass_kg = format!("{:.4e}", shape.water_mass_kg()),
+                    max_thickness_m = format!("{:.4e}", shape.max_thickness_m())
+                )
             );
             EXIT_SUCCESS
         }
         Err(problem) => {
-            eprintln!("Error: {problem}");
+            eprintln!("{}", ui_text::tr!("cli.error_4", problem = problem));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -2548,7 +2079,10 @@ pub fn bend_case(
         Some("water") | None => Fluid::water_20c(),
         Some("air") => Fluid::air_isa(),
         Some(other) => {
-            eprintln!("Error: the fluid '{other}' is not in the library. Use water or air.");
+            eprintln!(
+                "{}",
+                ui_text::tr!("cli.error_the_fluid_is_not_in", other = other)
+            );
             return EXIT_INVALID_INVOCATION;
         }
     };
@@ -2568,14 +2102,19 @@ pub fn bend_case(
     match case_writer::pipe_bend::write_bend_case(case, &spec) {
         Ok(s) => {
             println!(
-                "bend-case: Re {:.0}, mean velocity {:.4} m/s, Moody friction factor {:.5}; run blockMesh and simpleFoam, then orion flow-balance",
-                s.reynolds, s.mean_velocity_m_s, s.friction_factor
+                "{}",
+                ui_text::tr!(
+                    "cli.bend_case_re_mean_velocity_m",
+                    reynolds = format!("{:.0}", s.reynolds),
+                    mean_velocity_m_s = format!("{:.4}", s.mean_velocity_m_s),
+                    friction_factor = format!("{:.5}", s.friction_factor)
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -2584,12 +2123,7 @@ pub fn bend_case(
 
 /// NUM-16: `x`, `y`, `z` or three comma-separated numbers (not all zero) as a direction.
 pub fn parse_force_direction(text: &str) -> Result<[f64; 3], String> {
-    let bad = || {
-        format!(
-            "the force direction '{text}' is not x, y, z or three numbers such as 1,0,0 \
-             (not all zero)"
-        )
-    };
+    let bad = || ui_text::tr!("cli.the_force_direction_is_not_x", text = text);
     let v = match text.trim().to_ascii_lowercase().as_str() {
         "x" => [1.0, 0.0, 0.0],
         "y" => [0.0, 1.0, 0.0],
@@ -2628,25 +2162,25 @@ pub fn flow_balance(
         let direction = parse_force_direction(direction)?;
         let method =
             post_processing::domain_balance::ForceMethod::parse(method).ok_or_else(|| {
-                format!("unknown force method '{method}'. Use --force-method surface or momentum")
+                ui_text::tr!("cli.unknown_force_method_use_force_method", method = method)
             })?;
         Ok::<_, String>((direction, method))
     }) {
         None => None,
         Some(Ok(f)) => Some(f),
         Some(Err(why)) => {
-            eprintln!("Error: {why}.");
+            eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
             return EXIT_INVALID_INVOCATION;
         }
     };
     if !density.is_finite() || density <= 0.0 {
-        eprintln!("Error: --density must be above 0 kg/m3.");
+        eprintln!("{}", ui_text::tr!("cli.error_density_must_be_above_0"));
         return EXIT_INVALID_INVOCATION;
     }
     let balance = match flow_balance(case, density) {
         Ok(b) => b,
         Err(e) => {
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
@@ -2659,25 +2193,36 @@ pub fn flow_balance(
                 match domain.momentum.force_comparison(direction) {
                     Ok(c) => print!("{}", c.report(method)),
                     Err(e) => {
-                        eprintln!("Error: {e}");
+                        eprintln!("{}", ui_text::tr!("cli.error", e = e));
                         return EXIT_INVALID_INVOCATION;
                     }
                 }
             }
         }
         Err(e) => {
-            eprintln!("Error: the momentum balance could not be made: {e}");
+            eprintln!(
+                "{}",
+                ui_text::tr!("cli.error_the_momentum_balance_could_not", e = e)
+            );
             return EXIT_OPERATIONAL_FAILURE;
         }
     }
     if let (Some(from), Some(to)) = (from, to) {
         match pressure_loss(case, &balance, from, to, density, true) {
             Ok(l) => println!(
-                "Pressure drop {} to {}: static {:.6e} Pa, total {:.6e} Pa; bulk velocity {:.6e} m/s; loss coefficient {:.6}",
-                l.from, l.to, l.static_drop_pa, l.total_drop_pa, l.reference_velocity_m_s, l.loss_coefficient
+                "{}",
+                ui_text::tr!(
+                    "cli.pressure_drop_to_static_pa_total",
+                    from = l.from,
+                    to = l.to,
+                    static_drop_pa = format!("{:.6e}", l.static_drop_pa),
+                    total_drop_pa = format!("{:.6e}", l.total_drop_pa),
+                    reference_velocity_m_s = format!("{:.6e}", l.reference_velocity_m_s),
+                    loss_coefficient = format!("{:.6}", l.loss_coefficient)
+                )
             ),
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 return EXIT_OPERATIONAL_FAILURE;
             }
         }
@@ -2699,30 +2244,35 @@ pub fn new_case(
         }
         let loaded = load_plugins(plugins);
         for t in loaded.templates() {
+            // not-ui-text: machine-read stdout line
             println!("plugin:{}\t{}", t.name(), t.title);
         }
         return EXIT_SUCCESS;
     }
     let (Some(case), Some(name)) = (case, template) else {
-        eprintln!(
-            "Error: give a case folder and --template. Run 'orion new-case --list' for the names."
-        );
+        eprintln!("{}", ui_text::tr!("cli.error_give_a_case_folder_and"));
         return EXIT_INVALID_INVOCATION;
     };
     if let Some(plugin_name) = name.strip_prefix("plugin:") {
         return new_plugin_case(case, plugin_name, plugins);
     }
     let Some(template) = CaseTemplate::from_slug(name) else {
-        eprintln!("Error: '{name}' is not a template. Run 'orion new-case --list' for the names.");
+        eprintln!(
+            "{}",
+            ui_text::tr!("cli.error_is_not_a_template_run", name = name)
+        );
         return EXIT_INVALID_INVOCATION;
     };
     match crate::case_templates::write_template(case, template) {
         Ok(w) => {
+            // not-ui-text: machine-read stdout line
             println!("template {}", template.slug());
             if w.cells > 0 {
+                // not-ui-text: machine-read stdout line
                 println!("cells {}", w.cells);
             }
             for step in &w.steps {
+                // not-ui-text: machine-read stdout line
                 println!("step {step}");
             }
             for note in &w.notes {
@@ -2732,7 +2282,7 @@ pub fn new_case(
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -2751,23 +2301,26 @@ fn new_plugin_case(case: &std::path::Path, name: &str, plugins: Option<&std::pat
     let loaded = load_plugins(plugins);
     let Some(template) = loaded.template(name) else {
         eprintln!(
-            "Error: no installed plugin adds a solver template '{name}'. Run 'orion plugins' to \
-             see what is installed."
+            "{}",
+            ui_text::tr!("cli.error_no_installed_plugin_adds_a", name = name)
         );
         return EXIT_INVALID_INVOCATION;
     };
     match crate::plugins::write_template(case, &template) {
         Ok(w) => {
+            // not-ui-text: machine-read stdout line
             println!("template plugin:{}", w.name);
+            // not-ui-text: machine-read stdout line
             println!("files {}", w.files);
             for step in &w.steps {
+                // not-ui-text: machine-read stdout line
                 println!("step {step}");
             }
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -2778,25 +2331,25 @@ fn new_plugin_case(case: &std::path::Path, name: &str, plugins: Option<&std::pat
 pub fn plugins(folder: Option<&std::path::Path>) -> i32 {
     let loaded = load_plugins(folder);
     if loaded.plugins.is_empty() && loaded.problems.is_empty() {
-        eprintln!(
-            "No plugins are installed. Put a plugin folder in the plugins folder; \
-             docs/examples/sample-plugin is a sample."
-        );
+        eprintln!("{}", ui_text::tr!("cli.no_plugins_are_installed_put_a"));
     }
     for plugin in &loaded.plugins {
+        // not-ui-text: machine-read stdout line
         println!("plugin\t{}\t{}\t{}", plugin.id, plugin.version, plugin.name);
         for t in &plugin.solver_templates {
+            // not-ui-text: machine-read stdout line
             println!("solver-template\t{}\t{}", t.name(), t.title);
         }
         for r in &plugin.mesh_recipes {
+            // not-ui-text: machine-read stdout line
             println!("mesh-recipe\t{}\t{}", r.name(), r.title);
         }
         for problem in &plugin.problems {
-            eprintln!("Problem: {problem}");
+            eprintln!("{}", ui_text::tr!("cli.problem", problem = problem));
         }
     }
     for problem in &loaded.problems {
-        eprintln!("Problem: {problem}");
+        eprintln!("{}", ui_text::tr!("cli.problem", problem = problem));
     }
     EXIT_SUCCESS
 }
@@ -2811,21 +2364,23 @@ pub fn apply_mesh_recipe(
     let loaded = load_plugins(plugins);
     let Some(found) = loaded.recipe(recipe) else {
         eprintln!(
-            "Error: no installed plugin adds a mesh recipe '{recipe}'. Run 'orion plugins' to \
-             see what is installed."
+            "{}",
+            ui_text::tr!("cli.error_no_installed_plugin_adds_a_2", recipe = recipe)
         );
         return EXIT_INVALID_INVOCATION;
     };
     match crate::plugins::apply_recipe(case, &found, replace) {
         Ok(w) => {
+            // not-ui-text: machine-read stdout line
             println!("recipe {}", w.name);
             for step in &w.steps {
+                // not-ui-text: machine-read stdout line
                 println!("step {step}");
             }
             EXIT_SUCCESS
         }
         Err(why) => {
-            eprintln!("Error: {why}");
+            eprintln!("{}", ui_text::tr!("cli.error_6", why = why));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -2851,10 +2406,15 @@ pub fn pipe_case(
     let fluid = match (fluid, density, viscosity) {
         (_, Some(density_kg_m3), None) if power_law.is_some() => {
             let (k, n) = power_law.unwrap_or_default();
-            Fluid::power_law("User power-law fluid", density_kg_m3, k, n)
+            Fluid::power_law(
+                ui_text::tr!("cli.user_power_law_fluid"),
+                density_kg_m3,
+                k,
+                n,
+            )
         }
         (_, Some(density_kg_m3), Some(viscosity_pa_s)) => Fluid {
-            name: "User fluid".into(),
+            name: ui_text::tr!("cli.user_fluid").into(),
             density_kg_m3,
             viscosity_pa_s,
             power_law: None,
@@ -2863,7 +2423,8 @@ pub fn pipe_case(
         (Some("air"), _, _) => Fluid::air_isa(),
         (Some(other), _, _) => {
             eprintln!(
-                "Error: the fluid '{other}' is not in the library. Use water or air, or give --density and --viscosity."
+                "{}",
+                ui_text::tr!("cli.error_the_fluid_is_not_in_2", other = other)
             );
             return EXIT_INVALID_INVOCATION;
         }
@@ -2872,7 +2433,7 @@ pub fn pipe_case(
         (Some(q), _) => PipeDrive::FlowRate(q),
         (None, Some(dp)) => PipeDrive::PressureDrop(dp),
         (None, None) => {
-            eprintln!("Error: give --flow-rate or --pressure-drop.");
+            eprintln!("{}", ui_text::tr!("cli.error_give_flow_rate_or_pressure"));
             return EXIT_INVALID_INVOCATION;
         }
     };
@@ -2897,23 +2458,26 @@ pub fn pipe_case(
     match written {
         Ok(s) => {
             println!(
-                "pipe-case: Re {:.0} ({}), mean velocity {:.4} m/s, Moody friction factor {:.5}, pressure drop {:.4} Pa; mesh {} x {} cells",
-                s.reynolds,
-                s.regime.label(),
-                s.mean_velocity_m_s,
-                s.friction_factor,
-                s.pressure_drop_pa,
-                s.mesh.axial_cells,
-                s.mesh.radial_cells
+                "{}",
+                ui_text::tr!(
+                    "cli.pipe_case_re_mean_velocity_m",
+                    reynolds = format!("{:.0}", s.reynolds),
+                    label = s.regime.label(),
+                    mean_velocity_m_s = format!("{:.4}", s.mean_velocity_m_s),
+                    friction_factor = format!("{:.5}", s.friction_factor),
+                    pressure_drop_pa = format!("{:.4}", s.pressure_drop_pa),
+                    axial_cells = s.mesh.axial_cells,
+                    radial_cells = s.mesh.radial_cells
+                )
             );
             for w in &s.warnings {
-                eprintln!("Warning: {w}");
+                eprintln!("{}", ui_text::tr!("cli.warning", w = w));
             }
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -2935,8 +2499,8 @@ pub fn gas_properties(
         "air-constant" => GasModel::air_constant(),
         other => {
             eprintln!(
-                "Error: unknown gas model '{other}'. Use air-polynomial, air-sutherland-fitted, \
-                 air-sutherland or air-constant."
+                "{}",
+                ui_text::tr!("cli.error_unknown_gas_model_use_air", other = other)
             );
             return EXIT_INVALID_INVOCATION;
         }
@@ -2945,18 +2509,22 @@ pub fn gas_properties(
         "enthalpy" => Energy::SensibleEnthalpy,
         "internal" => Energy::SensibleInternalEnergy,
         other => {
-            eprintln!("Error: unknown energy variable '{other}'. Use enthalpy or internal.");
+            eprintln!(
+                "{}",
+                ui_text::tr!("cli.error_unknown_energy_variable_use", other = other)
+            );
             return EXIT_INVALID_INVOCATION;
         }
     };
+    // not-ui-text: machine-read stdout line
     println!("model: {}", gas.name);
     println!("T_K,mu_Pa_s,kappa_W_mK,cp_J_kgK,published_mu_Pa_s,mu_diff_percent,published_kappa_W_mK,kappa_diff_percent");
     for &t in temperatures {
         let (lo, hi) = case_writer::gas_properties::AIR_FIT_RANGE_K;
         if !(lo..=hi).contains(&t) {
             eprintln!(
-                "warning: {t} K is outside {lo}-{hi} K, where the air fits and the published \
-                 values hold; the value is extrapolated."
+                "{}",
+                ui_text::tr!("cli.warning_k_is_outside_k_where", t = t, lo = lo, hi = hi)
             );
         }
         let (mu, kappa) = (gas.viscosity(t), gas.conductivity(t));
@@ -2975,7 +2543,7 @@ pub fn gas_properties(
     let text = match gas.thermophysical_properties(energy) {
         Ok(t) => t,
         Err(e) => {
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
@@ -2985,12 +2553,15 @@ pub fn gas_properties(
             .and_then(|_| std::fs::write(&path, text));
         if let Err(e) = written {
             eprintln!(
-                "Error: could not write constant/thermophysicalProperties: {e}. Choose a folder \
-                 you can write to."
+                "{}",
+                ui_text::tr!("cli.error_could_not_write_constant", e = e)
             );
             return EXIT_OPERATIONAL_FAILURE;
         }
-        eprintln!("wrote constant/thermophysicalProperties");
+        eprintln!(
+            "{}",
+            ui_text::tr!("cli.wrote_constant_thermophysicalproperties")
+        );
     }
     EXIT_SUCCESS
 }
@@ -3022,7 +2593,8 @@ pub fn transonic_airfoil(
         "pressure-based" => TransonicSolver::PressureBased,
         other => {
             eprintln!(
-                "Error: unknown solver '{other}'. Use --solver density-based or pressure-based."
+                "{}",
+                ui_text::tr!("cli.error_unknown_solver_use_solver_density", other = other)
             );
             return EXIT_INVALID_INVOCATION;
         }
@@ -3050,21 +2622,32 @@ pub fn transonic_airfoil(
         return match case_report(case, &spec) {
             Ok((r, coeffs)) => {
                 let show = |x: Option<f64>| x.map_or("none".to_string(), |v| format!("{v:.4}"));
-                let forces = coeffs.map_or("no forceCoeffs output".to_string(), |(cl, cd)| {
-                    format!(
-                        "Cl {cl:.4} (reference {REFERENCE_CL}), Cd {cd:.5} (reference {REFERENCE_CD})"
-                    )
-                });
+                let forces = coeffs.map_or(
+                    ui_text::tr!("cli.no_forcecoeffs_output").to_string(),
+                    |(cl, cd)| {
+                        ui_text::tr!(
+                            "cli.cl_reference_cd_reference",
+                            cl = format!("{:.4}", cl),
+                            REFERENCE_CL = REFERENCE_CL,
+                            cd = format!("{:.5}", cd),
+                            REFERENCE_CD = REFERENCE_CD
+                        )
+                    },
+                );
                 println!(
-                    "transonic-airfoil: {}, upper shock x/c {}, lower shock x/c {}, {forces}",
-                    solver.application(),
-                    show(r.upper_x_c),
-                    show(r.lower_x_c)
+                    "{}",
+                    ui_text::tr!(
+                        "cli.transonic_airfoil_upper_shock_x_c",
+                        application = solver.application(),
+                        upper_x_c = show(r.upper_x_c),
+                        lower_x_c = show(r.lower_x_c),
+                        forces = forces
+                    )
                 );
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -3072,18 +2655,21 @@ pub fn transonic_airfoil(
     match write_transonic_airfoil(case, &spec) {
         Ok(s) => {
             println!(
-                "transonic-airfoil: {}, U {:.2} m/s, {} cells, end time {:.4e} s",
-                solver.application(),
-                s.speed_m_s,
-                s.cells,
-                s.end_time_s
+                "{}",
+                ui_text::tr!(
+                    "cli.transonic_airfoil_u_m_s_cells",
+                    application = solver.application(),
+                    speed_m_s = format!("{:.2}", s.speed_m_s),
+                    cells = s.cells,
+                    end_time_s = format!("{:.4e}", s.end_time_s)
+                )
             );
             eprintln!("{}", solver.help());
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -3114,7 +2700,8 @@ pub fn pulse_case(
         "supersonic" => OutletKind::Supersonic,
         other => {
             eprintln!(
-                "Error: unknown outlet '{other}'. Use non-reflecting, fixed-pressure or supersonic."
+                "{}",
+                ui_text::tr!("cli.error_unknown_outlet_use_non_reflecting", other = other)
             );
             return EXIT_INVALID_INVOCATION;
         }
@@ -3124,16 +2711,19 @@ pub fn pulse_case(
         return match reflection_report(case, &spec) {
             Ok(r) => {
                 println!(
-                    "pulse-case: outlet {}, outgoing {:.3} Pa, reflected {:.4} Pa, reflection {:.3} percent",
-                    spec.outlet.label(),
-                    r.incident_pa,
-                    r.reflected_pa,
-                    r.reflection_percent
+                    "{}",
+                    ui_text::tr!(
+                        "cli.pulse_case_outlet_outgoing_pa_reflected",
+                        label = spec.outlet.label(),
+                        incident_pa = format!("{:.3}", r.incident_pa),
+                        reflected_pa = format!("{:.4}", r.reflected_pa),
+                        reflection_percent = format!("{:.3}", r.reflection_percent)
+                    )
                 );
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -3141,18 +2731,21 @@ pub fn pulse_case(
     match write_pulse_case(case, &spec) {
         Ok(()) => {
             println!(
-                "pulse-case: outlet {}, speed of sound {:.1} m/s, pulse reaches the probe at {:.3e} s, a reflection at {:.3e} s, end time {:.3e} s",
-                spec.outlet.label(),
-                spec.speed_of_sound(),
-                spec.incident_arrival_s(),
-                spec.reflection_arrival_s(),
-                spec.end_time_s()
+                "{}",
+                ui_text::tr!(
+                    "cli.pulse_case_outlet_speed_of_sound",
+                    label = spec.outlet.label(),
+                    speed_of_sound = format!("{:.1}", spec.speed_of_sound()),
+                    incident_arrival_s = format!("{:.3e}", spec.incident_arrival_s()),
+                    reflection_arrival_s = format!("{:.3e}", spec.reflection_arrival_s()),
+                    end_time_s = format!("{:.3e}", spec.end_time_s())
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -3189,25 +2782,36 @@ pub fn porous_case(
         return match measured_drop_pa(case, &spec) {
             Ok(m) => {
                 println!(
-                    "porous-case: measured {m:.4} Pa, Darcy-Forchheimer {expected:.4} Pa, {:+.3} percent",
-                    (m - expected) / expected * 100.0
+                    "{}",
+                    ui_text::tr!(
+                        "cli.porous_case_measured_pa_darcy_forchheimer",
+                        m = format!("{:.4}", m),
+                        expected = format!("{:.4}", expected),
+                        expected2 = format!("{:+.3}", (m - expected) / expected * 100.0)
+                    )
                 );
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
     }
     match write_porous_channel(case, &spec) {
         Ok(()) => {
-            println!("porous-case: Darcy-Forchheimer pressure drop {expected:.4} Pa");
+            println!(
+                "{}",
+                ui_text::tr!(
+                    "cli.porous_case_darcy_forchheimer_pressure",
+                    expected = format!("{:.4}", expected)
+                )
+            );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -3224,9 +2828,12 @@ pub fn abl_case(case: &std::path::Path, abl: case_writer::abl::AblSpec) -> i32 {
     match write_abl_case(case, &spec) {
         Ok(()) => {
             println!(
-                "abl-case: friction velocity {:.4} m/s, k {:.4} m^2/s^2",
-                abl.u_star(),
-                abl.k()
+                "{}",
+                ui_text::tr!(
+                    "cli.abl_case_friction_velocity_m_s",
+                    u_star = format!("{:.4}", abl.u_star()),
+                    k = format!("{:.4}", abl.k())
+                )
             );
             println!("z_m,U_m_s,epsilon_m2_s3");
             for z in [2.0, 5.0, 10.0, 20.0, 40.0, 70.0, 100.0, 150.0, 250.0, 400.0] {
@@ -3236,7 +2843,7 @@ pub fn abl_case(case: &std::path::Path, abl: case_writer::abl::AblSpec) -> i32 {
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -3259,26 +2866,40 @@ pub fn heated_plate(
             Ok((s, b)) => {
                 let tc = spec.cold_temperature_k;
                 println!(
-                    "heated-plate: surface {s:.3} K (analytic {sa:.3} K, {:+.3} percent of the rise), heated face {b:.3} K (analytic {ba:.3} K, {:+.3} percent of the rise)",
-                    (s - sa) / (sa - tc) * 100.0,
-                    (b - ba) / (ba - tc) * 100.0
+                    "{}",
+                    ui_text::tr!(
+                        "cli.heated_plate_surface_k_analytic_k",
+                        s = format!("{:.3}", s),
+                        sa = format!("{:.3}", sa),
+                        tc = format!("{:+.3}", (s - sa) / (sa - tc) * 100.0),
+                        b = format!("{:.3}", b),
+                        ba = format!("{:.3}", ba),
+                        tc2 = format!("{:+.3}", (b - ba) / (ba - tc) * 100.0)
+                    )
                 );
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
     }
     match write_heated_plate(case, spec) {
         Ok(()) => {
-            println!("heated-plate: analytic surface {sa:.3} K, heated face {ba:.3} K");
+            println!(
+                "{}",
+                ui_text::tr!(
+                    "cli.heated_plate_analytic_surface_k_heated",
+                    sa = format!("{:.3}", sa),
+                    ba = format!("{:.3}", ba)
+                )
+            );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -3298,9 +2919,7 @@ pub fn hypersonic_plate(
         let time = match latest_time_folder(case) {
             Some(t) => t,
             None => {
-                eprintln!(
-                    "Error: the case has no solved time folder. Run blockMesh and rhoCentralFoam in it first."
-                );
+                eprintln!("{}", ui_text::tr!("cli.error_the_case_has_no_solved"));
                 return EXIT_OPERATIONAL_FAILURE;
             }
         };
@@ -3313,25 +2932,34 @@ pub fn hypersonic_plate(
                         .min_by(|a, b| (a.x_m - x).abs().total_cmp(&(b.x_m - x).abs()))
                     {
                         println!(
-                            "hypersonic-plate: x {:.4} m, heat flux {:.0} W/m2 (Eckert {:.0}, {:+.1} percent), Stanton {:.3e} (Eckert {:.3e})",
-                            st.x_m,
-                            st.q_w_m2,
-                            st.eckert_q_w_m2,
-                            st.error_percent(),
-                            st.stanton,
-                            st.eckert_stanton
+                            "{}",
+                            ui_text::tr!(
+                                "cli.hypersonic_plate_x_m_heat_flux",
+                                x_m = format!("{:.4}", st.x_m),
+                                q_w_m2 = format!("{:.0}", st.q_w_m2),
+                                eckert_q_w_m2 = format!("{:.0}", st.eckert_q_w_m2),
+                                error_percent = format!("{:+.1}", st.error_percent()),
+                                stanton = format!("{:.3e}", st.stanton),
+                                eckert_stanton = format!("{:.3e}", st.eckert_stanton)
+                            )
                         );
                     }
                 }
                 let mean = mean_error_percent(&stations, spec, 0.3);
                 println!(
-                    "hypersonic-plate: mean absolute heat-flux error over the last 70 percent of the plate: {}",
-                    mean.map_or("none".to_string(), |m| format!("{m:.1} percent"))
+                    "{}",
+                    ui_text::tr!(
+                        "cli.hypersonic_plate_mean_absolute_heat_flux",
+                        m = mean.map_or("none".to_string(), |m| ui_text::tr!(
+                            "cli.percent",
+                            m = format!("{:.1}", m)
+                        ))
+                    )
                 );
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -3340,17 +2968,20 @@ pub fn hypersonic_plate(
         Ok(()) => {
             let e = eckert(spec, spec.plate_length_m);
             println!(
-                "hypersonic-plate: U {:.1} m/s, end time {:.4e} s, Eckert heat flux at the plate end {:.0} W/m2 (reference temperature {:.0} K)",
-                spec.speed_m_s(),
-                spec.end_time_s(),
-                e.heat_flux_w_m2,
-                e.t_ref_k
+                "{}",
+                ui_text::tr!(
+                    "cli.hypersonic_plate_u_m_s_end",
+                    speed_m_s = format!("{:.1}", spec.speed_m_s()),
+                    end_time_s = format!("{:.4e}", spec.end_time_s()),
+                    heat_flux_w_m2 = format!("{:.0}", e.heat_flux_w_m2),
+                    t_ref_k = format!("{:.0}", e.t_ref_k)
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -3379,28 +3010,31 @@ pub fn wedge_shock(
     use meshing::wedge_shock::{case_report, write_wedge};
     if report {
         let Some(time) = latest_time_folder(case) else {
-            eprintln!(
-                "Error: the case has no solved time folder. Run blockMesh and rhoCentralFoam in it first."
-            );
+            eprintln!("{}", ui_text::tr!("cli.error_the_case_has_no_solved"));
             return EXIT_OPERATIONAL_FAILURE;
         };
         return match (spec.theory(), case_report(case, &time, spec)) {
             (Some((beta, ratio)), Ok(r)) => {
                 println!(
-                    "wedge-shock: shock angle {:.2} degrees (theory {beta:.2}, {:+.2} degrees), pressure ratio {:.3} (theory {ratio:.3}, {:+.1} percent)",
-                    r.angle_deg,
-                    r.angle_deg - beta,
-                    r.pressure_ratio,
-                    (r.pressure_ratio / ratio - 1.0) * 100.0
+                    "{}",
+                    ui_text::tr!(
+                        "cli.wedge_shock_shock_angle_degrees_theory",
+                        angle_deg = format!("{:.2}", r.angle_deg),
+                        beta = format!("{:.2}", beta),
+                        beta2 = format!("{:+.2}", r.angle_deg - beta),
+                        pressure_ratio = format!("{:.3}", r.pressure_ratio),
+                        ratio = format!("{:.3}", ratio),
+                        ratio2 = format!("{:+.1}", (r.pressure_ratio / ratio - 1.0) * 100.0)
+                    )
                 );
                 EXIT_SUCCESS
             }
             (_, Err(e)) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
             (None, _) => {
-                eprintln!("Error: the ramp angle has no attached shock. Lower it.");
+                eprintln!("{}", ui_text::tr!("cli.error_the_ramp_angle_has_no"));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -3409,15 +3043,20 @@ pub fn wedge_shock(
         Ok(()) => {
             let (beta, ratio) = spec.theory().unwrap_or((f64::NAN, f64::NAN));
             println!(
-                "wedge-shock: U {:.1} m/s, end time {:.4e} s, theory: shock angle {beta:.2} degrees, pressure ratio {ratio:.3}",
-                spec.speed_m_s(),
-                spec.end_time_s()
+                "{}",
+                ui_text::tr!(
+                    "cli.wedge_shock_u_m_s_end",
+                    speed_m_s = format!("{:.1}", spec.speed_m_s()),
+                    end_time_s = format!("{:.4e}", spec.end_time_s()),
+                    beta = format!("{:.2}", beta),
+                    ratio = format!("{:.3}", ratio)
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -3441,9 +3080,7 @@ pub fn rotor_sweep(a: &RotorSweepArgs) -> i32 {
     use run_control::rotor_sweep::{curve, curve_csv, curve_svg, generate};
     if a.report {
         if a.patches.is_empty() {
-            eprintln!(
-                "Error: name the blade patches with --patches, such as --patches blade1,blade2."
-            );
+            eprintln!("{}", ui_text::tr!("cli.error_name_the_blade_patches_with"));
             return EXIT_INVALID_INVOCATION;
         }
         return match curve(a.out, &a.sweep, a.patches, a.origin, a.axis, a.density) {
@@ -3454,30 +3091,37 @@ pub fn rotor_sweep(a: &RotorSweepArgs) -> i32 {
                     .and_then(|()| std::fs::write(&svg, curve_svg(a.sweep.kind, &points)))
                 {
                     eprintln!(
-                        "Error: could not write the curve ({}). Check the folder is writable.",
-                        e.kind()
+                        "{}",
+                        ui_text::tr!("cli.error_could_not_write_the_curve", kind = e.kind())
                     );
                     return EXIT_OPERATIONAL_FAILURE;
                 }
                 for p in &points {
                     println!(
-                        "{}: {} {}, CT {:.6e}, CP {:.6e}, figure of merit {:.4}",
-                        p.case,
-                        a.sweep.kind.label(),
-                        p.value,
-                        p.performance.thrust_coefficient,
-                        p.performance.power_coefficient,
-                        p.performance.figure_of_merit
+                        "{}",
+                        ui_text::tr!(
+                            "cli.ct_cp_figure_of_merit",
+                            case = p.case,
+                            label = a.sweep.kind.label(),
+                            value = p.value,
+                            thrust_coefficient =
+                                format!("{:.6e}", p.performance.thrust_coefficient),
+                            power_coefficient = format!("{:.6e}", p.performance.power_coefficient),
+                            figure_of_merit = format!("{:.4}", p.performance.figure_of_merit)
+                        )
                     );
                 }
                 println!(
-                    "rotor-sweep: {} points written to rotor-curve.csv and rotor-curve.svg",
-                    points.len()
+                    "{}",
+                    ui_text::tr!(
+                        "cli.rotor_sweep_points_written_to_rotor",
+                        points = points.len()
+                    )
                 );
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -3486,19 +3130,26 @@ pub fn rotor_sweep(a: &RotorSweepArgs) -> i32 {
         Ok(cases) => {
             for (dir, c) in &cases {
                 println!(
-                    "rotor-sweep: {} {}: omega {:.4} rad/s, speed {:.4} m/s",
-                    dir.file_name()
-                        .map_or_else(String::new, |n| n.to_string_lossy().into_owned()), // path-ok: the folder name only
-                    c.value,
-                    c.omega_rad_s,
-                    c.speed_m_s
+                    "{}",
+                    ui_text::tr!(
+                        "cli.rotor_sweep_omega_rad_s_speed",
+                        into_owned = dir
+                            .file_name()
+                            .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
+                        value = c.value,
+                        omega_rad_s = format!("{:.4}", c.omega_rad_s),
+                        speed_m_s = format!("{:.4}", c.speed_m_s)
+                    )
                 );
             }
-            println!("rotor-sweep: {} cases written", cases.len());
+            println!(
+                "{}",
+                ui_text::tr!("cli.rotor_sweep_cases_written", cases = cases.len())
+            );
             EXIT_SUCCESS
         }
         Err(e) => {
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -3522,13 +3173,19 @@ pub fn rotor_performance(
                 }
             }
             println!(
-                "Advance ratio: {:.4}, propeller CT {:.6e}, CP {:.6e}, efficiency {:.4}",
-                p.advance_ratio, p.propeller_ct, p.propeller_cp, p.efficiency
+                "{}",
+                ui_text::tr!(
+                    "cli.advance_ratio_propeller_ct_cp_efficiency",
+                    advance_ratio = format!("{:.4}", p.advance_ratio),
+                    propeller_ct = format!("{:.6e}", p.propeller_ct),
+                    propeller_cp = format!("{:.6e}", p.propeller_cp),
+                    efficiency = format!("{:.4}", p.efficiency)
+                )
             );
             EXIT_SUCCESS
         }
         Err(e) => {
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -3550,17 +3207,12 @@ pub fn fan_curve(
         None => None,
         Some("fan-01") => parse_reference(FAN_01_CSV).ok(),
         Some(file) => match std::fs::read_to_string(file)
-            .map_err(|e| {
-                format!(
-                    "The reference curve file could not be read ({}). Check the path.",
-                    e.kind()
-                )
-            })
+            .map_err(|e| ui_text::tr!("cli.the_reference_curve_file_could_not", kind = e.kind()))
             .and_then(|t| parse_reference(&t))
         {
             Ok(r) => Some(r),
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 return EXIT_INVALID_INVOCATION;
             }
         },
@@ -3574,7 +3226,7 @@ pub fn fan_curve(
         match point(case, &label, inlet, outlet, density, true) {
             Ok(p) => points.push(p),
             Err(e) => {
-                eprintln!("Error: {label}: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error_7", label = label, e = e));
                 return EXIT_OPERATIONAL_FAILURE;
             }
         }
@@ -3582,8 +3234,15 @@ pub fn fan_curve(
     points.sort_by(|a, b| a.flow_m3_s.total_cmp(&b.flow_m3_s));
     for p in &points {
         println!(
-            "fan-curve: {}: flow {:.4} m3/s, total rise {:.3} Pa, static rise {:.3} Pa, total-to-static rise {:.3} Pa",
-            p.case, p.flow_m3_s, p.total_rise_pa, p.static_rise_pa, p.total_to_static_rise_pa
+            "{}",
+            ui_text::tr!(
+                "cli.fan_curve_flow_m3_s_total",
+                case = p.case,
+                flow_m3_s = format!("{:.4}", p.flow_m3_s),
+                total_rise_pa = format!("{:.3}", p.total_rise_pa),
+                static_rise_pa = format!("{:.3}", p.static_rise_pa),
+                total_to_static_rise_pa = format!("{:.3}", p.total_to_static_rise_pa)
+            )
         );
     }
     let written = std::fs::create_dir_all(out)
@@ -3596,29 +3255,38 @@ pub fn fan_curve(
         });
     if let Err(e) = written {
         eprintln!(
-            "Error: the curve files could not be written ({}). Choose a folder you can write to with --out.",
-            e.kind()
+            "{}",
+            ui_text::tr!("cli.error_the_curve_files_could_not", kind = e.kind())
         );
         return EXIT_OPERATIONAL_FAILURE;
     }
-    println!("fan-curve: wrote fan-curve.csv and fan-curve.svg");
+    println!("{}", ui_text::tr!("cli.fan_curve_wrote_fan_curve_csv"));
     if let Some(r) = &reference {
         match compare(&points, r) {
             Ok(c) => {
                 for d in &c.rows {
                     println!(
-                        "fan-curve: flow {:.4} m3/s: computed {:.2} Pa, published {:.2} Pa, {:+.1} percent",
-                        d.flow_m3_s, d.computed_pa, d.reference_pa, d.percent
+                        "{}",
+                        ui_text::tr!(
+                            "cli.fan_curve_flow_m3_s_computed",
+                            flow_m3_s = format!("{:.4}", d.flow_m3_s),
+                            computed_pa = format!("{:.2}", d.computed_pa),
+                            reference_pa = format!("{:.2}", d.reference_pa),
+                            percent = format!("{:+.1}", d.percent)
+                        )
                     );
                 }
                 println!(
-                    "fan-curve: largest deviation {:.1} percent over {} points",
-                    c.max_abs_percent,
-                    c.rows.len()
+                    "{}",
+                    ui_text::tr!(
+                        "cli.fan_curve_largest_deviation_percent_over",
+                        max_abs_percent = format!("{:.1}", c.max_abs_percent),
+                        rows = c.rows.len()
+                    )
                 );
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 return EXIT_OPERATIONAL_FAILURE;
             }
         }
@@ -3639,21 +3307,24 @@ pub fn multi_rotor(
                 for r in &rows {
                     let p = &r.performance;
                     println!(
-                        "multi-rotor: rotor {} at {:.0} rpm, {:.2} revolutions: thrust {:.4} N, torque {:.5} N m, power {:.3} W, CT {:.4e}, CP {:.4e}",
-                        r.name,
-                        r.rpm,
-                        r.revolutions,
-                        p.thrust_n,
-                        p.torque_nm,
-                        p.power_w,
-                        p.thrust_coefficient,
-                        p.power_coefficient
+                        "{}",
+                        ui_text::tr!(
+                            "cli.multi_rotor_rotor_at_rpm_revolutions",
+                            r = r.name,
+                            rpm = format!("{:.0}", r.rpm),
+                            revolutions = format!("{:.2}", r.revolutions),
+                            thrust_n = format!("{:.4}", p.thrust_n),
+                            torque_nm = format!("{:.5}", p.torque_nm),
+                            power_w = format!("{:.3}", p.power_w),
+                            thrust_coefficient = format!("{:.4e}", p.thrust_coefficient),
+                            power_coefficient = format!("{:.4e}", p.power_coefficient)
+                        )
                     );
                 }
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -3661,17 +3332,20 @@ pub fn multi_rotor(
     match write_multi_rotor(case, spec) {
         Ok(()) => {
             println!(
-                "multi-rotor: {} rotors, run time {:.4} s ({} revolutions of the slowest, {:.0} rpm)",
-                spec.rotors.len(),
-                spec.end_time_s(),
-                spec.revolutions,
-                spec.slowest_rpm()
+                "{}",
+                ui_text::tr!(
+                    "cli.multi_rotor_rotors_run_time_s",
+                    rotors = spec.rotors.len(),
+                    end_time_s = format!("{:.4}", spec.end_time_s()),
+                    revolutions = spec.revolutions,
+                    slowest_rpm = format!("{:.0}", spec.slowest_rpm())
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -3712,35 +3386,45 @@ pub fn hover_rotor(
                 if althoff {
                     let c = compare_althoff_cq(p.thrust_coefficient, p.power_coefficient);
                     println!(
-                        "hover-rotor: CQ {:.4e} against the measured {:.4e} at CT {:.5} (Althoff, NASA TP-2832, tip Mach 0.512): {:+.2} percent; error over tolerance ({:.1} percent) {:.2}",
-                        c.cq,
-                        c.reference_cq,
-                        c.ct,
-                        c.error_percent,
-                        100.0 * ALTHOFF_CQ_TOLERANCE,
-                        c.error_over_tolerance
+                        "{}",
+                        ui_text::tr!(
+                            "cli.hover_rotor_cq_against_the_measured",
+                            cq = format!("{:.4e}", c.cq),
+                            reference_cq = format!("{:.4e}", c.reference_cq),
+                            ct = format!("{:.5}", c.ct),
+                            error_percent = format!("{:+.2}", c.error_percent),
+                            value = format!("{:.1}", 100.0 * ALTHOFF_CQ_TOLERANCE),
+                            error_over_tolerance = format!("{:.2}", c.error_over_tolerance)
+                        )
                     );
                 } else if (spec.collective_deg - reference.collective_deg).abs() < 1e-9
                     && (spec.rpm / reference.rpm - 1.0).abs() < 0.2
                 {
                     let c = compare_ct(p.thrust_coefficient);
                     println!(
-                        "hover-rotor: CT {:.5} against the published {REFERENCE_CT} (Caradonna and Tung, 8 degrees): {:+.2} percent; error over tolerance ({:.1} percent) {:.2}",
-                        c.measured_ct,
-                        c.error_percent,
-                        100.0 * REFERENCE_TOLERANCE,
-                        c.error_over_tolerance
+                        "{}",
+                        ui_text::tr!(
+                            "cli.hover_rotor_ct_against_the_published",
+                            measured_ct = format!("{:.5}", c.measured_ct),
+                            REFERENCE_CT = REFERENCE_CT,
+                            error_percent = format!("{:+.2}", c.error_percent),
+                            value = format!("{:.1}", 100.0 * REFERENCE_TOLERANCE),
+                            error_over_tolerance = format!("{:.2}", c.error_over_tolerance)
+                        )
                     );
                 } else {
                     println!(
-                        "hover-rotor: the published thrust coefficient is for 8 degrees collective; this case has {} degrees, so no comparison is made",
-                        spec.collective_deg
+                        "{}",
+                        ui_text::tr!(
+                            "cli.hover_rotor_the_published_thrust",
+                            collective_deg = spec.collective_deg
+                        )
                     );
                 }
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -3748,16 +3432,19 @@ pub fn hover_rotor(
     match write_case(case, spec) {
         Ok(()) => {
             println!(
-                "hover-rotor: tip speed {:.1} m/s, thrust at the published CT {:.1} N, blade surface cell {:.4} m",
-                spec.tip_speed_m_s(),
-                REFERENCE_CT * spec.thrust_unit_n(),
-                spec.surface_cell_m()
+                "{}",
+                ui_text::tr!(
+                    "cli.hover_rotor_tip_speed_m_s",
+                    tip_speed_m_s = format!("{:.1}", spec.tip_speed_m_s()),
+                    thrust_unit_n = format!("{:.1}", REFERENCE_CT * spec.thrust_unit_n()),
+                    surface_cell_m = format!("{:.4}", spec.surface_cell_m())
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -3774,7 +3461,7 @@ fn shock_fit_write(
         case_spec, detect_shock_curve, write_fitted_blunt_body, ShockFitSpec,
     };
     let fail = |e: String| {
-        eprintln!("Error: {e}");
+        eprintln!("{}", ui_text::tr!("cli.error", e = e));
         EXIT_OPERATIONAL_FAILURE
     };
     let coarse = match case_spec(solved, flow) {
@@ -3782,15 +3469,15 @@ fn shock_fit_write(
         Err(e) => return fail(e),
     };
     let Some(time) = latest_time_folder(solved) else {
-        return fail(
-            "the solved case has no time folder. Run blockMesh, rhoCentralFoam and `postProcess -func writeCellCentres -latestTime` in it first.".into(),
-        );
+        return fail(ui_text::tr!("cli.the_solved_case_has_no_time").into());
     };
     let read = |f: &str| {
         std::fs::read_to_string(solved.join(&time).join(f)).map_err(|e| {
-            format!(
-                "could not read {time}/{f} of the solved case ({}). Run `postProcess -func writeCellCentres -latestTime` in it first.",
-                e.kind()
+            ui_text::tr!(
+                "cli.could_not_read_of_the_solved",
+                time = time,
+                f = f,
+                kind = e.kind()
             )
         })
     };
@@ -3808,20 +3495,22 @@ fn shock_fit_write(
     match write_fitted_blunt_body(case, flow, &curve, &fit) {
         Ok(mesh) => {
             println!(
-                "shock-fit: mesh fitted to the shock of the solved case: {} cells round, {} + {} + {} outward ({} across the shock band of {} solved cells each side), {} cells in all",
-                mesh.tangential_cells,
-                mesh.radial_cells[0],
-                mesh.radial_cells[1],
-                mesh.radial_cells[2],
-                mesh.radial_cells[1],
-                fit.band_half_width_cells,
-                mesh.cells()
+                "{}",
+                ui_text::tr!(
+                    "cli.shock_fit_mesh_fitted_to_the",
+                    tangential_cells = mesh.tangential_cells,
+                    radial_cells = mesh.radial_cells[0],
+                    radial_cells2 = mesh.radial_cells[1],
+                    radial_cells3 = mesh.radial_cells[2],
+                    band_half_width_cells = fit.band_half_width_cells,
+                    cells = mesh.cells()
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -3841,18 +3530,18 @@ fn shock_fit_compare(
     let run = || -> Result<AidComparison, String> {
         let curve = ShockCurve::from_text(
             &std::fs::read_to_string(case.join(CURVE_FILE)).map_err(|e| {
-                format!(
-                "could not read {CURVE_FILE} ({}). Compare a case written with --shock-fit-from.",
-                e.kind()
-            )
+                ui_text::tr!(
+                    "cli.could_not_read_compare_a_case",
+                    CURVE_FILE = CURVE_FILE,
+                    kind = e.kind()
+                )
             })?,
         )?;
         let w = ShockFitSpec::for_coarse(flow).band_half_width_cells;
         let side = |dir: &std::path::Path| -> Result<_, String> {
             let spec = case_spec(dir, flow)?;
-            let time = latest_time_folder(dir).ok_or(
-                "a case has no solved time folder. Run blockMesh, rhoCentralFoam and `postProcess -func writeCellCentres -latestTime` in both.",
-            )?;
+            let time =
+                latest_time_folder(dir).ok_or(ui_text::tr!("cli.a_case_has_no_solved_time"))?;
             read_shock_region(dir, &time, &spec, &curve, w)
         };
         Ok(AidComparison {
@@ -3864,31 +3553,42 @@ fn shock_fit_compare(
         Ok(c) => {
             let r = flow.radius_m;
             println!(
-                "shock-fit: shock region cells {} refined both ways, {} fitted: {:.1} percent fewer (at least {REQUIRED_REDUCTION_PERCENT} needed)",
-                c.before.cells_in_region,
-                c.after.cells_in_region,
-                c.reduction_percent()
+                "{}",
+                ui_text::tr!(
+                    "cli.shock_fit_shock_region_cells_refined",
+                    cells_in_region = c.before.cells_in_region,
+                    cells_in_region2 = c.after.cells_in_region,
+                    reduction_percent = format!("{:.1}", c.reduction_percent()),
+                    REQUIRED_REDUCTION_PERCENT = REQUIRED_REDUCTION_PERCENT
+                )
             );
             println!(
-                "shock-fit: stagnation-line shock thickness {:.5} radii refined, {:.5} fitted ({:+.1} percent, at most +{SAME_THICKNESS_PERCENT} allowed); stand-off {:.4} and {:.4} radii",
-                c.before.thickness_m / r,
-                c.after.thickness_m / r,
-                c.thickness_change_percent(),
-                c.before.standoff_m / r,
-                c.after.standoff_m / r
+                "{}",
+                ui_text::tr!(
+                    "cli.shock_fit_stagnation_line_shock_thickness",
+                    r = format!("{:.5}", c.before.thickness_m / r),
+                    r2 = format!("{:.5}", c.after.thickness_m / r),
+                    thickness_change_percent = format!("{:+.1}", c.thickness_change_percent()),
+                    SAME_THICKNESS_PERCENT = SAME_THICKNESS_PERCENT,
+                    r3 = format!("{:.4}", c.before.standoff_m / r),
+                    r4 = format!("{:.4}", c.after.standoff_m / r)
+                )
             );
             println!(
-                "shock-fit: {}",
-                if c.passes() {
-                    "pass: fewer cells in the shock region at the same shock thickness"
-                } else {
-                    "not met"
-                }
+                "{}",
+                ui_text::tr!(
+                    "cli.shock_fit",
+                    tr = if c.passes() {
+                        ui_text::tr!("cli.pass_fewer_cells_in_the_shock")
+                    } else {
+                        ui_text::tr!("cli.not_met")
+                    }
+                )
             );
             EXIT_SUCCESS
         }
         Err(e) => {
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -3905,23 +3605,34 @@ pub fn pulsating_sphere(
         return match sphere_report(case, spec) {
             Ok(r) => {
                 println!(
-                    "pulsating-sphere: far-field pressure amplitude {:.5} Pa at {:.2} m from the Ffowcs Williams-Hawkings integral of the sphere's surface data; analytic {:.5} Pa ({:+.2} percent, within {TOLERANCE_PERCENT} needed); phase {:+.4} rad",
-                    r.fwh_amplitude_pa,
-                    r.observer_m,
-                    r.analytic_amplitude_pa,
-                    r.error_percent(),
-                    r.phase_error_rad
+                    "{}",
+                    ui_text::tr!(
+                        "cli.pulsating_sphere_far_field_pressure",
+                        fwh_amplitude_pa = format!("{:.5}", r.fwh_amplitude_pa),
+                        observer_m = format!("{:.2}", r.observer_m),
+                        analytic_amplitude_pa = format!("{:.5}", r.analytic_amplitude_pa),
+                        error_percent = format!("{:+.2}", r.error_percent()),
+                        TOLERANCE_PERCENT = TOLERANCE_PERCENT,
+                        phase_error_rad = format!("{:+.4}", r.phase_error_rad)
+                    )
                 );
                 println!(
-                    "pulsating-sphere: surface pressure amplitude {:+.2} percent against the analytic one; {} observer samples after the start-up periods; {}",
-                    r.surface_error_percent,
-                    r.samples,
-                    if r.passes() { "pass" } else { "not met" }
+                    "{}",
+                    ui_text::tr!(
+                        "cli.pulsating_sphere_surface_pressure",
+                        surface_error_percent = format!("{:+.2}", r.surface_error_percent),
+                        samples = r.samples,
+                        tr = if r.passes() {
+                            "pass"
+                        } else {
+                            ui_text::tr!("cli.not_met")
+                        }
+                    )
                 );
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -3929,20 +3640,26 @@ pub fn pulsating_sphere(
     match write_pulsating_sphere(case, spec) {
         Ok(()) => {
             println!(
-                "pulsating-sphere: {:.1} Hz (ka {}), time step {:.4e} s, end time {:.4e} s, {:.0} cells a wavelength; analytic far-field amplitude {:.5} Pa at {} radii",
-                spec.frequency_hz(),
-                spec.ka,
-                spec.time_step_s(),
-                spec.end_time_s(),
-                spec.cells_per_wavelength(),
-                spec.analytic_amplitude_pa(spec.observer_radii * spec.radius_m),
-                spec.observer_radii
+                "{}",
+                ui_text::tr!(
+                    "cli.pulsating_sphere_hz_ka_time_step",
+                    frequency_hz = format!("{:.1}", spec.frequency_hz()),
+                    ka = spec.ka,
+                    time_step_s = format!("{:.4e}", spec.time_step_s()),
+                    end_time_s = format!("{:.4e}", spec.end_time_s()),
+                    cells_per_wavelength = format!("{:.0}", spec.cells_per_wavelength()),
+                    radius_m = format!(
+                        "{:.5}",
+                        spec.analytic_amplitude_pa(spec.observer_radii * spec.radius_m)
+                    ),
+                    observer_radii = spec.observer_radii
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -3958,20 +3675,34 @@ pub fn fsi_flap(case: &std::path::Path, spec: &meshing::fsi_flap::FlapSpec, repo
         return match flap_report(case) {
             Ok(r) => {
                 println!(
-                    "fsi-flap: flap tip first swing {:.5} m at {:.2} s; reference {REFERENCE_PEAK_M} m at {REFERENCE_PEAK_TIME_S} s (preCICE tutorials, OpenFOAM with deal.II): {:+.2} percent, within {TOLERANCE_PERCENT} needed; {}",
-                    r.peak_m,
-                    r.peak_time_s,
-                    r.error_percent(),
-                    if r.passes() { "pass" } else { "not met" }
+                    "{}",
+                    ui_text::tr!(
+                        "cli.fsi_flap_flap_tip_first_swing",
+                        peak_m = format!("{:.5}", r.peak_m),
+                        peak_time_s = format!("{:.2}", r.peak_time_s),
+                        REFERENCE_PEAK_M = REFERENCE_PEAK_M,
+                        REFERENCE_PEAK_TIME_S = REFERENCE_PEAK_TIME_S,
+                        error_percent = format!("{:+.2}", r.error_percent()),
+                        TOLERANCE_PERCENT = TOLERANCE_PERCENT,
+                        tr = if r.passes() {
+                            "pass"
+                        } else {
+                            ui_text::tr!("cli.not_met")
+                        }
+                    )
                 );
                 println!(
-                    "fsi-flap: {} coupling windows to {:.2} s",
-                    r.windows, r.end_time_s
+                    "{}",
+                    ui_text::tr!(
+                        "cli.fsi_flap_coupling_windows_to_s",
+                        windows = r.windows,
+                        end_time_s = format!("{:.2}", r.end_time_s)
+                    )
                 );
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -3979,14 +3710,18 @@ pub fn fsi_flap(case: &std::path::Path, spec: &meshing::fsi_flap::FlapSpec, repo
     match write_flap_case(case, spec) {
         Ok(()) => {
             println!(
-                "fsi-flap: coupled case written ({} s, time window {} s). Run blockMesh and pimpleFoam in fluid/. At the same time, run ccx_preCICE -i flap -precice-participant Solid in solid/.",
-                spec.end_time_s, spec.time_window_s
+                "{}",
+                ui_text::tr!(
+                    "cli.fsi_flap_coupled_case_written_s",
+                    end_time_s = spec.end_time_s,
+                    time_window_s = spec.time_window_s
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -4006,7 +3741,7 @@ pub fn store_separation(
     if report {
         return match store_report(case) {
             Ok(r) => {
-                println!("store-separation: time (s), centre of gravity X Y Z (ft) and yaw pitch roll (deg), computed then published, miss (ft)");
+                println!("{}", ui_text::tr!("cli.store_separation_time_s_centre_of"));
                 for p in &r.points {
                     println!(
                         "{:.2}  {:+.2} {:+.2} {:+.2}  {:+.2} {:+.2} {:+.2}   {:+.2} {:+.2} {:+.2}  {:+.2} {:+.2} {:+.2}   {:.3}",
@@ -4017,16 +3752,24 @@ pub fn store_separation(
                     );
                 }
                 println!(
-                    "store-separation: largest path miss {:.2} percent of the {:.2} ft published travel, within {TOLERANCE_PERCENT} needed; {} (gravity alone: {:.1} percent)",
-                    r.path_error_percent,
-                    r.travel_ft,
-                    if r.passes() { "pass" } else { "not met" },
-                    r.gravity_only_error_percent
+                    "{}",
+                    ui_text::tr!(
+                        "cli.store_separation_largest_path_miss",
+                        path_error_percent = format!("{:.2}", r.path_error_percent),
+                        travel_ft = format!("{:.2}", r.travel_ft),
+                        TOLERANCE_PERCENT = TOLERANCE_PERCENT,
+                        tr = if r.passes() {
+                            "pass"
+                        } else {
+                            ui_text::tr!("cli.not_met")
+                        },
+                        gravity_only_error_percent = format!("{:.1}", r.gravity_only_error_percent)
+                    )
                 );
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -4034,15 +3777,25 @@ pub fn store_separation(
     if release {
         return match start_release(case) {
             Ok(ReleaseStep::SecondOrderSettle) => {
-                println!("store-separation: first settling part done; the case now settles with second-order schemes. Run rhoPimpleFoam again, then this command with --release again.");
+                println!(
+                    "{}",
+                    ui_text::tr!("cli.store_separation_first_settling_part_done")
+                );
                 EXIT_SUCCESS
             }
             Ok(ReleaseStep::Released(s)) => {
-                println!("store-separation: store released at {} s on a moving mesh. Run rhoPimpleFoam to {} s.", s.start_time_s, s.end_time_s);
+                println!(
+                    "{}",
+                    ui_text::tr!(
+                        "cli.store_separation_store_released_at_s",
+                        start_time_s = s.start_time_s,
+                        end_time_s = s.end_time_s
+                    )
+                );
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -4050,14 +3803,14 @@ pub fn store_separation(
     match write_store_case(case, spec) {
         Ok(()) => {
             println!(
-                "store-separation: {} Run blockMesh, snappyHexMesh -overwrite, createPatch -overwrite and rhoPimpleFoam to settle the flow. Then run this command with --release.",
-                describe(spec)
+                "{}",
+                ui_text::tr!("cli.store_separation_run_blockmesh", spec = describe(spec))
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -4089,7 +3842,7 @@ pub fn blunt_body(
                     &fitted
                 }
                 Err(e) => {
-                    eprintln!("Error: {e}");
+                    eprintln!("{}", ui_text::tr!("cli.error", e = e));
                     return EXIT_OPERATIONAL_FAILURE;
                 }
             }
@@ -4097,35 +3850,43 @@ pub fn blunt_body(
             spec
         };
         let Some(time) = latest_time_folder(case) else {
-            eprintln!(
-                "Error: the case has no solved time folder. Run blockMesh and rhoCentralFoam in it first."
-            );
+            eprintln!("{}", ui_text::tr!("cli.error_the_case_has_no_solved"));
             return EXIT_OPERATIONAL_FAILURE;
         };
         return match case_report(case, &time, spec) {
             Ok(r) => {
                 let billig = billig_cylinder_standoff(spec.mach);
                 println!(
-                    "blunt-body: stand-off {:.4} radii (Billig perfect gas {billig:.4}, {:+.1} percent), density ratio across the shock {:.2}",
-                    r.standoff_radii,
-                    (r.standoff_radii / billig - 1.0) * 100.0,
-                    r.density_ratio
+                    "{}",
+                    ui_text::tr!(
+                        "cli.blunt_body_stand_off_radii_billig",
+                        standoff_radii = format!("{:.4}", r.standoff_radii),
+                        billig = format!("{:.4}", billig),
+                        billig2 = format!("{:+.1}", (r.standoff_radii / billig - 1.0) * 100.0),
+                        density_ratio = format!("{:.2}", r.density_ratio)
+                    )
                 );
                 println!(
-                    "blunt-body: carbuncles {} (flux {})",
-                    r.carbuncles,
-                    spec.flux.keyword()
+                    "{}",
+                    ui_text::tr!(
+                        "cli.blunt_body_carbuncles_flux",
+                        carbuncles = r.carbuncles,
+                        keyword = spec.flux.keyword()
+                    )
                 );
                 if r.carbuncles > 0 {
                     eprintln!(
-                        "Warning: {}",
-                        meshing::blunt_body::carbuncle_advice(spec.flux)
+                        "{}",
+                        ui_text::tr!(
+                            "cli.warning_2",
+                            flux = meshing::blunt_body::carbuncle_advice(spec.flux)
+                        )
                     );
                 }
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -4133,16 +3894,19 @@ pub fn blunt_body(
     match write_blunt_body(case, spec) {
         Ok(()) => {
             println!(
-                "blunt-body: U {:.1} m/s, end time {:.4e} s, Billig perfect-gas stand-off {:.4} radii",
-                spec.speed_m_s(),
-                spec.end_time_s(),
-                billig_cylinder_standoff(spec.mach)
+                "{}",
+                ui_text::tr!(
+                    "cli.blunt_body_u_m_s_end",
+                    speed_m_s = format!("{:.1}", spec.speed_m_s()),
+                    end_time_s = format!("{:.4e}", spec.end_time_s()),
+                    mach = format!("{:.4}", billig_cylinder_standoff(spec.mach))
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -4160,34 +3924,49 @@ pub fn flat_plate(
     };
     if report {
         let Ok(time) = solved_time(case) else {
-            eprintln!(
-                "Error: the case has no solved time folder. Run blockMesh and simpleFoam in it first."
-            );
+            eprintln!("{}", ui_text::tr!("cli.error_the_case_has_no_solved_2"));
             return EXIT_OPERATIONAL_FAILURE;
         };
         return match case_report(case, &time, spec) {
             Ok(r) => {
-                let at =
-                    |v: Option<f64>| v.map_or("not reached".to_string(), |x| format!("{x:.3} m"));
+                let at = |v: Option<f64>| {
+                    v.map_or(ui_text::tr!("cli.not_reached").to_string(), |x| {
+                        format!("{x:.3} m")
+                    })
+                };
                 println!(
-                    "flat-plate: transition at x {:.3} m (Re_theta {:.0}, Tu {:.2} percent)",
-                    r.x_transition_m, r.re_theta_at_transition, r.tu_at_transition_percent
+                    "{}",
+                    ui_text::tr!(
+                        "cli.flat_plate_transition_at_x_m",
+                        x_transition_m = format!("{:.3}", r.x_transition_m),
+                        re_theta_at_transition = format!("{:.0}", r.re_theta_at_transition),
+                        tu_at_transition_percent = format!("{:.2}", r.tu_at_transition_percent)
+                    )
                 );
                 println!(
-                    "flat-plate: Mayle correlation {} ({} percent), Langtry-Menter {}, Abu-Ghannam and Shaw {}",
-                    at(r.x_mayle_m),
-                    r.error_percent().map_or("no".to_string(), |e| format!("{e:+.1}")),
-                    at(r.x_langtry_menter_m),
-                    at(r.x_abu_ghannam_shaw_m)
+                    "{}",
+                    ui_text::tr!(
+                        "cli.flat_plate_mayle_correlation_percent",
+                        x_mayle_m = at(r.x_mayle_m),
+                        e = r
+                            .error_percent()
+                            .map_or("no".to_string(), |e| format!("{e:+.1}")),
+                        x_langtry_menter_m = at(r.x_langtry_menter_m),
+                        x_abu_ghannam_shaw_m = at(r.x_abu_ghannam_shaw_m)
+                    )
                 );
                 println!(
-                    "flat-plate: T3A experiment {T3A_EXPERIMENT_X_M:.3} m ({:+.1} percent; valid for the default conditions only)",
-                    r.experiment_error_percent()
+                    "{}",
+                    ui_text::tr!(
+                        "cli.flat_plate_t3a_experiment_m_percent",
+                        T3A_EXPERIMENT_X_M = format!("{:.3}", T3A_EXPERIMENT_X_M),
+                        experiment_error_percent = format!("{:+.1}", r.experiment_error_percent())
+                    )
                 );
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -4196,17 +3975,20 @@ pub fn flat_plate(
         Ok(()) => {
             let (na, nb) = spec.cells_x();
             println!(
-                "flat-plate: {} cells, inlet k {:.4e} m2/s2, omega {:.1} 1/s, Re_L {:.3e}",
-                (na + nb) * spec.ny,
-                spec.k_inlet(),
-                spec.omega_inlet(),
-                spec.reynolds_length()
+                "{}",
+                ui_text::tr!(
+                    "cli.flat_plate_cells_inlet_k_m2",
+                    ny = (na + nb) * spec.ny,
+                    k_inlet = format!("{:.4e}", spec.k_inlet()),
+                    omega_inlet = format!("{:.1}", spec.omega_inlet()),
+                    reynolds_length = format!("{:.3e}", spec.reynolds_length())
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -4223,33 +4005,46 @@ pub fn wind_tunnel_rotor(
     use meshing::wind_tunnel_wake::{TOLERANCE_PERCENT, WAKE_DISTANCE_DIAMETERS};
     if report {
         let Ok(time) = meshing::actuator_disk::solved_time(case) else {
-            eprintln!(
-                "Error: the case has no solved time folder. Run blockMesh, topoSet and simpleFoam in it first."
-            );
+            eprintln!("{}", ui_text::tr!("cli.error_the_case_has_no_solved_3"));
             return EXIT_OPERATIONAL_FAILURE;
         };
         return match wake_report(case, &time, spec) {
             Ok(r) => {
                 println!(
-                    "actuator-disk: blade-element rotor, wake {WAKE_DISTANCE_DIAMETERS} diameters behind it (x {:.3} m): mean u/U over the rotor disk {:.4} against the measured {:.4}; deficit {:.4} against {:.4}: {:+.1} percent (limit {TOLERANCE_PERCENT}, error over tolerance {:.2})",
-                    r.plane_x_m,
-                    r.sim_disk_mean,
-                    r.measured_disk_mean,
-                    1.0 - r.sim_disk_mean,
-                    1.0 - r.measured_disk_mean,
-                    r.deficit_error_percent(),
-                    r.error_over_tolerance()
+                    "{}",
+                    ui_text::tr!(
+                        "cli.actuator_disk_blade_element_rotor_wake",
+                        WAKE_DISTANCE_DIAMETERS = WAKE_DISTANCE_DIAMETERS,
+                        plane_x_m = format!("{:.3}", r.plane_x_m),
+                        sim_disk_mean = format!("{:.4}", r.sim_disk_mean),
+                        measured_disk_mean = format!("{:.4}", r.measured_disk_mean),
+                        sim_disk_mean2 = format!("{:.4}", 1.0 - r.sim_disk_mean),
+                        measured_disk_mean2 = format!("{:.4}", 1.0 - r.measured_disk_mean),
+                        deficit_error_percent = format!("{:+.1}", r.deficit_error_percent()),
+                        TOLERANCE_PERCENT = TOLERANCE_PERCENT,
+                        error_over_tolerance = format!("{:.2}", r.error_over_tolerance())
+                    )
                 );
                 let rows: Vec<String> = r
                     .profile
                     .iter()
-                    .map(|(mm, sim, exp)| format!("{mm:.0} mm: {sim:.3} against {exp:.3}"))
+                    .map(|(mm, sim, exp)| {
+                        ui_text::tr!(
+                            "cli.mm_against",
+                            mm = format!("{:.0}", mm),
+                            sim = format!("{:.3}", sim),
+                            exp = format!("{:.3}", exp)
+                        )
+                    })
                     .collect();
-                println!("actuator-disk: u/U by radius: {}", rows.join("; "));
+                println!(
+                    "{}",
+                    ui_text::tr!("cli.actuator_disk_u_u_by_radius", rows = rows.join("; "))
+                );
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -4257,17 +4052,20 @@ pub fn wind_tunnel_rotor(
     match write_case(case, spec) {
         Ok(()) => {
             println!(
-                "actuator-disk: blade-element rotor at {:.0} rpm, thrust over density {:.2} m4/s2 (Ct {}), cells of {} m",
-                spec.rpm(),
-                spec.target_thrust(),
-                meshing::wind_tunnel_wake::MEASURED_CT,
-                spec.cell_m
+                "{}",
+                ui_text::tr!(
+                    "cli.actuator_disk_blade_element_rotor_at",
+                    rpm = format!("{:.0}", spec.rpm()),
+                    target_thrust = format!("{:.2}", spec.target_thrust()),
+                    wind_tunnel_wake = meshing::wind_tunnel_wake::MEASURED_CT,
+                    cell_m = spec.cell_m
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -4283,36 +4081,47 @@ pub fn actuator_disk(
     use meshing::actuator_disk::{case_report, solved_time, write_disk};
     if report {
         let Ok(time) = solved_time(case) else {
-            eprintln!(
-                "Error: the case has no solved time folder. Run blockMesh and simpleFoam in it first."
-            );
+            eprintln!("{}", ui_text::tr!("cli.error_the_case_has_no_solved_2"));
             return EXIT_OPERATIONAL_FAILURE;
         };
         if spec.turbulence_intensity.is_some() {
             return match meshing::wind_tunnel_wake::wake_report(case, &time, spec) {
                 Ok(r) => {
                     println!(
-                        "actuator-disk: wake {} diameters behind the rotor (x {:.3} m): mean u/U over the rotor disk {:.4} against the measured {:.4}; deficit {:.4} against {:.4}: {:+.1} percent (limit {}, error over tolerance {:.2})",
-                        meshing::wind_tunnel_wake::WAKE_DISTANCE_DIAMETERS,
-                        r.plane_x_m,
-                        r.sim_disk_mean,
-                        r.measured_disk_mean,
-                        1.0 - r.sim_disk_mean,
-                        1.0 - r.measured_disk_mean,
-                        r.deficit_error_percent(),
-                        meshing::wind_tunnel_wake::TOLERANCE_PERCENT,
-                        r.error_over_tolerance()
+                        "{}",
+                        ui_text::tr!(
+                            "cli.actuator_disk_wake_diameters_behind_the",
+                            wind_tunnel_wake = meshing::wind_tunnel_wake::WAKE_DISTANCE_DIAMETERS,
+                            plane_x_m = format!("{:.3}", r.plane_x_m),
+                            sim_disk_mean = format!("{:.4}", r.sim_disk_mean),
+                            measured_disk_mean = format!("{:.4}", r.measured_disk_mean),
+                            sim_disk_mean2 = format!("{:.4}", 1.0 - r.sim_disk_mean),
+                            measured_disk_mean2 = format!("{:.4}", 1.0 - r.measured_disk_mean),
+                            deficit_error_percent = format!("{:+.1}", r.deficit_error_percent()),
+                            wind_tunnel_wake2 = meshing::wind_tunnel_wake::TOLERANCE_PERCENT,
+                            error_over_tolerance = format!("{:.2}", r.error_over_tolerance())
+                        )
                     );
                     let rows: Vec<String> = r
                         .profile
                         .iter()
-                        .map(|(mm, sim, exp)| format!("{mm:.0} mm: {sim:.3} against {exp:.3}"))
+                        .map(|(mm, sim, exp)| {
+                            ui_text::tr!(
+                                "cli.mm_against",
+                                mm = format!("{:.0}", mm),
+                                sim = format!("{:.3}", sim),
+                                exp = format!("{:.3}", exp)
+                            )
+                        })
                         .collect();
-                    println!("actuator-disk: u/U by radius: {}", rows.join("; "));
+                    println!(
+                        "{}",
+                        ui_text::tr!("cli.actuator_disk_u_u_by_radius", rows = rows.join("; "))
+                    );
                     EXIT_SUCCESS
                 }
                 Err(e) => {
-                    eprintln!("Error: {e}");
+                    eprintln!("{}", ui_text::tr!("cli.error", e = e));
                     EXIT_OPERATIONAL_FAILURE
                 }
             };
@@ -4320,23 +4129,32 @@ pub fn actuator_disk(
         return match case_report(case, &time, spec) {
             Ok(r) => {
                 println!(
-                    "actuator-disk: thrust {:.2} against the set {:.2} per unit density ({:+.2} percent)",
-                    r.thrust_by_plane
-                        .iter()
-                        .find(|(d, _)| (*d - 1.0).abs() < 1e-9)
-                        .map_or(f64::NAN, |(_, t)| *t),
-                    r.set_thrust,
-                    r.thrust_error_percent()
+                    "{}",
+                    ui_text::tr!(
+                        "cli.actuator_disk_thrust_against_the_set",
+                        t = format!(
+                            "{:.2}",
+                            r.thrust_by_plane
+                                .iter()
+                                .find(|(d, _)| (*d - 1.0).abs() < 1e-9)
+                                .map_or(f64::NAN, |(_, t)| *t)
+                        ),
+                        set_thrust = format!("{:.2}", r.set_thrust),
+                        thrust_error_percent = format!("{:+.2}", r.thrust_error_percent())
+                    )
                 );
                 println!(
-                    "actuator-disk: velocity through the disk is {:.3} of momentum theory ({:.2} m/s)",
-                    r.disk_velocity_ratio,
-                    spec.disk_velocity_m_s()
+                    "{}",
+                    ui_text::tr!(
+                        "cli.actuator_disk_velocity_through_the_disk",
+                        disk_velocity_ratio = format!("{:.3}", r.disk_velocity_ratio),
+                        disk_velocity_m_s = format!("{:.2}", spec.disk_velocity_m_s())
+                    )
                 );
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -4344,17 +4162,20 @@ pub fn actuator_disk(
     match write_disk(case, spec) {
         Ok(()) => {
             println!(
-                "actuator-disk: Ct {}, induction {:.3}, set thrust {:.2} per unit density, disk velocity {:.2} m/s",
-                spec.thrust_coefficient,
-                spec.induction(),
-                spec.set_thrust(),
-                spec.disk_velocity_m_s()
+                "{}",
+                ui_text::tr!(
+                    "cli.actuator_disk_ct_induction_set_thrust",
+                    thrust_coefficient = spec.thrust_coefficient,
+                    induction = format!("{:.3}", spec.induction()),
+                    set_thrust = format!("{:.2}", spec.set_thrust()),
+                    disk_velocity_m_s = format!("{:.2}", spec.disk_velocity_m_s())
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -4372,31 +4193,40 @@ pub fn actuator_line(
         return match solved_time(case).and_then(|t| case_report(case, &t, spec)) {
             Ok(r) => {
                 println!(
-                    "actuator-line: downwash at the line {:.4} m/s against {:.4} (Prandtl lifting-line theory, {:+.2} percent); spread across the middle of the span {:.1} percent over {} stations",
-                    r.line_downwash,
-                    r.theory_downwash,
-                    r.error_percent(),
-                    100.0 * r.spread,
-                    r.stations
+                    "{}",
+                    ui_text::tr!(
+                        "cli.actuator_line_downwash_at_the_line",
+                        line_downwash = format!("{:.4}", r.line_downwash),
+                        theory_downwash = format!("{:.4}", r.theory_downwash),
+                        error_percent = format!("{:+.2}", r.error_percent()),
+                        spread = format!("{:.1}", 100.0 * r.spread),
+                        stations = r.stations
+                    )
                 );
                 let others: Vec<String> = r
                     .by_distance
                     .iter()
                     .map(|(d, w)| {
-                        format!(
-                            "{w:.4} m/s at {d} m ({:+.1} percent)",
-                            100.0 * (w / r.theory_downwash - 1.0)
+                        ui_text::tr!(
+                            "cli.m_s_at_m_percent",
+                            w = format!("{:.4}", w),
+                            d = d,
+                            theory_downwash =
+                                format!("{:+.1}", 100.0 * (w / r.theory_downwash - 1.0))
                         )
                     })
                     .collect();
                 println!(
-                    "actuator-line: the same mean at other distances: {}",
-                    others.join(", ")
+                    "{}",
+                    ui_text::tr!(
+                        "cli.actuator_line_the_same_mean_at",
+                        others = others.join(", ")
+                    )
                 );
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -4404,16 +4234,19 @@ pub fn actuator_line(
     match write_line(case, spec) {
         Ok(()) => {
             println!(
-                "actuator-line: {} columns of cells carry {} m4/s2 of lift; Prandtl downwash at the line {:.4} m/s",
-                spec.columns(),
-                spec.lift_over_rho,
-                spec.downwash_at_line()
+                "{}",
+                ui_text::tr!(
+                    "cli.actuator_line_columns_of_cells_carry",
+                    columns = spec.columns(),
+                    lift_over_rho = spec.lift_over_rho,
+                    downwash_at_line = format!("{:.4}", spec.downwash_at_line())
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -4431,27 +4264,41 @@ pub fn ramp_inlet(
         return match solved_time(case).and_then(|t| case_report(case, &t, spec)) {
             Ok(r) => {
                 println!(
-                    "ramp-inlet: face at x = {:.4} m, from {:.4} to {:.4} m, {} cells",
-                    r.measured.plane_position, r.face.y_lo_m, r.face.y_hi_m, r.measured.cells
+                    "{}",
+                    ui_text::tr!(
+                        "cli.ramp_inlet_face_at_x_m",
+                        plane_position = format!("{:.4}", r.measured.plane_position),
+                        y_lo_m = format!("{:.4}", r.face.y_lo_m),
+                        y_hi_m = format!("{:.4}", r.face.y_hi_m),
+                        cells = r.measured.cells
+                    )
                 );
                 println!(
-                    "ramp-inlet: total pressure recovery {:.4} against {:.4} from the oblique shock relations ({:+.2} percent); with a terminal normal shock the ideal inlet gives {:.4}",
-                    r.measured.recovery,
-                    r.theory.recovery,
-                    r.recovery_error_percent(),
-                    r.theory.recovery_with_normal_shock
+                    "{}",
+                    ui_text::tr!(
+                        "cli.ramp_inlet_total_pressure_recovery",
+                        recovery = format!("{:.4}", r.measured.recovery),
+                        recovery2 = format!("{:.4}", r.theory.recovery),
+                        recovery_error_percent = format!("{:+.2}", r.recovery_error_percent()),
+                        recovery_with_normal_shock =
+                            format!("{:.4}", r.theory.recovery_with_normal_shock)
+                    )
                 );
                 println!(
-                    "ramp-inlet: distortion {:.2} percent, mass flow ratio {:.3}, mean Mach number {:.3} (theory {:.3})",
-                    100.0 * r.measured.distortion,
-                    r.measured.mass_flow_ratio.unwrap_or(f64::NAN),
-                    r.measured.mean_mach,
-                    r.theory.mach3
+                    "{}",
+                    ui_text::tr!(
+                        "cli.ramp_inlet_distortion_percent_mass_flow",
+                        distortion = format!("{:.2}", 100.0 * r.measured.distortion),
+                        mass_flow_ratio =
+                            format!("{:.3}", r.measured.mass_flow_ratio.unwrap_or(f64::NAN)),
+                        mean_mach = format!("{:.3}", r.measured.mean_mach),
+                        mach3 = format!("{:.3}", r.theory.mach3)
+                    )
                 );
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -4460,17 +4307,20 @@ pub fn ramp_inlet(
         Ok(()) => {
             let t = spec.theory();
             println!(
-                "ramp-inlet: theory recovery {:.4} (shock angles {:.2} and {:.2} degrees), end time {:.3e} s",
-                t.as_ref().map_or(f64::NAN, |t| t.recovery),
-                t.as_ref().map_or(f64::NAN, |t| t.beta1_deg),
-                t.as_ref().map_or(f64::NAN, |t| t.beta2_deg),
-                spec.end_time_s()
+                "{}",
+                ui_text::tr!(
+                    "cli.ramp_inlet_theory_recovery_shock_angles",
+                    recovery = format!("{:.4}", t.as_ref().map_or(f64::NAN, |t| t.recovery)),
+                    beta1_deg = format!("{:.2}", t.as_ref().map_or(f64::NAN, |t| t.beta1_deg)),
+                    beta2_deg = format!("{:.2}", t.as_ref().map_or(f64::NAN, |t| t.beta2_deg)),
+                    end_time_s = format!("{:.3e}", spec.end_time_s())
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -4493,9 +4343,7 @@ pub fn inlet_analysis(
         "x" => Ok(0usize),
         "y" => Ok(1),
         "z" => Ok(2),
-        other => Err(format!(
-            "The axis \"{other}\" is not x, y or z. Use --axis x, --axis y or --axis z."
-        )),
+        other => Err(ui_text::tr!("cli.the_axis_is_not_x_y", other = other)),
     };
     let run = || -> Result<(), String> {
         let a = axis_index(axis)?;
@@ -4503,9 +4351,7 @@ pub fn inlet_analysis(
         let (lo, hi) = range
             .split_once(',')
             .and_then(|(l, h)| Some((l.trim().parse::<f64>().ok()?, h.trim().parse::<f64>().ok()?)))
-            .ok_or(
-                "The range must be two numbers separated by a comma, such as --range 0.016,0.044.",
-            )?;
+            .ok_or(ui_text::tr!("cli.the_range_must_be_two_numbers"))?;
         let (p, t, mach) = free;
         let gas = Gas::AIR;
         let time = meshing::ramp_inlet::solved_time(case)?;
@@ -4528,33 +4374,49 @@ pub fn inlet_analysis(
             &gas,
         )?;
         println!(
-            "inlet-analysis: plane at {} = {:.5} m, {} cells, area {:.4e} m2",
-            axis.to_ascii_lowercase(),
-            r.plane_position,
-            r.cells,
-            r.area_m2
+            "{}",
+            ui_text::tr!(
+                "cli.inlet_analysis_plane_at_m_cells",
+                to_ascii_lowercase = axis.to_ascii_lowercase(),
+                plane_position = format!("{:.5}", r.plane_position),
+                cells = r.cells,
+                area_m2 = format!("{:.4e}", r.area_m2)
+            )
         );
         println!(
-            "inlet-analysis: total pressure recovery {:.4} (area-weighted {:.4}), distortion {:.2} percent, mean Mach number {:.3}",
-            r.recovery,
-            r.recovery_area_weighted,
-            100.0 * r.distortion,
-            r.mean_mach
+            "{}",
+            ui_text::tr!(
+                "cli.inlet_analysis_total_pressure_recovery",
+                recovery = format!("{:.4}", r.recovery),
+                recovery_area_weighted = format!("{:.4}", r.recovery_area_weighted),
+                distortion = format!("{:.2}", 100.0 * r.distortion),
+                mean_mach = format!("{:.3}", r.mean_mach)
+            )
         );
         match r.mass_flow_ratio {
             Some(m) => println!(
-                "inlet-analysis: mass flow {:.4e} kg/s, mass flow ratio {m:.4}",
-                r.mass_flow_kg_s
+                "{}",
+                ui_text::tr!(
+                    "cli.inlet_analysis_mass_flow_kg_s",
+                    mass_flow_kg_s = format!("{:.4e}", r.mass_flow_kg_s),
+                    m = format!("{:.4}", m)
+                )
             ),
             None => println!(
-                "inlet-analysis: mass flow {:.4e} kg/s (give --capture-area for the mass flow ratio)",
-                r.mass_flow_kg_s
+                "{}",
+                ui_text::tr!(
+                    "cli.inlet_analysis_mass_flow_kg_s_2",
+                    mass_flow_kg_s = format!("{:.4e}", r.mass_flow_kg_s)
+                )
             ),
         }
         if r.reverse_cells > 0 {
             eprintln!(
-                "Warning: {} cells of the plane have flow against it and are left out of the mass weights.",
-                r.reverse_cells
+                "{}",
+                ui_text::tr!(
+                    "cli.warning_cells_of_the_plane_have",
+                    reverse_cells = r.reverse_cells
+                )
             );
         }
         Ok(())
@@ -4562,7 +4424,7 @@ pub fn inlet_analysis(
     match run() {
         Ok(()) => EXIT_SUCCESS,
         Err(e) => {
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -4579,21 +4441,29 @@ pub fn spinning_sphere(
         return match spin_report(case, spec) {
             Ok(r) => {
                 println!(
-                    "falling-sphere: spin decay time {:.4e} s from the fit of {} samples (Reynolds number {:.4}); Stokes's {:.4e} s: {:+.2} percent",
-                    r.fitted_tau_s,
-                    r.samples,
-                    r.reynolds,
-                    r.stokes_tau_s,
-                    r.error_percent()
+                    "{}",
+                    ui_text::tr!(
+                        "cli.falling_sphere_spin_decay_time_s",
+                        fitted_tau_s = format!("{:.4e}", r.fitted_tau_s),
+                        samples = r.samples,
+                        reynolds = format!("{:.4}", r.reynolds),
+                        stokes_tau_s = format!("{:.4e}", r.stokes_tau_s),
+                        error_percent = format!("{:+.2}", r.error_percent())
+                    )
                 );
                 println!(
-                    "falling-sphere: spin fell to {:.4} of its start (Stokes {:.4}); the centre drifted at most {:.2e} m/s",
-                    r.decay_ratio, r.stokes_decay_ratio, r.max_drift_m_s
+                    "{}",
+                    ui_text::tr!(
+                        "cli.falling_sphere_spin_fell_to_of",
+                        decay_ratio = format!("{:.4}", r.decay_ratio),
+                        stokes_decay_ratio = format!("{:.4}", r.stokes_decay_ratio),
+                        max_drift_m_s = format!("{:.2e}", r.max_drift_m_s)
+                    )
                 );
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -4601,17 +4471,20 @@ pub fn spinning_sphere(
     match write_spin(case, spec) {
         Ok(()) => {
             println!(
-                "falling-sphere: spin {:.2} rad/s decaying with Stokes's {:.3e} s (Reynolds number {:.4}), end time {:.3e} s",
-                spec.omega0_rad_s(),
-                spec.decay_time_s(),
-                spec.reynolds(),
-                spec.end_time_s()
+                "{}",
+                ui_text::tr!(
+                    "cli.falling_sphere_spin_rad_s_decaying",
+                    omega0_rad_s = format!("{:.2}", spec.omega0_rad_s()),
+                    decay_time_s = format!("{:.3e}", spec.decay_time_s()),
+                    reynolds = format!("{:.4}", spec.reynolds()),
+                    end_time_s = format!("{:.3e}", spec.end_time_s())
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -4631,29 +4504,40 @@ pub fn falling_sphere(
             return match prescribed_report(case, spec, speed) {
                 Ok(r) => {
                     println!(
-                        "falling-sphere: prescribed {speed:.5} m/s (Reynolds number {:.3}), drag {:.4e} N, Cd {:.3}, drift {:.2} percent over the averaging window",
-                        r.reynolds,
-                        r.drag_n,
-                        r.cd,
-                        100.0 * r.drift
+                        "{}",
+                        ui_text::tr!(
+                            "cli.falling_sphere_prescribed_m_s_reynolds",
+                            speed = format!("{:.5}", speed),
+                            reynolds = format!("{:.3}", r.reynolds),
+                            drag_n = format!("{:.4e}", r.drag_n),
+                            cd = format!("{:.3}", r.cd),
+                            drift = format!("{:.2}", 100.0 * r.drift)
+                        )
                     );
                     println!(
-                        "falling-sphere: Cd against Schiller-Naumann {:.3} ({:+.2} percent), against Oseen {:.3} ({:+.2} percent)",
-                        r.cd_schiller_naumann,
-                        r.error_percent(),
-                        r.cd_oseen,
-                        r.oseen_error_percent()
+                        "{}",
+                        ui_text::tr!(
+                            "cli.falling_sphere_cd_against_schiller",
+                            cd_schiller_naumann = format!("{:.3}", r.cd_schiller_naumann),
+                            error_percent = format!("{:+.2}", r.error_percent()),
+                            cd_oseen = format!("{:.3}", r.cd_oseen),
+                            oseen_error_percent = format!("{:+.2}", r.oseen_error_percent())
+                        )
                     );
                     if let Some(e) = r.path_error_m {
                         println!(
-                            "falling-sphere: the mesh moved {e:+.3e} m from the prescribed path ({:.2e} diameters)",
-                            e / spec.diameter_m
+                            "{}",
+                            ui_text::tr!(
+                                "cli.falling_sphere_the_mesh_moved_m",
+                                e = format!("{:+.3e}", e),
+                                diameter_m = format!("{:.2e}", e / spec.diameter_m)
+                            )
                         );
                     }
                     EXIT_SUCCESS
                 }
                 Err(e) => {
-                    eprintln!("Error: {e}");
+                    eprintln!("{}", ui_text::tr!("cli.error", e = e));
                     EXIT_OPERATIONAL_FAILURE
                 }
             };
@@ -4661,15 +4545,22 @@ pub fn falling_sphere(
         return match write_prescribed(case, spec, speed) {
             Ok(()) => {
                 println!(
-                    "falling-sphere: prescribed speed {speed:.5} m/s, Reynolds number {:.3}, drag balance speed {:.5} m/s",
-                    spec.reynolds(speed),
-                    spec.terminal_speed(meshing::falling_sphere::cd_schiller_naumann)
+                    "{}",
+                    ui_text::tr!(
+                        "cli.falling_sphere_prescribed_speed_m_s",
+                        speed = format!("{:.5}", speed),
+                        speed2 = format!("{:.3}", spec.reynolds(speed)),
+                        cd_schiller_naumann = format!(
+                            "{:.5}",
+                            spec.terminal_speed(meshing::falling_sphere::cd_schiller_naumann)
+                        )
+                    )
                 );
                 EXIT_SUCCESS
             }
             Err(problems) => {
                 for p in problems {
-                    eprintln!("Error: {p}");
+                    eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
                 }
                 EXIT_OPERATIONAL_FAILURE
             }
@@ -4679,23 +4570,29 @@ pub fn falling_sphere(
         return match case_report(case, spec) {
             Ok(r) => {
                 println!(
-                    "falling-sphere: terminal speed {:.5} m/s (Reynolds number {:.3}), fell {:.1} diameters, acceleration left {:.2} percent of gravity",
-                    r.terminal_m_s,
-                    r.reynolds,
-                    r.fallen_diameters,
-                    100.0 * r.residual_acceleration
+                    "{}",
+                    ui_text::tr!(
+                        "cli.falling_sphere_terminal_speed_m_s",
+                        terminal_m_s = format!("{:.5}", r.terminal_m_s),
+                        reynolds = format!("{:.3}", r.reynolds),
+                        fallen_diameters = format!("{:.1}", r.fallen_diameters),
+                        residual_acceleration = format!("{:.2}", 100.0 * r.residual_acceleration)
+                    )
                 );
                 println!(
-                    "falling-sphere: drag balance {:.5} m/s with Schiller-Naumann ({:+.2} percent), {:.5} m/s with Oseen ({:+.2} percent)",
-                    r.schiller_naumann_m_s,
-                    r.error_percent(),
-                    r.oseen_m_s,
-                    r.oseen_error_percent()
+                    "{}",
+                    ui_text::tr!(
+                        "cli.falling_sphere_drag_balance_m_s",
+                        schiller_naumann_m_s = format!("{:.5}", r.schiller_naumann_m_s),
+                        error_percent = format!("{:+.2}", r.error_percent()),
+                        oseen_m_s = format!("{:.5}", r.oseen_m_s),
+                        oseen_error_percent = format!("{:+.2}", r.oseen_error_percent())
+                    )
                 );
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -4703,16 +4600,22 @@ pub fn falling_sphere(
     match write_sphere(case, spec) {
         Ok(()) => {
             println!(
-                "falling-sphere: drag balance speed {:.5} m/s, relaxation time {:.2e} s, end time {:.2e} s",
-                spec.terminal_speed(meshing::falling_sphere::cd_schiller_naumann),
-                spec.relaxation_time_s(),
-                spec.end_time_s()
+                "{}",
+                ui_text::tr!(
+                    "cli.falling_sphere_drag_balance_speed_m",
+                    cd_schiller_naumann = format!(
+                        "{:.5}",
+                        spec.terminal_speed(meshing::falling_sphere::cd_schiller_naumann)
+                    ),
+                    relaxation_time_s = format!("{:.2e}", spec.relaxation_time_s()),
+                    end_time_s = format!("{:.2e}", spec.end_time_s())
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -4729,28 +4632,33 @@ pub fn nozzle_case(
     let iso = spec.isentropic();
     if report {
         let Some(time) = latest_time_folder(case) else {
-            eprintln!(
-                "Error: the case has no solved time folder. Run blockMesh and rhoCentralFoam in it first."
-            );
+            eprintln!("{}", ui_text::tr!("cli.error_the_case_has_no_solved"));
             return EXIT_OPERATIONAL_FAILURE;
         };
         return match exit_result(case, &time, spec) {
             Ok(r) => {
                 println!(
-                    "nozzle-case: thrust {:.2} N per metre (isentropic {:.2}, {:+.2} percent), mass flow {:.4} kg/s per metre (isentropic {:.4}, {:+.2} percent), exit pressure {:.0} Pa (isentropic {:.0})",
-                    r.thrust_n_m,
-                    iso.thrust_n_m,
-                    (r.thrust_n_m / iso.thrust_n_m - 1.0) * 100.0,
-                    r.mass_flow_kg_s_m,
-                    iso.mass_flow_kg_s_m,
-                    (r.mass_flow_kg_s_m / iso.mass_flow_kg_s_m - 1.0) * 100.0,
-                    r.exit_pressure_pa,
-                    iso.exit_pressure_pa
+                    "{}",
+                    ui_text::tr!(
+                        "cli.nozzle_case_thrust_n_per_metre",
+                        thrust_n_m = format!("{:.2}", r.thrust_n_m),
+                        thrust_n_m2 = format!("{:.2}", iso.thrust_n_m),
+                        thrust_n_m3 =
+                            format!("{:+.2}", (r.thrust_n_m / iso.thrust_n_m - 1.0) * 100.0),
+                        mass_flow_kg_s_m = format!("{:.4}", r.mass_flow_kg_s_m),
+                        mass_flow_kg_s_m2 = format!("{:.4}", iso.mass_flow_kg_s_m),
+                        mass_flow_kg_s_m3 = format!(
+                            "{:+.2}",
+                            (r.mass_flow_kg_s_m / iso.mass_flow_kg_s_m - 1.0) * 100.0
+                        ),
+                        exit_pressure_pa = format!("{:.0}", r.exit_pressure_pa),
+                        exit_pressure_pa2 = format!("{:.0}", iso.exit_pressure_pa)
+                    )
                 );
                 EXIT_SUCCESS
             }
             Err(e) => {
-                eprintln!("Error: {e}");
+                eprintln!("{}", ui_text::tr!("cli.error", e = e));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -4758,17 +4666,20 @@ pub fn nozzle_case(
     match write_nozzle(case, spec) {
         Ok(()) => {
             println!(
-                "nozzle-case: exit Mach {:.3}, isentropic thrust {:.2} N per metre, mass flow {:.4} kg/s per metre, end time {:.4e} s",
-                iso.exit_mach,
-                iso.thrust_n_m,
-                iso.mass_flow_kg_s_m,
-                spec.end_time_s()
+                "{}",
+                ui_text::tr!(
+                    "cli.nozzle_case_exit_mach_isentropic_thrust",
+                    exit_mach = format!("{:.3}", iso.exit_mach),
+                    thrust_n_m = format!("{:.2}", iso.thrust_n_m),
+                    mass_flow_kg_s_m = format!("{:.4}", iso.mass_flow_kg_s_m),
+                    end_time_s = format!("{:.4e}", spec.end_time_s())
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -4780,23 +4691,26 @@ pub fn venturi_case(case: &std::path::Path, spec: &case_writer::venturi::Venturi
     match case_writer::venturi::write_venturi_case(case, spec) {
         Ok(s) => {
             println!(
-                "venturi-case: throat velocity {:.3} m/s, Bernoulli throat pressure {:.0} Pa, cavitation number {:.3}, {}; {} cells, run to {:.3} s",
-                s.throat_velocity_m_s,
-                s.ideal_throat_pressure_pa,
-                s.cavitation_number,
-                if s.expects_vapour {
-                    "vapour expected"
-                } else {
-                    "no vapour expected"
-                },
-                s.cells,
-                s.end_time_s
+                "{}",
+                ui_text::tr!(
+                    "cli.venturi_case_throat_velocity_m_s",
+                    throat_velocity_m_s = format!("{:.3}", s.throat_velocity_m_s),
+                    ideal_throat_pressure_pa = format!("{:.0}", s.ideal_throat_pressure_pa),
+                    cavitation_number = format!("{:.3}", s.cavitation_number),
+                    tr = if s.expects_vapour {
+                        ui_text::tr!("cli.vapour_expected")
+                    } else {
+                        ui_text::tr!("cli.no_vapour_expected")
+                    },
+                    cells = s.cells,
+                    end_time_s = format!("{:.3}", s.end_time_s)
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -4831,7 +4745,10 @@ pub fn time_step_study(
                 Some("y") => Some(1),
                 Some("z") => Some(2),
                 Some(other) => {
-                    eprintln!("Error: unknown component '{other}'. Use --component x, y or z.");
+                    eprintln!(
+                        "{}",
+                        ui_text::tr!("cli.error_unknown_component_use_component_x", other = other)
+                    );
                     return EXIT_INVALID_INVOCATION;
                 }
             };
@@ -4845,14 +4762,17 @@ pub fn time_step_study(
         (None, Some("cl")) => TimeStepQuantity::Coefficient(OutputQuantity::Cl),
         (None, Some("cm")) => TimeStepQuantity::Coefficient(OutputQuantity::Cm),
         (None, Some(other)) => {
-            eprintln!("Error: unknown coefficient '{other}'. Use --coefficient cd, cl or cm.");
+            eprintln!(
+                "{}",
+                ui_text::tr!(
+                    "cli.error_unknown_coefficient_use_coefficient",
+                    other = other
+                )
+            );
             return EXIT_INVALID_INVOCATION;
         }
         _ => {
-            eprintln!(
-                "Error: no quantity was chosen. Pass --probe-field <FIELD> or --coefficient \
-                 cd|cl|cm."
-            );
+            eprintln!("{}", ui_text::tr!("cli.error_no_quantity_was_chosen_pass"));
             return EXIT_INVALID_INVOCATION;
         }
     };
@@ -4860,7 +4780,7 @@ pub fn time_step_study(
     let study = match prepare_time_step_study(case, &folder, dt, ratio) {
         Ok(study) => study,
         Err(why) => {
-            eprintln!("Error: {why}.");
+            eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
             return EXIT_INVALID_INVOCATION;
         }
     };
@@ -4879,8 +4799,14 @@ pub fn time_step_study(
         }
     };
     eprintln!(
-        "Time-step study: time steps {} s, {} s and {} s to end time {} s.",
-        study.time_steps[0], study.time_steps[1], study.time_steps[2], study.end_time
+        "{}",
+        ui_text::tr!(
+            "cli.time_step_study_time_steps_s",
+            time_steps = study.time_steps[0],
+            time_steps2 = study.time_steps[1],
+            time_steps3 = study.time_steps[2],
+            end_time = study.end_time
+        )
     );
     let bridge_installation = installation.clone();
     let make_backend = move || -> Box<dyn wsl2_bridge::Backend + Send> {
@@ -4890,7 +4816,7 @@ pub fn time_step_study(
     };
     let cancelled = std::sync::atomic::AtomicBool::new(false);
     if let Err(why) = run_time_step_study(&study, &installation, 1, &make_backend, &cancelled) {
-        eprintln!("Error: {why}.");
+        eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
         return EXIT_OPERATIONAL_FAILURE;
     }
     match time_step_result(&study, &quantity) {
@@ -4901,7 +4827,7 @@ pub fn time_step_study(
             0
         }
         Err(why) => {
-            eprintln!("Error: {why}.");
+            eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -4919,7 +4845,10 @@ pub fn validate(
     let library = match v::library() {
         Ok(library) => library,
         Err(why) => {
-            eprintln!("Error: {why}. Reinstall ORION or report this build.");
+            eprintln!(
+                "{}",
+                ui_text::tr!("cli.error_reinstall_orion_or_report_this", why = why)
+            );
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
@@ -4928,22 +4857,24 @@ pub fn validate(
         _ if all => v::Selection::All,
         Some(id) => v::Selection::One(id),
         None => {
-            eprintln!("Error: no case was chosen. Pass a case id, --all or --list.");
+            eprintln!("{}", ui_text::tr!("cli.error_no_case_was_chosen_pass"));
             return EXIT_INVALID_INVOCATION;
         }
     };
     let chosen = match v::select(&library, &selection) {
         Ok(chosen) => chosen,
         Err(why) => {
-            eprintln!("Error: {why}.");
+            eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
             return EXIT_INVALID_INVOCATION;
         }
     };
     if list {
+        // not-ui-text: machine-read stdout line
         println!("case\tname\tpublished\ttolerance\tquantity\tsource\tcitation");
         for c in &chosen {
             let unit = match c.tolerance_unit {
                 v::ToleranceUnit::Percent => "%",
+                // not-ui-text: machine-read stdout line
                 v::ToleranceUnit::Degree => " deg",
             };
             println!(
@@ -4968,9 +4899,7 @@ pub fn validate(
         }
     };
     if !v::supports(&installation) {
-        eprintln!(
-            "Error: the validation library needs OpenFOAM v2406. Pass --openfoam <distribution>:v2406."
-        );
+        eprintln!("{}", ui_text::tr!("cli.error_the_validation_library_needs"));
         return EXIT_OPERATIONAL_FAILURE;
     }
     let bridge_installation = installation.clone();
@@ -4986,7 +4915,10 @@ pub fn validate(
     let folder = match std::path::absolute(&folder) {
         Ok(folder) => folder,
         Err(e) => {
-            eprintln!("Error: the folder cannot be used ({e}). Choose another with --into.");
+            eprintln!(
+                "{}",
+                ui_text::tr!("cli.error_the_folder_cannot_be_used", e = e)
+            );
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
@@ -5008,7 +4940,10 @@ pub fn compare_study(
 ) -> i32 {
     use crate::compare_study as cs;
     let Some(kind) = cs::CompareKind::parse(vary) else {
-        eprintln!("Error: unknown setting '{vary}'. Use --vary schemes or --vary turbulence.");
+        eprintln!(
+            "{}",
+            ui_text::tr!("cli.error_unknown_setting_use_vary_schemes", vary = vary)
+        );
         return EXIT_INVALID_INVOCATION;
     };
     let unit = match length_unit.to_ascii_lowercase().as_str() {
@@ -5019,20 +4954,21 @@ pub fn compare_study(
         "ft" => case_writer::units::LengthUnit::Foot,
         other => {
             eprintln!(
-                "Error: unknown length unit '{other}'. Use --length-unit mm, cm, m, in or ft."
+                "{}",
+                ui_text::tr!("cli.error_unknown_length_unit_use_length", other = other)
             );
             return EXIT_INVALID_INVOCATION;
         }
     };
     let state = match std::fs::read_to_string(setup)
-        .map_err(|e| format!("it could not be read ({e})"))
+        .map_err(|e| ui_text::tr!("cli.it_could_not_be_read", e = e))
         .and_then(|t| crate::setup_file::from_text(&t))
     {
         Ok(state) => state,
         Err(why) => {
             eprintln!(
-                "Error: the setup file cannot be used: {why}. Export it again with Case Setup > \
-                 Export setup."
+                "{}",
+                ui_text::tr!("cli.error_the_setup_file_cannot_be", why = why)
             );
             return EXIT_INVALID_INVOCATION;
         }
@@ -5041,7 +4977,7 @@ pub fn compare_study(
     let made = match cs::prepare(case, &state, Some(unit), kind, &study_dir) {
         Ok(made) => made,
         Err(why) => {
-            eprintln!("Error: {why}.");
+            eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
@@ -5059,24 +4995,30 @@ pub fn compare_study(
             return refusal.exit_code;
         }
     };
-    eprintln!("{}: {} cases solving.", kind.title(), made.len());
+    eprintln!(
+        "{}",
+        ui_text::tr!("cli.cases_solving", title = kind.title(), made = made.len())
+    );
     let timeout = std::time::Duration::from_secs(6 * 3600);
     if let Err(why) = cs::run(&made, &installation, parallel, timeout) {
-        eprintln!("Error: {why}.");
+        eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
         return EXIT_OPERATIONAL_FAILURE;
     }
     match cs::write_outputs(&study_dir, kind) {
         Ok((_, table)) => {
             print!("{table}");
             eprintln!(
-                "Wrote {} and {} in the study folder.",
-                cs::TABLE_FILE,
-                cs::PLOT_FILE
+                "{}",
+                ui_text::tr!(
+                    "cli.wrote_and_in_the_study_folder",
+                    cs = cs::TABLE_FILE,
+                    cs2 = cs::PLOT_FILE
+                )
             );
             EXIT_SUCCESS
         }
         Err(why) => {
-            eprintln!("Error: {why}.");
+            eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -5093,7 +5035,7 @@ pub fn symmetry_check(
 ) -> i32 {
     use post_processing::symmetry_check::{check_case, SymmetryPlane};
     let invalid = |why: String| {
-        eprintln!("Error: {why}.");
+        eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
         EXIT_INVALID_INVOCATION
     };
     let normal = match parse_force_direction(normal) {
@@ -5108,15 +5050,16 @@ pub fn symmetry_check(
             match parts.ok().as_deref() {
                 Some(&[x, y, z]) => [x, y, z],
                 _ => {
-                    return invalid(format!(
-                        "the point '{text}' is not three numbers such as 0,0,0"
+                    return invalid(ui_text::tr!(
+                        "cli.the_point_is_not_three_numbers",
+                        text = text
                     ))
                 }
             }
         }
     };
     if !density.is_finite() || density <= 0.0 {
-        return invalid("--density must be above 0 kg/m3".to_string());
+        return invalid(ui_text::tr!("cli.density_must_be_above_0_kg").to_string());
     }
     let plane = match SymmetryPlane::new(point, normal) {
         Ok(p) => p,
@@ -5132,7 +5075,7 @@ pub fn symmetry_check(
             }
         }
         Err(why) => {
-            eprintln!("Error: {why}.");
+            eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -5141,11 +5084,14 @@ pub fn symmetry_check(
 /// NUM-18: `orion periodicity-check` — see `Command::PeriodicityCheck`.
 pub fn periodicity_check(case: &std::path::Path, tolerance: f64, density: f64) -> i32 {
     if !density.is_finite() || density <= 0.0 {
-        eprintln!("Error: --density must be above 0 kg/m3.");
+        eprintln!("{}", ui_text::tr!("cli.error_density_must_be_above_0"));
         return EXIT_INVALID_INVOCATION;
     }
     if !tolerance.is_finite() || tolerance < 0.0 {
-        eprintln!("Error: --tolerance must be a percentage of 0 or more.");
+        eprintln!(
+            "{}",
+            ui_text::tr!("cli.error_tolerance_must_be_a_percentage")
+        );
         return EXIT_INVALID_INVOCATION;
     }
     match post_processing::periodicity_check::check_case(case, density, tolerance) {
@@ -5158,7 +5104,7 @@ pub fn periodicity_check(case: &std::path::Path, tolerance: f64, density: f64) -
             }
         }
         Err(why) => {
-            eprintln!("Error: {why}.");
+            eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -5167,21 +5113,25 @@ pub fn periodicity_check(case: &std::path::Path, tolerance: f64, density: f64) -
 /// INT-16: `orion run-container` — see `Command::RunContainer`.
 pub fn run_container(case: &std::path::Path, image: &str, engine: &str) -> i32 {
     if let Some(problem) = run_control::container::image_problem(image) {
-        eprintln!("Error: {problem}");
+        eprintln!("{}", ui_text::tr!("cli.error_4", problem = problem));
         return EXIT_INVALID_INVOCATION;
     }
     let result = run_control::container::run(engine, image, case, |step| {
-        eprintln!("Running {} in the container...", step.name);
+        eprintln!(
+            "{}",
+            ui_text::tr!("cli.running_in_the_container", step = step.name)
+        );
     });
     match result {
         Ok(done) => {
             for d in &done {
+                // not-ui-text: machine-read stdout line
                 println!("step {} {:.1}s", d.name, d.seconds);
             }
             EXIT_SUCCESS
         }
         Err(why) => {
-            eprintln!("Error: {why}");
+            eprintln!("{}", ui_text::tr!("cli.error_6", why = why));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -5190,23 +5140,30 @@ pub fn run_container(case: &std::path::Path, image: &str, engine: &str) -> i32 {
 /// INT-04: `orion record-actions` — see `Command::RecordActions`.
 pub fn record_actions(project_dir: &std::path::Path, name: &str, out: &std::path::Path) -> i32 {
     if out.exists() {
-        eprintln!("Error: the output file already exists. Choose a new --out file.");
+        eprintln!(
+            "{}",
+            ui_text::tr!("cli.error_the_output_file_already_exists")
+        );
         return EXIT_INVALID_INVOCATION;
     }
     let (script, objects) = match crate::action_script::record(project_dir, name) {
         Ok(r) => r,
         Err(why) => {
-            eprintln!("Error: {why}.");
+            eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
     if let Err(why) = crate::action_script::save(&script, &objects, out) {
-        eprintln!("Error: {why}.");
+        eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
         return EXIT_OPERATIONAL_FAILURE;
     }
     println!(
-        "recorded {} action(s) of project {name}",
-        script.actions.len()
+        "{}",
+        ui_text::tr!(
+            "cli.recorded_action_s_of_project",
+            actions = script.actions.len(),
+            name = name
+        )
     );
     EXIT_SUCCESS
 }
@@ -5221,13 +5178,17 @@ pub fn replay_actions(
     let loaded = match crate::action_script::load(script) {
         Ok(s) => s,
         Err(why) => {
-            eprintln!("Error: {why}. Record the session again with 'orion record-actions'.");
+            eprintln!(
+                "{}",
+                ui_text::tr!("cli.error_record_the_session_again_with", why = why)
+            );
             return EXIT_INVALID_INVOCATION;
         }
     };
     if project_store::project_file::project_exists(project_dir, name) {
         eprintln!(
-            "Error: a project named '{name}' already exists in that folder. Choose another name."
+            "{}",
+            ui_text::tr!("cli.error_a_project_named_already_exists", name = name)
         );
         return EXIT_INVALID_INVOCATION;
     }
@@ -5235,22 +5196,26 @@ pub fn replay_actions(
     let replayed = match crate::action_script::replay(&loaded, &objects, project_dir, name) {
         Ok(r) => r,
         Err(why) => {
-            eprintln!("Error: {why}.");
+            eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
     if let Some(case) = write_case {
         if let Err(why) = crate::action_script::write_case_files(&replayed.state, case) {
             eprintln!(
-                "Error: Case Setup's files could not be written ({why}). The project '{name}' \
-                 was made; fix the case folder and write the files from Case Setup."
+                "{}",
+                ui_text::tr!("cli.error_case_setup_s_files_could", why = why, name = name)
             );
             return EXIT_OPERATIONAL_FAILURE;
         }
     }
     println!(
-        "replayed {} action(s) into project {name}",
-        replayed.actions
+        "{}",
+        ui_text::tr!(
+            "cli.replayed_action_s_into_project",
+            actions = replayed.actions,
+            name = name
+        )
     );
     EXIT_SUCCESS
 }
@@ -5266,13 +5231,16 @@ pub fn export_mesh(
     let cgns = format.eq_ignore_ascii_case("cgns");
     if !vtk && !cgns && !format.eq_ignore_ascii_case("gmsh") {
         eprintln!(
-            "Error: '{format}' is not a format ORION writes itself. Use --format gmsh, vtk or \
-             cgns, or run foamMeshToFluent in the case for Fluent."
+            "{}",
+            ui_text::tr!("cli.error_is_not_a_format_orion", format = format)
         );
         return EXIT_INVALID_INVOCATION;
     }
     if out.exists() {
-        eprintln!("Error: the output already exists. Choose a new --out path.");
+        eprintln!(
+            "{}",
+            ui_text::tr!("cli.error_the_output_already_exists_choose")
+        );
         return EXIT_INVALID_INVOCATION;
     }
     if cgns {
@@ -5290,10 +5258,7 @@ pub fn export_mesh(
                 match loaded {
                     Some(f) => Some(f),
                     None => {
-                        eprintln!(
-                            "Error: the case has no readable results. Run the solver in it, or \
-                             leave out --results."
-                        );
+                        eprintln!("{}", ui_text::tr!("cli.error_the_case_has_no_readable"));
                         return EXIT_OPERATIONAL_FAILURE;
                     }
                 }
@@ -5305,7 +5270,7 @@ pub fn export_mesh(
                 EXIT_SUCCESS
             }
             Err(why) => {
-                eprintln!("Error: {why}.");
+                eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -5317,7 +5282,7 @@ pub fn export_mesh(
                 EXIT_SUCCESS
             }
             Err(why) => {
-                eprintln!("Error: {why}.");
+                eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
                 EXIT_OPERATIONAL_FAILURE
             }
         };
@@ -5325,21 +5290,21 @@ pub fn export_mesh(
     let text = match meshing::mesh_formats::gmsh_text(case) {
         Ok(t) => t,
         Err(why) => {
-            eprintln!("Error: {why}.");
+            eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
     let summary = match meshing::mesh_formats::MeshSummary::of_case(case) {
         Ok(s) => s,
         Err(why) => {
-            eprintln!("Error: {why}.");
+            eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
     if let Err(e) = std::fs::write(out, text) {
         eprintln!(
-            "Error: the file could not be written ({}). Choose a folder you can write to.",
-            e.kind()
+            "{}",
+            ui_text::tr!("cli.error_the_file_could_not_be", kind = e.kind())
         );
         return EXIT_OPERATIONAL_FAILURE;
     }
@@ -5348,8 +5313,10 @@ pub fn export_mesh(
 }
 
 fn print_mesh_summary(summary: &meshing::mesh_formats::MeshSummary) {
+    // not-ui-text: machine-read stdout line
     println!("cells {}", summary.cells);
     for (name, faces) in &summary.patches {
+        // not-ui-text: machine-read stdout line
         println!("patch {name} {faces}");
     }
 }
@@ -5362,6 +5329,7 @@ pub fn import_case(case: &std::path::Path, into: &std::path::Path, name: Option<
     };
     match crate::case_import::import_case(case, into, &name, Default::default()) {
         Ok(report) => {
+            // not-ui-text: machine-read stdout line
             println!("project {}", report.project_name);
             for line in report.lines() {
                 println!("{line}");
@@ -5369,7 +5337,7 @@ pub fn import_case(case: &std::path::Path, into: &std::path::Path, name: Option<
             EXIT_SUCCESS
         }
         Err(problem) => {
-            eprintln!("Error: {problem}");
+            eprintln!("{}", ui_text::tr!("cli.error_4", problem = problem));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -5380,13 +5348,13 @@ pub fn import_mesh(case: &std::path::Path, format: &str, from: &std::path::Path)
     let cgns = format.eq_ignore_ascii_case("cgns");
     if !cgns && !format.eq_ignore_ascii_case("vtk") {
         eprintln!(
-            "Error: '{format}' is not a format ORION imports itself. Use --format vtk or cgns, \
-             or run gmshToFoam or fluentMeshToFoam for Gmsh or Fluent."
+            "{}",
+            ui_text::tr!("cli.error_is_not_a_format_orion_2", format = format)
         );
         return EXIT_INVALID_INVOCATION;
     }
     if case.join("constant/polyMesh/points").exists() {
-        eprintln!("Error: the case already has a mesh. Choose an empty case folder.");
+        eprintln!("{}", ui_text::tr!("cli.error_the_case_already_has_a"));
         return EXIT_INVALID_INVOCATION;
     }
     let imported = if cgns {
@@ -5400,7 +5368,7 @@ pub fn import_mesh(case: &std::path::Path, format: &str, from: &std::path::Path)
             EXIT_SUCCESS
         }
         Err(why) => {
-            eprintln!("Error: {why}.");
+            eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -5415,11 +5383,20 @@ pub fn decomposition_preview(
 ) -> i32 {
     use case_writer::dict_writer::DecompositionMethod;
     let Some(method) = DecompositionMethod::from_keyword(&method.to_ascii_lowercase()) else {
-        eprintln!("Error: unknown method '{method}'. Use --method scotch, simple or hierarchical.");
+        eprintln!(
+            "{}",
+            ui_text::tr!(
+                "cli.error_unknown_method_use_method_scotch",
+                method = method
+            )
+        );
         return EXIT_INVALID_INVOCATION;
     };
     if cores < 2 {
-        eprintln!("Error: --cores {cores} is too few. Give 2 or more processors.");
+        eprintln!(
+            "{}",
+            ui_text::tr!("cli.error_cores_is_too_few_give", cores = cores)
+        );
         return EXIT_INVALID_INVOCATION;
     }
     let saved: SavedState = crate::state_file::StateFile::in_app_data()
@@ -5452,15 +5429,24 @@ pub fn decomposition_preview(
                 println!("{line}");
             }
             if let Some(i) = p.independent_imbalance_percent {
-                eprintln!("Independent count from cellDecomposition: {i:.4} %.");
+                eprintln!(
+                    "{}",
+                    ui_text::tr!(
+                        "cli.independent_count_from_celldecomposition",
+                        i = format!("{:.4}", i)
+                    )
+                );
             }
             if let Some(r) = p.reported_imbalance_percent {
-                eprintln!("decomposePar reports: {r:.4} %.");
+                eprintln!(
+                    "{}",
+                    ui_text::tr!("cli.decomposepar_reports", r = format!("{:.4}", r))
+                );
             }
             EXIT_SUCCESS
         }
         Err(why) => {
-            eprintln!("Error: {why}.");
+            eprintln!("{}", ui_text::tr!("cli.error_5", why = why));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -5473,31 +5459,36 @@ pub fn shock_check(case: &std::path::Path, mach: f64, nose_radius: f64, body: &s
         "cylinder" => BluntBody::Cylinder,
         "sphere" => BluntBody::Sphere,
         other => {
-            eprintln!("Error: unknown body '{other}'. Use --body cylinder or --body sphere.");
+            eprintln!(
+                "{}",
+                ui_text::tr!("cli.error_unknown_body_use_body_cylinder", other = other)
+            );
             return EXIT_INVALID_INVOCATION;
         }
     };
     match check_case(case, body, mach, nose_radius) {
         Ok(zone) => {
             println!(
-                "shock-check: {} standoff {:.5} m, recommended size {:.5} m; {} shock faces, \
-                 {} shock cells, largest spacing across the shock {:.5} m",
-                body.label(),
-                standoff_distance(body, mach, nose_radius),
-                zone.recommended,
-                zone.faces,
-                zone.cells.len(),
-                zone.largest_spacing
+                "{}",
+                ui_text::tr!(
+                    "cli.shock_check_standoff_m_recommended_size",
+                    label = body.label(),
+                    nose_radius = format!("{:.5}", standoff_distance(body, mach, nose_radius)),
+                    recommended = format!("{:.5}", zone.recommended),
+                    faces = zone.faces,
+                    cells = zone.cells.len(),
+                    largest_spacing = format!("{:.5}", zone.largest_spacing)
+                )
             );
             match zone.warning() {
-                Some(w) => println!("warning: {w}"),
-                None if zone.faces == 0 => println!("no shock found in p"),
-                None => println!("shock zone OK"),
+                Some(w) => println!("{}", ui_text::tr!("cli.warning_3", w = w)),
+                None if zone.faces == 0 => println!("{}", ui_text::tr!("cli.no_shock_found_in_p")),
+                None => println!("{}", ui_text::tr!("cli.shock_zone_ok")),
             }
             EXIT_SUCCESS
         }
         Err(problem) => {
-            eprintln!("Error: {problem}");
+            eprintln!("{}", ui_text::tr!("cli.error_4", problem = problem));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -5509,8 +5500,12 @@ pub fn check_references(phase: Option<&str>) -> i32 {
     if let Some(p) = phase {
         if !defs::is_known_phase(p) {
             eprintln!(
-                "Error: unknown phase '{p}'. Use --phase with one of {}.",
-                defs::PHASES.join(", ")
+                "{}",
+                ui_text::tr!(
+                    "cli.error_unknown_phase_use_phase_with",
+                    p = p,
+                    defs = defs::PHASES.join(", ")
+                )
             );
             return EXIT_INVALID_INVOCATION;
         }
@@ -5518,7 +5513,13 @@ pub fn check_references(phase: Option<&str>) -> i32 {
     let cases = match defs::embedded() {
         Ok(c) => c,
         Err(problem) => {
-            eprintln!("Error: {problem}. Reinstall ORION or report this build.");
+            eprintln!(
+                "{}",
+                ui_text::tr!(
+                    "cli.error_reinstall_orion_or_report_this_2",
+                    problem = problem
+                )
+            );
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
@@ -5538,16 +5539,22 @@ pub fn check_references(phase: Option<&str>) -> i32 {
         );
         if !check.missing.is_empty() {
             eprintln!(
-                "Error: reference case '{}' has no {}. Fill it in docs/verification/reference-cases.toml.",
-                check.id,
-                check.missing.join(", ")
+                "{}",
+                ui_text::tr!(
+                    "cli.error_reference_case_has_no_fill",
+                    id = check.id,
+                    missing = check.missing.join(", ")
+                )
             );
         }
     }
     println!(
-        "check-references: {} cases, {:.0} percent of fields filled",
-        report.cases.len(),
-        report.percent_filled()
+        "{}",
+        ui_text::tr!(
+            "cli.check_references_cases_percent_of_fields",
+            cases = report.cases.len(),
+            percent_filled = format!("{:.0}", report.percent_filled())
+        )
     );
     if report.is_complete() {
         EXIT_SUCCESS
@@ -5556,75 +5563,69 @@ pub fn check_references(phase: Option<&str>) -> i32 {
     }
 }
 
-/// PHY-08 / PHY-06: the inputs of `orion forward-step-case`.
+// PHY-08 / PHY-06: the inputs of `orion forward-step-case`.
 #[derive(clap::Args, Debug, Clone)]
 pub struct ForwardStepArgs {
-    /// The case folder to write into.
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_case_help"))]
     pub case: std::path::PathBuf,
-    /// Freestream Mach number.
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_mach_help"))]
     #[arg(long, default_value_t = 3.0)]
     pub mach: f64,
-    /// Freestream static pressure, Pa.
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_pressure_help"))]
     #[arg(long, value_name = "PA", default_value_t = 100000.0)]
     pub pressure: f64,
-    /// Freestream static temperature, K.
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_temperature_help"))]
     #[arg(long, value_name = "K", default_value_t = 300.0)]
     pub temperature: f64,
-    /// Step height, m (the channel is 15 step heights long, 5 high).
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_step_height_help"))]
     #[arg(long, value_name = "M", default_value_t = 0.2)]
     pub step_height: f64,
-    /// Cells across one step height (4 to 200).
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_cells_per_step_help"))]
     #[arg(long, value_name = "N", default_value_t = 16)]
     pub cells_per_step: usize,
-    /// Flux scheme: kurganov or tadmor.
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_flux_help"))]
     #[arg(long, default_value = "kurganov")]
     pub flux: String,
-    /// Shock-capturing limiter: van-leer, van-albada or minmod.
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_limiter_help"))]
     #[arg(long, default_value = "van-leer")]
     pub limiter: String,
-    /// A gas preset (the models of `orion gas-properties`): air-sutherland,
-    /// air-sutherland-fitted or air-constant. Without it the gas is built from --mol-weight,
-    /// --cp, --mu, --sutherland-as, --sutherland-ts and --prandtl.
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_gas_help"))]
     #[arg(long, value_name = "MODEL")]
     pub gas: Option<String>,
-    /// Molar mass, kg/kmol (air 28.96586).
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_mol_weight_help"))]
     #[arg(long, value_name = "KG_KMOL", default_value_t = 28.965_86)]
     pub mol_weight: f64,
-    /// Specific heat at constant pressure, J/(kg K) (air 1005).
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_cp_help"))]
     #[arg(long, value_name = "J_KG_K", default_value_t = 1005.0)]
     pub cp: f64,
-    /// A constant dynamic viscosity, Pa s (0 for an inviscid gas). Without it the gas follows
-    /// Sutherland's law with --sutherland-as and --sutherland-ts.
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_mu_help"))]
     #[arg(long, value_name = "PA_S")]
     pub mu: Option<f64>,
-    /// Sutherland's coefficient As (air 1.458e-6).
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_sutherland_as_help"))]
     #[arg(long, default_value_t = 1.458e-6)]
     pub sutherland_as: f64,
-    /// Sutherland's temperature Ts, K (air 110.4).
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_sutherland_ts_help"))]
     #[arg(long, value_name = "K", default_value_t = 110.4)]
     pub sutherland_ts: f64,
-    /// Prandtl number of a constant viscosity (--mu). Sutherland's law takes the
-    /// conductivity from OpenFOAM's Eucken relation instead.
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_prandtl_help"))]
     #[arg(long, default_value_t = 0.72)]
     pub prandtl: f64,
-    /// Outlet: auto (supersonic for Mach 1 and above, non-reflecting below), supersonic,
-    /// non-reflecting (waveTransmissive on p, U and T towards the freestream over one channel
-    /// length) or fixed-pressure (the freestream pressure; reflects acoustic waves).
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_outlet_help"))]
     #[arg(long, default_value = "auto")]
     pub outlet: String,
-    /// End time, s (default: two flow-through times).
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_end_time_help"))]
     #[arg(long, value_name = "S")]
     pub end_time: Option<f64>,
-    /// Courant limit of the adjustable time step.
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_max_co_help"))]
     #[arg(long, default_value_t = 0.2)]
     pub max_co: f64,
-    /// A fixed time step, s, instead of the adjustable one.
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_delta_t_help"))]
     #[arg(long, value_name = "S")]
     pub delta_t: Option<f64>,
-    /// Write interval, s (default: a tenth of the end time).
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_write_interval_help"))]
     #[arg(long, value_name = "S")]
     pub write_interval: Option<f64>,
-    /// Time scheme: euler or backward.
+    #[arg(help = ui_text::tr!("cli_args.forward_step_args_time_scheme_help"))]
     #[arg(long, default_value = "euler")]
     pub time_scheme: String,
 }
@@ -5638,8 +5639,9 @@ pub fn forward_step_spec(
         "kurganov" => FluxScheme::Kurganov,
         "tadmor" => FluxScheme::Tadmor,
         other => {
-            return Err(format!(
-                "Error: unknown flux scheme '{other}'. Use --flux kurganov or --flux tadmor."
+            return Err(ui_text::tr!(
+                "cli.error_unknown_flux_scheme_use_flux",
+                other = other
             ))
         }
     };
@@ -5648,8 +5650,9 @@ pub fn forward_step_spec(
         "van-albada" | "vanalbada" => Limiter::VanAlbada,
         "minmod" => Limiter::Minmod,
         other => {
-            return Err(format!(
-                "Error: unknown limiter '{other}'. Use --limiter van-leer, van-albada or minmod."
+            return Err(ui_text::tr!(
+                "cli.error_unknown_limiter_use_limiter_van",
+                other = other
             ))
         }
     };
@@ -5657,8 +5660,9 @@ pub fn forward_step_spec(
         "euler" => TimeScheme::Euler,
         "backward" => TimeScheme::Backward,
         other => {
-            return Err(format!(
-                "Error: unknown time scheme '{other}'. Use --time-scheme euler or backward."
+            return Err(ui_text::tr!(
+                "cli.error_unknown_time_scheme_use_time",
+                other = other
             ))
         }
     };
@@ -5667,13 +5671,13 @@ pub fn forward_step_spec(
         Some("air-sutherland-fitted") => GasModel::air_sutherland_fitted(),
         Some("air-constant") => GasModel::air_constant(),
         Some(other) => {
-            return Err(format!(
-                "Error: unknown gas model '{other}'. Use air-sutherland, air-sutherland-fitted \
-                 or air-constant (rhoCentralFoam cannot use the polynomial model)."
+            return Err(ui_text::tr!(
+                "cli.error_unknown_gas_model_use_air_2",
+                other = other
             ))
         }
         None => GasModel::perfect_gas(
-            "user gas",
+            ui_text::tr!("cli.user_gas"),
             args.mol_weight,
             args.cp,
             match args.mu {
@@ -5717,9 +5721,9 @@ pub fn forward_step_spec(
             pressure_pa: spec.pressure_pa,
         },
         other => {
-            return Err(format!(
-                "Error: unknown outlet '{other}'. Use --outlet auto, supersonic, non-reflecting \
-                 or fixed-pressure."
+            return Err(ui_text::tr!(
+                "cli.error_unknown_outlet_use_outlet_auto",
+                other = other
             ))
         }
     };
@@ -5738,14 +5742,22 @@ pub fn forward_step_case(args: &ForwardStepArgs) -> i32 {
     match case_writer::compressible::write_forward_step_case(&args.case, &spec) {
         Ok(s) => {
             println!(
-                "forward-step-case: U {:.2} m/s, rho {:.4} kg/m3, gamma {:.4}; {} cells, first time step {:.3e} s, run to {:.4e} s",
-                s.velocity_m_s, s.density_kg_m3, s.gamma, s.cells, s.first_time_step_s, s.end_time_s
+                "{}",
+                ui_text::tr!(
+                    "cli.forward_step_case_u_m_s",
+                    velocity_m_s = format!("{:.2}", s.velocity_m_s),
+                    density_kg_m3 = format!("{:.4}", s.density_kg_m3),
+                    gamma = format!("{:.4}", s.gamma),
+                    cells = s.cells,
+                    first_time_step_s = format!("{:.3e}", s.first_time_step_s),
+                    end_time_s = format!("{:.4e}", s.end_time_s)
+                )
             );
             EXIT_SUCCESS
         }
         Err(problems) => {
             for p in problems {
-                eprintln!("Error: {p}");
+                eprintln!("{}", ui_text::tr!("cli.error_3", p = p));
             }
             EXIT_OPERATIONAL_FAILURE
         }
@@ -5758,7 +5770,10 @@ fn write_text(path: &std::path::Path, text: &str) -> Result<(), i32> {
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
     project_store::atomic_write::atomic_write(path, text.as_bytes()).map_err(|e| {
-        eprintln!("Error: could not write {name} ({e}). Choose a folder you can write to.");
+        eprintln!(
+            "{}",
+            ui_text::tr!("cli.error_could_not_write_choose_a", name = name, e = e)
+        );
         EXIT_OPERATIONAL_FAILURE
     })
 }
@@ -5774,16 +5789,21 @@ pub fn lhs_design(vars: &[String], samples: usize, seed: u64, out: &std::path::P
         Ok(csv) => match write_text(out, &csv) {
             Ok(()) => {
                 println!(
-                    "wrote a Latin hypercube design of {samples} samples over {} parameter{} (seed {seed})",
-                    vars.len(),
-                    if vars.len() == 1 { "" } else { "s" }
+                    "{}",
+                    ui_text::tr!(
+                        "cli.wrote_a_latin_hypercube_design_of",
+                        samples = samples,
+                        vars = vars.len(),
+                        else_value = if vars.len() == 1 { "" } else { "s" },
+                        seed = seed
+                    )
                 );
                 EXIT_SUCCESS
             }
             Err(code) => code,
         },
         Err(e) => {
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -5799,7 +5819,7 @@ pub fn propagate_uncertainty(study: &std::path::Path, coefficient: &str) -> i32 
             EXIT_SUCCESS
         }
         Err(e) => {
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -5828,8 +5848,24 @@ pub fn optimize(
     };
     let never = std::sync::atomic::AtomicBool::new(false);
     let found = crate::study_design::search(&request, &never, &mut |count, result| match result {
-        Ok(v) => eprintln!("evaluation {count} of {evals}: objective {v}"),
-        Err(e) => eprintln!("evaluation {count} of {evals} failed: {e}"),
+        Ok(v) => eprintln!(
+            "{}",
+            ui_text::tr!(
+                "cli.evaluation_of_objective",
+                count = count,
+                evals = evals,
+                v = v
+            )
+        ),
+        Err(e) => eprintln!(
+            "{}",
+            ui_text::tr!(
+                "cli.evaluation_of_failed",
+                count = count,
+                evals = evals,
+                e = e
+            )
+        ),
     });
     match found {
         Ok(f) => {
@@ -5843,7 +5879,7 @@ pub fn optimize(
             EXIT_SUCCESS
         }
         Err(e) => {
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -5875,7 +5911,7 @@ pub fn surrogate(
             EXIT_SUCCESS
         }
         Err(e) => {
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -5893,24 +5929,16 @@ pub fn note(
     use project_store::annotations::{Annotations, Target};
     let run = || -> Result<String, String> {
         if !project_store::project_file::project_exists(dir, name) {
-            return Err(format!(
-                "There is no project '{name}' in that folder. Check the name, or run 'orion \
-                 search' on the folder to list its projects."
-            ));
+            return Err(ui_text::tr!("cli.there_is_no_project_in_that", name = name));
         }
         let target = match on.split_once(':') {
             None if on == "project" => Target::Project,
             Some(("case", id)) if !id.is_empty() => Target::Case(id.to_string()),
             Some(("run", id)) if !id.is_empty() => Target::Run(id.to_string()),
-            _ => {
-                return Err(format!(
-                    "'{on}' is not something a note can be on. Use project, case:<folder> (for \
-                     example case:case-004) or run:<id>."
-                ))
-            }
+            _ => return Err(ui_text::tr!("cli.is_not_something_a_note_can", on = on)),
         };
         let mut notes = Annotations::load(dir, name)
-            .map_err(|e| format!("The project's notes could not be read ({e}). Check the file."))?;
+            .map_err(|e| ui_text::tr!("cli.the_project_s_notes_could_not", e = e))?;
         let changing = text.is_some() || !add_tags.is_empty() || !remove_tags.is_empty();
         if let Some(t) = text {
             notes.set_text(&target, t)?;
@@ -5920,22 +5948,24 @@ pub fn note(
         }
         for tag in remove_tags {
             if !notes.remove_tag(&target, tag) {
-                return Err(format!(
-                    "'{on}' has no tag '{tag}'. Check the spelling, or show its tags without \
-                     --remove-tag."
+                return Err(ui_text::tr!(
+                    "cli.has_no_tag_check_the_spelling",
+                    on = on,
+                    tag = tag
                 ));
             }
         }
         if changing {
-            notes.save(dir, name).map_err(|e| {
-                format!("The notes could not be written ({e}). Choose a folder you can write to.")
-            })?;
+            notes
+                .save(dir, name)
+                .map_err(|e| ui_text::tr!("cli.the_notes_could_not_be_written", e = e))?;
         }
         let note = notes.note(&target);
-        Ok(format!(
-            "{on}: tags [{}]; note: {}",
-            note.tags.join(", "),
-            if note.text.is_empty() {
+        Ok(ui_text::tr!(
+            "cli.tags_note",
+            on = on,
+            tags = note.tags.join(", "),
+            text = if note.text.is_empty() {
                 "(none)"
             } else {
                 &note.text
@@ -5948,7 +5978,7 @@ pub fn note(
             EXIT_SUCCESS
         }
         Err(e) => {
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -5966,12 +5996,12 @@ pub fn search(
 ) -> i32 {
     for date in [since, until].into_iter().flatten() {
         if let Some(problem) = crate::project_search::date_problem(date) {
-            eprintln!("Error: {problem}");
+            eprintln!("{}", ui_text::tr!("cli.error_4", problem = problem));
             return EXIT_OPERATIONAL_FAILURE;
         }
     }
     if !dir.is_dir() {
-        eprintln!("Error: the folder to search could not be read. Check that it exists.");
+        eprintln!("{}", ui_text::tr!("cli.error_the_folder_to_search_could"));
         return EXIT_OPERATIONAL_FAILURE;
     }
     let items = crate::project_search::index(dir);
@@ -5999,7 +6029,7 @@ pub fn print_cluster_result(result: Result<String, crate::cluster_cli::Failure>)
             EXIT_SUCCESS
         }
         Err((invalid, e)) => {
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             if invalid {
                 EXIT_INVALID_INVOCATION
             } else {
@@ -6025,7 +6055,7 @@ pub fn study_derivatives(
     let results = match crate::study_results::read_study(study) {
         Ok(r) => r,
         Err(e) => {
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
@@ -6047,7 +6077,7 @@ pub fn study_derivatives(
     let groups = match crate::stability_derivatives::derivatives(&results, &request) {
         Ok(g) => g,
         Err(e) => {
-            eprintln!("Error: {e}. Nothing was exported.");
+            eprintln!("{}", ui_text::tr!("cli.error_nothing_was_exported", e = e));
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
@@ -6062,26 +6092,32 @@ pub fn study_derivatives(
         .unwrap_or_default();
     let text = crate::stability_derivatives::csv(&groups, &request, references);
     if let Err(e) = project_store::atomic_write::atomic_write(out, text.as_bytes()) {
-        eprintln!("Error: could not write {name} ({e}). Choose a folder you can write to.");
+        eprintln!(
+            "{}",
+            ui_text::tr!("cli.error_could_not_write_choose_a", name = name, e = e)
+        );
         return EXIT_OPERATIONAL_FAILURE;
     }
-    println!("study-derivatives: wrote {name}");
+    println!(
+        "{}",
+        ui_text::tr!("cli.study_derivatives_wrote", name = name)
+    );
     EXIT_SUCCESS
 }
 
-/// ADV-27 / MIL-11: the options both `export-loads` and `export-alder` take.
+// ADV-27 / MIL-11: the options both `export-loads` and `export-alder` take.
 #[derive(clap::Args, Debug, Clone)]
 pub struct LoadArgs {
-    /// Wall patches to export (comma separated); every wall patch when omitted.
+    #[arg(help = ui_text::tr!("cli_args.load_args_patches_help"))]
     #[arg(long, value_name = "A,B", value_delimiter = ',')]
     pub patches: Vec<String>,
-    /// The axis the sections are cut along: the span axis (y) or a body axis (x or z).
+    #[arg(help = ui_text::tr!("cli_args.load_args_axis_help"))]
     #[arg(long, value_name = "AXIS", default_value = "y", value_parser = ["x", "y", "z"])]
     pub axis: String,
-    /// The number of equal strips between the patches' smallest and largest coordinate.
+    #[arg(help = ui_text::tr!("cli_args.load_args_sections_help"))]
     #[arg(long, value_name = "N", default_value_t = 20, value_parser = clap::value_parser!(u32).range(1..=10000))]
     pub sections: u32,
-    /// The load-case label written into the headers; the case folder's name when omitted.
+    #[arg(help = ui_text::tr!("cli_args.load_args_label_help"))]
     #[arg(long, value_name = "NAME")]
     pub label: Option<String>,
 }
@@ -6100,9 +6136,8 @@ impl LoadArgs {
 
 fn make_parent_dir(out: &std::path::Path) -> Result<(), String> {
     match out.parent().filter(|d| !d.as_os_str().is_empty()) {
-        Some(dir) => std::fs::create_dir_all(dir).map_err(|e| {
-            format!("Error: could not create the output folder ({e}). Choose a writable folder.")
-        }),
+        Some(dir) => std::fs::create_dir_all(dir)
+            .map_err(|e| ui_text::tr!("cli.error_could_not_create_the_output", e = e)),
         None => Ok(()),
     }
 }
@@ -6123,12 +6158,13 @@ fn probe_signal(
         .or(sets.first())
     else {
         eprintln!(
-            "Error: the case has no probes output for {field}. Turn on probes in Case Setup and run the case. Nothing was written."
+            "{}",
+            ui_text::tr!("cli.error_the_case_has_no_probes", field = field)
         );
         return Err(EXIT_OPERATIONAL_FAILURE);
     };
     let history = probes::read_probe_set(set, field).map_err(|e| {
-        eprintln!("Error: {e}. Nothing was written.");
+        eprintln!("{}", ui_text::tr!("cli.error_nothing_was_written", e = e));
         EXIT_OPERATIONAL_FAILURE
     })?;
     let component = match component {
@@ -6139,9 +6175,13 @@ fn probe_signal(
     };
     let Some(values) = history.signal(probe, component) else {
         eprintln!(
-            "Error: the probes output has {} probes, so there is no probe {probe}. Choose --probe 0 to {}.",
-            history.probes.len(),
-            history.probes.len().saturating_sub(1)
+            "{}",
+            ui_text::tr!(
+                "cli.error_the_probes_output_has_probes",
+                probes = history.probes.len(),
+                probe = probe,
+                saturating_sub = history.probes.len().saturating_sub(1)
+            )
         );
         return Err(EXIT_INVALID_INVOCATION);
     };
@@ -6162,7 +6202,7 @@ pub fn compare(
             .unwrap_or_else(|| "case".into())
     };
     let fail = |e: String| {
-        eprintln!("Error: {e}. Nothing was written.");
+        eprintln!("{}", ui_text::tr!("cli.error_nothing_was_written", e = e));
         EXIT_OPERATIONAL_FAILURE
     };
     let mut loaded = Vec::new();
@@ -6170,18 +6210,20 @@ pub fn compare(
         let fields = match case_loader::load_case(case, &AtomicBool::new(false)) {
             Ok(l) => l.fields,
             Err(e) => {
-                return fail(format!(
-                    "the results of '{}' could not be loaded ({e:?}). Run the case first",
-                    name(case)
+                return fail(ui_text::tr!(
+                    "cli.the_results_of_could_not_be",
+                    case = name(case),
+                    e = format!("{:?}", e)
                 ))
             }
         };
         let mesh = match ExportMesh::load(case) {
             Ok(m) => m,
             Err(e) => {
-                return fail(format!(
-                    "the mesh of '{}' could not be read: {e}",
-                    name(case)
+                return fail(ui_text::tr!(
+                    "cli.the_mesh_of_could_not_be",
+                    case = name(case),
+                    e = e
                 ))
             }
         };
@@ -6208,13 +6250,18 @@ pub fn compare(
         }
         if let Err(e) = project_store::atomic_write::atomic_write(out, text.as_bytes()) {
             eprintln!(
-                "Error: could not write {} ({e}). Choose a writable folder.",
-                name(out)
+                "{}",
+                ui_text::tr!(
+                    "cli.error_could_not_write_choose_a_2",
+                    out = name(out),
+                    e = e
+                )
             );
             return EXIT_OPERATIONAL_FAILURE;
         }
     }
     for d in &comparison.fields {
+        // not-ui-text: machine-read stdout line
         println!("{} max_abs {:e} rms {:e}", d.name, d.max_abs, d.rms);
     }
     for (which, names) in [
@@ -6223,8 +6270,12 @@ pub fn compare(
     ] {
         if !names.is_empty() {
             eprintln!(
-                "Note: only the {which} run wrote {}; not compared.",
-                names.join(", ")
+                "{}",
+                ui_text::tr!(
+                    "cli.note_only_the_run_wrote_not",
+                    which = which,
+                    names = names.join(", ")
+                )
             );
         }
     }
@@ -6292,23 +6343,21 @@ fn write_block_mesh(
     let mesh = match mesh {
         Ok(m) => m,
         Err(why) => {
-            eprintln!("Error: {why}");
+            eprintln!("{}", ui_text::tr!("cli.error_6", why = why));
             return 1;
         }
     };
     let dict = case.join("system").join("blockMeshDict");
     if dict.exists() && !overwrite {
-        eprintln!(
-            "Error: the case already has system/blockMeshDict. Give --overwrite to replace it, or choose another case folder."
-        );
+        eprintln!("{}", ui_text::tr!("cli.error_the_case_already_has_system"));
         return 1;
     }
     if let Err(e) = std::fs::create_dir_all(case.join("system"))
         .and_then(|()| std::fs::write(&dict, mesh.dict_text()))
     {
         eprintln!(
-            "Error: could not write system/blockMeshDict ({}). Check that the case folder is writable.",
-            e.kind()
+            "{}",
+            ui_text::tr!("cli.error_could_not_write_system", kind = e.kind())
         );
         return 1;
     }
@@ -6318,6 +6367,7 @@ fn write_block_mesh(
         .map(|b| b.cells.iter().map(|&c| u64::from(c)).product::<u64>())
         .sum();
     println!("system/blockMeshDict");
+    // not-ui-text: machine-read stdout line
     println!("blocks {} cells {cells}", mesh.blocks.len());
     tracing::info!("{what}: {} blocks, {cells} cells", mesh.blocks.len());
     0
@@ -6345,9 +6395,7 @@ pub fn average(case: &std::path::Path, args: &AverageArgs) -> i32 {
                 .and_then(|f| run_control::force_coeffs::read_force_coeffs_samples(&f))
                 .unwrap_or_default();
             if samples.is_empty() {
-                eprintln!(
-                    "Error: the case has no forceCoeffs output. Turn on force coefficients in Case Setup and run the case, or give --field to average a probe."
-                );
+                eprintln!("{}", ui_text::tr!("cli.error_the_case_has_no_forcecoeffs"));
                 return EXIT_OPERATIONAL_FAILURE;
             }
             let t: Vec<f64> = samples.iter().map(|s| s.time).collect();
@@ -6362,7 +6410,11 @@ pub fn average(case: &std::path::Path, args: &AverageArgs) -> i32 {
                     t.clone(),
                     samples.iter().map(|s| s.cl).collect(),
                 ),
-                ("Cm".into(), t, samples.iter().map(|s| s.cm).collect()),
+                (
+                    ui_text::tr!("cli.cm").into(),
+                    t,
+                    samples.iter().map(|s| s.cm).collect(),
+                ),
             ]
         }
     };
@@ -6374,7 +6426,8 @@ pub fn average(case: &std::path::Path, args: &AverageArgs) -> i32 {
             } => suggested_start,
             AveragingStart::NotSettled(why) => {
                 eprintln!(
-                    "Error: no averaging start can be suggested ({why}). Give --from with the time to average from."
+                    "{}",
+                    ui_text::tr!("cli.error_no_averaging_start_can_be", why = why)
                 );
                 return EXIT_OPERATIONAL_FAILURE;
             }
@@ -6385,12 +6438,14 @@ pub fn average(case: &std::path::Path, args: &AverageArgs) -> i32 {
         match time_average(times, values, from) {
             Ok(a) => {
                 if lines.is_empty() {
+                    // not-ui-text: machine-read stdout line
                     lines.push(format!("from {:e}", a.start));
                 }
+                // not-ui-text: machine-read stdout line
                 lines.push(format!("{name} mean {:e} rms {:e}", a.mean, a.rms));
             }
             Err(e) => {
-                eprintln!("Error: {name}: {e}.");
+                eprintln!("{}", ui_text::tr!("cli.error_8", name = name, e = e));
                 return EXIT_OPERATIONAL_FAILURE;
             }
         }
@@ -6414,7 +6469,7 @@ pub struct SpectrumArgs<'a> {
 pub fn spectrum(case: &std::path::Path, out: &std::path::Path, args: &SpectrumArgs) -> i32 {
     use post_processing::spectrum;
     let fail = |e: String| {
-        eprintln!("Error: {e}. Nothing was written.");
+        eprintln!("{}", ui_text::tr!("cli.error_nothing_was_written", e = e));
         EXIT_OPERATIONAL_FAILURE
     };
     let (times, values) = match probe_signal(case, args.field, args.probe, args.component) {
@@ -6441,11 +6496,16 @@ pub fn spectrum(case: &std::path::Path, out: &std::path::Path, args: &SpectrumAr
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
     if let Err(e) = project_store::atomic_write::atomic_write(out, s.to_csv().as_bytes()) {
-        eprintln!("Error: could not write {name} ({e}). Choose a writable folder.");
+        eprintln!(
+            "{}",
+            ui_text::tr!("cli.error_could_not_write_choose_a_3", name = name, e = e)
+        );
         return EXIT_OPERATIONAL_FAILURE;
     }
     println!("{name}");
+    // not-ui-text: machine-read stdout line
     println!("peak_hz {:e}", s.peak_hz);
+    // not-ui-text: machine-read stdout line
     println!("peak_amplitude {:e}", s.peak_amplitude);
     tracing::info!(
         "spectrum: {} samples, peak {:.6e} Hz",
@@ -6460,7 +6520,7 @@ pub fn export_loads(case: &std::path::Path, out: &std::path::Path, args: &LoadAr
     let loads = match run_control::case_loads::case_loads(case, &args.options(None)) {
         Ok(l) => l,
         Err(e) => {
-            eprintln!("Error: {e}. Nothing was exported.");
+            eprintln!("{}", ui_text::tr!("cli.error_nothing_was_exported", e = e));
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
@@ -6477,7 +6537,7 @@ pub fn export_loads(case: &std::path::Path, out: &std::path::Path, args: &LoadAr
         .unwrap_or_else(|| "loads".into());
     let sections_out = out.with_file_name(format!("{stem}-sections.csv"));
     if sections_out == out {
-        eprintln!("Error: OUT must not be named like its sections file. Choose another --out.");
+        eprintln!("{}", ui_text::tr!("cli.error_out_must_not_be_named"));
         return EXIT_INVALID_INVOCATION;
     }
     if let Err(e) = make_parent_dir(out) {
@@ -6495,8 +6555,12 @@ pub fn export_loads(case: &std::path::Path, out: &std::path::Path, args: &LoadAr
     ] {
         if let Err(e) = project_store::atomic_write::atomic_write(path, text.as_bytes()) {
             eprintln!(
-                "Error: could not write {} ({e}). Choose a writable folder.",
-                name_of(path)
+                "{}",
+                ui_text::tr!(
+                    "cli.error_could_not_write_choose_a_4",
+                    path = name_of(path),
+                    e = e
+                )
             );
             return EXIT_OPERATIONAL_FAILURE;
         }
@@ -6528,7 +6592,7 @@ pub fn export_alder(
     ) {
         Ok(t) => t,
         Err(e) => {
-            eprintln!("Error: {e}. Nothing was exported.");
+            eprintln!("{}", ui_text::tr!("cli.error_nothing_was_exported", e = e));
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
@@ -6545,12 +6609,18 @@ pub fn export_alder(
         .unwrap_or_default();
     if let Some(dir) = out.parent().filter(|d| !d.as_os_str().is_empty()) {
         if let Err(e) = std::fs::create_dir_all(dir) {
-            eprintln!("Error: could not create the output folder ({e}). Choose a writable folder.");
+            eprintln!(
+                "{}",
+                ui_text::tr!("cli.error_could_not_create_the_output", e = e)
+            );
             return EXIT_OPERATIONAL_FAILURE;
         }
     }
     if let Err(e) = project_store::atomic_write::atomic_write(out, text.as_bytes()) {
-        eprintln!("Error: could not write {name} ({e}). Choose a writable folder.");
+        eprintln!(
+            "{}",
+            ui_text::tr!("cli.error_could_not_write_choose_a_3", name = name, e = e)
+        );
         return EXIT_OPERATIONAL_FAILURE;
     }
     println!("{name}");
@@ -6580,20 +6650,23 @@ pub fn export_polar(cases: &[std::path::PathBuf], out: &std::path::Path) -> i32 
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_default();
-                eprintln!("Error: case '{name}': {e}");
+                eprintln!("{}", ui_text::tr!("cli.error_case", name = name, e = e));
                 failed = true;
             }
         }
     }
     if failed {
-        eprintln!("No polar files were written. Fix or leave out the cases above and run again.");
+        eprintln!("{}", ui_text::tr!("cli.no_polar_files_were_written_fix"));
         return EXIT_OPERATIONAL_FAILURE;
     }
     // MIL-07: one marking for the polar files, from every case's project.
     let marking = match project_store::marking::HandlingMarking::combine(&markings) {
         Ok(m) => m,
         Err(problem) => {
-            eprintln!("Error: {problem}. No polar files were written.");
+            eprintln!(
+                "{}",
+                ui_text::tr!("cli.error_no_polar_files_were_written", problem = problem)
+            );
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
@@ -6617,27 +6690,35 @@ pub fn export_polar(cases: &[std::path::PathBuf], out: &std::path::Path) -> i32 
         files.push(("aero_cfd.toml", text));
     } else if let Some(fit) = polar.fit.filter(|f| !polar::avides_accepts(f)) {
         eprintln!(
-            "Warning: the fitted polar (cd0 {:.5}, k1 {:.5}) is outside what AVIDES accepts \
-             (0 < cd0 < 1, 0 < k1 < 2); aero_cfd.toml was not written. Check the cases' \
-             reference area and the angles of attack.",
-            fit.cd0, fit.k1
+            "{}",
+            ui_text::tr!(
+                "cli.warning_the_fitted_polar_cd0_k1",
+                cd0 = format!("{:.5}", fit.cd0),
+                k1 = format!("{:.5}", fit.k1)
+            )
         );
     }
     for w in &polar.warnings {
-        eprintln!("Warning: {w}");
+        eprintln!("{}", ui_text::tr!("cli.warning", w = w));
     }
     let files: Vec<(&str, String)> = files
         .into_iter()
         .map(|(name, text)| (name, mark_polar_file(name, &text, &marking)))
         .collect();
     if let Err(e) = std::fs::create_dir_all(out) {
-        eprintln!("Error: could not create the output folder ({e}). Choose a writable folder.");
+        eprintln!(
+            "{}",
+            ui_text::tr!("cli.error_could_not_create_the_output", e = e)
+        );
         return EXIT_OPERATIONAL_FAILURE;
     }
     for (name, text) in &files {
         if let Err(e) = project_store::atomic_write::atomic_write(&out.join(name), text.as_bytes())
         {
-            eprintln!("Error: could not write {name} ({e}). Choose a writable folder.");
+            eprintln!(
+                "{}",
+                ui_text::tr!("cli.error_could_not_write_choose_a_3", name = name, e = e)
+            );
             return EXIT_OPERATIONAL_FAILURE;
         }
         println!("{name}");
@@ -6693,13 +6774,18 @@ fn case_name(dir: &std::path::Path) -> String {
 pub fn progress_line(event: &run_control::sweep::SweepProgress) -> String {
     use run_control::sweep::SweepProgress;
     match event {
+        // not-ui-text: machine-read stdout line
         SweepProgress::Started { dir, .. } => format!("{}: started", case_name(dir)),
         SweepProgress::Finished(outcome) => match (&outcome.failure, outcome.failed) {
+            // not-ui-text: machine-read stdout line
             (Some(why), true) => format!("{}: failed ({why})", case_name(&outcome.dir)),
+            // not-ui-text: machine-read stdout line
             (None, true) => format!("{}: failed", case_name(&outcome.dir)),
             (_, false) if outcome.converged => {
+                // not-ui-text: machine-read stdout line
                 format!("{}: completed (converged)", case_name(&outcome.dir))
             }
+            // not-ui-text: machine-read stdout line
             (_, false) => format!("{}: completed (not converged)", case_name(&outcome.dir)),
         },
     }
@@ -6734,7 +6820,7 @@ pub fn run_script(file: &str, options: &HeadlessOptions) -> i32 {
     let sweep = match run_control::sweep::parse_sweep_file(sweep_path) {
         Ok(sweep) => sweep,
         Err(e) => {
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             return EXIT_INVALID_INVOCATION;
         }
     };
@@ -6742,7 +6828,7 @@ pub fn run_script(file: &str, options: &HeadlessOptions) -> i32 {
     // Epic czhzI0d (TOR-06-CGM1u0g): a project whose mesh a suppression or roll-back made out of
     // date is not run — same refusal text as the GUI's Run, nothing written or started.
     if let Some(refusal) = out_of_date_mesh_refusal(&sweep.project_dir, &sweep.project_name) {
-        eprintln!("Error: {refusal}");
+        eprintln!("{}", ui_text::tr!("cli.error_9", refusal = refusal));
         return EXIT_OPERATIONAL_FAILURE;
     }
 
@@ -6763,15 +6849,22 @@ pub fn run_script(file: &str, options: &HeadlessOptions) -> i32 {
             }
         };
     eprintln!(
-        "Using {} in WSL2 distribution '{}'.",
-        installation.display(), // path-ok: the OpenFOAM folder inside WSL2, not a Windows path
-        installation.distribution
+        "{}",
+        ui_text::tr!(
+            "cli.using_in_wsl2_distribution",
+            // path-ok: the OpenFOAM folder inside WSL2, not a Windows path
+            installation = installation.display(),
+            distribution = installation.distribution
+        )
     );
 
     eprintln!(
-        "Starting sweep: {} case(s), concurrency {}.",
-        sweep.combinations.len(),
-        sweep.concurrency
+        "{}",
+        ui_text::tr!(
+            "cli.starting_sweep_case_s_concurrency",
+            combinations = sweep.combinations.len(),
+            concurrency = sweep.concurrency
+        )
     );
 
     let sweep_stem = sweep_path
@@ -6783,8 +6876,8 @@ pub fn run_script(file: &str, options: &HeadlessOptions) -> i32 {
         Ok(dir) => dir,
         Err(e) => {
             eprintln!(
-                "Error: could not resolve the folder of sweep file '{file}' ({e}). Run the \
-                 command from a folder you can read, or give the sweep file's full path."
+                "{}",
+                ui_text::tr!("cli.error_could_not_resolve_the_folder", file = file, e = e)
             );
             return EXIT_OPERATIONAL_FAILURE;
         }
@@ -6792,7 +6885,7 @@ pub fn run_script(file: &str, options: &HeadlessOptions) -> i32 {
     let variants = match run_control::sweep::generate_case_variants(&sweep, &variants_dir) {
         Ok(variants) => variants,
         Err(e) => {
-            eprintln!("Error: {e}");
+            eprintln!("{}", ui_text::tr!("cli.error", e = e));
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
@@ -6820,9 +6913,11 @@ pub fn run_script(file: &str, options: &HeadlessOptions) -> i32 {
     install_ctrl_c(std::sync::Arc::clone(&control.cancel));
     if let Some(timeout) = sweep.case_timeout {
         eprintln!(
-            "Each case is stopped if it is still meshing or solving {} minute(s) after it \
-             started (case_timeout_minutes).",
-            timeout.as_secs_f64() / 60.0
+            "{}",
+            ui_text::tr!(
+                "cli.each_case_is_stopped_if_it",
+                as_secs_f64 = timeout.as_secs_f64() / 60.0
+            )
         );
     }
     let report = match stub_sweep(
@@ -6855,15 +6950,21 @@ pub fn run_script(file: &str, options: &HeadlessOptions) -> i32 {
         println!("{}", result_line(case));
     }
     eprintln!(
-        "Sweep finished: {} completed, {} converged, {} failed, of {} total.",
-        report.completed, report.converged, report.failed, report.total
+        "{}",
+        ui_text::tr!(
+            "cli.sweep_finished_completed_converged_failed",
+            completed = report.completed,
+            converged = report.converged,
+            failed = report.failed,
+            total = report.total
+        )
     );
 
     if let Err(e) = record_headless_history(&sweep, &sweep_stem, &script_name(sweep_path), &cases) {
         // The sweep itself ran (its exit code stands); only its history entry could not be saved.
         eprintln!(
-            "Warning: the sweep's runs could not be added to the project's Run History ({e}). \
-             Check the project folder is writable; the case logs are in each case folder."
+            "{}",
+            ui_text::tr!("cli.warning_the_sweep_s_runs_could", e = e)
         );
     }
 
@@ -6895,30 +6996,31 @@ pub fn unfinished_cases_message(cases: &[run_control::sweep::CaseOutcome]) -> Op
     }
     let mut parts = Vec::new();
     if failed > 0 {
-        parts.push(format!("{failed} failed"));
+        parts.push(ui_text::tr!("cli.failed", failed = failed));
     }
     if timed_out > 0 {
-        parts.push(format!("{timed_out} timed out"));
+        parts.push(ui_text::tr!("cli.timed_out", timed_out = timed_out));
     }
     if cancelled > 0 {
-        parts.push(format!("{cancelled} cancelled by Ctrl+C"));
+        parts.push(ui_text::tr!(
+            "cli.cancelled_by_ctrl_c",
+            cancelled = cancelled
+        ));
     }
     if not_started > 0 {
-        parts.push(format!("{not_started} not started"));
+        parts.push(ui_text::tr!("cli.not_started", not_started = not_started));
     }
     let next = if timed_out > 0 {
-        "check the timed-out cases or raise case_timeout_minutes in the sweep file, then run \
-         the sweep again"
+        ui_text::tr!("cli.check_the_timed_out_cases_or")
     } else if failed > 0 {
-        "fix the failed cases (their mesh.log and run.log are in each case folder), then run \
-         the sweep again"
+        ui_text::tr!("cli.fix_the_failed_cases_their_mesh")
     } else {
-        "run the sweep again to finish them"
+        ui_text::tr!("cli.run_the_sweep_again_to_finish")
     };
-    Some(format!(
-        "Error: the sweep did not run every case to completion: {}. Each one's line above \
-         names the cause; {next}.",
-        parts.join(", ")
+    Some(ui_text::tr!(
+        "cli.error_the_sweep_did_not_run",
+        parts = parts.join(", "),
+        next = next
     ))
 }
 
@@ -6928,22 +7030,13 @@ pub fn unfinished_cases_message(cases: &[run_control::sweep::CaseOutcome]) -> Op
 fn install_ctrl_c(cancel: std::sync::Arc<std::sync::atomic::AtomicBool>) {
     let result = ctrlc::set_handler(move || {
         if cancel.swap(true, std::sync::atomic::Ordering::SeqCst) {
-            eprintln!(
-                "Error: a second Ctrl+C quit the sweep at once; its OpenFOAM processes may \
-                 still be running in WSL2. Run 'wsl --shutdown' in a terminal to end them."
-            );
+            eprintln!("{}", ui_text::tr!("cli.error_a_second_ctrl_c_quit"));
             std::process::exit(EXIT_OPERATIONAL_FAILURE);
         }
-        eprintln!(
-            "Ctrl+C: stopping the running cases; no further case will start. Press Ctrl+C \
-             again to quit at once."
-        );
+        eprintln!("{}", ui_text::tr!("cli.ctrl_c_stopping_the_running_cases"));
     });
     if let Err(e) = result {
-        eprintln!(
-            "Warning: Ctrl+C could not be set up to stop the sweep cleanly ({e}); Ctrl+C will \
-             end the program at once, and its OpenFOAM processes may keep running."
-        );
+        eprintln!("{}", ui_text::tr!("cli.warning_ctrl_c_could_not_be", e = e));
     }
 }
 
@@ -7054,45 +7147,33 @@ pub fn headless_mesh(
     // PR #106 review: a decomposed mesh is a mesh. Meshing would clear the processor folders
     // (`clear_previous_mesh`) and any unreconstructed results in them, so it is refused.
     if let Some(folder) = decomposed_mesh_folder(case_dir) {
-        return Err(format!(
-            "the case has no mesh in constant/polyMesh but a decomposed one in {folder}, and \
-             meshing it would delete the processor folders and any results in them; reconstruct \
-             the mesh (reconstructParMesh -constant on v2406, reconstructPar -constant on \
-             OpenFOAM 11) or move the processor folders out of the case, then run again"
-        ));
+        return Err(ui_text::tr!("cli.the_case_has_no_mesh_in", folder = folder));
     }
     let has_snappy_dict = case_dir.join("system/snappyHexMeshDict").is_file();
     if !case_dir.join("system/blockMeshDict").is_file() {
         // blockMesh reads system/blockMeshDict (both versions); an OpenFOAM 11 tutorial whose
         // Allrun passes `-dict $FOAM_TUTORIALS/resources/blockMesh/<name>` has none in the case.
-        return Err(
-            "the case has no mesh and no system/blockMeshDict to make one; put the case's \
-             blockMeshDict in system/blockMeshDict (an OpenFOAM 11 tutorial whose Allrun runs \
-             'blockMesh -dict $FOAM_TUTORIALS/resources/blockMesh/<name>' needs that file \
-             copied there), or mesh the case first, then run again"
-                .to_string(),
-        );
+        return Err(ui_text::tr!("cli.the_case_has_no_mesh_and").to_string());
     }
     // What the user fixes when the mesh fails: the app's Mesh Workspace settings for a case it
     // wrote (snappy), the case's own blockMeshDict for a blockMesh-only case.
     let (fix_stage, fix_check) = if has_snappy_dict {
         (
-            "fix the mesh settings in the app",
-            "improve the mesh in the app",
+            ui_text::tr!("cli.fix_the_mesh_settings_in_the"),
+            ui_text::tr!("cli.improve_the_mesh_in_the_app"),
         )
     } else {
-        ("fix system/blockMeshDict", "improve system/blockMeshDict")
+        (
+            ui_text::tr!("cli.fix_system_blockmeshdict"),
+            ui_text::tr!("cli.improve_system_blockmeshdict"),
+        )
     };
     let mut outcome = if has_snappy_dict {
         // The same default core count the Mesh Workspace starts from (physical cores − 1,
         // TOR-02-beIdTso), shared between the cases meshing at once (issue #93); a machine that
         // cannot report its cores fails the case, never a guess.
-        let default_cores = wsl2_bridge::detected_default_core_count().map_err(|e| {
-            format!(
-                "the meshing core count could not be determined ({e}); mesh the case in the \
-                 app, then run again"
-            )
-        })?;
+        let default_cores = wsl2_bridge::detected_default_core_count()
+            .map_err(|e| ui_text::tr!("cli.the_meshing_core_count_could_not", e = e))?;
         let cores = mesh_cores_per_case(default_cores, concurrent_cases);
         meshing::runner::run_mesh_sequence(backend, installation, case_dir, cores, stop)
     } else {
@@ -7103,28 +7184,25 @@ pub fn headless_mesh(
     // TOR-02-EioUsOx / TOR-02-JUj2d4X: the same "Named patches" check the Mesh Workspace adds —
     // every patch the case's geometry names must end up with faces in the mesh.
     if outcome.stage_failed.is_none() && !outcome.cancelled && !outcome.checks.is_empty() {
-        let named = meshing::patch_faces::named_patches_in_case(case_dir).map_err(|e| {
-            format!("the case's named patches could not be read ({e}); mesh the case in the app")
-        })?;
+        let named = meshing::patch_faces::named_patches_in_case(case_dir)
+            .map_err(|e| ui_text::tr!("cli.the_case_s_named_patches_could", e = e))?;
         if let Some(check) = meshing::patch_faces::named_patches_check(case_dir, &named) {
             outcome.checks.push(check);
         }
     }
     let log_path = case_dir.join("mesh.log");
-    std::fs::write(&log_path, &outcome.log_text).map_err(|e| {
-        format!(
-            "could not write mesh.log in the case folder ({e}); check the case folder is writable",
-        )
-    })?;
+    std::fs::write(&log_path, &outcome.log_text)
+        .map_err(|e| ui_text::tr!("cli.could_not_write_mesh_log_in", e = e))?;
     if outcome.cancelled {
         // Issue #92: the case's stop flag (timeout or Ctrl+C) stopped the mesher's process;
         // the sweep names which one.
-        return Err("meshing was stopped (see mesh.log)".to_string());
+        return Err(ui_text::tr!("cli.meshing_was_stopped_see_mesh_log").to_string());
     }
     if let Some(stage) = outcome.stage_failed {
-        return Err(format!(
-            "meshing failed at {} (see mesh.log); {fix_stage}, then run again",
-            stage.program()
+        return Err(ui_text::tr!(
+            "cli.meshing_failed_at_see_mesh_log",
+            program = stage.program(),
+            fix_stage = fix_stage
         ));
     }
     if !outcome.passes_quality_gate() {
@@ -7136,19 +7214,21 @@ pub fn headless_mesh(
             .find(|c| !c.passed && c.overridable_blocked);
         return Err(match blocking.or_else(|| outcome.first_failed_check()) {
             // A check with its own problem text (Named patches) names the patch and the fix.
-            Some(check) if check.problem.is_some() => format!(
-                "the mesh failed the quality check '{}' (see mesh.log): {}",
-                check.name,
-                check.problem.as_deref().unwrap_or_default()
+            Some(check) if check.problem.is_some() => ui_text::tr!(
+                "cli.the_mesh_failed_the_quality_check",
+                check = check.name,
+                problem = check.problem.as_deref().unwrap_or_default()
             ),
-            Some(check) => format!(
-                "the mesh failed the quality check '{}' ({}, limit {}; see mesh.log); \
-                 {fix_check}, then run again",
-                check.name, check.value_text, check.limit
+            Some(check) => ui_text::tr!(
+                "cli.the_mesh_failed_the_quality_check_2",
+                check = check.name,
+                value_text = check.value_text,
+                limit = check.limit,
+                fix_check = fix_check
             ),
-            None => format!(
-                "the mesh quality report could not be read (see mesh.log); {fix_check}, then \
-                 run again"
+            None => ui_text::tr!(
+                "cli.the_mesh_quality_report_could_not",
+                fix_check = fix_check
             ),
         });
     }
@@ -7206,14 +7286,12 @@ pub fn invalid_invocation_message(err: &clap::Error) -> String {
     };
     let named = match err.kind() {
         ErrorKind::UnknownArgument => {
-            context(ContextKind::InvalidArg).map(|a| format!("unknown option '{a}'"))
+            context(ContextKind::InvalidArg).map(|a| ui_text::tr!("cli.unknown_option", a = a))
         }
-        ErrorKind::InvalidSubcommand => {
-            context(ContextKind::InvalidSubcommand).map(|c| format!("unknown command '{c}'"))
-        }
-        ErrorKind::MissingRequiredArgument => {
-            context(ContextKind::InvalidArg).map(|a| format!("missing required argument {a}"))
-        }
+        ErrorKind::InvalidSubcommand => context(ContextKind::InvalidSubcommand)
+            .map(|c| ui_text::tr!("cli.unknown_command", c = c)),
+        ErrorKind::MissingRequiredArgument => context(ContextKind::InvalidArg)
+            .map(|a| ui_text::tr!("cli.missing_required_argument", a = a)),
         _ => None,
     };
     let problem = named.unwrap_or_else(|| {
@@ -7221,10 +7299,10 @@ pub fn invalid_invocation_message(err: &clap::Error) -> String {
         let first = rendered
             .lines()
             .next()
-            .unwrap_or("the command line is not valid");
+            .unwrap_or(ui_text::tr!("cli.the_command_line_is_not_valid"));
         first.trim_start_matches("error: ").trim().to_string()
     });
-    format!("Error: {problem}.\nTry 'orion --help' for usage.")
+    ui_text::tr!("cli.error_try_orion_help_for_usage", problem = problem)
 }
 
 /// Where a sweep's case variants are written: `<sweep folder>/<stem>-variants`, as a full
@@ -7238,7 +7316,7 @@ pub fn variants_dir_for(
     let absolute = std::path::absolute(sweep_path)?;
     let folder = absolute
         .parent()
-        .ok_or_else(|| std::io::Error::other("the sweep file has no parent folder"))?;
+        .ok_or_else(|| std::io::Error::other(ui_text::tr!("cli.the_sweep_file_has_no_parent")))?;
     Ok(folder.join(format!("{sweep_stem}-variants")))
 }
 
@@ -7246,7 +7324,7 @@ pub fn variants_dir_for(
 fn script_name(path: &std::path::Path) -> String {
     path.file_name()
         .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "the sweep file".to_string())
+        .unwrap_or_else(|| ui_text::tr!("cli.the_sweep_file").to_string())
 }
 
 /// An RFC 3339 (UTC) timestamp for a `SystemTime`, in the same format the GUI records.
@@ -7333,21 +7411,14 @@ fn headless_run_summary(
 /// folder (its name, never the whole path) and the fix.
 pub fn prepare_app_data(dir: &std::path::Path) -> Result<(), String> {
     let name = dir.file_name().map_or_else(
-        || "the folder".to_string(),
+        || ui_text::tr!("cli.the_folder").to_string(),
         |n| n.to_string_lossy().into_owned(),
     );
     if dir.exists() && !dir.is_dir() {
-        return Err(format!(
-            "Error: --app-data '{name}' is a file, not a folder. Give --app-data a folder, for \
-             example a new empty one."
-        ));
+        return Err(ui_text::tr!("cli.error_app_data_is_a_file", name = name));
     }
-    std::fs::create_dir_all(dir).map_err(|e| {
-        format!(
-            "Error: --app-data folder '{name}' could not be created ({e}). Give --app-data a \
-             folder you can write to."
-        )
-    })
+    std::fs::create_dir_all(dir)
+        .map_err(|e| ui_text::tr!("cli.error_app_data_folder_could_not", name = name, e = e))
 }
 
 /// Parses argv, handling `--version`/`--help` via clap's own exit (stdout, code 0), and

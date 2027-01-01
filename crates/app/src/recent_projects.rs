@@ -95,7 +95,7 @@ pub fn render(ui: &mut egui::Ui, recent: &RecentProjects) -> Option<RecentAction
     }
     let mut action = None;
     ui.add_space(8.0);
-    ui.strong("Recent projects");
+    ui.strong(ui_text::tr!("recent_projects.recent_projects"));
     for (index, entry) in recent.entries().iter().enumerate() {
         let folder = entry
             .dir
@@ -112,11 +112,14 @@ pub fn render(ui: &mut egui::Ui, recent: &RecentProjects) -> Option<RecentAction
                 if button.clicked() {
                     action = Some(RecentAction::Open(entry.clone()));
                 }
-                ui.weak(format!("in {folder}"));
+                ui.weak(ui_text::tr!("recent_projects.in", folder = folder));
             } else {
-                ui.label(format!("{} (missing)", entry.name));
-                ui.weak(format!("was in {folder}"));
-                if ui.small_button("Remove from list").clicked() {
+                ui.label(ui_text::tr!("recent_projects.missing", entry = entry.name));
+                ui.weak(ui_text::tr!("recent_projects.was_in", folder = folder));
+                if ui
+                    .small_button(ui_text::tr!("recent_projects.remove_from_list"))
+                    .clicked()
+                {
                     action = Some(RecentAction::Remove(entry.clone()));
                 }
             }

@@ -1,0 +1,6 @@
+high_values_opaque = "High values opaque"
+low_values_opaque = "Low values opaque"
+middle_values_opaque = "Middle values opaque"
+the_mesh_has_no_cells_mesh = "The mesh has no cells. Mesh the case, then render again."
+the_field_holds_values_but_the = "The field holds {cell_values} values but the mesh has {cells} cells. Reload the results, then render again."
+the_mesh_has_no_extent_check = "The mesh has no extent. Check the case's points file."

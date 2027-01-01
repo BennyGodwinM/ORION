@@ -8,9 +8,10 @@ use post_processing::surface_values::{read_surface_values, surface_value_sets, S
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-pub const SURFACE_AVERAGES_HEADING: &str = "Surface averages";
-pub const SURFACE_AVERAGES_NONE_TEXT: &str =
-    "No surface averages yet. Pick Surface averages in Case Setup, then run the case.";
+pub const SURFACE_AVERAGES_HEADING: ui_text::Text =
+    ui_text::text!("surface_averages.surface_averages_heading");
+pub const SURFACE_AVERAGES_NONE_TEXT: ui_text::Text =
+    ui_text::text!("surface_averages.surface_averages_none_text");
 /// How often the output is read again during a run.
 pub const SURFACE_REFRESH: Duration = Duration::from_secs(1);
 
@@ -156,9 +157,13 @@ impl SurfaceAverages {
         }
         ui.horizontal(|ui| {
             ui.radio_value(&mut self.field, SurfaceField::Pressure, "p")
-                .on_hover_text("Average the pressure");
-            ui.radio_value(&mut self.field, SurfaceField::Velocity, "U (magnitude)")
-                .on_hover_text("Average the speed");
+                .on_hover_text(ui_text::tr!("surface_averages.average_the_pressure"));
+            ui.radio_value(
+                &mut self.field,
+                SurfaceField::Velocity,
+                ui_text::tr!("surface_averages.u_magnitude"),
+            )
+            .on_hover_text(ui_text::tr!("surface_averages.average_the_speed"));
         });
         let shown = self.field;
         let lines = self
@@ -166,9 +171,9 @@ impl SurfaceAverages {
             .as_mut()
             .map_or(&[][..], |read| read.plotted(shown));
         if lines.is_empty() {
-            ui.label(format!(
-                "No {} values in the surface output yet.",
-                shown.name()
+            ui.label(ui_text::tr!(
+                "surface_averages.no_values_in_the_surface_output",
+                shown = shown.name()
             ));
         } else {
             egui_plot::Plot::new("surface_average_plot")
@@ -176,21 +181,25 @@ impl SurfaceAverages {
                 .x_grid_spacer(crate::screens::plot_series::whole_number_marks)
                 .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
                     ui,
-                    "Iteration",
+                    ui_text::tr!("surface_averages.iteration"),
                 )])
                 .y_axis_label(match shown {
                     SurfaceField::Pressure => "p",
                     SurfaceField::Velocity => "|U|",
                 })
                 .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
-                .show_named(ui, "Surface average plot", |plot_ui| {
-                    for (name, points) in lines {
-                        plot_ui.line(
-                            egui_plot::Line::new(egui_plot::PlotPoints::from(points.clone()))
-                                .name(name),
-                        );
-                    }
-                });
+                .show_named(
+                    ui,
+                    ui_text::tr!("surface_averages.surface_average_plot"),
+                    |plot_ui| {
+                        for (name, points) in lines {
+                            plot_ui.line(
+                                egui_plot::Line::new(egui_plot::PlotPoints::from(points.clone()))
+                                    .name(name),
+                            );
+                        }
+                    },
+                );
         }
         if running {
             ui.ctx().request_repaint_after(SURFACE_REFRESH);

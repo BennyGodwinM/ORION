@@ -39,10 +39,10 @@ impl Measure {
 
     pub fn label(self) -> &'static str {
         match self {
-            Measure::NonOrthogonality => "Non-orthogonality (°)",
-            Measure::Skewness => "Skewness",
-            Measure::AspectRatio => "Aspect ratio",
-            Measure::VolumeRatio => "Volume ratio",
+            Measure::NonOrthogonality => ui_text::tr!("meshing.quality_stats.non_orthogonality"),
+            Measure::Skewness => ui_text::tr!("meshing.quality_stats.skewness"),
+            Measure::AspectRatio => ui_text::tr!("meshing.quality_stats.aspect_ratio"),
+            Measure::VolumeRatio => ui_text::tr!("meshing.quality_stats.volume_ratio"),
         }
     }
 }

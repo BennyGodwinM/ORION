@@ -1,0 +1,6 @@
+not_run_yet_there_is_no = "Not run yet: there is no force-coefficient output. Run the case from Run & Monitoring, then press Refresh."
+could_not_be_read_close_any = "{file_name} could not be read ({e}). Close any program using it, then press Refresh."
+has_no_complete_data_row_yet = "{file_name} has no complete data row yet. Let the case run longer, then press Refresh."
+the_study_folder_could_not_be = "The study folder could not be read ({e}). Check that it exists, then press Refresh."
+is_missing_or_damaged_so_this = "{study_run} is missing or damaged, so this case's values are unknown. Run the study again to remake it."
+all_cases = "all cases"

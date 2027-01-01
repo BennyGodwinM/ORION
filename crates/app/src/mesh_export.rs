@@ -5,9 +5,14 @@
 
 use std::path::Path;
 
-pub const GMSH_FILTER: (&str, &[&str]) = ("Gmsh mesh", &["msh"]);
-pub const VTK_FILTER: (&str, &[&str]) = ("VTK unstructured grid (ParaView)", &["vtu"]);
-pub const CGNS_FILTER: (&str, &[&str]) = ("CGNS mesh", &["cgns"]);
+pub const GMSH_FILTER: (ui_text::Text, &[&str]) =
+    (ui_text::text!("mesh_export.gmsh_mesh"), &["msh"]);
+pub const VTK_FILTER: (ui_text::Text, &[&str]) = (
+    ui_text::text!("mesh_export.vtk_unstructured_grid_paraview"),
+    &["vtu"],
+);
+pub const CGNS_FILTER: (ui_text::Text, &[&str]) =
+    (ui_text::text!("mesh_export.cgns_mesh"), &["cgns"]);
 
 /// Writes the case's mesh to `path` in the format its extension names, and says what was
 /// written (file name, cell and patch counts; no folder path) or the problem and the fix.
@@ -21,39 +26,41 @@ pub fn export(case_dir: &Path, path: &Path) -> Result<String, String> {
         .map(|e| e.to_string_lossy().to_ascii_lowercase()) // path-ok: the extension only
         .unwrap_or_default();
     let summary = meshing::mesh_formats::MeshSummary::of_case(case_dir).map_err(|e| {
-        format!(
-            "Could not read the mesh: {}. Mesh the case first, then export it.",
-            e.trim_end_matches('.')
+        ui_text::tr!(
+            "mesh_export.could_not_read_the_mesh_mesh",
+            trim_end_matches = e.trim_end_matches('.')
         )
     })?;
     if extension == "cgns" {
         meshing::cgns::export_cgns(case_dir, None, path).map_err(|e| {
-            format!(
-                "Could not write {name}: {}. Check the mesh with Check mesh only, and choose a folder you can write to.",
-                e.trim_end_matches('.')
+            ui_text::tr!(
+                "mesh_export.could_not_write_check_the_mesh",
+                name = name,
+                trim_end_matches = e.trim_end_matches('.')
             )
         })?;
-        return Ok(format!(
-            "Exported the mesh ({} cells, {} patches) as CGNS to {name}.",
-            summary.cells,
-            summary.patches.len()
+        return Ok(ui_text::tr!(
+            "mesh_export.exported_the_mesh_cells_patches_as",
+            cells = summary.cells,
+            patches = summary.patches.len(),
+            name = name
         ));
     }
     let (kind, text) = match extension.as_str() {
         "msh" => (
-            "Gmsh",
+            ui_text::tr!("mesh_export.gmsh"),
             meshing::mesh_formats::gmsh_text(case_dir).map_err(|e| {
-                format!(
-                    "Could not convert the mesh to Gmsh: {}. Check the mesh with Check mesh only.",
-                    e.trim_end_matches('.')
+                ui_text::tr!(
+                    "mesh_export.could_not_convert_the_mesh_to",
+                    trim_end_matches = e.trim_end_matches('.')
                 )
             })?,
         ),
         "vtu" => {
             let mesh = post_processing::vtk_export::ExportMesh::load(case_dir).map_err(|e| {
-                format!(
-                    "Could not read the mesh: {}. Mesh the case first, then export it.",
-                    e.trim_end_matches('.')
+                ui_text::tr!(
+                    "mesh_export.could_not_read_the_mesh_mesh",
+                    trim_end_matches = e.trim_end_matches('.')
                 )
             })?;
             (
@@ -65,22 +72,25 @@ pub fn export(case_dir: &Path, path: &Path) -> Result<String, String> {
             )
         }
         _ => {
-            return Err(format!(
-                "'{name}' has no format ORION knows. Name the file with .msh for Gmsh, .vtu \
-                 for VTK or .cgns for CGNS."
+            return Err(ui_text::tr!(
+                "mesh_export.has_no_format_orion_knows_name",
+                name = name
             ))
         }
     };
     post_processing::vtk_export::write_atomic(path, &text).map_err(|e| {
-        format!(
-            "Could not write {name}: {}. Choose a folder you can write to.",
-            e.trim_end_matches('.')
+        ui_text::tr!(
+            "mesh_export.could_not_write_choose_a_folder",
+            name = name,
+            trim_end_matches = e.trim_end_matches('.')
         )
     })?;
-    Ok(format!(
-        "Exported the mesh ({} cells, {} patches) as {kind} to {name}.",
-        summary.cells,
-        summary.patches.len()
+    Ok(ui_text::tr!(
+        "mesh_export.exported_the_mesh_cells_patches_as_2",
+        cells = summary.cells,
+        patches = summary.patches.len(),
+        kind = kind,
+        name = name
     ))
 }
 

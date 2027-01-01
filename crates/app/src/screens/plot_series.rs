@@ -230,9 +230,9 @@ impl XAxis {
     /// The axis title, and the word that leads the hover read-out's x line.
     pub fn label(self) -> &'static str {
         match self {
-            Self::Iteration => "Iteration",
-            Self::TimeStep => "Time step",
-            Self::Time => "Time (s)",
+            Self::Iteration => ui_text::tr!("plot_series.iteration"),
+            Self::TimeStep => ui_text::tr!("plot_series.time_step"),
+            Self::Time => ui_text::tr!("plot_series.time_s"),
         }
     }
 
@@ -278,9 +278,18 @@ pub fn residual_cursor_label(field: &str, x_axis: XAxis, x: f64, log_value: f64)
     let value = from_log10(log_value);
     let at = format!("{} {}", x_axis.label(), x_axis.value_text(x));
     if field.is_empty() {
-        format!("{at}\nResidual {value:.4e}")
+        ui_text::tr!(
+            "plot_series.residual",
+            at = at,
+            value = format!("{:.4e}", value)
+        )
     } else {
-        format!("{field}\n{at}\nResidual {value:.4e}")
+        ui_text::tr!(
+            "plot_series.residual_2",
+            field = field,
+            at = at,
+            value = format!("{:.4e}", value)
+        )
     }
 }
 
@@ -309,7 +318,7 @@ pub fn exact_cursor_label(name: &str, quantity: &str, x_axis: XAxis, sample: [f6
 }
 
 /// MON-11: the label of each plot's button that returns it to showing all of its data.
-pub const RESET_VIEW_LABEL: &str = "Reset view";
+pub const RESET_VIEW_LABEL: ui_text::Text = ui_text::text!("plot_series.reset_view_label");
 
 /// MON-04: which residual the plot shows: the one before a field's solve or the one after it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -324,14 +333,14 @@ impl ResidualKind {
 
     pub fn label(self) -> &'static str {
         match self {
-            ResidualKind::Initial => "Initial residual",
-            ResidualKind::Final => "Final residual",
+            ResidualKind::Initial => ui_text::tr!("plot_series.initial_residual"),
+            ResidualKind::Final => ui_text::tr!("plot_series.final_residual"),
         }
     }
 }
 
 /// MON-04: the label of the switch between the initial and the final residual.
-pub const RESIDUAL_KIND_LABEL: &str = "Residual shown";
+pub const RESIDUAL_KIND_LABEL: ui_text::Text = ui_text::text!("plot_series.residual_kind_label");
 
 /// One run's residual series, appended to as samples arrive.
 #[derive(Clone, Debug, Default)]
@@ -517,7 +526,10 @@ pub fn toggle_legend(ui: &mut egui::Ui, id: &str, names: &[String]) -> BTreeSet<
             let mut shown = !hidden.contains(name);
             if ui
                 .checkbox(&mut shown, name)
-                .on_hover_text(format!("Show or hide {name} in the plot"))
+                .on_hover_text(ui_text::tr!(
+                    "plot_series.show_or_hide_in_the_plot",
+                    name = name
+                ))
                 .changed()
             {
                 if shown {

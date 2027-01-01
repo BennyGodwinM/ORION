@@ -13,7 +13,7 @@ pub type Failure = (bool, String);
 fn scheduler(name: &str) -> Result<Scheduler, Failure> {
     Scheduler::parse(name).ok_or((
         true,
-        format!("'{name}' is not a scheduler. Use slurm or pbs."),
+        ui_text::tr!("cluster_cli.is_not_a_scheduler_use_slurm", name = name),
     ))
 }
 
@@ -46,18 +46,27 @@ fn run_tool(program: &str, args: &[std::ffi::OsString]) -> Result<(), Failure> {
     let out = Command::new(program).args(args).output().map_err(|e| {
         (
             false,
-            format!("{program} could not start ({e}). Install it, or add it to the PATH."),
+            ui_text::tr!(
+                "cluster_cli.could_not_start_install_it_or",
+                program = program,
+                e = e
+            ),
         )
     })?;
     if out.status.success() {
         return Ok(());
     }
     let text = String::from_utf8_lossy(&out.stderr);
-    let first = text.lines().next().unwrap_or("no message");
+    let first = text
+        .lines()
+        .next()
+        .unwrap_or(ui_text::tr!("cluster_cli.no_message"));
     Err((
         false,
-        format!(
-            "{program} failed: {first}. Check the host name, your key and the folder, then try again."
+        ui_text::tr!(
+            "cluster_cli.failed_check_the_host_name_your",
+            program = program,
+            first = first
         ),
     ))
 }
@@ -70,27 +79,26 @@ pub fn job(case: &Path, sched: &str, spec: &JobSpec) -> Result<String, Failure> 
     if !case.join("system").is_dir() {
         return Err((
             false,
-            "The folder is not an OpenFOAM case (it has no system folder). Give the case folder."
-                .into(),
+            ui_text::tr!("cluster_cli.the_folder_is_not_an_openfoam").into(),
         ));
     }
     let path = case.join(sched.script_name());
     project_store::atomic_write::atomic_write(&path, text.as_bytes()).map_err(|e| {
         (
             false,
-            format!(
-                "Could not write {} ({e}). Check that you can write to the case.",
-                sched.script_name()
+            ui_text::tr!(
+                "cluster_cli.could_not_write_check_that_you",
+                script_name = sched.script_name(),
+                e = e
             ),
         )
     })?;
-    Ok(format!(
-        "cluster-job: wrote {} for {} rank(s) over {} node(s); submit with {} {}",
-        sched.script_name(),
-        spec.ranks,
-        spec.nodes,
-        sched.submit_command(),
-        sched.script_name()
+    Ok(ui_text::tr!(
+        "cluster_cli.cluster_job_wrote_for_rank_s",
+        script_name = sched.script_name(),
+        ranks = spec.ranks,
+        nodes = spec.nodes,
+        submit_command = sched.submit_command()
     ))
 }
 
@@ -101,8 +109,7 @@ pub fn push(case: &Path, to: &str, app_dir: Option<&Path>) -> Result<String, Fai
     if !case.join("system").is_dir() {
         return Err((
             false,
-            "The folder is not an OpenFOAM case (it has no system folder). Give the case folder."
-                .into(),
+            ui_text::tr!("cluster_cli.the_folder_is_not_an_openfoam").into(),
         ));
     }
     if let Some(args) = cluster::make_dir_args(&to) {
@@ -110,12 +117,13 @@ pub fn push(case: &Path, to: &str, app_dir: Option<&Path>) -> Result<String, Fai
         run_tool("ssh", &args)?;
     }
     run_tool("scp", &cluster::push_args(case, &to))?;
-    Ok(format!(
-        "cluster-push: copied {} to {}",
-        case.file_name()
+    Ok(ui_text::tr!(
+        "cluster_cli.cluster_push_copied_to",
+        into_owned = case
+            .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default(),
-        to.scp_text()
+        scp_text = to.scp_text()
     ))
 }
 
@@ -126,11 +134,14 @@ pub fn pull(from: &str, into: &Path, app_dir: Option<&Path>) -> Result<String, F
     if !into.is_dir() {
         return Err((
             false,
-            "The local folder does not exist. Make it, or give an existing folder.".into(),
+            ui_text::tr!("cluster_cli.the_local_folder_does_not_exist").into(),
         ));
     }
     run_tool("scp", &cluster::pull_args(&from, into))?;
-    Ok(format!("cluster-pull: copied {} back", from.scp_text()))
+    Ok(ui_text::tr!(
+        "cluster_cli.cluster_pull_copied_back",
+        scp_text = from.scp_text()
+    ))
 }
 
 /// Submits the job script in the remote case folder.
@@ -143,22 +154,25 @@ pub fn submit(case_dir: &str, sched: &str, app_dir: Option<&Path>) -> Result<Str
     let out = Command::new("ssh").args(&os).output().map_err(|e| {
         (
             false,
-            format!("ssh could not start ({e}). Install it, or add it to the PATH."),
+            ui_text::tr!("cluster_cli.ssh_could_not_start_install_it", e = e),
         )
     })?;
     if !out.status.success() {
         let text = String::from_utf8_lossy(&out.stderr);
         return Err((
             false,
-            format!(
-                "The submit failed: {}. Check that the job script is in the folder and the scheduler is on the host.",
-                text.lines().next().unwrap_or("no message")
+            ui_text::tr!(
+                "cluster_cli.the_submit_failed_check_that_the",
+                tr = text
+                    .lines()
+                    .next()
+                    .unwrap_or(ui_text::tr!("cluster_cli.no_message"))
             ),
         ));
     }
-    Ok(format!(
-        "cluster-submit: {}",
-        String::from_utf8_lossy(&out.stdout).trim()
+    Ok(ui_text::tr!(
+        "cluster_cli.cluster_submit",
+        stdout = String::from_utf8_lossy(&out.stdout).trim()
     ))
 }
 
@@ -272,25 +286,35 @@ pub fn run(
     let case_name = case
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
-        .ok_or((true, "Give the case folder, not a drive root.".to_string()))?;
+        .ok_or((
+            true,
+            ui_text::tr!("cluster_cli.give_the_case_folder_not_a").to_string(),
+        ))?;
     let remote = cr::remote_case(&to_t, &case_name).map_err(|e| (true, e))?;
     let host = remote.host.clone().unwrap_or_default();
     job(case, &settings.scheduler, &settings.spec)?;
     let mut sent = Vec::new();
-    files_in(case, Path::new(""), &mut sent)
-        .map_err(|e| (false, format!("Could not list the case's files ({e}).")))?;
+    files_in(case, Path::new(""), &mut sent).map_err(|e| {
+        (
+            false,
+            ui_text::tr!("cluster_cli.could_not_list_the_case_s", e = e),
+        )
+    })?;
     push(case, to, None)?;
-    info(&format!("sent {case_name} to {}", to_t.scp_text()));
+    info(&ui_text::tr!(
+        "cluster_cli.sent_to",
+        case_name = case_name,
+        scp_text = to_t.scp_text()
+    ));
     let submit_args = cluster::submit_args(sched, &remote).map_err(|e| (true, e))?;
     let answer = transport
         .ssh(&submit_args)
-        .map_err(|e| (false, format!("The submit failed: {e}")))?;
+        .map_err(|e| (false, ui_text::tr!("cluster_cli.the_submit_failed", e = e)))?;
     let job_id = cr::parse_job_id(sched, &answer).ok_or((
         false,
-        "The scheduler did not give a job id. Check that the job script is valid on the host."
-            .to_string(),
+        ui_text::tr!("cluster_cli.the_scheduler_did_not_give_a").to_string(),
     ))?;
-    info(&format!("submitted job {job_id}"));
+    info(&ui_text::tr!("cluster_cli.submitted_job", job_id = job_id));
     let log_name = format!("log.{}", settings.spec.solver);
     let mut follower = Follower::new(RemoteRun {
         scheduler: sched,
@@ -303,13 +327,22 @@ pub fn run(
     std::fs::write(&local_log, b"").map_err(|e| {
         (
             false,
-            format!("Could not write {log_name} ({e}). Check that you can write to the case."),
+            ui_text::tr!(
+                "cluster_cli.could_not_write_check_that_you_2",
+                log_name = log_name,
+                e = e
+            ),
         )
     })?;
     let mut log_file = std::fs::OpenOptions::new()
         .append(true)
         .open(&local_log)
-        .map_err(|e| (false, format!("Could not write {log_name} ({e}).")))?;
+        .map_err(|e| {
+            (
+                false,
+                ui_text::tr!("cluster_cli.could_not_write", log_name = log_name, e = e),
+            )
+        })?;
     let mut accumulator = run_control::residual::ResidualAccumulator::default();
     let mut last_state = None;
     let mut cancel_sent = false;
@@ -322,18 +355,26 @@ pub fn run(
         {
             cancel_sent = true;
             match cr::cancel_args(follower.run()).map(|args| transport.ssh(&args)) {
-                Ok(Ok(_)) => info(&format!("asked the scheduler to cancel job {job_id}")),
-                Ok(Err(e)) | Err(e) => info(&format!("could not cancel job {job_id}: {e}")),
+                Ok(Ok(_)) => info(&ui_text::tr!(
+                    "cluster_cli.asked_the_scheduler_to_cancel_job",
+                    job_id = job_id
+                )),
+                Ok(Err(e)) | Err(e) => info(&ui_text::tr!(
+                    "cluster_cli.could_not_cancel_job",
+                    job_id = job_id,
+                    e = e
+                )),
             }
         }
         let poll = follower
             .poll(transport)
-            .map_err(|e| (false, format!("Lost the cluster: {e}")))?;
+            .map_err(|e| (false, ui_text::tr!("cluster_cli.lost_the_cluster", e = e)))?;
         if !poll.new_log.is_empty() {
             use std::io::Write;
             let _ = log_file.write_all(poll.new_log.as_bytes());
             let lines: Vec<String> = poll.new_log.lines().map(str::to_string).collect();
             for sample in accumulator.feed(&lines) {
+                // not-ui-text: machine-read stdout line
                 let mut line = format!("residual iteration={}", sample.iteration);
                 for (field, v) in &sample.fields {
                     line.push_str(&format!(" {field}={v:e}"));
@@ -342,7 +383,11 @@ pub fn run(
             }
         }
         if last_state.as_ref() != Some(&poll.state) {
-            info(&format!("job {job_id} is {:?}", poll.state));
+            info(&ui_text::tr!(
+                "cluster_cli.job_is",
+                job_id = job_id,
+                state = format!("{:?}", poll.state)
+            ));
             last_state = Some(poll.state.clone());
         }
         if poll.state.is_finished() {
@@ -351,6 +396,7 @@ pub fn run(
         std::thread::sleep(std::time::Duration::from_secs(settings.poll_seconds.max(1)));
     };
     if let Some(sample) = accumulator.finish() {
+        // not-ui-text: machine-read stdout line
         let mut line = format!("residual iteration={}", sample.iteration);
         for (field, v) in &sample.fields {
             line.push_str(&format!(" {field}={v:e}"));
@@ -364,9 +410,7 @@ pub fn run(
     std::fs::create_dir_all(&scratch).map_err(|e| {
         (
             false,
-            format!(
-                "Could not make a folder beside the case ({e}). Check that you can write there."
-            ),
+            ui_text::tr!("cluster_cli.could_not_make_a_folder_beside", e = e),
         )
     })?;
     let pulled = run_tool("scp", &cluster::pull_args(&remote, &scratch)).and_then(|()| {
@@ -374,15 +418,16 @@ pub fn run(
         let failed = |e| {
             (
                 false,
-                format!("Could not copy the results into the case ({e})."),
+                ui_text::tr!("cluster_cli.could_not_copy_the_results_into", e = e),
             )
         };
         let aside = free_folder(parent, &format!("{case_name}.removed-by-job-{job_id}"));
         let moved = set_aside(case, &pulled, &sent, &aside).map_err(failed)?;
         if moved > 0 {
-            info(&format!(
-                "{moved} file(s) that the job removed on the cluster were moved to the folder {} beside the case",
-                aside.file_name().unwrap_or_default().to_string_lossy()
+            info(&ui_text::tr!(
+                "cluster_cli.file_s_that_the_job_removed",
+                moved = moved,
+                aside = aside.file_name().unwrap_or_default().to_string_lossy()
             ));
         }
         copy_tree(&pulled, case).map_err(failed)
@@ -390,13 +435,16 @@ pub fn run(
     let _ = std::fs::remove_dir_all(&scratch);
     pulled?;
     match final_state {
-        JobState::Completed | JobState::Gone => Ok(format!(
-            "cluster-run: job {job_id} finished and the case is back in the local folder"
+        JobState::Completed | JobState::Gone => Ok(ui_text::tr!(
+            "cluster_cli.cluster_run_job_finished_and_the",
+            job_id = job_id
         )),
         other => Err((
             false,
-            format!(
-                "The cluster job ended as {other:?}. The case and log are copied back; read {log_name} for the cause."
+            ui_text::tr!(
+                "cluster_cli.the_cluster_job_ended_as_the",
+                other = format!("{:?}", other),
+                log_name = log_name
             ),
         )),
     }

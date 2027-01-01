@@ -5,9 +5,9 @@
 use super::rotor_fields::{RotorFields, FIELD_LABELS};
 use meshing::ami::{AmiZone, DEFAULT_INTERFACE_LEVEL};
 
-pub const AMI_HEADING: &str = "Rotating zones (AMI)";
-pub const AMI_ADD_LABEL: &str = "Add AMI zone";
-pub const LEVEL_LABEL: &str = "Interface refinement level";
+pub const AMI_HEADING: ui_text::Text = ui_text::text!("ami_fields.ami_heading");
+pub const AMI_ADD_LABEL: ui_text::Text = ui_text::text!("ami_fields.ami_add_label");
+pub const LEVEL_LABEL: ui_text::Text = ui_text::text!("ami_fields.level_label");
 
 /// The most zones the editor offers.
 pub const MAX_ZONES: usize = 8;
@@ -69,9 +69,9 @@ impl AmiFields {
             })?;
             let level = row.level.trim().parse::<u32>().map_err(|_| AmiProblem {
                 place: Some((r, FIELD_LABELS.len())),
-                message: format!(
-                    "Enter the interface level as a whole number from 1 to {}, such as 2.",
-                    meshing::ami::MAX_INTERFACE_LEVEL
+                message: ui_text::tr!(
+                    "ami_fields.enter_the_interface_level_as_a",
+                    ami = meshing::ami::MAX_INTERFACE_LEVEL
                 ),
             })?;
             let zone = AmiZone {

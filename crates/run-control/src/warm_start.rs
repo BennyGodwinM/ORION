@@ -25,6 +25,7 @@ pub const WARM_START_KEY: &str = "warm_start";
 pub const WARM_START_RESULT_KEY: &str = "warm_start_result";
 
 pub fn mark_complete(dir: &Path) -> std::io::Result<()> {
+    // not-ui-text: marker file content
     std::fs::write(dir.join(COMPLETE_MARKER), "complete\n")
 }
 
@@ -93,10 +94,9 @@ fn set_map_marker(case_dir: &Path, source: &Path) -> Result<(), String> {
     use case_writer::initial_conditions::{marker, InitialCondition, MAP_MARKER_PREFIX};
     let path = case_dir.join("system/fvSolution");
     let text = std::fs::read_to_string(&path).map_err(|e| {
-        format!(
-            "system/fvSolution could not be read for the warm start ({}). Check the case \
-             folder, then run the case again.",
-            e.kind()
+        ui_text::tr!(
+            "run_control.warm_start.system_fvsolution_could_not_be_read",
+            kind = e.kind()
         )
     })?;
     let mut kept: Vec<&str> = text
@@ -116,10 +116,9 @@ fn set_map_marker(case_dir: &Path, source: &Path) -> Result<(), String> {
         marker(InitialCondition::MapFromPrevious, Some(source))
     );
     std::fs::write(&path, new).map_err(|e| {
-        format!(
-            "system/fvSolution could not be written for the warm start ({}). Check the case \
-             folder is writable, then run the case again.",
-            e.kind()
+        ui_text::tr!(
+            "run_control.warm_start.system_fvsolution_could_not_be_written",
+            kind = e.kind()
         )
     })
 }
@@ -147,29 +146,27 @@ pub fn prepare(case_dir: &Path) -> Result<Option<String>, String> {
     let Some(study) = case_dir.parent() else {
         return cold(
             &mut record,
-            "Cold start: the case is not in a study.".into(),
+            ui_text::tr!("run_control.warm_start.cold_start_the_case_is_not").into(),
         );
     };
     let Some(target) = parameters_of(&record) else {
         return cold(
             &mut record,
-            "Cold start: the case's parameter values are unknown.".into(),
+            ui_text::tr!("run_control.warm_start.cold_start_the_case_s_parameter").into(),
         );
     };
     if !shares_mesh(&record) {
         return cold(
             &mut record,
-            "Cold start: the study's cases do not share one mesh (a control surface changes \
-             the geometry), so a solution cannot be mapped between them."
-                .into(),
+            ui_text::tr!("run_control.warm_start.cold_start_the_study_s_cases").into(),
         );
     }
     let mut all = vec![target.clone()];
     let mut candidates = Vec::new();
     for entry in std::fs::read_dir(study).map_err(|e| {
-        format!(
-            "The study folder could not be read for the warm start ({}). Run the case again.",
-            e.kind()
+        ui_text::tr!(
+            "run_control.warm_start.the_study_folder_could_not_be",
+            kind = e.kind()
         )
     })? {
         let Ok(entry) = entry else { continue };
@@ -201,11 +198,14 @@ pub fn prepare(case_dir: &Path) -> Result<Option<String>, String> {
     let Some(best) = nearest(&target, &candidates, &ranges) else {
         return cold(
             &mut record,
-            "Cold start: no case of the study has completed yet.".into(),
+            ui_text::tr!("run_control.warm_start.cold_start_no_case_of_the").into(),
         );
     };
     set_map_marker(case_dir, &study.join(&best.folder))?;
-    let text = format!("Warm start from {}.", best.folder);
+    let text = ui_text::tr!(
+        "run_control.warm_start.warm_start_from",
+        folder = best.folder
+    );
     record[WARM_START_RESULT_KEY] = serde_json::Value::String(text.clone());
     let _ = std::fs::write(case_dir.join(STUDY_CASE_RECORD), record.to_string());
     Ok(Some(text))

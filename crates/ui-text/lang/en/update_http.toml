@@ -1,0 +1,8 @@
+change_settings_all_settings_update = "Change Settings > All settings > Update location, then check again."
+orion_cannot_read_https_addresses_use = "ORION cannot read https:// addresses. Use an http:// address (updates are checked against their signature) or a local folder. {fix}"
+the_update_url_is_not_an = "The update URL is not an http:// address ORION can read. {fix}"
+check_settings_all_settings_update = "Check Settings > All settings > Update location, then check again."
+the_update_server_s_answer_could = "The update server's answer could not be read. {fix}"
+the_update_server_answered_with_status = "The update server answered with status {status}. {fix}"
+the_download_from_the_update_server = "The download from the update server was cut short. {fix}"
+the_update_server_could_not_be = "The update server could not be reached ({e}). Check the network connection and Settings > All settings > Update location, then check again."

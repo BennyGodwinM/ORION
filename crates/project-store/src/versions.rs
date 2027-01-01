@@ -36,8 +36,8 @@ impl VersionKind {
     /// As the version list names it.
     pub fn label(self) -> &'static str {
         match self {
-            VersionKind::Autosave => "Autosave",
-            VersionKind::Save => "Saved",
+            VersionKind::Autosave => ui_text::tr!("project_store.versions.autosave"),
+            VersionKind::Save => ui_text::tr!("project_store.versions.saved"),
         }
     }
 }

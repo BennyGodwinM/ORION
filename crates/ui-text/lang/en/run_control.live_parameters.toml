@@ -1,0 +1,8 @@
+run_end_time = "Run end time"
+run_write_interval = "Run write interval"
+run_time_step = "Run time step"
+must_be_a_number_enter_a = "{label} must be a number. Enter a positive number, e.g. 2000."
+must_be_greater_than_0_enter = "{label} must be greater than 0. Enter a positive number, e.g. 2000."
+counts_time_steps_here_so_it = "{label} counts time steps here, so it must be a whole number. Enter e.g. 100."
+the_case_s_system_controldict_could = "the case's system/controlDict could not be read ({e}). Check the case folder."
+the_new_run_parameters_could_not = "the new run parameters could not be written ({e}). Check the disk is not full."

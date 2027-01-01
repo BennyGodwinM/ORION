@@ -474,10 +474,15 @@ impl MeshViewport {
     pub fn pick_toolbar(&mut self, ui: &mut egui::Ui, modes: &[crate::picking::PickMode]) {
         let mut mode = self.pick.mode;
         ui.horizontal_wrapped(|ui| {
-            ui.label("Pick:");
-            crate::widgets::selectable::wrap_row_before(ui, "Off");
-            crate::widgets::selectable::selectable_value(ui, &mut mode, None, "Off")
-                .on_hover_text("Do not pick in the 3D view: clicking only moves the camera");
+            ui.label(ui_text::tr!("viewport.pick"));
+            crate::widgets::selectable::wrap_row_before(ui, ui_text::tr!("viewport.off"));
+            crate::widgets::selectable::selectable_value(
+                ui,
+                &mut mode,
+                None,
+                ui_text::tr!("viewport.off"),
+            )
+            .on_hover_text(ui_text::tr!("viewport.do_not_pick_in_the_3d"));
             for &m in modes {
                 crate::widgets::selectable::wrap_row_before(ui, m.label());
                 crate::widgets::selectable::selectable_value(ui, &mut mode, Some(m), m.label())
@@ -492,7 +497,10 @@ impl MeshViewport {
         if let Some(message) = &self.pick.message {
             ui.colored_label(ui.visuals().warn_fg_color, message);
         } else if let Some(selection) = &self.pick.selection {
-            ui.label(format!("Selected: {}", selection.description));
+            ui.label(ui_text::tr!(
+                "viewport.selected",
+                description = selection.description
+            ));
         } else if let Some(mode) = self.pick.mode {
             ui.label(mode.hint());
         }
@@ -931,7 +939,11 @@ impl MeshViewport {
         };
         let desired_size = egui::vec2(ui.available_width(), height);
         let (rect, response) = ui.allocate_exact_size(desired_size, egui::Sense::click_and_drag());
-        crate::widgets::a11y::name_control(&response, egui::accesskit::Role::Canvas, "3D view");
+        crate::widgets::a11y::name_control(
+            &response,
+            egui::accesskit::Role::Canvas,
+            ui_text::tr!("viewport.n_3d_view"),
+        );
 
         let picking = self.pick.mode.is_some() && self.pick.scene.is_some();
         let box_mode = picking && self.pick.mode == Some(crate::picking::PickMode::BoxRegion);
@@ -970,7 +982,7 @@ impl MeshViewport {
             .rect_filled(rect, 0.0, crate::theme::color32(tokens.viewport_bg));
         let Some(render_state) = render_state else {
             let galley = ui.painter().layout(
-                "3D viewport (no GPU render state)".to_string(),
+                ui_text::tr!("viewport.n_3d_viewport_no_gpu_render_state").to_string(),
                 egui::FontId::default(),
                 crate::theme::color32(tokens.viewport_text),
                 (rect.width() - 16.0).max(40.0),

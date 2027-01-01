@@ -81,24 +81,39 @@ impl std::fmt::Display for GciError {
         match self {
             GciError::ZeroDifference => write!(
                 f,
-                "two meshes gave the same value, so the order of convergence cannot be estimated"
+                "{}",
+                ui_text::tr!("numerical_trust.gci.two_meshes_gave_the_same_value")
             ),
             GciError::ZeroFineValue => write!(
                 f,
-                "the finest mesh gave a value of zero, so its relative error is undefined"
+                "{}",
+                ui_text::tr!("numerical_trust.gci.the_finest_mesh_gave_a_value")
             ),
             GciError::NonPositiveRatio { r21, r32 } => write!(
                 f,
-                "the meshes are not refined fine to coarse (r21 = {r21:.3}, r32 = {r32:.3})"
+                "{}",
+                ui_text::tr!(
+                    "numerical_trust.gci.the_meshes_are_not_refined_fine",
+                    r21 = format!("{:.3}", r21),
+                    r32 = format!("{:.3}", r32)
+                )
             ),
             GciError::NonFiniteValue => {
-                write!(f, "a value or cell count is missing, zero, or not a number")
+                write!(
+                    f,
+                    "{}",
+                    ui_text::tr!("numerical_trust.gci.a_value_or_cell_count_is")
+                )
             }
-            GciError::InvalidDimension(d) => write!(f, "mesh dimension {d} is not 2 or 3"),
+            GciError::InvalidDimension(d) => write!(
+                f,
+                "{}",
+                ui_text::tr!("numerical_trust.gci.mesh_dimension_is_not_2_or", d = d)
+            ),
             GciError::OrderDidNotConverge => write!(
                 f,
-                "the observed order of convergence could not be determined (the solutions are \
-                 not converging with refinement)"
+                "{}",
+                ui_text::tr!("numerical_trust.gci.the_observed_order_of_convergence_could")
             ),
         }
     }

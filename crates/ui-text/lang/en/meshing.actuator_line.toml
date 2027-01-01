@@ -1,0 +1,6 @@
+span_speed_viscosity_and_lift_must = "Span, speed, viscosity and lift must be positive. Enter SI values."
+the_half_span_must_be_a = "The half span must be a whole number of tenths of a metre between 0.4 and 1.5. Enter 1."
+the_downwash_would_be_percent_of = "The downwash would be {ratio} percent of the speed: lifting-line theory holds for small values. Lower the lift."
+run_at_least_100_iterations = "Run at least 100 iterations."
+the_solved_fields_differ_in_size = "The solved fields differ in size. Run the solver and the post-processing again."
+the_sampling_planes_have_no_cells = "The sampling planes have no cells. Run blockMesh again."

@@ -51,9 +51,7 @@ pub fn blade_hinges(
                 360.0 * f64::from(k) / f64::from(blades),
             )
             .ok_or_else(|| {
-                "The rotor axis has no direction. Enter a rotor axis such as 0 0 1 in the blade \
-                 pitch parameter's settings."
-                    .to_string()
+                ui_text::tr!("meshing.control_surface.the_rotor_axis_has_no_direction").to_string()
             })?;
             let point = turn.apply(hinge.point_m);
             let tip = turn.apply(add(hinge.point_m, hinge.direction));
@@ -103,6 +101,7 @@ fn rotate_solid(
                 let indent = &body[..body.len() - trimmed.len()];
                 moved.insert(fmt3(p));
                 count += 1;
+                // not-ui-text: STL file syntax
                 out.push_str(&format!("{indent}vertex {}{ending}", fmt3(affine.apply(p))));
                 continue;
             }
@@ -159,22 +158,24 @@ pub fn remove_mesh(case_dir: &Path) -> std::io::Result<()> {
 pub fn deflect(case_dir: &Path, hinge: &Hinge, degrees: f64) -> Result<usize, String> {
     let affine = geometry::transform::rotation_about_line(hinge.point_m, hinge.direction, degrees)
         .ok_or_else(|| {
-            format!(
-                "The hinge axis of '{}' has no direction or the angle {degrees} is not a number. \
-                 Enter a hinge axis such as 0 1 0 in the parameter's settings.",
-                hinge.patch
+            ui_text::tr!(
+                "meshing.control_surface.the_hinge_axis_of_has_no",
+                patch = hinge.patch,
+                degrees = degrees
             )
         })?;
     let stl_path = case_dir.join(SURFACE_FILE);
     let stl = std::fs::read_to_string(&stl_path).map_err(|e| {
-        format!("The case's surface file could not be read ({e}). Write the case again from Case Setup.")
+        ui_text::tr!(
+            "meshing.control_surface.the_case_s_surface_file_could",
+            e = e
+        )
     })?;
     let (new_stl, moved, count) = rotate_solid(&stl, &hinge.patch, &affine);
     if count == 0 {
-        return Err(format!(
-            "The surface has no patch named '{}', so it cannot be deflected. Choose one of the \
-             geometry's patches as the control surface.",
-            hinge.patch
+        return Err(ui_text::tr!(
+            "meshing.control_surface.the_surface_has_no_patch_named",
+            patch = hinge.patch
         ));
     }
     let edges_path = case_dir.join("constant/triSurface").join(FEATURE_EDGE_FILE);
@@ -182,28 +183,29 @@ pub fn deflect(case_dir: &Path, hinge: &Hinge, degrees: f64) -> Result<usize, St
         Ok(text) => Some(rotate_feature_points(&text, &moved, &affine)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(e) => {
-            return Err(format!(
-                "The case's feature-edge file could not be read ({e}). Write the case again \
-                 from Case Setup."
+            return Err(ui_text::tr!(
+                "meshing.control_surface.the_case_s_feature_edge_file",
+                e = e
             ))
         }
     };
-    let write =
-        |path: &Path, text: &str| {
-            let tmp = path.with_extension("orion-tmp");
-            std::fs::write(&tmp, text)
+    let write = |path: &Path, text: &str| {
+        let tmp = path.with_extension("orion-tmp");
+        std::fs::write(&tmp, text)
             .and_then(|()| std::fs::rename(&tmp, path))
             .map_err(|e| {
-            format!("The deflected surface could not be written ({e}). Check the free disk space.")
-        })
-        };
+                ui_text::tr!(
+                    "meshing.control_surface.the_deflected_surface_could_not_be",
+                    e = e
+                )
+            })
+    };
     write(&stl_path, &new_stl)?;
     if let Some(text) = new_edges {
         write(&edges_path, &text)?;
     }
-    remove_mesh(case_dir).map_err(|e| {
-        format!("The case's old mesh could not be removed ({e}). Close any program using the case.")
-    })?;
+    remove_mesh(case_dir)
+        .map_err(|e| ui_text::tr!("meshing.control_surface.the_case_s_old_mesh_could", e = e))?;
     Ok(count)
 }
 

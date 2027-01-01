@@ -542,7 +542,7 @@ pub(super) fn walk_screens(
                 .with_keeps_running()
         };
         queue_stub_backends(&mut app, vec![backend]);
-        frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+        frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
         // F5, not a click: a click on Run leaves egui holding a tooltip for a button that is
         // gone, which hides every other tooltip.
         frame(
@@ -661,7 +661,7 @@ fn test_uix_06_every_control_shows_a_tooltip() {
 fn test_uix_06_menu_openers_are_listed() {
     let mut dirs = vec![std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src")];
     let mut found = std::collections::BTreeSet::new();
-    let call = concat!("menu_", "button(\"");
+    let call = concat!("menu_", "button(ui_text::tr!(\"");
     while let Some(dir) = dirs.pop() {
         for entry in std::fs::read_dir(dir).unwrap() {
             let path = entry.unwrap().path();
@@ -670,7 +670,12 @@ fn test_uix_06_menu_openers_are_listed() {
             } else if path.extension().is_some_and(|e| e == "rs") {
                 let text = std::fs::read_to_string(&path).unwrap();
                 for rest in text.split(call).skip(1) {
-                    found.insert(rest.split('"').next().unwrap().to_string());
+                    let key = rest.split('"').next().unwrap();
+                    let (_, english) = ui_text::ENGLISH
+                        .iter()
+                        .find(|(k, _)| *k == key)
+                        .expect("a key of the language files");
+                    found.insert(english.to_string());
                 }
             }
         }
@@ -1118,6 +1123,31 @@ fn test_uix_41_text_40_percent_longer_shows_no_truncated_label() {
             problems.len()
         );
     }
+}
+
+/// UIX-41.2: in the test language, whose text is 40 percent longer than English, no label of any
+/// screen state is cut or shortened, and no two texts overlap.
+#[test]
+fn test_uix_41_the_longer_language_shows_no_truncated_label() {
+    let sizes = [
+        egui::vec2(1920.0, 1080.0),
+        egui::vec2(1280.0, 900.0),
+        MIN_CLIENT,
+    ];
+    let problems = ui_text::with_language(ui_text::longer_language(), || {
+        let mut problems = Vec::new();
+        for size in sizes {
+            let (screens, found) = scan_scaled_in(1.0, size);
+            assert!(screens >= 20, "only {screens} screens were scanned");
+            problems.extend(found.into_iter().map(|p| format!("{size:?} {p}")));
+        }
+        problems
+    });
+    assert!(
+        problems.is_empty(),
+        "{} problems: {problems:#?}",
+        problems.len()
+    );
 }
 
 /// BAS-15: at 100 percent on a 1080p screen, and at the 1024 x 768 minimum, nothing is clipped

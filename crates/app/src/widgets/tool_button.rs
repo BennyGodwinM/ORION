@@ -288,6 +288,8 @@ impl Icon {
 /// Project menu and error banners). "Open …" means opening a file or project; opening the
 /// Settings pages is the settings action.
 pub fn action_icon(label: &str) -> Option<Icon> {
+    // The action is read from the English words, so another language keeps its icons.
+    let label = ui_text::english_of(label);
     let first = label.split_whitespace().next()?.trim_end_matches('…');
     if label.contains("Settings") {
         return Some(Icon::Settings);
@@ -360,9 +362,12 @@ pub fn disabled_tool(ui: &mut egui::Ui, icon: Icon, label: &str, compact: bool) 
         );
         record_drawn(icon, label, !compact, response.rect);
         if compact {
-            response.on_hover_text(format!("{label} (not available yet)"));
+            response.on_hover_text(ui_text::tr!(
+                "widgets.tool_button.not_available_yet",
+                label = label
+            ));
         } else {
-            let hover = format!("{label} (not available yet)");
+            let hover = ui_text::tr!("widgets.tool_button.not_available_yet", label = label);
             crate::widgets::skippable::add_disabled_label(ui, label, &hover);
         }
     });

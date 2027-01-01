@@ -171,28 +171,33 @@ fn read_plugin(folder: &Path) -> Result<Plugin, String> {
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
     let text = std::fs::read_to_string(folder.join(MANIFEST)).map_err(|_| {
-        format!(
-            "The plugin folder '{label}' has no {MANIFEST}. Add one, or remove the folder from \
-             the plugins folder."
+        ui_text::tr!(
+            "plugins.the_plugin_folder_has_no_add",
+            label = label,
+            MANIFEST = MANIFEST
         )
     })?;
     let manifest: Manifest = toml::from_str(&text).map_err(|e| {
-        format!(
-            "The plugin '{label}' has a {MANIFEST} that cannot be read ({}). Fix that line.",
-            e.message().trim()
+        ui_text::tr!(
+            "plugins.the_plugin_has_a_that_cannot",
+            label = label,
+            MANIFEST = MANIFEST,
+            message = e.message().trim()
         )
     })?;
     if manifest.orion_plugin != FORMAT_VERSION {
-        return Err(format!(
-            "The plugin '{label}' is plugin format {}, and this ORION reads format \
-             {FORMAT_VERSION}. Install a version of the plugin made for this ORION.",
-            manifest.orion_plugin
+        return Err(ui_text::tr!(
+            "plugins.the_plugin_is_plugin_format_and",
+            label = label,
+            orion_plugin = manifest.orion_plugin,
+            FORMAT_VERSION = FORMAT_VERSION
         ));
     }
     if !plain_word(&manifest.id) {
-        return Err(format!(
-            "The plugin '{label}' has an id that is not plain letters, digits, '-' or '_'. \
-             Change the id in {MANIFEST}."
+        return Err(ui_text::tr!(
+            "plugins.the_plugin_has_an_id_that",
+            label = label,
+            MANIFEST = MANIFEST
         ));
     }
     let mut plugin = Plugin {
@@ -205,16 +210,19 @@ fn read_plugin(folder: &Path) -> Result<Plugin, String> {
     };
     for kind in FUTURE_KINDS {
         if manifest.other.contains_key(kind) {
-            plugin.problems.push(format!(
-                "The plugin '{}' adds a {kind}, which this version of ORION does not read. The \
-                 rest of the plugin works.",
-                plugin.id
+            plugin.problems.push(ui_text::tr!(
+                "plugins.the_plugin_adds_a_which_this",
+                id = plugin.id,
+                kind = kind
             ));
         }
     }
     for (kind, entries) in [
-        ("solver template", &manifest.solver_template),
-        ("mesh recipe", &manifest.mesh_recipe),
+        (
+            ui_text::tr!("plugins.solver_template"),
+            &manifest.solver_template,
+        ),
+        (ui_text::tr!("plugins.mesh_recipe"), &manifest.mesh_recipe),
     ] {
         for entry in entries {
             match addition(folder, &manifest, entry) {
@@ -225,17 +233,22 @@ fn read_plugin(folder: &Path) -> Result<Plugin, String> {
                         &mut plugin.mesh_recipes
                     };
                     if list.iter().any(|x| x.id == a.id) {
-                        plugin.problems.push(format!(
-                            "The plugin '{}' has two {kind}s with the id '{}'. Give each its own id.",
-                            plugin.id, a.id
+                        plugin.problems.push(ui_text::tr!(
+                            "plugins.the_plugin_has_two_s_with",
+                            id = plugin.id,
+                            kind = kind,
+                            id2 = a.id
                         ));
                     } else {
                         list.push(a);
                     }
                 }
-                Err(why) => plugin.problems.push(format!(
-                    "The {kind} '{}' of plugin '{}' was not loaded: {why}",
-                    entry.id, plugin.id
+                Err(why) => plugin.problems.push(ui_text::tr!(
+                    "plugins.the_of_plugin_was_not_loaded",
+                    kind = kind,
+                    id = entry.id,
+                    id2 = plugin.id,
+                    why = why
                 )),
             }
         }
@@ -245,26 +258,24 @@ fn read_plugin(folder: &Path) -> Result<Plugin, String> {
 
 fn addition(folder: &Path, manifest: &Manifest, entry: &Entry) -> Result<Addition, String> {
     if !plain_word(&entry.id) {
-        return Err("its id is not plain letters, digits, '-' or '_'. Change the id.".into());
+        return Err(ui_text::tr!("plugins.its_id_is_not_plain_letters").into());
     }
     if entry.title.trim().is_empty() {
-        return Err("it has no title. Add a title.".into());
+        return Err(ui_text::tr!("plugins.it_has_no_title_add_a").into());
     }
-    let rel = inside(&entry.folder).ok_or_else(|| {
-        "its folder is not a folder inside the plugin. Name a folder without '..' or a drive."
-            .to_string()
-    })?;
+    let rel = inside(&entry.folder)
+        .ok_or_else(|| ui_text::tr!("plugins.its_folder_is_not_a_folder").to_string())?;
     let dir = folder.join(rel);
     let meta = std::fs::symlink_metadata(&dir).map_err(|_| {
-        format!(
-            "its folder '{}' does not exist in the plugin. Add the folder or fix the name.",
-            entry.folder
+        ui_text::tr!(
+            "plugins.its_folder_does_not_exist_in",
+            folder = entry.folder
         )
     })?;
     if !meta.is_dir() {
-        return Err(format!(
-            "'{}' is not a folder. Name a folder.",
-            entry.folder
+        return Err(ui_text::tr!(
+            "plugins.is_not_a_folder_name_a",
+            folder = entry.folder
         ));
     }
     Ok(Addition {
@@ -295,9 +306,9 @@ pub fn load_all(dir: &Path) -> Loaded {
         match read_plugin(&folder) {
             Ok(plugin) => {
                 if loaded.plugins.iter().any(|p| p.id == plugin.id) {
-                    loaded.problems.push(format!(
-                        "Two plugin folders use the id '{}'. Remove one of them.",
-                        plugin.id
+                    loaded.problems.push(ui_text::tr!(
+                        "plugins.two_plugin_folders_use_the_id",
+                        id = plugin.id
                     ));
                 } else {
                     loaded.plugins.push(plugin);
@@ -321,15 +332,17 @@ fn files_under(from: &Path) -> Result<Vec<PathBuf>, String> {
     let mut pending = vec![PathBuf::new()];
     while let Some(rel) = pending.pop() {
         let entries = std::fs::read_dir(from.join(&rel))
-            .map_err(|e| format!("a folder of the plugin cannot be read ({}).", e.kind()))?;
+            .map_err(|e| ui_text::tr!("plugins.a_folder_of_the_plugin_cannot", kind = e.kind()))?;
         for entry in entries.filter_map(Result::ok) {
             let rel_path = rel.join(entry.file_name());
-            let meta = std::fs::symlink_metadata(entry.path())
-                .map_err(|e| format!("a file of the plugin cannot be read ({}).", e.kind()))?;
+            let meta = std::fs::symlink_metadata(entry.path()).map_err(|e| {
+                ui_text::tr!("plugins.a_file_of_the_plugin_cannot", kind = e.kind())
+            })?;
             if meta.file_type().is_symlink() {
-                return Err(format!(
-                    "'{}' is a link; a plugin holds plain files only. Replace it with the file.",
-                    rel_path.display() // path-ok: a relative file name inside the plugin
+                return Err(ui_text::tr!(
+                    "plugins.is_a_link_a_plugin_holds",
+                    // path-ok: a relative file name inside the plugin
+                    rel_path = rel_path.display()
                 ));
             }
             if meta.is_dir() {
@@ -339,10 +352,10 @@ fn files_under(from: &Path) -> Result<Vec<PathBuf>, String> {
                 found.push(rel_path);
             }
             if found.len() > MAX_FILES || bytes > MAX_BYTES {
-                return Err(format!(
-                    "the plugin's folder is larger than a case template may be ({MAX_FILES} \
-                     files, {} MB). Remove files from it.",
-                    MAX_BYTES / (1024 * 1024)
+                return Err(ui_text::tr!(
+                    "plugins.the_plugin_s_folder_is_larger",
+                    MAX_FILES = MAX_FILES,
+                    value = MAX_BYTES / (1024 * 1024)
                 ));
             }
         }
@@ -356,13 +369,14 @@ fn copy_files(from: &Path, to: &Path, files: &[PathBuf]) -> Result<(), String> {
         let target = to.join(rel);
         if let Some(parent) = target.parent() {
             std::fs::create_dir_all(parent)
-                .map_err(|e| format!("a folder could not be made ({}).", e.kind()))?;
+                .map_err(|e| ui_text::tr!("plugins.a_folder_could_not_be_made", kind = e.kind()))?;
         }
         std::fs::copy(from.join(rel), &target).map_err(|e| {
-            format!(
-                "'{}' could not be written ({}). Check that the case folder is writable.",
-                rel.display(), // path-ok: a relative file name inside the plugin
-                e.kind()
+            ui_text::tr!(
+                "plugins.could_not_be_written_check_that",
+                // path-ok: a relative file name inside the plugin
+                rel = rel.display(),
+                kind = e.kind()
             )
         })?;
     }
@@ -379,19 +393,13 @@ pub fn case_problems(case: &Path) -> Vec<String> {
         "system/fvSolution",
     ] {
         if !case.join(file).is_file() {
-            problems.push(format!(
-                "The case has no {file}. Add it to the template's case folder."
-            ));
+            problems.push(ui_text::tr!("plugins.the_case_has_no_add_it", file = file));
         }
     }
     let has_mesh = case.join("system/blockMeshDict").is_file()
         || case.join("constant/polyMesh/boundary").is_file();
     if !has_mesh {
-        problems.push(
-            "The case has no mesh: neither system/blockMeshDict nor constant/polyMesh. Add a \
-             blockMeshDict to the template's case folder."
-                .to_string(),
-        );
+        problems.push(ui_text::tr!("plugins.the_case_has_no_mesh_neither").to_string());
     }
     problems
 }
@@ -411,11 +419,7 @@ pub fn target_problem(case: &Path, template: &Addition) -> Option<String> {
     if case.join("system/controlDict").exists() {
         let marker = std::fs::read_to_string(case.join(MARKER_FILE)).unwrap_or_default();
         if marker.lines().next().map(str::trim) != Some(template.name().as_str()) {
-            return Some(
-                "That folder already holds a case that is not this template. Choose a new or \
-                 empty folder so nothing is overwritten."
-                    .to_string(),
-            );
+            return Some(ui_text::tr!("plugins.that_folder_already_holds_a_case").to_string());
         }
     }
     None
@@ -428,24 +432,35 @@ pub fn write_template(case: &Path, template: &Addition) -> Result<Written, Vec<S
     if let Some(problem) = target_problem(case, template) {
         return Err(vec![problem]);
     }
-    let files = files_under(&template.folder)
-        .map_err(|e| vec![format!("Plugin {}: {e}", template.name())])?;
-    std::fs::create_dir_all(case).map_err(|e| {
-        vec![format!(
-            "Could not make the case folder ({}). Choose a folder you can write to.",
-            e.kind()
+    let files = files_under(&template.folder).map_err(|e| {
+        vec![ui_text::tr!(
+            "plugins.plugin",
+            template = template.name(),
+            e = e
         )]
     })?;
-    copy_files(&template.folder, case, &files)
-        .map_err(|e| vec![format!("Plugin {}: {e}", template.name())])?;
+    std::fs::create_dir_all(case).map_err(|e| {
+        vec![ui_text::tr!(
+            "plugins.could_not_make_the_case_folder",
+            kind = e.kind()
+        )]
+    })?;
+    copy_files(&template.folder, case, &files).map_err(|e| {
+        vec![ui_text::tr!(
+            "plugins.plugin",
+            template = template.name(),
+            e = e
+        )]
+    })?;
     let problems = case_problems(case);
     if !problems.is_empty() {
         return Err(problems
             .into_iter()
             .map(|p| {
-                format!(
-                    "The template {} does not make a valid case. {p}",
-                    template.name()
+                ui_text::tr!(
+                    "plugins.the_template_does_not_make_a",
+                    template = template.name(),
+                    p = p
                 )
             })
             .collect());
@@ -454,7 +469,13 @@ pub fn write_template(case: &Path, template: &Addition) -> Result<Written, Vec<S
         case.join(MARKER_FILE),
         format!("{}\n{}\n", template.name(), template.title),
     )
-    .map_err(|e| vec![format!("Could not write {MARKER_FILE} ({}).", e.kind())])?;
+    .map_err(|e| {
+        vec![ui_text::tr!(
+            "plugins.could_not_write",
+            MARKER_FILE = MARKER_FILE,
+            kind = e.kind()
+        )]
+    })?;
     Ok(Written {
         name: template.name(),
         title: template.title.clone(),
@@ -467,18 +488,14 @@ pub fn write_template(case: &Path, template: &Addition) -> Result<Written, Vec<S
 /// already there is never replaced unless `replace` is set.
 pub fn apply_recipe(case: &Path, recipe: &Addition, replace: bool) -> Result<Written, String> {
     if !case.join("system").is_dir() {
-        return Err(
-            "The case has no system folder. Choose a case folder, or write a case \
-                    with Case Setup first."
-                .to_string(),
-        );
+        return Err(ui_text::tr!("plugins.the_case_has_no_system_folder").to_string());
     }
-    let files =
-        files_under(&recipe.folder).map_err(|e| format!("Plugin {}: {e}", recipe.name()))?;
+    let files = files_under(&recipe.folder)
+        .map_err(|e| ui_text::tr!("plugins.plugin_2", recipe = recipe.name(), e = e))?;
     if files.is_empty() {
-        return Err(format!(
-            "The mesh recipe {} has no files. Add them to its folder.",
-            recipe.name()
+        return Err(ui_text::tr!(
+            "plugins.the_mesh_recipe_has_no_files",
+            recipe = recipe.name()
         ));
     }
     if !replace {
@@ -488,16 +505,15 @@ pub fn apply_recipe(case: &Path, recipe: &Addition, replace: bool) -> Result<Wri
             .map(|f| f.display().to_string()) // path-ok: a relative file name inside the plugin
             .collect();
         if !clash.is_empty() {
-            return Err(format!(
-                "The case already has {} in its system folder. Use --replace to overwrite {}, or \
-                 choose another case.",
-                clash.join(", "),
-                if clash.len() == 1 { "it" } else { "them" }
+            return Err(ui_text::tr!(
+                "plugins.the_case_already_has_in_its",
+                clash = clash.join(", "),
+                else_value = if clash.len() == 1 { "it" } else { "them" }
             ));
         }
     }
     copy_files(&recipe.folder, &case.join("system"), &files)
-        .map_err(|e| format!("Plugin {}: {e}", recipe.name()))?;
+        .map_err(|e| ui_text::tr!("plugins.plugin_2", recipe = recipe.name(), e = e))?;
     Ok(Written {
         name: recipe.name(),
         title: recipe.title.clone(),

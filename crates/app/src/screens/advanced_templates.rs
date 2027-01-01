@@ -11,22 +11,17 @@ use case_writer::gas_properties::{air_reference, percent_difference, Energy, Gas
 use egui::Ui;
 use std::path::{Path, PathBuf};
 
+// not-ui-text: section name, matched with options.csv
 pub const HEADING: &str = "Advanced physics templates";
-pub const WRITE_LABEL: &str = "Write template case";
-pub const READ_LABEL: &str = "Read result";
-pub const CHOOSE_LABEL: &str = "Choose template folder…";
-pub const INTRO_TEXT: &str = "Write a ready-made check case for an advanced physics model \
-    into a new folder. The choices are wind over ground, a porous zone, a heated plate, \
-    a pressure pulse, a venturi, and the gas property file for hot air. Run the commands shown \
-    in the folder, then read the result against theory.";
-pub const NO_TARGET_TEXT: &str = "Choose the folder for the template case (a new or empty \
-    folder), then press Write template case.";
-pub const SAME_CASE_TEXT: &str = "That is the project's own case. Writing a template there would \
-    replace its files. Choose a new or empty folder.";
-pub const NOT_EMPTY_TEXT: &str = "That folder already has files that are not this template. \
-    Choose a new or empty folder so nothing is overwritten.";
-pub const NO_READ_TARGET_TEXT: &str =
-    "Choose the folder of the solved template case, then press Read result.";
+pub const WRITE_LABEL: ui_text::Text = ui_text::text!("advanced_templates.write_label");
+pub const READ_LABEL: ui_text::Text = ui_text::text!("advanced_templates.read_label");
+pub const CHOOSE_LABEL: ui_text::Text = ui_text::text!("advanced_templates.choose_label");
+pub const INTRO_TEXT: ui_text::Text = ui_text::text!("advanced_templates.intro_text");
+pub const NO_TARGET_TEXT: ui_text::Text = ui_text::text!("advanced_templates.no_target_text");
+pub const SAME_CASE_TEXT: ui_text::Text = ui_text::text!("advanced_templates.same_case_text");
+pub const NOT_EMPTY_TEXT: ui_text::Text = ui_text::text!("advanced_templates.not_empty_text");
+pub const NO_READ_TARGET_TEXT: ui_text::Text =
+    ui_text::text!("advanced_templates.no_read_target_text");
 /// The marker written next to a template case, naming the template, so the same template may be
 /// written into its own folder again.
 pub const MARKER_FILE: &str = "orion-template.txt";
@@ -53,12 +48,14 @@ impl Template {
 
     pub fn label(&self) -> &'static str {
         match self {
-            Template::Abl => "Wind over flat ground (ABL inlet)",
-            Template::Porous => "Porous zone or screen",
-            Template::HeatedPlate => "Heated plate with a solid region (CHT)",
-            Template::Pulse => "Pressure pulse through an outlet",
-            Template::Venturi => "Cavitating venturi",
-            Template::Gas => "Gas properties of hot air",
+            Template::Abl => ui_text::tr!("advanced_templates.wind_over_flat_ground_abl_inlet"),
+            Template::Porous => ui_text::tr!("advanced_templates.porous_zone_or_screen"),
+            Template::HeatedPlate => {
+                ui_text::tr!("advanced_templates.heated_plate_with_a_solid_region")
+            }
+            Template::Pulse => ui_text::tr!("advanced_templates.pressure_pulse_through_an_outlet"),
+            Template::Venturi => ui_text::tr!("advanced_templates.cavitating_venturi"),
+            Template::Gas => ui_text::tr!("advanced_templates.gas_properties_of_hot_air"),
         }
     }
 
@@ -77,14 +74,18 @@ impl Template {
     /// The OpenFOAM commands to run in the folder after the write.
     pub fn run_steps(&self) -> &'static str {
         match self {
-            Template::Abl | Template::Porous => "blockMesh, then simpleFoam",
-            Template::HeatedPlate => {
-                "blockMesh, splitMeshRegions -cellZones -overwrite, then chtMultiRegionSimpleFoam"
+            Template::Abl | Template::Porous => {
+                ui_text::tr!("advanced_templates.blockmesh_then_simplefoam")
             }
-            Template::Pulse => "blockMesh, then rhoCentralFoam",
-            Template::Venturi => "blockMesh, then interPhaseChangeFoam",
+            Template::HeatedPlate => {
+                ui_text::tr!("advanced_templates.blockmesh_splitmeshregions_cellzones")
+            }
+            Template::Pulse => ui_text::tr!("advanced_templates.blockmesh_then_rhocentralfoam"),
+            Template::Venturi => {
+                ui_text::tr!("advanced_templates.blockmesh_then_interphasechangefoam")
+            }
             Template::Gas => {
-                "nothing: copy constant/thermophysicalProperties into your compressible case"
+                ui_text::tr!("advanced_templates.nothing_copy_constant")
             }
         }
     }
@@ -105,9 +106,11 @@ pub enum PulseOutlet {
 impl PulseOutlet {
     pub fn label(&self) -> &'static str {
         match self {
-            PulseOutlet::NonReflecting => "Non-reflecting (waveTransmissive)",
-            PulseOutlet::FixedPressure => "Fixed pressure",
-            PulseOutlet::Supersonic => "Supersonic (zero gradient)",
+            PulseOutlet::NonReflecting => {
+                ui_text::tr!("advanced_templates.non_reflecting_wavetransmissive")
+            }
+            PulseOutlet::FixedPressure => ui_text::tr!("advanced_templates.fixed_pressure"),
+            PulseOutlet::Supersonic => ui_text::tr!("advanced_templates.supersonic_zero_gradient"),
         }
     }
 }
@@ -123,10 +126,16 @@ pub enum GasChoice {
 impl GasChoice {
     pub fn label(&self) -> &'static str {
         match self {
-            GasChoice::Polynomial => "Air, polynomial fit (200-2000 K)",
-            GasChoice::SutherlandFitted => "Air, Sutherland fitted to 1000 K",
-            GasChoice::Sutherland => "Air, Sutherland (OpenFOAM constants)",
-            GasChoice::Constant => "Air, constant properties",
+            GasChoice::Polynomial => {
+                ui_text::tr!("advanced_templates.air_polynomial_fit_200_2000_k")
+            }
+            GasChoice::SutherlandFitted => {
+                ui_text::tr!("advanced_templates.air_sutherland_fitted_to_1000_k")
+            }
+            GasChoice::Sutherland => {
+                ui_text::tr!("advanced_templates.air_sutherland_openfoam_constants")
+            }
+            GasChoice::Constant => ui_text::tr!("advanced_templates.air_constant_properties"),
         }
     }
 
@@ -223,7 +232,7 @@ fn number(name: &str, text: &str) -> Result<f64, String> {
         .parse::<f64>()
         .ok()
         .filter(|v| v.is_finite())
-        .ok_or_else(|| format!("{name} is not a number. Enter {name} as a number."))
+        .ok_or_else(|| ui_text::tr!("advanced_templates.is_not_a_number_enter_as", name = name))
 }
 
 /// Collects number-parse errors so every bad field is named at once.
@@ -376,25 +385,27 @@ impl TemplateForm {
             .split([',', ' ', ';'])
             .filter(|s| !s.trim().is_empty())
         {
-            match number("Each temperature", part) {
+            match number(ui_text::tr!("advanced_templates.each_temperature"), part) {
                 Ok(t) if t > 0.0 => out.push(t),
                 Ok(_) => {
-                    return Err(vec![
-                        "Each temperature must be above 0 K. Enter temperatures in kelvin.".into(),
-                    ])
+                    return Err(vec![ui_text::tr!(
+                        "advanced_templates.each_temperature_must_be_above_0"
+                    )
+                    .into()])
                 }
                 Err(_) => {
-                    return Err(vec![format!(
-                    "'{}' is not a temperature. Enter temperatures in kelvin, separated by commas.",
-                    part.trim()
-                )])
+                    return Err(vec![ui_text::tr!(
+                        "advanced_templates.is_not_a_temperature_enter_temperatures",
+                        part = part.trim()
+                    )])
                 }
             }
         }
         if out.is_empty() {
-            return Err(vec![
-                "Enter at least one temperature in kelvin, for example 300, 1000.".into(),
-            ]);
+            return Err(vec![ui_text::tr!(
+                "advanced_templates.enter_at_least_one_temperature_in"
+            )
+            .into()]);
         }
         Ok(out)
     }
@@ -428,10 +439,10 @@ impl TemplateForm {
         let lines = match self.template {
             Template::Abl => {
                 let a = self.abl().ok()?.abl;
-                let mut l = vec![format!(
-                    "Friction velocity {:.4} m/s, turbulent kinetic energy {:.4} m2/s2",
-                    a.u_star(),
-                    a.k()
+                let mut l = vec![ui_text::tr!(
+                    "advanced_templates.friction_velocity_m_s_turbulent_kinetic",
+                    u_star = format!("{:.4}", a.u_star()),
+                    k = format!("{:.4}", a.k())
                 )];
                 l.push(
                     [2.0, 10.0, 50.0, 100.0, 250.0]
@@ -444,44 +455,42 @@ impl TemplateForm {
             }
             Template::Porous => {
                 let s = self.porous().ok()?;
-                vec![format!(
-                    "Darcy-Forchheimer pressure drop across the zone {:.4} Pa",
-                    s.expected_drop_pa()
+                vec![ui_text::tr!(
+                    "advanced_templates.darcy_forchheimer_pressure_drop_across",
+                    expected_drop_pa = format!("{:.4}", s.expected_drop_pa())
                 )]
             }
             Template::HeatedPlate => {
                 let s = self.plate().ok()?;
-                vec![format!(
-                    "1D conduction: plate surface {:.3} K, heated face {:.3} K",
-                    s.surface_temperature_k(),
-                    s.heated_face_temperature_k()
+                vec![ui_text::tr!(
+                    "advanced_templates.n_1d_conduction_plate_surface_k_heated",
+                    surface_temperature_k = format!("{:.3}", s.surface_temperature_k()),
+                    heated_face_temperature_k = format!("{:.3}", s.heated_face_temperature_k())
                 )]
             }
             Template::Pulse => {
                 let s = self.pulse().ok()?;
-                vec![format!(
-                    "Speed of sound {:.1} m/s; the pulse reaches the probe at {:.3e} s, a \
-                     reflection would at {:.3e} s; the run ends at {:.3e} s",
-                    s.speed_of_sound(),
-                    s.incident_arrival_s(),
-                    s.reflection_arrival_s(),
-                    s.end_time_s()
+                vec![ui_text::tr!(
+                    "advanced_templates.speed_of_sound_m_s_the",
+                    speed_of_sound = format!("{:.1}", s.speed_of_sound()),
+                    incident_arrival_s = format!("{:.3e}", s.incident_arrival_s()),
+                    reflection_arrival_s = format!("{:.3e}", s.reflection_arrival_s()),
+                    end_time_s = format!("{:.3e}", s.end_time_s())
                 )]
             }
             Template::Venturi => {
                 let s = self.venturi().ok()?;
-                vec![format!(
-                    "Throat velocity {:.3} m/s, Bernoulli throat pressure {:.0} Pa, cavitation \
-                     number {:.3}: {}; {} cells",
-                    s.throat_velocity_m_s(),
-                    s.ideal_throat_pressure_pa(),
-                    s.cavitation_number(),
-                    if s.expects_vapour() {
-                        "vapour expected"
+                vec![ui_text::tr!(
+                    "advanced_templates.throat_velocity_m_s_bernoulli_throat",
+                    throat_velocity_m_s = format!("{:.3}", s.throat_velocity_m_s()),
+                    ideal_throat_pressure_pa = format!("{:.0}", s.ideal_throat_pressure_pa()),
+                    cavitation_number = format!("{:.3}", s.cavitation_number()),
+                    tr = if s.expects_vapour() {
+                        ui_text::tr!("advanced_templates.vapour_expected")
                     } else {
-                        "no vapour expected"
+                        ui_text::tr!("advanced_templates.no_vapour_expected")
                     },
-                    s.cell_count()
+                    cell_count = s.cell_count()
                 )]
             }
             Template::Gas => {
@@ -493,20 +502,25 @@ impl TemplateForm {
                     .into_iter()
                     .map(|t| {
                         let (mu, kappa) = (gas.viscosity(t), gas.conductivity(t));
-                        let mut line = format!(
-                            "{t} K: viscosity {mu:.4e} Pa s, conductivity {kappa:.4e} W/m K, cp {:.1} J/kg K",
-                            gas.cp(t)
+                        let mut line = ui_text::tr!(
+                            "advanced_templates.k_viscosity_pa_s_conductivity_w",
+                            t = t,
+                            mu = format!("{:.4e}", mu),
+                            kappa = format!("{:.4e}", kappa),
+                            t2 = format!("{:.1}", gas.cp(t))
                         );
                         if let Some((rm, rk)) = air_reference(t) {
-                            line.push_str(&format!(
-                                " (published air: viscosity {:+.2} percent, conductivity {:+.2} percent)",
-                                percent_difference(mu, rm),
-                                percent_difference(kappa, rk)
+                            line.push_str(&ui_text::tr!(
+                                "advanced_templates.published_air_viscosity_percent",
+                                rm = format!("{:+.2}", percent_difference(mu, rm)),
+                                rk = format!("{:+.2}", percent_difference(kappa, rk))
                             ));
                         }
                         if !(lo..=hi).contains(&t) {
-                            line.push_str(&format!(
-                                " Warning: outside {lo}-{hi} K, the value is extrapolated."
+                            line.push_str(&ui_text::tr!(
+                                "advanced_templates.warning_outside_k_the_value_is",
+                                lo = lo,
+                                hi = hi
                             ));
                         }
                         line
@@ -564,9 +578,9 @@ impl TemplateForm {
                         std::fs::write(dir.join("constant/thermophysicalProperties"), text)
                     })
                     .map_err(|e| {
-                        vec![format!(
-                            "Could not write constant/thermophysicalProperties ({e}). Choose a \
-                             folder you can write to."
+                        vec![ui_text::tr!(
+                            "advanced_templates.could_not_write_constant",
+                            e = e
                         )]
                     })
             }
@@ -585,8 +599,10 @@ impl TemplateForm {
                 .and_then(|dir| {
                     self.write_into(&dir)?;
                     std::fs::write(dir.join(MARKER_FILE), self.template.key()).map_err(|e| {
-                        vec![format!(
-                            "Could not write {MARKER_FILE} ({e}). Choose a folder you can write to."
+                        vec![ui_text::tr!(
+                            "advanced_templates.could_not_write_choose_a_folder",
+                            MARKER_FILE = MARKER_FILE,
+                            e = e
                         )]
                     })
                 })
@@ -594,15 +610,16 @@ impl TemplateForm {
         match result {
             Ok(()) => {
                 let read = if self.template.has_result() {
-                    " When it has run, press Read result."
+                    ui_text::tr!("advanced_templates.when_it_has_run_press_read")
                 } else {
                     ""
                 };
-                self.note = Some(Ok(format!(
-                    "Wrote the {} template (the same files as orion {}). Run {} in the folder.{read}",
-                    self.template.label().to_lowercase(),
-                    self.template.key(),
-                    self.template.run_steps()
+                self.note = Some(Ok(ui_text::tr!(
+                    "advanced_templates.wrote_the_template_the_same_files",
+                    label = self.template.label().to_lowercase(),
+                    key = self.template.key(),
+                    run_steps = self.template.run_steps(),
+                    read = read
                 )));
                 true
             }
@@ -626,9 +643,11 @@ impl TemplateForm {
                 Template::Porous => self.porous().map_err(first).and_then(|s| {
                     let m = case_writer::porous::measured_drop_pa(&dir, &s)?;
                     let e = s.expected_drop_pa();
-                    Ok(format!(
-                        "Measured pressure drop {m:.4} Pa, Darcy-Forchheimer {e:.4} Pa ({:+.3} percent)",
-                        (m - e) / e * 100.0
+                    Ok(ui_text::tr!(
+                        "advanced_templates.measured_pressure_drop_pa_darcy",
+                        m = format!("{:.4}", m),
+                        e = format!("{:.4}", e),
+                        e2 = format!("{:+.3}", (m - e) / e * 100.0)
                     ))
                 }),
                 Template::HeatedPlate => self.plate().map_err(first).and_then(|s| {
@@ -641,37 +660,41 @@ impl TemplateForm {
                         &dir,
                         &s.iterations.to_string(),
                     )?;
-                    Ok(format!(
-                        "Plate surface {m:.3} K (theory {sa:.3} K, {:+.3} percent of the rise); \
-                         heated face {b:.3} K (theory {ba:.3} K, {:+.3} percent of the rise)",
-                        (m - sa) / (sa - tc) * 100.0,
-                        (b - ba) / (ba - tc) * 100.0
+                    Ok(ui_text::tr!(
+                        "advanced_templates.plate_surface_k_theory_k_percent",
+                        m = format!("{:.3}", m),
+                        sa = format!("{:.3}", sa),
+                        tc = format!("{:+.3}", (m - sa) / (sa - tc) * 100.0),
+                        b = format!("{:.3}", b),
+                        ba = format!("{:.3}", ba),
+                        tc2 = format!("{:+.3}", (b - ba) / (ba - tc) * 100.0)
                     ))
                 }),
                 Template::Pulse => self.pulse().map_err(first).and_then(|s| {
                     let r = case_writer::acoustic_pulse::reflection_report(&dir, &s)?;
-                    Ok(format!(
-                        "Outlet {}: outgoing pulse {:.3} Pa, reflected {:.4} Pa, reflection {:.3} \
-                         percent (a non-reflecting outlet should stay below 5 percent)",
-                        s.outlet.label(),
-                        r.incident_pa,
-                        r.reflected_pa,
-                        r.reflection_percent
+                    Ok(ui_text::tr!(
+                        "advanced_templates.outlet_outgoing_pulse_pa_reflected_pa",
+                        label = s.outlet.label(),
+                        incident_pa = format!("{:.3}", r.incident_pa),
+                        reflected_pa = format!("{:.4}", r.reflected_pa),
+                        reflection_percent = format!("{:.3}", r.reflection_percent)
                     ))
                 }),
                 Template::Venturi => self.venturi().map_err(first).and_then(|s| {
                     let r = case_writer::venturi::cavitation_report(&dir, &s)?;
-                    Ok(format!(
-                        "Time {} s: {} of {} cells carry vapour, lowest pressure {:.0} Pa; {} cells \
-                         are below the vapour pressure without vapour",
-                        r.time_s, r.vapour_cells, r.cells, r.min_pressure_pa,
-                        r.below_psat_without_vapour
+                    Ok(ui_text::tr!(
+                        "advanced_templates.time_s_of_cells_carry_vapour",
+                        time_s = r.time_s,
+                        vapour_cells = r.vapour_cells,
+                        cells = r.cells,
+                        min_pressure_pa = format!("{:.0}", r.min_pressure_pa),
+                        below_psat_without_vapour = r.below_psat_without_vapour
                     ))
                 }),
-                Template::Abl | Template::Gas => Err(
-                    "This template has no solved result to read. Its prediction above is the result."
-                        .to_string(),
-                ),
+                Template::Abl | Template::Gas => Err(ui_text::tr!(
+                    "advanced_templates.this_template_has_no_solved_result"
+                )
+                .to_string()),
             }
         };
         let ok = result.is_ok();
@@ -683,9 +706,28 @@ impl TemplateForm {
         match self.template {
             Template::Abl => {
                 ui.horizontal_wrapped(|ui| {
-                    field(ui, "Reference speed (m/s)", &mut self.abl_u_ref, "10", 50.0);
-                    field(ui, "at height (m)", &mut self.abl_z_ref, "20", 50.0);
-                    field(ui, "Roughness length z0 (m)", &mut self.abl_z0, "0.1", 50.0);
+                    field(
+                        ui,
+                        ui_text::tr!("advanced_templates.reference_speed_m_s"),
+                        &mut self.abl_u_ref,
+                        "10",
+                        50.0,
+                    );
+                    field(
+                        ui,
+                        ui_text::tr!("advanced_templates.at_height_m"),
+                        &mut self.abl_z_ref,
+                        "20",
+                        50.0,
+                    );
+                    field(
+                        ui,
+                        ui_text::tr!("advanced_templates.roughness_length_z0_m"),
+                        &mut self.abl_z0,
+                        "0.1",
+                        50.0,
+                    );
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "study.template_abl_roughness");
                 });
             }
@@ -693,72 +735,98 @@ impl TemplateForm {
                 ui.horizontal_wrapped(|ui| {
                     ui.checkbox(
                         &mut self.porous_screen,
-                        "Thin screen (loss coefficient only)",
+                        ui_text::tr!("advanced_templates.thin_screen_loss_coefficient_only"),
                     );
                     if self.porous_screen {
                         field(
                             ui,
-                            "Loss coefficient K",
+                            ui_text::tr!("advanced_templates.loss_coefficient_k"),
                             &mut self.porous_screen_k,
                             "2",
                             50.0,
                         );
                     } else {
-                        field(ui, "Darcy d (1/m2)", &mut self.porous_darcy, "1e6", 60.0);
                         field(
                             ui,
-                            "Forchheimer f (1/m)",
+                            ui_text::tr!("advanced_templates.darcy_d_1_m2"),
+                            &mut self.porous_darcy,
+                            "1e6",
+                            60.0,
+                        );
+                        field(
+                            ui,
+                            ui_text::tr!("advanced_templates.forchheimer_f_1_m"),
                             &mut self.porous_forchheimer,
                             "100",
                             50.0,
                         );
                     }
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "study.template_porous_coefficients");
                 });
                 ui.horizontal_wrapped(|ui| {
-                    field(ui, "Zone length (m)", &mut self.porous_length, "0.2", 50.0);
-                    field(ui, "Velocity (m/s)", &mut self.porous_velocity, "1", 50.0);
+                    field(
+                        ui,
+                        ui_text::tr!("advanced_templates.zone_length_m"),
+                        &mut self.porous_length,
+                        "0.2",
+                        50.0,
+                    );
+                    field(
+                        ui,
+                        ui_text::tr!("advanced_templates.velocity_m_s"),
+                        &mut self.porous_velocity,
+                        "1",
+                        50.0,
+                    );
                 });
             }
             Template::HeatedPlate => {
                 ui.horizontal_wrapped(|ui| {
                     field(
                         ui,
-                        "Plate thickness (m)",
+                        ui_text::tr!("advanced_templates.plate_thickness_m"),
                         &mut self.plate_thickness,
                         "0.01",
                         50.0,
                     );
                     field(
                         ui,
-                        "Plate conductivity (W/m K)",
+                        ui_text::tr!("advanced_templates.plate_conductivity_w_m_k"),
                         &mut self.plate_conductivity,
                         "1",
                         50.0,
                     );
-                    field(ui, "Air gap (m)", &mut self.plate_air_gap, "0.002", 50.0);
+                    field(
+                        ui,
+                        ui_text::tr!("advanced_templates.air_gap_m"),
+                        &mut self.plate_air_gap,
+                        "0.002",
+                        50.0,
+                    );
                 });
                 ui.horizontal_wrapped(|ui| {
                     field(
                         ui,
-                        "Heat flux (W/m2)",
+                        ui_text::tr!("advanced_templates.heat_flux_w_m2"),
                         &mut self.plate_heat_flux,
                         "1000",
                         60.0,
                     );
                     field(
                         ui,
-                        "Cold temperature (K)",
+                        ui_text::tr!("advanced_templates.cold_temperature_k"),
                         &mut self.plate_cold_temperature,
                         "300",
                         50.0,
                     );
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "study.template_plate");
                 });
             }
             Template::Pulse => {
                 ui.horizontal_wrapped(|ui| {
-                    let l = ui.label("Outlet");
+                    let l = ui.label(ui_text::tr!("advanced_templates.outlet"));
                     egui::ComboBox::from_id_source("template_pulse_outlet")
                         .selected_text(self.pulse_outlet.label())
                         .show_ui(ui, |ui| {
@@ -778,32 +846,41 @@ impl TemplateForm {
                         })
                         .response
                         .labelled_by(l.id)
-                        .on_hover_text(crate::widgets::choose_hover("Outlet"));
+                        .on_hover_text(crate::widgets::choose_hover(ui_text::tr!(
+                            "advanced_templates.outlet"
+                        )));
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "study.template_pulse_outlet");
                     if self.pulse_outlet == PulseOutlet::NonReflecting {
                         field(
                             ui,
-                            "Relaxation length (m)",
+                            ui_text::tr!("advanced_templates.relaxation_length_m"),
                             &mut self.pulse_relaxation,
                             "1",
                             50.0,
                         );
                     }
-                    field(ui, "Amplitude (Pa)", &mut self.pulse_amplitude, "100", 50.0);
+                    field(
+                        ui,
+                        ui_text::tr!("advanced_templates.amplitude_pa"),
+                        &mut self.pulse_amplitude,
+                        "100",
+                        50.0,
+                    );
                 });
             }
             Template::Venturi => {
                 ui.horizontal_wrapped(|ui| {
                     field(
                         ui,
-                        "Inlet diameter (m)",
+                        ui_text::tr!("advanced_templates.inlet_diameter_m"),
                         &mut self.venturi_inlet_d,
                         "0.05",
                         50.0,
                     );
                     field(
                         ui,
-                        "Throat diameter (m)",
+                        ui_text::tr!("advanced_templates.throat_diameter_m"),
                         &mut self.venturi_throat_d,
                         "0.025",
                         50.0,
@@ -812,24 +889,25 @@ impl TemplateForm {
                 ui.horizontal_wrapped(|ui| {
                     field(
                         ui,
-                        "Inlet velocity (m/s)",
+                        ui_text::tr!("advanced_templates.inlet_velocity_m_s"),
                         &mut self.venturi_velocity,
                         "4.5",
                         50.0,
                     );
                     field(
                         ui,
-                        "Outlet pressure (Pa)",
+                        ui_text::tr!("advanced_templates.outlet_pressure_pa"),
                         &mut self.venturi_outlet_p,
                         "100000",
                         70.0,
                     );
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "study.template_venturi");
                 });
             }
             Template::Gas => {
                 ui.horizontal_wrapped(|ui| {
-                    let l = ui.label("Gas model");
+                    let l = ui.label(ui_text::tr!("advanced_templates.gas_model"));
                     egui::ComboBox::from_id_source("template_gas_model")
                         .selected_text(self.gas.label())
                         .show_ui(ui, |ui| {
@@ -850,18 +928,25 @@ impl TemplateForm {
                         })
                         .response
                         .labelled_by(l.id)
-                        .on_hover_text(crate::widgets::choose_hover("Gas model"));
+                        .on_hover_text(crate::widgets::choose_hover(ui_text::tr!(
+                            "advanced_templates.gas_model"
+                        )));
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "study.template_gas_model");
                     ui.checkbox(
                         &mut self.gas_internal_energy,
-                        "Internal energy (rhoCentralFoam) instead of enthalpy",
+                        ui_text::tr!(
+                            "advanced_templates.internal_energy_rhocentralfoam_instead_of"
+                        ),
                     )
-                    .on_hover_text("Solve for internal energy rather than enthalpy");
+                    .on_hover_text(ui_text::tr!(
+                        "advanced_templates.solve_for_internal_energy_rather_than"
+                    ));
                 });
                 ui.horizontal_wrapped(|ui| {
                     field(
                         ui,
-                        "Temperatures (K)",
+                        ui_text::tr!("advanced_templates.temperatures_k"),
                         &mut self.gas_temperatures,
                         "300, 1000",
                         160.0,
@@ -893,7 +978,7 @@ impl TemplateForm {
             |ui| {
                 ui.label(INTRO_TEXT);
                 ui.horizontal_wrapped(|ui| {
-                    let l = ui.label("Template");
+                    let l = ui.label(ui_text::tr!("advanced_templates.template"));
                     let before = self.template;
                     egui::ComboBox::from_id_source("template_choice")
                         .selected_text(self.template.label())
@@ -910,7 +995,9 @@ impl TemplateForm {
                         })
                         .response
                         .labelled_by(l.id)
-                        .on_hover_text(crate::widgets::choose_hover("Template"));
+                        .on_hover_text(crate::widgets::choose_hover(ui_text::tr!(
+                            "advanced_templates.template"
+                        )));
                     if self.template != before {
                         self.note = None;
                         self.result_note = None;
@@ -918,7 +1005,7 @@ impl TemplateForm {
                 });
                 self.template_fields(ui);
                 ui.add_space(4.0);
-                ui.strong("What theory predicts");
+                ui.strong(ui_text::tr!("advanced_templates.what_theory_predicts"));
                 match self.prediction() {
                     Some(lines) => {
                         for l in lines {
@@ -932,10 +1019,18 @@ impl TemplateForm {
                     }
                 }
                 ui.horizontal_wrapped(|ui| {
-                    field(ui, "Template folder", &mut self.target, "", 320.0);
+                    field(
+                        ui,
+                        ui_text::tr!("advanced_templates.template_folder"),
+                        &mut self.target,
+                        "",
+                        320.0,
+                    );
                     if ui
                         .button(CHOOSE_LABEL)
-                        .on_hover_text("Choose the folder for the template case")
+                        .on_hover_text(ui_text::tr!(
+                            "advanced_templates.choose_the_folder_for_the_template"
+                        ))
                         .clicked()
                     {
                         self.choose_request = true;
@@ -944,7 +1039,9 @@ impl TemplateForm {
                 ui.horizontal_wrapped(|ui| {
                     if ui
                         .button(WRITE_LABEL)
-                        .on_hover_text("Write the template's OpenFOAM files into the folder")
+                        .on_hover_text(ui_text::tr!(
+                            "advanced_templates.write_the_template_s_openfoam_files"
+                        ))
                         .clicked()
                     {
                         written = self.write(own_case);
@@ -952,7 +1049,9 @@ impl TemplateForm {
                     if self.template.has_result()
                         && ui
                             .button(READ_LABEL)
-                            .on_hover_text("Read the solved case in the folder against theory")
+                            .on_hover_text(ui_text::tr!(
+                                "advanced_templates.read_the_solved_case_in_the"
+                            ))
                             .clicked()
                     {
                         self.read_result();

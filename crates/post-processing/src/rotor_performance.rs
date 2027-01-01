@@ -49,12 +49,36 @@ pub struct RotorPerformance {
 /// The labels, units and values of the six ADV-18.3 outputs, in report order.
 pub fn report_rows(p: &RotorPerformance) -> [(&'static str, &'static str, f64); 6] {
     [
-        ("Thrust", "N", p.thrust_n),
-        ("Torque", "N m", p.torque_nm),
-        ("Power", "W", p.power_w),
-        ("Thrust coefficient", "", p.thrust_coefficient),
-        ("Power coefficient", "", p.power_coefficient),
-        ("Figure of merit", "", p.figure_of_merit),
+        (
+            ui_text::tr!("post_processing.rotor_performance.thrust"),
+            "N",
+            p.thrust_n,
+        ),
+        (
+            ui_text::tr!("post_processing.rotor_performance.torque"),
+            "N m",
+            p.torque_nm,
+        ),
+        (
+            ui_text::tr!("post_processing.rotor_performance.power"),
+            "W",
+            p.power_w,
+        ),
+        (
+            ui_text::tr!("post_processing.rotor_performance.thrust_coefficient"),
+            "",
+            p.thrust_coefficient,
+        ),
+        (
+            ui_text::tr!("post_processing.rotor_performance.power_coefficient"),
+            "",
+            p.power_coefficient,
+        ),
+        (
+            ui_text::tr!("post_processing.rotor_performance.figure_of_merit"),
+            "",
+            p.figure_of_merit,
+        ),
     ]
 }
 
@@ -72,7 +96,7 @@ pub fn performance(
     let norm = dot(rotor.axis, rotor.axis).sqrt();
     if !(norm > 0.0 && norm.is_finite()) {
         return Err(
-            "The rotor axis is zero. Enter the axis the rotor turns about, such as 0 0 1.".into(),
+            ui_text::tr!("post_processing.rotor_performance.the_rotor_axis_is_zero_enter").into(),
         );
     }
     if !(rotor.radius_m > 0.0 && rotor.density_kg_m3 > 0.0)
@@ -80,14 +104,14 @@ pub fn performance(
         || !rotor.density_kg_m3.is_finite()
     {
         return Err(
-            "The rotor radius and the air density must be positive. Enter them in metres and kg/m3."
-                .into(),
+            ui_text::tr!("post_processing.rotor_performance.the_rotor_radius_and_the_air").into(),
         );
     }
     if !(rotor.omega_rad_s.abs() > 0.0 && rotor.omega_rad_s.is_finite()) {
-        return Err(
-            "The rotor is not turning. Enter a rotation rate other than 0 (rad/s or rpm).".into(),
-        );
+        return Err(ui_text::tr!(
+            "post_processing.rotor_performance.the_rotor_is_not_turning_enter"
+        )
+        .into());
     }
     let axis = [
         rotor.axis[0] / norm,
@@ -137,16 +161,18 @@ pub fn case_performance(
     rotor: &RotorSetup,
 ) -> Result<RotorPerformance, String> {
     if blade_patches.is_empty() {
-        return Err(
-            "No blade patch was named. Give the wall patches of the blades, such as --patches blade1,blade2."
-                .into(),
-        );
+        return Err(ui_text::tr!(
+            "post_processing.rotor_performance.no_blade_patch_was_named_give"
+        )
+        .into());
     }
     let rows = crate::forces_reader::read_all_patch_forces(case_dir, blade_patches)?;
     let settings = crate::forces_reader::read_forces_settings(case_dir, blade_patches)?;
     let total = rows
         .last()
-        .ok_or("The forces output is empty. Run the case first.")?
+        .ok_or(ui_text::tr!(
+            "post_processing.rotor_performance.the_forces_output_is_empty_run"
+        ))?
         .about(settings.moment_centre, origin);
     performance(rotor, total.force.total(), total.moment.total())
 }

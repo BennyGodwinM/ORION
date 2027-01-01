@@ -1,0 +1,3 @@
+error_invalid_arguments_usage_orion_step = "Error: invalid arguments. Usage: orion-step tessellate <file.step> --tolerance-mm <mm> [--angle-deg <deg>] --out <surface.stl> | orion-step write-reference <file.step> [--schema AP203|AP214|AP242|IGES] [--unit MM|M|INCH] | orion-step --version"
+opencascade_made_no_triangles_for_this = "OpenCASCADE made no triangles for this file"
+could_not_write_the_tessellated_surface = "could not write the tessellated surface ({e})"

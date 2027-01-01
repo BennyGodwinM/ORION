@@ -1,0 +1,6 @@
+residual_growth = "Residual growth"
+high_courant_number = "High Courant number"
+negative_values = "Negative values"
+the_courant_number_reached_at_time = "The Courant number reached {max} at time {time}, above {courant_limit}. Reduce the time step (or set adjustTimeStep with a maxCo) before the run becomes unstable."
+went_negative_minimum_at_time_and = "{field} went negative (minimum {min}) at time {time} and the solver clipped it. Use a more diffusive scheme for {field}, refine the mesh where it is worst, or lower the relaxation factor."
+the_initial_residual_has_risen_for = "The {field} initial residual has risen for {rises} iterations in a row, from {start} to {last} at iteration {iteration}. The run may be diverging: lower the relaxation factors or check the mesh quality."

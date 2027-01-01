@@ -86,7 +86,7 @@ pub fn parse_records(text: &str) -> Result<Vec<Vec<String>>, String> {
         }
     }
     if quoted {
-        return Err("a quoted field is never closed".into());
+        return Err(ui_text::tr!("study_merge.a_quoted_field_is_never_closed").into());
     }
     if any {
         record.push(field);
@@ -107,7 +107,7 @@ pub fn parse_table(text: &str) -> Result<Table, String> {
         .collect();
     let records = parse_records(&text)?;
     let Some((header, body)) = records.split_first() else {
-        return Err("it is empty".into());
+        return Err(ui_text::tr!("study_merge.it_is_empty").into());
     };
     let offset = usize::from(header.first().map(String::as_str) == Some("study"));
     let h = &header[offset..];
@@ -118,11 +118,7 @@ pub fn parse_table(text: &str) -> Result<Table, String> {
         || h.last().map(String::as_str) != Some("status")
         || time.is_none()
     {
-        return Err(
-            "it is not an ORION study results table (its header must start with \
-             case,settings and have time and status columns)"
-                .into(),
-        );
+        return Err(ui_text::tr!("study_merge.it_is_not_an_orion_study").into());
     }
     let time = time.unwrap_or_default();
     let parameters = h[2..time].to_vec();
@@ -133,11 +129,11 @@ pub fn parse_table(text: &str) -> Result<Table, String> {
             continue;
         }
         if rec.len() != header.len() {
-            return Err(format!(
-                "row {} has {} fields where the header has {}",
-                i + 2,
-                rec.len(),
-                header.len()
+            return Err(ui_text::tr!(
+                "study_merge.row_has_fields_where_the_header",
+                i = i + 2,
+                rec = rec.len(),
+                header = header.len()
             ));
         }
         let r = &rec[offset..];
@@ -317,10 +313,17 @@ pub fn study_name(path: &std::path::Path) -> String {
 pub fn outcome_text(merged: &Merged, file_name: &str) -> String {
     let rows = merged.table.rows.len();
     let dups = merged.duplicates;
-    format!(
-        "Merged {rows} {} into {file_name}; {dups} duplicate {} left out.",
-        if rows == 1 { "row" } else { "rows" },
-        if dups == 1 { "row was" } else { "rows were" },
+    ui_text::tr!(
+        "study_merge.merged_into_duplicate_left_out",
+        rows = rows,
+        else_value = if rows == 1 { "row" } else { "rows" },
+        file_name = file_name,
+        dups = dups,
+        tr = if dups == 1 {
+            ui_text::tr!("study_merge.row_was")
+        } else {
+            ui_text::tr!("study_merge.rows_were")
+        }
     )
 }
 
@@ -332,12 +335,17 @@ pub fn merge_files(first: &std::path::Path, second: &std::path::Path) -> Result<
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         let text = std::fs::read_to_string(p).map_err(|e| {
-            format!("Could not read {file} ({e}). Check the file exists and is a CSV file.")
+            ui_text::tr!(
+                "study_merge.could_not_read_check_the_file",
+                file = file,
+                e = e
+            )
         })?;
         parse_table(&text).map_err(|e| {
-            format!(
-                "Could not merge {file}: {e}. Choose a table made by Study results' Export \
-                 results (CSV)."
+            ui_text::tr!(
+                "study_merge.could_not_merge_choose_a_table",
+                file = file,
+                e = e
             )
         })
     };

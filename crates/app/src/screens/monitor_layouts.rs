@@ -12,14 +12,14 @@ use std::collections::BTreeMap;
 /// The longest layout name (so the list stays readable).
 pub const MAX_NAME_CHARS: usize = 40;
 
-pub const NAME_LABEL: &str = "Layout name";
-pub const SAVE_LABEL: &str = "Save layout";
-pub const REPLACE_LABEL: &str = "Replace layout";
-pub const KEEP_LABEL: &str = "Keep existing layout";
-pub const DELETE_LABEL: &str = "Delete layout";
-pub const KEEP_DELETE_LABEL: &str = "Keep layout";
-pub const HEADING: &str = "Monitoring layouts";
-pub const NONE_SAVED: &str = "No layout is saved yet. Type a name and press Save layout.";
+pub const NAME_LABEL: ui_text::Text = ui_text::text!("monitor_layouts.name_label");
+pub const SAVE_LABEL: ui_text::Text = ui_text::text!("monitor_layouts.save_label");
+pub const REPLACE_LABEL: ui_text::Text = ui_text::text!("monitor_layouts.replace_label");
+pub const KEEP_LABEL: ui_text::Text = ui_text::text!("monitor_layouts.keep_label");
+pub const DELETE_LABEL: ui_text::Text = ui_text::text!("monitor_layouts.delete_label");
+pub const KEEP_DELETE_LABEL: ui_text::Text = ui_text::text!("monitor_layouts.keep_delete_label");
+pub const HEADING: ui_text::Text = ui_text::text!("monitor_layouts.heading");
+pub const NONE_SAVED: ui_text::Text = ui_text::text!("monitor_layouts.none_saved");
 
 /// The views a layout holds.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -38,11 +38,12 @@ pub struct MonitorLayout {
 pub fn name_problem(name: &str) -> Option<String> {
     let name = name.trim();
     if name.is_empty() {
-        return Some("Type a name for the layout, such as \"Pressure and forces\".".to_string());
+        return Some(ui_text::tr!("monitor_layouts.type_a_name_for_the_layout").to_string());
     }
     if name.chars().count() > MAX_NAME_CHARS {
-        return Some(format!(
-            "The name is longer than {MAX_NAME_CHARS} characters. Shorten it."
+        return Some(ui_text::tr!(
+            "monitor_layouts.the_name_is_longer_than_characters",
+            MAX_NAME_CHARS = MAX_NAME_CHARS
         ));
     }
     None
@@ -88,7 +89,7 @@ impl LayoutPanel {
         }
         self.replace_pending = None;
         store.insert(name.clone(), layout);
-        self.note = Some(format!("Layout '{name}' saved."));
+        self.note = Some(ui_text::tr!("monitor_layouts.layout_saved", name = name));
         true
     }
 
@@ -106,20 +107,20 @@ impl LayoutPanel {
         };
         let removed = store.remove(&name).is_some();
         if removed {
-            self.note = Some(format!("Layout '{name}' deleted."));
+            self.note = Some(ui_text::tr!("monitor_layouts.layout_deleted", name = name));
         }
         removed
     }
 
     pub fn cancel_delete(&mut self) {
         if let Some(name) = self.delete_pending.take() {
-            self.note = Some(format!("Layout '{name}' was kept."));
+            self.note = Some(ui_text::tr!("monitor_layouts.layout_was_kept", name = name));
         }
     }
 
     pub fn cancel_replace(&mut self) {
         self.replace_pending = None;
-        self.note = Some("The existing layout was kept.".to_string());
+        self.note = Some(ui_text::tr!("monitor_layouts.the_existing_layout_was_kept").to_string());
     }
 }
 

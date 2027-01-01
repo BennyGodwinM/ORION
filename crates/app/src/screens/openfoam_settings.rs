@@ -21,37 +21,35 @@ use wsl2_bridge::installation::{
 use wsl2_bridge::OpenFoamInstallation;
 
 /// The window title and the screen's one heading (UX Baseline "Navigation").
-pub const SETTINGS_TITLE: &str = "Settings > OpenFOAM";
-pub const BROWSE_LABEL: &str = "Browse…";
-pub const REFRESH_LABEL: &str = "Refresh";
-pub const SAVE_LABEL: &str = "Save";
-pub const CLOSE_LABEL: &str = "Close";
+pub const SETTINGS_TITLE: ui_text::Text = ui_text::text!("openfoam_settings.settings_title");
+pub const BROWSE_LABEL: ui_text::Text = ui_text::text!("openfoam_settings.browse_label");
+pub const REFRESH_LABEL: ui_text::Text = ui_text::text!("openfoam_settings.refresh_label");
+pub const SAVE_LABEL: ui_text::Text = ui_text::text!("openfoam_settings.save_label");
+pub const CLOSE_LABEL: ui_text::Text = ui_text::text!("openfoam_settings.close_label");
 /// S-07 loading state.
-pub const LOADING_TEXT: &str = "Looking for WSL2 distributions and OpenFOAM installations…";
+pub const LOADING_TEXT: ui_text::Text = ui_text::text!("openfoam_settings.loading_text");
 /// TOR-04-AIcOrC3.
-pub const NO_DISTRIBUTION_TEXT: &str = "No WSL2 distribution was found. Install a WSL2 \
-     distribution such as Ubuntu and OpenFOAM in it, then choose Refresh.";
+pub const NO_DISTRIBUTION_TEXT: ui_text::Text =
+    ui_text::text!("openfoam_settings.no_distribution_text");
 /// TOR-04-N2PnXRl.
-pub const NO_BASHRC_TEXT: &str = "That folder is not an OpenFOAM installation: it has no \
-     etc/bashrc. Choose the folder that contains etc/bashrc.";
+pub const NO_BASHRC_TEXT: ui_text::Text = ui_text::text!("openfoam_settings.no_bashrc_text");
 /// TOR-04-ADOwizv.
-pub const NOT_IN_WSL_TEXT: &str =
-    "That folder is not inside a WSL2 distribution. Choose a folder under \\\\wsl.localhost\\<distribution>\\.";
+pub const NOT_IN_WSL_TEXT: ui_text::Text = ui_text::text!("openfoam_settings.not_in_wsl_text");
 
 /// TOR-04-egM57yq.
 pub fn no_installation_text(distribution: &str) -> String {
-    format!(
-        "No OpenFOAM installation was found in WSL2 distribution '{distribution}'. Install \
-         OpenFOAM v2406 or OpenFOAM 11 in it, then choose Refresh."
+    ui_text::tr!(
+        "openfoam_settings.no_openfoam_installation_was_found_in",
+        distribution = distribution
     )
 }
 
 /// TOR-04-wjEjkTu.
 pub fn missing_chosen_text(chosen: &OpenFoamInstallation) -> String {
-    format!(
-        "The chosen OpenFOAM installation '{}' at {} is missing. Choose another installation.",
-        chosen.key(),
-        chosen.path
+    ui_text::tr!(
+        "openfoam_settings.the_chosen_openfoam_installation_at_is",
+        key = chosen.key(),
+        path = chosen.path
     )
 }
 
@@ -127,23 +125,23 @@ impl Refusal {
     pub fn banner(&self) -> ErrorBanner {
         match self {
             Refusal::NoneChosen => ErrorBanner::open_settings(
-                "No OpenFOAM installation is chosen.",
-                "Open Settings > OpenFOAM to choose one.",
+                ui_text::tr!("openfoam_settings.no_openfoam_installation_is_chosen"),
+                ui_text::tr!("openfoam_settings.open_settings_openfoam_to_choose_one"),
             ),
             Refusal::NoneFound => ErrorBanner::open_settings(
-                "No OpenFOAM installation was found in WSL2.",
-                "Open Settings > OpenFOAM to add one.",
+                ui_text::tr!("openfoam_settings.no_openfoam_installation_was_found_in_2"),
+                ui_text::tr!("openfoam_settings.open_settings_openfoam_to_add_one"),
             ),
             Refusal::ChosenMissing(chosen) => ErrorBanner::open_settings(
-                format!(
-                    "The chosen OpenFOAM installation '{}' is missing.",
-                    chosen.key()
+                ui_text::tr!(
+                    "openfoam_settings.the_chosen_openfoam_installation_is",
+                    key = chosen.key()
                 ),
-                "Open Settings > OpenFOAM to choose another.",
+                ui_text::tr!("openfoam_settings.open_settings_openfoam_to_choose_another"),
             ),
             Refusal::StillLooking => ErrorBanner::open_settings(
-                "ORION is still looking for OpenFOAM installations in WSL2.",
-                "Try again in a moment, or open Settings > OpenFOAM to choose one.",
+                ui_text::tr!("openfoam_settings.orion_is_still_looking_for_openfoam"),
+                ui_text::tr!("openfoam_settings.try_again_in_a_moment_or"),
             ),
         }
     }
@@ -163,7 +161,9 @@ pub type FolderPicker = Box<dyn FnMut() -> Option<PathBuf>>;
 /// The native folder dialog, opened at the WSL2 distributions' share.
 pub fn native_folder_picker() -> Option<PathBuf> {
     rfd::FileDialog::new()
-        .set_title("Choose the OpenFOAM installation folder (the one that contains etc/bashrc)")
+        .set_title(ui_text::tr!(
+            "openfoam_settings.choose_the_openfoam_installation_folder"
+        ))
         .set_directory(r"\\wsl.localhost")
         .pick_folder()
 }
@@ -282,19 +282,19 @@ impl OpenFoamSettings {
                 }
                 self.detection = DetectionState::Done(result.map_err(|e| {
                     match e {
-                        ProbeError::WslMissing => "WSL is not installed on this computer, so no \
-                         WSL2 distribution could be looked in. Install WSL2 and a distribution \
-                         such as Ubuntu, then choose Refresh."
-                            .to_string(),
+                        ProbeError::WslMissing => {
+                            ui_text::tr!("openfoam_settings.wsl_is_not_installed_on_this")
+                                .to_string()
+                        }
                         // Only a single distribution can lack a shell; listing them never does.
-                        ProbeError::NoShell => "The WSL2 distributions could not be listed. Check \
-                         that WSL2 is working with 'wsl --list --verbose' in a terminal, then \
-                         choose Refresh."
-                            .to_string(),
-                        ProbeError::Failed(message) => format!(
-                        "The WSL2 distributions could not be listed ({message}). Check that WSL2 \
-                         is working with 'wsl --list --verbose' in a terminal, then choose Refresh."
-                    ),
+                        ProbeError::NoShell => {
+                            ui_text::tr!("openfoam_settings.the_wsl2_distributions_could_not_be")
+                                .to_string()
+                        }
+                        ProbeError::Failed(message) => ui_text::tr!(
+                            "openfoam_settings.the_wsl2_distributions_could_not_be_2",
+                            message = message
+                        ),
                     }
                 }));
                 SettingsAction {
@@ -467,21 +467,24 @@ impl OpenFoamSettings {
                 }
                 None => {
                     let version = if found.project_version.is_empty() {
-                        "an unknown version".to_string()
+                        ui_text::tr!("openfoam_settings.an_unknown_version").to_string()
                     } else {
-                        format!("OpenFOAM {}", found.project_version)
+                        ui_text::tr!(
+                            "openfoam_settings.openfoam",
+                            project_version = found.project_version
+                        )
                     };
-                    self.notice = Some(format!(
-                        "That folder holds {version}, which ORION does not drive. Choose an \
-                         OpenFOAM v2406 or OpenFOAM 11 installation."
+                    self.notice = Some(ui_text::tr!(
+                        "openfoam_settings.that_folder_holds_which_orion_does",
+                        version = version
                     ));
                 }
             },
             Err(e) => {
-                self.notice = Some(format!(
-                    "That folder could not be checked in WSL2 distribution '{distribution}' \
-                     ({e}). Make sure the distribution starts with 'wsl -d {distribution}', then \
-                     choose Browse… again."
+                self.notice = Some(ui_text::tr!(
+                    "openfoam_settings.that_folder_could_not_be_checked",
+                    distribution = distribution,
+                    e = e
                 ))
             }
         }
@@ -572,7 +575,7 @@ impl OpenFoamSettings {
         let mut close_id = None;
         let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape));
         modal::backdrop(ctx, "openfoam_settings_backdrop");
-        modal::dialog_window(SETTINGS_TITLE).show(ctx, |ui| {
+        modal::dialog_window(SETTINGS_TITLE.get()).show(ctx, |ui| {
             ui.set_max_width(720.0);
             ui.heading(SETTINGS_TITLE);
             crate::widgets::settings_nav::show(
@@ -580,10 +583,9 @@ impl OpenFoamSettings {
                 crate::widgets::settings_nav::SettingsPage::OpenFoam,
                 &mut order,
             );
-            ui.label(
-                "Choose the OpenFOAM installation that meshing, solver runs, convergence studies \
-                 and headless runs use.",
-            );
+            ui.label(ui_text::tr!(
+                "openfoam_settings.choose_the_openfoam_installation_that"
+            ));
             if let Some(project) = &self.project_name {
                 ui.label(crate::project_openfoam::settings_note(project));
             }
@@ -597,25 +599,33 @@ impl OpenFoamSettings {
                     !busy,
                     egui::Button::new(BROWSE_LABEL),
                 )
-                .on_hover_text("Pick the OpenFOAM folder to use");
+                .on_hover_text(ui_text::tr!(
+                    "openfoam_settings.pick_the_openfoam_folder_to_use"
+                ));
                 let r = crate::widgets::skippable::add_enabled_skippable(
                     ui,
                     !busy,
                     egui::Button::new(REFRESH_LABEL),
                 )
-                .on_hover_text("Look for OpenFOAM installations again");
-                let s = tool_button::with_icon(ui, Icon::Save, SAVE_LABEL, None, |ui, text| {
-                    crate::widgets::skippable::add_enabled_skippable(
-                        ui,
-                        !busy,
-                        egui::Button::new(text),
-                    )
-                })
-                .on_hover_text("Keep the chosen installation");
+                .on_hover_text(ui_text::tr!(
+                    "openfoam_settings.look_for_openfoam_installations_again"
+                ));
+                let s =
+                    tool_button::with_icon(ui, Icon::Save, SAVE_LABEL.get(), None, |ui, text| {
+                        crate::widgets::skippable::add_enabled_skippable(
+                            ui,
+                            !busy,
+                            egui::Button::new(text),
+                        )
+                    })
+                    .on_hover_text(ui_text::tr!(
+                        "openfoam_settings.keep_the_chosen_installation"
+                    ));
                 let c = ui
                     .button(CLOSE_LABEL)
-                    .on_hover_text("Close this page (Escape)");
+                    .on_hover_text(ui_text::tr!("openfoam_settings.close_this_page_escape"));
                 eprintln!(
+                    // not-ui-text: developer trace on stderr
                     "BR {:?} c={} h={} en={} {:?}",
                     b.rect,
                     b.clicked(),
@@ -680,7 +690,7 @@ impl OpenFoamSettings {
         if self.checking_folder {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label("Checking the folder…");
+                ui.label(ui_text::tr!("openfoam_settings.checking_the_folder"));
             });
         }
         match &self.detection {
@@ -713,10 +723,10 @@ impl OpenFoamSettings {
                 Err(problem) => {
                     ui.colored_label(
                         error,
-                        format!(
-                            "Could not look inside WSL2 distribution '{}' ({problem}). Start it \
-                             with 'wsl -d {}' in a terminal to see why, then choose Refresh.",
-                            distribution.name, distribution.name
+                        ui_text::tr!(
+                            "openfoam_settings.could_not_look_inside_wsl2_distribution",
+                            distribution = distribution.name,
+                            problem = problem
                         ),
                     );
                 }
@@ -735,12 +745,18 @@ impl OpenFoamSettings {
                             "{}   {}{}",
                             installation.version.display_name(),
                             installation.path,
-                            if is_chosen { "   (chosen)" } else { "" }
+                            if is_chosen {
+                                ui_text::tr!("openfoam_settings.chosen")
+                            } else {
+                                ""
+                            }
                         );
                         let row = ui
                             .indent(("install", installation.key(), &installation.path), |ui| {
                                 crate::widgets::selectable::selectable_label(ui, selected, text)
-                                    .on_hover_text("Use this OpenFOAM installation for runs")
+                                    .on_hover_text(ui_text::tr!(
+                                        "openfoam_settings.use_this_openfoam_installation_for_runs"
+                                    ))
                             })
                             .inner;
                         order.push(row.id);

@@ -85,7 +85,7 @@ struct Element {
 }
 
 fn truncated() -> MeshFileError {
-    malformed("the PLY data ends early; re-export the file from its source")
+    malformed(ui_text::tr!("geometry.ply.the_ply_data_ends_early_re"))
 }
 
 /// Reads one value of type `ty` from a binary stream.
@@ -137,9 +137,7 @@ impl Reader<'_> {
             std::str::from_utf8(&self.data[start..self.pos])
                 .ok()
                 .and_then(|w| w.parse::<f64>().ok())
-                .ok_or_else(|| {
-                    malformed("the PLY data holds a value that is not a number; fix it or re-export the file")
-                })
+                .ok_or_else(|| malformed(ui_text::tr!("geometry.ply.the_ply_data_holds_a_value")))
         } else {
             read_binary(self.data, &mut self.pos, ty, self.format == Format::Big)
         }
@@ -151,9 +149,9 @@ pub fn parse_bytes_cancelable(
     cancelled: &AtomicBool,
 ) -> Result<TriangleMesh, MeshFileError> {
     if !bytes.starts_with(b"ply") {
-        return Err(malformed(
-            "the file is not PLY data (it does not start with \"ply\"); export the geometry as PLY and import that",
-        ));
+        return Err(malformed(ui_text::tr!(
+            "geometry.ply.the_file_is_not_ply_data"
+        )));
     }
     // Header: lines up to "end_header".
     let mut pos = 0;
@@ -176,10 +174,9 @@ pub fn parse_bytes_cancelable(
                     Some("binary_little_endian") => Format::Little,
                     Some("binary_big_endian") => Format::Big,
                     _ => {
-                        return Err(malformed(
-                            "the PLY format line is not ascii, binary_little_endian or \
-                             binary_big_endian; re-export the file as PLY",
-                        ))
+                        return Err(malformed(ui_text::tr!(
+                            "geometry.ply.the_ply_format_line_is_not"
+                        )))
                     }
                 })
             }
@@ -192,19 +189,17 @@ pub fn parse_bytes_cancelable(
                         props: Vec::new(),
                     }),
                     _ => {
-                        return Err(malformed(
-                            "a PLY element line is incomplete; re-export the file",
-                        ))
+                        return Err(malformed(ui_text::tr!(
+                            "geometry.ply.a_ply_element_line_is_incomplete"
+                        )))
                     }
                 }
             }
             Some("property") => {
                 let el = elements.last_mut().ok_or_else(|| {
-                    malformed("a PLY property comes before any element; re-export the file")
+                    malformed(ui_text::tr!("geometry.ply.a_ply_property_comes_before_any"))
                 })?;
-                let bad = || {
-                    malformed("a PLY property uses an unknown type; re-export the file with standard PLY types")
-                };
+                let bad = || malformed(ui_text::tr!("geometry.ply.a_ply_property_uses_an_unknown"));
                 let prop = if w.get(1) == Some(&"list") {
                     let count_ty = w.get(2).and_then(|t| Ty::parse(t)).ok_or_else(bad)?;
                     let ty = w.get(3).and_then(|t| Ty::parse(t)).ok_or_else(bad)?;
@@ -229,12 +224,12 @@ pub fn parse_bytes_cancelable(
             _ => {}
         }
     }
-    let format =
-        format.ok_or_else(|| malformed("the PLY header has no format line; re-export the file"))?;
+    let format = format
+        .ok_or_else(|| malformed(ui_text::tr!("geometry.ply.the_ply_header_has_no_format")))?;
     if !ended {
-        return Err(malformed(
-            "the PLY header has no end_header line; re-export the file",
-        ));
+        return Err(malformed(ui_text::tr!(
+            "geometry.ply.the_ply_header_has_no_end"
+        )));
     }
     let mut reader = Reader {
         data: bytes,
@@ -269,7 +264,7 @@ pub fn parse_bytes_cancelable(
         let is_face = el.name == "face";
         let xyz = if is_vertex {
             Some(find_xyz(el).ok_or_else(|| {
-                malformed("the PLY vertex element has no x, y and z properties; re-export the file with coordinates")
+                malformed(ui_text::tr!("geometry.ply.the_ply_vertex_element_has_no"))
             })?)
         } else {
             None
@@ -285,9 +280,9 @@ pub fn parse_bytes_cancelable(
             None
         };
         if is_face && index_prop.is_none() {
-            return Err(malformed(
-                "the PLY face element has no vertex index list; re-export the file with faces",
-            ));
+            return Err(malformed(ui_text::tr!(
+                "geometry.ply.the_ply_face_element_has_no"
+            )));
         }
         let mut raw: Vec<usize> = Vec::new();
         for _ in 0..el.count {
@@ -312,18 +307,18 @@ pub fn parse_bytes_cancelable(
                     Some(count_ty) => {
                         let n = reader.next(count_ty)?;
                         if !(0.0..=1.0e7).contains(&n) {
-                            return Err(malformed(
-                                "a PLY list has an impossible length; re-export the file",
-                            ));
+                            return Err(malformed(ui_text::tr!(
+                                "geometry.ply.a_ply_list_has_an_impossible"
+                            )));
                         }
                         let keep = index_prop == Some(pi);
                         for _ in 0..n as usize {
                             let v = reader.next(prop.ty)?;
                             if keep {
                                 if v < 0.0 || v.fract() != 0.0 {
-                                    return Err(malformed(
-                                        "a PLY face holds a vertex index that is not a whole non-negative number; re-export the file",
-                                    ));
+                                    return Err(malformed(ui_text::tr!(
+                                        "geometry.ply.a_ply_face_holds_a_vertex"
+                                    )));
                                 }
                                 raw.push(v as usize);
                             }
@@ -340,9 +335,9 @@ pub fn parse_bytes_cancelable(
         }
     }
     if !seen_vertex {
-        return Err(malformed(
-            "the PLY file has no vertices; export a surface and import again",
-        ));
+        return Err(malformed(ui_text::tr!(
+            "geometry.ply.the_ply_file_has_no_vertices"
+        )));
     }
     builder.finish("PLY")
 }

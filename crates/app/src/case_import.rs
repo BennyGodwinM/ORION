@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// The menu item and command-palette entry.
+// not-ui-text: a command name, as the palette and keymap list it.
 pub const IMPORT_CASE_LABEL: &str = "Import OpenFOAM Case…";
 
 /// One of the three parts PRJ-06 counts: geometry, mesh, settings.
@@ -53,14 +54,21 @@ impl ImportReport {
     /// The report as shown in the window and printed by `orion import-case`.
     pub fn lines(&self) -> Vec<String> {
         let part = |name: &str, p: &Part| {
-            let status = if p.found { "found" } else { "not found" };
+            let status = if p.found {
+                "found"
+            } else {
+                ui_text::tr!("case_import.not_found")
+            };
             format!("{name}: {status}. {}", p.detail)
         };
         let mut lines = vec![
-            format!("Recognised {} of 3 parts.", self.recognised()),
-            part("Geometry", &self.geometry),
-            part("Mesh", &self.mesh),
-            part("Settings", &self.settings),
+            ui_text::tr!(
+                "case_import.recognised_of_3_parts",
+                recognised = self.recognised()
+            ),
+            part(ui_text::tr!("case_import.geometry"), &self.geometry),
+            part(ui_text::tr!("case_import.mesh"), &self.mesh),
+            part(ui_text::tr!("case_import.settings"), &self.settings),
         ];
         lines.extend(self.notes.iter().cloned());
         lines
@@ -86,7 +94,7 @@ pub fn default_name(source: &Path) -> String {
         .collect();
     let cleaned = cleaned.trim().trim_end_matches('.').to_string();
     if cleaned.is_empty() {
-        "Imported case".to_string()
+        ui_text::tr!("case_import.imported_case").to_string()
     } else {
         cleaned
     }
@@ -118,32 +126,24 @@ pub fn import_case(
     base: ProjectState,
 ) -> Result<ImportReport, String> {
     if !source.join("system/controlDict").is_file() {
-        return Err(
-            "This folder is not an OpenFOAM case: it has no system/controlDict. Choose \
-                    the case folder that holds the system and constant folders."
-                .to_string(),
-        );
+        return Err(ui_text::tr!("case_import.this_folder_is_not_an_openfoam").to_string());
     }
     if let Some(problem) = project::name_problem(name) {
         return Err(problem);
     }
     let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
     if real(parent).starts_with(real(source)) {
-        return Err(
-            "The project cannot be put inside the case folder it imports. Choose a folder \
-             outside the case."
-                .to_string(),
-        );
+        return Err(ui_text::tr!("case_import.the_project_cannot_be_put_inside").to_string());
     }
     let case_dir = project::case_dir(parent, name);
     if case_dir.exists() {
-        return Err(format!(
-            "A case folder for '{name}' is already there. Choose another name or folder."
+        return Err(ui_text::tr!(
+            "case_import.a_case_folder_for_is_already",
+            name = name
         ));
     }
-    let project_file = project::create(parent, name, Units::Meters).map_err(|e| {
-        format!("The project could not be created ({e}). Choose another name or folder.")
-    })?;
+    let project_file = project::create(parent, name, Units::Meters)
+        .map_err(|e| ui_text::tr!("case_import.the_project_could_not_be_created", e = e))?;
     let result = fill_project(source, &case_dir, &project_file, name, base);
     if result.is_err() {
         // Both were made by this call: a failed import leaves nothing behind.
@@ -161,27 +161,24 @@ fn fill_project(
     mut state: ProjectState,
 ) -> Result<ImportReport, String> {
     let mut notes = Vec::new();
-    let skipped = copy_case(source, case_dir).map_err(|e| {
-        format!("The case could not be copied ({e}). Check the disk space and that both folders can be used.")
-    })?;
+    let skipped = copy_case(source, case_dir)
+        .map_err(|e| ui_text::tr!("case_import.the_case_could_not_be_copied", e = e))?;
     if skipped.processors > 0 {
-        notes.push(format!(
-            "Left out {} processor folder(s) of a parallel run. If they hold a newer mesh, run \
-             reconstructParMesh -constant in the case and import it again.",
-            skipped.processors
+        notes.push(ui_text::tr!(
+            "case_import.left_out_processor_folder_s_of",
+            processors = skipped.processors
         ));
     }
     if skipped.links > 0 {
-        notes.push(format!(
-            "Left out {} symbolic link(s): replace them with the files they point to if the case \
-             needs them.",
-            skipped.links
+        notes.push(ui_text::tr!(
+            "case_import.left_out_symbolic_link_s_replace",
+            links = skipped.links
         ));
     }
     if !case_dir.join("0").is_dir() && case_dir.join("0.orig").is_dir() {
         copy_case(&case_dir.join("0.orig"), &case_dir.join("0"))
-            .map_err(|e| format!("0.orig could not be copied to 0 ({e}). Check the disk space."))?;
-        notes.push("Copied 0.orig to 0, the start fields the solver reads.".to_string());
+            .map_err(|e| ui_text::tr!("case_import.n_0_orig_could_not_be_copied", e = e))?;
+        notes.push(ui_text::tr!("case_import.copied_0_orig_to_0_the").to_string());
     }
 
     let geometry = read_geometry(case_dir, &mut state, &mut notes);
@@ -196,15 +193,14 @@ fn fill_project(
     // The case already holds its files: Run is open, and Undo does not write them again.
     state.case_setup.solved = true;
     state.case_setup.written_stamp = Some(crate::case_files::setup_stamp(case_dir));
-    state.validate().map_err(|e| {
-        format!("The case was read but could not be kept in a project ({e}). Report this problem.")
-    })?;
+    state
+        .validate()
+        .map_err(|e| ui_text::tr!("case_import.the_case_was_read_but_could", e = e))?;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos() as u64);
-    project_store::autosave::save_stamped(project_file, &state, now).map_err(|e| {
-        format!("The project could not be saved ({e}). Check the folder is writable.")
-    })?;
+    project_store::autosave::save_stamped(project_file, &state, now)
+        .map_err(|e| ui_text::tr!("case_import.the_project_could_not_be_saved", e = e))?;
 
     Ok(ImportReport {
         project_name: name.to_string(),
@@ -336,8 +332,10 @@ fn read_geometry(case_dir: &Path, state: &mut ProjectState, notes: &mut Vec<Stri
                 });
                 read.push(file.clone());
             }
-            Err(e) => notes.push(format!(
-                "The surface {file} could not be read ({e}); it is kept in the case as it is."
+            Err(e) => notes.push(ui_text::tr!(
+                "case_import.the_surface_could_not_be_read",
+                file = file,
+                e = e
             )),
         }
     }
@@ -346,21 +344,17 @@ fn read_geometry(case_dir: &Path, state: &mut ProjectState, notes: &mut Vec<Stri
         return Part {
             found: false,
             detail: if snappy {
-                "No STL or OBJ surface is in constant/triSurface or constant/geometry. Copy the \
-                 surfaces that system/snappyHexMeshDict names into the case (an Allrun script \
-                 often does this) and import it again."
-                    .to_string()
+                ui_text::tr!("case_import.no_stl_or_obj_surface_is").to_string()
             } else {
-                "The case has no STL or OBJ surface; its shape is in the mesh or blockMeshDict."
-                    .to_string()
+                ui_text::tr!("case_import.the_case_has_no_stl_or").to_string()
             },
         };
     }
-    let detail = format!(
-        "{} surface(s) with {} triangles: {}.",
-        read.len(),
-        all.triangles.len(),
-        read.join(", ")
+    let detail = ui_text::tr!(
+        "case_import.surface_s_with_triangles",
+        read = read.len(),
+        triangles = all.triangles.len(),
+        read2 = read.join(", ")
     );
     state.geometry.watertight_loop_count =
         geometry::watertight::watertight_report(&all).open_edge_loops;
@@ -387,22 +381,18 @@ fn read_mesh(case_dir: &Path, notes: &mut Vec<String>) -> (Part, Vec<MeshPatch>)
         .map(|t| mesh_patches(&t))
         .unwrap_or_default();
     if !dictionaries.is_empty() {
-        notes.push(format!(
-            "Kept as it is: {}. Mesh on the Mesh tab writes ORION's own mesh dictionaries over \
-             them.",
-            dictionaries.join(", ")
+        notes.push(ui_text::tr!(
+            "case_import.kept_as_it_is_mesh_on",
+            dictionaries = dictionaries.join(", ")
         ));
     }
     if !complete {
         let detail = if dictionaries.is_empty() {
-            "The case has no constant/polyMesh and no mesh dictionary. Make the mesh and import \
-             the case again."
-                .to_string()
+            ui_text::tr!("case_import.the_case_has_no_constant_polymesh").to_string()
         } else {
-            format!(
-                "The case has no constant/polyMesh yet; its mesh settings ({}) are kept. Make the \
-                 mesh (for example with the case's Allrun script) and import it again.",
-                dictionaries.join(", ")
+            ui_text::tr!(
+                "case_import.the_case_has_no_constant_polymesh_2",
+                dictionaries = dictionaries.join(", ")
             )
         };
         return (
@@ -414,19 +404,16 @@ fn read_mesh(case_dir: &Path, notes: &mut Vec<String>) -> (Part, Vec<MeshPatch>)
         );
     }
     let cells = meshing::poly_topology::PolyTopology::load(case_dir)
-        .map(|t| format!("{} cells, ", t.n_cells()))
+        .map(|t| ui_text::tr!("case_import.cells", n_cells = t.n_cells()))
         .unwrap_or_default();
-    notes.push(
-        "The mesh has not been checked yet: click Check mesh only on the Mesh tab to open Case \
-         Setup."
-            .to_string(),
-    );
+    notes.push(ui_text::tr!("case_import.the_mesh_has_not_been_checked").to_string());
     (
         Part {
             found: true,
-            detail: format!(
-                "constant/polyMesh with {cells}{} boundary patches.",
-                patches.len()
+            detail: ui_text::tr!(
+                "case_import.constant_polymesh_with_boundary_patches",
+                cells = cells,
+                patches = patches.len()
             ),
         },
         patches,
@@ -521,9 +508,7 @@ fn read_settings(
     let Some(control) = read("system/controlDict") else {
         return Part {
             found: false,
-            detail: "system/controlDict could not be read; it must be plain text. Fix it and \
-                     import the case again."
-                .to_string(),
+            detail: ui_text::tr!("case_import.system_controldict_could_not_be_read").to_string(),
         };
     };
     let application = control.text(&["application"]).unwrap_or_default();
@@ -544,9 +529,9 @@ fn read_settings(
         .and_then(|d| d.text(&["ddtSchemes", "default"]))
         .is_some_and(|s| s == "steadyState");
 
-    let mut found = vec![format!(
-        "solver {}",
-        module.as_deref().unwrap_or(application.as_str())
+    let mut found = vec![ui_text::tr!(
+        "case_import.solver",
+        application = module.as_deref().unwrap_or(application.as_str())
     )];
     let family = family_of(
         &application,
@@ -560,20 +545,20 @@ fn read_settings(
             wizard.solver_family = Some(family);
             wizard.physics = Some(family.physics_answers());
         }
-        None => notes.push(format!(
-            "Case Setup has no solver family for '{}'; the case runs as it is, and Solve on Case \
-             Setup would change its solver.",
-            module.as_deref().unwrap_or(application.as_str())
+        None => notes.push(ui_text::tr!(
+            "case_import.case_setup_has_no_solver_family",
+            application = module.as_deref().unwrap_or(application.as_str())
         )),
     }
     if let Some(model) = &model {
         match TurbulenceModel::from_name(model) {
             Some(known) => {
                 wizard.schemes.turbulence_model = known;
-                found.push(format!("turbulence model {model}"));
+                found.push(ui_text::tr!("case_import.turbulence_model", model = model));
             }
-            None => notes.push(format!(
-                "Case Setup does not have the turbulence model {model}; the case keeps it."
+            None => notes.push(ui_text::tr!(
+                "case_import.case_setup_does_not_have_the",
+                model = model
             )),
         }
     }
@@ -585,7 +570,7 @@ fn read_settings(
         .and_then(|w| number(w.last().cloned()));
     if let Some(nu) = nu {
         wizard.kinematic_viscosity_text = nu.to_string();
-        found.push(format!("viscosity {nu} m²/s"));
+        found.push(ui_text::tr!("case_import.viscosity_m_s", nu = nu));
     }
 
     let velocity = read("0/U");
@@ -599,16 +584,17 @@ fn read_settings(
             if magnitude > 0.0 {
                 speed = Some(magnitude);
                 wizard.inlet_velocity_text = short(magnitude);
-                found.push(format!("inflow {} m/s", short(magnitude)));
+                found.push(ui_text::tr!(
+                    "case_import.inflow_m_s",
+                    magnitude = short(magnitude)
+                ));
                 if x > 0.0 {
                     wizard.controls.angle_of_attack_text = short(z.atan2(x).to_degrees() + 0.0);
                     wizard.controls.sideslip_text =
                         short((y / magnitude).asin().to_degrees() + 0.0);
                 } else {
-                    notes.push(
-                        "The flow does not go towards +x; set the flow angles in Case Setup."
-                            .to_string(),
-                    );
+                    notes
+                        .push(ui_text::tr!("case_import.the_flow_does_not_go_towards").to_string());
                 }
             }
         }
@@ -633,7 +619,7 @@ fn read_settings(
     let transient = family.is_some_and(SolverFamily::is_transient);
     let entry = |key: &str| number(control.text(&[key])).map(|v| v.to_string());
     if let Some(end) = entry("endTime") {
-        found.push(format!("end time {end}"));
+        found.push(ui_text::tr!("case_import.end_time", end = end));
         if transient {
             wizard.controls.end_time_text = end;
         } else {
@@ -722,26 +708,26 @@ fn read_settings(
         .filter(|p| !case_writer::is_valid_openfoam_word(&p.name))
         .count();
     if unnamed > 0 {
-        notes.push(format!(
-            "{unnamed} patch name(s) hold characters such as - : or %. The case keeps them, but \
-             Case Setup cannot set their roles."
+        notes.push(ui_text::tr!(
+            "case_import.patch_name_s_hold_characters_such",
+            unnamed = unnamed
         ));
     }
     if !patches.is_empty() {
-        found.push(format!(
-            "roles for {} of {} patches",
-            wizard
+        found.push(ui_text::tr!(
+            "case_import.roles_for_of_patches",
+            is_some = wizard
                 .patch_roles
                 .iter()
                 .filter(|r| r.role.is_some())
                 .count(),
-            patches.len()
+            patches = patches.len()
         ));
     }
     if !unassigned.is_empty() {
-        notes.push(format!(
-            "No Case Setup role fits these patches, which keep their conditions: {}.",
-            unassigned.join(", ")
+        notes.push(ui_text::tr!(
+            "case_import.no_case_setup_role_fits_these",
+            unassigned = unassigned.join(", ")
         ));
     }
 
@@ -760,21 +746,16 @@ fn read_settings(
         }
     }
     if !kept.is_empty() {
-        notes.push(format!(
-            "Kept as they are: {}. Solve on Case Setup writes these files, not ones made from the \
-             Case Setup values; to use the values, choose Revert to generated for a file under \
-             Generated files.",
-            kept.join(", ")
+        notes.push(ui_text::tr!(
+            "case_import.kept_as_they_are_solve_on",
+            kept = kept.join(", ")
         ));
     }
-    notes.push(
-        "Run solves the case as imported. Its function objects and other dictionaries are kept."
-            .to_string(),
-    );
+    notes.push(ui_text::tr!("case_import.run_solves_the_case_as_imported").to_string());
     wizard.reference_lengths_in_project_unit = true;
     Part {
         found: true,
-        detail: format!("Read {}.", found.join(", ")),
+        detail: ui_text::tr!("case_import.read", found = found.join(", ")),
     }
 }
 

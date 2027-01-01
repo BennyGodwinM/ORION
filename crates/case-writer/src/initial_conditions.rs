@@ -10,10 +10,12 @@
 use serde::{Deserialize, Serialize};
 
 /// The change-history field of the choice.
+// not-ui-text-block: change-history field name
 pub const INITIAL_CONDITIONS_FIELD: &str = "Initial conditions";
 
 /// The change-history field of the previous case a mapped start maps from (its folder's name
 /// only: a recorded value never holds a path).
+// not-ui-text-block: change-history field name
 pub const MAP_SOURCE_FIELD: &str = "Map initial fields from";
 
 /// The potential-flow solve's non-orthogonal correctors (`fvSolution` `potentialFlow`).
@@ -44,13 +46,20 @@ impl InitialCondition {
     /// The choice as Case Setup shows it.
     pub fn label(self) -> &'static str {
         match self {
-            InitialCondition::Uniform => "Uniform (the inflow values everywhere)",
-            InitialCondition::PotentialFlow => "Potential flow (potentialFoam before the solver)",
-            InitialCondition::MapFromPrevious => "Map from a previous solution (mapFields)",
+            InitialCondition::Uniform => {
+                ui_text::tr!("case_writer.initial_conditions.uniform_the_inflow_values_everywhere")
+            }
+            InitialCondition::PotentialFlow => ui_text::tr!(
+                "case_writer.initial_conditions.potential_flow_potentialfoam_before_the"
+            ),
+            InitialCondition::MapFromPrevious => ui_text::tr!(
+                "case_writer.initial_conditions.map_from_a_previous_solution_mapfields"
+            ),
         }
     }
 
     /// The change-history value.
+    // not-ui-text-block: saved change-history value
     pub fn history_value(self) -> &'static str {
         match self {
             InitialCondition::Uniform => "Uniform",
@@ -97,8 +106,12 @@ impl InitialCondition {
     /// The stage text while it runs.
     pub fn stage_text(self) -> &'static str {
         match self {
-            InitialCondition::MapFromPrevious => "Mapping the fields from the previous solution",
-            _ => "Initialising the fields (potential flow)",
+            InitialCondition::MapFromPrevious => {
+                ui_text::tr!("case_writer.initial_conditions.mapping_the_fields_from_the_previous")
+            }
+            _ => ui_text::tr!(
+                "case_writer.initial_conditions.initialising_the_fields_potential_flow"
+            ),
         }
     }
 }

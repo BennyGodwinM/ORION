@@ -58,17 +58,18 @@ impl Problem {
 
     fn warning(&self, version: &str, run_ids: &[&str]) -> String {
         let fixed = match &self.fixed {
-            Some(f) => format!("fixed in {f}"),
-            None => "not fixed yet".to_string(),
+            Some(f) => ui_text::tr!("known_problems.fixed_in", f = f),
+            None => ui_text::tr!("known_problems.not_fixed_yet").to_string(),
         };
-        format!(
-            "Run {} of this project was made by ORION v{version}, which has a result-affecting \
-             problem: {} ({}; {fixed}). Affected functions: {}. Workaround: {}",
-            run_ids.join(", "),
-            self.title,
-            self.id,
-            self.functions.join(", "),
-            self.workaround
+        ui_text::tr!(
+            "known_problems.run_of_this_project_was_made",
+            run_ids = run_ids.join(", "),
+            version = version,
+            title = self.title,
+            id = self.id,
+            fixed = fixed,
+            functions = self.functions.join(", "),
+            workaround = self.workaround
         )
     }
 }
@@ -77,9 +78,9 @@ impl Problem {
 /// must not look like "no problems".
 pub fn bundled() -> Result<Vec<Problem>, String> {
     serde_json::from_str(BUNDLED).map_err(|e| {
-        format!(
-            "The list of result-affecting problems in this build cannot be read ({e}). \
-             Reinstall ORION."
+        ui_text::tr!(
+            "known_problems.the_list_of_result_affecting_problems",
+            e = e
         )
     })
 }

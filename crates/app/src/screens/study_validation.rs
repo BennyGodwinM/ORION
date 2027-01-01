@@ -15,13 +15,13 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use study::{ParameterKind, ParameterSet};
 
+// not-ui-text: section name, matched with options.csv
 pub const HEADING: &str = "Validation ranges";
-pub const ADD_LABEL: &str = "Add range";
-pub const FILL_LABEL: &str = "Use measured data";
-pub const EMPTY_TEXT: &str = "No validation range recorded yet. Add the conditions of a \
-    validation comparison below; every case is then marked within the range or extrapolated.";
+pub const ADD_LABEL: ui_text::Text = ui_text::text!("study_validation.add_label");
+pub const FILL_LABEL: ui_text::Text = ui_text::text!("study_validation.fill_label");
+pub const EMPTY_TEXT: ui_text::Text = ui_text::text!("study_validation.empty_text");
 /// The column the results table gets once a range is recorded.
-pub const COLUMN: &str = "Validation";
+pub const COLUMN: ui_text::Text = ui_text::text!("study_validation.column");
 
 /// What is saved: the study's configuration and the ranges.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -113,9 +113,10 @@ impl ValidationPanel {
             .unwrap_or_default();
         let text = serde_json::to_string_pretty(&self.file).unwrap_or_default();
         if let Err(e) = project_store::atomic_write::atomic_write(path, text.as_bytes()) {
-            self.note = Some(Err(format!(
-                "Could not save {name} ({e}). Check the project folder is writable, then \
-                 change the range again."
+            self.note = Some(Err(ui_text::tr!(
+                "study_validation.could_not_save_check_the_project",
+                name = name,
+                e = e
             )));
         }
     }
@@ -149,11 +150,7 @@ impl ValidationPanel {
         let f = self.form.clone();
         let build = || -> Result<ValidationRange, String> {
             if f.name.trim().is_empty() {
-                return Err(
-                    "The range has no name. Name the validation comparison it is from, \
-                            for example the wind tunnel run."
-                        .to_string(),
-                );
+                return Err(ui_text::tr!("study_validation.the_range_has_no_name_name").to_string());
             }
             let mut range = ValidationRange {
                 name: f.name.trim().to_string(),
@@ -170,8 +167,7 @@ impl ValidationPanel {
             }
             if Condition::ALL.iter().all(|c| range.bound(*c).is_none()) {
                 return Err(
-                    "The range records no condition. Enter at least one range, for \
-                            example Mach number 0.2, 0.6."
+                    ui_text::tr!("study_validation.the_range_records_no_condition_enter")
                         .to_string(),
                 );
             }
@@ -179,7 +175,10 @@ impl ValidationPanel {
         };
         match build() {
             Ok(range) => {
-                self.note = Some(Ok(format!("Added the range {}.", range.name)));
+                self.note = Some(Ok(ui_text::tr!(
+                    "study_validation.added_the_range",
+                    range = range.name
+                )));
                 self.file.ranges.push(range);
                 self.form = RangeForm::default();
                 self.changed = true;
@@ -210,11 +209,10 @@ impl ValidationPanel {
             alpha: text(Condition::Alpha),
             beta: text(Condition::Beta),
         };
-        self.note = Some(Ok(
-            "Filled the form from the measured data's columns. Complete the conditions its \
-             columns do not give, then press Add range."
-                .to_string(),
-        ));
+        self.note = Some(Ok(ui_text::tr!(
+            "study_validation.filled_the_form_from_the_measured"
+        )
+        .to_string()));
     }
 
     /// How many cases are extrapolated, and how many were checked.
@@ -246,16 +244,16 @@ impl ValidationPanel {
         };
         header.show_remembered(ui, "study_validation/study_validation", |ui| {
             ui.horizontal_wrapped(|ui| {
-                let l = ui.label("Study configuration");
+                let l = ui.label(ui_text::tr!("study_validation.study_configuration"));
                 let edit = ui
                     .add(
                         egui::TextEdit::singleline(&mut self.file.configuration)
                             .desired_width(160.0)
-                            .hint_text("clean wing"),
+                            .hint_text(ui_text::tr!("study_validation.clean_wing")),
                     )
-                    .on_hover_text(
-                        "The configuration these measured ranges belong to, such as clean wing",
-                    )
+                    .on_hover_text(ui_text::tr!(
+                        "study_validation.the_configuration_these_measured_ranges"
+                    ))
                     .labelled_by(l.id);
                 if edit.changed() {
                     self.changed = true;
@@ -265,9 +263,10 @@ impl ValidationPanel {
                 ui.label(EMPTY_TEXT);
             } else {
                 let (extrapolated, checked) = self.extrapolated_count(r);
-                ui.strong(format!(
-                    "{extrapolated} of {} extrapolated",
-                    crate::screens::study_matrix::cases_text(checked)
+                ui.strong(ui_text::tr!(
+                    "study_validation.of_extrapolated",
+                    extrapolated = extrapolated,
+                    checked = crate::screens::study_matrix::cases_text(checked)
                 ));
             }
             let mut remove = None;
@@ -277,15 +276,18 @@ impl ValidationPanel {
                         "{} ({}): {}",
                         range.name,
                         if range.configuration.trim().is_empty() {
-                            "no configuration"
+                            ui_text::tr!("study_validation.no_configuration")
                         } else {
                             range.configuration.as_str()
                         },
                         range.describe()
                     ));
                     if ui
-                        .button("Remove")
-                        .on_hover_text(format!("Remove the range {}", range.name))
+                        .button(ui_text::tr!("study_validation.remove"))
+                        .on_hover_text(ui_text::tr!(
+                            "study_validation.remove_the_range",
+                            range = range.name
+                        ))
                         .clicked()
                     {
                         remove = Some(i);
@@ -304,48 +306,77 @@ impl ValidationPanel {
                         .desired_width(w)
                         .hint_text(hint),
                 )
-                .on_hover_text(format!(
-                    "{label}: typed as a range, low then high, such as {hint}"
+                .on_hover_text(ui_text::tr!(
+                    "study_validation.typed_as_a_range_low_then",
+                    label = label,
+                    hint = hint
                 ))
                 .labelled_by(l.id);
             };
             ui.horizontal_wrapped(|ui| {
-                field(ui, "Range name", &mut self.form.name, "tunnel run 3", 140.0);
                 field(
                     ui,
-                    "Range configuration",
+                    ui_text::tr!("study_validation.range_name"),
+                    &mut self.form.name,
+                    ui_text::tr!("study_validation.tunnel_run_3"),
+                    140.0,
+                );
+                field(
+                    ui,
+                    ui_text::tr!("study_validation.range_configuration"),
                     &mut self.form.configuration,
-                    "clean wing",
+                    ui_text::tr!("study_validation.clean_wing"),
                     120.0,
                 );
             });
             ui.horizontal_wrapped(|ui| {
-                field(ui, "Mach number", &mut self.form.mach, "0.2, 0.6", 80.0);
                 field(
                     ui,
-                    "Reynolds number",
+                    ui_text::tr!("study_validation.mach_number"),
+                    &mut self.form.mach,
+                    "0.2, 0.6",
+                    80.0,
+                );
+                field(
+                    ui,
+                    ui_text::tr!("study_validation.reynolds_number"),
                     &mut self.form.reynolds,
                     "2e6, 6e6",
                     90.0,
                 );
-                field(ui, "Angle of attack", &mut self.form.alpha, "-4, 12", 70.0);
-                field(ui, "Sideslip", &mut self.form.beta, "0, 0", 60.0);
+                field(
+                    ui,
+                    ui_text::tr!("study_validation.angle_of_attack"),
+                    &mut self.form.alpha,
+                    "-4, 12",
+                    70.0,
+                );
+                field(
+                    ui,
+                    ui_text::tr!("study_validation.sideslip"),
+                    &mut self.form.beta,
+                    "0, 0",
+                    60.0,
+                );
             });
             ui.horizontal(|ui| {
                 if ui
                     .button(ADD_LABEL)
-                    .on_hover_text("Add this measured range to the study's validation file")
+                    .on_hover_text(ui_text::tr!(
+                        "study_validation.add_this_measured_range_to_the"
+                    ))
                     .clicked()
                 {
                     self.add_from_form();
                 }
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "study.validation");
                 if let Some(table) = measured {
                     if ui
                         .button(FILL_LABEL)
-                        .on_hover_text(
-                            "Take the conditions from the loaded measured data's columns",
-                        )
+                        .on_hover_text(ui_text::tr!(
+                            "study_validation.take_the_conditions_from_the_loaded"
+                        ))
                         .clicked()
                     {
                         self.fill_from_measured(table);

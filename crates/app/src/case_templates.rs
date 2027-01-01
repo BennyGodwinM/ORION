@@ -49,28 +49,26 @@ impl CaseTemplate {
 
     pub fn label(self) -> &'static str {
         match self {
-            CaseTemplate::ExternalAerodynamics => "External aerodynamics (airfoil)",
-            CaseTemplate::InternalFlow => "Internal flow (pipe)",
-            CaseTemplate::IcingPreparation => "External flow for icing preparation (cylinder)",
+            CaseTemplate::ExternalAerodynamics => {
+                ui_text::tr!("case_templates.external_aerodynamics_airfoil")
+            }
+            CaseTemplate::InternalFlow => ui_text::tr!("case_templates.internal_flow_pipe"),
+            CaseTemplate::IcingPreparation => {
+                ui_text::tr!("case_templates.external_flow_for_icing_preparation")
+            }
         }
     }
 
     pub fn description(self) -> &'static str {
         match self {
             CaseTemplate::ExternalAerodynamics => {
-                "A NACA 0012, 1 m chord, at 4 degrees in a 50 m/s stream of air (Reynolds number \
-                 3.3 million). 2D O-grid mesh, steady simpleFoam with kOmegaSST, and a lift and \
-                 drag monitor."
+                ui_text::tr!("case_templates.a_naca_0012_1_m_chord")
             }
             CaseTemplate::InternalFlow => {
-                "A straight smooth pipe of water, 0.05 m across and 5 m long, at 1 m/s. \
-                 Axisymmetric wedge mesh, steady simpleFoam, and the Moody chart pressure drop \
-                 to compare with."
+                ui_text::tr!("case_templates.a_straight_smooth_pipe_of_water")
             }
             CaseTemplate::IcingPreparation => {
-                "A 0.1 m cylinder in a 50 m/s stream of air at -10 C. 2D O-grid mesh, steady \
-                 simpleFoam with kOmegaSST, and droplets.json, the 20 micrometre droplet case \
-                 to track over the solved flow."
+                ui_text::tr!("case_templates.a_0_1_m_cylinder_in")
             }
         }
     }
@@ -86,6 +84,7 @@ impl CaseTemplate {
                 "blockMesh",
                 "checkMesh",
                 "simpleFoam",
+                // not-ui-text: command line to run
                 "orion droplet-case <copy of the solved case> --conditions droplets.json",
                 "uncoupledKinematicParcelFoam",
             ],
@@ -113,10 +112,10 @@ fn put(case: &Path, name: &str, class: &str, body: &str) -> Result<(), String> {
     let path = case.join(name);
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| {
-            format!(
-                "Could not make the folder for {name} ({}). Check that the case folder is \
-                 writable.",
-                e.kind()
+            ui_text::tr!(
+                "case_templates.could_not_make_the_folder_for",
+                name = name,
+                kind = e.kind()
             )
         })?;
     }
@@ -125,9 +124,10 @@ fn put(case: &Path, name: &str, class: &str, body: &str) -> Result<(), String> {
         .and_then(|n| n.to_str())
         .unwrap_or(name);
     std::fs::write(&path, foam_file(class, object, body)).map_err(|e| {
-        format!(
-            "Could not write {name} ({}). Check that the case folder is writable.",
-            e.kind()
+        ui_text::tr!(
+            "case_templates.could_not_write_check_that_the",
+            name = name,
+            kind = e.kind()
         )
     })
 }
@@ -322,18 +322,19 @@ fn external_aerodynamics(case: &Path) -> Result<Written, String> {
             end_iterations: 3000,
         },
     )?;
-    std::fs::write(case.join("system/blockMeshDict"), mesh.dict_text())
-        .map_err(|e| format!("Could not write blockMeshDict ({}).", e.kind()))?;
+    std::fs::write(case.join("system/blockMeshDict"), mesh.dict_text()).map_err(|e| {
+        ui_text::tr!(
+            "case_templates.could_not_write_blockmeshdict",
+            kind = e.kind()
+        )
+    })?;
     Ok(Written {
         template: CaseTemplate::ExternalAerodynamics,
         cells: 4 * u64::from(grid.cells_per_sector) * u64::from(grid.radial_cells),
         steps: CaseTemplate::ExternalAerodynamics.steps(),
         notes: vec![
-            "Flow 4 degrees from the chord in the x-y plane; lift is normal to the flow."
-                .to_string(),
-            "Written for OpenFOAM v2406 (simpleFoam). The turbulence intensity is 0.1 percent \
-             and the viscosity ratio 10."
-                .to_string(),
+            ui_text::tr!("case_templates.flow_4_degrees_from_the_chord").to_string(),
+            ui_text::tr!("case_templates.written_for_openfoam_v2406_simplefoam_the").to_string(),
         ],
     })
 }
@@ -364,8 +365,12 @@ fn icing_preparation(case: &Path) -> Result<Written, String> {
             end_iterations: 3000,
         },
     )?;
-    std::fs::write(case.join("system/blockMeshDict"), mesh.dict_text())
-        .map_err(|e| format!("Could not write blockMeshDict ({}).", e.kind()))?;
+    std::fs::write(case.join("system/blockMeshDict"), mesh.dict_text()).map_err(|e| {
+        ui_text::tr!(
+            "case_templates.could_not_write_blockmeshdict",
+            kind = e.kind()
+        )
+    })?;
     let droplets = DropletCase {
         condition: IcingCondition {
             envelope: IcingEnvelope::AppendixCContinuousMaximum,
@@ -404,19 +409,20 @@ fn icing_preparation(case: &Path) -> Result<Written, String> {
          }\n    back\n    {\n        type            empty;\n    }\n}\n",
     )?;
     let json = serde_json::to_string_pretty(&droplets)
-        .map_err(|e| format!("Could not write droplets.json ({e})."))?;
-    std::fs::write(case.join("droplets.json"), json + "\n")
-        .map_err(|e| format!("Could not write droplets.json ({}).", e.kind()))?;
+        .map_err(|e| ui_text::tr!("case_templates.could_not_write_droplets_json", e = e))?;
+    std::fs::write(case.join("droplets.json"), json + "\n").map_err(|e| {
+        ui_text::tr!(
+            "case_templates.could_not_write_droplets_json_2",
+            kind = e.kind()
+        )
+    })?;
     Ok(Written {
         template: CaseTemplate::IcingPreparation,
         cells: 4 * u64::from(grid.cells_per_sector) * u64::from(grid.radial_cells),
         steps: CaseTemplate::IcingPreparation.steps(),
         notes: vec![
-            "droplets.json holds a 20 micrometre, 0.5 g/m3 Appendix C continuous maximum cloud \
-             released 0.35 m upstream; it is a starting condition, not a certified one."
-                .to_string(),
-            "Run the droplet steps in a copy of the solved case, so the flow solution is kept."
-                .to_string(),
+            ui_text::tr!("case_templates.droplets_json_holds_a_20_micrometre").to_string(),
+            ui_text::tr!("case_templates.run_the_droplet_steps_in_a").to_string(),
         ],
     })
 }
@@ -437,9 +443,10 @@ pub fn internal_flow_spec() -> PipeSpec {
 fn internal_flow(case: &Path) -> Result<Written, String> {
     let spec = internal_flow_spec();
     let summary = case_writer::pipe::write_pipe_case(case, &spec).map_err(|p| p.join(" "))?;
-    let mut notes = vec![format!(
-        "Mean velocity 1 m/s, Reynolds number {:.0}; the Moody chart pressure drop is {:.1} Pa.",
-        summary.reynolds, summary.pressure_drop_pa
+    let mut notes = vec![ui_text::tr!(
+        "case_templates.mean_velocity_1_m_s_reynolds",
+        reynolds = format!("{:.0}", summary.reynolds),
+        pressure_drop_pa = format!("{:.1}", summary.pressure_drop_pa)
     )];
     notes.extend(summary.warnings.iter().cloned());
     Ok(Written {
@@ -457,9 +464,7 @@ pub fn target_problem(case: &Path, template: CaseTemplate) -> Option<String> {
         let marker = std::fs::read_to_string(case.join(MARKER_FILE)).unwrap_or_default();
         if marker.lines().next().map(str::trim) != Some(template.slug()) {
             return Some(
-                "That folder already holds a case that is not this template. Choose a new or \
-                 empty folder so nothing is overwritten."
-                    .to_string(),
+                ui_text::tr!("case_templates.that_folder_already_holds_a_case").to_string(),
             );
         }
     }
@@ -472,9 +477,9 @@ pub fn write_template(case: &Path, template: CaseTemplate) -> Result<Written, Ve
         return Err(vec![problem]);
     }
     std::fs::create_dir_all(case).map_err(|e| {
-        vec![format!(
-            "Could not make the case folder ({}). Choose a folder you can write to.",
-            e.kind()
+        vec![ui_text::tr!(
+            "case_templates.could_not_make_the_case_folder",
+            kind = e.kind()
         )]
     })?;
     let written = match template {
@@ -498,7 +503,13 @@ fn mark(case: &Path, template: CaseTemplate) -> Result<(), String> {
         case.join(MARKER_FILE),
         format!("{}\n{}\n", template.slug(), template.label()),
     )
-    .map_err(|e| format!("Could not write {MARKER_FILE} ({}).", e.kind()))
+    .map_err(|e| {
+        ui_text::tr!(
+            "case_templates.could_not_write",
+            MARKER_FILE = MARKER_FILE,
+            kind = e.kind()
+        )
+    })
 }
 
 #[cfg(test)]

@@ -258,7 +258,8 @@ pub struct ResultFields {
 }
 
 /// The unit label of a field whose file carries no `dimensions` entry.
-pub const UNITS_UNKNOWN: &str = "(units unknown)";
+pub const UNITS_UNKNOWN: ui_text::Text =
+    ui_text::text!("post_processing.field_reader.units_unknown");
 
 /// TOR-05-NdYX1ws: the fields every solver family this project drives (incompressible and
 /// compressible RANS/LES) always writes — a time directory missing either is still being
@@ -266,6 +267,7 @@ pub const UNITS_UNKNOWN: &str = "(units unknown)";
 pub const REQUIRED_FIELDS: [&str; 2] = ["U", "p"];
 /// Fields read when present: turbulence (laminar cases have none), and, for compressible
 /// cases, temperature, density and a written Mach number (NUM-17 checks them).
+// not-ui-text: field name
 pub const OPTIONAL_FIELDS: [&str; 6] = ["k", "epsilon", "omega", "T", "rho", "Ma"];
 
 impl ResultFields {
@@ -287,7 +289,11 @@ impl ResultFields {
             self.units.remove(&name);
             self.skipped.insert(
                 name,
-                format!("it holds {count} values but the mesh has {cell_count} cells"),
+                ui_text::tr!(
+                    "post_processing.field_reader.it_holds_values_but_the_mesh",
+                    count = count,
+                    cell_count = cell_count
+                ),
             );
         }
     }
@@ -328,7 +334,7 @@ impl ResultFields {
         self.units
             .get(name)
             .map(String::as_str)
-            .unwrap_or(UNITS_UNKNOWN)
+            .unwrap_or(UNITS_UNKNOWN.get())
     }
 
     /// TOR-05-NdYX1ws: a non-uniform field whose list length differs from the mesh's cell
@@ -351,7 +357,11 @@ impl ResultFields {
                 if count != cell_count {
                     return Err(mismatch(
                         name,
-                        format!("it holds {count} values but the mesh has {cell_count} cells"),
+                        ui_text::tr!(
+                            "post_processing.field_reader.it_holds_values_but_the_mesh",
+                            count = count,
+                            cell_count = cell_count
+                        ),
                     ));
                 }
             }
@@ -359,13 +369,13 @@ impl ResultFields {
         if self.vector_slice("U", cell_count).is_none() {
             return Err(mismatch(
                 "U",
-                "it is not a vector field of the mesh's cells".into(),
+                ui_text::tr!("post_processing.field_reader.it_is_not_a_vector_field").into(),
             ));
         }
         if self.scalar_slice("p", cell_count).is_none() {
             return Err(mismatch(
                 "p",
-                "it is not a scalar field of the mesh's cells".into(),
+                ui_text::tr!("post_processing.field_reader.it_is_not_a_scalar_field").into(),
             ));
         }
         Ok(())
@@ -401,6 +411,7 @@ pub fn unit_label(dims: [f64; 7]) -> String {
     const NAMED: [([f64; 3], &str); 8] = [
         ([0.0, 0.0, 0.0], ""),
         ([0.0, 1.0, -1.0], "m/s"),
+        // not-ui-text: unit symbol
         ([1.0, -1.0, -2.0], "Pa"),
         ([0.0, 2.0, -2.0], "m²/s²"),
         ([0.0, 2.0, -1.0], "m²/s"),
@@ -438,7 +449,7 @@ pub fn read_field_file(path: &Path) -> Result<(FieldData, Option<[f64; 7]>), Pos
         foam_files::name_incomplete(
             e,
             path,
-            "its internalField ends early or holds a value that cannot be read",
+            ui_text::tr!("post_processing.field_reader.its_internalfield_ends_early_or_holds"),
         )
     })
 }
@@ -681,9 +692,9 @@ fn binary_field_start(
         "List<scalar>" => 1,
         "List<vector>" => 3,
         other => {
-            return Err(foam_files::FileProblem::unsupported(format!(
-                "it holds a binary '{other}' list, which ORION does not read (only scalar \
-                 and vector fields)"
+            return Err(foam_files::FileProblem::unsupported(ui_text::tr!(
+                "post_processing.field_reader.it_holds_a_binary_list_which",
+                other = other
             ))
             .for_file(path)
             .into());
@@ -816,16 +827,22 @@ fn header_class(path: &Path) -> Option<String> {
 fn unshown_class_reason(class: &str) -> Option<String> {
     match class {
         "volScalarField" | "volVectorField" => None,
-        c if c.starts_with("surface") => Some(format!(
-            "a face field ({c}), not a cell field; it cannot colour the cells"
+        c if c.starts_with("surface") => Some(ui_text::tr!(
+            "post_processing.field_reader.a_face_field_not_a_cell",
+            c = c
         )),
-        c if c.starts_with("point") => Some(format!(
-            "a point field ({c}); ORION colours by cell fields only"
+        c if c.starts_with("point") => Some(ui_text::tr!(
+            "post_processing.field_reader.a_point_field_orion_colours_by",
+            c = c
         )),
-        c if c.starts_with("vol") => Some(format!(
-            "a {c}; ORION colours by scalar and vector cell fields only"
+        c if c.starts_with("vol") => Some(ui_text::tr!(
+            "post_processing.field_reader.a_orion_colours_by_scalar_and",
+            c = c
         )),
-        c => Some(format!("not a field ({c})")),
+        c => Some(ui_text::tr!(
+            "post_processing.field_reader.not_a_field",
+            c = c
+        )),
     }
 }
 
@@ -864,11 +881,17 @@ fn read_other_fields(time_dir: &Path, result: &mut ResultFields) {
             Err(e) => {
                 let detail = match e {
                     PostProcessingError::File(f) => f.detail,
-                    PostProcessingError::Incomplete => "it ends early".to_string(),
+                    PostProcessingError::Incomplete => {
+                        ui_text::tr!("post_processing.field_reader.it_ends_early").to_string()
+                    }
                 };
-                result
-                    .skipped
-                    .insert(name, format!("it could not be read: {detail}"));
+                result.skipped.insert(
+                    name,
+                    ui_text::tr!(
+                        "post_processing.field_reader.it_could_not_be_read",
+                        detail = detail
+                    ),
+                );
             }
         }
     }
@@ -890,7 +913,7 @@ pub fn read_result_fields(time_dir: &Path) -> Result<ResultFields, PostProcessin
             if REQUIRED_FIELDS.contains(name) {
                 return Err(foam_files::FileProblem::new(
                     foam_files::FileErrorKind::Incomplete,
-                    "the file is not in the time directory (OpenFOAM may not have written it yet)",
+                    ui_text::tr!("post_processing.field_reader.the_file_is_not_in_the"),
                 )
                 .for_file(&path)
                 .into());

@@ -1,0 +1,8 @@
+the_file_is_damaged_its_checksum = "the file is damaged: its checksum does not match its contents"
+the_file_was_saved_by_a = "the file was saved by a newer ORION (project format {found}; this ORION reads format {format_backup} and older)"
+utc = "{t}:{t2}:{t3} UTC"
+only_is_free_on_the_disk = "only {free} is free on the disk, and ORION stops saving below 1 GB"
+only_is_free_on_the_disk_2 = "only {free} is free on the disk, so ORION did not write it and the file on disk is unchanged"
+changes_after_could_not_be_recovered = "Changes after {stamp} could not be recovered: the last autosave was damaged."
+nothing_could_be_recovered_every_autosave = "Nothing could be recovered: every autosave and the project file were damaged."
+nothing_could_be_recovered_no_autosave = "Nothing could be recovered: no autosave or project file was found."

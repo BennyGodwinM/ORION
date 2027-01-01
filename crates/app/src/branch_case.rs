@@ -24,6 +24,7 @@ impl BranchReport {
     /// The one-line, parseable result for stdout.
     pub fn summary(&self, name: &str) -> String {
         format!(
+            // not-ui-text: machine-read stdout line
             "branched case {name}: {}={} mesh={} linked_files={} copied_files={}",
             self.parameter,
             self.value,
@@ -48,20 +49,28 @@ pub fn parameter_name(name: &str) -> String {
 
 /// Parses `name=value` (e.g. `speed=40`) into the sweep parameter and its value.
 pub fn parse_change(text: &str) -> Result<(String, f64), String> {
-    let usage = "Give the change as name=value, for example --set speed=40 (names: speed, alpha, \
-                 beta, end_time, delta_t, write_interval, kinematic_viscosity).";
+    let usage = ui_text::tr!("branch_case.give_the_change_as_name_value");
     let (name, value) = text
         .split_once('=')
-        .ok_or_else(|| format!("'{text}' is not name=value. {usage}"))?;
+        .ok_or_else(|| ui_text::tr!("branch_case.is_not_name_value", text = text, usage = usage))?;
     let value: f64 = value
         .trim()
         .parse()
         .ok()
         .filter(|v: &f64| v.is_finite())
-        .ok_or_else(|| format!("'{}' is not a number. {usage}", value.trim()))?;
+        .ok_or_else(|| {
+            ui_text::tr!(
+                "branch_case.is_not_a_number",
+                value = value.trim(),
+                usage = usage
+            )
+        })?;
     let name = parameter_name(name);
     if name.is_empty() {
-        return Err(format!("the parameter name is empty. {usage}"));
+        return Err(ui_text::tr!(
+            "branch_case.the_parameter_name_is_empty",
+            usage = usage
+        ));
     }
     Ok((name, value))
 }
@@ -72,21 +81,13 @@ pub fn parse_change(text: &str) -> Result<(String, f64), String> {
 pub fn branch_case(case: &Path, out: &Path, change: &str) -> Result<BranchReport, String> {
     let (parameter, value) = parse_change(change)?;
     if !case.join("system/controlDict").is_file() {
-        return Err(
-            "the case folder has no system/controlDict, so it is not a case. Choose a case \
-             written by Case Setup."
-                .to_string(),
-        );
+        return Err(ui_text::tr!("branch_case.the_case_folder_has_no_system").to_string());
     }
     let mut combination = toml::Table::new();
     combination.insert(parameter.clone(), toml::Value::Float(value));
     let existed = out.exists();
-    let copy = case_copy::copy_case(case, out).map_err(|e| {
-        format!(
-            "the case could not be copied ({e}). Choose a new or empty --out folder on a disk \
-             with room for the case, then try again."
-        )
-    })?;
+    let copy = case_copy::copy_case(case, out)
+        .map_err(|e| ui_text::tr!("branch_case.the_case_could_not_be_copied", e = e))?;
     let finish = || -> Result<(), String> {
         run_control::sweep::apply_combination(out, &combination).map_err(|e| e.0)?;
         let record = serde_json::json!({
@@ -98,9 +99,8 @@ pub fn branch_case(case: &Path, out: &Path, change: &str) -> Result<BranchReport
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| d.as_secs()),
         });
-        std::fs::write(out.join(BRANCH_RECORD), format!("{record:#}\n")).map_err(|e| {
-            format!("the branch record could not be written ({e}). Check the folder is writable.")
-        })
+        std::fs::write(out.join(BRANCH_RECORD), format!("{record:#}\n"))
+            .map_err(|e| ui_text::tr!("branch_case.the_branch_record_could_not_be", e = e))
     };
     if let Err(problem) = finish() {
         if existed {

@@ -76,50 +76,54 @@ pub fn handles(log: &ChangeLog, request: &HistoryRequest) -> bool {
 fn verb(request: &HistoryRequest) -> String {
     match request {
         HistoryRequest::Suppress { id } | HistoryRequest::SuppressWithDependents { id } => {
-            format!("suppress change #{id}")
+            ui_text::tr!("history_actions.suppress_change", id = id)
         }
-        HistoryRequest::Restore { id } => format!("restore change #{id}"),
-        HistoryRequest::RollBack { id } => format!("roll back to change #{id}"),
-        HistoryRequest::UndoRollback { .. } => "undo the roll-back".to_string(),
+        HistoryRequest::Restore { id } => ui_text::tr!("history_actions.restore_change", id = id),
+        HistoryRequest::RollBack { id } => {
+            ui_text::tr!("history_actions.roll_back_to_change", id = id)
+        }
+        HistoryRequest::UndoRollback { .. } => {
+            ui_text::tr!("history_actions.undo_the_roll_back").to_string()
+        }
     }
 }
 
 /// The refusal while a mesher or solver runs (TOR-06-xudsVCW): names the job and how to stop it.
 pub fn refused_while_running(job: &str, request: &HistoryRequest) -> ErrorBanner {
     ErrorBanner::new(
-        format!(
-            "Could not {}: {job} is running, and the case must not change under it. The case \
-             was left unchanged.",
-            verb(request)
+        ui_text::tr!(
+            "history_actions.could_not_is_running_and_the",
+            request = verb(request),
+            job = job
         ),
         stop_instruction(job),
-        "Dismiss",
+        ui_text::tr!("history_actions.dismiss"),
     )
 }
 
 /// A request that cannot be carried out as asked (nothing was tried).
 fn refused(request: &HistoryRequest, reason: impl std::fmt::Display) -> ErrorBanner {
     ErrorBanner::new(
-        format!(
-            "Could not {}: {reason}. The case and its change history were left unchanged.",
-            verb(request)
+        ui_text::tr!(
+            "history_actions.could_not_the_case_and_its",
+            request = verb(request),
+            reason = reason
         ),
-        "Choose another change in History & Trust, or reopen the screen so the list is \
-         read again.",
-        "Dismiss",
+        ui_text::tr!("history_actions.choose_another_change_in_history_trust"),
+        ui_text::tr!("history_actions.dismiss"),
     )
 }
 
 /// An action that was tried and could not be completed (everything was put back).
 fn failed(request: &HistoryRequest, reason: impl std::fmt::Display) -> ErrorBanner {
     ErrorBanner::new(
-        format!(
-            "Could not {}: {reason}. The case and its change history were left unchanged.",
-            verb(request)
+        ui_text::tr!(
+            "history_actions.could_not_the_case_and_its",
+            request = verb(request),
+            reason = reason
         ),
-        "Check the project folder is writable and the disk is not full, then try again. If it \
-         keeps failing, reopen the project: the case is shown as it was last saved.",
-        "Dismiss",
+        ui_text::tr!("history_actions.check_the_project_folder_is_writable"),
+        ui_text::tr!("history_actions.dismiss"),
     )
 }
 
@@ -160,63 +164,59 @@ fn check(request: &HistoryRequest, log: &ChangeLog) -> Result<(), ErrorBanner> {
             if let change_history::Suppressibility::Cannot(reason) = log.suppressibility(*id, None)
             {
                 let next = if log.dependents_closure(*id).is_empty() {
-                    "Choose another change, or reopen History & Trust and try again.".to_string()
+                    ui_text::tr!("history_actions.choose_another_change_or_reopen_history")
+                        .to_string()
                 } else {
-                    format!(
-                        "Choose \"Suppress with its dependents\" to suppress change #{id} \
-                         together with {}, or suppress those first.",
-                        ordinals_text(&log.dependents_closure(*id))
+                    ui_text::tr!(
+                        "history_actions.choose_suppress_with_its_dependents_to",
+                        id = id,
+                        id2 = ordinals_text(&log.dependents_closure(*id))
                     )
                 };
                 return Err(ErrorBanner::new(
-                    format!(
-                        "Could not suppress change #{id}: {reason}. The case and its change \
-                         history were left unchanged."
+                    ui_text::tr!(
+                        "history_actions.could_not_suppress_change_the_case",
+                        id = id,
+                        reason = reason
                     ),
                     next,
-                    "Dismiss",
+                    ui_text::tr!("history_actions.dismiss"),
                 ));
             }
             Ok(())
         }
         HistoryRequest::SuppressWithDependents { id } => {
             let Some(entry) = log.entry(*id) else {
-                return refuse(format!("there is no change #{id}"));
+                return refuse(ui_text::tr!("history_actions.there_is_no_change", id = id));
             };
             if entry.kind != PROJECT_EDIT_KIND || entry.category.is_none() {
-                return refuse(
-                    "it is not an edit that can be suppressed with its dependents".into(),
-                );
+                return refuse(ui_text::tr!("history_actions.it_is_not_an_edit_that").into());
             }
             if log.is_rolled_back(*id) {
-                return refuse("it was rolled back and is kept for audit only".into());
+                return refuse(ui_text::tr!("history_actions.it_was_rolled_back_and_is").into());
             }
             if log.is_suppressed(*id) {
-                return refuse("it is already suppressed".into());
+                return refuse(ui_text::tr!("history_actions.it_is_already_suppressed").into());
             }
             if entry.snapshot.is_none() {
-                return refuse(
-                    "no snapshot of the case was kept after this change, so the case cannot be \
-                     rebuilt without it"
-                        .into(),
-                );
+                return refuse(ui_text::tr!("history_actions.no_snapshot_of_the_case_was").into());
             }
             Ok(())
         }
         HistoryRequest::Restore { id } => {
             let Some(entry) = log.entry(*id) else {
-                return refuse(format!("there is no change #{id}"));
+                return refuse(ui_text::tr!("history_actions.there_is_no_change", id = id));
             };
             if entry.kind != PROJECT_EDIT_KIND {
-                return refuse("it is not a change that was suppressed here".into());
+                return refuse(ui_text::tr!("history_actions.it_is_not_a_change_that").into());
             }
             if !log.is_suppressed(*id) {
-                return refuse("it is not suppressed".into());
+                return refuse(ui_text::tr!("history_actions.it_is_not_suppressed").into());
             }
             if let Some(creator) = log.restore_blocker(*id) {
-                return refuse(format!(
-                    "it uses a patch that suppressed change #{creator} creates; restore change \
-                     #{creator} first"
+                return refuse(ui_text::tr!(
+                    "history_actions.it_uses_a_patch_that_suppressed",
+                    creator = creator
                 ));
             }
             Ok(())
@@ -228,9 +228,7 @@ fn check(request: &HistoryRequest, log: &ChangeLog) -> Result<(), ErrorBanner> {
             if log.undoable_rollback() == Some(*rollback_id) {
                 Ok(())
             } else {
-                refuse(
-                    "a later edit would be lost, or the roll-back was already undone".to_string(),
-                )
+                refuse(ui_text::tr!("history_actions.a_later_edit_would_be_lost").to_string())
             }
         }
     }
@@ -245,7 +243,7 @@ fn written_parts(snap: &Snapshotter, log: &ChangeLog, ids: &[u64]) -> Result<Vec
             .entry(*id)
             .and_then(|e| e.snapshot.as_deref())
             .and_then(snapshot_number)
-            .ok_or_else(|| format!("change #{id} has no snapshot"))?;
+            .ok_or_else(|| ui_text::tr!("history_actions.change_has_no_snapshot", id = id))?;
         for op in snap.load(number).map_err(|e| e.to_string())?.ops {
             parts.push(op.path);
         }
@@ -264,16 +262,19 @@ fn with_change(
 ) -> Result<ProjectState, String> {
     let entry = log
         .entry(id)
-        .ok_or_else(|| format!("there is no change #{id}"))?;
+        .ok_or_else(|| ui_text::tr!("history_actions.there_is_no_change", id = id))?;
     let number = entry
         .snapshot
         .as_deref()
         .and_then(snapshot_number)
-        .ok_or("no snapshot of the case was kept after this change")?;
+        .ok_or(ui_text::tr!(
+            "history_actions.no_snapshot_of_the_case_was_2"
+        ))?;
     let file = snap.load(number).map_err(|e| e.to_string())?;
     if file.ops.is_empty() {
-        return Err(format!(
-            "change #{id} wrote nothing of its own: it was made in one step with a neighbouring change"
+        return Err(ui_text::tr!(
+            "history_actions.change_wrote_nothing_of_its_own",
+            id = id
         ));
     }
     let mut inputs = snap.inputs(live).map_err(|e| e.to_string())?;
@@ -320,17 +321,17 @@ fn check_matches_latest_snapshot(
     let latest = log
         .latest_snapshot()
         .and_then(|s| snapshot_number(&s))
-        .ok_or("no snapshot of the case as it is now exists to go back to")?;
+        .ok_or(ui_text::tr!("history_actions.no_snapshot_of_the_case_as"))?;
     let differences = snap
         .differences_from_snapshot(live, latest)
         .map_err(|e| e.to_string())?;
     if differences.is_empty() {
         Ok(())
     } else {
-        Err(format!(
-            "the case is not as the last snapshot (after change #{latest}) kept it: {} part(s) differ, \
-             so \"Undo rollback\" could not bring it back exactly",
-            differences.len()
+        Err(ui_text::tr!(
+            "history_actions.the_case_is_not_as_the",
+            latest = latest,
+            differences = differences.len()
         ))
     }
 }
@@ -350,7 +351,9 @@ fn perform(
                 .entry(*id)
                 .and_then(|e| e.snapshot.as_deref())
                 .and_then(snapshot_number)
-                .ok_or("no snapshot of the case was kept after this change")?;
+                .ok_or(ui_text::tr!(
+                    "history_actions.no_snapshot_of_the_case_was_2"
+                ))?;
             let inputs = snap.state_of(target).map_err(|e| e.to_string())?;
             let rolled = log.roll_back(*id)?;
             let state = snap
@@ -361,10 +364,10 @@ fn perform(
                 .differences_from_snapshot(&state, target)
                 .map_err(|e| e.to_string())?;
             if !differences.is_empty() {
-                return Err(format!(
-                    "the case did not equal its state after change #{id} once rolled back \
-                     ({} parts differ)",
-                    differences.len()
+                return Err(ui_text::tr!(
+                    "history_actions.the_case_did_not_equal_its",
+                    id = id,
+                    differences = differences.len()
                 ));
             }
             let also =
@@ -379,7 +382,7 @@ fn perform(
                 };
             Ok(Performed {
                 state,
-                summary: format!("Rolled back to change #{id}."),
+                summary: ui_text::tr!("history_actions.rolled_back_to_change", id = id),
                 also,
                 anchor: *id,
                 suppressed_or_restored: Vec::new(),
@@ -395,7 +398,9 @@ fn perform(
                 .entry(*rollback_id)
                 .and_then(|e| e.before_snapshot.as_deref())
                 .and_then(snapshot_number)
-                .ok_or("the roll-back kept no snapshot of the case before it")?;
+                .ok_or(ui_text::tr!(
+                    "history_actions.the_roll_back_kept_no_snapshot"
+                ))?;
             let to = log
                 .entry(*rollback_id)
                 .and_then(|e| e.rolls_back_to)
@@ -410,24 +415,23 @@ fn perform(
                 .differences_from_snapshot(&state, target)
                 .map_err(|e| e.to_string())?;
             if !differences.is_empty() {
-                return Err(format!(
-                    "the case did not equal its state before the roll-back once it was undone \
-                     ({} parts differ)",
-                    differences.len()
+                return Err(ui_text::tr!(
+                    "history_actions.the_case_did_not_equal_its_2",
+                    differences = differences.len()
                 ));
             }
             let also = if was_marked.is_empty() {
                 Vec::new()
             } else {
-                vec![format!(
-                    "{} {} no longer marked \"Rolled back\".",
-                    capitalised(&ordinals_text(&was_marked)),
-                    if was_marked.len() == 1 { "is" } else { "are" }
+                vec![ui_text::tr!(
+                    "history_actions.no_longer_marked_rolled_back",
+                    was_marked = capitalised(&ordinals_text(&was_marked)),
+                    else_value = if was_marked.len() == 1 { "is" } else { "are" }
                 )]
             };
             Ok(Performed {
                 state,
-                summary: format!("Undid the roll-back to change #{to}."),
+                summary: ui_text::tr!("history_actions.undid_the_roll_back_to_change", to = to),
                 also,
                 anchor: *rollback_id,
                 suppressed_or_restored: Vec::new(),
@@ -436,12 +440,15 @@ fn perform(
         }
         HistoryRequest::Suppress { id } => {
             log.suppress(*id).map_err(|conflict| {
-                format!("{} depend on it", ordinals_text(&conflict.dependent_ids))
+                ui_text::tr!(
+                    "history_actions.depend_on_it",
+                    dependent_ids = ordinals_text(&conflict.dependent_ids)
+                )
             })?;
             let state = snap.without_change(log, *id, live)?;
             Ok(Performed {
                 state,
-                summary: format!("Suppressed change #{id}."),
+                summary: ui_text::tr!("history_actions.suppressed_change", id = id),
                 also: Vec::new(),
                 anchor: *id,
                 suppressed_or_restored: vec![*id],
@@ -465,8 +472,10 @@ fn perform(
                     log.record(ChangeEntry {
                         timestamp: change_history::now_rfc3339(),
                         kind: "dependency_resolution".to_string(),
-                        description: format!(
-                            "Change #{dependent} updated to resolve its dependency on change #{id}"
+                        description: ui_text::tr!(
+                            "history_actions.change_updated_to_resolve_its_dependency",
+                            dependent = dependent,
+                            id = id
                         ),
                         resolves: Some(dependent),
                         ..Default::default()
@@ -488,25 +497,28 @@ fn perform(
             for &dependent in &closure {
                 let entry = log.entry(dependent).cloned().unwrap_or_default();
                 if entry.kind == PROJECT_EDIT_KIND {
-                    also.push(format!(
-                        "Change #{dependent} ({}) was suppressed with it, because it depends on \
-                         change #{id}.",
-                        what(&entry)
+                    also.push(ui_text::tr!(
+                        "history_actions.change_was_suppressed_with_it_because",
+                        dependent = dependent,
+                        entry = what(&entry),
+                        id = id
                     ));
                 } else {
-                    also.push(format!(
-                        "Change #{dependent} ({}) was kept, but its dependency on change #{id} \
-                         was cleared: the patch it refers to is no longer in the case.",
-                        what(&entry)
+                    also.push(ui_text::tr!(
+                        "history_actions.change_was_kept_but_its_dependency",
+                        dependent = dependent,
+                        entry = what(&entry),
+                        id = id
                     ));
                 }
             }
             let summary = if closure.is_empty() {
-                format!("Suppressed change #{id}.")
+                ui_text::tr!("history_actions.suppressed_change", id = id)
             } else {
-                format!(
-                    "Suppressed change #{id} together with {}.",
-                    ordinals_text(&closure)
+                ui_text::tr!(
+                    "history_actions.suppressed_change_together_with",
+                    id = id,
+                    closure = ordinals_text(&closure)
                 )
             };
             Ok(Performed {
@@ -520,11 +532,11 @@ fn perform(
         }
         HistoryRequest::Restore { id } => {
             log.restore(*id)
-                .ok_or_else(|| format!("change #{id} is not suppressed"))?;
+                .ok_or_else(|| ui_text::tr!("history_actions.change_is_not_suppressed", id = id))?;
             let state = with_change(snap, log, *id, live)?;
             Ok(Performed {
                 state,
-                summary: format!("Restored change #{id}."),
+                summary: ui_text::tr!("history_actions.restored_change", id = id),
                 also: Vec::new(),
                 anchor: *id,
                 suppressed_or_restored: vec![*id],
@@ -536,9 +548,10 @@ fn perform(
 
 /// Why change `id` cannot be restored yet, and what to do: the Restore button's hover text.
 pub fn restore_blocked_text(id: u64, creator: u64) -> String {
-    format!(
-        "Change #{id} uses a patch that suppressed change #{creator} creates. \
-         Restore change #{creator} first, then restore #{id}."
+    ui_text::tr!(
+        "history_actions.change_uses_a_patch_that_suppressed",
+        id = id,
+        creator = creator
     )
 }
 
@@ -653,7 +666,7 @@ pub fn carry_out_with(
         Err(e) => {
             return Err(abandon(
                 log,
-                format!("the new case could not be checked ({e})"),
+                ui_text::tr!("history_actions.the_new_case_could_not_be", e = e),
             ));
         }
     };
@@ -668,11 +681,10 @@ pub fn carry_out_with(
             .filter(|d| !allowed.iter().any(|a| related(&d.path, a)))
             .collect();
         if !stray.is_empty() {
-            let reason = format!(
-                "the case differed from the rebuilt one in {} part(s) the change did not write \
-                 ({})",
-                stray.len(),
-                stray
+            let reason = ui_text::tr!(
+                "history_actions.the_case_differed_from_the_rebuilt",
+                stray = stray.len(),
+                value = stray
                     .iter()
                     .take(3)
                     .map(|d| d.path.as_str())
@@ -688,7 +700,7 @@ pub fn carry_out_with(
             Err(e) => {
                 return Err(abandon(
                     log,
-                    format!("the new case could not be saved as a snapshot ({e})"),
+                    ui_text::tr!("history_actions.the_new_case_could_not_be_2", e = e),
                 ))
             }
         };
@@ -697,7 +709,10 @@ pub fn carry_out_with(
         performed.entry = Some((number, inputs));
     }
     let Some((number, inputs)) = performed.entry.take() else {
-        return Err(abandon(log, "nothing was worked out to record".to_string()));
+        return Err(abandon(
+            log,
+            ui_text::tr!("history_actions.nothing_was_worked_out_to_record").to_string(),
+        ));
     };
 
     // Journal, snapshot entry, history, project file; the journal goes last.
@@ -705,7 +720,12 @@ pub fn carry_out_with(
     for entry in &log.entries()[start..] {
         match change_history::entry_line(entry) {
             Ok(line) => history_lines.push(line),
-            Err(e) => return Err(abandon(log, format!("an entry could not be written ({e})"))),
+            Err(e) => {
+                return Err(abandon(
+                    log,
+                    ui_text::tr!("history_actions.an_entry_could_not_be_written", e = e),
+                ))
+            }
         }
     }
     // ARC-08 / REL-10: the same envelope as every other save (format version and checksum).
@@ -715,7 +735,7 @@ pub fn carry_out_with(
         Err(e) => {
             return Err(abandon(
                 log,
-                format!("the project could not be written ({e})"),
+                ui_text::tr!("history_actions.the_project_could_not_be_written", e = e),
             ))
         }
     };
@@ -731,11 +751,8 @@ pub fn carry_out_with(
         // Whatever part was written is put back from the journal.
         let undone = rollback_journal::recover(dir, name);
         let reason = match undone {
-            Ok(_) => format!("it could not be written ({e})"),
-            Err(r) => format!(
-                "it could not be written ({e}), and putting back what was written failed too \
-                 ({r}); reopen the project to finish putting it back"
-            ),
+            Ok(_) => ui_text::tr!("history_actions.it_could_not_be_written", e = e),
+            Err(r) => ui_text::tr!("history_actions.it_could_not_be_written_and", e = e, r = r),
         };
         return Err(abandon(log, reason));
     }
@@ -764,11 +781,9 @@ pub fn carry_out_with(
 /// suppression is opened (TOR-06-1nZkFiD).
 pub fn interrupted_banner() -> ErrorBanner {
     ErrorBanner::new(
-        "The last session stopped in the middle of a roll-back or suppression. The project, its \
-         change history and its snapshots were put back to how they were before it began, and no \
-         part of it was applied.",
-        "Open History & Trust and do it again if you still want it.",
-        "Dismiss",
+        ui_text::tr!("history_actions.the_last_session_stopped_in_the"),
+        ui_text::tr!("history_actions.open_history_trust_and_do_it"),
+        ui_text::tr!("history_actions.dismiss"),
     )
 }
 
@@ -784,13 +799,9 @@ pub fn recover_interrupted(dir: &Path, name: &str) -> Result<bool, ErrorBanner> 
             Ok(true)
         }
         Err(e) => Err(ErrorBanner::new(
-            format!(
-                "A roll-back or suppression was interrupted, and putting the project back as it \
-                 was failed ({e}). The project was not opened."
-            ),
-            "Check the project folder is writable and the disk is not full, then open the \
-             project again: the journal is kept, so nothing is lost.",
-            "Dismiss",
+            ui_text::tr!("history_actions.a_roll_back_or_suppression_was", e = e),
+            ui_text::tr!("history_actions.check_the_project_folder_is_writable_2"),
+            ui_text::tr!("history_actions.dismiss"),
         )),
     }
 }

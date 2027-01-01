@@ -1,0 +1,5 @@
+the_probes_file_for_has_no = "the probes file for {field} has no data rows. Run the case longer, then try again"
+the_probes_file_for_names_no = "the probes file for {field} names no probe locations; is it a probes output?"
+no_probes_output_for_was_found = "no probes output for {field} was found. Turn on probes in Case Setup and run the case"
+a_probes_file_for_could_not = "a probes file for {field} could not be read ({e}). Try again"
+the_probes_output_for_has_no = "the probes output for {field} has no data rows. Run the case longer, then try again"

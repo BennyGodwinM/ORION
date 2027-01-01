@@ -1,0 +1,4 @@
+no_saved_state = "(no saved state)"
+orion_crash_report_version_build_time = "ORION crash report\nVersion: {env} (build {value})\nTime: {now}\n\nError\n{what}\n\nLog\n{log}\n\nState\n{tr}\n"
+thread = "thread {thread}: {info}"
+the_crash_report_could_not_be = "The crash report could not be written ({e})."

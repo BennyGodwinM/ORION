@@ -95,11 +95,10 @@ pub fn slice_point_values(
 ) -> Result<ValuedSlice, String> {
     mesh.check()?;
     if point_values.len() != mesh.points.len() {
-        return Err(format!(
-            "The point values do not match the mesh ({} values for {} points). Reload the \
-             results, then try again.",
-            point_values.len(),
-            mesh.points.len()
+        return Err(ui_text::tr!(
+            "post_processing.slice.the_point_values_do_not_match",
+            point_values = point_values.len(),
+            points = mesh.points.len()
         ));
     }
     let (slice, values) = slice_impl(mesh, plane, Some(point_values))?;

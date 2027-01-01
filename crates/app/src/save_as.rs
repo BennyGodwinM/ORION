@@ -13,6 +13,7 @@ use std::sync::{mpsc, Arc};
 
 /// The file name the Save As dialog suggests for a copy of project `name`.
 pub fn suggested_file_name(name: &str) -> String {
+    // not-ui-text: project file name
     format!("{} copy.orion.json", name.trim())
 }
 
@@ -43,12 +44,7 @@ pub fn destination_problem(dir: &Path, name: &str) -> Option<String> {
         || crate::project::record_files(dir, name)
             .iter()
             .any(|path| path.exists());
-    taken.then(|| {
-        format!(
-            "A project named '{name}' already exists in that folder (or its files are still \
-             there). Choose another name in File > Save As…."
-        )
-    })
+    taken.then(|| ui_text::tr!("save_as.a_project_named_already_exists_in", name = name))
 }
 
 /// REL-09: why a copy of `needed` bytes must not start on a disk with `free` bytes free (it
@@ -56,11 +52,10 @@ pub fn destination_problem(dir: &Path, name: &str) -> Option<String> {
 pub fn space_problem(free: u64, needed: u64) -> Option<String> {
     use project_store::disk_space::{format_gb, STOP_BELOW_BYTES};
     (free < needed.saturating_add(STOP_BELOW_BYTES)).then(|| {
-        format!(
-            "Only {} is free on that disk, and the copy needs {} plus 1 GB to spare. Free some \
-             space or choose another disk in File > Save As….",
-            format_gb(free),
-            format_gb(needed)
+        ui_text::tr!(
+            "save_as.only_is_free_on_that_disk",
+            free = format_gb(free),
+            needed = format_gb(needed)
         )
     })
 }
@@ -187,7 +182,7 @@ impl CopyJob {
     /// Waits for the copy to end (tests, and the exit path).
     pub fn wait(&self) -> CopyOutcome {
         self.done.recv().unwrap_or(CopyOutcome::Failed(
-            "the copy stopped unexpectedly".to_string(),
+            ui_text::tr!("save_as.the_copy_stopped_unexpectedly").to_string(),
         ))
     }
 }

@@ -89,7 +89,7 @@ fn file_problem(error: &PostProcessingError, fallback_file: &str) -> CaseLoadErr
     let PostProcessingError::File(e) = error else {
         return CaseLoadError::IncompleteFile {
             file: fallback_file.to_string(),
-            detail: "it ends early or holds a value that cannot be read".into(),
+            detail: ui_text::tr!("post_processing.case_loader.it_ends_early_or_holds_a").into(),
         };
     };
     let (file, detail) = (e.file.clone(), e.detail.clone());
@@ -169,8 +169,11 @@ pub fn result_times(case_dir: &Path) -> Vec<String> {
 
 /// Reads `application <name>;` from `system/controlDict`.
 pub fn read_solver_application(case_dir: &Path) -> Result<String, String> {
-    let text = std::fs::read_to_string(case_dir.join("system").join("controlDict"))
-        .map_err(|_| "system/controlDict could not be read".to_string())?;
+    let text =
+        std::fs::read_to_string(case_dir.join("system").join("controlDict")).map_err(|_| {
+            ui_text::tr!("post_processing.case_loader.system_controldict_could_not_be_read")
+                .to_string()
+        })?;
     strip_comments(&text)
         .lines()
         .find_map(|line| {
@@ -181,7 +184,10 @@ pub fn read_solver_application(case_dir: &Path) -> Result<String, String> {
             let name = rest.trim().trim_end_matches(';').trim();
             (!name.is_empty()).then(|| name.to_string())
         })
-        .ok_or_else(|| "system/controlDict has no application entry".to_string())
+        .ok_or_else(|| {
+            ui_text::tr!("post_processing.case_loader.system_controldict_has_no_application")
+                .to_string()
+        })
 }
 
 fn check(cancel: &AtomicBool) -> Result<(), CaseLoadError> {
@@ -239,7 +245,10 @@ pub fn load_case_at(
         poly_mesh::load_poly_mesh(case_dir).map_err(|e| file_problem(&e, "constant/polyMesh"))?;
 
     check(cancel)?;
-    let time_label = format!("the {time_name} time directory");
+    let time_label = ui_text::tr!(
+        "post_processing.case_loader.the_time_directory",
+        time_name = time_name
+    );
     let mut fields =
         field_reader::read_result_fields(&time_dir).map_err(|e| file_problem(&e, &time_label))?;
     fields.set_aside_mismatched_extras(poly_mesh.cell_centers.len());
@@ -263,7 +272,10 @@ pub fn load_case_at(
 
     let wall_check = match &derived.wall {
         Ok(samples) => crate::wall_treatment::check_case(case_dir, &time_name, samples),
-        Err(e) => Err(format!("No wall treatment check: y+ is {e}")),
+        Err(e) => Err(ui_text::tr!(
+            "post_processing.case_loader.no_wall_treatment_check_y_is",
+            e = e
+        )),
     };
 
     check(cancel)?;

@@ -13,22 +13,16 @@ use case_writer::icing::{
 use egui::Ui;
 use std::path::Path;
 
+// not-ui-text: section name, matched with options.csv
 pub const HEADING: &str = "Droplet tracking";
-pub const WRITE_LABEL: &str = "Write droplet files";
-pub const CHOOSE_LABEL: &str = "Choose case folder…";
-pub const NO_TARGET_TEXT: &str = "Choose the copy of the solved case the droplets are tracked \
-    in, then press Write droplet files.";
-pub const SAME_CASE_TEXT: &str = "That is the project's own case. Writing the droplet files \
-    there would replace its turbulence settings. Make a copy of the solved case and choose the \
-    copy.";
-pub const NO_MESH_TEXT: &str = "The chosen folder has no mesh (constant/polyMesh). Choose a copy \
-    of a case that has been meshed and solved.";
-pub const EXPORT_LABEL: &str = "Export ice shape";
-pub const NO_ICE_PATCH_TEXT: &str = "Enter the wall patch the ice grows on (the name from the \
-    mesh's boundary file) before writing the droplet files or exporting the ice shape.";
-pub const INTRO_TEXT: &str = "Droplets are tracked through the solved flow of the case folder. \
-    Set the icing condition, the flow and the release window. Then write the droplet files into a \
-    copy of the solved case and run the solver there.";
+pub const WRITE_LABEL: ui_text::Text = ui_text::text!("droplet_tracking.write_label");
+pub const CHOOSE_LABEL: ui_text::Text = ui_text::text!("droplet_tracking.choose_label");
+pub const NO_TARGET_TEXT: ui_text::Text = ui_text::text!("droplet_tracking.no_target_text");
+pub const SAME_CASE_TEXT: ui_text::Text = ui_text::text!("droplet_tracking.same_case_text");
+pub const NO_MESH_TEXT: ui_text::Text = ui_text::text!("droplet_tracking.no_mesh_text");
+pub const EXPORT_LABEL: ui_text::Text = ui_text::text!("droplet_tracking.export_label");
+pub const NO_ICE_PATCH_TEXT: ui_text::Text = ui_text::text!("droplet_tracking.no_ice_patch_text");
+pub const INTRO_TEXT: ui_text::Text = ui_text::text!("droplet_tracking.intro_text");
 
 const ENVELOPES: [IcingEnvelope; 4] = [
     IcingEnvelope::AppendixCContinuousMaximum,
@@ -113,13 +107,13 @@ fn number(name: &str, text: &str) -> Result<f64, String> {
         .parse::<f64>()
         .ok()
         .filter(|v| v.is_finite())
-        .ok_or_else(|| format!("{name} is not a number. Enter {name} as a number."))
+        .ok_or_else(|| ui_text::tr!("droplet_tracking.is_not_a_number_enter_as", name = name))
 }
 
 fn count(name: &str, text: &str) -> Result<usize, String> {
     text.trim()
         .parse::<usize>()
-        .map_err(|_| format!("{name} is not a whole number. Enter {name} as 1 or more."))
+        .map_err(|_| ui_text::tr!("droplet_tracking.is_not_a_whole_number_enter", name = name))
 }
 
 /// Three numbers separated by spaces or commas.
@@ -129,8 +123,9 @@ pub fn vec3(name: &str, text: &str) -> Result<[f64; 3], String> {
         .filter(|p| !p.is_empty())
         .collect();
     let [x, y, z] = parts[..] else {
-        return Err(format!(
-            "{name} needs 3 numbers (x y z). Write them like 1 0 0."
+        return Err(ui_text::tr!(
+            "droplet_tracking.needs_3_numbers_x_y_z",
+            name = name
         ));
     };
     Ok([number(name, x)?, number(name, y)?, number(name, z)?])
@@ -149,16 +144,46 @@ impl DropletForm {
                 f64::NAN
             }
         };
-        let lwc = take(number("The liquid water content", &self.lwc));
-        let mvd = take(number("The median volume diameter", &self.mvd));
-        let temperature = take(number("The temperature", &self.temperature));
-        let exposure = take(number("The exposure time", &self.exposure));
-        let speed = take(number("The free-stream speed", &self.speed));
-        let pressure = take(number("The pressure", &self.pressure));
-        let density = take(number("The droplet density", &self.density));
-        let depth = take(number("The case depth", &self.depth));
-        let delta_t = take(number("The time step", &self.delta_t));
-        let end_time = take(number("The end time", &self.end_time));
+        let lwc = take(number(
+            ui_text::tr!("droplet_tracking.the_liquid_water_content"),
+            &self.lwc,
+        ));
+        let mvd = take(number(
+            ui_text::tr!("droplet_tracking.the_median_volume_diameter"),
+            &self.mvd,
+        ));
+        let temperature = take(number(
+            ui_text::tr!("droplet_tracking.the_temperature"),
+            &self.temperature,
+        ));
+        let exposure = take(number(
+            ui_text::tr!("droplet_tracking.the_exposure_time"),
+            &self.exposure,
+        ));
+        let speed = take(number(
+            ui_text::tr!("droplet_tracking.the_free_stream_speed"),
+            &self.speed,
+        ));
+        let pressure = take(number(
+            ui_text::tr!("droplet_tracking.the_pressure"),
+            &self.pressure,
+        ));
+        let density = take(number(
+            ui_text::tr!("droplet_tracking.the_droplet_density"),
+            &self.density,
+        ));
+        let depth = take(number(
+            ui_text::tr!("droplet_tracking.the_case_depth"),
+            &self.depth,
+        ));
+        let delta_t = take(number(
+            ui_text::tr!("droplet_tracking.the_time_step"),
+            &self.delta_t,
+        ));
+        let end_time = take(number(
+            ui_text::tr!("droplet_tracking.the_end_time"),
+            &self.end_time,
+        ));
         let mut vector = |name: &str, text: &str| match vec3(name, text) {
             Ok(v) => v,
             Err(e) => {
@@ -166,24 +191,45 @@ impl DropletForm {
                 [f64::NAN; 3]
             }
         };
-        let direction = vector("The flow direction", &self.direction);
-        let gravity = vector("Gravity", &self.gravity);
-        let origin = vector("The window origin", &self.origin);
-        let u_extent = vector("The first window side", &self.u_extent);
+        let direction = vector(
+            ui_text::tr!("droplet_tracking.the_flow_direction"),
+            &self.direction,
+        );
+        let gravity = vector(ui_text::tr!("droplet_tracking.gravity"), &self.gravity);
+        let origin = vector(
+            ui_text::tr!("droplet_tracking.the_window_origin"),
+            &self.origin,
+        );
+        let u_extent = vector(
+            ui_text::tr!("droplet_tracking.the_first_window_side"),
+            &self.u_extent,
+        );
         let three_d = !self.v_extent.trim().is_empty();
         let v_extent = if three_d {
-            vector("The second window side", &self.v_extent)
+            vector(
+                ui_text::tr!("droplet_tracking.the_second_window_side"),
+                &self.v_extent,
+            )
         } else {
             [0.0; 3]
         };
         let release_velocity = if self.release_velocity.trim().is_empty() {
             None
         } else {
-            Some(vector("The release velocity", &self.release_velocity))
+            Some(vector(
+                ui_text::tr!("droplet_tracking.the_release_velocity"),
+                &self.release_velocity,
+            ))
         };
-        let u_count = count("The droplet count along the first side", &self.u_count);
+        let u_count = count(
+            ui_text::tr!("droplet_tracking.the_droplet_count_along_the_first"),
+            &self.u_count,
+        );
         let v_count = if three_d {
-            count("The droplet count along the second side", &self.v_count)
+            count(
+                ui_text::tr!("droplet_tracking.the_droplet_count_along_the_second"),
+                &self.v_count,
+            )
         } else {
             Ok(1)
         };
@@ -246,24 +292,27 @@ impl DropletForm {
             if patches.is_empty() {
                 return Err(NO_ICE_PATCH_TEXT.to_string());
             }
-            let density = number("The ice density", &self.ice_density)?;
+            let density = number(
+                ui_text::tr!("droplet_tracking.the_ice_density"),
+                &self.ice_density,
+            )?;
             let mut lines = Vec::new();
             for patch in &patches {
                 let shape = case_writer::ice_shape::accrete(&dir, patch, density)?;
                 let out = dir.join("ice-shape").join(patch);
                 shape.write_files(&out)?;
-                lines.push(format!(
-                    "{patch}: {} parcels stuck, {:.4e} kg of water, largest rime thickness {:.4e} m",
-                    shape.hits(),
-                    shape.water_mass_kg(),
-                    shape.max_thickness_m()
+                lines.push(ui_text::tr!(
+                    "droplet_tracking.parcels_stuck_kg_of_water_largest",
+                    patch = patch,
+                    hits = shape.hits(),
+                    water_mass_kg = format!("{:.4e}", shape.water_mass_kg()),
+                    max_thickness_m = format!("{:.4e}", shape.max_thickness_m())
                 ));
             }
-            Ok(format!(
-                "Wrote ice-shape/<patch>/ice-shape.csv, .stl and .json into the case folder. {} \
-                 {}",
-                ANALYTICAL_ICE_MARK,
-                lines.join("; ")
+            Ok(ui_text::tr!(
+                "droplet_tracking.wrote_ice_shape_patch_ice_shape",
+                value = ANALYTICAL_ICE_MARK,
+                value2 = lines.join("; ")
             ))
         })();
         let ok = result.is_ok();
@@ -305,12 +354,10 @@ impl DropletForm {
             });
         match result {
             Ok(case) => {
-                self.note = Some(Ok(format!(
-                    "Wrote the droplet files ({} parcels, {:.3e} kg of water) and \
-                     icing-condition.json into the case folder. Run uncoupledKinematicParcelFoam \
-                     there to track the droplets.",
-                    case.window.positions().len(),
-                    case.released_mass_kg()
+                self.note = Some(Ok(ui_text::tr!(
+                    "droplet_tracking.wrote_the_droplet_files_parcels_kg",
+                    positions = case.window.positions().len(),
+                    released_mass_kg = format!("{:.3e}", case.released_mass_kg())
                 )));
                 true
             }
@@ -356,7 +403,7 @@ impl DropletForm {
             ui.label(INTRO_TEXT);
             {
                 ui.horizontal_wrapped(|ui| {
-                    let l = ui.label("Icing envelope");
+                    let l = ui.label(ui_text::tr!("droplet_tracking.icing_envelope"));
                     egui::ComboBox::from_id_source("droplet_envelope")
                         .selected_text(self.envelope.label())
                         .show_ui(ui, |ui| {
@@ -372,29 +419,62 @@ impl DropletForm {
                         })
                         .response
                         .labelled_by(l.id)
-                        .on_hover_text(crate::widgets::choose_hover("Icing envelope"));
+                        .on_hover_text(crate::widgets::choose_hover(ui_text::tr!(
+                            "droplet_tracking.icing_envelope"
+                        )));
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "study.droplet_condition");
                 });
                 ui.horizontal_wrapped(|ui| {
                     field(
                         ui,
-                        "Liquid water content (g/m3)",
+                        ui_text::tr!("droplet_tracking.liquid_water_content_g_m3"),
                         &mut self.lwc,
                         "0.5",
                         50.0,
                     );
-                    field(ui, "Median volume diameter (um)", &mut self.mvd, "20", 50.0);
-                    field(ui, "Temperature (degC)", &mut self.temperature, "-10", 50.0);
-                    field(ui, "Exposure time (s)", &mut self.exposure, "60", 50.0);
+                    field(
+                        ui,
+                        ui_text::tr!("droplet_tracking.median_volume_diameter_um"),
+                        &mut self.mvd,
+                        "20",
+                        50.0,
+                    );
+                    field(
+                        ui,
+                        ui_text::tr!("droplet_tracking.temperature_degc"),
+                        &mut self.temperature,
+                        "-10",
+                        50.0,
+                    );
+                    field(
+                        ui,
+                        ui_text::tr!("droplet_tracking.exposure_time_s"),
+                        &mut self.exposure,
+                        "60",
+                        50.0,
+                    );
                 });
             }
             {
                 ui.horizontal_wrapped(|ui| {
-                    field(ui, "Free-stream speed (m/s)", &mut self.speed, "50", 60.0);
-                    field(ui, "Flow direction (-)", &mut self.direction, "1 0 0", 80.0);
                     field(
                         ui,
-                        "Static pressure (Pa)",
+                        ui_text::tr!("droplet_tracking.free_stream_speed_m_s"),
+                        &mut self.speed,
+                        "50",
+                        60.0,
+                    );
+                    field(
+                        ui,
+                        ui_text::tr!("droplet_tracking.flow_direction"),
+                        &mut self.direction,
+                        "1 0 0",
+                        80.0,
+                    );
+                    field(
+                        ui,
+                        ui_text::tr!("droplet_tracking.static_pressure_pa"),
                         &mut self.pressure,
                         "101325",
                         70.0,
@@ -405,62 +485,94 @@ impl DropletForm {
                 ui.horizontal_wrapped(|ui| {
                     field(
                         ui,
-                        "Window origin (m)",
+                        ui_text::tr!("droplet_tracking.window_origin_m"),
                         &mut self.origin,
                         "-0.2 -0.1 0",
                         100.0,
                     );
-                    field(ui, "First side (m)", &mut self.u_extent, "0 0.2 0", 100.0);
                     field(
                         ui,
-                        "Droplets along it (count)",
+                        ui_text::tr!("droplet_tracking.first_side_m"),
+                        &mut self.u_extent,
+                        "0 0.2 0",
+                        100.0,
+                    );
+                    field(
+                        ui,
+                        ui_text::tr!("droplet_tracking.droplets_along_it_count"),
                         &mut self.u_count,
                         "20",
                         40.0,
                     );
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "study.droplet_window");
                 });
                 ui.horizontal_wrapped(|ui| {
                     field(
                         ui,
-                        "Second side (m, 3D only)",
+                        ui_text::tr!("droplet_tracking.second_side_m_3d_only"),
                         &mut self.v_extent,
                         "0 0 0.2",
                         100.0,
                     );
                     field(
                         ui,
-                        "Droplets along it (count)",
+                        ui_text::tr!("droplet_tracking.droplets_along_it_count"),
                         &mut self.v_count,
                         "1",
                         40.0,
                     );
-                    field(ui, "Case depth (m, 2D)", &mut self.depth, "1", 40.0);
-                });
-                ui.horizontal_wrapped(|ui| {
-                    field(ui, "Time step (s)", &mut self.delta_t, "1e-4", 60.0);
-                    field(ui, "End time (s)", &mut self.end_time, "0.1", 60.0);
-                    field(ui, "Gravity (m/s2)", &mut self.gravity, "0 0 0", 80.0);
                     field(
                         ui,
-                        "Droplet density (kg/m3)",
+                        ui_text::tr!("droplet_tracking.case_depth_m_2d"),
+                        &mut self.depth,
+                        "1",
+                        40.0,
+                    );
+                });
+                ui.horizontal_wrapped(|ui| {
+                    field(
+                        ui,
+                        ui_text::tr!("droplet_tracking.time_step_s"),
+                        &mut self.delta_t,
+                        "1e-4",
+                        60.0,
+                    );
+                    field(
+                        ui,
+                        ui_text::tr!("droplet_tracking.end_time_s"),
+                        &mut self.end_time,
+                        "0.1",
+                        60.0,
+                    );
+                    field(
+                        ui,
+                        ui_text::tr!("droplet_tracking.gravity_m_s2"),
+                        &mut self.gravity,
+                        "0 0 0",
+                        80.0,
+                    );
+                    field(
+                        ui,
+                        ui_text::tr!("droplet_tracking.droplet_density_kg_m3"),
                         &mut self.density,
                         "1000",
                         60.0,
                     );
                     field(
                         ui,
-                        "Release velocity (m/s, empty = free stream)",
+                        ui_text::tr!("droplet_tracking.release_velocity_m_s_empty_free"),
                         &mut self.release_velocity,
                         "",
                         80.0,
                     );
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "study.droplet_tracking");
                 });
             }
             if let Some(lines) = self.record() {
                 ui.add_space(4.0);
-                ui.strong("Icing condition record");
+                ui.strong(ui_text::tr!("droplet_tracking.icing_condition_record"));
                 for line in lines {
                     ui.label(line);
                 }
@@ -468,24 +580,32 @@ impl DropletForm {
             ui.horizontal_wrapped(|ui| {
                 field(
                     ui,
-                    "Ice-shape wall patches (names, to record the hits)",
+                    ui_text::tr!("droplet_tracking.ice_shape_wall_patches_names_to"),
                     &mut self.ice_patches,
                     "cylinder",
                     120.0,
                 );
                 field(
                     ui,
-                    "Ice density (kg/m3)",
+                    ui_text::tr!("droplet_tracking.ice_density_kg_m3"),
                     &mut self.ice_density,
                     "880",
                     50.0,
                 );
             });
             ui.horizontal_wrapped(|ui| {
-                field(ui, "Case folder", &mut self.target, "", 320.0);
+                field(
+                    ui,
+                    ui_text::tr!("droplet_tracking.case_folder"),
+                    &mut self.target,
+                    "",
+                    320.0,
+                );
                 if ui
                     .button(CHOOSE_LABEL)
-                    .on_hover_text("Choose the case folder to write into")
+                    .on_hover_text(ui_text::tr!(
+                        "droplet_tracking.choose_the_case_folder_to_write"
+                    ))
                     .clicked()
                 {
                     self.choose_request = true;
@@ -493,7 +613,9 @@ impl DropletForm {
             });
             if ui
                 .button(WRITE_LABEL)
-                .on_hover_text("Write the cloud files and the condition record into the case")
+                .on_hover_text(ui_text::tr!(
+                    "droplet_tracking.write_the_cloud_files_and_the"
+                ))
                 .clicked()
             {
                 written = self.write(own_case);
@@ -511,10 +633,7 @@ impl DropletForm {
             }
             if ui
                 .button(EXPORT_LABEL)
-                .on_hover_text(
-                    "After the solver has run in the case folder, grow the rime ice shape from the \
-                     droplet hits. Write it as CSV, STL and JSON",
-                )
+                .on_hover_text(ui_text::tr!("droplet_tracking.after_the_solver_has_run_in"))
                 .clicked()
             {
                 self.export_ice_shape(own_case);

@@ -63,9 +63,9 @@ pub fn parse(text: &str) -> Result<Vec<Topic>, String> {
                 paragraph.push_str(line.trim());
             }
         } else if !line.trim().is_empty() {
-            return Err(format!(
-                "line {}: text before the first '# Title' line",
-                n + 1
+            return Err(ui_text::tr!(
+                "help_page.line_text_before_the_first_title",
+                n = n + 1
             ));
         }
     }
@@ -75,9 +75,9 @@ pub fn parse(text: &str) -> Result<Vec<Topic>, String> {
     }
     for t in &topics {
         if t.module.is_empty() || t.paragraphs.is_empty() {
-            return Err(format!(
-                "topic '{}' needs a 'module:' line and some text",
-                t.title
+            return Err(ui_text::tr!(
+                "help_page.topic_needs_a_module_line_and",
+                title = t.title
             ));
         }
     }
@@ -171,7 +171,7 @@ pub struct HelpWindow {
 }
 
 /// The window's title and heading.
-pub const HELP_TITLE: &str = "Help";
+pub const HELP_TITLE: ui_text::Text = ui_text::text!("help_page.help_title");
 
 impl HelpWindow {
     /// Opens the window with the cursor in the search box.
@@ -191,15 +191,15 @@ impl HelpWindow {
             .collapsible(false)
             .default_width(780.0)
             .show(ctx, |ui| {
-                let label = ui.label("Search help");
+                let label = ui.label(ui_text::tr!("help_page.search_help"));
                 let field = ui
                     .add(
                         egui::TextEdit::singleline(&mut self.query)
-                            .hint_text("A word, such as residual, wrap or undo")
+                            .hint_text(ui_text::tr!("help_page.a_word_such_as_residual_wrap"))
                             .desired_width(f32::INFINITY),
                     )
                     .labelled_by(label.id)
-                    .on_hover_text("Type words to list the matching topics");
+                    .on_hover_text(ui_text::tr!("help_page.type_words_to_list_the_matching"));
                 if std::mem::take(&mut self.focus_search) {
                     field.request_focus();
                 }
@@ -209,9 +209,9 @@ impl HelpWindow {
                 }
                 ui.add_space(4.0);
                 if found.is_empty() {
-                    ui.label(format!(
-                        "No topic matches \"{}\". Try one word, or a name of a screen such as Mesh.",
-                        self.query.trim()
+                    ui.label(ui_text::tr!(
+                        "help_page.no_topic_matches_try_one_word",
+                        query = self.query.trim()
                     ));
                 }
                 let chosen = found.get(self.selected).copied();
@@ -229,7 +229,7 @@ impl HelpWindow {
                                         row == self.selected,
                                         format!("{}: {}", t.module, t.title),
                                     )
-                                    .on_hover_text("Show this topic");
+                                    .on_hover_text(ui_text::tr!("help_page.show_this_topic"));
                                     if r.clicked() {
                                         self.selected = row;
                                     }
@@ -257,8 +257,8 @@ impl HelpWindow {
                 });
                 ui.separator();
                 if ui
-                    .button("Close")
-                    .on_hover_text("Close the help (Escape)")
+                    .button(ui_text::tr!("help_page.close"))
+                    .on_hover_text(ui_text::tr!("help_page.close_the_help_escape"))
                     .clicked()
                 {
                     self.open = false;

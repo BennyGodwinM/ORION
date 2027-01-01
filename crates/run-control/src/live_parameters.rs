@@ -33,9 +33,11 @@ impl LiveParameter {
     /// The label on screen, and the change-history field name.
     pub fn label(self) -> &'static str {
         match self {
-            LiveParameter::EndTime => "Run end time",
-            LiveParameter::WriteInterval => "Run write interval",
-            LiveParameter::DeltaT => "Run time step",
+            LiveParameter::EndTime => ui_text::tr!("run_control.live_parameters.run_end_time"),
+            LiveParameter::WriteInterval => {
+                ui_text::tr!("run_control.live_parameters.run_write_interval")
+            }
+            LiveParameter::DeltaT => ui_text::tr!("run_control.live_parameters.run_time_step"),
         }
     }
 }
@@ -61,21 +63,25 @@ fn top_level_value(text: &str, keyword: &str) -> Option<String> {
 /// write interval is a whole number of steps. The error names the problem and the fix.
 pub fn validate(parameter: LiveParameter, text: &str, write_control: &str) -> Result<f64, String> {
     let label = parameter.label();
-    let value: f64 = text
-        .trim()
-        .parse()
-        .map_err(|_| format!("{label} must be a number. Enter a positive number, e.g. 2000."))?;
+    let value: f64 = text.trim().parse().map_err(|_| {
+        ui_text::tr!(
+            "run_control.live_parameters.must_be_a_number_enter_a",
+            label = label
+        )
+    })?;
     if !value.is_finite() || value <= 0.0 {
-        return Err(format!(
-            "{label} must be greater than 0. Enter a positive number, e.g. 2000."
+        return Err(ui_text::tr!(
+            "run_control.live_parameters.must_be_greater_than_0_enter",
+            label = label
         ));
     }
     if parameter == LiveParameter::WriteInterval
         && write_control == "timeStep"
         && value.fract() != 0.0
     {
-        return Err(format!(
-            "{label} counts time steps here, so it must be a whole number. Enter e.g. 100."
+        return Err(ui_text::tr!(
+            "run_control.live_parameters.counts_time_steps_here_so_it",
+            label = label
         ));
     }
     Ok(value)
@@ -91,7 +97,10 @@ pub fn apply(
 ) -> Result<Vec<LiveChange>, String> {
     let path = case_dir.join("system/controlDict");
     let mut text = std::fs::read_to_string(&path).map_err(|e| {
-        format!("the case's system/controlDict could not be read ({e}). Check the case folder.")
+        ui_text::tr!(
+            "run_control.live_parameters.the_case_s_system_controldict_could",
+            e = e
+        )
     })?;
     let write_control = top_level_value(&text, "writeControl").unwrap_or_default();
     let mut parsed = Vec::with_capacity(values.len());
@@ -120,7 +129,10 @@ pub fn apply(
         None => append_entry(text, "runTimeModifiable", "true"),
     };
     project_store::atomic_write::atomic_write(&path, text.as_bytes()).map_err(|e| {
-        format!("the new run parameters could not be written ({e}). Check the disk is not full.")
+        ui_text::tr!(
+            "run_control.live_parameters.the_new_run_parameters_could_not",
+            e = e
+        )
     })?;
     Ok(changes)
 }

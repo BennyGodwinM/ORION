@@ -20,9 +20,9 @@ impl RunNotice {
     /// The toast's title.
     pub fn title(self) -> &'static str {
         match self {
-            RunNotice::Converged => "ORION: run converged",
-            RunNotice::Finished => "ORION: run finished",
-            RunNotice::Failed => "ORION: run failed",
+            RunNotice::Converged => ui_text::tr!("run_notification.orion_run_converged"),
+            RunNotice::Finished => ui_text::tr!("run_notification.orion_run_finished"),
+            RunNotice::Failed => ui_text::tr!("run_notification.orion_run_failed"),
         }
     }
 
@@ -30,21 +30,22 @@ impl RunNotice {
     pub fn body(self, project: &str) -> String {
         let project = project.trim();
         let project = if project.is_empty() {
-            "The project"
+            ui_text::tr!("run_notification.the_project")
         } else {
             project
         };
         match self {
-            RunNotice::Converged => format!(
-                "{project}: the solver met its convergence criteria. Open ORION to see the results."
+            RunNotice::Converged => ui_text::tr!(
+                "run_notification.the_solver_met_its_convergence_criteria",
+                project = project
             ),
-            RunNotice::Finished => format!(
-                "{project}: the solver reached its end time without meeting the convergence \
-                 criteria. Open ORION to check the residuals."
+            RunNotice::Finished => ui_text::tr!(
+                "run_notification.the_solver_reached_its_end_time",
+                project = project
             ),
-            RunNotice::Failed => format!(
-                "{project}: the solver stopped with an error. Open ORION > Run & Monitor to \
-                 read the log."
+            RunNotice::Failed => ui_text::tr!(
+                "run_notification.the_solver_stopped_with_an_error",
+                project = project
             ),
         }
     }
@@ -83,7 +84,7 @@ fn show(title: &str, body: &str, sound: bool) {
     let mut toast = notify_rust::Notification::new();
     toast.summary(title).body(body);
     if sound {
-        toast.sound_name("Default");
+        toast.sound_name(ui_text::tr!("run_notification.default"));
     }
     if let Err(e) = toast.show() {
         tracing::warn!("the run notification could not be shown: {e}");

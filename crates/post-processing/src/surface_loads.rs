@@ -86,7 +86,10 @@ pub fn surface_loads(
     inputs: &LoadInputs,
 ) -> Result<SurfaceLoads, String> {
     if inputs.p.len() != mesh.cell_centers.len() {
-        return Err("the pressure field does not match the mesh; reload the results".into());
+        return Err(ui_text::tr!(
+            "post_processing.surface_loads.the_pressure_field_does_not_match"
+        )
+        .into());
     }
     let names: Vec<String> = if patches.is_empty() {
         mesh.wall_faces.keys().cloned().collect()
@@ -94,16 +97,18 @@ pub fn surface_loads(
         patches.to_vec()
     };
     if names.is_empty() {
-        return Err("the case has no wall patch to export loads for".into());
+        return Err(
+            ui_text::tr!("post_processing.surface_loads.the_case_has_no_wall_patch").into(),
+        );
     }
     let mut faces = Vec::new();
     for name in &names {
         let wall = mesh.wall_faces.get(name).ok_or_else(|| {
             let have: Vec<&str> = mesh.wall_faces.keys().map(String::as_str).collect();
-            format!(
-                "'{name}' is not a wall patch of the case (wall patches: {}). Choose one of them \
-                 with --patches",
-                have.join(", ")
+            ui_text::tr!(
+                "post_processing.surface_loads.is_not_a_wall_patch_of",
+                name = name,
+                have = have.join(", ")
             )
         })?;
         let shear = inputs
@@ -111,16 +116,15 @@ pub fn surface_loads(
             .and_then(|m| m.get(name))
             .filter(|s| s.len() == wall.len());
         if inputs.wall_shear_stress.is_some() && shear.is_none() {
-            return Err(format!(
-                "the wallShearStress field has no matching values for patch '{name}'. Re-run \
-                 wallShearStress for the final time or remove the field"
+            return Err(ui_text::tr!(
+                "post_processing.surface_loads.the_wallshearstress_field_has_no_matching",
+                name = name
             ));
         }
         for (i, f) in wall.iter().enumerate() {
-            let p = inputs
-                .p
-                .get(f.owner_cell)
-                .ok_or("a wall face has an owner cell outside the pressure field")?;
+            let p = inputs.p.get(f.owner_cell).ok_or(ui_text::tr!(
+                "post_processing.surface_loads.a_wall_face_has_an_owner"
+            ))?;
             let pressure_pa = (p - inputs.p_ref) * inputs.scale;
             let area_vector = f.normal.map(|n| n * f.area);
             let force_pressure = area_vector.map(|a| a * pressure_pa);
@@ -177,6 +181,7 @@ impl SurfaceLoads {
             out.push_str(c);
             out.push('\n');
         }
+        // not-ui-text: CSV header
         out.push_str("face,patch,x,y,z,ax,ay,az,p,fx,fy,fz\n");
         for (i, f) in self.faces.iter().enumerate() {
             let force = f.force();
@@ -262,10 +267,14 @@ pub fn sectional_loads(
     params: &SectionParams,
 ) -> Result<SectionalLoads, String> {
     if params.axis > 2 || params.sections == 0 {
-        return Err("sections must be at least 1 and the axis x, y or z".into());
+        return Err(
+            ui_text::tr!("post_processing.surface_loads.sections_must_be_at_least_1").into(),
+        );
     }
     if loads.faces.is_empty() {
-        return Err("there are no wall faces to cut into sections".into());
+        return Err(
+            ui_text::tr!("post_processing.surface_loads.there_are_no_wall_faces_to").into(),
+        );
     }
     let ax = params.axis;
     let (lo, hi) = loads
@@ -275,10 +284,10 @@ pub fn sectional_loads(
             (lo.min(f.centre[ax]), hi.max(f.centre[ax]))
         });
     if !lo.is_finite() || !hi.is_finite() || hi <= lo {
-        return Err(
-            "the chosen patches have no extent along that axis. Choose another axis with --axis"
-                .into(),
-        );
+        return Err(ui_text::tr!(
+            "post_processing.surface_loads.the_chosen_patches_have_no_extent"
+        )
+        .into());
     }
     let n = params.sections;
     let width = (hi - lo) / n as f64;
@@ -302,7 +311,9 @@ pub fn sectional_loads(
         if m > 0.0 {
             params.chord_dir.map(|c| c / m)
         } else {
-            return Err("the chord direction is zero".into());
+            return Err(
+                ui_text::tr!("post_processing.surface_loads.the_chord_direction_is_zero").into(),
+            );
         }
     };
     let mut members: Vec<Vec<usize>> = vec![Vec::new(); n];
@@ -381,9 +392,7 @@ pub fn sectional_loads(
         || dot(err_m, err_m).sqrt() > SUM_TOLERANCE * scale_m
     {
         return Err(
-            "the sectional loads do not add up to the surface total (an internal error); \
-             report it with the case"
-                .into(),
+            ui_text::tr!("post_processing.surface_loads.the_sectional_loads_do_not_add").into(),
         );
     }
     Ok(SectionalLoads {
@@ -407,6 +416,7 @@ impl SectionalLoads {
             out.push('\n');
         }
         out.push_str(
+            // not-ui-text: CSV header
             "section,axis_min_m,axis_max_m,station_m,width_m,faces,fx,fy,fz,mx,my,mz,\
              normal_force_per_m,chord_m\n",
         );
@@ -446,22 +456,21 @@ pub fn read_wall_shear_stress(
         return Ok(None);
     }
     let text = crate::foam_files::read_boundary_field_text(&path).map_err(|e| {
-        format!(
-            "the wallShearStress field could not be read ({}). Re-run wallShearStress or \
-             remove the field",
-            e.problem()
+        ui_text::tr!(
+            "post_processing.surface_loads.the_wallshearstress_field_could_not_be",
+            problem = e.problem()
         )
     })?;
     let text = crate::poly_mesh::strip_comments(&text);
-    let bf = text
-        .find("boundaryField")
-        .ok_or("the wallShearStress field has no boundaryField. Re-run wallShearStress")?;
+    let bf = text.find("boundaryField").ok_or(ui_text::tr!(
+        "post_processing.surface_loads.the_wallshearstress_field_has_no"
+    ))?;
     let mut out = BTreeMap::new();
     for name in patches {
         let values = patch_values(&text[bf..], name).ok_or_else(|| {
-            format!(
-                "the wallShearStress field has no readable values for patch '{name}'. Re-run \
-                 wallShearStress or remove the field"
+            ui_text::tr!(
+                "post_processing.surface_loads.the_wallshearstress_field_has_no_readable",
+                name = name
             )
         })?;
         out.insert(name.clone(), values);

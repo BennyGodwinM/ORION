@@ -1,0 +1,5 @@
+recent_projects = "Recent projects"
+in = "in {folder}"
+missing = "{entry} (missing)"
+was_in = "was in {folder}"
+remove_from_list = "Remove from list"

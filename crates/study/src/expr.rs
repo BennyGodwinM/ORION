@@ -129,7 +129,7 @@ fn tokenize(text: &str) -> Result<Vec<Token>, String> {
             let text: String = chars[start..i].iter().collect();
             let value: f64 = text
                 .parse()
-                .map_err(|_| format!("'{text}' is not a number"))?;
+                .map_err(|_| ui_text::tr!("study.expr.is_not_a_number", text = text))?;
             tokens.push(Token::Number(value));
         } else if c.is_ascii_alphabetic() || c == '_' {
             let start = i;
@@ -143,7 +143,12 @@ fn tokenize(text: &str) -> Result<Vec<Token>, String> {
                 '(' => Token::Open,
                 ')' => Token::Close,
                 ',' => Token::Comma,
-                _ => return Err(format!("'{c}' cannot be used in an expression")),
+                _ => {
+                    return Err(ui_text::tr!(
+                        "study.expr.cannot_be_used_in_an_expression",
+                        c = c
+                    ))
+                }
             });
             i += 1;
         }
@@ -223,7 +228,10 @@ impl Parser {
             Some(Token::Name(name)) => {
                 if let Some(Token::Open) = self.peek() {
                     let Some(func) = Func::from_name(&name) else {
-                        return Err(format!("'{name}' is not a known function"));
+                        return Err(ui_text::tr!(
+                            "study.expr.is_not_a_known_function",
+                            name = name
+                        ));
                     };
                     self.at += 1;
                     let mut args = vec![self.sum()?];
@@ -233,22 +241,25 @@ impl Parser {
                     }
                     match self.next() {
                         Some(Token::Close) => {}
-                        _ => return Err(format!("'{name}(' is missing its ')'")),
+                        _ => return Err(ui_text::tr!("study.expr.is_missing_its", name = name)),
                     }
                     if args.len() != func.arity() {
-                        return Err(format!(
-                            "{}() takes {} value{}, not {}",
-                            func.name(),
-                            func.arity(),
-                            if func.arity() == 1 { "" } else { "s" },
-                            args.len()
+                        return Err(ui_text::tr!(
+                            "study.expr.takes_value_not",
+                            func = func.name(),
+                            arity = func.arity(),
+                            else_value = if func.arity() == 1 { "" } else { "s" },
+                            args = args.len()
                         ));
                     }
                     Ok(Expr::Call(func, args))
                 } else if name == "pi" {
                     Ok(Expr::Number(std::f64::consts::PI))
                 } else if Func::from_name(&name).is_some() {
-                    Err(format!("{name} needs a value in brackets, as in {name}(x)"))
+                    Err(ui_text::tr!(
+                        "study.expr.needs_a_value_in_brackets_as",
+                        name = name
+                    ))
                 } else {
                     Ok(Expr::Name(name))
                 }
@@ -257,15 +268,17 @@ impl Parser {
                 let inner = self.sum()?;
                 match self.next() {
                     Some(Token::Close) => Ok(inner),
-                    _ => Err("a '(' is missing its ')'".to_string()),
+                    _ => Err(ui_text::tr!("study.expr.a_is_missing_its").to_string()),
                 }
             }
-            Some(Token::Close) => Err("there is a ')' with no '(' before it".to_string()),
-            Some(Token::Comma) => {
-                Err("a ',' can only separate the values of min or max".to_string())
+            Some(Token::Close) => {
+                Err(ui_text::tr!("study.expr.there_is_a_with_no_before").to_string())
             }
-            Some(Token::Op(c)) => Err(format!("'{c}' needs a value before it")),
-            None => Err("the expression ends too early".to_string()),
+            Some(Token::Comma) => {
+                Err(ui_text::tr!("study.expr.a_can_only_separate_the_values").to_string())
+            }
+            Some(Token::Op(c)) => Err(ui_text::tr!("study.expr.needs_a_value_before_it", c = c)),
+            None => Err(ui_text::tr!("study.expr.the_expression_ends_too_early").to_string()),
         }
     }
 }
@@ -275,15 +288,17 @@ impl Expr {
     pub fn parse(text: &str) -> Result<Expr, String> {
         let tokens = tokenize(text)?;
         if tokens.is_empty() {
-            return Err("the expression is empty".to_string());
+            return Err(ui_text::tr!("study.expr.the_expression_is_empty").to_string());
         }
         let mut parser = Parser { tokens, at: 0 };
         let expr = parser.sum()?;
         match parser.peek() {
             None => Ok(expr),
-            Some(Token::Close) => Err("there is a ')' with no '(' before it".to_string()),
+            Some(Token::Close) => {
+                Err(ui_text::tr!("study.expr.there_is_a_with_no_before").to_string())
+            }
             Some(_) => {
-                Err("two values follow each other with no operator between them".to_string())
+                Err(ui_text::tr!("study.expr.two_values_follow_each_other_with").to_string())
             }
         }
     }
@@ -315,9 +330,8 @@ impl Expr {
     pub fn eval(&self, lookup: &dyn Fn(&str) -> Option<f64>) -> Result<f64, String> {
         let v = match self {
             Expr::Number(v) => *v,
-            Expr::Name(n) => {
-                lookup(n).ok_or_else(|| format!("there is no parameter named '{n}'"))?
-            }
+            Expr::Name(n) => lookup(n)
+                .ok_or_else(|| ui_text::tr!("study.expr.there_is_no_parameter_named", n = n))?,
             Expr::Neg(e) => -e.eval(lookup)?,
             Expr::Binary(op, a, b) => {
                 let (a, b) = (a.eval(lookup)?, b.eval(lookup)?);
@@ -327,7 +341,8 @@ impl Expr {
                     Op::Mul => a * b,
                     Op::Div => {
                         if b == 0.0 {
-                            return Err("the expression divides by zero".to_string());
+                            return Err(ui_text::tr!("study.expr.the_expression_divides_by_zero")
+                                .to_string());
                         }
                         a / b
                     }
@@ -353,7 +368,7 @@ impl Expr {
         if v.is_finite() {
             Ok(v)
         } else {
-            Err("the expression does not give a finite number".to_string())
+            Err(ui_text::tr!("study.expr.the_expression_does_not_give_a").to_string())
         }
     }
 }

@@ -1,0 +1,6 @@
+header = "# ORION case setup. Plain TOML, one setting per line: compare two setups with any text tool.\n"
+the_setup_could_not_be_written = "the setup could not be written as text ({e})"
+it_is_not_valid_toml = "it is not valid TOML ({message})"
+it_is_case_setup_format_and = "it is case setup format {v}, and this ORION reads format {FORMAT_VERSION}. Export it again from this version of ORION"
+it_is_not_an_orion_case = "it is not an ORION case setup (no orion_case_setup line)"
+a_setting_cannot_be_read = "a setting cannot be read ({message})"

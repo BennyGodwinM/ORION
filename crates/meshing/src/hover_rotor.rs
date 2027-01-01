@@ -306,45 +306,42 @@ impl HoverSpec {
         .all(pos)
         {
             out.push(
-                "Radius, chord, rotation rate, density and viscosity must be positive. Enter SI values."
-                    .into(),
+                ui_text::tr!("meshing.hover_rotor.radius_chord_rotation_rate_density_and").into(),
             );
             return out;
         }
         if !(0.0..0.5).contains(&self.root_fraction) {
-            out.push("The blade root must lie between 0 and 0.5 of the radius. Enter 0.1.".into());
+            out.push(ui_text::tr!("meshing.hover_rotor.the_blade_root_must_lie_between").into());
         }
         if !(1..=8).contains(&self.blades) {
-            out.push("Use 1 to 8 blades.".into());
+            out.push(ui_text::tr!("meshing.hover_rotor.use_1_to_8_blades").into());
         }
         if self.collective_deg.abs() > 30.0 || self.precone_deg.abs() > 10.0 {
             out.push(
-                "Keep the collective pitch within 30 degrees and the precone within 10 degrees."
-                    .into(),
+                ui_text::tr!("meshing.hover_rotor.keep_the_collective_pitch_within_30").into(),
             );
         }
         if self.chord_m > 0.5 * self.radius_m {
-            out.push("The chord is more than half the radius. Enter a slender blade.".into());
+            out.push(ui_text::tr!("meshing.hover_rotor.the_chord_is_more_than_half").into());
         }
         if self.edge_levels > 3 {
-            out.push("Use 0 to 3 extra edge refinement levels. Enter 2.".into());
+            out.push(ui_text::tr!("meshing.hover_rotor.use_0_to_3_extra_edge").into());
         }
         if !(3..=6).contains(&self.surface_level) {
-            out.push("The blade surface refinement level must be 3 to 6. Enter 5.".into());
-        }
-        if self.layers > 12 || !pos(self.first_layer_m) || self.first_layer_m > 0.01 {
             out.push(
-                "Use 0 to 12 prism layers with a first layer thickness between 0 and 10 mm. Enter 6 layers of 0.4 mm."
-                    .into(),
+                ui_text::tr!("meshing.hover_rotor.the_blade_surface_refinement_level_must").into(),
             );
         }
+        if self.layers > 12 || !pos(self.first_layer_m) || self.first_layer_m > 0.01 {
+            out.push(ui_text::tr!("meshing.hover_rotor.use_0_to_12_prism_layers").into());
+        }
         if self.iterations < 100 {
-            out.push("Run at least 100 iterations.".into());
+            out.push(ui_text::tr!("meshing.hover_rotor.run_at_least_100_iterations").into());
         }
         if self.tip_speed_m_s() > 0.6 * 340.0 {
-            out.push(format!(
-                "The tip speed is {:.0} m/s: the incompressible solver is for tip Mach numbers below 0.6. Lower the rotation rate.",
-                self.tip_speed_m_s()
+            out.push(ui_text::tr!(
+                "meshing.hover_rotor.the_tip_speed_is_m_s",
+                tip_speed_m_s = format!("{:.0}", self.tip_speed_m_s())
             ));
         }
         out
@@ -426,17 +423,22 @@ pub fn blade_stl(spec: &HoverSpec, index: u32) -> String {
         }
     }
     let name = format!("blade{}", index + 1);
+    // not-ui-text: STL file syntax
     let mut s = format!("solid {name}\n");
     for t in &tris {
+        // not-ui-text: STL file syntax
         s.push_str(" facet normal 0 0 0\n  outer loop\n");
         for p in t {
             s.push_str(&format!(
+                // not-ui-text: STL file syntax
                 "   vertex {:.7e} {:.7e} {:.7e}\n",
                 p[0], p[1], p[2]
             ));
         }
+        // not-ui-text: STL file syntax
         s.push_str("  endloop\n endfacet\n");
     }
+    // not-ui-text: STL file syntax
     s.push_str(&format!("endsolid {name}\n"));
     s
 }
@@ -512,6 +514,7 @@ pub fn write_case(dir: &Path, spec: &HoverSpec) -> Result<(), Vec<String>> {
         ),
     ))?;
     let names: Vec<String> = (1..=spec.blades).map(|k| format!("blade{k}")).collect();
+    // not-ui-text: OpenFOAM dictionary text
     let stl_list: String = names.iter().map(|n| format!("\"{n}.stl\" ")).collect();
     let mut feat = String::new();
     for (k, n) in names.iter().enumerate() {
@@ -624,8 +627,10 @@ pub fn write_case(dir: &Path, spec: &HoverSpec) -> Result<(), Vec<String>> {
         ),
     ))?;
     let u_scheme = if spec.second_order {
+        // not-ui-text: OpenFOAM dictionary text
         "bounded Gauss linearUpwind grad(U)"
     } else {
+        // not-ui-text: OpenFOAM dictionary text
         "bounded Gauss upwind"
     };
     one(write(

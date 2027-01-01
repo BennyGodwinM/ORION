@@ -68,15 +68,16 @@ fn word_ok(s: &str, allowed_extra: &[char]) -> bool {
 /// `Ok` when every value can be written into a script, else the problem and the fix.
 pub fn check(spec: &JobSpec) -> Result<(), String> {
     if !word_ok(&spec.name, &['_', '-', '.']) {
-        return Err("The job name may use letters, digits, underscore, dash and dot, and must not start with a dash. Change it.".into());
+        return Err(ui_text::tr!("run_control.cluster.the_job_name_may_use_letters").into());
     }
     if spec.ranks == 0 || spec.ranks > 100_000 {
-        return Err("The number of ranks must be between 1 and 100000. Change it.".into());
+        return Err(ui_text::tr!("run_control.cluster.the_number_of_ranks_must_be").into());
     }
     if spec.nodes == 0 || spec.nodes > spec.ranks || !spec.ranks.is_multiple_of(spec.nodes) {
-        return Err(format!(
-            "{} ranks cannot be spread evenly over {} node(s). Use a node count that divides the ranks.",
-            spec.ranks, spec.nodes
+        return Err(ui_text::tr!(
+            "run_control.cluster.ranks_cannot_be_spread_evenly_over",
+            ranks = spec.ranks,
+            nodes = spec.nodes
         ));
     }
     let wall_ok = {
@@ -92,22 +93,23 @@ pub fn check(spec: &JobSpec) -> Result<(), String> {
             })
     };
     if !wall_ok {
-        return Err("The wall time must be HH:MM:SS, for example 04:00:00. Change it.".into());
+        return Err(ui_text::tr!("run_control.cluster.the_wall_time_must_be_hh").into());
     }
     for (what, v) in [("queue", &spec.queue), ("account", &spec.account)] {
         if let Some(v) = v {
             if !word_ok(v, &['_', '-', '.']) {
-                return Err(format!(
-                    "The {what} may use letters, digits, underscore, dash and dot. Change it."
+                return Err(ui_text::tr!(
+                    "run_control.cluster.the_may_use_letters_digits_underscore",
+                    what = what
                 ));
             }
         }
     }
     if !word_ok(&spec.solver, &['_']) {
-        return Err("The solver name may use letters, digits and underscore. Change it.".into());
+        return Err(ui_text::tr!("run_control.cluster.the_solver_name_may_use_letters").into());
     }
     if !word_ok(&spec.bashrc, &['_', '-', '.', '/', '~']) {
-        return Err("The OpenFOAM bashrc path may use letters, digits and _ - . / ~ (no spaces). Change it.".into());
+        return Err(ui_text::tr!("run_control.cluster.the_openfoam_bashrc_path_may_use").into());
     }
     Ok(())
 }
@@ -118,46 +120,65 @@ pub fn script(scheduler: Scheduler, spec: &JobSpec) -> Result<String, String> {
     let mut s = String::from("#!/bin/bash\n");
     match scheduler {
         Scheduler::Slurm => {
+            // not-ui-text: Slurm/PBS script text
             s.push_str(&format!("#SBATCH --job-name={}\n", spec.name));
+            // not-ui-text: Slurm/PBS script text
             s.push_str(&format!("#SBATCH --nodes={}\n", spec.nodes));
+            // not-ui-text: Slurm/PBS script text
             s.push_str(&format!("#SBATCH --ntasks={}\n", spec.ranks));
+            // not-ui-text: Slurm/PBS script text
             s.push_str(&format!("#SBATCH --time={}\n", spec.wall_time));
             if let Some(q) = &spec.queue {
+                // not-ui-text: Slurm/PBS script text
                 s.push_str(&format!("#SBATCH --partition={q}\n"));
             }
             if let Some(a) = &spec.account {
+                // not-ui-text: Slurm/PBS script text
                 s.push_str(&format!("#SBATCH --account={a}\n"));
             }
+            // not-ui-text: Slurm/PBS script text
             s.push_str("#SBATCH --output=log.slurm.%j\n");
         }
         Scheduler::Pbs => {
             let per = spec.ranks / spec.nodes;
+            // not-ui-text: Slurm/PBS script text
             s.push_str(&format!("#PBS -N {}\n", spec.name));
             s.push_str(&format!(
+                // not-ui-text: Slurm/PBS script text
                 "#PBS -l select={}:ncpus={per}:mpiprocs={per}\n",
                 spec.nodes
             ));
+            // not-ui-text: Slurm/PBS script text
             s.push_str(&format!("#PBS -l walltime={}\n", spec.wall_time));
             if let Some(q) = &spec.queue {
+                // not-ui-text: Slurm/PBS script text
                 s.push_str(&format!("#PBS -q {q}\n"));
             }
             if let Some(a) = &spec.account {
+                // not-ui-text: Slurm/PBS script text
                 s.push_str(&format!("#PBS -A {a}\n"));
             }
+            // not-ui-text: Slurm/PBS script text
             s.push_str("#PBS -j oe\n#PBS -o log.pbs\n");
         }
     }
     // OpenFOAM's bashrc is not safe under `set -e` (it runs commands that may fail), so it is
     // sourced first.
+    // not-ui-text: Slurm/PBS script text
     s.push_str("# Written by ORION. Run from the case folder.\n");
+    // not-ui-text: Slurm/PBS script text
     s.push_str(&format!("source {}\n", spec.bashrc));
+    // not-ui-text: Slurm/PBS script text
     s.push_str("set -e\n");
     s.push_str(match scheduler {
+        // not-ui-text: Slurm/PBS script text
         Scheduler::Slurm => "cd \"$SLURM_SUBMIT_DIR\"\n",
+        // not-ui-text: Slurm/PBS script text
         Scheduler::Pbs => "cd \"$PBS_O_WORKDIR\"\n",
     });
     if spec.ranks > 1 {
         s.push_str(&format!(
+            // not-ui-text: Slurm/PBS script text
             "# The case's system/decomposeParDict must name {} subdomains.\n",
             spec.ranks
         ));
@@ -183,10 +204,7 @@ pub struct Target {
 
 impl Target {
     pub fn parse(text: &str) -> Result<Target, String> {
-        let bad = || {
-            "The cluster place must be HOST:FOLDER or USER@HOST:FOLDER, with letters, digits and _ - . / ~ @ only. Change it."
-                .to_string()
-        };
+        let bad = || ui_text::tr!("run_control.cluster.the_cluster_place_must_be_host").to_string();
         if text.starts_with('-') || text.is_empty() {
             return Err(bad());
         }
@@ -263,6 +281,7 @@ pub fn make_dir_args(to: &Target) -> Option<Vec<String>> {
         "BatchMode=yes".into(),
         "--".into(),
         host,
+        // not-ui-text: remote shell command
         format!("mkdir -p -- {}", quoted_dir(&to.dir)),
     ])
 }
@@ -271,12 +290,11 @@ pub fn make_dir_args(to: &Target) -> Option<Vec<String>> {
 /// command is one string by the nature of `ssh`; both parts are checked words and the folder
 /// is single-quoted.
 pub fn submit_args(scheduler: Scheduler, case_dir: &Target) -> Result<Vec<String>, String> {
-    let host = case_dir
-        .host
-        .clone()
-        .ok_or("Submitting needs HOST:FOLDER, not a local folder. Give the cluster's host.")?;
+    let host = case_dir.host.clone().ok_or(ui_text::tr!(
+        "run_control.cluster.submitting_needs_host_folder_not_a"
+    ))?;
     if case_dir.dir.contains('\'') {
-        return Err("The folder must not contain a quote. Change it.".into());
+        return Err(ui_text::tr!("run_control.cluster.the_folder_must_not_contain_a").into());
     }
     Ok(vec![
         "-o".into(),
@@ -284,6 +302,7 @@ pub fn submit_args(scheduler: Scheduler, case_dir: &Target) -> Result<Vec<String
         "--".into(),
         host,
         format!(
+            // not-ui-text: remote shell command
             "cd {} && {} {}",
             quoted_dir(&case_dir.dir),
             scheduler.submit_command(),

@@ -7,11 +7,7 @@ use std::path::Path;
 
 /// Parses `NAME=PX,PY,PZ:NX,NY,NZ` (a point on the plane, then its normal).
 pub fn parse_slice(spec: &str) -> Result<Slice, String> {
-    let bad = || {
-        format!(
-            "'{spec}' is not a slice. Write NAME=PX,PY,PZ:NX,NY,NZ (for example mid=0,0,0.005:0,0,1)."
-        )
-    };
+    let bad = || ui_text::tr!("in_situ_case.is_not_a_slice_write_name", spec = spec);
     let (name, rest) = spec.split_once('=').ok_or_else(bad)?;
     let (point, normal) = rest.split_once(':').ok_or_else(bad)?;
     let triple = |t: &str| -> Result<[f64; 3], String> {
@@ -45,14 +41,14 @@ pub fn run(r: &Request<'_>) -> Result<String, (bool, String)> {
     let text = std::fs::read_to_string(&control).map_err(|_| {
         (
             false,
-            "The case has no system/controlDict. Give an OpenFOAM case folder.".to_string(),
+            ui_text::tr!("in_situ_case.the_case_has_no_system_controldict").to_string(),
         )
     })?;
     let write = |new: &str| {
         project_store::atomic_write::atomic_write(&control, new.as_bytes()).map_err(|e| {
             (
                 false,
-                format!("Could not write controlDict ({e}). Check that you can write to the case."),
+                ui_text::tr!("in_situ_case.could_not_write_controldict_check_that", e = e),
             )
         })
     };
@@ -60,11 +56,9 @@ pub fn run(r: &Request<'_>) -> Result<String, (bool, String)> {
         return match in_situ::restore(&text) {
             Some(new) => {
                 write(&new)?;
-                Ok("in-situ-case: removed the in-situ slices and put the earlier write settings back".into())
+                Ok(ui_text::tr!("in_situ_case.in_situ_case_removed_the_in").into())
             }
-            None => Ok(
-                "in-situ-case: this case has no in-situ slices from ORION. Nothing changed.".into(),
-            ),
+            None => Ok(ui_text::tr!("in_situ_case.in_situ_case_this_case_has").into()),
         };
     }
     let slices = r
@@ -82,14 +76,14 @@ pub fn run(r: &Request<'_>) -> Result<String, (bool, String)> {
     in_situ::check(&plan).map_err(|e| (true, e))?;
     let new = in_situ::apply(&text, &plan).map_err(|e| (false, e))?;
     write(&new)?;
-    Ok(format!(
-        "in-situ-case: {} slice(s) of {} every {} step(s); full fields {}",
-        plan.slices.len(),
-        plan.fields.join(", "),
-        plan.every_steps,
-        match plan.full_field_every {
-            Some(m) => format!("every {m} step(s)"),
-            None => "once, at the end of the run".to_string(),
+    Ok(ui_text::tr!(
+        "in_situ_case.in_situ_case_slice_s_of",
+        slices = plan.slices.len(),
+        fields = plan.fields.join(", "),
+        every_steps = plan.every_steps,
+        tr = match plan.full_field_every {
+            Some(m) => ui_text::tr!("in_situ_case.every_step_s", m = m),
+            None => ui_text::tr!("in_situ_case.once_at_the_end_of_the").to_string(),
         }
     ))
 }

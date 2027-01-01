@@ -226,7 +226,7 @@ pub fn stepper(ui: &mut egui::Ui, steps: &[&str], current: usize) {
             let state = match i.cmp(&current) {
                 std::cmp::Ordering::Less => "done",
                 std::cmp::Ordering::Equal => "current",
-                std::cmp::Ordering::Greater => "to do",
+                std::cmp::Ordering::Greater => ui_text::tr!("widgets.shell.to_do"),
             };
             let text = format!("{}  {}", i + 1, name);
             let font = egui::FontId::proportional(13.5);
@@ -273,7 +273,13 @@ pub fn stepper(ui: &mut egui::Ui, steps: &[&str], current: usize) {
                 state_font,
                 sub,
             );
-            let name = format!("Step {} of {}: {}, {}", i + 1, steps.len(), name, state);
+            let name = ui_text::tr!(
+                "widgets.shell.step_of",
+                i = i + 1,
+                steps = steps.len(),
+                value = name,
+                state = state
+            );
             response
                 .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &name));
         }
@@ -283,13 +289,36 @@ pub fn stepper(ui: &mut egui::Ui, steps: &[&str], current: usize) {
 /// The command bar in the middle of the top bar: a field-shaped button that opens the palette.
 pub fn command_bar(ui: &mut egui::Ui, center_x: f32, width: f32, shortcut: &str) -> egui::Response {
     let bar = ui.max_rect();
+    // A language with longer words widens the bar so the hint clears the label (UIX-41.2); where
+    // it still cannot, the shortcut is left to the tooltip.
+    let text_width = |text: &str, font: egui::FontId| {
+        ui.fonts(|f| {
+            f.layout_no_wrap(text.to_string(), font, egui::Color32::WHITE)
+                .size()
+                .x
+        })
+    };
+    let needed = 14.0
+        + ICON_SIZE
+        + text_width(
+            ui_text::tr!("widgets.shell.search_or_run_a_command"),
+            egui::FontId::proportional(13.0),
+        )
+        + 12.0
+        + text_width(shortcut, egui::FontId::monospace(11.0))
+        + 10.0;
+    let width = width.max(needed.min(bar.width() * 0.4));
     let rect = egui::Rect::from_center_size(
         egui::pos2(center_x, bar.center().y),
         egui::vec2(width, 26.0),
     );
     let response = ui.interact(rect, egui::Id::new("command_bar"), egui::Sense::click());
     response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Search commands")
+        egui::WidgetInfo::labeled(
+            egui::WidgetType::Button,
+            true,
+            ui_text::tr!("widgets.shell.search_commands"),
+        )
     });
     let visuals = ui.visuals().clone();
     let t = theme::tokens_for(&visuals);
@@ -317,24 +346,29 @@ pub fn command_bar(ui: &mut egui::Ui, center_x: f32, width: f32, shortcut: &str)
         ),
         // Behind a dialog egui fades it, so it starts from the brightest text (as the steps do).
         theme::color32(if ui.is_enabled() { t.mid } else { t.ink }),
-        "Search commands",
+        ui_text::tr!("widgets.shell.search_commands"),
     );
     painter.text(
         rect.left_center() + egui::vec2(14.0 + ICON_SIZE, 0.0),
         egui::Align2::LEFT_CENTER,
-        "Search or run a command…",
+        ui_text::tr!("widgets.shell.search_or_run_a_command"),
         egui::FontId::proportional(13.0),
         theme::color32(t.mid),
     );
-    painter.text(
-        rect.right_center() - egui::vec2(10.0, 0.0),
-        egui::Align2::RIGHT_CENTER,
-        shortcut,
-        egui::FontId::monospace(11.0),
-        theme::color32(t.mid),
-    );
+    if needed <= width {
+        painter.text(
+            rect.right_center() - egui::vec2(10.0, 0.0),
+            egui::Align2::RIGHT_CENTER,
+            shortcut,
+            egui::FontId::monospace(11.0),
+            theme::color32(t.mid),
+        );
+    }
     response
-        .on_hover_text(format!("Search or run any command ({shortcut})"))
+        .on_hover_text(ui_text::tr!(
+            "widgets.shell.search_or_run_any_command",
+            shortcut = shortcut
+        ))
         .on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 

@@ -1,0 +1,2 @@
+network_access_is_set_to_no = "Network access is set to No network, so this command was not run. Change Settings > All settings > Network access, then try again."
+the_host_is_not_on_the = "The host {name} is not on the approved list, so this command was not run. Add it to {APPROVED_HOSTS_FILE} beside the settings, then try again."

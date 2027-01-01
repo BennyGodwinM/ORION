@@ -35,10 +35,10 @@ impl PatchKind {
     /// The name shown on screen.
     pub fn label(self) -> &'static str {
         match self {
-            PatchKind::Wall => "Wall",
-            PatchKind::Inlet => "Inlet",
-            PatchKind::Outlet => "Outlet",
-            PatchKind::Symmetry => "Symmetry",
+            PatchKind::Wall => ui_text::tr!("geometry.patch.wall"),
+            PatchKind::Inlet => ui_text::tr!("geometry.patch.inlet"),
+            PatchKind::Outlet => ui_text::tr!("geometry.patch.outlet"),
+            PatchKind::Symmetry => ui_text::tr!("geometry.patch.symmetry"),
         }
     }
 

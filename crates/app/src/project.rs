@@ -70,17 +70,14 @@ const FORBIDDEN_NAME_CHARS: &[char] = &['\\', '/', ':', '*', '?', '"', '<', '>',
 pub fn name_problem(name: &str) -> Option<String> {
     let trimmed = name.trim();
     if trimmed.is_empty() {
-        return Some("Enter a project name.".to_string());
+        return Some(ui_text::tr!("project.enter_a_project_name").to_string());
     }
     if trimmed
         .chars()
         .any(|c| FORBIDDEN_NAME_CHARS.contains(&c) || c.is_control())
         || trimmed.ends_with('.')
     {
-        return Some(
-            "Project names cannot contain \\ / : * ? \" < > | or end with a period. Remove those characters."
-                .to_string(),
-        );
+        return Some(ui_text::tr!("project.project_names_cannot_contain_or_end").to_string());
     }
     None
 }
@@ -124,7 +121,7 @@ pub fn create(dir: &Path, name: &str, units: Units) -> std::io::Result<PathBuf> 
     let already_exists = || {
         std::io::Error::new(
             std::io::ErrorKind::AlreadyExists,
-            format!("a project named '{name}' already exists in this folder"),
+            ui_text::tr!("project.a_project_named_already_exists_in", name = name),
         )
     };
     if path.exists() {
@@ -135,10 +132,10 @@ pub fn create(dir: &Path, name: &str, units: Units) -> std::io::Result<PathBuf> 
     // would pick them up (a stale lock, a recovery prompt, someone else's change history).
     let leftovers = leftover_file_names(dir, name);
     if !leftovers.is_empty() {
-        return Err(std::io::Error::other(format!(
-            "files left by an earlier project named '{name}' are still in this folder: {}; clear \
-             them or choose another name",
-            leftovers.join(", ")
+        return Err(std::io::Error::other(ui_text::tr!(
+            "project.files_left_by_an_earlier_project",
+            name = name,
+            leftovers = leftovers.join(", ")
         )));
     }
     // ARC-08 / VER-18 / REL-10: the file is a full project file from the start, in the same
@@ -261,28 +258,33 @@ pub fn clear_leftovers(dir: &Path, name: &str) -> Result<usize, String> {
     // Never for a name that is not a plain project name (`..\x` would reach out of the folder),
     // and never for a project that exists: its history, runs and recovery data are its own.
     if let Some(problem) = name_problem(name) {
-        return Err(format!(
-            "'{}' is not a usable project name: {problem}",
-            name.trim()
+        return Err(ui_text::tr!(
+            "project.is_not_a_usable_project_name",
+            value = name.trim(),
+            problem = problem
         ));
     }
     let name = name.trim();
     if project_store::project_file::project_exists(dir, name) {
-        return Err(format!(
-            "a project named '{name}' exists in this folder, so its files are not leftovers"
+        return Err(ui_text::tr!(
+            "project.a_project_named_exists_in_this",
+            name = name
         ));
     }
     // A project open in any window — this one or another — holds its lock: its files are in use.
     match project_store::lock::is_held(&dir.join(format!("{name}.orion.json"))) {
         Ok(false) => {}
         Ok(true) => {
-            return Err(format!(
-                "'{name}' is open in a ORION window; close it there before clearing its files"
+            return Err(ui_text::tr!(
+                "project.is_open_in_a_orion_window",
+                name = name
             ))
         }
         Err(e) => {
-            return Err(format!(
-                "it could not be checked whether '{name}' is open in a window ({e})"
+            return Err(ui_text::tr!(
+                "project.it_could_not_be_checked_whether",
+                name = name,
+                e = e
             ))
         }
     }
@@ -306,7 +308,10 @@ pub fn clear_leftovers(dir: &Path, name: &str) -> Result<usize, String> {
     if left.is_empty() {
         Ok(removed)
     } else {
-        Err(format!("could not remove {}", left.join(", ")))
+        Err(ui_text::tr!(
+            "project.could_not_remove",
+            left = left.join(", ")
+        ))
     }
 }
 

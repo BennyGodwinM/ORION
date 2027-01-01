@@ -58,11 +58,7 @@ pub fn su2_text(case_dir: &Path) -> Result<(String, Su2Summary), String> {
         }
     }
     if face_count.iter().any(|&n| n != 6) {
-        return Err(
-            "SU2 needs a 2D mesh of one layer of hexahedra. Make the mesh with one cell across \
-             the thickness (a 2D blockMesh case) and export again"
-                .into(),
-        );
+        return Err(ui_text::tr!("meshing.su2_mesh.su2_needs_a_2d_mesh_of").into());
     }
     // Vertices on the plane, renumbered from 0.
     let mut index = vec![usize::MAX; topology.points.len()];
@@ -83,12 +79,7 @@ pub fn su2_text(case_dir: &Path) -> Result<(String, Su2Summary), String> {
     };
     let mut quads: Vec<Vec<usize>> = Vec::with_capacity(n_cells);
     for (c, f) in plane_face.iter().enumerate() {
-        let f = f.ok_or_else(|| {
-            format!(
-                "cell {c} has no face on the lowest z plane. SU2 needs a 2D mesh of one layer \
-                 of hexahedra; make it with a 2D blockMesh case and export again"
-            )
-        })?;
+        let f = f.ok_or_else(|| ui_text::tr!("meshing.su2_mesh.cell_has_no_face_on_the", c = c))?;
         let mut q: Vec<usize> = topology.faces[f].iter().map(|&v| index[v]).collect();
         if area2(&q) < 0.0 {
             q.reverse();
@@ -109,10 +100,9 @@ pub fn su2_text(case_dir: &Path) -> Result<(String, Su2Summary), String> {
         }
         let mut lines = Vec::new();
         for f in patch.start_face..patch.start_face + patch.n_faces {
-            let face = topology
-                .faces
-                .get(f)
-                .ok_or("a boundary face is outside the mesh. Make the mesh again")?;
+            let face = topology.faces.get(f).ok_or(ui_text::tr!(
+                "meshing.su2_mesh.a_boundary_face_is_outside_the"
+            ))?;
             let on: Vec<usize> = face
                 .iter()
                 .copied()
@@ -120,10 +110,9 @@ pub fn su2_text(case_dir: &Path) -> Result<(String, Su2Summary), String> {
                 .map(|v| index[v])
                 .collect();
             if on.len() != 2 {
-                return Err(format!(
-                    "patch {} has a face that is not a side of the 2D layer. Put the patches that \
-                     are not `empty` on the sides of the layer and export again",
-                    patch.name
+                return Err(ui_text::tr!(
+                    "meshing.su2_mesh.patch_has_a_face_that_is",
+                    patch = patch.name
                 ));
             }
             // The owner cell's quadrilateral: put the line so the cell is on its left.
@@ -175,15 +164,18 @@ pub fn patch_extent(case_dir: &Path, patch: &str) -> Result<(f64, f64), String> 
     let found = read_boundary(case_dir)?
         .into_iter()
         .find(|p| p.name == patch)
-        .ok_or_else(|| format!("the mesh has no patch named {patch}. Check the patch names"))?;
+        .ok_or_else(|| {
+            ui_text::tr!(
+                "meshing.su2_mesh.the_mesh_has_no_patch_named",
+                patch = patch
+            )
+        })?;
     let mut x = (f64::INFINITY, f64::NEG_INFINITY);
     let mut z = (f64::INFINITY, f64::NEG_INFINITY);
     for f in found.start_face..found.start_face + found.n_faces {
-        for &v in topology
-            .faces
-            .get(f)
-            .ok_or("a boundary face is outside the mesh. Make the mesh again")?
-        {
+        for &v in topology.faces.get(f).ok_or(ui_text::tr!(
+            "meshing.su2_mesh.a_boundary_face_is_outside_the"
+        ))? {
             let p = topology.points[v];
             x = (x.0.min(p[0]), x.1.max(p[0]));
             z = (z.0.min(p[2]), z.1.max(p[2]));
@@ -201,20 +193,23 @@ pub fn read_su2_summary(text: &str) -> Result<Su2Summary, String> {
     for line in text.lines() {
         let line = line.trim();
         if let Some(v) = line.strip_prefix("NELEM=") {
-            cells = v.trim().parse().map_err(|_| "NELEM is not a number")?;
+            cells = v
+                .trim()
+                .parse()
+                .map_err(|_| ui_text::tr!("meshing.su2_mesh.nelem_is_not_a_number"))?;
         } else if let Some(v) = line.strip_prefix("NPOIN=") {
             points = v
                 .split_whitespace()
                 .next()
                 .and_then(|n| n.parse().ok())
-                .ok_or("NPOIN is not a number")?;
+                .ok_or(ui_text::tr!("meshing.su2_mesh.npoin_is_not_a_number"))?;
         } else if let Some(v) = line.strip_prefix("MARKER_TAG=") {
             tag = v.trim().to_string();
         } else if let Some(v) = line.strip_prefix("MARKER_ELEMS=") {
             let n: usize = v
                 .trim()
                 .parse()
-                .map_err(|_| "MARKER_ELEMS is not a number")?;
+                .map_err(|_| ui_text::tr!("meshing.su2_mesh.marker_elems_is_not_a_number"))?;
             markers.insert(tag.clone(), n);
         }
     }

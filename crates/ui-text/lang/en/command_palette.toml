@@ -1,0 +1,8 @@
+command_palette = "Command palette"
+command = "Command"
+type_a_command_name = "Type a command name"
+type_part_of_a_command_s = "Type part of a command's name to filter the list; Up and Down choose, Enter runs it, Escape closes"
+no_command_is_named_like = "No command is named like '{query}'."
+not_available_now = "  ·  not available now"
+not_available_now_2 = "{cmd}: not available now. {why}"
+run_enter = "Run {cmd} (Enter)"

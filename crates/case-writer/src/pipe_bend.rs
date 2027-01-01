@@ -44,31 +44,32 @@ impl BendSpec {
         let mut out = self.straight_equivalent().problems();
         if self.pipe.developed_inlet {
             out.push(
-                "The bend template has no developed (mapped) inlet. Turn the developed inlet \
-                 off, or use a straight pipe."
-                    .into(),
+                ui_text::tr!("case_writer.pipe_bend.the_bend_template_has_no_developed").into(),
             );
         }
         if self.pipe.regime() == Regime::Laminar {
             out.push(
-                "The bend template needs turbulent flow (Reynolds number above 4000). Raise the \
-                 flow rate."
-                    .into(),
+                ui_text::tr!("case_writer.pipe_bend.the_bend_template_needs_turbulent_flow").into(),
             );
         }
         if self.bend_radius_m.is_nan() || self.bend_radius_m < self.pipe.diameter_m {
-            out.push(
-                "The bend radius must be at least 1 pipe diameter (the centre-line radius). \
-                 Enter a larger radius."
-                    .into(),
-            );
+            out.push(ui_text::tr!("case_writer.pipe_bend.the_bend_radius_must_be_at").into());
         }
         for (name, v) in [
-            ("The inlet length", self.inlet_length_m),
-            ("The outlet length", self.outlet_length_m),
+            (
+                ui_text::tr!("case_writer.pipe_bend.the_inlet_length"),
+                self.inlet_length_m,
+            ),
+            (
+                ui_text::tr!("case_writer.pipe_bend.the_outlet_length"),
+                self.outlet_length_m,
+            ),
         ] {
             if !v.is_finite() || v <= 0.0 {
-                out.push(format!("{name} must be above 0 m. Enter a length."));
+                out.push(ui_text::tr!(
+                    "case_writer.pipe_bend.must_be_above_0_m_enter",
+                    name = name
+                ));
             }
         }
         out
@@ -137,6 +138,7 @@ pub fn block_mesh_dict(spec: &BendSpec) -> String {
             // Corner k is at 45 + 90 k degrees; the arc to corner k + 1 passes 90 + 90 k degrees.
             let mid = wall_point(*o, *n, r, 90.0 + 90.0 * k as f64);
             text.push_str(&format!(
+                // not-ui-text: blockMeshDict text
                 "    arc {} {} {}\n",
                 m * 8 + 4 + k,
                 m * 8 + 4 + (k + 1) % 4,
@@ -150,6 +152,7 @@ pub fn block_mesh_dict(spec: &BendSpec) -> String {
     let n45 = [-half.sin(), half.cos(), 0.0];
     let mid_section = section(o45, n45, r, a);
     for (q, point) in mid_section.iter().enumerate() {
+        // not-ui-text: blockMeshDict text
         text.push_str(&format!("    arc {} {} {}\n", 8 + q, 16 + q, fmt(*point)));
     }
     text.push_str(");\n\nblocks\n(\n");
@@ -166,6 +169,7 @@ pub fn block_mesh_dict(spec: &BendSpec) -> String {
         let (b, t) = (seg * 8, (seg + 1) * 8);
         // The core: corners 0 1 2 3 counter-clockwise.
         text.push_str(&format!(
+            // not-ui-text: blockMeshDict text
             "    hex ({} {} {} {} {} {} {} {}) ({n1} {n1} {nz}) simpleGrading (1 1 1)\n",
             b,
             b + 1,
@@ -180,6 +184,7 @@ pub fn block_mesh_dict(spec: &BendSpec) -> String {
         for k in 0..4 {
             let (k0, k1) = (k, (k + 1) % 4);
             text.push_str(&format!(
+                // not-ui-text: blockMeshDict text
                 "    hex ({} {} {} {} {} {} {} {}) ({n1} {n2} {nz}) simpleGrading (1 {wall_grading} 1)\n",
                 b + k1,
                 b + k0,
@@ -259,9 +264,9 @@ pub fn write_bend_case(
         format!("{header}{}", block_mesh_dict(spec)),
     )
     .map_err(|e| {
-        vec![format!(
-            "Could not write system/blockMeshDict ({}). Check that the case folder can be written.",
-            e.kind()
+        vec![ui_text::tr!(
+            "case_writer.pipe_bend.could_not_write_system_blockmeshdict",
+            kind = e.kind()
         )]
     })?;
     Ok(summary)

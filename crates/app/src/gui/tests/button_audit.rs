@@ -159,9 +159,24 @@ fn test_uix_32_button_labels_in_the_source_have_three_words_or_fewer() {
             }
         }
     }
-    /// The string literal starting at `s` (after optional `&` and whitespace), if any.
+    /// The text starting at `s` (after optional `&` and whitespace), if any: a string literal,
+    /// or the English text of a `tr!("key")` or `text!("key")` with no values.
     fn literal(s: &str) -> Option<String> {
         let s = s.trim_start().trim_start_matches('&').trim_start();
+        if let Some(call) = s
+            .strip_prefix("ui_text::tr!(")
+            .or_else(|| s.strip_prefix("ui_text::text!("))
+        {
+            let rest = call.trim_start().strip_prefix('"')?;
+            let (key, after) = rest.split_once('"')?;
+            if !after.trim_start().starts_with(')') {
+                return None;
+            }
+            return ui_text::ENGLISH
+                .iter()
+                .find(|(k, _)| *k == key)
+                .map(|(_, text)| text.to_string());
+        }
         let rest = s.strip_prefix('"')?;
         let end = rest.find('"')?;
         Some(rest[..end].to_string())
@@ -202,14 +217,15 @@ fn test_uix_32_button_labels_in_the_source_have_three_words_or_fewer() {
             let Some(after) = after.trim_start().strip_prefix(':') else {
                 continue;
             };
-            let Some(after) = after.trim_start().strip_prefix("&str") else {
+            let after = after.trim_start();
+            let Some(after) = after
+                .strip_prefix("&str")
+                .or_else(|| after.strip_prefix("&'static str"))
+                .or_else(|| after.strip_prefix("ui_text::Text"))
+            else {
                 continue;
             };
-            let Some(after) = after
-                .trim_start()
-                .strip_prefix('=')
-                .or_else(|| after.trim_start().strip_prefix("&'static str ="))
-            else {
+            let Some(after) = after.trim_start().strip_prefix('=') else {
                 continue;
             };
             if let Some(value) = literal(after) {

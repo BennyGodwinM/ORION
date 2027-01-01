@@ -104,34 +104,33 @@ pub const MAX_CASES: usize = 10_000;
 
 fn check_factors(factors: &[Factor], set: &ParameterSet) -> Result<(), String> {
     if factors.is_empty() {
-        return Err("The study varies no parameter. Add at least one factor.".to_string());
+        return Err(ui_text::tr!("study.matrix.the_study_varies_no_parameter_add").to_string());
     }
     for (i, f) in factors.iter().enumerate() {
         if set.get(&f.parameter).is_none() {
-            return Err(format!(
-                "The study varies '{}', but there is no parameter of that name. Add it under \
-                 Parameters first.",
-                f.parameter
+            return Err(ui_text::tr!(
+                "study.matrix.the_study_varies_but_there_is",
+                parameter = f.parameter
             ));
         }
         if factors[..i].iter().any(|g| g.parameter == f.parameter) {
-            return Err(format!(
-                "{} is varied twice. Put all its values in one factor.",
-                f.parameter
+            return Err(ui_text::tr!(
+                "study.matrix.is_varied_twice_put_all_its",
+                parameter = f.parameter
             ));
         }
         if f.values.is_empty() {
-            return Err(format!(
-                "{} has no values. Enter at least one.",
-                f.parameter
+            return Err(ui_text::tr!(
+                "study.matrix.has_no_values_enter_at_least",
+                parameter = f.parameter
             ));
         }
         for (j, v) in f.values.iter().enumerate() {
             if f.values[..j].contains(v) {
-                return Err(format!(
-                    "{} lists the value {} twice. Each value may appear once.",
-                    f.parameter,
-                    format_number(*v)
+                return Err(ui_text::tr!(
+                    "study.matrix.lists_the_value_twice_each_value",
+                    parameter = f.parameter,
+                    v = format_number(*v)
                 ));
             }
         }
@@ -151,9 +150,9 @@ impl StudyMatrix {
                     .try_fold(1usize, |acc, f| acc.checked_mul(f.values.len()))
                     .filter(|n| *n <= MAX_CASES)
                     .ok_or_else(|| {
-                        format!(
-                            "The full factorial would make more than {MAX_CASES} cases. Use \
-                             fewer values."
+                        ui_text::tr!(
+                            "study.matrix.the_full_factorial_would_make_more",
+                            MAX_CASES = MAX_CASES
                         )
                     })?;
                 // The last factor changes fastest (an odometer).
@@ -181,26 +180,28 @@ impl StudyMatrix {
                     }
                 }
                 if out.len() > MAX_CASES {
-                    return Err(format!(
-                        "The study would make more than {MAX_CASES} cases. Use fewer values."
+                    return Err(ui_text::tr!(
+                        "study.matrix.the_study_would_make_more_than",
+                        MAX_CASES = MAX_CASES
                     ));
                 }
                 out
             }
             StudyMatrix::Explicit { cases, labels } => {
                 if !labels.is_empty() && labels.len() != cases.len() {
-                    return Err(format!(
-                        "The list has {} labels for {} cases. Give every case a label, or none.",
-                        labels.len(),
-                        cases.len()
+                    return Err(ui_text::tr!(
+                        "study.matrix.the_list_has_labels_for_cases",
+                        labels = labels.len(),
+                        cases = cases.len()
                     ));
                 }
                 if cases.is_empty() {
-                    return Err("The list of cases is empty. Add at least one case.".to_string());
+                    return Err(ui_text::tr!("study.matrix.the_list_of_cases_is_empty").to_string());
                 }
                 if cases.len() > MAX_CASES {
-                    return Err(format!(
-                        "The list has more than {MAX_CASES} cases. Use fewer cases."
+                    return Err(ui_text::tr!(
+                        "study.matrix.the_list_has_more_than_cases",
+                        MAX_CASES = MAX_CASES
                     ));
                 }
                 // Two cases with the same settings are the same case, unless they are different
@@ -208,10 +209,10 @@ impl StudyMatrix {
                 let label = |i: usize| labels.get(i);
                 for (i, c) in cases.iter().enumerate() {
                     if let Some(j) = (0..i).find(|&j| cases[j] == *c && label(j) == label(i)) {
-                        return Err(format!(
-                            "Cases {} and {} are the same. Remove one of them.",
-                            j + 1,
-                            i + 1
+                        return Err(ui_text::tr!(
+                            "study.matrix.cases_and_are_the_same_remove",
+                            j = j + 1,
+                            i = i + 1
                         ));
                     }
                 }
@@ -228,7 +229,7 @@ impl StudyMatrix {
             .map(|(i, set_values)| {
                 let values = set
                     .evaluate_with(&set_values)
-                    .map_err(|e| format!("Case {}: {e}", i + 1))?;
+                    .map_err(|e| ui_text::tr!("study.matrix.case", i = i + 1, e = e))?;
                 Ok(StudyCase {
                     number: i + 1,
                     set: set_values,

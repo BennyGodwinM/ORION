@@ -383,9 +383,10 @@ pub fn check_case(case_dir: &Path) -> Vec<PreflightProblem> {
             problems.push(PreflightProblem {
                 field: Some(field.clone()),
                 patch: None,
-                message: format!(
-                    "Field '{field}' has no initial values: {relative} is missing. Open Case \
-                     Setup and click Solve to write it again."
+                message: ui_text::tr!(
+                    "case_writer.preflight.field_has_no_initial_values_is",
+                    field = field,
+                    relative = relative
                 ),
             });
             continue;
@@ -398,9 +399,10 @@ pub fn check_case(case_dir: &Path) -> Vec<PreflightProblem> {
             problems.push(PreflightProblem {
                 field: Some(field.clone()),
                 patch: None,
-                message: format!(
-                    "Field '{field}' has no initial value (no internalField in {relative}). \
-                     Set its initial value in Case Setup, then click Solve."
+                message: ui_text::tr!(
+                    "case_writer.preflight.field_has_no_initial_value_no",
+                    field = field,
+                    relative = relative
                 ),
             });
         }
@@ -428,11 +430,11 @@ pub fn check_case(case_dir: &Path) -> Vec<PreflightProblem> {
                 problems.push(PreflightProblem {
                     field: Some(field.clone()),
                     patch: Some(patch.name.clone()),
-                    message: format!(
-                        "Patch '{}' has no boundary condition for field '{field}' (in \
-                         {relative}). Set it on the Boundary Conditions step of Case Setup, \
-                         then click Solve.",
-                        patch.name
+                    message: ui_text::tr!(
+                        "case_writer.preflight.patch_has_no_boundary_condition_for",
+                        patch = patch.name,
+                        field = field,
+                        relative = relative
                     ),
                 });
             }
@@ -584,8 +586,7 @@ fn check_schemes(case_dir: &Path) -> Vec<PreflightProblem> {
     };
     let Ok(text) = std::fs::read_to_string(case_dir.join("system/fvSchemes")) else {
         return vec![problem(
-            "The case has no system/fvSchemes. Open Case Setup and click Solve to write it."
-                .to_string(),
+            ui_text::tr!("case_writer.preflight.the_case_has_no_system_fvschemes").to_string(),
         )];
     };
     let top = entries(&tokenize(&text));
@@ -596,13 +597,13 @@ fn check_schemes(case_dir: &Path) -> Vec<PreflightProblem> {
             .find(|e| e.key == section)
             .and_then(|e| e.block.as_ref())
         {
-            None => problems.push(problem(format!(
-                "system/fvSchemes has no {section} section. Add it in the raw file editor (or \
-                 click Solve in Case Setup to write the schemes again)."
+            None => problems.push(problem(ui_text::tr!(
+                "case_writer.preflight.system_fvschemes_has_no_section_add",
+                section = section
             ))),
-            Some(block) if entries(block).is_empty() => problems.push(problem(format!(
-                "system/fvSchemes has an empty {section} section. Give it a default scheme, \
-                 then click Run."
+            Some(block) if entries(block).is_empty() => problems.push(problem(ui_text::tr!(
+                "case_writer.preflight.system_fvschemes_has_an_empty_section",
+                section = section
             ))),
             Some(_) => {}
         }
@@ -647,9 +648,10 @@ fn check_schemes(case_dir: &Path) -> Vec<PreflightProblem> {
                 problems.push(PreflightProblem {
                     field: Some(field.clone()),
                     patch: None,
-                    message: format!(
-                        "system/fvSchemes has no divSchemes entry for {term} (field '{field}') \
-                         and its default is none. Add one, then click Run."
+                    message: ui_text::tr!(
+                        "case_writer.preflight.system_fvschemes_has_no_divschemes_entry",
+                        term = term,
+                        field = field
                     ),
                 });
             }

@@ -10,48 +10,68 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ReferenceCase {
     pub id: &'static str,
-    pub name: &'static str,
-    pub data_source: &'static str,
-    pub tolerance: &'static str,
+    pub name: ui_text::Text,
+    pub data_source: ui_text::Text,
+    pub tolerance: ui_text::Text,
     /// NUM-19: where the tolerance comes from.
-    pub tolerance_basis: &'static str,
+    pub tolerance_basis: ui_text::Text,
 }
 
 pub const LIBRARY: &[ReferenceCase] = &[
     ReferenceCase {
         id: "roache-gci",
-        name: "Roache grid convergence data set",
-        data_source: "Celik et al. 2008, J. Fluids Eng. 130(7) 078001, Table 1",
-        tolerance: "1% on the GCI and the observed order",
-        tolerance_basis: "Acceptance criterion: the GCI and observed order must reproduce the published table to 1 percent.",
+        name: ui_text::text!("numerical_trust.reference_library.roache_grid_convergence_data_set"),
+        data_source: ui_text::text!("numerical_trust.reference_library.celik_et_al_2008_j_fluids"),
+        tolerance: ui_text::text!("numerical_trust.reference_library.n_1_on_the_gci_and_the"),
+        tolerance_basis: ui_text::text!(
+            "numerical_trust.reference_library.acceptance_criterion_the_gci_and_observed"
+        ),
     },
     ReferenceCase {
         id: "flat-plate-forces",
-        name: "Flat plate force coefficients",
-        data_source: "Analytic flat-plate force coefficients",
-        tolerance: "1% on the force coefficients",
-        tolerance_basis: "Acceptance criterion: force coefficients agree with the analytic flat-plate values to 1 percent.",
+        name: ui_text::text!("numerical_trust.reference_library.flat_plate_force_coefficients"),
+        data_source: ui_text::text!(
+            "numerical_trust.reference_library.analytic_flat_plate_force_coefficients"
+        ),
+        tolerance: ui_text::text!(
+            "numerical_trust.reference_library.n_1_on_the_force_coefficients"
+        ),
+        tolerance_basis: ui_text::text!(
+            "numerical_trust.reference_library.acceptance_criterion_force_coefficients"
+        ),
     },
     ReferenceCase {
         id: "flat-plate-yplus",
-        name: "Flat plate y-plus",
-        data_source: "First-layer height from the y-plus calculator at a stated Reynolds number",
-        tolerance: "10% on the solved y-plus",
-        tolerance_basis: "Acceptance criterion: the solved y-plus stays within 10 percent of the calculator target.",
+        name: ui_text::text!("numerical_trust.reference_library.flat_plate_y_plus"),
+        data_source: ui_text::text!(
+            "numerical_trust.reference_library.first_layer_height_from_the_y"
+        ),
+        tolerance: ui_text::text!("numerical_trust.reference_library.n_10_on_the_solved_y_plus"),
+        tolerance_basis: ui_text::text!(
+            "numerical_trust.reference_library.acceptance_criterion_the_solved_y_plus"
+        ),
     },
     ReferenceCase {
         id: "pipe-wedge",
-        name: "Laminar pipe flow (wedge mesh)",
-        data_source: "Analytic laminar pipe-flow velocity profile",
-        tolerance: "2% on the velocity profile",
-        tolerance_basis: "Acceptance criterion: the laminar velocity profile agrees with the analytic profile to 2 percent.",
+        name: ui_text::text!("numerical_trust.reference_library.laminar_pipe_flow_wedge_mesh"),
+        data_source: ui_text::text!(
+            "numerical_trust.reference_library.analytic_laminar_pipe_flow_velocity"
+        ),
+        tolerance: ui_text::text!("numerical_trust.reference_library.n_2_on_the_velocity_profile"),
+        tolerance_basis: ui_text::text!(
+            "numerical_trust.reference_library.acceptance_criterion_the_laminar_velocity"
+        ),
     },
     ReferenceCase {
         id: "flat-plate-mach6",
-        name: "Flat plate at Mach 6",
-        data_source: "Eckert reference-temperature method",
-        tolerance: "15% on the wall heat flux",
-        tolerance_basis: "Acceptance criterion: the wall heat flux is within 15 percent of the reference-temperature method, the accuracy that method itself claims.",
+        name: ui_text::text!("numerical_trust.reference_library.flat_plate_at_mach_6"),
+        data_source: ui_text::text!(
+            "numerical_trust.reference_library.eckert_reference_temperature_method"
+        ),
+        tolerance: ui_text::text!("numerical_trust.reference_library.n_15_on_the_wall_heat_flux"),
+        tolerance_basis: ui_text::text!(
+            "numerical_trust.reference_library.acceptance_criterion_the_wall_heat_flux"
+        ),
     },
 ];
 

@@ -38,6 +38,7 @@ impl SgsModel {
     /// The OpenFOAM model name.
     pub fn name(self) -> &'static str {
         match self {
+            // not-ui-text: OpenFOAM model name
             SgsModel::Smagorinsky => "Smagorinsky",
             SgsModel::Wale => "WALE",
             SgsModel::KEqn => "kEqn",
@@ -104,6 +105,7 @@ impl InflowGeneration {
     pub const ALL: [InflowGeneration; 2] =
         [InflowGeneration::None, InflowGeneration::RandomFluctuations];
 
+    // not-ui-text-block: saved in history and parsed back by from_label
     pub fn label(self) -> &'static str {
         match self {
             InflowGeneration::None => "None (steady inflow)",
@@ -134,9 +136,13 @@ impl LesSettings {
 }
 
 /// The change-history names of the LES choices.
+// not-ui-text-block: change-history field name
 pub const SGS_MODEL_FIELD: &str = "SGS model";
+// not-ui-text-block: change-history field name
 pub const LES_DELTA_FIELD: &str = "LES filter width (delta)";
+// not-ui-text-block: change-history field name
 pub const INFLOW_GENERATION_FIELD: &str = "Inflow turbulence";
+// not-ui-text-block: change-history field name
 pub const AVERAGING_START_FIELD: &str = "Averaging start time (s)";
 
 /// The `delta` coefficient blocks every LES model dictionary carries.
@@ -193,6 +199,7 @@ pub enum DesVariant {
 impl DesVariant {
     pub const ALL: [DesVariant; 3] = [DesVariant::Des, DesVariant::Ddes, DesVariant::Iddes];
 
+    // not-ui-text-block: saved in history and parsed back by from_label
     pub fn label(self) -> &'static str {
         match self {
             DesVariant::Des => "DES",
@@ -242,8 +249,11 @@ impl DesSettings {
     }
 }
 
+// not-ui-text-block: change-history field name
 pub const DES_VARIANT_FIELD: &str = "DES variant";
+// not-ui-text-block: change-history field name
 pub const SEPARATED_CELL_SIZE_FIELD: &str = "Separated-region cell size";
+// not-ui-text-block: change-history field name
 pub const SHEAR_LAYER_THICKNESS_FIELD: &str = "Shear-layer thickness";
 
 /// The cells across the shear layer the separated region needs for the eddy-resolving branch
@@ -258,12 +268,12 @@ pub const DES_CELLS_ACROSS_SHEAR_LAYER: f64 = 20.0;
 pub fn grey_area_warning(cell_m: f64, thickness_m: f64) -> Option<String> {
     let limit = thickness_m / DES_CELLS_ACROSS_SHEAR_LAYER;
     (cell_m > limit).then(|| {
-        format!(
-            "The separated-region cell size ({cell_m:e} m) is more than 1/{n} of the \
-             shear-layer thickness ({thickness_m:e} m). The cells are too coarse to resolve the \
-             shear layer, so the model stays in its RANS mode there (the grey area). Refine the \
-             separated region to {limit:e} m or finer, or expect a URANS result.",
-            n = DES_CELLS_ACROSS_SHEAR_LAYER as u32
+        ui_text::tr!(
+            "case_writer.les.the_separated_region_cell_size_m",
+            cell_m = format!("{:e}", cell_m),
+            n = DES_CELLS_ACROSS_SHEAR_LAYER as u32,
+            thickness_m = format!("{:e}", thickness_m),
+            limit = format!("{:e}", limit)
         )
     })
 }

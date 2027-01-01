@@ -153,7 +153,10 @@ pub fn recover(project_dir: &Path, name: &str) -> io::Result<Recovery> {
     let journal_data: Journal = serde_json::from_slice(&bytes).map_err(|e| {
         io::Error::new(
             io::ErrorKind::InvalidData,
-            format!("the roll-back journal is damaged ({e})"),
+            ui_text::tr!(
+                "project_store.rollback_journal.the_roll_back_journal_is_damaged",
+                e = e
+            ),
         )
     })?;
     let store = SnapshotStore::open(project_dir, name)?;

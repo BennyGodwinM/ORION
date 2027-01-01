@@ -133,29 +133,33 @@ impl SphereSpec {
         .into_iter()
         .all(pos)
         {
-            out.push("Sizes, densities, viscosity, gravity and run settings must be positive. Enter SI values.".into());
+            out.push(
+                ui_text::tr!("meshing.falling_sphere.sizes_densities_viscosity_gravity_and_run")
+                    .into(),
+            );
             return out;
         }
         if self.sphere_density_kg_m3 <= self.air_density_kg_m3 {
-            out.push("The sphere must be denser than the air or it does not fall. Enter a sphere density above the air's.".into());
+            out.push(ui_text::tr!("meshing.falling_sphere.the_sphere_must_be_denser_than").into());
         }
         if !(self.wedge_deg > 0.5 && self.wedge_deg <= 10.0) {
-            out.push("The wedge angle must be between 0.5 and 10 degrees. Enter 5.".into());
+            out.push(ui_text::tr!("meshing.falling_sphere.the_wedge_angle_must_be_between").into());
         }
         if self.angular_cells < 8 || self.radial_cells < 20 {
-            out.push("Use at least 8 cells across each angular sector and 20 radially.".into());
+            out.push(ui_text::tr!("meshing.falling_sphere.use_at_least_8_cells_across").into());
         }
         if self.domain_radii < 100.0 {
-            out.push("Make the domain at least 100 sphere radii: the wall slows a falling sphere by about 2 a over R of its speed.".into());
+            out.push(ui_text::tr!("meshing.falling_sphere.make_the_domain_at_least_100").into());
         }
         if self.first_cell_fraction >= 0.2 {
-            out.push("Use a first cell below a fifth of the sphere radius.".into());
+            out.push(ui_text::tr!("meshing.falling_sphere.use_a_first_cell_below_a").into());
         }
         let v = self.terminal_speed(cd_schiller_naumann);
         let re = self.reynolds(v);
         if re > 5.0 {
-            out.push(format!(
-                "The terminal Reynolds number is {re:.1}: the case assumes a laminar, nearly Stokes flow below 5. Use a smaller or lighter sphere."
+            out.push(ui_text::tr!(
+                "meshing.falling_sphere.the_terminal_reynolds_number_is_the",
+                re = format!("{:.1}", re)
             ));
         }
         out
@@ -227,6 +231,7 @@ pub fn write_sphere(dir: &Path, spec: &SphereSpec) -> Result<(), Vec<String>> {
             ids[i1][0][1],
         ];
         blocks.push_str(&format!(
+            // not-ui-text: OpenFOAM dictionary text
             "    hex ({} {} {} {} {} {} {} {}) ({nr} {na} 1) simpleGrading ({ey} 1 1)\n",
             v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]
         ));
@@ -246,6 +251,7 @@ pub fn write_sphere(dir: &Path, spec: &SphereSpec) -> Result<(), Vec<String>> {
             let (x, r) = (rad * mid.cos(), rad * mid.sin());
             for (upper, (from, to)) in ids[i0][ring].iter().zip(&ids[i1][ring]).enumerate() {
                 let z = if upper == 1 { r * s } else { -r * s };
+                // not-ui-text: OpenFOAM dictionary text
                 edges.push_str(&format!("    arc {from} {to} ({x} {} {z})\n", r * c));
             }
         }
@@ -367,15 +373,16 @@ const PRESCRIBED_RELAXATION_TIMES: f64 = 8.0;
 /// compared with `1/2 rho Cd A v^2` with Schiller-Naumann's `Cd`.
 pub fn write_prescribed(dir: &Path, spec: &SphereSpec, speed_m_s: f64) -> Result<(), Vec<String>> {
     if !(speed_m_s.is_finite() && speed_m_s > 0.0) {
-        return Err(vec![
-            "The prescribed speed must be a number above 0 m/s. Enter a speed such as 0.034."
-                .into(),
-        ]);
+        return Err(vec![ui_text::tr!(
+            "meshing.falling_sphere.the_prescribed_speed_must_be_a"
+        )
+        .into()]);
     }
     let re = spec.reynolds(speed_m_s);
     if re > 5.0 {
-        return Err(vec![format!(
-            "The prescribed speed gives a Reynolds number of {re:.1}: the case assumes a laminar, nearly Stokes flow below 5. Enter a lower speed."
+        return Err(vec![ui_text::tr!(
+            "meshing.falling_sphere.the_prescribed_speed_gives_a_reynolds",
+            re = format!("{:.1}", re)
         )]);
     }
     write_sphere(dir, spec)?;
@@ -474,14 +481,12 @@ pub fn analyse_prescribed(
     speed_m_s: f64,
 ) -> Result<PrescribedResult, String> {
     if forces.len() < 20 {
-        return Err("The run wrote too few force samples. Run pimpleFoam to the end.".into());
+        return Err(ui_text::tr!("meshing.falling_sphere.the_run_wrote_too_few_force").into());
     }
     let t_end = forces[forces.len() - 1].0;
     let window: Vec<&(f64, f64)> = forces.iter().filter(|s| s.0 >= 0.9 * t_end).collect();
     if window.len() < 3 {
-        return Err(
-            "The run wrote too few force samples near its end. Run pimpleFoam to the end.".into(),
-        );
+        return Err(ui_text::tr!("meshing.falling_sphere.the_run_wrote_too_few_force_2").into());
     }
     let share = spec.wedge_deg / 360.0;
     // The sphere moves along +x, so the drag acts along -x.
@@ -517,11 +522,13 @@ pub fn prescribed_report(
                 .map(|e| e.path().join("force.dat"))
                 .find(|p| p.exists())
         })
-        .ok_or("The case has no force file. Run blockMesh and pimpleFoam in it first.")?;
+        .ok_or(ui_text::tr!(
+            "meshing.falling_sphere.the_case_has_no_force_file"
+        ))?;
     let text = std::fs::read_to_string(&file).map_err(|e| {
-        format!(
-            "Could not read the force file ({}). Run pimpleFoam again.",
-            e.kind()
+        ui_text::tr!(
+            "meshing.falling_sphere.could_not_read_the_force_file",
+            kind = e.kind()
         )
     })?;
     let forces = parse_force_x(&text);
@@ -597,15 +604,13 @@ impl SphereResult {
 /// Analyses the motion samples.
 pub fn analyse(samples: &[Sample], spec: &SphereSpec) -> Result<SphereResult, String> {
     if samples.len() < 20 {
-        return Err("The run wrote too few motion samples. Run pimpleFoam to the end.".into());
+        return Err(ui_text::tr!("meshing.falling_sphere.the_run_wrote_too_few_motion").into());
     }
     let n = samples.len();
     let t_end = samples[n - 1].time_s;
     let window: Vec<&Sample> = samples.iter().filter(|s| s.time_s >= 0.9 * t_end).collect();
     if window.len() < 3 {
-        return Err(
-            "The run wrote too few motion samples near its end. Run pimpleFoam to the end.".into(),
-        );
+        return Err(ui_text::tr!("meshing.falling_sphere.the_run_wrote_too_few_motion_2").into());
     }
     let mean = window.iter().map(|s| s.v_m_s).sum::<f64>() / window.len() as f64;
     let (first, last) = (window[0], window[window.len() - 1]);
@@ -632,11 +637,13 @@ pub fn case_report(dir: &Path, spec: &SphereSpec) -> Result<SphereResult, String
                 .map(|e| e.path().join("sixDoFRigidBodyState.dat"))
                 .find(|p| p.exists())
         })
-        .ok_or("The case has no motion file. Run blockMesh and pimpleFoam in it first.")?;
+        .ok_or(ui_text::tr!(
+            "meshing.falling_sphere.the_case_has_no_motion_file"
+        ))?;
     let text = std::fs::read_to_string(&file).map_err(|e| {
-        format!(
-            "Could not read the motion file ({}). Run pimpleFoam again.",
-            e.kind()
+        ui_text::tr!(
+            "meshing.falling_sphere.could_not_read_the_motion_file",
+            kind = e.kind()
         )
     })?;
     analyse(&parse_state(&text), spec)

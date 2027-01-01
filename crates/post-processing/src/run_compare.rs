@@ -56,22 +56,27 @@ impl RunComparison {
 /// Checks that `a` and `b` are the same mesh.
 pub fn same_mesh(a: &ExportMesh, b: &ExportMesh) -> Result<(), String> {
     let differ = |why: &str| {
-        Err(format!(
-            "the two runs are on different meshes ({why}). Compare runs of the same mesh"
+        Err(ui_text::tr!(
+            "post_processing.run_compare.the_two_runs_are_on_different",
+            why = why
         ))
     };
     if a.cell_count() != b.cell_count() {
-        return differ(&format!(
-            "{} cells against {}",
-            a.cell_count(),
-            b.cell_count()
+        return differ(&ui_text::tr!(
+            "post_processing.run_compare.cells_against",
+            cell_count = a.cell_count(),
+            cell_count2 = b.cell_count()
         ));
     }
     if a.faces != b.faces || a.owner != b.owner || a.neighbour != b.neighbour {
-        return differ("their faces differ");
+        return differ(ui_text::tr!(
+            "post_processing.run_compare.their_faces_differ"
+        ));
     }
     if a.points.len() != b.points.len() {
-        return differ("their point counts differ");
+        return differ(ui_text::tr!(
+            "post_processing.run_compare.their_point_counts_differ"
+        ));
     }
     let (mut min, mut max) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
     for p in &a.points {
@@ -87,7 +92,9 @@ pub fn same_mesh(a: &ExportMesh, b: &ExportMesh) -> Result<(), String> {
         .zip(&b.points)
         .any(|(p, q)| (0..3).any(|i| (p[i] - q[i]).abs() > tol))
     {
-        return differ("their points have moved");
+        return differ(ui_text::tr!(
+            "post_processing.run_compare.their_points_have_moved"
+        ));
     }
     Ok(())
 }
@@ -115,8 +122,9 @@ pub fn compare_fields(
         let mut values = Vec::with_capacity(cell_count);
         for cell in 0..cell_count {
             let (Some(x), Some(y)) = (a.value_at(cell), b.value_at(cell)) else {
-                return Err(format!(
-                    "the field {name} has too few values for the mesh. Run the cases again"
+                return Err(ui_text::tr!(
+                    "post_processing.run_compare.the_field_has_too_few_values",
+                    name = name
                 ));
             };
             values.push(match (x, y) {
@@ -125,8 +133,9 @@ pub fn compare_fields(
                     FieldValue::Vector([y[0] - x[0], y[1] - x[1], y[2] - x[2]])
                 }
                 _ => {
-                    return Err(format!(
-                        "the field {name} is a scalar in one run and a vector in the other"
+                    return Err(ui_text::tr!(
+                        "post_processing.run_compare.the_field_is_a_scalar_in",
+                        name = name
                     ))
                 }
             });

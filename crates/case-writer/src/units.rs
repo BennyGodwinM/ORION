@@ -131,11 +131,12 @@ impl UnitSystem {
     pub fn label(self) -> &'static str {
         match self {
             UnitSystem::Si => "SI",
-            UnitSystem::Imperial => "Imperial",
+            UnitSystem::Imperial => ui_text::tr!("case_writer.units.imperial"),
         }
     }
 
     /// The unit `quantity` is entered and shown in.
+    // not-ui-text-block: unit symbols
     pub fn unit(self, quantity: Quantity) -> &'static str {
         match (self, quantity) {
             (UnitSystem::Si, Quantity::Velocity) => "m/s",

@@ -1,0 +1,1 @@
+stagnation_temperature_k_total_enthalpy = "Stagnation temperature {t0} K (total enthalpy {cp} MJ/kg) is above the {value} K limit where oxygen starts to dissociate. The flow needs chemistry and thermal nonequilibrium models, which perfect-gas solvers do not have. Use a lower Mach number or treat temperatures and heat loads here as unreliable."

@@ -96,12 +96,12 @@ pub fn config_identity(
 ) -> post_processing::provenance::ConfigIdentity {
     use post_processing::provenance;
     let openfoam = provenance::openfoam_version_from_logs(case_dir)
-        .map(|v| format!("OpenFOAM {v} (from the solver log)"))
+        .map(|v| ui_text::tr!("lib.openfoam_from_the_solver_log", v = v))
         .or_else(|| {
             chosen.map(|i| {
-                format!(
-                    "{} (chosen in Settings > OpenFOAM)",
-                    i.version.display_name()
+                ui_text::tr!(
+                    "lib.chosen_in_settings_openfoam",
+                    display_name = i.version.display_name()
                 )
             })
         });

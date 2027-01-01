@@ -1,0 +1,4 @@
+process_gone_button = "Solver is gone"
+unconfirmed_warning = "A solver or mesher that was stopped in this case could not be confirmed ended, so running, resuming and meshing are off. End it with 'wsl --shutdown' in a terminal first: clicking 'Solver is gone' while it is still alive can corrupt the case."
+unmarked_warning = "A solver that was stopped in this case could not be confirmed \n     ended, and the case folder could not be marked, so nothing stops a new run in it. End the \n     solver with 'wsl --shutdown' in a terminal first: clicking 'Solver is gone' while it is \n     still alive can corrupt the case."
+the_mark_could_not_be_removed = "The mark could not be removed ({e}). Delete the file {wsl2_bridge} in the case folder yourself, then try again."

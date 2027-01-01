@@ -1,0 +1,8 @@
+case_cells = "Case: {case_name}, {solver}, {cell_count} cells."
+orion_post_processing_report = "ORION post-processing report\n"
+final_time_directory = "Final time directory: {final_time}\n"
+residuals_converged = "Residuals converged.\n"
+cut_plane = "Cut plane: {plane}\n"
+cut_plane_none_added = "Cut plane: none added.\n"
+field_summary_cell_values_unweighted_mean = "Field summary (cell values; unweighted mean over cells):\n"
+point_readout_no_point_picked_on = "Point readout: no point picked on the cut plane.\n"

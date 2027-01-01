@@ -97,25 +97,24 @@ impl LineSpec {
         .into_iter()
         .all(pos)
         {
-            out.push("Span, speed, viscosity and lift must be positive. Enter SI values.".into());
+            out.push(
+                ui_text::tr!("meshing.actuator_line.span_speed_viscosity_and_lift_must").into(),
+            );
             return out;
         }
         let tenths = self.half_span_m / CELL;
         if (tenths - tenths.round()).abs() > 1e-9 || !(4.0..=15.0).contains(&tenths) {
-            out.push(
-                "The half span must be a whole number of tenths of a metre between 0.4 and 1.5. Enter 1."
-                    .into(),
-            );
+            out.push(ui_text::tr!("meshing.actuator_line.the_half_span_must_be_a").into());
         }
         let ratio = self.downwash_at_line() / self.u_inf_m_s;
         if ratio > 0.15 {
-            out.push(format!(
-                "The downwash would be {:.0} percent of the speed: lifting-line theory holds for small values. Lower the lift.",
-                100.0 * ratio
+            out.push(ui_text::tr!(
+                "meshing.actuator_line.the_downwash_would_be_percent_of",
+                ratio = format!("{:.0}", 100.0 * ratio)
             ));
         }
         if self.iterations < 100 {
-            out.push("Run at least 100 iterations.".into());
+            out.push(ui_text::tr!("meshing.actuator_line.run_at_least_100_iterations").into());
         }
         out
     }
@@ -162,6 +161,7 @@ pub fn write_line(dir: &Path, spec: &LineSpec) -> Result<(), Vec<String>> {
         for j in 0..3 {
             for i in 0..3 {
                 blocks.push_str(&format!(
+                    // not-ui-text: OpenFOAM dictionary text
                     "    hex ({} {} {} {} {} {} {} {}) ({} {} {}) simpleGrading ({} {} {})\n",
                     vid(i, j, k),
                     vid(i + 1, j, k),
@@ -390,13 +390,11 @@ pub fn case_report(dir: &Path, time: &str, spec: &LineSpec) -> Result<LineResult
     let c = internal_vectors(&read_field(dir, time, "C")?)?;
     let u = internal_vectors(&read_field(dir, time, "U")?)?;
     if u.len() != c.len() {
-        return Err(
-            "The solved fields differ in size. Run the solver and the post-processing again."
-                .into(),
-        );
+        return Err(ui_text::tr!("meshing.actuator_line.the_solved_fields_differ_in_size").into());
     }
-    let (mean, spread, stations) = sampled(&c, &u, spec, SAMPLE_DISTANCE)
-        .ok_or("The sampling planes have no cells. Run blockMesh again.")?;
+    let (mean, spread, stations) = sampled(&c, &u, spec, SAMPLE_DISTANCE).ok_or(ui_text::tr!(
+        "meshing.actuator_line.the_sampling_planes_have_no_cells"
+    ))?;
     Ok(LineResult {
         line_downwash: mean,
         theory_downwash: spec.downwash_at_line(),

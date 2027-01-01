@@ -10,16 +10,22 @@
 use super::*;
 use post_processing::domain_balance::{domain_balance, ForceComparison, ForceMethod};
 
-pub const FORCE_COMPARISON_TITLE: &str = "Force Comparison";
-pub const FORCE_COMPARISON_BUTTON: &str = "Compare forces";
-pub const FORCE_COMPARISON_CANCEL: &str = "Cancel";
-pub const FORCE_COMPARISON_EMPTY: &str = "Click Compare forces to compare the surface-integrated \
-     wall force with a momentum balance of the whole domain.";
-pub const FORCE_METHOD_LABEL: &str = "Force method";
-pub const FORCE_DIRECTION_LABEL: &str = "Force direction (x, y, z)";
-pub const FORCE_DENSITY_LABEL: &str = "Fluid density (kg/m³)";
-pub const FORCE_COMPRESSIBLE_NOTE: &str =
-    "This case's pressure is in Pa, so the solver's own density is used.";
+pub const FORCE_COMPARISON_TITLE: ui_text::Text =
+    ui_text::text!("post_processing.force_comparison.force_comparison_title");
+pub const FORCE_COMPARISON_BUTTON: ui_text::Text =
+    ui_text::text!("post_processing.force_comparison.force_comparison_button");
+pub const FORCE_COMPARISON_CANCEL: ui_text::Text =
+    ui_text::text!("post_processing.force_comparison.force_comparison_cancel");
+pub const FORCE_COMPARISON_EMPTY: ui_text::Text =
+    ui_text::text!("post_processing.force_comparison.force_comparison_empty");
+pub const FORCE_METHOD_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.force_comparison.force_method_label");
+pub const FORCE_DIRECTION_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.force_comparison.force_direction_label");
+pub const FORCE_DENSITY_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.force_comparison.force_density_label");
+pub const FORCE_COMPRESSIBLE_NOTE: ui_text::Text =
+    ui_text::text!("post_processing.force_comparison.force_compressible_note");
 
 /// The two methods a user can select, in the order the section lists them.
 const METHODS: [ForceMethod; 2] = [ForceMethod::SurfaceIntegral, ForceMethod::MomentumBalance];
@@ -76,23 +82,27 @@ impl ForceComparisonPanel {
     pub fn parsed(&self, compressible: bool) -> Result<([f64; 3], f64), (usize, String)> {
         let mut direction = [0.0; 3];
         for (i, text) in self.direction.iter().enumerate() {
-            direction[i] = text.trim().parse::<f64>().ok().filter(|v| v.is_finite()).ok_or_else(
-                || {
+            direction[i] = text
+                .trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|v| v.is_finite())
+                .ok_or_else(|| {
                     (
                         i,
-                        format!(
-                            "The force direction {} \"{}\" is not a number. Type a number such as 1 or 0.",
-                            ["x", "y", "z"][i],
-                            text.trim()
+                        ui_text::tr!(
+                            "post_processing.force_comparison.the_force_direction_is_not_a",
+                            i = ["x", "y", "z"][i],
+                            text = text.trim()
                         ),
                     )
-                },
-            )?;
+                })?;
         }
         if direction.iter().all(|v| *v == 0.0) {
             return Err((
                 0,
-                "The force direction has no length. Give a direction such as 1, 0, 0.".to_string(),
+                ui_text::tr!("post_processing.force_comparison.the_force_direction_has_no_length")
+                    .to_string(),
             ));
         }
         let density = if compressible {
@@ -106,10 +116,9 @@ impl ForceComparisonPanel {
                 .ok_or_else(|| {
                     (
                         3,
-                        format!(
-                            "The fluid density \"{}\" must be a number above 0. Type the density \
-                             in kg/m³, for example 1.225 for air.",
-                            self.density.trim()
+                        ui_text::tr!(
+                            "post_processing.force_comparison.the_fluid_density_must_be_a",
+                            density = self.density.trim()
                         ),
                     )
                 })?
@@ -147,10 +156,10 @@ impl ForceComparisonPanel {
         let result = match job.rx.try_recv() {
             Ok(r) => r,
             Err(mpsc::TryRecvError::Empty) => return true,
-            Err(mpsc::TryRecvError::Disconnected) => Err(
-                "The force comparison stopped unexpectedly. Click Compare forces again."
-                    .to_string(),
-            ),
+            Err(mpsc::TryRecvError::Disconnected) => Err(ui_text::tr!(
+                "post_processing.force_comparison.the_force_comparison_stopped_unexpectedly"
+            )
+            .to_string()),
         };
         self.job = None;
         self.result = Some(result);
@@ -167,25 +176,35 @@ impl ForceComparisonPanel {
 pub fn comparison_lines(c: &ForceComparison, method: ForceMethod, unit: &str) -> Vec<String> {
     let fmt = |v: f64| format!("{} {unit}", format_significant(v));
     let mut lines = vec![
-        format!("Pressure force: {}", fmt(c.pressure)),
-        format!("Viscous force: {}", fmt(c.viscous)),
-        format!("Total, surface integral: {}", fmt(c.surface_total)),
-        format!("Total, momentum balance: {}", fmt(c.momentum_balance)),
-        format!(
-            "The two totals differ by {} percent.",
-            format_significant(c.difference_percent)
+        ui_text::tr!(
+            "post_processing.force_comparison.pressure_force",
+            pressure = fmt(c.pressure)
         ),
-        format!(
-            "Selected method ({}): {}",
-            method.label(),
-            fmt(c.selected(method))
+        ui_text::tr!(
+            "post_processing.force_comparison.viscous_force",
+            viscous = fmt(c.viscous)
+        ),
+        ui_text::tr!(
+            "post_processing.force_comparison.total_surface_integral",
+            surface_total = fmt(c.surface_total)
+        ),
+        ui_text::tr!(
+            "post_processing.force_comparison.total_momentum_balance",
+            momentum_balance = fmt(c.momentum_balance)
+        ),
+        ui_text::tr!(
+            "post_processing.force_comparison.the_two_totals_differ_by_percent",
+            difference_percent = format_significant(c.difference_percent)
+        ),
+        ui_text::tr!(
+            "post_processing.force_comparison.selected_method",
+            label = method.label(),
+            method = fmt(c.selected(method))
         ),
     ];
     if !c.viscous_included {
         lines.push(
-            "The viscous force is zero because the result has no wallShearStress field. Run \
-             'postProcess -func wallShearStress -latestTime' in the case folder, then compare \
-             again."
+            ui_text::tr!("post_processing.force_comparison.the_viscous_force_is_zero_because")
                 .to_string(),
         );
     }
@@ -215,7 +234,7 @@ impl PostProcessing {
             .default_open(false)
             .show_remembered(ui, "post_processing/force_comparison", |ui| {
                 if !loaded {
-                    ui.label("No case is loaded.");
+                    ui.label(ui_text::tr!("post_processing.force_comparison.no_case_is_loaded"));
                     return;
                 }
                 let focus = panel.focus_invalid.take();
@@ -248,10 +267,10 @@ impl PostProcessing {
                             )
                             .on_hover_text(match m {
                                 ForceMethod::SurfaceIntegral => {
-                                    "Add up pressure and friction over the wall faces"
+                                    ui_text::tr!("post_processing.force_comparison.add_up_pressure_and_friction_over")
                                 }
                                 ForceMethod::MomentumBalance => {
-                                    "Infer the force from momentum crossing the domain boundary"
+                                    ui_text::tr!("post_processing.force_comparison.infer_the_force_from_momentum_crossing")
                                 }
                             });
                         }
@@ -266,7 +285,7 @@ impl PostProcessing {
                         let l = ui.label(FORCE_DENSITY_LABEL);
                         let r = ui
                             .add(egui::TextEdit::singleline(&mut panel.density).desired_width(80.0))
-                            .on_hover_text("Set the fluid density used by the momentum balance")
+                            .on_hover_text(ui_text::tr!("post_processing.force_comparison.set_the_fluid_density_used_by"))
                             .labelled_by(l.id);
                         if focus == Some(3) {
                             r.request_focus();
@@ -283,15 +302,15 @@ impl PostProcessing {
                         !running,
                         egui::Button::new(FORCE_COMPARISON_BUTTON),
                     )
-                    .on_hover_text("Work out the force both ways and compare")
-                    .on_disabled_hover_text("A comparison is already running")
+                    .on_hover_text(ui_text::tr!("post_processing.force_comparison.work_out_the_force_both_ways"))
+                    .on_disabled_hover_text(ui_text::tr!("post_processing.force_comparison.a_comparison_is_already_running"))
                     .clicked();
                     if running {
                         ui.spinner();
-                        ui.label("Working out the momentum balance…");
+                        ui.label(ui_text::tr!("post_processing.force_comparison.working_out_the_momentum_balance"));
                         cancel = ui
                             .button(FORCE_COMPARISON_CANCEL)
-                            .on_hover_text("Stop the force comparison")
+                            .on_hover_text(ui_text::tr!("post_processing.force_comparison.stop_the_force_comparison"))
                             .clicked();
                     }
                 });

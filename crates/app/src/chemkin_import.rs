@@ -47,9 +47,8 @@ pub fn import_chemkin(
 ) -> Result<ImportedChemistry, String> {
     let work = scratch_parent.join(format!("orion-chemkin-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&work);
-    std::fs::create_dir_all(&work).map_err(|e| {
-        format!("The conversion folder could not be created ({e}). Check the disk is writable.")
-    })?;
+    std::fs::create_dir_all(&work)
+        .map_err(|e| ui_text::tr!("chemkin_import.the_conversion_folder_could_not_be", e = e))?;
     let result = convert_in(backend, installation, files, &work, cancel);
     let _ = std::fs::remove_dir_all(&work);
     let (reactions, thermo) = result?;
@@ -69,7 +68,11 @@ fn convert_in(
         (&files.transport, "transport", "transport"),
     ] {
         std::fs::copy(from, work.join(to)).map_err(|e| {
-            format!("The CHEMKIN {what} file could not be read ({e}). Choose the file again.")
+            ui_text::tr!(
+                "chemkin_import.the_chemkin_file_could_not_be",
+                what = what,
+                e = e
+            )
         })?;
     }
     let wsl = wsl2_bridge::windows_to_wsl_path(work).map_err(|e| e.to_string())?;
@@ -80,10 +83,9 @@ fn convert_in(
             &chemkin_to_foam_args(&wsl),
         )
         .map_err(|e| {
-            format!(
-                "chemkinToFoam could not be started ({}). Open Settings > OpenFOAM and check \
-                 the installation.",
-                e.describe()
+            ui_text::tr!(
+                "chemkin_import.chemkintofoam_could_not_be_started_open",
+                describe = e.describe()
             )
         })?;
     let deadline = Instant::now() + CONVERT_TIMEOUT;
@@ -97,9 +99,9 @@ fn convert_in(
         }
         if let Some(code) = backend.try_wait() {
             let code = code.map_err(|e| {
-                format!(
-                    "chemkinToFoam could not be waited for ({}). Try the import again.",
-                    e.describe()
+                ui_text::tr!(
+                    "chemkin_import.chemkintofoam_could_not_be_waited_for",
+                    describe = e.describe()
                 )
             })?;
             if code != 0 {
@@ -112,33 +114,33 @@ fn convert_in(
                     .or(tail.last())
                     .cloned()
                     .unwrap_or_default();
-                return Err(format!(
-                    "chemkinToFoam failed with exit code {code}: {why}. Check that the \
-                     mechanism, thermodynamics and transport files belong together (the \
-                     transport file is an OpenFOAM dictionary), or import OpenFOAM reactions \
-                     and thermo files instead."
+                return Err(ui_text::tr!(
+                    "chemkin_import.chemkintofoam_failed_with_exit_code_check",
+                    code = code,
+                    why = why
                 ));
             }
             break;
         }
         if cancel.load(Ordering::Relaxed) {
             let _ = backend.cancel();
-            return Err("The CHEMKIN conversion was cancelled. Import again when ready.".into());
+            return Err(ui_text::tr!("chemkin_import.the_chemkin_conversion_was_cancelled").into());
         }
         if Instant::now() > deadline {
             let _ = backend.cancel();
             return Err(
-                "The CHEMKIN conversion took more than 2 minutes and was stopped. Try a smaller \
-                 mechanism, or convert it by hand with chemkinToFoam and import the two OpenFOAM \
-                 files."
-                    .into(),
+                ui_text::tr!("chemkin_import.the_chemkin_conversion_took_more_than").into(),
             );
         }
         std::thread::sleep(Duration::from_millis(20));
     }
     let read = |name: &str| {
         std::fs::read_to_string(work.join(name)).map_err(|e| {
-            format!("chemkinToFoam wrote no {name} file ({e}). Check the three input files.")
+            ui_text::tr!(
+                "chemkin_import.chemkintofoam_wrote_no_file_check_the",
+                name = name,
+                e = e
+            )
         })
     };
     Ok((read("reactions")?, read("thermo")?))

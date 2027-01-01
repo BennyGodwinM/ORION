@@ -1,0 +1,6 @@
+the_case_has_no_system_controldict = "The case has no system/controlDict. Generate the mesh on the Mesh Workspace first, then click Solve again."
+could_not_write_check_that_the = "Could not write {relative}: {e}. Check that the project folder exists and is writable, then click Retry."
+scotch_automatic = "Scotch (automatic)"
+simple_grid = "Simple (grid)"
+hierarchical_grid_x_then_y_then = "Hierarchical (grid, x then y then z)"
+patch_name_is_not_a_valid = "patch name '{patch}' is not a valid OpenFOAM word"

@@ -40,9 +40,17 @@ impl std::fmt::Display for LockError {
         match self {
             LockError::HeldElsewhere {
                 holder: Some(pid), ..
-            } => write!(f, "it is open in another ORION window (process {pid})"),
+            } => write!(
+                f,
+                "{}",
+                ui_text::tr!("project_store.lock.it_is_open_in_another_orion", pid = pid)
+            ),
             LockError::HeldElsewhere { holder: None } => {
-                write!(f, "it is open in another ORION window")
+                write!(
+                    f,
+                    "{}",
+                    ui_text::tr!("project_store.lock.it_is_open_in_another_orion_2")
+                )
             }
             LockError::Io(e) => write!(f, "{e}"),
         }
@@ -103,10 +111,9 @@ pub fn acquire_lock(project_path: &Path) -> Result<ProjectLock, LockError> {
             return Ok(lock);
         }
     }
-    Err(LockError::Io(io::Error::other(
-        "the project's lock file kept disappearing while it was being taken; another \
-         ORION window may be opening or closing this project, so try again in a moment",
-    )))
+    Err(LockError::Io(io::Error::other(ui_text::tr!(
+        "project_store.lock.the_project_s_lock_file_kept"
+    ))))
 }
 
 fn try_acquire_at(project_path: &Path, path: &Path) -> Result<ProjectLock, LockError> {

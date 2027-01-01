@@ -12,15 +12,15 @@ use crate::widgets::modal::{self, ModalFocus};
 use crate::widgets::tool_button::{self, Icon};
 use std::collections::BTreeMap;
 
-pub const SHORTCUTS_TITLE: &str = "Settings > Shortcuts";
-pub const SEARCH_LABEL: &str = "Search commands";
-pub const SAVE_LABEL: &str = "Save";
-pub const CLOSE_LABEL: &str = "Close";
-pub const RESET_ALL_LABEL: &str = "Reset all";
-pub const RESET_LABEL: &str = "Reset";
-pub const RELOAD_LABEL: &str = "Reload from file";
+pub const SHORTCUTS_TITLE: ui_text::Text = ui_text::text!("shortcuts_settings.shortcuts_title");
+pub const SEARCH_LABEL: ui_text::Text = ui_text::text!("shortcuts_settings.search_label");
+pub const SAVE_LABEL: ui_text::Text = ui_text::text!("shortcuts_settings.save_label");
+pub const CLOSE_LABEL: ui_text::Text = ui_text::text!("shortcuts_settings.close_label");
+pub const RESET_ALL_LABEL: ui_text::Text = ui_text::text!("shortcuts_settings.reset_all_label");
+pub const RESET_LABEL: ui_text::Text = ui_text::text!("shortcuts_settings.reset_label");
+pub const RELOAD_LABEL: ui_text::Text = ui_text::text!("shortcuts_settings.reload_label");
 /// Shown when no command matches the search.
-pub const NO_MATCH: &str = "No command matches that search. Clear the search box to see all.";
+pub const NO_MATCH: ui_text::Text = ui_text::text!("shortcuts_settings.no_match");
 
 /// What the screen did this frame that the app shell acts on.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -143,12 +143,16 @@ impl ShortcutsScreen {
                 self.refused.clear();
                 let n = map.conflicts().len();
                 self.notice = Some(if n == 0 {
-                    "Shortcuts saved.".to_string()
+                    ui_text::tr!("shortcuts_settings.shortcuts_saved").to_string()
                 } else {
-                    format!(
-                        "Shortcuts saved. {n} shortcut{} used by more than one command: only \
-                         the first command in the list runs; change one of them.",
-                        if n == 1 { " is" } else { "s are" }
+                    ui_text::tr!(
+                        "shortcuts_settings.shortcuts_saved_shortcut_used_by_more",
+                        n = n,
+                        tr = if n == 1 {
+                            ui_text::tr!("shortcuts_settings.is")
+                        } else {
+                            ui_text::tr!("shortcuts_settings.s_are")
+                        }
                     )
                 });
                 Some(map)
@@ -173,6 +177,8 @@ impl ShortcutsScreen {
             .into_iter()
             .filter(|e| {
                 crate::command_palette::match_rank(e.name, &self.search).is_some()
+                    || crate::command_palette::match_rank(ui_text::name_shown(e.name), &self.search)
+                        .is_some()
                     || e.group
                         .to_lowercase()
                         .contains(&self.search.trim().to_lowercase())
@@ -193,7 +199,7 @@ impl ShortcutsScreen {
         let pending_map = pending.clone().unwrap_or_default();
         let visible = self.visible();
         modal::backdrop(ctx, "shortcuts_settings_backdrop");
-        modal::dialog_window(SHORTCUTS_TITLE).show(ctx, |ui| {
+        modal::dialog_window(SHORTCUTS_TITLE.get()).show(ctx, |ui| {
             ui.set_max_width(640.0);
             ui.heading(SHORTCUTS_TITLE);
             crate::widgets::settings_nav::show(
@@ -207,9 +213,7 @@ impl ShortcutsScreen {
             for problem in &self.file_problems {
                 ui.add(
                     egui::Label::new(
-                        egui::RichText::new(format!(
-                            "shortcuts.txt, {problem} That line was ignored."
-                        ))
+                        egui::RichText::new(ui_text::tr!("shortcuts_settings.shortcuts_txt_that_line_was_ignored", problem = problem))
                         .color(ui.visuals().warn_fg_color),
                     )
                     .wrap(),
@@ -217,7 +221,7 @@ impl ShortcutsScreen {
             }
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                tool_button::icon_mark(ui, Icon::Search, SEARCH_LABEL);
+                tool_button::icon_mark(ui, Icon::Search, SEARCH_LABEL.get());
                 let label = ui.label(SEARCH_LABEL);
                 let search = ui
                     .add(
@@ -225,7 +229,7 @@ impl ShortcutsScreen {
                             .id(Self::search_id())
                             .desired_width(240.0),
                     )
-                    .on_hover_text("Type to show only the matching commands")
+                    .on_hover_text(ui_text::tr!("shortcuts_settings.type_to_show_only_the_matching"))
                     .labelled_by(label.id);
                 order.push(search.id);
             });
@@ -246,12 +250,16 @@ impl ShortcutsScreen {
                     }
                     for group in groups {
                         let header_at = order.len();
-                        let section = egui::CollapsingHeader::new(group)
+                        let section = egui::CollapsingHeader::new(ui_text::name_shown(group))
                             .default_open(true)
                             .show_remembered(ui, &format!("shortcuts/{group}"), |ui| {
                                 for e in visible.iter().filter(|e| e.group == group) {
                                     ui.horizontal(|ui| {
-                                        let label = ui.label(format!("{}  ·  {}", e.name, e.group));
+                                        let label = ui.label(format!(
+                                            "{}  ·  {}",
+                                            ui_text::name_shown(e.name),
+                                            ui_text::name_shown(e.group)
+                                        ));
                                         let text = self.fields.entry(e.name).or_default();
                                         let field = ui
                                             .add(
@@ -260,7 +268,7 @@ impl ShortcutsScreen {
                                                     .desired_width(180.0),
                                             )
                                             .on_hover_text(
-                                                "Type the key combination for this command",
+                                                ui_text::tr!("shortcuts_settings.type_the_key_combination_for_this"),
                                             )
                                             .labelled_by(label.id);
                                         order.push(field.id);
@@ -272,7 +280,7 @@ impl ShortcutsScreen {
                                             self.needs_initial_focus = false;
                                         }
                                         let reset = ui.button(RESET_LABEL).on_hover_text(
-                                            "Return this command to its usual shortcut",
+                                            ui_text::tr!("shortcuts_settings.return_this_command_to_its_usual"),
                                         );
                                         order.push(reset.id);
                                         if reset.clicked() {
@@ -295,11 +303,11 @@ impl ShortcutsScreen {
                                             if !others.is_empty() {
                                                 ui.add(
                                                     egui::Label::new(
-                                                        egui::RichText::new(format!(
-                                                "{s} is also used by {}. Change one of them; \
-                                                 only the first one in the list will run.",
-                                                others.join(", ")
-                                            ))
+                                                        egui::RichText::new(ui_text::tr!("shortcuts_settings.is_also_used_by_change_one", s = s, others = others
+                                                            .iter()
+                                                            .map(|n| ui_text::name_shown(n))
+                                                            .collect::<Vec<_>>()
+                                                            .join(", ")))
                                                         .color(ui.visuals().warn_fg_color),
                                                     )
                                                     .wrap(),
@@ -316,17 +324,17 @@ impl ShortcutsScreen {
                 });
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                let s = tool_button::action_button(ui, Icon::Save, SAVE_LABEL)
-                    .on_hover_text("Keep these shortcuts");
+                let s = tool_button::action_button(ui, Icon::Save, SAVE_LABEL.get())
+                    .on_hover_text(ui_text::tr!("shortcuts_settings.keep_these_shortcuts"));
                 let c = ui
                     .button(CLOSE_LABEL)
-                    .on_hover_text("Close this page (Escape)");
+                    .on_hover_text(ui_text::tr!("shortcuts_settings.close_this_page_escape"));
                 let r = ui
                     .button(RESET_ALL_LABEL)
-                    .on_hover_text("Return every command to its usual shortcut");
+                    .on_hover_text(ui_text::tr!("shortcuts_settings.return_every_command_to_its_usual"));
                 let f = ui
                     .button(RELOAD_LABEL)
-                    .on_hover_text("Read the shortcuts from the file again");
+                    .on_hover_text(ui_text::tr!("shortcuts_settings.read_the_shortcuts_from_the_file"));
                 order.extend([s.id, c.id, r.id, f.id]);
                 if self.needs_initial_focus {
                     // The safe control first: closing changes nothing.

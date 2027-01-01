@@ -1,0 +1,6 @@
+two_meshes_gave_the_same_value = "two meshes gave the same value, so the order of convergence cannot be estimated"
+the_finest_mesh_gave_a_value = "the finest mesh gave a value of zero, so its relative error is undefined"
+the_meshes_are_not_refined_fine = "the meshes are not refined fine to coarse (r21 = {r21}, r32 = {r32})"
+a_value_or_cell_count_is = "a value or cell count is missing, zero, or not a number"
+mesh_dimension_is_not_2_or = "mesh dimension {d} is not 2 or 3"
+the_observed_order_of_convergence_could = "the observed order of convergence could not be determined (the solutions are not converging with refinement)"

@@ -173,7 +173,10 @@ pub fn write_forces_function_objects(
         if !crate::functions_block::is_valid_openfoam_word(patch) {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
-                format!("patch name '{patch}' is not a valid OpenFOAM word"),
+                ui_text::tr!(
+                    "case_writer.forces_function_object.patch_name_is_not_a_valid",
+                    patch = patch
+                ),
             ));
         }
     }

@@ -1,0 +1,8 @@
+surface_averages_heading = "Surface averages"
+surface_averages_none_text = "No surface averages yet. Pick Surface averages in Case Setup, then run the case."
+average_the_pressure = "Average the pressure"
+u_magnitude = "U (magnitude)"
+average_the_speed = "Average the speed"
+no_values_in_the_surface_output = "No {shown} values in the surface output yet."
+iteration = "Iteration"
+surface_average_plot = "Surface average plot"

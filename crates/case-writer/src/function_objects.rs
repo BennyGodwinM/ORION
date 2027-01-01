@@ -170,6 +170,7 @@ pub fn surfaces_text(patches: &[String]) -> String {
         "fields          (p U);".to_string(),
         "surfaces".to_string(),
         "(".to_string(),
+        // not-ui-text: controlDict text
         "    walls".to_string(),
         "    {".to_string(),
         "        type    patch;".to_string(),
@@ -343,6 +344,7 @@ pub fn with_probe_points(text: &str, points: &[[f64; 3]]) -> String {
         .map(|p| format!("            {}\n", vector_text(*p)))
         .collect();
     let new_body = format!(
+        // not-ui-text: controlDict text
         "{}probeLocations\n        (\n{list}        ){}",
         &body[..key],
         &body[end..]
@@ -380,6 +382,7 @@ pub fn set_residuals_type_in(text: &str, dialect: ResidualsDialect) -> String {
             if words.first() == Some(&"type") {
                 let indent: String = line.chars().take_while(|c| c.is_whitespace()).collect();
                 let newline = if line.ends_with('\n') { "\n" } else { "" };
+                // not-ui-text: controlDict text
                 format!("{indent}type            {};{newline}", dialect.type_name())
             } else {
                 line.to_string()

@@ -1,0 +1,3 @@
+the_stored_object_does_not_match = "the stored object {hash} does not match its hash; it was changed or damaged"
+a_snapshot_file = "a snapshot file"
+is_not_valid_json = "{into_owned} is not valid JSON ({e})"

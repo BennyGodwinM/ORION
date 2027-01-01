@@ -34,7 +34,8 @@ pub struct Assumption {
 }
 
 /// How an entry is tagged on screen and in the report.
-pub const FROM_SETUP_TAG: &str = "from setup";
+pub const FROM_SETUP_TAG: ui_text::Text =
+    ui_text::text!("numerical_trust.assumptions.from_setup_tag");
 pub const ADDED_TAG: &str = "added";
 
 impl Assumption {
@@ -46,7 +47,7 @@ impl Assumption {
             if self.added_by_user {
                 ADDED_TAG
             } else {
-                FROM_SETUP_TAG
+                FROM_SETUP_TAG.get()
             }
         )
     }
@@ -73,79 +74,80 @@ pub fn from_setup(facts: &SetupFacts) -> Vec<Assumption> {
     let mut texts = Vec::new();
     match facts.steady {
         Some(true) => texts.push(
-            "Steady flow: the solution is a time-independent state; unsteady effects such as \
-             vortex shedding or buffet are not resolved."
-                .to_string(),
+            ui_text::tr!("numerical_trust.assumptions.steady_flow_the_solution_is_a").to_string(),
         ),
         Some(false) => texts.push(
-            "Transient flow: results depend on the time step and on averaging only after the \
-             start-up transient."
+            ui_text::tr!("numerical_trust.assumptions.transient_flow_results_depend_on_the")
                 .to_string(),
         ),
         None => {}
     }
     match facts.compressible {
         Some(false) => texts.push(
-            "Incompressible flow: density is constant; valid where the Mach number stays below \
-             about 0.3."
+            ui_text::tr!("numerical_trust.assumptions.incompressible_flow_density_is_constant")
                 .to_string(),
         ),
-        Some(true) => texts.push("Compressible flow: air is treated as a perfect gas.".to_string()),
+        Some(true) => texts.push(
+            ui_text::tr!("numerical_trust.assumptions.compressible_flow_air_is_treated_as")
+                .to_string(),
+        ),
         None => {}
     }
     if facts.compressible == Some(false) {
         texts.push(
-            "Isothermal: no energy equation is solved; heat transfer and temperature effects \
-             are not modelled."
+            ui_text::tr!("numerical_trust.assumptions.isothermal_no_energy_equation_is_solved")
                 .to_string(),
         );
     }
     if let Some(nu) = &facts.kinematic_viscosity {
-        texts.push(format!(
-            "Newtonian fluid with a constant kinematic viscosity of {nu} m^2/s."
+        texts.push(ui_text::tr!(
+            "numerical_trust.assumptions.newtonian_fluid_with_a_constant_kinematic",
+            nu = nu
         ));
     }
     if let Some(model) = &facts.turbulence_model {
-        texts.push(format!(
-            "RANS turbulence model {model}: turbulence is modelled, not resolved; separated and \
-             strongly curved flows carry model error."
+        texts.push(ui_text::tr!(
+            "numerical_trust.assumptions.rans_turbulence_model_turbulence_is",
+            model = model
         ));
     }
     match facts.wall_functions {
         Some(true) => texts.push(
-            "Wall functions: the near-wall flow follows the log law; the first cell must sit at \
-             y+ of about 30 or more, and separation from smooth surfaces is less reliable."
+            ui_text::tr!("numerical_trust.assumptions.wall_functions_the_near_wall_flow")
                 .to_string(),
         ),
         Some(false) => texts.push(
-            "Resolved wall: the first cell must sit at y+ of about 1 on every wall.".to_string(),
+            ui_text::tr!("numerical_trust.assumptions.resolved_wall_the_first_cell_must")
+                .to_string(),
         ),
         None => {}
     }
     if !facts.symmetry_patches.is_empty() {
         let n = facts.symmetry_patches.len();
-        texts.push(format!(
-            "Symmetry {} {}: the flow is taken as mirror-symmetric there, so sideslip and \
-             asymmetric effects across {} are not captured.",
-            plural(n, "plane", "planes"),
-            names(&facts.symmetry_patches),
-            plural(n, "it", "them"),
+        texts.push(ui_text::tr!(
+            "numerical_trust.assumptions.symmetry_the_flow_is_taken_as",
+            n = plural(n, "plane", "planes"),
+            symmetry_patches = names(&facts.symmetry_patches),
+            n2 = plural(n, "it", "them")
         ));
     }
     if !facts.empty_patches.is_empty() {
-        texts.push(format!(
-            "Two-dimensional: {} {} empty, so the flow has no variation normal to {}.",
-            names(&facts.empty_patches),
-            plural(facts.empty_patches.len(), "is", "are"),
-            plural(facts.empty_patches.len(), "it", "them"),
+        texts.push(ui_text::tr!(
+            "numerical_trust.assumptions.two_dimensional_empty_so_the_flow",
+            empty_patches = names(&facts.empty_patches),
+            empty_patches2 = plural(facts.empty_patches.len(), "is", "are"),
+            empty_patches3 = plural(facts.empty_patches.len(), "it", "them")
         ));
     }
     if !facts.wedge_patches.is_empty() {
-        texts.push(format!(
-            "Axisymmetric: {} {} wedge patches, so the flow has no swirl or circumferential \
-             variation.",
-            names(&facts.wedge_patches),
-            plural(facts.wedge_patches.len(), "is a", "are"),
+        texts.push(ui_text::tr!(
+            "numerical_trust.assumptions.axisymmetric_wedge_patches_so_the_flow",
+            wedge_patches = names(&facts.wedge_patches),
+            tr = plural(
+                facts.wedge_patches.len(),
+                ui_text::tr!("numerical_trust.assumptions.is_a"),
+                "are"
+            )
         ));
     }
     texts
@@ -168,14 +170,18 @@ pub fn register(facts: &SetupFacts, user_entries: &[String]) -> Vec<Assumption> 
 }
 
 /// The heading of the register in the credibility record and the report.
-pub const REGISTER_HEADING: &str = "Assumptions and limitations";
+pub const REGISTER_HEADING: ui_text::Text =
+    ui_text::text!("numerical_trust.assumptions.register_heading");
 
 /// The register as report lines: the heading, then one line per entry (or a line saying there
 /// are none).
 pub fn report_lines(entries: &[Assumption]) -> Vec<String> {
     let mut lines = vec![format!("{REGISTER_HEADING}:")];
     if entries.is_empty() {
-        lines.push("- None recorded: finish Case Setup, or add an entry.".to_string());
+        lines.push(
+            ui_text::tr!("numerical_trust.assumptions.none_recorded_finish_case_setup_or")
+                .to_string(),
+        );
     } else {
         lines.extend(entries.iter().map(Assumption::line));
     }

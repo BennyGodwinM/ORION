@@ -50,23 +50,25 @@ pub fn y_plus_target(treatment: WallTreatment) -> YPlusTarget {
 pub fn rans_guidance(treatment: WallTreatment) -> Vec<String> {
     let t = y_plus_target(treatment);
     let wall = match treatment {
-        WallTreatment::WallFunctions => format!(
-            "Wall functions: first-cell y+ {} (between {} and {}); keep it out of the buffer \
-             layer (5 to 30).",
-            t.target, t.min, t.max
+        WallTreatment::WallFunctions => ui_text::tr!(
+            "meshing.guidance.wall_functions_first_cell_y_between",
+            target = t.target,
+            t = t.min,
+            t2 = t.max
         ),
-        WallTreatment::ResolveWall => format!(
-            "Resolve the wall (low-Reynolds): first-cell y+ about {} (at most {}), with 10 or \
-             more cells across the boundary layer.",
-            t.target, t.max
+        WallTreatment::ResolveWall => ui_text::tr!(
+            "meshing.guidance.resolve_the_wall_low_reynolds_first",
+            target = t.target,
+            t = t.max
         ),
     };
     vec![
         wall,
-        format!("Boundary layers: growth ratio below {MAX_GROWTH_RATIO}."),
-        "Wake: refine a region downstream of the body, a refinement box about two body lengths \
-         long. The wake is then resolved as finely as the body's surroundings."
-            .to_string(),
+        ui_text::tr!(
+            "meshing.guidance.boundary_layers_growth_ratio_below",
+            MAX_GROWTH_RATIO = MAX_GROWTH_RATIO
+        ),
+        ui_text::tr!("meshing.guidance.wake_refine_a_region_downstream_of").to_string(),
     ]
 }
 
@@ -143,8 +145,7 @@ pub fn les_cell_size(l11: f64, fraction: f64) -> Option<f64> {
 }
 
 /// MSH-22: where the estimate comes from, shown under it.
-pub const SPECTRUM_NOTE: &str = "From Pope's model energy spectrum (Turbulent Flows, 2000) at \
-    high Reynolds number; a cell resolves wavelengths down to two cells.";
+pub const SPECTRUM_NOTE: ui_text::Text = ui_text::text!("meshing.guidance.spectrum_note");
 
 /// MSH-22: the share of the turbulent kinetic energy LES cells should resolve.
 pub const LES_RESOLVED_TARGET: f64 = 0.8;
@@ -154,19 +155,20 @@ pub fn les_guidance(l11: f64, unit: &str) -> Option<Vec<String>> {
     let cell = les_cell_size(l11, LES_RESOLVED_TARGET)?;
     let number = |v: f64| format!("{v:.4}");
     Some(vec![
-        format!(
-            "Cell size at most {} {unit} in the resolved region: it resolves {:.0} % of the \
-             turbulent kinetic energy for an integral length scale of {} {unit} (L11 / Δ = {:.1}).",
-            number(cell),
-            100.0 * resolved_fraction(cell, l11),
-            number(l11),
-            l11 / cell
+        ui_text::tr!(
+            "meshing.guidance.cell_size_at_most_in_the",
+            cell = number(cell),
+            unit = unit,
+            l11 = format!("{:.0}", 100.0 * resolved_fraction(cell, l11)),
+            l112 = number(l11),
+            cell2 = format!("{:.1}", l11 / cell)
         ),
-        format!(
-            "Filter width: about the cell size, Δ = (cell volume)^(1/3) ≈ {} {unit}.",
-            number(cell)
+        ui_text::tr!(
+            "meshing.guidance.filter_width_about_the_cell_size",
+            cell = number(cell),
+            unit = unit
         ),
-        "Keep cells isotropic (aspect ratio near 1) in the resolved region.".to_string(),
+        ui_text::tr!("meshing.guidance.keep_cells_isotropic_aspect_ratio_near").to_string(),
     ])
 }
 
@@ -177,47 +179,33 @@ use case_writer::physics::PhysicsType;
 pub fn solver_family_guidance(physics: PhysicsType) -> Vec<String> {
     let lines: &[&str] = match physics {
         PhysicsType::Incompressible => &[
-            "Incompressible flow: valid below about Mach 0.3, so there are no shocks to resolve; \
-             put the cells into the boundary layers and the wake (see the RANS and LES guidance).",
-            "Keep the cell size changing smoothly (neighbouring cells within a factor of 1.3 in \
-             size) so the pressure solution stays smooth.",
+            ui_text::tr!("meshing.guidance.incompressible_flow_valid_below_about"),
+            ui_text::tr!("meshing.guidance.keep_the_cell_size_changing_smoothly"),
         ],
         PhysicsType::Compressible => &[
-            "Compressible flow: refine where shocks and expansion fans are expected. Align cell \
-             faces with a shock so it spreads over as few cells as possible.",
-            "Keep the cell size changing smoothly across a shock, with neighbouring cells within a \
-             factor of 1.3 in size. Avoid skewed cells there: they smear it.",
+            ui_text::tr!("meshing.guidance.compressible_flow_refine_where_shocks_and"),
+            ui_text::tr!("meshing.guidance.keep_the_cell_size_changing_smoothly_2"),
         ],
         PhysicsType::Hypersonic => &[
-            "Hypersonic flow: build the mesh around the bow shock, with cells aligned to it, and \
-             refine across it; a shock the mesh does not follow is smeared across several cells.",
-            "Wall heating needs a thin first cell: aim for a wall-cell Reynolds number \
-             (U Δy / ν) of about 1 to 10.",
-            "Extend the domain far enough that the shock stays inside it at every angle of attack.",
+            ui_text::tr!("meshing.guidance.hypersonic_flow_build_the_mesh_around"),
+            ui_text::tr!("meshing.guidance.wall_heating_needs_a_thin_first"),
+            ui_text::tr!("meshing.guidance.extend_the_domain_far_enough_that"),
         ],
         PhysicsType::Multiphase => &[
-            "Multiphase (free surface): refine a band around the interface, with at least \
-             10 cells across the band, and keep the cells in it isotropic.",
-            "Courant limit: keep the Courant number at or below 1, and at or below 0.5 at the \
-             interface, so the interface stays sharp. Set maxCo and maxAlphaCo in controlDict.",
+            ui_text::tr!("meshing.guidance.multiphase_free_surface_refine_a_band"),
+            ui_text::tr!("meshing.guidance.courant_limit_keep_the_courant_number"),
         ],
         PhysicsType::HeatTransfer => &[
-            "Heat transfer and conjugate flow: match the cell sizes of the fluid and the solid at \
-             their interface (within a factor of 2).",
-            "Grade the solid region away from the interface: it needs fewer cells where the \
-             temperature changes slowly (a growth ratio below 1.3 per layer).",
+            ui_text::tr!("meshing.guidance.heat_transfer_and_conjugate_flow_match"),
+            ui_text::tr!("meshing.guidance.grade_the_solid_region_away_from"),
         ],
         PhysicsType::Combustion => &[
-            "Combustion: resolve the flame front with at least 5 cells across its thickness, and \
-             refine where the reaction zone sits.",
-            "Keep the cells small and isotropic where fuel and oxidiser mix: the mixing sets the \
-             burning rate.",
+            ui_text::tr!("meshing.guidance.combustion_resolve_the_flame_front_with"),
+            ui_text::tr!("meshing.guidance.keep_the_cells_small_and_isotropic"),
         ],
         PhysicsType::Particles => &[
-            "Particles (Lagrangian): make the cells at least 3 to 5 times the particle diameter, \
-             so a particle is a point inside a cell.",
-            "Refine near walls and injectors where particles are tracked, but keep enough \
-             particles per cell for the cell's average to be steady.",
+            ui_text::tr!("meshing.guidance.particles_lagrangian_make_the_cells_at"),
+            ui_text::tr!("meshing.guidance.refine_near_walls_and_injectors_where"),
         ],
     };
     lines.iter().map(|l| l.to_string()).collect()
@@ -237,12 +225,14 @@ pub fn interface_cell_size(band: f64) -> Option<f64> {
 pub fn interface_band_guidance(band: f64, unit: &str) -> Option<Vec<String>> {
     let cell = interface_cell_size(band)?;
     Some(vec![
-        format!(
-            "Cell size at most {cell:.4} {unit} in the interface band: that puts at least {} \
-             cells across a band {band:.4} {unit} thick.",
-            INTERFACE_BAND_MIN_CELLS
+        ui_text::tr!(
+            "meshing.guidance.cell_size_at_most_in_the_2",
+            cell = format!("{:.4}", cell),
+            unit = unit,
+            value = INTERFACE_BAND_MIN_CELLS,
+            band = format!("{:.4}", band)
         ),
-        "Courant limit: at most 1, and at most 0.5 at the interface.".to_string(),
+        ui_text::tr!("meshing.guidance.courant_limit_at_most_1_and").to_string(),
     ])
 }
 
@@ -262,10 +252,12 @@ pub fn interface_size_check(fluid: f64, solid: f64) -> Option<(f64, Option<Strin
         } else {
             ("solid", "fluid")
         };
-        format!(
-            "The {bigger} cells at the interface are {ratio:.2} times the size of the {smaller} \
-             cells: more than {MAX_INTERFACE_SIZE_RATIO}. Make the {bigger} cells smaller or the \
-             {smaller} cells larger so they are within a factor of {MAX_INTERFACE_SIZE_RATIO}."
+        ui_text::tr!(
+            "meshing.guidance.the_cells_at_the_interface_are",
+            bigger = bigger,
+            ratio = format!("{:.2}", ratio),
+            smaller = smaller,
+            MAX_INTERFACE_SIZE_RATIO = MAX_INTERFACE_SIZE_RATIO
         )
     });
     Some((ratio, warning))
@@ -285,11 +277,12 @@ pub fn leading_edge_cell_size(chord: f64) -> Option<f64> {
 /// MSH-25: the guidance line for a chord `chord` long in `unit`.
 pub fn leading_edge_guidance(chord: f64, unit: &str) -> Option<String> {
     let cell = leading_edge_cell_size(chord)?;
-    Some(format!(
-        "Leading edge (icing and particle tracking): surface cells at most {cell:.5} {unit} \
-         near the leading edge. That is {} % of the {chord} {unit} chord, so the droplet \
-         impingement is resolved.",
-        LEADING_EDGE_CELL_FRACTION * 100.0
+    Some(ui_text::tr!(
+        "meshing.guidance.leading_edge_icing_and_particle_tracking",
+        cell = format!("{:.5}", cell),
+        unit = unit,
+        value = LEADING_EDGE_CELL_FRACTION * 100.0,
+        chord = chord
     ))
 }
 

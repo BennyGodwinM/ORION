@@ -66,54 +66,59 @@ pub use volume::{
 /// MON-20: low quality keeps one cell in this many (25 percent).
 pub const LOW_QUALITY_STRIDE: usize = 4;
 /// MON-20: the live view's low-quality checkbox.
-pub const LOW_QUALITY_LABEL: &str = "Low-quality view (at most 25 percent of the cells)";
-pub const EMPTY_TEXT: &str = "No converged run to inspect yet.";
-pub const GO_TO_RUN_LINK: &str = "Go to Run";
-pub const LOADING_TEXT: &str = "Loading fields…";
-pub const CANCEL_LABEL: &str = "Cancel";
-pub const RETRY_LABEL: &str = "Retry";
+pub const LOW_QUALITY_LABEL: ui_text::Text = ui_text::text!("post_processing.low_quality_label");
+pub const EMPTY_TEXT: ui_text::Text = ui_text::text!("post_processing.empty_text");
+pub const GO_TO_RUN_LINK: ui_text::Text = ui_text::text!("post_processing.go_to_run_link");
+pub const LOADING_TEXT: ui_text::Text = ui_text::text!("post_processing.loading_text");
+pub const CANCEL_LABEL: ui_text::Text = ui_text::text!("post_processing.cancel_label");
+pub const RETRY_LABEL: ui_text::Text = ui_text::text!("post_processing.retry_label");
 /// PST-16: stops the derived field being computed.
-pub const CANCEL_CELL_FIELD_LABEL: &str = "Cancel computing";
+pub const CANCEL_CELL_FIELD_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.cancel_cell_field_label");
 /// RUN-02 "post only": the error banner's action when the results are only in the processor
 /// folders of a parallel run — it reconstructs them (`RunSession::reconstruct_only`).
-pub const RECONSTRUCT_LABEL: &str = "Reconstruct results";
+pub const RECONSTRUCT_LABEL: ui_text::Text = ui_text::text!("post_processing.reconstruct_label");
 /// RUN-02: the Loading state's text while the post-only reconstruct runs.
-pub const RECONSTRUCTING_TEXT: &str = "Reconstructing the final time of the parallel results…";
-pub const ADD_CUT_PLANE_LABEL: &str = "Add Cut Plane";
-pub const EXPORT_REPORT_LABEL: &str = "Export Report…";
+pub const RECONSTRUCTING_TEXT: ui_text::Text =
+    ui_text::text!("post_processing.reconstructing_text");
+pub const ADD_CUT_PLANE_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.add_cut_plane_label");
+pub const EXPORT_REPORT_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.export_report_label");
 /// Keyboard & focus: the keyboard alternative to clicking a point in the viewport.
-pub const PICK_CENTRE_LABEL: &str = "Pick plane centre";
-pub const PICK_HINT: &str = "Click a point in the viewport to read a field value there.";
+pub const PICK_CENTRE_LABEL: ui_text::Text = ui_text::text!("post_processing.pick_centre_label");
+pub const PICK_HINT: ui_text::Text = ui_text::text!("post_processing.pick_hint");
 /// How the point readout's values are obtained (TOR-05-z7SkUGs "at that exact point").
-pub const SAMPLING_NOTE: &str = "Point values are reconstructed linearly at the point from the \
-     cell whose centre is nearest it: the cell value plus its gradient times the offset.";
+pub const SAMPLING_NOTE: ui_text::Text = ui_text::text!("post_processing.sampling_note");
 /// UX Baseline "Progress feedback" / BAS-07: a load lasting this long offers Cancel.
 pub const CANCEL_AFTER: Duration = crate::screens::mesh_workspace::CANCEL_AFTER;
 /// Re-reads the case from disk (fields, derived fields, forces output) — the next action every
 /// "unavailable" message on the Populated state names.
-pub const RELOAD_LABEL: &str = "Reload Results";
+pub const RELOAD_LABEL: ui_text::Text = ui_text::text!("post_processing.reload_label");
 /// TOR-05-qfryvEN: the derived-field selector's label.
-pub const FIELD_SELECTOR_LABEL: &str = "Field";
+pub const FIELD_SELECTOR_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.field_selector_label");
 /// TOR-05-vVxfHwY: the Force Breakdown table's (collapsible) caption — clicking it opens the
 /// table.
-pub const FORCE_BREAKDOWN_TITLE: &str = "Force Breakdown";
+pub const FORCE_BREAKDOWN_TITLE: ui_text::Text =
+    ui_text::text!("post_processing.force_breakdown_title");
 /// PST-05: the Plot Over Line section.
-pub const LINE_PLOT_TITLE: &str = "Plot Over Line";
-pub const LINE_PLOT_BUTTON: &str = "Plot";
-pub const LINE_EXPORT_LABEL: &str = "Export line (CSV)…";
+pub const LINE_PLOT_TITLE: ui_text::Text = ui_text::text!("post_processing.line_plot_title");
+pub const LINE_PLOT_BUTTON: ui_text::Text = ui_text::text!("post_processing.line_plot_button");
+pub const LINE_EXPORT_LABEL: ui_text::Text = ui_text::text!("post_processing.line_export_label");
 /// PST-13: export the mesh and the shown time's cell fields to VTK, and the cell values to CSV.
-pub const VTK_EXPORT_LABEL: &str = "Export VTK…";
+pub const VTK_EXPORT_LABEL: ui_text::Text = ui_text::text!("post_processing.vtk_export_label");
 /// INT-10: export the mesh and the shown time's cell fields to a CGNS file, with the stamp.
-pub const CGNS_EXPORT_LABEL: &str = "Export CGNS…";
+pub const CGNS_EXPORT_LABEL: ui_text::Text = ui_text::text!("post_processing.cgns_export_label");
 /// The Cancel button beside a running export's progress bar.
-pub const EXPORT_CANCEL_LABEL: &str = "Cancel";
-const NO_CASE_FOR_EXPORT: &str = "Load a case first, then export again.";
-pub const CELL_CSV_EXPORT_LABEL: &str = "Export cell values…";
-pub const IMAGE_EXPORT_LABEL: &str = "Export image (PNG)…";
+pub const EXPORT_CANCEL_LABEL: ui_text::Text = ui_text::text!("post_processing.cancel_label");
+const NO_CASE_FOR_EXPORT: ui_text::Text = ui_text::text!("post_processing.no_case_for_export");
+pub const CELL_CSV_EXPORT_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.cell_csv_export_label");
+pub const IMAGE_EXPORT_LABEL: ui_text::Text = ui_text::text!("post_processing.image_export_label");
 /// How long a requested screenshot may take before the export is reported as failed.
 pub const IMAGE_CAPTURE_TIMEOUT: Duration = Duration::from_secs(2);
-const IMAGE_CAPTURE_FAILED: &str = "Could not capture the 3D view. Try again, or use Windows' \
-     Snipping Tool (Win+Shift+S).";
+const IMAGE_CAPTURE_FAILED: ui_text::Text = ui_text::text!("post_processing.image_capture_failed");
 
 /// PST-13: crops `image` to `rect_px` (`[x0, y0, x1, y1]` in pixels), clamped to the image.
 /// Returns an empty image when nothing of the rectangle is inside.
@@ -152,56 +157,69 @@ pub fn encode_png(image: &egui::ColorImage) -> Result<Vec<u8>, String> {
     writer.finish().map_err(|e| e.to_string())?;
     Ok(out)
 }
-pub const LINE_PLOT_EMPTY: &str =
-    "Enter a start and an end point, choose a variable, then press Plot.";
+pub const LINE_PLOT_EMPTY: ui_text::Text = ui_text::text!("post_processing.line_plot_empty");
 
 /// PST-05: what the plot shows, and how many points had no value.
 pub fn line_summary(points: usize, missing: usize, variable: &str) -> String {
     if missing == 0 {
-        format!("{variable} at {points} points along the line.")
+        ui_text::tr!(
+            "post_processing.at_points_along_the_line",
+            variable = variable,
+            points = points
+        )
     } else {
-        format!(
-            "{variable} at {} of {points} points along the line; {missing} {} outside the mesh \
-             and {} no value. Move the ends inside the mesh to plot the whole line.",
-            points - missing,
-            if missing == 1 {
-                "point is"
+        ui_text::tr!(
+            "post_processing.at_of_points_along_the_line",
+            variable = variable,
+            missing = points - missing,
+            points = points,
+            missing2 = missing,
+            tr = if missing == 1 {
+                ui_text::tr!("post_processing.point_is")
             } else {
-                "points are"
+                ui_text::tr!("post_processing.points_are")
             },
-            if missing == 1 { "has" } else { "have" },
+            else_value = if missing == 1 { "has" } else { "have" }
         )
     }
 }
 
 /// MON-15: the cut plane's inputs.
-pub const PLANE_NORMAL_LABEL: &str = "Normal";
+pub const PLANE_NORMAL_LABEL: ui_text::Text = ui_text::text!("post_processing.plane_normal_label");
 /// PST-03: the vector arrows on the cut plane.
-pub const SHOW_VECTORS_LABEL: &str = "Show vectors";
-pub const VECTOR_FIELD_LABEL: &str = "Vector field";
+pub const SHOW_VECTORS_LABEL: ui_text::Text = ui_text::text!("post_processing.show_vectors_label");
+pub const VECTOR_FIELD_LABEL: ui_text::Text = ui_text::text!("post_processing.vector_field_label");
 /// PST-03: the contour lines of a scalar on the cut plane.
-pub const SHOW_CONTOURS_LABEL: &str = "Show contours";
-pub const CONTOUR_FIELD_LABEL: &str = "Contour field";
-pub const CONTOUR_LEVELS_LABEL: &str = "Levels";
+pub const SHOW_CONTOURS_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.show_contours_label");
+pub const CONTOUR_FIELD_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.contour_field_label");
+pub const CONTOUR_LEVELS_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.contour_levels_label");
 /// The most contour levels, and the default.
 pub const MAX_CONTOUR_LEVELS: usize = 50;
 pub const DEFAULT_CONTOUR_LEVELS: usize = 10;
 /// PST-03: the iso-surface of a scalar.
-pub const SHOW_ISO_SURFACE_LABEL: &str = "Show iso-surface";
-pub const ISO_FIELD_LABEL: &str = "Iso-surface field";
-pub const ISO_VALUE_LABEL: &str = "Iso value";
+pub const SHOW_ISO_SURFACE_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.show_iso_surface_label");
+pub const ISO_FIELD_LABEL: ui_text::Text = ui_text::text!("post_processing.iso_field_label");
+pub const ISO_VALUE_LABEL: ui_text::Text = ui_text::text!("post_processing.iso_value_label");
 /// PST-03: streamlines of a vector field from a line of seeds.
-pub const SHOW_STREAMLINES_LABEL: &str = "Show streamlines";
-pub const STREAMLINE_FIELD_LABEL: &str = "Streamline field";
-pub const SEED_START_LABEL: &str = "Seed start (x y z)";
-pub const SEED_END_LABEL: &str = "Seed end (x y z)";
-pub const SEED_COUNT_LABEL: &str = "Seed count";
+pub const SHOW_STREAMLINES_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.show_streamlines_label");
+pub const STREAMLINE_FIELD_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.streamline_field_label");
+pub const SEED_START_LABEL: ui_text::Text = ui_text::text!("post_processing.seed_start_label");
+pub const SEED_END_LABEL: ui_text::Text = ui_text::text!("post_processing.seed_end_label");
+pub const SEED_COUNT_LABEL: ui_text::Text = ui_text::text!("post_processing.seed_count_label");
 /// The most seeds, and the default.
 pub const MAX_SEED_COUNT: usize = 200;
 pub const DEFAULT_SEED_COUNT: usize = 10;
-pub const PLANE_POSITION_LABEL: &str = "Position (m)";
-pub const PLANE_ORIGIN_LABEL: &str = "Origin (x, y, z) m";
-pub const PLANE_NORMAL_VECTOR_LABEL: &str = "Normal vector (nx, ny, nz)";
+pub const PLANE_POSITION_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.plane_position_label");
+pub const PLANE_ORIGIN_LABEL: ui_text::Text = ui_text::text!("post_processing.plane_origin_label");
+pub const PLANE_NORMAL_VECTOR_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.plane_normal_vector_label");
 
 /// PST-03: the id of the contour "Levels" field.
 pub fn contour_levels_field_id() -> egui::Id {
@@ -258,9 +276,9 @@ fn parse_seed_point(text: &str, what: &str) -> Result<Option<[f64; 3]>, String> 
     if parts.len() == 3 && words == 3 {
         Ok(Some([parts[0], parts[1], parts[2]]))
     } else {
-        Err(format!(
-            "{what} must be three numbers (x y z). Enter values such as 0 0.5 0, or clear the \
-             field to use the default seed line."
+        Err(ui_text::tr!(
+            "post_processing.must_be_three_numbers_x_y",
+            what = what
         ))
     }
 }
@@ -315,7 +333,7 @@ impl PlaneNormal {
             PlaneNormal::X => "X",
             PlaneNormal::Y => "Y",
             PlaneNormal::Z => "Z",
-            PlaneNormal::Custom => "Custom",
+            PlaneNormal::Custom => ui_text::tr!("post_processing.custom"),
         }
     }
 
@@ -355,7 +373,7 @@ fn parse_finite(text: &str, what: &str) -> Result<f64, String> {
         .parse::<f64>()
         .ok()
         .filter(|v| v.is_finite())
-        .ok_or_else(|| format!("Type a number for the {what}, such as 0.5."))
+        .ok_or_else(|| ui_text::tr!("post_processing.type_a_number_for_the_such", what = what))
 }
 
 impl PlaneInputs {
@@ -387,16 +405,19 @@ impl PlaneInputs {
         let mut origin = [0.0; 3];
         let mut normal = [0.0; 3];
         for (i, name) in ["x", "y", "z"].iter().enumerate() {
-            origin[i] = parse_finite(&self.origin[i], &format!("origin {name}"))?;
+            origin[i] = parse_finite(
+                &self.origin[i],
+                &ui_text::tr!("post_processing.origin", name = name),
+            )?;
         }
         for (i, name) in ["nx", "ny", "nz"].iter().enumerate() {
-            normal[i] = parse_finite(&self.normal_vector[i], &format!("normal {name}"))?;
+            normal[i] = parse_finite(
+                &self.normal_vector[i],
+                &ui_text::tr!("post_processing.normal", name = name),
+            )?;
         }
-        CutPlane::from_normal(origin, normal).ok_or_else(|| {
-            "The normal cannot be zero in every direction. Set at least one of nx, ny, nz \
-             to a number other than 0."
-                .to_string()
-        })
+        CutPlane::from_normal(origin, normal)
+            .ok_or_else(|| ui_text::tr!("post_processing.the_normal_cannot_be_zero_in").to_string())
     }
 }
 
@@ -447,12 +468,20 @@ impl ForceFrameInputs {
         if !self.system.uses_angles() {
             return Ok((self.system, 0.0, 0.0));
         }
-        let alpha = parse_finite(&self.alpha, "angle of attack alpha")?;
-        let beta = parse_finite(&self.beta, "sideslip beta")?;
-        for (value, name) in [(alpha, "angle of attack alpha"), (beta, "sideslip beta")] {
+        let alpha = parse_finite(
+            &self.alpha,
+            ui_text::tr!("post_processing.angle_of_attack_alpha"),
+        )?;
+        let beta = parse_finite(&self.beta, ui_text::tr!("post_processing.sideslip_beta"))?;
+        for (value, name) in [
+            (alpha, ui_text::tr!("post_processing.angle_of_attack_alpha")),
+            (beta, ui_text::tr!("post_processing.sideslip_beta")),
+        ] {
             if value.abs() > 180.0 {
-                return Err(format!(
-                    "The {name} is {value} degrees. Enter an angle between -180 and 180 degrees."
+                return Err(ui_text::tr!(
+                    "post_processing.the_is_degrees_enter_an_angle",
+                    name = name,
+                    value = value
                 ));
             }
         }
@@ -468,24 +497,32 @@ impl ForceFrameInputs {
             }
             Ok(out)
         };
-        let centre = vector(&self.centre, "moment centre")?;
+        let centre = vector(&self.centre, ui_text::tr!("post_processing.moment_centre"))?;
         let axes = ForceAxes::from_drag_lift(
-            vector(&self.drag, "drag direction")?,
-            vector(&self.lift, "lift direction")?,
+            vector(&self.drag, ui_text::tr!("post_processing.drag_direction"))?,
+            vector(&self.lift, ui_text::tr!("post_processing.lift_direction"))?,
         )?;
         Ok((centre, axes))
     }
 }
 
 /// PST-08: the Force Breakdown's frame inputs: labels and buttons.
-pub const FORCE_FRAME_CENTRE_LABEL: &str = "Moment centre (x, y, z) m";
-pub const FORCE_FRAME_DRAG_LABEL: &str = "Drag direction (x, y, z)";
-pub const FORCE_FRAME_LIFT_LABEL: &str = "Lift direction (x, y, z)";
-pub const FORCE_FRAME_SYSTEM_LABEL: &str = "Axis system";
-pub const FORCE_FRAME_ALPHA_LABEL: &str = "Angle of attack alpha (deg)";
-pub const FORCE_FRAME_BETA_LABEL: &str = "Sideslip beta (deg)";
-pub const FORCE_FRAME_APPLY_LABEL: &str = "Apply axes";
-pub const FORCE_FRAME_RESET_LABEL: &str = "Use setup values";
+pub const FORCE_FRAME_CENTRE_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.force_frame_centre_label");
+pub const FORCE_FRAME_DRAG_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.force_frame_drag_label");
+pub const FORCE_FRAME_LIFT_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.force_frame_lift_label");
+pub const FORCE_FRAME_SYSTEM_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.force_frame_system_label");
+pub const FORCE_FRAME_ALPHA_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.force_frame_alpha_label");
+pub const FORCE_FRAME_BETA_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.force_frame_beta_label");
+pub const FORCE_FRAME_APPLY_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.force_frame_apply_label");
+pub const FORCE_FRAME_RESET_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.force_frame_reset_label");
 
 /// PST-05: Plot Over Line's inputs, as typed (metres).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -522,29 +559,33 @@ impl LinePlotInputs {
                     .ok()
                     .filter(|v| v.is_finite())
                     .ok_or_else(|| {
-                        format!("{name} {axis} must be a number. Enter it in metres.")
+                        ui_text::tr!(
+                            "post_processing.must_be_a_number_enter_it",
+                            name = name,
+                            axis = axis
+                        )
                     })?;
             }
             Ok::<_, String>(out)
         };
-        let start = point("Start", &self.start)?;
-        let end = point("End", &self.end)?;
-        let n =
-            self.points.trim().parse::<usize>().map_err(|_| {
-                "Points must be a whole number, 2 or more. Enter e.g. 100.".to_string()
-            })?;
+        let start = point(ui_text::tr!("post_processing.start"), &self.start)?;
+        let end = point(ui_text::tr!("post_processing.end"), &self.end)?;
+        let n = self.points.trim().parse::<usize>().map_err(|_| {
+            ui_text::tr!("post_processing.points_must_be_a_whole_number").to_string()
+        })?;
         Ok((start, end, n))
     }
 }
 
 /// PST-07: the wall check's note when every wall's y+ is computed as OpenFOAM computes it.
-pub const Y_PLUS_OPENFOAM_LINE: &str = "y+ is computed as OpenFOAM's yPlus function object \
-     computes it, from each wall's nut model.";
+pub const Y_PLUS_OPENFOAM_LINE: ui_text::Text =
+    ui_text::text!("post_processing.y_plus_openfoam_line");
 
 /// NUM-04: the wall-treatment check section's title.
-pub const WALL_CHECK_TITLE: &str = "Wall treatment check";
+pub const WALL_CHECK_TITLE: ui_text::Text = ui_text::text!("post_processing.wall_check_title");
 /// PST-04: the surface pressure section's title.
-pub const SURFACE_PRESSURE_TITLE: &str = "Surface pressure force";
+pub const SURFACE_PRESSURE_TITLE: ui_text::Text =
+    ui_text::text!("post_processing.surface_pressure_title");
 
 /// NUM-04: a percentage to one decimal place (`14.9 %`).
 pub fn format_percent(p: f64) -> String {
@@ -554,35 +595,36 @@ pub fn format_percent(p: f64) -> String {
 /// NUM-04: the check's one-line result, naming the fix when faces are out of range.
 pub fn wall_check_summary(faces: usize, out: usize, percent: f64) -> String {
     if faces == 0 {
-        "No wall patch has a wall model with a known y+ range, so nothing was checked.".into()
+        ui_text::tr!("post_processing.no_wall_patch_has_a_wall").into()
     } else if out == 0 {
-        format!("All {faces} wall faces checked have y+ in the range their wall model needs.")
+        ui_text::tr!(
+            "post_processing.all_wall_faces_checked_have_y",
+            faces = faces
+        )
     } else {
-        format!(
-            "{out} of {faces} wall faces ({}) have y+ outside the range their wall model needs. \
-             Change the first-layer height on the Mesh tab (Meshing guidance gives it for a \
-             y+ target), or change the wall treatment in Case Setup.",
-            format_percent(percent)
+        ui_text::tr!(
+            "post_processing.of_wall_faces_have_y_outside",
+            out = out,
+            faces = faces,
+            percent = format_percent(percent)
         )
     }
 }
 /// TOR-05-vVxfHwY: the table's column headers.
-pub const FORCE_TABLE_HEADERS: [&str; 6] = [
-    "Patch",
-    "Quantity",
-    "Part",
-    "x-component",
-    "y-component",
-    "z-component",
+pub const FORCE_TABLE_HEADERS: [ui_text::Text; 6] = [
+    ui_text::text!("post_processing.patch"),
+    ui_text::text!("post_processing.quantity"),
+    ui_text::text!("post_processing.part"),
+    ui_text::text!("post_processing.x_component"),
+    ui_text::text!("post_processing.y_component"),
+    ui_text::text!("post_processing.z_component"),
 ];
 /// TOR-05-38fDxPS: the Force Breakdown's Empty state for a run solved with force and moment
 /// monitoring off.
-pub const FORCE_MONITORING_OFF_TEXT: &str =
-    "Force and moment monitoring was off for this run. Turn it on in Case Setup and solve again.";
+pub const FORCE_MONITORING_OFF_TEXT: ui_text::Text =
+    ui_text::text!("post_processing.force_monitoring_off_text");
 /// UX Baseline "Screen states": the Force Breakdown's Empty state.
-pub const FORCE_EMPTY_TEXT: &str = "No wall patches in this case: the Force Breakdown lists \
-     forces on wall patches only. Assign the Wall role to a patch in Case Setup, re-write and \
-     re-run the case, then click Reload Results.";
+pub const FORCE_EMPTY_TEXT: ui_text::Text = ui_text::text!("post_processing.force_empty_text");
 
 /// TOR-05-qfryvEN: the five derived fields the field selector lists, on top of the raw fields
 /// jNF7Dy7 already reads.
@@ -608,11 +650,11 @@ impl DerivedField {
 
     pub fn label(&self) -> &'static str {
         match self {
-            DerivedField::Mach => "Mach number",
-            DerivedField::TotalPressure => "Total pressure",
-            DerivedField::Vorticity => "Vorticity",
+            DerivedField::Mach => ui_text::tr!("post_processing.mach_number"),
+            DerivedField::TotalPressure => ui_text::tr!("post_processing.total_pressure"),
+            DerivedField::Vorticity => ui_text::tr!("post_processing.vorticity"),
             DerivedField::QCriterion => "Q-criterion",
-            DerivedField::WallShearStress => "Wall shear stress",
+            DerivedField::WallShearStress => ui_text::tr!("post_processing.wall_shear_stress"),
             DerivedField::YPlus => "y+",
         }
     }
@@ -730,12 +772,15 @@ struct OtherRun {
 pub const DIFF_SUFFIX: &str = "_diff";
 
 /// PST-11: the Compare runs section's heading, field caption and buttons.
-pub const COMPARE_HEADING: &str = "Compare with another run";
-pub const COMPARE_PATH_LABEL: &str = "Other run (case folder)";
-pub const COMPARE_BROWSE_LABEL: &str = "Browse…";
-pub const COMPARE_LABEL: &str = "Compare";
-pub const COMPARE_CANCEL_LABEL: &str = "Cancel comparison";
-pub const COMPARE_CLEAR_LABEL: &str = "Clear comparison";
+pub const COMPARE_HEADING: ui_text::Text = ui_text::text!("post_processing.compare_heading");
+pub const COMPARE_PATH_LABEL: ui_text::Text = ui_text::text!("post_processing.compare_path_label");
+pub const COMPARE_BROWSE_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.compare_browse_label");
+pub const COMPARE_LABEL: ui_text::Text = ui_text::text!("post_processing.compare_label");
+pub const COMPARE_CANCEL_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.compare_cancel_label");
+pub const COMPARE_CLEAR_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.compare_clear_label");
 
 /// PST-11: the other-run path field's id.
 pub fn compare_path_field_id() -> egui::Id {
@@ -747,24 +792,32 @@ fn load_other_run(this: &Path, other: &Path, cancel: &AtomicBool) -> Result<Othe
     let name = other
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "the other run".into());
+        .unwrap_or_else(|| ui_text::tr!("post_processing.the_other_run").into());
     let loaded = post_processing::case_loader::load_case(other, cancel).map_err(|e| match e {
-        CaseLoadError::Cancelled => "The comparison was cancelled.".to_string(),
-        e => format!(
-            // path-ok: CaseLoadError carries only case-relative file names
-            "The results of {name} could not be loaded ({e:?}). Choose a case folder that has \
-             been run, then click Compare again."
+        CaseLoadError::Cancelled => {
+            ui_text::tr!("post_processing.the_comparison_was_cancelled").to_string()
+        }
+        e => ui_text::tr!(
+            "post_processing.the_results_of_could_not_be",
+            name = name,
+            e = format!("{:?}", e)
         ),
     })?;
-    let mesh_this = ExportMesh::load(this).map_err(|e| format!("This run's mesh: {e}"))?;
-    let mesh_other = ExportMesh::load(other).map_err(|e| format!("The mesh of {name}: {e}"))?;
+    let mesh_this = ExportMesh::load(this)
+        .map_err(|e| ui_text::tr!("post_processing.this_run_s_mesh", e = e))?;
+    let mesh_other = ExportMesh::load(other)
+        .map_err(|e| ui_text::tr!("post_processing.the_mesh_of", name = name, e = e))?;
     post_processing::run_compare::same_mesh(&mesh_other, &mesh_this).map_err(|e| {
         let mut c = e.chars();
         let first = c
             .next()
             .map(|f| f.to_uppercase().to_string())
             .unwrap_or_default();
-        format!("{first}{}, then click Compare again.", c.as_str())
+        ui_text::tr!(
+            "post_processing.then_click_compare_again",
+            first = first,
+            c = c.as_str()
+        )
     })?;
     Ok(OtherRun {
         name,
@@ -829,25 +882,25 @@ impl ColourRangeMode {
     ];
     pub fn label(self) -> &'static str {
         match self {
-            ColourRangeMode::Automatic => "Automatic (all times shown)",
-            ColourRangeMode::Fixed => "Fixed",
-            ColourRangeMode::Latest => "Range from the latest data",
+            ColourRangeMode::Automatic => ui_text::tr!("post_processing.automatic_all_times_shown"),
+            ColourRangeMode::Fixed => ui_text::tr!("post_processing.fixed"),
+            ColourRangeMode::Latest => ui_text::tr!("post_processing.range_from_the_latest_data"),
         }
     }
 }
 
 /// MON-17: the colour range controls' labels.
-pub const COLOUR_RANGE_LABEL: &str = "Colour range";
-pub const COLOUR_MAP_LABEL: &str = "Colour map";
-pub const RANGE_MIN_LABEL: &str = "Minimum";
-pub const RANGE_MAX_LABEL: &str = "Maximum";
+pub const COLOUR_RANGE_LABEL: ui_text::Text = ui_text::text!("post_processing.colour_range_label");
+pub const COLOUR_MAP_LABEL: ui_text::Text = ui_text::text!("post_processing.colour_map_label");
+pub const RANGE_MIN_LABEL: ui_text::Text = ui_text::text!("post_processing.range_min_label");
+pub const RANGE_MAX_LABEL: ui_text::Text = ui_text::text!("post_processing.range_max_label");
 
 /// PST-02: the time slider's step buttons and Play / Pause.
-pub const STEP_BACK_LABEL: &str = "Step back";
-pub const STEP_FORWARD_LABEL: &str = "Step forward";
-pub const PLAY_LABEL: &str = "Play";
-pub const PAUSE_LABEL: &str = "Pause";
-pub const TIME_SLIDER_LABEL: &str = "Time";
+pub const STEP_BACK_LABEL: ui_text::Text = ui_text::text!("post_processing.step_back_label");
+pub const STEP_FORWARD_LABEL: ui_text::Text = ui_text::text!("post_processing.step_forward_label");
+pub const PLAY_LABEL: ui_text::Text = ui_text::text!("post_processing.play_label");
+pub const PAUSE_LABEL: ui_text::Text = ui_text::text!("post_processing.pause_label");
+pub const TIME_SLIDER_LABEL: ui_text::Text = ui_text::text!("post_processing.time_slider_label");
 /// PST-02: Play shows each time for at least this long before stepping on.
 pub const PLAY_INTERVAL: Duration = Duration::from_millis(500);
 
@@ -1123,7 +1176,7 @@ impl Default for PostProcessing {
             playing: false,
             last_play_step: None,
             unchecked_time: None,
-            solver: Err("no case is open".to_string()),
+            solver: Err(ui_text::tr!("post_processing.no_case_is_open").to_string()),
             run: RunSignal::NoRecord,
             decided_for: None,
             cut_plane: None,
@@ -1227,74 +1280,69 @@ pub fn load_error_banner(error: CaseLoadError) -> ErrorBanner {
     };
     let (problem, next_action): (String, &str) = match error {
         CaseLoadError::NoResults => (
-            "Could not read the result fields: the case has no result time directory (only \
-             the initial conditions in 0)."
-                .into(),
-            "Run the solver on Run & Monitor, then retry.",
+            ui_text::tr!("post_processing.could_not_read_the_result_fields").into(),
+            ui_text::tr!("post_processing.run_the_solver_on_run_monitor"),
         ),
         CaseLoadError::DecomposedOnly => (
-            "Could not read the result fields: the results are only in the processor* \
-             directories of a parallel run."
-                .into(),
-            "Click Reconstruct results to bring the final time into the case folder; the \
-             results then load.",
+            ui_text::tr!("post_processing.could_not_read_the_result_fields_2").into(),
+            ui_text::tr!("post_processing.click_reconstruct_results_to_bring_the"),
         ),
         CaseLoadError::MeshMissing => (
-            "Could not read the mesh: the case has no constant/polyMesh.".into(),
-            "Mesh the case on the Mesh tab, then retry.",
+            ui_text::tr!("post_processing.could_not_read_the_mesh_the").into(),
+            ui_text::tr!("post_processing.mesh_the_case_on_the_mesh"),
         ),
         CaseLoadError::IncompleteFile { file, detail } => (
-            format!("Could not read the case: {file} is incomplete: {detail}."),
-            "Wait for the run to finish writing it, then retry.",
+            ui_text::tr!(
+                "post_processing.could_not_read_the_case_is",
+                file = file,
+                detail = detail
+            ),
+            ui_text::tr!("post_processing.wait_for_the_run_to_finish"),
         ),
         // Permanent: waiting does not change a file that disagrees with the mesh.
         CaseLoadError::Mismatched { file, detail } => (
-            format!("Could not use the result fields: {file} does not match the mesh: {detail}."),
-            "Run the case again on the current mesh, or check that constant/polyMesh is the mesh \
-             the case was run on, then retry.",
+            ui_text::tr!(
+                "post_processing.could_not_use_the_result_fields",
+                file = file,
+                detail = detail
+            ),
+            ui_text::tr!("post_processing.run_the_case_again_on_the"),
         ),
         CaseLoadError::Unreadable { file, detail } => (
-            format!("Could not read the case: {file} could not be opened ({detail})."),
-            "Check that the file exists and that you can read the case folder (no other program \
-             has it locked), then retry.",
+            ui_text::tr!(
+                "post_processing.could_not_read_the_case_could",
+                file = file,
+                detail = detail
+            ),
+            ui_text::tr!("post_processing.check_that_the_file_exists_and"),
         ),
         CaseLoadError::Reconstructing => (
-            "Could not read the result fields: the final time is still being reconstructed, or a \
-             reconstruct was stopped before it finished."
-                .into(),
-            "Wait for the run to finish, or click Resume on Run & Monitor to reconstruct it \
-             again, then retry.",
+            ui_text::tr!("post_processing.could_not_read_the_result_fields_3").into(),
+            ui_text::tr!("post_processing.wait_for_the_run_to_finish_2"),
         ),
         CaseLoadError::Compressed(file) => (
-            format!(
-                "Could not read the case: {file} is compressed (.gz), which ORION does not \
-                 read."
-            ),
-            "Click Expand compressed files under Disk use on Run & Monitor, or set \
-             writeCompression off in system/controlDict and run the case again, then retry.",
+            ui_text::tr!("post_processing.could_not_read_the_case_is_2", file = file),
+            ui_text::tr!("post_processing.click_expand_compressed_files_under_disk"),
         ),
         CaseLoadError::UnsupportedLayout(file) => (
-            format!(
-                "Could not read the case: {file} holds a binary layout ORION does not read. ORION \
-                 reads binary faces only as a faceCompactList, and binary fields only as scalar or \
-                 vector lists."
-            ),
-            "Set writeFormat ascii in system/controlDict and run the case again, then retry.",
+            ui_text::tr!("post_processing.could_not_read_the_case_holds", file = file),
+            ui_text::tr!("post_processing.set_writeformat_ascii_in_system"),
         ),
         CaseLoadError::Damaged { file, detail } => (
-            format!("Could not read the case: {file} is damaged: {detail}."),
-            "Re-run the mesher or the solver to write it again, or restore it from a backup, \
-             then retry.",
+            ui_text::tr!(
+                "post_processing.could_not_read_the_case_is_3",
+                file = file,
+                detail = detail
+            ),
+            ui_text::tr!("post_processing.re_run_the_mesher_or_the"),
         ),
         CaseLoadError::TimeMissing(time) => (
-            format!(
-                "Could not show time {time}: its time directory is no longer in the case folder."
-            ),
-            "Click Retry to load the case's final time.",
+            ui_text::tr!("post_processing.could_not_show_time_its_time", time = time),
+            ui_text::tr!("post_processing.click_retry_to_load_the_case"),
         ),
         CaseLoadError::Cancelled => (
-            "Loading the result fields was cancelled.".into(),
-            "Click Retry to load them again.",
+            ui_text::tr!("post_processing.loading_the_result_fields_was_cancelled").into(),
+            ui_text::tr!("post_processing.click_retry_to_load_them_again"),
         ),
     };
     let action = if matches!(error_kind, ErrorKind::DecomposedOnly) {
@@ -1345,13 +1393,15 @@ fn format_vector(v: [f64; 3]) -> String {
 
 /// The order fields are listed in: pressure first, then velocity, then turbulence.
 /// NUM-17: the label of the Mach limit field.
-pub const MACH_LIMIT_LABEL: &str = "Mach limit";
+pub const MACH_LIMIT_LABEL: ui_text::Text = ui_text::text!("post_processing.mach_limit_label");
 /// NUM-17: the switch that marks the flagged cells in the viewport.
-pub const SHOW_FLAGGED_CELLS_LABEL: &str = "Show flagged cells in the viewport";
+pub const SHOW_FLAGGED_CELLS_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.show_flagged_cells_label");
 /// NUM-17: at most this many flagged cells are marked (a marker per cell beyond it would hide the
 /// view and cost frame time).
 pub const MAX_FLAG_MARKERS: usize = 5000;
 
+// not-ui-text: field names.
 const DISPLAY_ORDER: [&str; 8] = ["p", "U", "T", "rho", "Ma", "k", "epsilon", "omega"];
 
 impl PostProcessing {
@@ -1404,7 +1454,7 @@ impl PostProcessing {
         self.seen_ranges.clear();
         self.playing = false;
         self.last_play_step = None;
-        self.solver = Err("no case is open".to_string());
+        self.solver = Err(ui_text::tr!("post_processing.no_case_is_open").to_string());
         self.unchecked_time = None;
         self.nu = None;
         self.derived = None;
@@ -1534,9 +1584,8 @@ impl PostProcessing {
                 self.playing = false;
                 tracing::error!("post-processing: could not start the loader thread: {e}");
                 self.error = Some(ErrorBanner::new(
-                    "Could not start loading the result fields: the system refused a new \
-                     thread.",
-                    "Close other programs, then click Retry.",
+                    ui_text::tr!("post_processing.could_not_start_loading_the_result"),
+                    ui_text::tr!("post_processing.close_other_programs_then_click_retry"),
                     RETRY_LABEL,
                 ));
                 self.state = ScreenState::Error;
@@ -1648,7 +1697,9 @@ impl PostProcessing {
         ui.horizontal(|ui| {
             if ui
                 .button(STEP_BACK_LABEL)
-                .on_hover_text("Show the previous stored time")
+                .on_hover_text(ui_text::tr!(
+                    "post_processing.show_the_previous_stored_time"
+                ))
                 .clicked()
             {
                 self.playing = false;
@@ -1660,15 +1711,17 @@ impl PostProcessing {
                 PLAY_LABEL
             };
             let icon = if self.playing { Icon::Pause } else { Icon::Run };
-            if tool_button::action_button(ui, icon, play)
-                .on_hover_text("Step through the stored times, or stop")
+            if tool_button::action_button(ui, icon, play.get())
+                .on_hover_text(ui_text::tr!(
+                    "post_processing.step_through_the_stored_times_or"
+                ))
                 .clicked()
             {
                 self.toggle_play(now);
             }
             if ui
                 .button(STEP_FORWARD_LABEL)
-                .on_hover_text("Show the next stored time")
+                .on_hover_text(ui_text::tr!("post_processing.show_the_next_stored_time"))
                 .clicked()
             {
                 self.playing = false;
@@ -1687,19 +1740,26 @@ impl PostProcessing {
                         .show_value(false)
                         .step_by(1.0),
                 )
-                .on_hover_text("Drag to choose which stored time to show")
+                .on_hover_text(ui_text::tr!(
+                    "post_processing.drag_to_choose_which_stored_time"
+                ))
                 .labelled_by(label.id);
             if slider.changed() {
                 self.playing = false;
                 self.select_time(index, now);
             }
             ui.label(match self.loading_time() {
-                Some(t) => format!("Loading time {t}… ({} of {})", index + 1, last + 1),
-                None => format!(
-                    "Time {} ({} of {})",
-                    self.time_name,
-                    shown.map_or(0, |i| i + 1),
-                    last + 1
+                Some(t) => ui_text::tr!(
+                    "post_processing.loading_time_of",
+                    t = t,
+                    index = index + 1,
+                    value = last + 1
+                ),
+                None => ui_text::tr!(
+                    "post_processing.time_of",
+                    time_name = self.time_name,
+                    i = shown.map_or(0, |i| i + 1),
+                    value = last + 1
                 ),
             });
             if self.loading_time().is_some() {
@@ -1724,8 +1784,8 @@ impl PostProcessing {
                 self.job = None;
                 tracing::error!("post-processing: the loader thread stopped without a result");
                 self.error = Some(ErrorBanner::new(
-                    "Could not read the result fields: the loader stopped unexpectedly.",
-                    "Click Retry to load them again.",
+                    ui_text::tr!("post_processing.could_not_read_the_result_fields_4"),
+                    ui_text::tr!("post_processing.click_retry_to_load_them_again"),
                     RETRY_LABEL,
                 ));
                 self.state = ScreenState::Error;
@@ -1808,8 +1868,11 @@ impl PostProcessing {
             }
             Err(reason) => {
                 self.error = Some(ErrorBanner::new(
-                    format!("Could not reconstruct the results: {reason}"),
-                    "Fix that, then click Reconstruct results again.",
+                    ui_text::tr!(
+                        "post_processing.could_not_reconstruct_the_results",
+                        reason = reason
+                    ),
+                    ui_text::tr!("post_processing.fix_that_then_click_reconstruct_results"),
                     RECONSTRUCT_LABEL,
                 ));
                 self.state = ScreenState::Error;
@@ -1840,9 +1903,8 @@ impl PostProcessing {
             RunStatus::Finished | RunStatus::Converged => self.retry(now),
             RunStatus::Stopped => {
                 self.error = Some(ErrorBanner::new(
-                    "Reconstructing the results was cancelled; the case folder holds no \
-                     half-written time.",
-                    "Click Reconstruct results to start it again.",
+                    ui_text::tr!("post_processing.reconstructing_the_results_was_cancelled"),
+                    ui_text::tr!("post_processing.click_reconstruct_results_to_start_it"),
                     RECONSTRUCT_LABEL,
                 ));
                 self.state = ScreenState::Error;
@@ -1852,12 +1914,16 @@ impl PostProcessing {
                     .failure
                     .as_ref()
                     .map(|f| f.to_string())
-                    .unwrap_or_else(|| "reconstructPar did not finish".to_string());
+                    .unwrap_or_else(|| {
+                        ui_text::tr!("post_processing.reconstructpar_did_not_finish").to_string()
+                    });
                 tracing::warn!("post-processing: reconstruct failed: {why}");
                 self.error = Some(ErrorBanner::new(
-                    format!("Could not reconstruct the results: {why}."),
-                    "Check that the processor folders are complete (see the log on Run & \
-                     Monitor), then click Reconstruct results again.",
+                    ui_text::tr!(
+                        "post_processing.could_not_reconstruct_the_results_2",
+                        why = why
+                    ),
+                    ui_text::tr!("post_processing.check_that_the_processor_folders_are"),
                     RECONSTRUCT_LABEL,
                 ));
                 self.state = ScreenState::Error;
@@ -1996,7 +2062,9 @@ impl PostProcessing {
                         .range(0.1..=50.0)
                         .speed(0.1),
                 )
-                .on_hover_text("Set the Mach number above which cells are flagged")
+                .on_hover_text(ui_text::tr!(
+                    "post_processing.set_the_mach_number_above_which"
+                ))
                 .labelled_by(label.id);
             if response.changed() && limit != self.mach_limit {
                 self.mach_limit = limit;
@@ -2005,16 +2073,19 @@ impl PostProcessing {
         });
         if !report.is_clean() {
             ui.checkbox(&mut self.show_nonphysical_cells, SHOW_FLAGGED_CELLS_LABEL)
-                .on_hover_text("Highlight the flagged cells in the view");
+                .on_hover_text(ui_text::tr!(
+                    "post_processing.highlight_the_flagged_cells_in_the"
+                ));
             let flagged = report.all_cells().len();
             if self.show_nonphysical_cells {
                 ui.label(if flagged > MAX_FLAG_MARKERS {
-                    format!(
-                        "The viewport marks the first {MAX_FLAG_MARKERS} of {flagged} flagged \
-                         cells at their centres."
+                    ui_text::tr!(
+                        "post_processing.the_viewport_marks_the_first_of",
+                        MAX_FLAG_MARKERS = MAX_FLAG_MARKERS,
+                        flagged = flagged
                     )
                 } else {
-                    "The viewport marks each flagged cell at its centre.".to_string()
+                    ui_text::tr!("post_processing.the_viewport_marks_each_flagged_cell").to_string()
                 });
             }
         }
@@ -2056,9 +2127,11 @@ impl PostProcessing {
             } else {
                 100.0 * used as f64 / total as f64
             };
-            format!(
-                "Low quality: the view uses {used} of {total} cells ({percent:.0} percent). \
-                 Iso-surfaces, the volume view and streamlines are off."
+            ui_text::tr!(
+                "post_processing.low_quality_the_view_uses_of",
+                used = used,
+                total = total,
+                percent = format!("{:.0}", percent)
             )
         })
     }
@@ -2103,10 +2176,10 @@ impl PostProcessing {
             .iter()
             .map(|(name, why)| format!("{name} ({why})"))
             .collect();
-        Some(format!(
-            "Not listed from time {}: {}.",
-            self.time_name,
-            parts.join("; ")
+        Some(ui_text::tr!(
+            "post_processing.not_listed_from_time",
+            time_name = self.time_name,
+            parts = parts.join("; ")
         ))
     }
 
@@ -2148,10 +2221,10 @@ impl PostProcessing {
             .map(|f| f.unit(name).to_string())
             .unwrap_or_default();
         if unit == post_processing::field_reader::UNITS_UNKNOWN {
-            format!(
-                "(units unknown: {}/{name} has no dimensions entry, so its unit cannot be \
-                 stated; add one or run the case again)",
-                self.time_name
+            ui_text::tr!(
+                "post_processing.units_unknown_has_no_dimensions_entry",
+                time_name = self.time_name,
+                name = name
             )
         } else {
             unit
@@ -2173,12 +2246,12 @@ impl PostProcessing {
                 let max = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
                 let mean = values.iter().sum::<f64>() / values.len() as f64;
                 Some(with_unit(
-                    format!(
-                        "{}: min {} · max {} · mean {}",
-                        self.display_name(name),
-                        format_number(min),
-                        format_number(max),
-                        format_number(mean)
+                    ui_text::tr!(
+                        "post_processing.min_max_mean",
+                        display_name = self.display_name(name),
+                        format_number = format_number(min),
+                        format_number2 = format_number(max),
+                        mean = format_number(mean)
                     ),
                     &self.unit_of(name),
                 ))
@@ -2409,17 +2482,24 @@ impl PostProcessing {
         }
         let (min, max) = self.colour_range()?;
         let mode = match self.range_mode {
-            ColourRangeMode::Automatic => " (automatic: all times shown)",
-            ColourRangeMode::Fixed if self.fixed_range().is_ok() => " (fixed)",
-            ColourRangeMode::Fixed => " (latest data until the fixed range is valid)",
+            ColourRangeMode::Automatic => {
+                ui_text::tr!("post_processing.automatic_all_times_shown_2")
+            }
+            ColourRangeMode::Fixed if self.fixed_range().is_ok() => {
+                ui_text::tr!("post_processing.fixed_2")
+            }
+            ColourRangeMode::Fixed => {
+                ui_text::tr!("post_processing.latest_data_until_the_fixed_range")
+            }
             ColourRangeMode::Latest => "",
         };
         Some(with_unit(
-            format!(
-                "Colour: {} from {} (low) to {} (high){mode}",
-                self.display_name(&self.color_field),
-                format_number(min),
-                format_number(max)
+            ui_text::tr!(
+                "post_processing.colour_from_low_to_high",
+                color_field = self.display_name(&self.color_field),
+                format_number = format_number(min),
+                format_number2 = format_number(max),
+                mode = mode
             ),
             &self.unit_of(&self.color_field),
         ))
@@ -2439,7 +2519,7 @@ impl PostProcessing {
             .map(|f| f.unit(&self.color_field).to_string())
         {
             Some(u) if u == post_processing::field_reader::UNITS_UNKNOWN => {
-                "units unknown".to_string()
+                ui_text::tr!("post_processing.units_unknown").to_string()
             }
             _ => self.unit_of(&self.color_field),
         };
@@ -2517,12 +2597,14 @@ impl PostProcessing {
                 .parse::<f64>()
                 .ok()
                 .filter(|v| v.is_finite())
-                .ok_or_else(|| format!("Type a number for the {what}, such as 0 or 101325."))
+                .ok_or_else(|| {
+                    ui_text::tr!("post_processing.type_a_number_for_the_such_2", what = what)
+                })
         };
         let min = parse(&self.fixed_min, "minimum")?;
         let max = parse(&self.fixed_max, "maximum")?;
         if min >= max {
-            return Err("The maximum must be larger than the minimum.".into());
+            return Err(ui_text::tr!("post_processing.the_maximum_must_be_larger_than").into());
         }
         Ok((min, max))
     }
@@ -2556,7 +2638,10 @@ impl PostProcessing {
                     }
                 })
                 .response
-                .on_hover_text("Choose how the colour scale limits are set");
+                .on_hover_text(ui_text::tr!(
+                    "post_processing.choose_how_the_colour_scale_limits"
+                ));
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "post.colour_range");
         });
         let mut changed = false;
@@ -2571,7 +2656,10 @@ impl PostProcessing {
                     }
                 })
                 .response
-                .on_hover_text("Choose the colours used to draw values");
+                .on_hover_text(ui_text::tr!(
+                    "post_processing.choose_the_colours_used_to_draw"
+                ));
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "post.colour_map");
         });
         if map != self.colour_map {
@@ -2596,13 +2684,13 @@ impl PostProcessing {
                 let label = ui.label(RANGE_MIN_LABEL);
                 changed |= ui
                     .add(egui::TextEdit::singleline(&mut self.fixed_min).desired_width(90.0))
-                    .on_hover_text("Set the value at the low end of the colour scale")
+                    .on_hover_text(ui_text::tr!("post_processing.set_the_value_at_the_low"))
                     .labelled_by(label.id)
                     .changed();
                 let label = ui.label(RANGE_MAX_LABEL);
                 changed |= ui
                     .add(egui::TextEdit::singleline(&mut self.fixed_max).desired_width(90.0))
-                    .on_hover_text("Set the value at the high end of the colour scale")
+                    .on_hover_text(ui_text::tr!("post_processing.set_the_value_at_the_high"))
                     .labelled_by(label.id)
                     .changed();
             });
@@ -2669,9 +2757,9 @@ impl PostProcessing {
             match ExportMesh::load(&self.case_dir) {
                 Ok(mesh) => self.slice_mesh = Some(mesh),
                 Err(e) => {
-                    self.slice = Some(Err(format!(
-                        "The slice could not be made: {e} Reload the results, then add the cut \
-                         plane again."
+                    self.slice = Some(Err(ui_text::tr!(
+                        "post_processing.the_slice_could_not_be_made",
+                        e = e
                     )));
                     return;
                 }
@@ -2698,13 +2786,15 @@ impl PostProcessing {
             .and_then(|values| clip.volume_weighted_mean(&values))
         {
             Some(m) => with_unit(format_number(m), &self.unit_of(&self.color_field)),
-            None => "not available".to_string(),
+            None => ui_text::tr!("post_processing.not_available").to_string(),
         };
-        Some(format!(
-            "Clip (kept side): {} cells ({} cut), volume {} m³, mean {name} {mean}",
-            clip.cell_count(),
-            clip.cut_cells.len(),
-            format_number(clip.volume()),
+        Some(ui_text::tr!(
+            "post_processing.clip_kept_side_cells_cut_volume",
+            cell_count = clip.cell_count(),
+            cut_cells = clip.cut_cells.len(),
+            volume = format_number(clip.volume()),
+            name = name,
+            mean = mean
         ))
     }
 
@@ -2719,12 +2809,14 @@ impl PostProcessing {
                     .and_then(|values| slice.area_weighted_mean(&values));
                 let mean = match mean {
                     Some(m) => with_unit(format_number(m), &self.unit_of(&self.color_field)),
-                    None => "not available".to_string(),
+                    None => ui_text::tr!("post_processing.not_available").to_string(),
                 };
-                Some(format!(
-                    "Slice: {} cells, area {} m², mean {name} {mean}",
-                    slice.cell_count(),
-                    format_number(slice.area()),
+                Some(ui_text::tr!(
+                    "post_processing.slice_cells_area_m_mean",
+                    cell_count = slice.cell_count(),
+                    area = format_number(slice.area()),
+                    name = name,
+                    mean = mean
                 ))
             }
         }
@@ -2735,10 +2827,10 @@ impl PostProcessing {
     pub fn cut_plane_text(&self) -> Option<String> {
         self.cut_plane.map(|p| match p.axis_aligned() {
             Some((axis, v)) => format!("{} = {} m", axis.name(), format_number(v)),
-            None => format!(
-                "through {} m, normal {}",
-                format_vector(p.origin),
-                format_vector(p.normal)
+            None => ui_text::tr!(
+                "post_processing.through_m_normal",
+                origin = format_vector(p.origin),
+                normal = format_vector(p.normal)
             ),
         })
     }
@@ -2758,7 +2850,10 @@ impl PostProcessing {
                     }
                 })
                 .response
-                .on_hover_text("Choose which way the cut plane faces");
+                .on_hover_text(ui_text::tr!(
+                    "post_processing.choose_which_way_the_cut_plane"
+                ));
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "post.plane_normal");
         });
         if normal != before.normal {
@@ -2799,6 +2894,7 @@ impl PostProcessing {
                             .on_hover_text(format!("{label}: {axis}"));
                     }
                     if label == PLANE_ORIGIN_LABEL {
+                        // not-ui-text: option help id (option_help.txt, options.csv)
                         crate::option_help::button(ui, "post.plane_origin");
                     }
                 });
@@ -2811,8 +2907,11 @@ impl PostProcessing {
                         .id(plane_position_field_id())
                         .desired_width(90.0),
                 )
-                .on_hover_text("Set where the plane sits along its normal")
+                .on_hover_text(ui_text::tr!(
+                    "post_processing.set_where_the_plane_sits_along"
+                ))
                 .labelled_by(l.id);
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "post.plane_origin");
             });
         }
@@ -2845,9 +2944,7 @@ impl PostProcessing {
             None => {
                 self.picked_point = None;
                 self.pick_message = Some(
-                    "That click missed the cut plane. Click inside the outlined plane, or use \
-                     Pick plane centre."
-                        .to_string(),
+                    ui_text::tr!("post_processing.that_click_missed_the_cut_plane").to_string(),
                 );
             }
         }
@@ -2858,7 +2955,8 @@ impl PostProcessing {
     /// Enter/Space on the focused viewport).
     pub fn pick_plane_centre(&mut self) {
         let (Some(plane), Some(bounds)) = (self.cut_plane, self.mesh_bounds()) else {
-            self.pick_message = Some("Add a cut plane first, then pick a point on it.".to_string());
+            self.pick_message =
+                Some(ui_text::tr!("post_processing.add_a_cut_plane_first_then").to_string());
             return;
         };
         self.picked_point = Some(cut_plane::plane_centre(plane, bounds));
@@ -2892,11 +2990,14 @@ impl PostProcessing {
                         .map(format_vector)
                         .map_err(|e| e.to_string())
                 } else {
-                    Err(format!("{name} has no per-cell values"))
+                    Err(ui_text::tr!(
+                        "post_processing.has_no_per_cell_values",
+                        name = name
+                    ))
                 };
                 let text = match text {
                     Ok(t) => with_unit(t, &unit),
-                    Err(reason) => format!("unavailable ({reason})"),
+                    Err(reason) => ui_text::tr!("post_processing.unavailable", reason = reason),
                 };
                 (name, text)
             })
@@ -2930,7 +3031,10 @@ impl PostProcessing {
                             format!("({})", format_vector_significant(v).join(", ")),
                             &unit,
                         ),
-                        None => format!("unavailable ({name} has no value for this cell)"),
+                        None => ui_text::tr!(
+                            "post_processing.unavailable_has_no_value_for_this",
+                            name = name
+                        ),
                     };
                     (name, text)
                 })
@@ -2942,7 +3046,12 @@ impl PostProcessing {
     /// `Point (1.20, 0.00, 0.35) · p = -142.3 Pa · U = (18.1, 0.2, -0.4) m/s`.
     pub fn point_readout(&self) -> Option<String> {
         let point = self.picked_point?;
-        let mut line = format!("Point ({:.2}, {:.2}, {:.2})", point[0], point[1], point[2]);
+        let mut line = ui_text::tr!(
+            "post_processing.point",
+            point = format!("{:.2}", point[0]),
+            point2 = format!("{:.2}", point[1]),
+            point3 = format!("{:.2}", point[2])
+        );
         for (name, value) in self.picked_field_values() {
             line.push_str(&format!(" · {name} = {value}"));
         }
@@ -2956,16 +3065,21 @@ impl PostProcessing {
                 position,
                 status: RunStatusRecord::Converged,
                 final_iteration: Some(iteration),
-            } => format!(
-                "Run {position} · Converged at iteration {}",
-                report::format_thousands(*iteration as usize)
+            } => ui_text::tr!(
+                "post_processing.run_converged_at_iteration",
+                position = position,
+                iteration = report::format_thousands(*iteration as usize)
             ),
             RunSignal::Latest {
                 position, status, ..
-            } => format!("Run {position} · {}", status.label()),
-            RunSignal::NoRecord => format!(
-                "Run outside ORION (not in this project's Run History) · final time {}",
-                self.time_name
+            } => ui_text::tr!(
+                "post_processing.run",
+                position = position,
+                label = status.label()
+            ),
+            RunSignal::NoRecord => ui_text::tr!(
+                "post_processing.run_outside_orion_not_in_this",
+                time_name = self.time_name
             ),
         }
     }
@@ -2974,10 +3088,11 @@ impl PostProcessing {
     pub fn case_line(&self) -> String {
         match &self.solver {
             Ok(solver) => report::case_line(&self.case_name, solver, self.cell_count()),
-            Err(problem) => format!(
-                "Case: {}, solver unknown ({problem}), {} cells.",
-                self.case_name,
-                report::format_thousands(self.cell_count())
+            Err(problem) => ui_text::tr!(
+                "post_processing.case_solver_unknown_cells",
+                case_name = self.case_name,
+                problem = problem,
+                cell_count = report::format_thousands(self.cell_count())
             ),
         }
     }
@@ -2987,10 +3102,12 @@ impl PostProcessing {
     pub fn report_content(&self) -> Result<ReportContent, ErrorBanner> {
         let solver = self.solver.clone().map_err(|problem| {
             ErrorBanner::new(
-                format!("Could not export the report: the solver is unknown ({problem})."),
-                "Add an application entry to the case's system/controlDict, then click Export \
-                 Report… again.",
-                "Dismiss",
+                ui_text::tr!(
+                    "post_processing.could_not_export_the_report_the",
+                    problem = problem
+                ),
+                ui_text::tr!("post_processing.add_an_application_entry_to_the"),
+                ui_text::tr!("post_processing.dismiss"),
             )
         })?;
         Ok(self.report_content_with_solver(solver))
@@ -3016,7 +3133,7 @@ impl PostProcessing {
     pub fn report_preview_lines(&self) -> Vec<String> {
         let mut lines = vec![self.case_line()];
         if self.run.converged() {
-            lines.push("Residuals converged.".to_string());
+            lines.push(ui_text::tr!("post_processing.residuals_converged").to_string());
         }
         if let Some(report) = &self.nonphysical {
             lines.push(report.lines()[0].clone());
@@ -3034,7 +3151,7 @@ impl PostProcessing {
     pub fn report_text(&self) -> String {
         let solver = match &self.solver {
             Ok(solver) => solver.clone(),
-            Err(problem) => format!("solver unknown ({problem})"),
+            Err(problem) => ui_text::tr!("post_processing.solver_unknown", problem = problem),
         };
         let mut text = report::generate_report_text(&self.report_content_with_solver(solver));
         // NUM-17: the non-physical value check goes in the report as it is on screen.
@@ -3072,7 +3189,8 @@ impl PostProcessing {
                 .is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
             let written = if pdf {
                 // PST-14: the report as a PDF.
-                let title = format!("ORION report: {}", self.case_name);
+                let title =
+                    ui_text::tr!("post_processing.orion_report", case_name = self.case_name);
                 std::fs::write(
                     path,
                     post_processing::pdf::report_pdf(&title, &text, &self.report_charts),
@@ -3083,9 +3201,9 @@ impl PostProcessing {
             written.map_err(|e| {
                 tracing::error!("post-processing: report could not be written: {e}");
                 ErrorBanner::new(
-                    format!("Could not write the report ({e})."),
-                    "Choose a folder you can write to, then click Export Report… again.",
-                    "Dismiss",
+                    ui_text::tr!("post_processing.could_not_write_the_report", e = e),
+                    ui_text::tr!("post_processing.choose_a_folder_you_can_write"),
+                    ui_text::tr!("post_processing.dismiss"),
                 )
             })
         });
@@ -3094,11 +3212,13 @@ impl PostProcessing {
                 tracing::info!("post-processing: report written");
                 self.report_banner = None;
                 let name = path.file_name().map_or_else(
-                    || "the report".to_string(),
+                    || ui_text::tr!("post_processing.the_report").to_string(),
                     |n| n.to_string_lossy().into_owned(),
                 );
-                self.report_status =
-                    Some(format!("Report written to {name} in the folder you chose."));
+                self.report_status = Some(ui_text::tr!(
+                    "post_processing.report_written_to_in_the_folder",
+                    name = name
+                ));
             }
             Err(banner) => {
                 self.report_status = None;
@@ -3112,19 +3232,22 @@ impl PostProcessing {
     /// background loader computed them — or the message naming why it is unavailable.
     pub fn derived_cell_values(&self, field: DerivedField) -> Result<&[f64], String> {
         if self.derived.is_none() {
-            return Err("no case is loaded".to_string());
+            return Err(ui_text::tr!("post_processing.no_case_is_loaded").to_string());
         }
         let Some(cell_field) = field.cell_field() else {
-            return Err(format!("{} is a wall-face field", field.label()));
+            return Err(ui_text::tr!(
+                "post_processing.is_a_wall_face_field",
+                label = field.label()
+            ));
         };
         match self.cell_values.get(&cell_field) {
             Some(values) => values.as_deref().map_err(Clone::clone),
-            None if self.cell_cancelled_field == Some(cell_field) => Err(
-                "was not computed (you cancelled it). Select another field, then this one \
-                 again to compute it."
-                    .to_string(),
+            None if self.cell_cancelled_field == Some(cell_field) => {
+                Err(ui_text::tr!("post_processing.was_not_computed_you_cancelled_it").to_string())
+            }
+            None => Err(
+                ui_text::tr!("post_processing.is_being_computed_the_readout_appears").to_string(),
             ),
-            None => Err("is being computed; the readout appears when it is done".to_string()),
         }
     }
 
@@ -3187,9 +3310,9 @@ impl PostProcessing {
                 tracing::error!("post-processing: could not start the derived-field thread: {e}");
                 self.cell_values.insert(
                     field,
-                    Err(format!(
-                        "unavailable: the system refused a new thread ({e}). Close other \
-                         programs, then select the field again."
+                    Err(ui_text::tr!(
+                        "post_processing.unavailable_the_system_refused_a_new",
+                        e = e
                     )),
                 );
             }
@@ -3205,9 +3328,9 @@ impl PostProcessing {
         let outcome = match job.rx.try_recv() {
             Ok(outcome) => outcome,
             Err(mpsc::TryRecvError::Empty) => return,
-            Err(mpsc::TryRecvError::Disconnected) => Err(format!(
-                "unavailable: the computation stopped unexpectedly. Select {} again.",
-                cell_field_label(job.field)
+            Err(mpsc::TryRecvError::Disconnected) => Err(ui_text::tr!(
+                "post_processing.unavailable_the_computation_stopped",
+                field = cell_field_label(job.field)
             )),
         };
         let field = job.field;
@@ -3234,7 +3357,7 @@ impl PostProcessing {
         let derived = self
             .derived
             .as_ref()
-            .ok_or_else(|| "no case is loaded".to_string())?;
+            .ok_or_else(|| ui_text::tr!("post_processing.no_case_is_loaded").to_string())?;
         derived.wall.as_deref().map_err(Clone::clone)
     }
 
@@ -3242,7 +3365,10 @@ impl PostProcessing {
     /// order.
     pub fn derived_wall_face_values(&self, field: DerivedField) -> Result<Vec<f64>, String> {
         if !field.is_wall_based() {
-            return Err(format!("{} is a cell field", field.label()));
+            return Err(ui_text::tr!(
+                "post_processing.is_a_cell_field",
+                label = field.label()
+            ));
         }
         Ok(self
             .derived_wall_samples()?
@@ -3269,30 +3395,30 @@ impl PostProcessing {
                 Err(reason) => return Some(format!("{label} {reason}")),
             };
             let Some(point) = self.picked_point else {
-                return Some(format!(
-                    "{label}: Add Cut Plane, then click a point to read it at the nearest wall \
-                     face."
+                return Some(ui_text::tr!(
+                    "post_processing.add_cut_plane_then_click_a",
+                    label = label
                 ));
             };
             let Some(sample) = samples.iter().min_by(|a, b| {
                 distance_sq(a.centre, point).total_cmp(&distance_sq(b.centre, point))
             }) else {
-                return Some(format!(
-                    "{label} unavailable: the case has no wall faces. Assign the Wall role to a \
-                     patch in Case Setup, re-write and re-run the case."
+                return Some(ui_text::tr!(
+                    "post_processing.unavailable_the_case_has_no_wall",
+                    label = label
                 ));
             };
             let value = match field {
                 DerivedField::WallShearStress => sample.tau_w,
                 _ => sample.y_plus,
             };
-            return Some(format!(
-                "{label} = {} at wall face {} of patch '{}', centre {} m (the wall face nearest \
-                 the picked point)",
-                with_field_unit(value),
-                sample.index_in_patch,
-                sample.patch,
-                format_vector(sample.centre)
+            return Some(ui_text::tr!(
+                "post_processing.at_wall_face_of_patch_centre",
+                label = label,
+                value = with_field_unit(value),
+                index_in_patch = sample.index_in_patch,
+                patch = sample.patch,
+                centre = format_vector(sample.centre)
             ));
         }
         let values = match self.derived_cell_values(field) {
@@ -3300,16 +3426,19 @@ impl PostProcessing {
             Err(reason) => return Some(format!("{label} {reason}")),
         };
         let Some(point) = self.picked_point else {
-            return Some(format!(
-                "{label}: Add Cut Plane, then click a point to read it in the nearest cell."
+            return Some(ui_text::tr!(
+                "post_processing.add_cut_plane_then_click_a_2",
+                label = label
             ));
         };
         let poly_mesh = self.poly_mesh.as_ref()?;
         let cell = cut_plane::nearest_cell(point, &poly_mesh.cell_centers)?;
         let value = *values.get(cell)?;
-        Some(format!(
-            "{label} = {} in cell {cell} (the cell nearest the picked point)",
-            with_field_unit(value)
+        Some(ui_text::tr!(
+            "post_processing.in_cell_the_cell_nearest_the",
+            label = label,
+            value = with_field_unit(value),
+            cell = cell
         ))
     }
 
@@ -3387,9 +3516,14 @@ impl PostProcessing {
     pub fn render_empty_state(ui: &mut egui::Ui) -> bool {
         crate::widgets::shell::card(ui, None, |ui| {
             ui.label(EMPTY_TEXT);
-            ui.add(crate::widgets::shell::primary_button(ui, GO_TO_RUN_LINK))
-                .on_hover_text("Open Run & Monitor to start the solver (Ctrl+4)")
-                .clicked()
+            ui.add(crate::widgets::shell::primary_button(
+                ui,
+                GO_TO_RUN_LINK.get(),
+            ))
+            .on_hover_text(ui_text::tr!(
+                "post_processing.open_run_monitor_to_start_the"
+            ))
+            .clicked()
         })
     }
 
@@ -3406,7 +3540,10 @@ impl PostProcessing {
                 LOADING_TEXT
             });
         });
-        ui.label(format!("Elapsed: {} s", elapsed.as_secs()));
+        ui.label(ui_text::tr!(
+            "post_processing.elapsed_s",
+            as_secs = elapsed.as_secs()
+        ));
         elapsed >= CANCEL_AFTER && ui.button(CANCEL_LABEL).clicked()
     }
 
@@ -3445,7 +3582,7 @@ impl PostProcessing {
         let Some(name) = self.effective_vector_field() else {
             return (
                 Vec::new(),
-                Some("Vectors: no vector field in these results. Run a solver that writes one, such as U.".to_string()),
+                Some(ui_text::tr!("post_processing.vectors_no_vector_field_in_these").to_string()),
             );
         };
         let Some(values) = self
@@ -3462,11 +3599,12 @@ impl PostProcessing {
             .map(|v| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt())
             .fold(0.0_f64, f64::max);
         let glyphs = vector_glyphs(slice, &values, DEFAULT_MAX_GLYPHS);
-        let line = format!(
-            "Vectors: {name}, {} arrows, max {} {}",
-            glyphs.len(),
-            self.display_name(&name),
-            with_unit(format_number(max), &self.unit_of(&name)),
+        let line = ui_text::tr!(
+            "post_processing.vectors_arrows_max",
+            name = name,
+            glyphs = glyphs.len(),
+            display_name = self.display_name(&name),
+            unit_of = with_unit(format_number(max), &self.unit_of(&name))
         );
         (glyphs, Some(line))
     }
@@ -3475,7 +3613,9 @@ impl PostProcessing {
     pub fn render_vector_inputs(&mut self, ui: &mut egui::Ui) {
         let mut changed = ui
             .checkbox(&mut self.show_vectors, SHOW_VECTORS_LABEL)
-            .on_hover_text("Draw arrows that show flow direction and speed")
+            .on_hover_text(ui_text::tr!(
+                "post_processing.draw_arrows_that_show_flow_direction"
+            ))
             .changed();
         let names = self.vector_field_names();
         if self.show_vectors && !names.is_empty() {
@@ -3491,11 +3631,16 @@ impl PostProcessing {
                             name.clone(),
                             name,
                         )
-                        .on_hover_text(format!("Draw arrows from the field {name}"));
+                        .on_hover_text(ui_text::tr!(
+                            "post_processing.draw_arrows_from_the_field",
+                            name = name
+                        ));
                     }
                 })
                 .response
-                .on_hover_text("Choose the field drawn as arrows");
+                .on_hover_text(ui_text::tr!(
+                    "post_processing.choose_the_field_drawn_as_arrows"
+                ));
             if chosen != current {
                 self.vector_field = chosen;
                 changed = true;
@@ -3526,9 +3671,10 @@ impl PostProcessing {
     pub fn contour_level_count(&self) -> Result<usize, String> {
         match self.contour_levels_text.trim().parse::<usize>() {
             Ok(n) if (1..=MAX_CONTOUR_LEVELS).contains(&n) => Ok(n),
-            _ => Err(format!(
-                "Levels must be a whole number from 1 to {MAX_CONTOUR_LEVELS}. Enter a number \
-                 such as {DEFAULT_CONTOUR_LEVELS}."
+            _ => Err(ui_text::tr!(
+                "post_processing.levels_must_be_a_whole_number",
+                MAX_CONTOUR_LEVELS = MAX_CONTOUR_LEVELS,
+                DEFAULT_CONTOUR_LEVELS = DEFAULT_CONTOUR_LEVELS
             )),
         }
     }
@@ -3552,28 +3698,36 @@ impl PostProcessing {
         let points = cell_to_point(mesh, &cells);
         let valued = match slice_point_values(mesh, slice.plane, &points) {
             Ok(v) => v,
-            Err(e) => return (Vec::new(), Some(format!("Contours: {e}"))),
+            Err(e) => {
+                return (
+                    Vec::new(),
+                    Some(ui_text::tr!("post_processing.contours", e = e)),
+                )
+            }
         };
         let Some((lo, hi)) = value_range(&valued) else {
-            return (Vec::new(), Some("Contours: the cut plane crosses no cells, so there is nothing to contour. Move the plane into the mesh.".to_string()));
+            return (
+                Vec::new(),
+                Some(ui_text::tr!("post_processing.contours_the_cut_plane_crosses_no").to_string()),
+            );
         };
         let levels = even_levels(lo, hi, count);
         let (Some(first), Some(last)) = (levels.first(), levels.last()) else {
             return (
                 Vec::new(),
-                Some(format!(
-                    "Contours: {} is constant on the cut plane, so it has no contour lines. Choose another field or move the plane.",
-                    self.display_name(&name)
+                Some(ui_text::tr!(
+                    "post_processing.contours_is_constant_on_the_cut",
+                    display_name = self.display_name(&name)
                 )),
             );
         };
         let unit = self.unit_of(&name);
-        let line = format!(
-            "Contours: {}, {} levels from {} to {}",
-            self.display_name(&name),
-            levels.len(),
-            format_number(*first),
-            with_unit(format_number(*last), &unit),
+        let line = ui_text::tr!(
+            "post_processing.contours_levels_from_to",
+            display_name = self.display_name(&name),
+            levels = levels.len(),
+            format_number = format_number(*first),
+            unit = with_unit(format_number(*last), &unit)
         );
         (contour_lines(&valued, &levels), Some(line))
     }
@@ -3582,7 +3736,7 @@ impl PostProcessing {
     pub fn render_contour_inputs(&mut self, ui: &mut egui::Ui) {
         let mut changed = ui
             .checkbox(&mut self.show_contours, SHOW_CONTOURS_LABEL)
-            .on_hover_text("Draw lines of equal value on the plane")
+            .on_hover_text(ui_text::tr!("post_processing.draw_lines_of_equal_value_on"))
             .changed();
         if self.show_contours {
             let names = self.field_names();
@@ -3599,11 +3753,16 @@ impl PostProcessing {
                             name.clone(),
                             shown,
                         )
-                        .on_hover_text(format!("Draw contour lines of the field {name}"));
+                        .on_hover_text(ui_text::tr!(
+                            "post_processing.draw_contour_lines_of_the_field",
+                            name = name
+                        ));
                     }
                 })
                 .response
-                .on_hover_text("Choose the field the contour lines show");
+                .on_hover_text(ui_text::tr!(
+                    "post_processing.choose_the_field_the_contour_lines"
+                ));
             if chosen != current {
                 self.contour_field = chosen;
                 changed = true;
@@ -3616,9 +3775,12 @@ impl PostProcessing {
                             .id(contour_levels_field_id())
                             .desired_width(50.0),
                     )
-                    .on_hover_text("Set how many contour lines to draw");
+                    .on_hover_text(ui_text::tr!(
+                        "post_processing.set_how_many_contour_lines_to"
+                    ));
                 changed |= edit.changed();
                 edit.labelled_by(l.id);
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "post.contour_levels");
                 if let Err(e) = self.contour_level_count() {
                     ui.colored_label(ui.visuals().error_fg_color, e);
@@ -3652,11 +3814,7 @@ impl PostProcessing {
             .ok()
             .filter(|v| v.is_finite())
             .map(Some)
-            .ok_or_else(|| {
-                "Iso value must be a number. Enter a value such as 100.5, or clear the field to \
-                 use the middle of the range."
-                    .to_string()
-            })
+            .ok_or_else(|| ui_text::tr!("post_processing.iso_value_must_be_a_number").to_string())
     }
 
     /// PST-03: (re)computes the iso-surface when its field, level, time or mesh changed.
@@ -3697,15 +3855,14 @@ impl PostProcessing {
     fn make_iso(&mut self, name: &str, level: Option<f64>) -> Result<IsoSurface, String> {
         let shown = self.display_name(name);
         let cells = self.cell_magnitudes(name).ok_or_else(|| {
-            format!("Iso-surface: {shown} is not available at this time. Choose another field.")
+            ui_text::tr!(
+                "post_processing.iso_surface_is_not_available_at",
+                shown = shown
+            )
         })?;
         if self.slice_mesh.is_none() {
-            let mesh = ExportMesh::load(&self.case_dir).map_err(|e| {
-                format!(
-                    "The iso-surface could not be made: {e} Reload the results, then tick \
-                     Show iso-surface again."
-                )
-            })?;
+            let mesh = ExportMesh::load(&self.case_dir)
+                .map_err(|e| ui_text::tr!("post_processing.the_iso_surface_could_not_be", e = e))?;
             self.slice_mesh = Some(mesh);
         }
         let mesh = self.slice_mesh.as_ref().ok_or_else(String::new)?;
@@ -3718,18 +3875,21 @@ impl PostProcessing {
                 Some(r.map_or((v, v), |(lo, hi)| (lo.min(v), hi.max(v))))
             })
             .ok_or_else(|| {
-                format!("Iso-surface: {shown} has no values on the mesh. Reload the results.")
+                ui_text::tr!(
+                    "post_processing.iso_surface_has_no_values_on",
+                    shown = shown
+                )
             })?;
         self.iso_range = Some((lo, hi));
         let level = level.unwrap_or((lo + hi) / 2.0);
         let surface = iso_surface(mesh, &points, level)?;
         if surface.triangles.is_empty() {
-            return Err(format!(
-                "Iso-surface: {} is outside {shown}'s range ({} to {}). Enter a value between \
-                 them.",
-                with_unit(format_number(level), &self.unit_of(name)),
-                format_number(lo),
-                with_unit(format_number(hi), &self.unit_of(name)),
+            return Err(ui_text::tr!(
+                "post_processing.iso_surface_is_outside_s_range",
+                unit_of = with_unit(format_number(level), &self.unit_of(name)),
+                shown = shown,
+                lo = format_number(lo),
+                unit_of2 = with_unit(format_number(hi), &self.unit_of(name))
             ));
         }
         Ok(surface)
@@ -3741,12 +3901,12 @@ impl PostProcessing {
             Err(e) => Some(e.clone()),
             Ok(iso) => {
                 let name = self.effective_iso_field()?;
-                Some(format!(
-                    "Iso-surface: {} = {}, area {} m², {} triangles",
-                    self.display_name(&name),
-                    with_unit(format_number(iso.level), &self.unit_of(&name)),
-                    format_number(iso.area()),
-                    iso.triangles.len(),
+                Some(ui_text::tr!(
+                    "post_processing.iso_surface_area_m_triangles",
+                    display_name = self.display_name(&name),
+                    unit_of = with_unit(format_number(iso.level), &self.unit_of(&name)),
+                    area = format_number(iso.area()),
+                    triangles = iso.triangles.len()
                 ))
             }
         }
@@ -3758,7 +3918,9 @@ impl PostProcessing {
     pub fn render_iso_inputs(&mut self, ui: &mut egui::Ui) {
         let mut changed = ui
             .checkbox(&mut self.show_iso_surface, SHOW_ISO_SURFACE_LABEL)
-            .on_hover_text("Draw the surface where a field has one value")
+            .on_hover_text(ui_text::tr!(
+                "post_processing.draw_the_surface_where_a_field"
+            ))
             .changed();
         if self.show_iso_surface {
             let names = self.field_names();
@@ -3775,11 +3937,14 @@ impl PostProcessing {
                             name.clone(),
                             shown,
                         )
-                        .on_hover_text(format!("Draw the iso-surface of the field {name}"));
+                        .on_hover_text(ui_text::tr!(
+                            "post_processing.draw_the_iso_surface_of_the",
+                            name = name
+                        ));
                     }
                 })
                 .response
-                .on_hover_text("Choose the field for the iso-surface");
+                .on_hover_text(ui_text::tr!("post_processing.choose_the_field_for_the_iso"));
             if chosen != current {
                 self.iso_field = chosen;
                 changed = true;
@@ -3792,9 +3957,10 @@ impl PostProcessing {
                             .id(iso_level_field_id())
                             .desired_width(90.0),
                     )
-                    .on_hover_text("Set the value the surface is drawn at");
+                    .on_hover_text(ui_text::tr!("post_processing.set_the_value_the_surface_is"));
                 changed |= edit.changed();
                 edit.labelled_by(l.id);
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "post.iso_value");
                 if let Err(e) = self.iso_level_input() {
                     ui.colored_label(ui.visuals().error_fg_color, e);
@@ -3803,10 +3969,10 @@ impl PostProcessing {
                         .effective_iso_field()
                         .map(|n| self.unit_of(&n))
                         .unwrap_or_default();
-                    ui.label(format!(
-                        "Range {} to {}",
-                        format_number(lo),
-                        with_unit(format_number(hi), &unit)
+                    ui.label(ui_text::tr!(
+                        "post_processing.range_to",
+                        lo = format_number(lo),
+                        unit = with_unit(format_number(hi), &unit)
                     ));
                 }
             });
@@ -3829,8 +3995,14 @@ impl PostProcessing {
 
     /// PST-03: the typed seed line and count, or the first problem and how to fix it.
     pub fn seed_input(&self) -> Result<SeedInput, String> {
-        let start = parse_seed_point(&self.seed_start_text, "Seed start")?;
-        let end = parse_seed_point(&self.seed_end_text, "Seed end")?;
+        let start = parse_seed_point(
+            &self.seed_start_text,
+            ui_text::tr!("post_processing.seed_start"),
+        )?;
+        let end = parse_seed_point(
+            &self.seed_end_text,
+            ui_text::tr!("post_processing.seed_end"),
+        )?;
         let count = self
             .seed_count_text
             .trim()
@@ -3838,9 +4010,10 @@ impl PostProcessing {
             .ok()
             .filter(|n| (1..=MAX_SEED_COUNT).contains(n))
             .ok_or_else(|| {
-                format!(
-                    "Seed count must be a whole number from 1 to {MAX_SEED_COUNT}. Enter a \
-                     value such as {DEFAULT_SEED_COUNT}."
+                ui_text::tr!(
+                    "post_processing.seed_count_must_be_a_whole",
+                    MAX_SEED_COUNT = MAX_SEED_COUNT,
+                    DEFAULT_SEED_COUNT = DEFAULT_SEED_COUNT
                 )
             })?;
         Ok((start, end, count))
@@ -3883,11 +4056,10 @@ impl PostProcessing {
             self.mesh_dirty |= had;
             self.streamline_key = None;
             if self.effective_streamline_field().is_none() {
-                self.streamlines = Some(Err(
-                    "Streamlines: no vector field is available at this time. Reload the \
-                     results, or choose another time."
-                        .to_string(),
-                ));
+                self.streamlines = Some(Err(ui_text::tr!(
+                    "post_processing.streamlines_no_vector_field_is_available"
+                )
+                .to_string()));
             }
             return;
         };
@@ -3915,19 +4087,19 @@ impl PostProcessing {
             .as_ref()
             .and_then(|f| f.vector_values(name, self.cell_count()))
             .ok_or_else(|| {
-                format!("Streamlines: {shown} is not available at this time. Choose another field.")
+                ui_text::tr!(
+                    "post_processing.streamlines_is_not_available_at_this",
+                    shown = shown
+                )
             })?;
         if self.slice_mesh.is_none() {
             let mesh = ExportMesh::load(&self.case_dir).map_err(|e| {
-                format!(
-                    "The streamlines could not be made: {e} Reload the results, then tick \
-                     Show streamlines again."
-                )
+                ui_text::tr!("post_processing.the_streamlines_could_not_be_made", e = e)
             })?;
             self.slice_mesh = Some(mesh);
         }
         let (default_start, default_end) = self.default_seed_line().ok_or_else(|| {
-            "Streamlines: the mesh has no extent. Reload the results.".to_string()
+            ui_text::tr!("post_processing.streamlines_the_mesh_has_no_extent").to_string()
         })?;
         let seeds = seed_line(
             start.unwrap_or(default_start),
@@ -3942,10 +4114,9 @@ impl PostProcessing {
             .collect();
         let inside = lines.iter().filter(|l| !l.points.is_empty()).count();
         if inside == 0 {
-            return Err(format!(
-                "Streamlines: none of the {} seeds is inside the mesh. Move the seed start and \
-                 end into the mesh, or clear them to use the default seed line.",
-                seeds.len()
+            return Err(ui_text::tr!(
+                "post_processing.streamlines_none_of_the_seeds_is",
+                seeds = seeds.len()
             ));
         }
         let length = lines.iter().map(Streamline::length).sum();
@@ -3970,13 +4141,13 @@ impl PostProcessing {
             Err(e) => Some(e.clone()),
             Ok(set) => {
                 let name = self.effective_streamline_field()?;
-                Some(format!(
-                    "Streamlines: {} of {} seeds inside the mesh, total length {} m, speed {} to {}",
-                    set.inside,
-                    set.seeds,
-                    format_number(set.length),
-                    format_number(set.speed.0),
-                    with_unit(format_number(set.speed.1), &self.unit_of(&name)),
+                Some(ui_text::tr!(
+                    "post_processing.streamlines_of_seeds_inside_the_mesh",
+                    inside = set.inside,
+                    seeds = set.seeds,
+                    length = format_number(set.length),
+                    speed = format_number(set.speed.0),
+                    unit_of = with_unit(format_number(set.speed.1), &self.unit_of(&name))
                 ))
             }
         }
@@ -3987,7 +4158,9 @@ impl PostProcessing {
     pub fn render_streamline_inputs(&mut self, ui: &mut egui::Ui) {
         let mut changed = ui
             .checkbox(&mut self.show_streamlines, SHOW_STREAMLINES_LABEL)
-            .on_hover_text("Draw the paths the flow follows from a seed line")
+            .on_hover_text(ui_text::tr!(
+                "post_processing.draw_the_paths_the_flow_follows"
+            ))
             .changed();
         if self.show_streamlines {
             let names = self.vector_field_names();
@@ -4004,11 +4177,16 @@ impl PostProcessing {
                             name.clone(),
                             shown,
                         )
-                        .on_hover_text(format!("Trace streamlines of the field {name}"));
+                        .on_hover_text(ui_text::tr!(
+                            "post_processing.trace_streamlines_of_the_field",
+                            name = name
+                        ));
                     }
                 })
                 .response
-                .on_hover_text("Choose the velocity field to trace");
+                .on_hover_text(ui_text::tr!(
+                    "post_processing.choose_the_velocity_field_to_trace"
+                ));
             if chosen != current {
                 self.streamline_field = chosen;
                 changed = true;
@@ -4023,13 +4201,13 @@ impl PostProcessing {
                     SEED_START_LABEL,
                     seed_start_field_id(),
                     hint(defaults.map(|d| d.0)),
-                    "Seed start",
+                    ui_text::tr!("post_processing.seed_start"),
                 ),
                 (
                     SEED_END_LABEL,
                     seed_end_field_id(),
                     hint(defaults.map(|d| d.1)),
-                    "Seed end",
+                    ui_text::tr!("post_processing.seed_end"),
                 ),
             ];
             for (i, (label, id, hint, what)) in rows.into_iter().enumerate() {
@@ -4047,7 +4225,7 @@ impl PostProcessing {
                                 .hint_text(hint)
                                 .desired_width(180.0),
                         )
-                        .on_hover_text("Set an end of the line the streamlines start from");
+                        .on_hover_text(ui_text::tr!("post_processing.set_an_end_of_the_line"));
                     changed |= edit.changed();
                     edit.labelled_by(l.id);
                     if let Err(e) = parse_seed_point(
@@ -4070,9 +4248,12 @@ impl PostProcessing {
                             .id(seed_count_field_id())
                             .desired_width(50.0),
                     )
-                    .on_hover_text("Set how many streamlines start on the line");
+                    .on_hover_text(ui_text::tr!(
+                        "post_processing.set_how_many_streamlines_start_on"
+                    ));
                 changed |= edit.changed();
                 edit.labelled_by(l.id);
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "post.seeds");
                 let bad = self
                     .seed_count_text
@@ -4084,9 +4265,10 @@ impl PostProcessing {
                 if bad {
                     ui.colored_label(
                         ui.visuals().error_fg_color,
-                        format!(
-                            "Seed count must be a whole number from 1 to {MAX_SEED_COUNT}. \
-                             Enter a value such as {DEFAULT_SEED_COUNT}."
+                        ui_text::tr!(
+                            "post_processing.seed_count_must_be_a_whole",
+                            MAX_SEED_COUNT = MAX_SEED_COUNT,
+                            DEFAULT_SEED_COUNT = DEFAULT_SEED_COUNT
                         ),
                     );
                 }
@@ -4230,7 +4412,7 @@ impl PostProcessing {
             .find(|(n, _)| *n == color_field)
             .map(|(_, shown)| shown.clone())
             .unwrap_or_else(|| color_field.clone());
-        egui::ComboBox::from_label("Colour by")
+        egui::ComboBox::from_label(ui_text::tr!("post_processing.colour_by"))
             .selected_text(selected_text)
             .show_ui(ui, |ui| {
                 for (name, shown) in &self.view.field_choices {
@@ -4240,11 +4422,16 @@ impl PostProcessing {
                         name.clone(),
                         shown,
                     )
-                    .on_hover_text(format!("Colour the view by the field {name}"));
+                    .on_hover_text(ui_text::tr!(
+                        "post_processing.colour_the_view_by_the_field",
+                        name = name
+                    ));
                 }
             })
             .response
-            .on_hover_text("Choose the field that colours the view");
+            .on_hover_text(ui_text::tr!(
+                "post_processing.choose_the_field_that_colours_the"
+            ));
         if color_field != self.color_field {
             self.color_field = color_field;
             self.mesh_dirty = true;
@@ -4313,6 +4500,7 @@ impl PostProcessing {
         const PANEL: &str = "Post-Processing";
         view.header(ui, PANEL);
         ui.add_space(6.0);
+        // not-ui-text: section name, matched with options.csv
         view.section_card(ui, PANEL, "Colour", |ui| self.render_colour_controls(ui));
     }
 
@@ -4345,7 +4533,7 @@ impl PostProcessing {
             ui.label(legend);
         }
         if let Some(text) = self.cut_plane_text() {
-            ui.label(format!("Cut plane: {text}"));
+            ui.label(ui_text::tr!("post_processing.cut_plane", text = text));
         }
     }
 
@@ -4353,16 +4541,14 @@ impl PostProcessing {
     /// lines that say what each drew.
     fn field_view_tools(&mut self, ui: &mut egui::Ui, view: &crate::option_panel::PanelView) {
         const PANEL: &str = "Post-Processing";
+        // not-ui-text: section name, matched with options.csv
         view.section_card(ui, PANEL, "Cut plane", |ui| {
             if self.cut_plane.is_some() {
                 self.render_plane_inputs(ui);
                 self.render_vector_inputs(ui);
                 self.render_contour_inputs(ui);
             } else {
-                ui.label(
-                    "No cut plane yet. Click Add Cut Plane to set its position and show vectors \
-                     or contours on it.",
-                );
+                ui.label(ui_text::tr!("post_processing.no_cut_plane_yet_click_add"));
             }
         });
         view.section_card(ui, PANEL, "Iso-surface", |ui| {
@@ -4371,15 +4557,17 @@ impl PostProcessing {
                 ui.label(line);
             }
         });
-        view.section_card(ui, PANEL, high_speed::WALL_HEAT_TITLE, |ui| {
+        view.section_card(ui, PANEL, high_speed::WALL_HEAT_TITLE.get(), |ui| {
             self.render_high_speed(ui);
         });
+        // not-ui-text: section name, matched with options.csv
         view.section_card(ui, PANEL, "Volume rendering", |ui| {
             self.render_volume_inputs(ui);
             if let Some(line) = &self.view.volume_line {
                 ui.label(line);
             }
         });
+        // not-ui-text: section name, matched with options.csv
         view.section_card(ui, PANEL, "Streamlines", |ui| {
             self.render_streamline_inputs(ui);
             if let Some(line) = &self.view.streamlines_line {
@@ -4416,14 +4604,14 @@ impl PostProcessing {
         ui.horizontal_wrapped(|ui| {
             if ui
                 .button(ADD_CUT_PLANE_LABEL)
-                .on_hover_text("Add a flat slice through the result")
+                .on_hover_text(ui_text::tr!("post_processing.add_a_flat_slice_through_the"))
                 .clicked()
             {
                 self.add_cut_plane();
             }
             if ui
                 .button(EXPORT_REPORT_LABEL)
-                .on_hover_text("Ctrl+E")
+                .on_hover_text(ui_text::tr!("post_processing.ctrl_e"))
                 .clicked()
             {
                 action.export_report = true;
@@ -4432,36 +4620,44 @@ impl PostProcessing {
             // (see the workflow bar); without a cut plane it says what to do instead.
             if ui
                 .button(PICK_CENTRE_LABEL)
-                .on_hover_text("Use the next point clicked in the view as the plane centre")
+                .on_hover_text(ui_text::tr!(
+                    "post_processing.use_the_next_point_clicked_in"
+                ))
                 .clicked()
             {
                 self.pick_plane_centre();
             }
             let exporting = self.export_job.is_some();
             if add_enabled_skippable(ui, !exporting, egui::Button::new(VTK_EXPORT_LABEL))
-                .on_hover_text("Save the result as VTK files")
-                .on_disabled_hover_text("Wait for the current export to finish")
+                .on_hover_text(ui_text::tr!("post_processing.save_the_result_as_vtk_files"))
+                .on_disabled_hover_text(ui_text::tr!(
+                    "post_processing.wait_for_the_current_export_to"
+                ))
                 .clicked()
             {
                 self.vtk_export_request = true;
             }
             if add_enabled_skippable(ui, !exporting, egui::Button::new(CGNS_EXPORT_LABEL))
-                .on_hover_text("Save the result as a CGNS file")
-                .on_disabled_hover_text("Wait for the current export to finish")
+                .on_hover_text(ui_text::tr!("post_processing.save_the_result_as_a_cgns"))
+                .on_disabled_hover_text(ui_text::tr!(
+                    "post_processing.wait_for_the_current_export_to"
+                ))
                 .clicked()
             {
                 self.cgns_export_request = true;
             }
             if add_enabled_skippable(ui, !exporting, egui::Button::new(CELL_CSV_EXPORT_LABEL))
-                .on_hover_text("Save the value in every cell as a table")
-                .on_disabled_hover_text("Wait for the current export to finish")
+                .on_hover_text(ui_text::tr!("post_processing.save_the_value_in_every_cell"))
+                .on_disabled_hover_text(ui_text::tr!(
+                    "post_processing.wait_for_the_current_export_to"
+                ))
                 .clicked()
             {
                 self.cell_csv_export_request = true;
             }
             if ui
                 .button(IMAGE_EXPORT_LABEL)
-                .on_hover_text("Save a picture of the view as a PNG file")
+                .on_hover_text(ui_text::tr!("post_processing.save_a_picture_of_the_view"))
                 .clicked()
             {
                 self.image_export_request = true;
@@ -4471,8 +4667,10 @@ impl PostProcessing {
                 self.animation.is_none(),
                 egui::Button::new(ANIMATION_EXPORT_LABEL),
             )
-            .on_hover_text("Save the stored times as an animation")
-            .on_disabled_hover_text("Not available for this result, or an export is running")
+            .on_hover_text(ui_text::tr!("post_processing.save_the_stored_times_as_an"))
+            .on_disabled_hover_text(ui_text::tr!(
+                "post_processing.not_available_for_this_result_or"
+            ))
             .clicked()
             {
                 self.animation_request = true;
@@ -4482,15 +4680,21 @@ impl PostProcessing {
                 self.animation.is_none(),
                 egui::Button::new(STUDY_ANIMATION_EXPORT_LABEL),
             )
-            .on_hover_text("Save an animation across the study cases")
-            .on_disabled_hover_text("Not available for this result, or an export is running")
+            .on_hover_text(ui_text::tr!(
+                "post_processing.save_an_animation_across_the_study"
+            ))
+            .on_disabled_hover_text(ui_text::tr!(
+                "post_processing.not_available_for_this_result_or"
+            ))
             .clicked()
             {
                 self.study_animation_request = true;
             }
             if ui
                 .button(RELOAD_LABEL)
-                .on_hover_text("Read the case results from disk again")
+                .on_hover_text(ui_text::tr!(
+                    "post_processing.read_the_case_results_from_disk"
+                ))
                 .clicked()
             {
                 action.reload = true;
@@ -4503,8 +4707,9 @@ impl PostProcessing {
         if let Some(time) = &self.unchecked_time {
             ui.colored_label(
                 ui.visuals().warn_fg_color,
-                format!(
-                    "Time {time} may be incomplete: a stopped reconstruct was writing it and its processor folders are gone, so it could not be checked. Re-run, or reconstruct it by hand, before trusting these results."
+                ui_text::tr!(
+                    "post_processing.time_may_be_incomplete_a_stopped",
+                    time = time
                 ),
             );
         }
@@ -4545,9 +4750,9 @@ impl PostProcessing {
 
         crate::widgets::shell::card(ui, None, |ui| {
             ui.label(
-                egui::RichText::new(format!(
-                    "Fields at time {} (final time directory)",
-                    self.time_name
+                egui::RichText::new(ui_text::tr!(
+                    "post_processing.fields_at_time_final_time_directory",
+                    time_name = self.time_name
                 ))
                 .strong(),
             );
@@ -4561,7 +4766,7 @@ impl PostProcessing {
             ui.add_space(8.0);
         }
         crate::widgets::shell::card(ui, None, |ui| {
-            ui.label(egui::RichText::new("Report Preview").strong());
+            ui.label(egui::RichText::new(ui_text::tr!("post_processing.report_preview")).strong());
             for line in self.report_preview_lines() {
                 ui.label(line);
             }
@@ -4588,7 +4793,7 @@ impl PostProcessing {
     /// PST-05: samples the chosen variable along the typed line.
     pub fn plot_line(&mut self) {
         let (Some(mesh), Some(fields)) = (&self.poly_mesh, &self.fields) else {
-            self.line_samples = Some(Err("Load a case first.".into()));
+            self.line_samples = Some(Err(ui_text::tr!("post_processing.load_a_case_first").into()));
             return;
         };
         self.line_note = None;
@@ -4597,7 +4802,7 @@ impl PostProcessing {
                 .line
                 .variable
                 .clone()
-                .ok_or("Choose a variable to plot.")?;
+                .ok_or(ui_text::tr!("post_processing.choose_a_variable_to_plot"))?;
             line_plot::sample_line(mesh, fields, self.resolved_axes, &variable, start, end, n)
         }));
     }
@@ -4609,16 +4814,21 @@ impl PostProcessing {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         let (Some(Ok(samples)), Some(variable)) = (&self.line_samples, &self.line.variable) else {
-            self.line_note = Some(Err("Press Plot first.".into()));
+            self.line_note = Some(Err(ui_text::tr!("post_processing.press_plot_first").into()));
             return;
         };
         let csv = self.stamp.csv(&line_plot::samples_csv(samples, variable));
         self.line_note = Some(
             match project_store::atomic_write::atomic_write(path, csv.as_bytes()) {
-                Ok(()) => Ok(format!("Exported {} points to {name}.", samples.len())),
-                Err(e) => Err(format!(
-                    "Could not write {name} ({e}). Choose a folder you can write to, then export \
-                     again."
+                Ok(()) => Ok(ui_text::tr!(
+                    "post_processing.exported_points_to",
+                    samples = samples.len(),
+                    name = name
+                )),
+                Err(e) => Err(ui_text::tr!(
+                    "post_processing.could_not_write_choose_a_folder",
+                    name = name,
+                    e = e
                 )),
             },
         );
@@ -4673,7 +4883,10 @@ impl PostProcessing {
             }
             let bytes = meshing::cgns::cgns_bytes_stamped(&case_dir, Some(&fields), &stamp)
                 .map_err(|why| {
-                    format!("Could not export CGNS: {why}. Reload the results, then export again.")
+                    ui_text::tr!(
+                        "post_processing.could_not_export_cgns_reload_the",
+                        why = why
+                    )
                 })?;
             vtk_export::write_atomic_bytes_with_progress(&path, &bytes, progress)?;
             Ok(cells)
@@ -4688,7 +4901,7 @@ impl PostProcessing {
         }
         let (Some(mesh), Some(fields)) = (&self.poly_mesh, &self.fields) else {
             self.finish_export(
-                "cell values",
+                ui_text::tr!("post_processing.cell_values"),
                 Err(ExportError::Failed(NO_CASE_FOR_EXPORT.into())),
                 "",
             );
@@ -4698,11 +4911,15 @@ impl PostProcessing {
         let path = path.to_path_buf();
         let name = Self::export_name(&path);
         let stamp = self.stamp.clone();
-        self.spawn_export("cell values", name, move |progress| {
-            vtk_export::export_cell_values_stamped(&centres, &fields, &path, progress, |t| {
-                stamp.csv(&t)
-            })
-        });
+        self.spawn_export(
+            ui_text::tr!("post_processing.cell_values"),
+            name,
+            move |progress| {
+                vtk_export::export_cell_values_stamped(&centres, &fields, &path, progress, |t| {
+                    stamp.csv(&t)
+                })
+            },
+        );
     }
 
     fn spawn_export(
@@ -4742,9 +4959,7 @@ impl PostProcessing {
                 self.finish_export(
                     what,
                     Err(ExportError::Failed(
-                        "Could not start the export: the system refused a new thread. Close \
-                         other programs, then export again."
-                            .into(),
+                        ui_text::tr!("post_processing.could_not_start_the_export_the").into(),
                     )),
                     &name,
                 );
@@ -4781,7 +4996,7 @@ impl PostProcessing {
                 return;
             }
             Err(mpsc::TryRecvError::Disconnected) => Err(ExportError::Failed(
-                "The export stopped unexpectedly and no file was written. Export again.".into(),
+                ui_text::tr!("post_processing.the_export_stopped_unexpectedly_and_no").into(),
             )),
         };
         let (what, name) = (job.what, job.name.clone());
@@ -4792,7 +5007,11 @@ impl PostProcessing {
 
     fn finish_export(&mut self, what: &str, result: Result<usize, ExportError>, name: &str) {
         self.data_export_note = Some(match result {
-            Ok(cells) => Ok(format!("Exported {cells} cells to {name}.")),
+            Ok(cells) => Ok(ui_text::tr!(
+                "post_processing.exported_cells_to",
+                cells = cells,
+                name = name
+            )),
             Err(e) => Err(e.to_string()),
         });
         self.log_export(what, &self.data_export_note);
@@ -4803,12 +5022,12 @@ impl PostProcessing {
         let other = PathBuf::from(self.compare_path_text.trim());
         if self.compare_path_text.trim().is_empty() {
             self.compare_error =
-                Some("Enter or browse to the other run's case folder, then click Compare.".into());
+                Some(ui_text::tr!("post_processing.enter_or_browse_to_the_other").into());
             return;
         }
         if other == self.case_dir {
             self.compare_error =
-                Some("That is this run's own folder. Choose another run's case folder.".into());
+                Some(ui_text::tr!("post_processing.that_is_this_run_s_own").into());
             return;
         }
         self.compare_error = None;
@@ -4834,9 +5053,10 @@ impl PostProcessing {
         let result = match job.rx.try_recv() {
             Ok(r) => r,
             Err(mpsc::TryRecvError::Empty) => return true,
-            Err(mpsc::TryRecvError::Disconnected) => {
-                Err("The comparison stopped unexpectedly. Click Compare again.".into())
-            }
+            Err(mpsc::TryRecvError::Disconnected) => Err(ui_text::tr!(
+                "post_processing.the_comparison_stopped_unexpectedly_click"
+            )
+            .into()),
         };
         self.compare_job = None;
         match result {
@@ -4899,10 +5119,12 @@ impl PostProcessing {
         let Some(other) = &self.compare_other else {
             return Vec::new();
         };
-        let mut lines = vec![format!(
-            "Difference = this run (time {}) minus {} (time {}). Choose a \"{DIFF_SUFFIX}\" \
-             field as the colour field to see it in the view.",
-            self.time_name, other.name, other.time
+        let mut lines = vec![ui_text::tr!(
+            "post_processing.difference_this_run_time_minus_time",
+            time_name = self.time_name,
+            other = other.name,
+            time = other.time,
+            DIFF_SUFFIX = DIFF_SUFFIX
         )];
         for name in self
             .field_names()
@@ -4919,10 +5141,11 @@ impl PostProcessing {
                 (values.iter().map(|v| v * v).sum::<f64>() / values.len() as f64).sqrt()
             };
             let unit = self.unit_of(&name);
-            lines.push(format!(
-                "{name}: max |Δ| {}, RMS {}",
-                with_unit(format_number(max), &unit),
-                with_unit(format_number(rms), &unit)
+            lines.push(ui_text::tr!(
+                "post_processing.max_rms",
+                name = name,
+                unit = with_unit(format_number(max), &unit),
+                unit2 = with_unit(format_number(rms), &unit)
             ));
         }
         lines
@@ -4944,18 +5167,24 @@ impl PostProcessing {
                             .id(compare_path_field_id())
                             .desired_width(280.0),
                     )
-                    .on_hover_text("Enter the folder of the run to compare with")
+                    .on_hover_text(ui_text::tr!("post_processing.enter_the_folder_of_the_run"))
                     .labelled_by(label.id);
                     if ui
                         .button(COMPARE_BROWSE_LABEL)
-                        .on_hover_text("Choose the folder of the other run")
+                        .on_hover_text(ui_text::tr!(
+                            "post_processing.choose_the_folder_of_the_other"
+                        ))
                         .clicked()
                     {
                         self.compare_browse_request = true;
                     }
                     if add_enabled_skippable(ui, !running, egui::Button::new(COMPARE_LABEL))
-                        .on_hover_text("Compare this result with the other run")
-                        .on_disabled_hover_text("A comparison is already running")
+                        .on_hover_text(ui_text::tr!(
+                            "post_processing.compare_this_result_with_the_other"
+                        ))
+                        .on_disabled_hover_text(ui_text::tr!(
+                            "post_processing.a_comparison_is_already_running"
+                        ))
                         .clicked()
                     {
                         self.start_compare();
@@ -4968,10 +5197,13 @@ impl PostProcessing {
                     let mut cancel = false;
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label(format!("Loading {} to compare…", job.name));
+                        ui.label(ui_text::tr!(
+                            "post_processing.loading_to_compare",
+                            job = job.name
+                        ));
                         cancel = ui
                             .button(COMPARE_CANCEL_LABEL)
-                            .on_hover_text("Stop the comparison")
+                            .on_hover_text(ui_text::tr!("post_processing.stop_the_comparison"))
                             .clicked();
                     });
                     if cancel {
@@ -4985,7 +5217,9 @@ impl PostProcessing {
                     }
                     if ui
                         .button(COMPARE_CLEAR_LABEL)
-                        .on_hover_text("Remove the comparison from the view")
+                        .on_hover_text(ui_text::tr!(
+                            "post_processing.remove_the_comparison_from_the_view"
+                        ))
                         .clicked()
                     {
                         self.clear_comparison();
@@ -5000,7 +5234,11 @@ impl PostProcessing {
             return;
         };
         let fraction = job.progress.fraction();
-        let text = format!("Exporting {}… {:.0} %", job.what, fraction * 100.0);
+        let text = ui_text::tr!(
+            "post_processing.exporting",
+            what = job.what,
+            fraction = format!("{:.0}", fraction * 100.0)
+        );
         let mut cancel = false;
         ui.horizontal(|ui| {
             ui.add(
@@ -5010,7 +5248,7 @@ impl PostProcessing {
             );
             cancel = ui
                 .button(EXPORT_CANCEL_LABEL)
-                .on_hover_text("Stop the export")
+                .on_hover_text(ui_text::tr!("post_processing.stop_the_export"))
                 .clicked();
         });
         if cancel {
@@ -5077,20 +5315,20 @@ impl PostProcessing {
         self.data_export_note = Some(self.viewport_png(screenshot, scale).and_then(|bytes| {
             project_store::atomic_write::atomic_write(path, &bytes)
                 .map_err(|e| {
-                    format!(
-                        "Could not write {name} ({}). Choose a folder you can write to, then \
-                         export again.",
-                        e.kind()
+                    ui_text::tr!(
+                        "post_processing.could_not_write_choose_a_folder_2",
+                        name = name,
+                        kind = e.kind()
                     )
                 })
-                .map(|()| format!("Exported the 3D view to {name}."))
+                .map(|()| ui_text::tr!("post_processing.exported_the_3d_view_to", name = name))
         }));
         self.log_export("image", &self.data_export_note);
     }
 
     fn export_name(path: &Path) -> String {
         path.file_name().map_or_else(
-            || "the file".to_string(),
+            || ui_text::tr!("post_processing.the_file").to_string(),
             |n| n.to_string_lossy().into_owned(),
         )
     }
@@ -5123,8 +5361,14 @@ impl PostProcessing {
                 }
                 egui::Grid::new("line_plot_inputs").show(ui, |ui| {
                     for (label, values) in [
-                        ("Start (x, y, z) m", &mut self.line.start),
-                        ("End (x, y, z) m", &mut self.line.end),
+                        (
+                            ui_text::tr!("post_processing.start_x_y_z_m"),
+                            &mut self.line.start,
+                        ),
+                        (
+                            ui_text::tr!("post_processing.end_x_y_z_m"),
+                            &mut self.line.end,
+                        ),
                     ] {
                         let l = ui.label(label);
                         ui.horizontal(|ui| {
@@ -5136,12 +5380,14 @@ impl PostProcessing {
                         });
                         ui.end_row();
                     }
-                    let l = ui.label("Points");
+                    let l = ui.label(ui_text::tr!("post_processing.points"));
                     ui.add(egui::TextEdit::singleline(&mut self.line.points).desired_width(70.0))
-                        .on_hover_text("Set how many points to sample along the line")
+                        .on_hover_text(ui_text::tr!(
+                            "post_processing.set_how_many_points_to_sample"
+                        ))
                         .labelled_by(l.id);
                     ui.end_row();
-                    let l = ui.label("Variable");
+                    let l = ui.label(ui_text::tr!("post_processing.variable"));
                     let selected = self
                         .line
                         .variable
@@ -5159,11 +5405,16 @@ impl PostProcessing {
                                     Some(v.clone()),
                                     label.as_str(),
                                 )
-                                .on_hover_text(format!("Plot {label} along the line"));
+                                .on_hover_text(ui_text::tr!(
+                                    "post_processing.plot_along_the_line",
+                                    label = label
+                                ));
                             }
                         })
                         .response
-                        .on_hover_text("Choose the field to plot along the line")
+                        .on_hover_text(ui_text::tr!(
+                            "post_processing.choose_the_field_to_plot_along"
+                        ))
                         .labelled_by(l.id);
                     ui.end_row();
                 });
@@ -5172,12 +5423,16 @@ impl PostProcessing {
                 ui.horizontal(|ui| {
                     plot = ui
                         .button(LINE_PLOT_BUTTON)
-                        .on_hover_text("Plot the field along the line")
+                        .on_hover_text(ui_text::tr!(
+                            "post_processing.plot_the_field_along_the_line"
+                        ))
                         .clicked();
                     if matches!(self.line_samples, Some(Ok(_))) {
                         export = ui
                             .button(LINE_EXPORT_LABEL)
-                            .on_hover_text("Save the plotted values as a table")
+                            .on_hover_text(ui_text::tr!(
+                                "post_processing.save_the_plotted_values_as_a"
+                            ))
                             .clicked();
                     }
                 });
@@ -5211,11 +5466,11 @@ impl PostProcessing {
                             .height(220.0)
                             .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
                                 ui,
-                                "Distance along the line (m)",
+                                ui_text::tr!("post_processing.distance_along_the_line_m"),
                             )])
                             .y_axis_label(label.as_str())
                             .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
-                            .show_named(ui, "Line plot", |p| {
+                            .show_named(ui, ui_text::tr!("post_processing.line_plot"), |p| {
                                 p.line(
                                     egui_plot::Line::new(egui_plot::PlotPoints::from(
                                         points.clone(),
@@ -5240,57 +5495,62 @@ impl PostProcessing {
     /// PST-04: each wall patch's pressure force integrated from the shown time's p field, and,
     /// when the forces output lists the patch, its own pressure force and the difference.
     pub fn surface_pressure_lines(&self) -> Result<Vec<String>, String> {
-        let mesh = self.poly_mesh.as_ref().ok_or("No case is loaded.")?;
+        let mesh = self
+            .poly_mesh
+            .as_ref()
+            .ok_or(ui_text::tr!("post_processing.no_case_is_loaded_2"))?;
         if mesh.wall_faces.is_empty() {
-            return Err(
-                "The case has no wall patch, so there is no surface to integrate over.".into(),
-            );
+            return Err(ui_text::tr!("post_processing.the_case_has_no_wall_patch").into());
         }
         let n = self.cell_count();
         let p = self
             .fields
             .as_ref()
             .and_then(|f| f.scalar_values("p", n))
-            .ok_or("The p field is not a scalar field of the mesh's cells.")?;
+            .ok_or(ui_text::tr!("post_processing.the_p_field_is_not_a"))?;
         let ours = post_processing::surface_pressure::pressure_forces(mesh, &p, 0.0)
-            .ok_or("The p field does not match the mesh.")?;
+            .ok_or(ui_text::tr!("post_processing.the_p_field_does_not_match"))?;
         let unit = match self.fields.as_ref().map(|f| f.unit("p")) {
             Some("Pa") => "N".to_string(),
             Some("m²/s²") => "m⁴/s²".to_string(),
             Some(u) if !u.is_empty() => format!("{u}·m²"),
-            _ => "(p unit)·m²".to_string(),
+            _ => ui_text::tr!("post_processing.p_unit_m").to_string(),
         };
         let mut lines: Vec<String> = ours
             .iter()
             .map(|o| {
                 let [x, y, z] = format_vector_significant(o.force);
-                format!(
-                    "{}: ({x}, {y}, {z}) {unit} over {} m², from the time {} p field",
-                    o.patch,
-                    format_significant(o.area),
-                    self.time_name
+                ui_text::tr!(
+                    "post_processing.over_m_from_the_time_p",
+                    patch = o.patch,
+                    x = x,
+                    y = y,
+                    z = z,
+                    unit = unit,
+                    area = format_significant(o.area),
+                    time_name = self.time_name
                 )
             })
             .collect();
         let at_final_time = self.times.last().is_none_or(|t| *t == self.time_name);
         if !at_final_time {
-            lines.push(
-                "The forces output's last row is the final time: step to the final time to \
-                 compare with it."
-                    .into(),
-            );
+            lines.push(ui_text::tr!("post_processing.the_forces_output_s_last_row").into());
         } else if let Some(ForceBreakdownState::Ready(breakdown)) = &self.forces {
             let output_unit = breakdown.units.force_unit();
             for row in post_processing::surface_pressure::compare(&ours, breakdown) {
                 let [x, y, z] = format_vector_significant(row.forces_output);
-                let diff = row
-                    .difference_percent
-                    .map_or("the forces output is zero".to_string(), |d| {
-                        format!("difference {}", format_percent(d))
-                    });
-                lines.push(format!(
-                    "{}: forces output pressure force ({x}, {y}, {z}) {output_unit} (last row written); {diff}",
-                    row.patch
+                let diff = row.difference_percent.map_or(
+                    ui_text::tr!("post_processing.the_forces_output_is_zero").to_string(),
+                    |d| ui_text::tr!("post_processing.difference", d = format_percent(d)),
+                );
+                lines.push(ui_text::tr!(
+                    "post_processing.forces_output_pressure_force_last_row",
+                    patch = row.patch,
+                    x = x,
+                    y = y,
+                    z = z,
+                    output_unit = output_unit,
+                    diff = diff
                 ));
             }
         }
@@ -5307,11 +5567,7 @@ impl PostProcessing {
                         for line in lines {
                             ui.label(line);
                         }
-                        ui.label(
-                        "Integrated as the sum of p × face area × outward normal, with each wall \
-                         face's own cell pressure (exact for zeroGradient pressure walls) and \
-                         pRef 0.",
-                    );
+                        ui.label(ui_text::tr!("post_processing.integrated_as_the_sum_of_p"));
                     }
                     Err(e) => {
                         ui.label(e);
@@ -5333,9 +5589,10 @@ impl PostProcessing {
     /// range their wall model needs, in total and per wall patch.
     pub fn render_wall_check(&self, ui: &mut egui::Ui) {
         let heading = match &self.wall_check {
-            Some(Ok(c)) if c.totals().0 > 0 => format!(
-                "{WALL_CHECK_TITLE}: {} of wall faces out of range",
-                format_percent(c.percent())
+            Some(Ok(c)) if c.totals().0 > 0 => ui_text::tr!(
+                "post_processing.of_wall_faces_out_of_range",
+                WALL_CHECK_TITLE = WALL_CHECK_TITLE,
+                percent = format_percent(c.percent())
             ),
             _ => WALL_CHECK_TITLE.to_string(),
         };
@@ -5346,7 +5603,7 @@ impl PostProcessing {
                 "post_processing/wall_treatment_check",
                 |ui| match &self.wall_check {
                     None => {
-                        ui.label("No case is loaded.");
+                        ui.label(ui_text::tr!("post_processing.no_case_is_loaded_2"));
                     }
                     Some(Err(e)) => {
                         ui.label(e.as_str());
@@ -5361,33 +5618,47 @@ impl PostProcessing {
                             .striped(true)
                             .show(ui, |ui| {
                                 for h in [
-                                    "Patch",
-                                    "Wall model",
-                                    "Needs y+",
-                                    "y+ min to max",
-                                    "Faces out of range",
+                                    ui_text::tr!("post_processing.patch"),
+                                    ui_text::tr!("post_processing.wall_model"),
+                                    ui_text::tr!("post_processing.needs_y"),
+                                    ui_text::tr!("post_processing.y_min_to_max"),
+                                    ui_text::tr!("post_processing.faces_out_of_range"),
                                 ] {
                                     ui.strong(h);
                                 }
                                 ui.end_row();
                                 for p in &c.patches {
                                     ui.label(p.patch.as_str());
-                                    ui.label(p.model.as_deref().unwrap_or("none given in nut"));
+                                    ui.label(p.model.as_deref().unwrap_or(ui_text::tr!(
+                                        "post_processing.none_given_in_nut"
+                                    )));
                                     match p.range {
-                                        Some(r) if r.min > 0.0 => ui
-                                            .label(format!("{} to {} ({})", r.min, r.max, r.label)),
-                                        Some(r) => {
-                                            ui.label(format!("{} or less ({})", r.max, r.label))
-                                        }
-                                        None => ui.label("not checked: no known range"),
+                                        Some(r) if r.min > 0.0 => ui.label(ui_text::tr!(
+                                            "post_processing.to",
+                                            r = r.min,
+                                            r2 = r.max,
+                                            label = r.label
+                                        )),
+                                        Some(r) => ui.label(ui_text::tr!(
+                                            "post_processing.or_less",
+                                            r = r.max,
+                                            label = r.label
+                                        )),
+                                        None => ui.label(ui_text::tr!(
+                                            "post_processing.not_checked_no_known_range"
+                                        )),
                                     };
-                                    ui.label(format!("{:.3} to {:.3}", p.y_plus_min, p.y_plus_max));
+                                    ui.label(ui_text::tr!(
+                                        "post_processing.to_2",
+                                        y_plus_min = format!("{:.3}", p.y_plus_min),
+                                        y_plus_max = format!("{:.3}", p.y_plus_max)
+                                    ));
                                     if p.range.is_some() {
-                                        ui.label(format!(
-                                            "{} of {} ({})",
-                                            p.out_of_range,
-                                            p.faces,
-                                            format_percent(p.percent())
+                                        ui.label(ui_text::tr!(
+                                            "post_processing.of",
+                                            out_of_range = p.out_of_range,
+                                            faces = p.faces,
+                                            percent = format_percent(p.percent())
                                         ));
                                     } else {
                                         ui.label("—");
@@ -5418,7 +5689,9 @@ impl PostProcessing {
                 }
             })
             .response
-            .on_hover_text("Choose a field worked out from the results");
+            .on_hover_text(ui_text::tr!(
+                "post_processing.choose_a_field_worked_out_from"
+            ));
         if self.selected_field != before {
             self.cell_cancelled_field = None;
             self.ensure_selected_cell_field();
@@ -5429,12 +5702,13 @@ impl PostProcessing {
             let cancel = ui
                 .horizontal(|ui| {
                     ui.spinner();
-                    ui.label(format!(
-                        "Computing {} ({seconds} s so far)…",
-                        cell_field_label(field)
+                    ui.label(ui_text::tr!(
+                        "post_processing.computing_s_so_far",
+                        field = cell_field_label(field),
+                        seconds = seconds
                     ));
                     ui.button(CANCEL_CELL_FIELD_LABEL)
-                        .on_hover_text("Stop working out this field")
+                        .on_hover_text(ui_text::tr!("post_processing.stop_working_out_this_field"))
                         .clicked()
                 })
                 .inner;
@@ -5465,7 +5739,7 @@ impl PostProcessing {
             .show_remembered(ui, "post_processing/force_breakdown", |ui| {
                 match &self.forces {
                     None => {
-                        ui.label("No case is loaded.");
+                        ui.label(ui_text::tr!("post_processing.no_case_is_loaded_2"));
                     }
                     Some(ForceBreakdownState::NoWallPatches) => {
                         ui.label(FORCE_EMPTY_TEXT);
@@ -5477,8 +5751,9 @@ impl PostProcessing {
                         ui.colored_label(ui.visuals().error_fg_color, message);
                         reload = ui
                             .push_id("force_breakdown_reload", |ui| {
-                                ui.button(RELOAD_LABEL)
-                                    .on_hover_text("Read the case results from disk again")
+                                ui.button(RELOAD_LABEL).on_hover_text(ui_text::tr!(
+                                    "post_processing.read_the_case_results_from_disk"
+                                ))
                             })
                             .inner
                             .clicked();
@@ -5559,7 +5834,9 @@ impl PostProcessing {
                     }
                 })
                 .response
-                .on_hover_text("Choose the axes the forces are given in")
+                .on_hover_text(ui_text::tr!(
+                    "post_processing.choose_the_axes_the_forces_are"
+                ))
                 .labelled_by(l.id);
             ui.end_row();
             if frame.system.uses_angles() {
@@ -5579,11 +5856,13 @@ impl PostProcessing {
         ui.horizontal(|ui| {
             clicked.0 = ui
                 .button(FORCE_FRAME_APPLY_LABEL)
-                .on_hover_text("Recompute the forces in these axes")
+                .on_hover_text(ui_text::tr!(
+                    "post_processing.recompute_the_forces_in_these_axes"
+                ))
                 .clicked();
             clicked.1 = ui
                 .button(FORCE_FRAME_RESET_LABEL)
-                .on_hover_text("Go back to the case's own force axes")
+                .on_hover_text(ui_text::tr!("post_processing.go_back_to_the_case_s"))
                 .clicked();
         });
         if let Some(e) = &frame.error {
@@ -5608,8 +5887,14 @@ impl PostProcessing {
         });
         ui.label(axis_system_caption(system, breakdown.references));
         ui.label(breakdown.units.note());
-        let force_quantity = format!("Force ({})", breakdown.units.force_unit());
-        let moment_quantity = format!("Moment ({})", breakdown.units.moment_unit());
+        let force_quantity = ui_text::tr!(
+            "post_processing.force",
+            force_unit = breakdown.units.force_unit()
+        );
+        let moment_quantity = ui_text::tr!(
+            "post_processing.moment",
+            moment_unit = breakdown.units.moment_unit()
+        );
         egui::ScrollArea::horizontal()
             .id_source("force_breakdown_scroll")
             .show(ui, |ui| {
@@ -5626,9 +5911,9 @@ impl PostProcessing {
                                 (&moment_quantity, &row.moment),
                             ] {
                                 for (part, v) in [
-                                    ("Pressure", parts.pressure),
-                                    ("Viscous", parts.viscous),
-                                    ("Total", parts.total()),
+                                    (ui_text::tr!("post_processing.pressure"), parts.pressure),
+                                    (ui_text::tr!("post_processing.viscous"), parts.viscous),
+                                    (ui_text::tr!("post_processing.total"), parts.total()),
                                 ] {
                                     ui.label(&row.patch);
                                     ui.label(quantity.as_str());
@@ -5654,11 +5939,11 @@ impl PostProcessing {
         };
         ui.add_space(8.0);
         ui.label(egui::RichText::new(AXIS_TABLE_TITLE).strong());
-        ui.label(format!(
-            "Drag direction {}, lift direction {}, pitch axis {} (lift x drag), from Case Setup.",
-            crate::screens::case_setup_wizard::vector_display(axes.drag),
-            crate::screens::case_setup_wizard::vector_display(axes.lift),
-            crate::screens::case_setup_wizard::vector_display(axes.pitch),
+        ui.label(ui_text::tr!(
+            "post_processing.drag_direction_lift_direction_pitch_axis",
+            drag = crate::screens::case_setup_wizard::vector_display(axes.drag),
+            lift = crate::screens::case_setup_wizard::vector_display(axes.lift),
+            pitch = crate::screens::case_setup_wizard::vector_display(axes.pitch)
         ));
         let headers = axis_table_headers(&breakdown.units);
         egui::Grid::new("force_axis_table")
@@ -5686,15 +5971,18 @@ impl PostProcessing {
 }
 
 /// TOR-05-iCIHWPF: the axis table's title.
-pub const AXIS_TABLE_TITLE: &str = "Along the case axes";
+pub const AXIS_TABLE_TITLE: ui_text::Text = ui_text::text!("post_processing.axis_table_title");
 
 /// TOR-05-iCIHWPF / TOR-05-OmeMQqU: the axis table's column headers, with the breakdown's units.
 pub fn axis_table_headers(units: &post_processing::forces_reader::ForceUnits) -> [String; 4] {
     [
-        "Patch".to_string(),
-        format!("Drag ({})", units.force_unit()),
-        format!("Lift ({})", units.force_unit()),
-        format!("Pitching moment ({})", units.moment_unit()),
+        ui_text::tr!("post_processing.patch").to_string(),
+        ui_text::tr!("post_processing.drag", force_unit = units.force_unit()),
+        ui_text::tr!("post_processing.lift", force_unit = units.force_unit()),
+        ui_text::tr!(
+            "post_processing.pitching_moment",
+            moment_unit = units.moment_unit()
+        ),
     ]
 }
 
@@ -5702,9 +5990,11 @@ pub fn axis_table_headers(units: &post_processing::forces_reader::ForceUnits) ->
 /// centre, as the forces function objects' `CofR` in `system/controlDict`.
 pub fn moment_centre_caption(centre: [f64; 3]) -> String {
     let [cx, cy, cz] = centre.map(format_significant);
-    format!(
-        "Moments about the moment centre set in Case Setup ({cx}, {cy}, {cz}) m (CofR of the \
-         forces function objects in system/controlDict)."
+    ui_text::tr!(
+        "post_processing.moments_about_the_moment_centre_set",
+        cx = cx,
+        cy = cy,
+        cz = cz
     )
 }
 
@@ -5715,26 +6005,30 @@ pub fn axis_system_caption(
     references: Option<post_processing::forces_reader::ForceReferences>,
 ) -> String {
     let axes = match system {
-        AxisSystem::Body => "Forces and moments in body axes (the case's own x, y, z).".to_string(),
-        AxisSystem::Stability => format!(
-            "Forces and moments in stability axes: the case's x, y, z turned about y by the \
-             angle of attack alpha = {} deg.",
-            format_significant(alpha)
+        AxisSystem::Body => {
+            ui_text::tr!("post_processing.forces_and_moments_in_body_axes").to_string()
+        }
+        AxisSystem::Stability => ui_text::tr!(
+            "post_processing.forces_and_moments_in_stability_axes",
+            alpha = format_significant(alpha)
         ),
-        AxisSystem::Wind => format!(
-            "Forces and moments in wind axes: x along the freestream for alpha = {} deg and \
-             sideslip beta = {} deg (body axes turned about y by alpha, then about z by beta).",
-            format_significant(alpha),
-            format_significant(beta)
+        AxisSystem::Wind => ui_text::tr!(
+            "post_processing.forces_and_moments_in_wind_axes",
+            alpha = format_significant(alpha),
+            beta = format_significant(beta)
         ),
     };
     match references {
-        Some(r) => format!(
-            "{axes} Reference area {} m\u{b2}, reference length {} m.",
-            format_significant(r.area_m2),
-            format_significant(r.length_m)
+        Some(r) => ui_text::tr!(
+            "post_processing.reference_area_m_reference_length_m",
+            axes = axes,
+            area_m2 = format_significant(r.area_m2),
+            length_m = format_significant(r.length_m)
         ),
-        None => format!("{axes} The case sets no reference area or length (forceCoeffs1)."),
+        None => ui_text::tr!(
+            "post_processing.the_case_sets_no_reference_area",
+            axes = axes
+        ),
     }
 }
 
@@ -5742,9 +6036,14 @@ pub fn axis_system_caption(
 pub fn chosen_centre_caption(centre: [f64; 3], case: [f64; 3]) -> String {
     let [cx, cy, cz] = centre.map(format_significant);
     let [sx, sy, sz] = case.map(format_significant);
-    format!(
-        "Moments about the chosen centre ({cx}, {cy}, {cz}) m. They are moved from the Case Setup \
-         centre ({sx}, {sy}, {sz}) m by adding (old centre - new centre) x force."
+    ui_text::tr!(
+        "post_processing.moments_about_the_chosen_centre_m",
+        cx = cx,
+        cy = cy,
+        cz = cz,
+        sx = sx,
+        sy = sy,
+        sz = sz
     )
 }
 
@@ -6370,8 +6669,8 @@ mod tests {
         for wanted in [
             "Non-physical value check: 1 problem found.",
             "Negative temperature in T: 1 cell, lowest -12.5.",
-            MACH_LIMIT_LABEL,
-            SHOW_FLAGGED_CELLS_LABEL,
+            MACH_LIMIT_LABEL.get(),
+            SHOW_FLAGGED_CELLS_LABEL.get(),
         ] {
             assert!(texts.iter().any(|t| t == wanted), "{wanted} in {texts:?}");
         }
@@ -7063,7 +7362,7 @@ mod tests {
         // PST-07: a noSlip wall in a case with no nut field uses OpenFOAM's plain-wall y+.
         assert_eq!(
             screen.y_plus_method_line().as_deref(),
-            Some(Y_PLUS_OPENFOAM_LINE)
+            Some(Y_PLUS_OPENFOAM_LINE.get())
         );
 
         let tau = screen

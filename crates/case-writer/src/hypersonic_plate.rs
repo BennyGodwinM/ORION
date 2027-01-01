@@ -112,9 +112,9 @@ impl HypersonicPlateSpec {
         let lowest = if self.constant_properties { 1.5 } else { 3.0 };
         if !(self.mach.is_finite() && self.mach >= lowest) {
             out.push(if self.constant_properties {
-                "The Mach number must be at least 1.5. Enter a supersonic value such as 2.".into()
+                ui_text::tr!("case_writer.hypersonic_plate.the_mach_number_must_be_at").into()
             } else {
-                "The Mach number must be at least 3. Enter a hypersonic value such as 6.".into()
+                ui_text::tr!("case_writer.hypersonic_plate.the_mach_number_must_be_at_2").into()
             });
         }
         if ![
@@ -130,19 +130,20 @@ impl HypersonicPlateSpec {
         .all(pos)
         {
             out.push(
-                "Temperatures, pressure, lengths and the run length must be positive. Enter SI \
-                 values, for example 216.65 K and 5529 Pa."
-                    .into(),
+                ui_text::tr!(
+                    "case_writer.hypersonic_plate.temperatures_pressure_lengths_and_the_run"
+                )
+                .into(),
             );
         }
         if self.plate_cells < 10 || self.height_cells < 10 || self.wall_grading < 1.0 {
             out.push(
-                "Use at least 10 cells along and across, and a wall grading of at least 1.".into(),
+                ui_text::tr!("case_writer.hypersonic_plate.use_at_least_10_cells_along").into(),
             );
         }
         if !(self.max_courant > 0.0 && self.max_courant <= 0.5) {
             out.push(
-                "The Courant limit must be above 0 and at most 0.5 for rhoCentralFoam.".into(),
+                ui_text::tr!("case_writer.hypersonic_plate.the_courant_limit_must_be_above").into(),
             );
         }
         out
@@ -200,17 +201,19 @@ fn write(dir: &Path, rel: &str, class: &str, body: &str) -> Result<(), String> {
     let path = dir.join(rel);
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| {
-            format!(
-                "Could not create the folder for {rel} ({}). Choose a folder you can write to.",
-                e.kind()
+            ui_text::tr!(
+                "case_writer.hypersonic_plate.could_not_create_the_folder_for",
+                rel = rel,
+                kind = e.kind()
             )
         })?;
     }
     let object = path.file_name().unwrap().to_string_lossy().to_string();
     std::fs::write(&path, format!("{}{body}", header(class, &object))).map_err(|e| {
-        format!(
-            "Could not write {rel} ({}). Choose a folder you can write to.",
-            e.kind()
+        ui_text::tr!(
+            "case_writer.hypersonic_plate.could_not_write_choose_a_folder",
+            rel = rel,
+            kind = e.kind()
         )
     })
 }
@@ -316,14 +319,19 @@ pub fn write_hypersonic_plate(dir: &Path, spec: &HypersonicPlateSpec) -> Result<
 /// The values of a written field on one patch: scalars (`List<scalar>`) or vectors
 /// (`List<vector>`, `(x y z)` per line), or one value for a `uniform` patch.
 fn patch_block<'a>(text: &'a str, patch: &str) -> Result<&'a str, String> {
-    let b = text
-        .find("boundaryField")
-        .ok_or("The field has no boundaryField. Run the solver again.")?;
+    let b = text.find("boundaryField").ok_or(ui_text::tr!(
+        "case_writer.hypersonic_plate.the_field_has_no_boundaryfield_run"
+    ))?;
     let key = format!("\n    {patch}\n");
     let start = text[b..]
         .find(&key)
         .map(|i| b + i + key.len())
-        .ok_or_else(|| format!("The field has no {patch} patch. Check the case's patch names."))?;
+        .ok_or_else(|| {
+            ui_text::tr!(
+                "case_writer.hypersonic_plate.the_field_has_no_patch_check",
+                patch = patch
+            )
+        })?;
     let end = text[start..]
         .find("\n    }")
         .map(|i| start + i)
@@ -334,9 +342,12 @@ fn patch_block<'a>(text: &'a str, patch: &str) -> Result<&'a str, String> {
 /// The `value` list of a scalar field on `patch`.
 pub fn patch_scalars(text: &str, patch: &str) -> Result<Vec<f64>, String> {
     let block = patch_block(text, patch)?;
-    let at = block
-        .find("value")
-        .ok_or_else(|| format!("The {patch} patch has no value. Run the solver again."))?;
+    let at = block.find("value").ok_or_else(|| {
+        ui_text::tr!(
+            "case_writer.hypersonic_plate.the_patch_has_no_value_run",
+            patch = patch
+        )
+    })?;
     let rest = &block[at..];
     let first = rest.lines().next().unwrap_or("");
     if first.contains("uniform") && !first.contains("nonuniform") {
@@ -345,12 +356,20 @@ pub fn patch_scalars(text: &str, patch: &str) -> Result<Vec<f64>, String> {
             .nth(2)
             .map(|s| s.trim_end_matches(';'))
             .and_then(|s| s.parse().ok())
-            .ok_or_else(|| format!("The {patch} value is not a number."))?;
+            .ok_or_else(|| {
+                ui_text::tr!(
+                    "case_writer.hypersonic_plate.the_value_is_not_a_number",
+                    patch = patch
+                )
+            })?;
         return Ok(vec![v]);
     }
-    let open = rest
-        .find("\n(")
-        .ok_or_else(|| format!("The {patch} value is not a list. Run the solver again."))?;
+    let open = rest.find("\n(").ok_or_else(|| {
+        ui_text::tr!(
+            "case_writer.hypersonic_plate.the_value_is_not_a_list",
+            patch = patch
+        )
+    })?;
     Ok(rest[open + 2..]
         .lines()
         .map(str::trim)
@@ -362,13 +381,19 @@ pub fn patch_scalars(text: &str, patch: &str) -> Result<Vec<f64>, String> {
 /// The `value` list of a vector field on `patch`.
 pub fn patch_vectors(text: &str, patch: &str) -> Result<Vec<[f64; 3]>, String> {
     let block = patch_block(text, patch)?;
-    let at = block
-        .find("value")
-        .ok_or_else(|| format!("The {patch} patch has no value. Run the solver again."))?;
+    let at = block.find("value").ok_or_else(|| {
+        ui_text::tr!(
+            "case_writer.hypersonic_plate.the_patch_has_no_value_run",
+            patch = patch
+        )
+    })?;
     let rest = &block[at..];
-    let open = rest
-        .find("\n(")
-        .ok_or_else(|| format!("The {patch} value is not a list. Run the solver again."))?;
+    let open = rest.find("\n(").ok_or_else(|| {
+        ui_text::tr!(
+            "case_writer.hypersonic_plate.the_value_is_not_a_list",
+            patch = patch
+        )
+    })?;
     Ok(rest[open + 2..]
         .lines()
         .map(str::trim)
@@ -410,19 +435,21 @@ pub fn heat_flux_stations(
 ) -> Result<Vec<HeatFluxStation>, String> {
     let read = |f: &str| {
         std::fs::read_to_string(dir.join(time).join(f)).map_err(|e| {
-            format!(
-                "Could not read {time}/{f} ({}). Run rhoCentralFoam and `postProcess -func writeCellCentres -latestTime` in the case first.",
-                e.kind()
+            ui_text::tr!(
+                "case_writer.hypersonic_plate.could_not_read_run_rhocentralfoam_and",
+                time = time,
+                f = f,
+                kind = e.kind()
             )
         })
     };
     let q = patch_scalars(&read("wallHeatFlux")?, "plate")?;
     let c = patch_vectors(&read("C")?, "plate")?;
     if q.len() != c.len() || q.is_empty() {
-        return Err(format!(
-            "The plate has {} heat-flux values and {} face centres. Run both again.",
-            q.len(),
-            c.len()
+        return Err(ui_text::tr!(
+            "case_writer.hypersonic_plate.the_plate_has_heat_flux_values",
+            q = q.len(),
+            c = c.len()
         ));
     }
     let cp = spec.gas().cp(spec.temperature_k);

@@ -64,21 +64,16 @@ pub fn observer_pressure(
     observer: [f64; 3],
 ) -> Result<Vec<(f64, f64)>, String> {
     if samples.len() < 4 {
-        return Err(
-            "The surface history has fewer than 4 time steps. Run the solver longer, \
-                    with the surfaces function object writing every time step."
-                .into(),
-        );
+        return Err(ui_text::tr!("post_processing.fwh.the_surface_history_has_fewer_than").into());
     }
     if let Some(s) = samples.iter().find(|s| {
         s.p.len() != panels.len() || s.u.len() != panels.len() || s.rho.len() != panels.len()
     }) {
-        return Err(format!(
-            "The surface data at time {} has {} values but the surface has {} faces. Sample the \
-             same patch with `interpolate false` and `triangulate false`.",
-            s.time,
-            s.p.len(),
-            panels.len()
+        return Err(ui_text::tr!(
+            "post_processing.fwh.the_surface_data_at_time_has",
+            time = s.time,
+            p = s.p.len(),
+            panels = panels.len()
         ));
     }
     let n = samples.len();
@@ -88,11 +83,7 @@ pub fn observer_pressure(
             .windows(2)
             .any(|w| ((w[1].time - w[0].time) / dt - 1.0).abs() > 1e-3)
     {
-        return Err(
-            "The surface samples are not evenly spaced in time. Run with a fixed time \
-                    step (adjustTimeStep no) and write the surface every step."
-                .into(),
-        );
+        return Err(ui_text::tr!("post_processing.fwh.the_surface_samples_are_not_evenly").into());
     }
     let c = medium.speed_of_sound_m_s;
     // Per panel, per sample: Q, and L_r for this observer.
@@ -151,11 +142,7 @@ pub fn observer_pressure(
     let first_t = t0 + dt + r_max / c;
     let last_t = samples[n - 1].time - dt + r_min / c;
     if last_t <= first_t {
-        return Err(
-            "The surface history is shorter than the time sound takes to cross the \
-                    surface. Run the solver longer."
-                .into(),
-        );
+        return Err(ui_text::tr!("post_processing.fwh.the_surface_history_is_shorter_than").into());
     }
     let mut out = Vec::new();
     let mut t = first_t;
@@ -230,13 +217,17 @@ fn parse_raw(text: &str, width: usize) -> Result<Vec<RawFace>, String> {
             .map(str::parse::<f64>)
             .collect::<Result<_, _>>()
             .map_err(|_| {
-                format!("The surface line '{line}' is not numbers. Use surfaceFormat raw.")
+                ui_text::tr!(
+                    "post_processing.fwh.the_surface_line_is_not_numbers",
+                    line = line
+                )
             })?;
         if v.len() != 3 + width {
-            return Err(format!(
-                "The surface line '{line}' has {} numbers, not {}. Use surfaceFormat raw.",
-                v.len(),
-                3 + width
+            return Err(ui_text::tr!(
+                "post_processing.fwh.the_surface_line_has_numbers_not",
+                line = line,
+                v = v.len(),
+                width = 3 + width
             ));
         }
         out.push(([v[0], v[1], v[2]], v[3..].to_vec()));
@@ -252,10 +243,9 @@ pub fn read_raw_series(
     surface: &str,
 ) -> Result<(Vec<[f64; 3]>, Vec<SurfaceSample>), String> {
     let entries = std::fs::read_dir(surfaces_dir).map_err(|e| {
-        format!(
-            "Could not read postProcessing/surfaces ({}). Run the solver with the surfaces \
-             function object first.",
-            e.kind()
+        ui_text::tr!(
+            "post_processing.fwh.could_not_read_postprocessing_surfaces",
+            kind = e.kind()
         )
     })?;
     let mut times: Vec<(f64, std::path::PathBuf)> = entries
@@ -273,9 +263,11 @@ pub fn read_raw_series(
             let name = format!("{field}_{surface}.raw");
             std::fs::read_to_string(dir.join(&name))
                 .map_err(|e| {
-                    format!(
-                        "Could not read {name} at time {time} ({}). Sample the fields p, U and rho on the surface.",
-                        e.kind()
+                    ui_text::tr!(
+                        "post_processing.fwh.could_not_read_at_time_sample",
+                        name = name,
+                        time = time,
+                        kind = e.kind()
                     )
                 })
                 .and_then(|t| parse_raw(&t, width))
@@ -295,9 +287,7 @@ pub fn read_raw_series(
     }
     if samples.is_empty() {
         return Err(
-            "postProcessing/surfaces holds no time folders. Run the solver with the \
-                    surfaces function object first."
-                .into(),
+            ui_text::tr!("post_processing.fwh.postprocessing_surfaces_holds_no_time").into(),
         );
     }
     Ok((centres, samples))
@@ -313,18 +303,21 @@ pub fn wall_panels(
     let mesh = crate::poly_mesh::load_poly_mesh(case_dir).map_err(|e| match e {
         crate::PostProcessingError::File(f) => f.to_string(),
         crate::PostProcessingError::Incomplete => {
-            "The mesh files end early. Run blockMesh in the case again.".to_string()
+            ui_text::tr!("post_processing.fwh.the_mesh_files_end_early_run").to_string()
         }
     })?;
     let walls = mesh.wall_faces.get(patch).ok_or_else(|| {
-        format!("The mesh has no wall patch '{patch}'. Name the body's wall patch.")
+        ui_text::tr!(
+            "post_processing.fwh.the_mesh_has_no_wall_patch",
+            patch = patch
+        )
     })?;
     if walls.len() != centres.len() {
-        return Err(format!(
-            "The patch '{patch}' has {} faces but the surface data has {}. Sample the patch with \
-             `interpolate false` and `triangulate false`.",
-            walls.len(),
-            centres.len()
+        return Err(ui_text::tr!(
+            "post_processing.fwh.the_patch_has_faces_but_the",
+            patch = patch,
+            walls = walls.len(),
+            centres = centres.len()
         ));
     }
     let size = walls.iter().map(|w| w.area.sqrt()).fold(0.0, f64::max);
@@ -334,9 +327,9 @@ pub fn wall_panels(
         .map(|(w, c)| {
             let d = [w.centre[0] - c[0], w.centre[1] - c[1], w.centre[2] - c[2]];
             if dot(d, d).sqrt() > 0.5 * size {
-                return Err(format!(
-                    "The surface data are not in the patch '{patch}' face order. Sample the patch \
-                     with `type patch`, `interpolate false` and `triangulate false`."
+                return Err(ui_text::tr!(
+                    "post_processing.fwh.the_surface_data_are_not_in",
+                    patch = patch
                 ));
             }
             Ok(Panel {

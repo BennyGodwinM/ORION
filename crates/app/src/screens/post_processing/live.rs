@@ -11,7 +11,7 @@ use super::*;
 pub const LIVE_POLL_INTERVAL: Duration = Duration::from_secs(1);
 
 /// The "Follow latest time" checkbox.
-pub const FOLLOW_LABEL: &str = "Follow latest time";
+pub const FOLLOW_LABEL: ui_text::Text = ui_text::text!("post_processing.live.follow_label");
 
 /// A time directory's files with their sizes and modification times; two polls that read the same
 /// value mean the solver has stopped writing it.
@@ -105,7 +105,11 @@ impl LiveFieldView {
     pub fn time_line(&self) -> Option<String> {
         let shown = self.shown_time()?;
         let latest = self.latest.as_deref().unwrap_or(shown);
-        Some(format!("Showing time {shown} (latest written: {latest})"))
+        Some(ui_text::tr!(
+            "post_processing.live.showing_time_latest_written",
+            shown = shown,
+            latest = latest
+        ))
     }
 
     /// Called every frame the live view is on screen: applies a finished load, then — at most
@@ -198,8 +202,15 @@ impl LiveFieldView {
         }
         let (time, fp) = self.attempt.take().expect("checked above");
         self.note = Some(match &shown {
-            Some(shown) => format!("Time {time} is still being written; showing time {shown}."),
-            None => format!("Time {time} is still being written; no time can be shown yet."),
+            Some(shown) => ui_text::tr!(
+                "post_processing.live.time_is_still_being_written_showing",
+                time = time,
+                shown = shown
+            ),
+            None => ui_text::tr!(
+                "post_processing.live.time_is_still_being_written_no",
+                time = time
+            ),
         });
         self.failed = Some((time, fp));
         if open_failed {
@@ -219,7 +230,9 @@ impl LiveFieldView {
     ) {
         ui.horizontal(|ui| {
             ui.checkbox(&mut self.follow, FOLLOW_LABEL)
-                .on_hover_text("Show each new time as the solver writes it");
+                .on_hover_text(ui_text::tr!(
+                    "post_processing.live.show_each_new_time_as_the"
+                ));
         });
         match (self.screen.state, self.time_line()) {
             (ScreenState::Populated, Some(line)) => {
@@ -228,11 +241,15 @@ impl LiveFieldView {
             (ScreenState::Loading, _) => {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label("Loading the first result time…");
+                    ui.label(ui_text::tr!(
+                        "post_processing.live.loading_the_first_result_time"
+                    ));
                 });
             }
             _ => {
-                ui.label("Waiting for the solver to write its first result time directory.");
+                ui.label(ui_text::tr!(
+                    "post_processing.live.waiting_for_the_solver_to_write"
+                ));
             }
         }
         if let Some(note) = &self.note {
@@ -244,7 +261,10 @@ impl LiveFieldView {
         if let Some(time) = self.screen.loading_time() {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(format!("Loading time {time}…"));
+                ui.label(ui_text::tr!(
+                    "post_processing.live.loading_time",
+                    time = time
+                ));
             });
         }
         if !self.follow {
@@ -255,7 +275,9 @@ impl LiveFieldView {
         let mut low = self.screen.low_quality;
         if ui
             .checkbox(&mut low, LOW_QUALITY_LABEL)
-            .on_hover_text("Draw less detail so the live view stays quick")
+            .on_hover_text(ui_text::tr!(
+                "post_processing.live.draw_less_detail_so_the_live"
+            ))
             .changed()
         {
             self.screen.set_low_quality(low);

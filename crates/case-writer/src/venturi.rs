@@ -70,34 +70,32 @@ impl VenturiSpec {
         let mut out = Vec::new();
         let positive = |v: f64| v.is_finite() && v > 0.0;
         if !positive(self.inlet_diameter_m) {
-            out.push("The inlet diameter must be above 0 m. Enter a diameter.".into());
+            out.push(ui_text::tr!("case_writer.venturi.the_inlet_diameter_must_be_above").into());
         }
         if !positive(self.throat_diameter_m) {
-            out.push("The throat diameter must be above 0 m. Enter a diameter.".into());
+            out.push(ui_text::tr!("case_writer.venturi.the_throat_diameter_must_be_above").into());
         }
         if positive(self.inlet_diameter_m)
             && positive(self.throat_diameter_m)
             && self.throat_diameter_m >= self.inlet_diameter_m
         {
             out.push(
-                "The throat diameter must be smaller than the inlet diameter. Enter a throat \
-                 narrower than the inlet."
-                    .into(),
+                ui_text::tr!("case_writer.venturi.the_throat_diameter_must_be_smaller").into(),
             );
         }
         if !positive(self.converging_length_m) || !positive(self.diverging_length_m) {
             out.push(
-                "The converging and diverging lengths must be above 0 m. Enter both lengths."
+                ui_text::tr!("case_writer.venturi.the_converging_and_diverging_lengths_must")
                     .into(),
             );
         }
         if !positive(self.inlet_velocity_m_s) {
-            out.push("The inlet velocity must be above 0 m/s. Enter a velocity.".into());
+            out.push(ui_text::tr!("case_writer.venturi.the_inlet_velocity_must_be_above").into());
         }
         if !self.outlet_pressure_pa.is_finite() || self.outlet_pressure_pa <= VAPOUR_PRESSURE_PA {
-            out.push(format!(
-                "The outlet pressure must be above the vapour pressure of water ({VAPOUR_PRESSURE_PA} Pa, absolute). \
-                 Enter an absolute pressure such as 100000 Pa."
+            out.push(ui_text::tr!(
+                "case_writer.venturi.the_outlet_pressure_must_be_above",
+                VAPOUR_PRESSURE_PA = VAPOUR_PRESSURE_PA
             ));
         }
         out
@@ -245,6 +243,7 @@ pub fn block_mesh_dict(spec: &VenturiSpec) -> String {
     for (k, b) in spec.blocks().iter().enumerate() {
         let (s, e) = (4 * k, 4 * (k + 1));
         blocks.push_str(&format!(
+            // not-ui-text: blockMeshDict text
             "    hex ({} {} {} {} {} {} {} {}) ({} {ny} 1) simpleGrading (1 1 1)\n",
             s,
             e,
@@ -301,16 +300,18 @@ fn foam_file(dir: &Path, rel: &str, class: &str, body: &str) -> Result<(), Strin
         .unwrap_or_default();
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| {
-            format!(
-                "Could not create the folder for {rel} ({}). Check that the case folder can be written.",
-                e.kind()
+            ui_text::tr!(
+                "case_writer.venturi.could_not_create_the_folder_for",
+                rel = rel,
+                kind = e.kind()
             )
         })?;
     }
     std::fs::write(&path, format!("{}{body}", header(class, &object))).map_err(|e| {
-        format!(
-            "Could not write {rel} ({}). Check that the case folder can be written.",
-            e.kind()
+        ui_text::tr!(
+            "case_writer.venturi.could_not_write_check_that_the",
+            rel = rel,
+            kind = e.kind()
         )
     })
 }
@@ -454,9 +455,9 @@ pub struct CavitationReport {
 /// The number of an `internalField` of a written field: `uniform v` (returned as one value) or
 /// `nonuniform List<scalar> N ( ... )`.
 pub fn parse_internal_scalars(text: &str) -> Result<Vec<f64>, String> {
-    let at = text
-        .find("internalField")
-        .ok_or("The field file has no internalField. Run interPhaseChangeFoam again.")?;
+    let at = text.find("internalField").ok_or(ui_text::tr!(
+        "case_writer.venturi.the_field_file_has_no_internalfield"
+    ))?;
     let rest = &text[at + "internalField".len()..];
     let rest_trim = rest.trim_start();
     if let Some(r) = rest_trim.strip_prefix("uniform") {
@@ -465,29 +466,31 @@ pub fn parse_internal_scalars(text: &str) -> Result<Vec<f64>, String> {
             .trim()
             .parse::<f64>()
             .map(|v| vec![v])
-            .map_err(|_| "The field file has a uniform value that is not a number.".to_string());
+            .map_err(|_| {
+                ui_text::tr!("case_writer.venturi.the_field_file_has_a_uniform").to_string()
+            });
     }
-    let open = rest
-        .find('(')
-        .ok_or("The field's internalField is not a list. Run interPhaseChangeFoam again.")?;
-    let close = rest[open..]
-        .find(')')
-        .ok_or("The field's internalField list is not closed. Run interPhaseChangeFoam again.")?
-        + open;
+    let open = rest.find('(').ok_or(ui_text::tr!(
+        "case_writer.venturi.the_field_s_internalfield_is_not"
+    ))?;
+    let close = rest[open..].find(')').ok_or(ui_text::tr!(
+        "case_writer.venturi.the_field_s_internalfield_list_is"
+    ))? + open;
     rest[open + 1..close]
         .split_whitespace()
         .map(|t| {
-            t.parse::<f64>()
-                .map_err(|_| "The field file has a value that is not a number.".to_string())
+            t.parse::<f64>().map_err(|_| {
+                ui_text::tr!("case_writer.venturi.the_field_file_has_a_value").to_string()
+            })
         })
         .collect()
 }
 
 fn latest_time(case_dir: &Path) -> Result<(f64, std::path::PathBuf), String> {
     let entries = std::fs::read_dir(case_dir).map_err(|e| {
-        format!(
-            "Could not read the case folder ({}). Check the case folder.",
-            e.kind()
+        ui_text::tr!(
+            "case_writer.venturi.could_not_read_the_case_folder",
+            kind = e.kind()
         )
     })?;
     let mut best: Option<(f64, std::path::PathBuf)> = None;
@@ -504,9 +507,7 @@ fn latest_time(case_dir: &Path) -> Result<(f64, std::path::PathBuf), String> {
             }
         }
     }
-    best.ok_or_else(|| {
-        "The case has no written result. Run interPhaseChangeFoam in the case first.".into()
-    })
+    best.ok_or_else(|| ui_text::tr!("case_writer.venturi.the_case_has_no_written_result").into())
 }
 
 /// Reads the latest written time of a solved venturi case.
@@ -514,15 +515,16 @@ pub fn cavitation_report(case_dir: &Path, spec: &VenturiSpec) -> Result<Cavitati
     let (time_s, dir) = latest_time(case_dir)?;
     let read = |name: &str| -> Result<Vec<f64>, String> {
         let text = std::fs::read_to_string(dir.join(name))
-            .map_err(|_| format!("The result has no {name}. Run interPhaseChangeFoam again."))?;
+            .map_err(|_| ui_text::tr!("case_writer.venturi.the_result_has_no_run", name = name))?;
         parse_internal_scalars(&text)
     };
     let (p, alpha) = (read("p")?, read("alpha.water")?);
     let n = p.len().max(alpha.len());
     if n != spec.cell_count() {
-        return Err(format!(
-            "The result has {n} cells but the venturi spec makes {}. Write the case again with the same spec.",
-            spec.cell_count()
+        return Err(ui_text::tr!(
+            "case_writer.venturi.the_result_has_cells_but_the",
+            n = n,
+            cell_count = spec.cell_count()
         ));
     }
     let at = |v: &[f64], i: usize| if v.len() == 1 { v[0] } else { v[i] };

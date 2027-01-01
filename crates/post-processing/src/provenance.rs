@@ -20,9 +20,21 @@ pub fn case_inputs_sha256(case_dir: &Path) -> Result<String, String> {
         rel: &str,
         out: &mut Vec<(String, std::path::PathBuf)>,
     ) -> Result<(), String> {
-        let entries = std::fs::read_dir(dir).map_err(|e| format!("could not list {rel}/ ({e})"))?;
+        let entries = std::fs::read_dir(dir).map_err(|e| {
+            ui_text::tr!(
+                "post_processing.provenance.could_not_list",
+                rel = rel,
+                e = e
+            )
+        })?;
         for entry in entries {
-            let entry = entry.map_err(|e| format!("could not list {rel}/ ({e})"))?;
+            let entry = entry.map_err(|e| {
+                ui_text::tr!(
+                    "post_processing.provenance.could_not_list",
+                    rel = rel,
+                    e = e
+                )
+            })?;
             let name = entry.file_name().to_string_lossy().into_owned();
             let path = entry.path();
             let child = format!("{rel}/{name}");
@@ -43,12 +55,18 @@ pub fn case_inputs_sha256(case_dir: &Path) -> Result<String, String> {
         }
     }
     if !found {
-        return Err("the case has no 0/, constant/ or system/ folder".into());
+        return Err(ui_text::tr!("post_processing.provenance.the_case_has_no_0_constant").into());
     }
     files.sort();
     let mut hasher = Sha256::new();
     for (rel, path) in &files {
-        let bytes = std::fs::read(path).map_err(|e| format!("could not read {rel} ({e})"))?;
+        let bytes = std::fs::read(path).map_err(|e| {
+            ui_text::tr!(
+                "post_processing.provenance.could_not_read",
+                rel = rel,
+                e = e
+            )
+        })?;
         hasher.update(rel.as_bytes());
         hasher.update([0u8]);
         hasher.update((bytes.len() as u64).to_le_bytes());
@@ -68,12 +86,14 @@ pub fn case_inputs_sha256(case_dir: &Path) -> Result<String, String> {
 /// the case.
 pub fn study_inputs_sha256(study_dir: &Path, folders: &[String]) -> Result<String, String> {
     if folders.is_empty() {
-        return Err("the study has no case folders".into());
+        return Err(
+            ui_text::tr!("post_processing.provenance.the_study_has_no_case_folders").into(),
+        );
     }
     let mut hasher = Sha256::new();
     for folder in folders {
         let hash = case_inputs_sha256(&study_dir.join(folder))
-            .map_err(|e| format!("case {folder}: {e}"))?;
+            .map_err(|e| ui_text::tr!("post_processing.provenance.case", folder = folder, e = e))?;
         hasher.update(folder.as_bytes());
         hasher.update([0u8]);
         hasher.update(hash.as_bytes());
@@ -90,7 +110,11 @@ pub fn study_inputs_sha256(study_dir: &Path, folders: &[String]) -> Result<Strin
 pub fn file_sha256(path: &Path) -> Result<String, String> {
     let bytes = std::fs::read(path).map_err(|e| {
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
-        format!("could not read {} ({e})", name.unwrap_or_default())
+        ui_text::tr!(
+            "post_processing.provenance.could_not_read_2",
+            value = name.unwrap_or_default(),
+            e = e
+        )
     })?;
     Ok(Sha256::digest(&bytes)
         .iter()
@@ -117,19 +141,35 @@ impl ConfigIdentity {
     /// One line per identity field, for a text report or a `# `-commented CSV header.
     pub fn lines(&self) -> Vec<String> {
         vec![
-            "Configuration identity:".to_string(),
-            format!("  ORION: v{} (build {})", self.orion_version, self.build_id),
-            format!(
-                "  OpenFOAM: {}",
-                self.openfoam.as_deref().unwrap_or("not recorded")
+            ui_text::tr!("post_processing.provenance.configuration_identity").to_string(),
+            ui_text::tr!(
+                "post_processing.provenance.orion_v_build",
+                orion_version = self.orion_version,
+                build_id = self.build_id
             ),
-            format!(
-                "  WSL2 distribution: {}",
-                self.wsl_distribution.as_deref().unwrap_or("not recorded")
+            ui_text::tr!(
+                "post_processing.provenance.openfoam",
+                tr = self
+                    .openfoam
+                    .as_deref()
+                    .unwrap_or(ui_text::tr!("post_processing.provenance.not_recorded"))
+            ),
+            ui_text::tr!(
+                "post_processing.provenance.wsl2_distribution",
+                tr = self
+                    .wsl_distribution
+                    .as_deref()
+                    .unwrap_or(ui_text::tr!("post_processing.provenance.not_recorded"))
             ),
             match &self.inputs_sha256 {
-                Ok(hash) => format!("  Case inputs SHA-256 (0/, constant/, system/): {hash}"),
-                Err(why) => format!("  Case inputs SHA-256: not computed ({why})"),
+                Ok(hash) => ui_text::tr!(
+                    "post_processing.provenance.case_inputs_sha_256_0_constant",
+                    hash = hash
+                ),
+                Err(why) => ui_text::tr!(
+                    "post_processing.provenance.case_inputs_sha_256_not_computed",
+                    why = why
+                ),
             },
         ]
     }
@@ -182,6 +222,7 @@ pub fn openfoam_version_from_logs(case_dir: &Path) -> Option<String> {
         let text = std::fs::read_to_string(p).ok()?;
         text.lines().take(40).find_map(|l| {
             let l = l.trim();
+            // not-ui-text: matched against the solver log banner
             ["Version:", "Build  :", "Build:"].iter().find_map(|k| {
                 l.strip_prefix(k)
                     .map(|v| v.trim().to_string())

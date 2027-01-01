@@ -65,34 +65,58 @@ impl std::fmt::Display for RunFailure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             RunFailure::Unreachable { distribution } => {
-                write!(f, "WSL2 distribution '{distribution}' became unreachable")
+                write!(
+                    f,
+                    "{}",
+                    ui_text::tr!(
+                        "run_control.session.wsl2_distribution_became_unreachable",
+                        distribution = distribution
+                    )
+                )
             }
             RunFailure::OpenFoamNotInstalled {
                 distribution,
                 bashrc,
             } => write!(
                 f,
-                "the chosen OpenFOAM installation is missing from WSL2 distribution \
-                 '{distribution}' (no '{bashrc}'). Install it again, or choose another \
-                 installation in Settings > OpenFOAM, then run again"
+                "{}",
+                ui_text::tr!(
+                    "run_control.session.the_chosen_openfoam_installation_is",
+                    distribution = distribution,
+                    bashrc = bashrc
+                )
             ),
             RunFailure::OpenFoamProgramMissing {
                 distribution,
                 program,
             } => write!(
                 f,
-                "{program} was not found in the chosen OpenFOAM installation in WSL2 \
-                 distribution '{distribution}'. Reinstall that installation in full, or choose \
-                 another installation in Settings > OpenFOAM, then run again"
+                "{}",
+                ui_text::tr!(
+                    "run_control.session.was_not_found_in_the_chosen",
+                    program = program,
+                    distribution = distribution
+                )
             ),
             RunFailure::ProgramExited { program, code } => {
-                write!(f, "{program} exited with code {code}")
+                write!(
+                    f,
+                    "{}",
+                    ui_text::tr!(
+                        "run_control.session.exited_with_code",
+                        program = program,
+                        code = code
+                    )
+                )
             }
             RunFailure::StartFailed(message) => write!(f, "{message}"),
             RunFailure::EndedUnobserved { program } => write!(
                 f,
-                "{program} ended while ORION was closed without finishing its run (its log \
-                 does not end with 'End'); the log shows the cause"
+                "{}",
+                ui_text::tr!(
+                    "run_control.session.ended_while_orion_was_closed_without",
+                    program = program
+                )
             ),
         }
     }
@@ -315,9 +339,9 @@ pub struct RunSession {
 pub fn ensure_resumable(case_dir: &Path) -> Result<(), String> {
     let path = case_dir.join("system/controlDict");
     let text = std::fs::read_to_string(&path).map_err(|e| {
-        format!(
-            "the case's system/controlDict could not be read ({e}), so the run cannot be \
-             resumed. Write the case again from Case Setup, then click Run."
+        ui_text::tr!(
+            "run_control.session.the_case_s_system_controldict_could",
+            e = e
         )
     })?;
     let mut found = false;
@@ -341,9 +365,9 @@ pub fn ensure_resumable(case_dir: &Path) -> Result<(), String> {
     }
     if out != text {
         write_control_dict(&path, &out).map_err(|e| {
-            format!(
-                "the case's system/controlDict could not be updated to resume ({e}). Check \
-                 the project folder is writable, then click Resume."
+            ui_text::tr!(
+                "run_control.session.the_case_s_system_controldict_could_2",
+                e = e
             )
         })?;
     }
@@ -388,15 +412,22 @@ fn is_stop_at_line(line: &str) -> bool {
 
 /// RUN-11: a memory size in GB with two decimals (`3.25 GB`).
 pub fn gigabytes_text(bytes: u64) -> String {
-    format!("{:.2} GB", bytes as f64 / 1_000_000_000.0)
+    ui_text::tr!(
+        "run_control.session.gb",
+        bytes = format!("{:.2}", bytes as f64 / 1_000_000_000.0)
+    )
 }
 
 /// TOR-04-vLvHbD1: sets `case_dir/system/controlDict`'s top-level `stopAt` to `value` (adding
 /// the entry if there is none) and returns the line it replaced (`None` if it was added).
 pub fn set_stop_at(case_dir: &Path, value: Option<&str>) -> Result<Option<String>, String> {
     let path = case_dir.join("system/controlDict");
-    let text = std::fs::read_to_string(&path)
-        .map_err(|e| format!("system/controlDict could not be read ({e})"))?;
+    let text = std::fs::read_to_string(&path).map_err(|e| {
+        ui_text::tr!(
+            "run_control.session.system_controldict_could_not_be_read",
+            e = e
+        )
+    })?;
     let mut original = None;
     let mut out = String::with_capacity(text.len() + 32);
     for line in text.split_inclusive('\n') {
@@ -417,16 +448,24 @@ pub fn set_stop_at(case_dir: &Path, value: Option<&str>) -> Result<Option<String
             out.push_str(&format!("stopAt          {value};\n"));
         }
     }
-    write_control_dict(&path, &out)
-        .map_err(|e| format!("system/controlDict could not be written ({e})"))?;
+    write_control_dict(&path, &out).map_err(|e| {
+        ui_text::tr!(
+            "run_control.session.system_controldict_could_not_be_written",
+            e = e
+        )
+    })?;
     Ok(original)
 }
 
 /// Restores the `stopAt` line `set_stop_at` replaced (or removes the one it added).
 fn restore_stop_at_line(case_dir: &Path, original: Option<String>) -> Result<(), String> {
     let path = case_dir.join("system/controlDict");
-    let text = std::fs::read_to_string(&path)
-        .map_err(|e| format!("system/controlDict could not be read ({e})"))?;
+    let text = std::fs::read_to_string(&path).map_err(|e| {
+        ui_text::tr!(
+            "run_control.session.system_controldict_could_not_be_read",
+            e = e
+        )
+    })?;
     let mut out = String::with_capacity(text.len());
     let mut done = false;
     for line in text.split_inclusive('\n') {
@@ -440,8 +479,12 @@ fn restore_stop_at_line(case_dir: &Path, original: Option<String>) -> Result<(),
             out.push_str(line);
         }
     }
-    write_control_dict(&path, &out)
-        .map_err(|e| format!("system/controlDict could not be written ({e})"))
+    write_control_dict(&path, &out).map_err(|e| {
+        ui_text::tr!(
+            "run_control.session.system_controldict_could_not_be_written",
+            e = e
+        )
+    })
 }
 
 /// Issue #84: the file in the case folder that names the final time a running reconstruct is
@@ -737,9 +780,11 @@ fn archive_processor_dirs(case_dir: &Path) -> Result<Option<String>, String> {
     let id = new_archive_id(&archive);
     let target = archive.join(&id);
     std::fs::create_dir_all(&target).map_err(|e| {
-        format!(
-            "could not create {ARCHIVE_DIR}/{id} to keep the earlier parallel results ({e}). \
-             Check the project folder is writable, then try again. Nothing was changed."
+        ui_text::tr!(
+            "run_control.session.could_not_create_to_keep_the",
+            ARCHIVE_DIR = ARCHIVE_DIR,
+            id = id,
+            e = e
         )
     })?;
     move_into(&dirs, &target, &id)?;
@@ -761,14 +806,16 @@ fn move_into(dirs: &[PathBuf], target: &Path, id: &str) -> Result<(), String> {
             if restored {
                 let _ = std::fs::remove_dir(target);
             }
-            return Err(format!(
-                "could not move {} into {ARCHIVE_DIR}/{id} ({e}). Close any program using the \
-                 case folder, then try again. Nothing was deleted{}.",
-                dir.file_name().unwrap_or_default().to_string_lossy(),
-                if restored {
+            return Err(ui_text::tr!(
+                "run_control.session.could_not_move_into_close_any",
+                dir = dir.file_name().unwrap_or_default().to_string_lossy(),
+                ARCHIVE_DIR = ARCHIVE_DIR,
+                id = id,
+                e = e,
+                tr = if restored {
                     ""
                 } else {
-                    "; folders already moved are in that archive folder"
+                    ui_text::tr!("run_control.session.folders_already_moved_are_in_that")
                 }
             ));
         }
@@ -794,10 +841,10 @@ pub fn solver_run_files(case_dir_arg: &str, solver_program: &str) -> RunFiles {
 
 /// The one-line note shown on S-04 (and logged) when a run started after archiving.
 pub fn archive_note(id: &str) -> String {
-    format!(
-        "Earlier parallel results kept in {ARCHIVE_DIR}/{id}; reconstruct them from there if \
-         needed. Archives are never deleted automatically and take disk space: remove old ones \
-         yourself when they are no longer needed."
+    ui_text::tr!(
+        "run_control.session.earlier_parallel_results_kept_in",
+        ARCHIVE_DIR = ARCHIVE_DIR,
+        id = id
     )
 }
 
@@ -808,7 +855,7 @@ fn previous_solution_arg(source: &Path) -> Result<String, BackendError> {
     let name = source
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "the previous case".to_string());
+        .unwrap_or_else(|| ui_text::tr!("run_control.session.the_previous_case").to_string());
     let has_solution = std::fs::read_dir(source).is_ok_and(|entries| {
         entries.flatten().any(|e| {
             e.path().is_dir()
@@ -819,10 +866,9 @@ fn previous_solution_arg(source: &Path) -> Result<String, BackendError> {
         })
     });
     if !source.join("system/controlDict").is_file() || !has_solution {
-        return Err(BackendError::ProcessError(format!(
-            "the case to map the initial fields from, '{name}', was not found or has no \
-             solution yet. Run it first, or choose another case under Initial conditions in \
-             Case Setup, then Solve again."
+        return Err(BackendError::ProcessError(ui_text::tr!(
+            "run_control.session.the_case_to_map_the_initial",
+            name = name
         )));
     }
     wsl2_bridge::windows_to_wsl_path(source).map_err(|e| BackendError::ProcessError(e.to_string()))
@@ -852,9 +898,9 @@ fn start_decompose(
     num_cores: u32,
 ) -> Result<Option<String>, BackendError> {
     case_writer::dict_writer::write_decompose_par_dict(case_dir, num_cores).map_err(|e| {
-        BackendError::ProcessError(format!(
-            "could not write system/decomposeParDict ({e}). Check the project folder is \
-             writable, then try again."
+        BackendError::ProcessError(ui_text::tr!(
+            "run_control.session.could_not_write_system_decomposepardict",
+            e = e
         ))
     })?;
     let archived = archive_processor_dirs(case_dir).map_err(BackendError::ProcessError)?;
@@ -898,18 +944,19 @@ pub fn begin_reconstruct_marker(case_dir: &Path) -> Result<(), String> {
 /// be times absent from the root; with none, no marker is written.
 pub fn begin_reconstruct_marker_for(case_dir: &Path, times: &[String]) -> Result<(), String> {
     discard_incomplete_reconstruct(case_dir).map_err(|e| {
-        format!(
-            "an earlier incomplete reconstruct could not be cleaned up ({e}). Close any program \
-             using the case folder, then try again."
+        ui_text::tr!(
+            "run_control.session.an_earlier_incomplete_reconstruct_could",
+            e = e
         )
     })?;
     if times.is_empty() {
         return Ok(());
     }
     std::fs::write(case_dir.join(RECONSTRUCT_MARKER), times.join("\n")).map_err(|e| {
-        format!(
-            "could not write {RECONSTRUCT_MARKER} in the case folder ({e}). Check the project \
-             folder is writable, then try again."
+        ui_text::tr!(
+            "run_control.session.could_not_write_in_the_case",
+            RECONSTRUCT_MARKER = RECONSTRUCT_MARKER,
+            e = e
         )
     })
 }
@@ -985,23 +1032,25 @@ pub fn discard_incomplete_reconstruct(
 /// appended after the time, e.g. " left by an earlier run"); empty when there was no marker.
 fn cleanup_log_line(result: std::io::Result<Option<ReconstructCleanup>>, origin: &str) -> String {
     match result {
-        Ok(Some(ReconstructCleanup::Removed(time))) => format!(
-            "ORION: removed the incomplete reconstructed time {time}{origin}; it is \
-             reconstructed again from the processor folders next time\n"
+        Ok(Some(ReconstructCleanup::Removed(time))) => ui_text::tr!(
+            "run_control.session.orion_removed_the_incomplete",
+            time = time,
+            origin = origin
         ),
-        Ok(Some(ReconstructCleanup::KeptWhole(time))) => format!(
-            "ORION: kept the reconstructed time {time}{origin}: it is a whole copy of the \
-             processor results, perhaps reconstructed by hand. It is used as it is\n"
+        Ok(Some(ReconstructCleanup::KeptWhole(time))) => ui_text::tr!(
+            "run_control.session.orion_kept_the_reconstructed_time_it",
+            time = time,
+            origin = origin
         ),
-        Ok(Some(ReconstructCleanup::KeptNoProcessorCopy(time))) => format!(
-            "ORION: kept the reconstructed time {time}{origin}: there is no processor copy \
-             of it to check it against, so it could not be rebuilt if it were removed; check it \
-             before post-processing\n"
+        Ok(Some(ReconstructCleanup::KeptNoProcessorCopy(time))) => ui_text::tr!(
+            "run_control.session.orion_kept_the_reconstructed_time_there",
+            time = time,
+            origin = origin
         ),
         Ok(None) => String::new(),
-        Err(e) => format!(
-            "ORION: the incomplete reconstructed time could not be removed ({e}); delete \
-             it from the case folder before post-processing\n"
+        Err(e) => ui_text::tr!(
+            "run_control.session.orion_the_incomplete_reconstructed_time",
+            e = e
         ),
     }
 }
@@ -1080,9 +1129,9 @@ impl RunSession {
             .any(|d| case_dir.join(d).join("dynamicMeshDict").is_file())
         {
             project_store::case_copy::break_mesh_links(case_dir).map_err(|e| {
-                BackendError::ProcessError(format!(
-                    "the case's mesh could not be made private before the run ({e}). Check that \
-                     the case folder is writable and has free space, then try again."
+                BackendError::ProcessError(ui_text::tr!(
+                    "run_control.session.the_case_s_mesh_could_not",
+                    e = e
                 ))
             })?;
         }
@@ -1104,10 +1153,10 @@ impl RunSession {
                     _ => None,
                 })
                 .find(|part| wsl2_bridge::contains_shell_metacharacters(part))
-                .unwrap_or_else(|| "the case folder".to_string());
-            return Err(BackendError::ProcessError(format!(
-                "the folder '{folder}' in the case's path contains characters that are not safe \
-                 to pass to the WSL2 distribution; rename it and try again."
+                .unwrap_or_else(|| ui_text::tr!("run_control.session.the_case_folder").to_string());
+            return Err(BackendError::ProcessError(ui_text::tr!(
+                "run_control.session.the_folder_in_the_case_s",
+                folder = folder
             )));
         }
         // The solver runs inside WSL2, which sees the case at its `/mnt/<drive>/...` path.
@@ -1125,10 +1174,10 @@ impl RunSession {
             }
         };
         case_writer::function_objects::set_residuals_type(case_dir, dialect).map_err(|e| {
-            BackendError::ProcessError(format!(
-                "the case's system/controlDict could not be updated for {} ({e}). Check that \
-                 the case folder is writable, then start the run again.",
-                installation.version.display_name()
+            BackendError::ProcessError(ui_text::tr!(
+                "run_control.session.the_case_s_system_controldict_could_3",
+                display_name = installation.version.display_name(),
+                e = e
             ))
         })?;
 
@@ -1136,11 +1185,14 @@ impl RunSession {
         // half-written at the case root; nothing runs (or resumes) from it.
         let mut log_text = String::new();
         match discard_incomplete_reconstruct(case_dir) {
-            Ok(found) => log_text.push_str(&cleanup_log_line(Ok(found), " left by an earlier run")),
+            Ok(found) => log_text.push_str(&cleanup_log_line(
+                Ok(found),
+                ui_text::tr!("run_control.session.left_by_an_earlier_run"),
+            )),
             Err(e) => {
-                return Err(BackendError::ProcessError(format!(
-                    "an incomplete reconstructed time could not be removed from the case folder \
-                     ({e}). Close any program using the case folder, then try again."
+                return Err(BackendError::ProcessError(ui_text::tr!(
+                    "run_control.session.an_incomplete_reconstructed_time_could",
+                    e = e
                 )))
             }
         }
@@ -1149,17 +1201,17 @@ impl RunSession {
             match set_aside_incomplete_times(case_dir) {
                 Ok(aside) => {
                     for (time, renamed) in aside {
-                        log_text.push_str(&format!(
-                            "ORION: time {time} is incomplete (cut off while it was being \
-                             written); set aside as {renamed}, the run continues from the time \
-                             before it\n"
+                        log_text.push_str(&ui_text::tr!(
+                            "run_control.session.orion_time_is_incomplete_cut_off",
+                            time = time,
+                            renamed = renamed
                         ));
                     }
                 }
                 Err(e) => {
-                    return Err(BackendError::ProcessError(format!(
-                        "an incomplete time could not be set aside in the case folder ({e}). \
-                         Close any program using the case folder, then try again."
+                    return Err(BackendError::ProcessError(ui_text::tr!(
+                        "run_control.session.an_incomplete_time_could_not_be",
+                        e = e
                     )))
                 }
             }
@@ -1176,8 +1228,9 @@ impl RunSession {
             .pre_solve_command(&case_dir_arg, source_arg.as_deref())
             .filter(|_| fresh);
         let stage = if let Some((program, args)) = pre_solve {
-            log_text.push_str(&format!(
-                "ORION: initialising the fields with {program} before the solver\n"
+            log_text.push_str(&ui_text::tr!(
+                "run_control.session.orion_initialising_the_fields_with_before",
+                program = program
             ));
             backend.start(distribution, program, &args)?;
             Stage::Initializing {
@@ -1188,21 +1241,18 @@ impl RunSession {
             // Issue #79: collated/ranged layouts are not handled — refused, never deleted.
             let collated = collated_dirs(case_dir);
             if !collated.is_empty() {
-                return Err(BackendError::ProcessError(format!(
-                    "the case folder holds collated processor folders ({}), and ORION does \
-                     not handle collated decompositions, so a parallel run could lose their \
-                     results. Nothing was changed. Reconstruct them with reconstructPar in the \
-                     OpenFOAM shell and remove them yourself, or run the case on one core.",
-                    collated.join(", ")
+                return Err(BackendError::ProcessError(ui_text::tr!(
+                    "run_control.session.the_case_folder_holds_collated_processor",
+                    collated = collated.join(", ")
                 )));
             }
             if let Some(time) = resume_time_in_processors(case_dir) {
                 // Issue #79: the run resumes from time `time`, which a stopped parallel run
                 // wrote only in `processor<N>` — rebuild just that one time at the case root
                 // before those folders are archived. Earlier times stay in the archive.
-                log_text.push_str(&format!(
-                    "Reconstructing time {time}, which the previous parallel run left only in \
-                     the processor folders\n"
+                log_text.push_str(&ui_text::tr!(
+                    "run_control.session.reconstructing_time_which_the_previous",
+                    time = time
                 ));
                 // Issue #84: marked like any reconstruct, so a stop part-way never leaves a
                 // half-written root time that would then look reconstructed.
@@ -1244,10 +1294,7 @@ impl RunSession {
 
         let archive_note = archive_id.map(|id| archive_note(&id));
         if let Some(note) = &archive_note {
-            log_text.push_str(&format!(
-                "ORION: {note}
-"
-            ));
+            log_text.push_str(&ui_text::tr!("run_control.session.orion", note = note));
         }
 
         let mut session = Self::assemble(
@@ -1293,10 +1340,10 @@ impl RunSession {
         );
         session.reattached = true;
         session.detach = true;
-        session.log_text = format!(
-            "ORION: reconnected to {} (Linux process {}), which kept running while \
-             ORION was closed; its log is read again from the start\n",
-            process.program, process.pid
+        session.log_text = ui_text::tr!(
+            "run_control.session.orion_reconnected_to_linux_process_which",
+            program = process.program,
+            pid = process.pid
         );
         Ok(session)
     }
@@ -1318,9 +1365,7 @@ impl RunSession {
         let processors = processor_dirs(case_dir).len();
         if processors == 0 {
             return Err(BackendError::ProcessError(
-                "Could not reconstruct the results: the case has no processor folders of a \
-                 parallel run. Open the case on Post-Processing as it is, or run it in \
-                 parallel first."
+                ui_text::tr!("run_control.session.could_not_reconstruct_the_results_the")
                     .to_string(),
             ));
         }
@@ -1335,8 +1380,7 @@ impl RunSession {
             Stage::Reconstructing,
         );
         session.log_text =
-            "ORION: reconstructing the final time of the parallel results (post only)\n"
-                .to_string();
+            ui_text::tr!("run_control.session.orion_reconstructing_the_final_time_of").to_string();
         session.start_reconstruct();
         Ok(session)
     }
@@ -1493,9 +1537,9 @@ impl RunSession {
         match set_stop_at(&self.case_dir, Some("writeNow")) {
             Ok(original) => {
                 self.original_stop_at = Some(original);
-                self.log_text.push_str(&format!(
-                    "ORION: {} converged; requested a final write (stopAt writeNow)\n",
-                    criterion.quantity.label()
+                self.log_text.push_str(&ui_text::tr!(
+                    "run_control.session.orion_converged_requested_a_final_write",
+                    label = criterion.quantity.label()
                 ));
                 self.stage = Stage::FinalWrite {
                     requested_at: std::time::Instant::now(),
@@ -1504,9 +1548,9 @@ impl RunSession {
             Err(e) => {
                 // The request could not be made: stop the process instead, and say so. Issue
                 // #101: the run is Converged only once the process has really ended.
-                self.final_write_note = Some(format!(
-                    "The final write could not be requested ({e}), so the solver was stopped \
-                     instead; it resumes from its last written time directory."
+                self.final_write_note = Some(ui_text::tr!(
+                    "run_control.session.the_final_write_could_not_be",
+                    e = e
                 ));
                 let _ = self.begin_stopping(AfterStop::ConvergedWithoutFinalWrite);
             }
@@ -1546,19 +1590,17 @@ impl RunSession {
             None if requested_at.elapsed() >= self.final_write_timeout && self.user_final_write => {
                 self.restore_stop_at();
                 self.user_final_write = false;
-                self.stop_note = Some(format!(
-                    "The solver did not finish its final write within {} s, so it was stopped \
-                     at once; it resumes from its last written time directory.",
-                    self.final_write_timeout.as_secs()
+                self.stop_note = Some(ui_text::tr!(
+                    "run_control.session.the_solver_did_not_finish_its",
+                    as_secs = self.final_write_timeout.as_secs()
                 ));
                 let _ = self.begin_stopping(AfterStop::Stopped);
                 return RunEvent::Progress;
             }
             None if requested_at.elapsed() >= self.final_write_timeout => {
-                self.final_write_note = Some(format!(
-                    "The solver did not finish its final write within {} s, so it was stopped; \
-                     it resumes from its last written time directory.",
-                    self.final_write_timeout.as_secs()
+                self.final_write_note = Some(ui_text::tr!(
+                    "run_control.session.the_solver_did_not_finish_its_2",
+                    as_secs = self.final_write_timeout.as_secs()
                 ));
                 // Issue #101: nothing is reconstructed until the process has really ended.
                 let _ = self.begin_stopping(AfterStop::FinalWriteTimedOut);
@@ -1652,9 +1694,9 @@ impl RunSession {
         }
         if let Some(value) = self.accumulator.unreadable_time_format() {
             tracing::warn!("residuals could not be read: unrecognised time format '{value}'");
-            self.residual_notice = Some(format!(
-                "Residuals could not be read from this solver's output (unrecognised time \
-                 format '{value}'), so convergence on residuals cannot be detected."
+            self.residual_notice = Some(ui_text::tr!(
+                "run_control.session.residuals_could_not_be_read_from",
+                value = value
             ));
         }
     }
@@ -1663,9 +1705,9 @@ impl RunSession {
     fn restore_stop_at(&mut self) {
         if let Some(original) = self.original_stop_at.take() {
             if let Err(e) = restore_stop_at_line(&self.case_dir, original) {
-                self.final_write_note = Some(format!(
-                    "system/controlDict still says 'stopAt writeNow;' ({e}). Set stopAt back to \
-                     endTime in system/controlDict before resuming."
+                self.final_write_note = Some(ui_text::tr!(
+                    "run_control.session.system_controldict_still_says_stopat",
+                    e = e
                 ));
             }
         }
@@ -1738,7 +1780,10 @@ impl RunSession {
                         Ok(archived) => {
                             if let Some(id) = archived {
                                 let note = archive_note(&id);
-                                self.log_text.push_str(&format!("ORION: {note}\n"));
+                                self.log_text.push_str(&ui_text::tr!(
+                                    "run_control.session.orion",
+                                    note = note
+                                ));
                                 self.archive_note = Some(note);
                             }
                             self.stage = Stage::Decomposing;
@@ -1796,9 +1841,9 @@ impl RunSession {
                     .collect();
                 if !absent.is_empty() {
                     self.discard_incomplete_reconstruct_into_log();
-                    return self.fail_recovery(format!(
-                        "reconstructPar finished but did not write time {} at the case root",
-                        absent.join(", ")
+                    return self.fail_recovery(ui_text::tr!(
+                        "run_control.session.reconstructpar_finished_but_did_not_write",
+                        absent = absent.join(", ")
                     ));
                 }
                 // Issue #84: the recovered times are complete at the case root.
@@ -1813,10 +1858,8 @@ impl RunSession {
                     Ok(archived) => {
                         if let Some(id) = archived {
                             let note = archive_note(&id);
-                            self.log_text.push_str(&format!(
-                                "ORION: {note}
-"
-                            ));
+                            self.log_text
+                                .push_str(&ui_text::tr!("run_control.session.orion", note = note));
                             self.archive_note = Some(note);
                         }
                         self.stage = Stage::Decomposing;
@@ -1834,9 +1877,10 @@ impl RunSession {
                     },
                     &self.installation,
                 ) {
-                    RunFailure::ProgramExited { code, .. } => {
-                        self.fail_recovery(format!("reconstructPar exited with code {code}"))
-                    }
+                    RunFailure::ProgramExited { code, .. } => self.fail_recovery(ui_text::tr!(
+                        "run_control.session.reconstructpar_exited_with_code",
+                        code = code
+                    )),
                     other => self.fail(other),
                 }
             }
@@ -1852,10 +1896,10 @@ impl RunSession {
     /// `processor<N>` folders were not touched, so the results are still there.
     fn fail_recovery(&mut self, cause: String) -> RunEvent {
         let times = self.recovering_times.join(", ");
-        self.fail(RunFailure::StartFailed(format!(
-            "Could not recover the stopped run's results (time {times} exists only in the \
-             processor folders): {cause}. The processor folders were left untouched. Read the \
-             run log for the cause, fix it, then run again."
+        self.fail(RunFailure::StartFailed(ui_text::tr!(
+            "run_control.session.could_not_recover_the_stopped_run",
+            times = times,
+            cause = cause
         )))
     }
 
@@ -1865,9 +1909,10 @@ impl RunSession {
             Some(Ok(0)) => {
                 let case_dir_arg = self.case_dir_arg.clone();
                 let case_dir_arg_for_files = case_dir_arg.clone();
-                self.log_text.push_str(&format!(
-                    "Running {} in parallel on {} processes\n",
-                    self.solver.program, self.num_cores
+                self.log_text.push_str(&ui_text::tr!(
+                    "run_control.session.running_in_parallel_on_processes",
+                    program = self.solver.program,
+                    num_cores = self.num_cores
                 ));
                 let mut args = vec![
                     "-np".to_string(),
@@ -2009,8 +2054,9 @@ impl RunSession {
             return false;
         }
         let text = crate::eta::duration_text(limit.as_secs_f64());
-        self.log_text.push_str(&format!(
-            "ORION: the run reached its wall-time limit of {text}; stopping with a final write\n"
+        self.log_text.push_str(&ui_text::tr!(
+            "run_control.session.orion_the_run_reached_its_wall",
+            text = text
         ));
         tracing::info!("run stopped at its wall-time limit");
         self.wall_time_reached = Some(text);
@@ -2035,13 +2081,14 @@ impl RunSession {
         if used <= limit {
             return false;
         }
-        let text = format!(
-            "it used {} of memory, above its cap of {}",
-            gigabytes_text(used),
-            gigabytes_text(limit)
+        let text = ui_text::tr!(
+            "run_control.session.it_used_of_memory_above_its",
+            used = gigabytes_text(used),
+            limit = gigabytes_text(limit)
         );
-        self.log_text.push_str(&format!(
-            "ORION: the run reached its memory cap ({text}); stopping with a final write\n"
+        self.log_text.push_str(&ui_text::tr!(
+            "run_control.session.orion_the_run_reached_its_memory",
+            text = text
         ));
         tracing::info!("run stopped at its memory cap");
         self.memory_limit_reached = Some(text);
@@ -2064,8 +2111,9 @@ impl RunSession {
         let Some(reason) = new.iter().find_map(|s| guard.check(s)) else {
             return false;
         };
-        self.log_text.push_str(&format!(
-            "ORION: divergence guard: {reason}; stopping the solver without a write\n"
+        self.log_text.push_str(&ui_text::tr!(
+            "run_control.session.orion_divergence_guard_stopping_the",
+            reason = reason
         ));
         tracing::warn!("divergence guard stopped the run: {reason}");
         self.diverged = Some(reason);
@@ -2104,14 +2152,15 @@ impl RunSession {
             return Ok(());
         }
         self.backend.pause().map_err(|e| {
-            format!(
-                "the run could not be paused ({}). It is still running; use Stop to end it.",
-                e.describe()
+            ui_text::tr!(
+                "run_control.session.the_run_could_not_be_paused",
+                describe = e.describe()
             )
         })?;
         self.paused_since = Some(std::time::Instant::now());
-        self.log_text
-            .push_str("ORION: Paused; the solver is frozen until Resume\n");
+        self.log_text.push_str(ui_text::tr!(
+            "run_control.session.orion_paused_the_solver_is_frozen"
+        ));
         Ok(())
     }
 
@@ -2122,15 +2171,16 @@ impl RunSession {
             return Ok(());
         };
         self.backend.unpause().map_err(|e| {
-            format!(
-                "the run could not be resumed ({}). Use Stop to end it, then start it again.",
-                e.describe()
+            ui_text::tr!(
+                "run_control.session.the_run_could_not_be_resumed",
+                describe = e.describe()
             )
         })?;
         self.paused_since = None;
         self.solving_since += since.elapsed();
-        self.log_text
-            .push_str("ORION: Resumed; the solver goes on from where it was paused\n");
+        self.log_text.push_str(ui_text::tr!(
+            "run_control.session.orion_resumed_the_solver_goes_on"
+        ));
         Ok(())
     }
 
@@ -2157,19 +2207,18 @@ impl RunSession {
                 Ok(original) => {
                     self.original_stop_at = Some(original);
                     self.user_final_write = true;
-                    self.log_text.push_str(
-                        "ORION: Stop requested; asked the solver for a final write \
-                         (stopAt writeNow)\n",
-                    );
+                    self.log_text.push_str(ui_text::tr!(
+                        "run_control.session.orion_stop_requested_asked_the_solver"
+                    ));
                     self.stage = Stage::FinalWrite {
                         requested_at: std::time::Instant::now(),
                     };
                     return Ok(());
                 }
                 Err(e) => {
-                    self.stop_note = Some(format!(
-                        "The final write could not be requested ({e}), so the solver was \
-                         stopped at once; it resumes from its last written time directory."
+                    self.stop_note = Some(ui_text::tr!(
+                        "run_control.session.the_final_write_could_not_be_2",
+                        e = e
                     ));
                 }
             }
@@ -2197,13 +2246,16 @@ impl RunSession {
         cancel_result.map_err(|e| {
             let detail = match e {
                 BackendError::Unreachable { distribution } => {
-                    format!("WSL2 distribution '{distribution}' could not be reached")
+                    ui_text::tr!(
+                        "run_control.session.wsl2_distribution_could_not_be_reached",
+                        distribution = distribution
+                    )
                 }
                 BackendError::ProcessError(message) => message,
             };
-            format!(
-                "the solver could not be stopped cleanly ({detail}). Run 'wsl --shutdown' in \
-                 a terminal to end it, then click Resume."
+            ui_text::tr!(
+                "run_control.session.the_solver_could_not_be_stopped",
+                detail = detail
             )
         })
     }
@@ -2235,9 +2287,9 @@ impl RunSession {
         self.process_unconfirmed = false;
         self.mark_failed = false;
         if let Err(e) = wsl2_bridge::clear_unconfirmed(&self.case_dir) {
-            self.log_text.push_str(&format!(
-                "ORION: the unconfirmed-process mark could not be removed ({e}); delete \n                 the file .orion-unconfirmed-process in the case folder
-"
+            self.log_text.push_str(&ui_text::tr!(
+                "run_control.session.orion_the_unconfirmed_process_mark_could",
+                e = e
             ));
         }
     }
@@ -2249,10 +2301,9 @@ impl RunSession {
         match self.backend.force_stop() {
             Ok(()) => true,
             Err(e) => {
-                self.log_text.push_str(&format!(
-                    "ORION: the solver could not be ended: {}. Run 'wsl --shutdown' in a \
-                     terminal to end it, then run the case again\n",
-                    e.describe()
+                self.log_text.push_str(&ui_text::tr!(
+                    "run_control.session.orion_the_solver_could_not_be",
+                    describe = e.describe()
                 ));
                 false
             }
@@ -2262,16 +2313,14 @@ impl RunSession {
     /// Issue #101 review: what a kill means for the case, by what was running.
     fn kill_note(&self, lead: &str) -> String {
         if self.case_dir.join(RECONSTRUCT_MARKER).exists() {
-            format!(
-                "{lead} while it was reconstructing the final time; the half-written time is \
-                 removed and rebuilt from the processor folders. Click Resume to continue."
+            ui_text::tr!(
+                "run_control.session.while_it_was_reconstructing_the_final",
+                lead = lead
             )
         } else {
-            format!(
-                "{lead} before it finished its time step; every earlier time directory is \
-                 intact, but the newest one may have been cut off mid-write: if Resume says it \
-                 cannot read it, delete that time folder (in each processor folder of a \
-                 parallel run) and click Resume again."
+            ui_text::tr!(
+                "run_control.session.before_it_finished_its_time_step",
+                lead = lead
             )
         }
     }
@@ -2306,9 +2355,12 @@ impl RunSession {
             return;
         }
         if self.force_stop_logged() {
-            self.stop_note = Some(self.kill_note("The solver was ended with Kill now"));
-            self.log_text
-                .push_str("ORION: Kill now; ending the solver and everything it started\n");
+            self.stop_note = Some(self.kill_note(ui_text::tr!(
+                "run_control.session.the_solver_was_ended_with_kill"
+            )));
+            self.log_text.push_str(ui_text::tr!(
+                "run_control.session.orion_kill_now_ending_the_solver"
+            ));
         }
         self.stage = Stage::Stopping {
             since,
@@ -2328,8 +2380,9 @@ impl RunSession {
         } else {
             None
         };
-        self.log_text
-            .push_str("ORION: stopping the solver; waiting for it to end\n");
+        self.log_text.push_str(ui_text::tr!(
+            "run_control.session.orion_stopping_the_solver_waiting_for"
+        ));
         self.stage = Stage::Stopping {
             since: now,
             forced_at,
@@ -2353,9 +2406,9 @@ impl RunSession {
             match forced_at {
                 None if since.elapsed() >= self.stop_timeout => {
                     if self.force_stop_logged() {
-                        let lead = format!(
-                            "The solver did not stop within {} s, so it was ended",
-                            self.stop_timeout.as_secs()
+                        let lead = ui_text::tr!(
+                            "run_control.session.the_solver_did_not_stop_within",
+                            as_secs = self.stop_timeout.as_secs()
                         );
                         self.stop_note = Some(self.kill_note(&lead));
                     }
@@ -2371,19 +2424,16 @@ impl RunSession {
                     self.process_unconfirmed = true;
                     let marked = wsl2_bridge::mark_unconfirmed(&self.case_dir);
                     self.stop_note = Some(
-                        "The solver could not be confirmed stopped and may still be running, so \
-                         Resume is off. Starting again now could overwrite what it is still \
-                         writing. Run 'wsl --shutdown' in a terminal to end it, then click \
-                         'Solver is gone' to allow Resume. Clicking it while the solver is still 
-                         alive can corrupt the case."
+                        ui_text::tr!("run_control.session.the_solver_could_not_be_confirmed")
                             .to_string(),
                     );
                     if let Err(e) = marked {
                         self.mark_failed = true;
                         // The case could not be protected: say so, never pretend it is.
                         let note = self.stop_note.get_or_insert_with(String::new);
-                        note.push_str(&format!(
-                            " The case folder could not be marked ({e}), so nothing stops a new \n                             run in it: do not start anything in this case until the solver is \n                             gone."
+                        note.push_str(&ui_text::tr!(
+                            "run_control.session.the_case_folder_could_not_be",
+                            e = e
                         ));
                     }
                 }
@@ -2397,10 +2447,9 @@ impl RunSession {
         if !confirmed {
             // Issue #101 review: the process may still be writing the half-finished time, so it
             // is not touched; the marker stays and the next start cleans it up.
-            self.log_text.push_str(
-                "ORION: the stopped reconstruct could not be confirmed ended, so its \
-                 half-written time was left in place; the next run removes it\n",
-            );
+            self.log_text.push_str(ui_text::tr!(
+                "run_control.session.orion_the_stopped_reconstruct_could_not"
+            ));
             return self.finish_stop(then);
         }
         // Issue #84: a reconstruct that was stopped has ended for good now, so its half-written
@@ -2440,10 +2489,9 @@ impl RunSession {
                 if let Some(h) = self.cleanup_thread.take() {
                     let _ = h.join();
                 }
-                self.log_text.push_str(
-                    "ORION: the half-written reconstructed time could not be checked; the \
-                     next run removes it\n",
-                );
+                self.log_text.push_str(ui_text::tr!(
+                    "run_control.session.orion_the_half_written_reconstructed_time"
+                ));
                 self.finish_stop(then)
             }
         }
@@ -2460,32 +2508,38 @@ impl RunSession {
                         match crate::divergence::set_aside_bad_times(&self.case_dir) {
                             Ok((aside, latest)) => {
                                 let kept = latest.map_or_else(
-                                    || "No good time was written yet.".to_string(),
+                                    || {
+                                        ui_text::tr!(
+                                            "run_control.session.no_good_time_was_written_yet"
+                                        )
+                                        .to_string()
+                                    },
                                     |t| {
-                                        format!(
-                                            "The case resumes from time {t}, the last good one."
+                                        ui_text::tr!(
+                                            "run_control.session.the_case_resumes_from_time_the",
+                                            t = t
                                         )
                                     },
                                 );
                                 let aside = if aside.is_empty() {
                                     String::new()
                                 } else {
-                                    format!(
-                                        " Times holding non-finite values were renamed \
-                                         <time>.diverged: {}.",
-                                        aside.join(", ")
+                                    ui_text::tr!(
+                                        "run_control.session.times_holding_non_finite_values_were",
+                                        aside = aside.join(", ")
                                     )
                                 };
-                                format!(
-                                    "Stopped by the divergence guard: {reason}. {kept}{aside} \
-                                     Lower the time step or the relaxation factors, or check \
-                                     the boundary conditions, then Resume."
+                                ui_text::tr!(
+                                    "run_control.session.stopped_by_the_divergence_guard_lower",
+                                    reason = reason,
+                                    kept = kept,
+                                    aside = aside
                                 )
                             }
-                            Err(e) => format!(
-                                "Stopped by the divergence guard: {reason}. The written times \
-                                 could not be checked for non-finite values ({e}); check the \
-                                 latest time before resuming."
+                            Err(e) => ui_text::tr!(
+                                "run_control.session.stopped_by_the_divergence_guard_the",
+                                reason = reason,
+                                e = e
                             ),
                         },
                     );
@@ -2521,13 +2575,21 @@ impl RunSession {
         }
         match self.stage {
             Stage::Initializing { text, .. } => Some(text),
-            Stage::RecoveringResults => Some("Reconstructing the stopped run's last time"),
-            Stage::Decomposing => Some("Decomposing the case"),
-            Stage::Reconstructing => Some("Reconstructing the final time"),
-            Stage::Stopping { .. } => Some("Stopping the solver"),
-            Stage::Cleaning { .. } => Some("Removing the stopped run's incomplete time"),
+            Stage::RecoveringResults => Some(ui_text::tr!(
+                "run_control.session.reconstructing_the_stopped_run_s_last"
+            )),
+            Stage::Decomposing => Some(ui_text::tr!("run_control.session.decomposing_the_case")),
+            Stage::Reconstructing => Some(ui_text::tr!(
+                "run_control.session.reconstructing_the_final_time"
+            )),
+            Stage::Stopping { .. } => Some(ui_text::tr!("run_control.session.stopping_the_solver")),
+            Stage::Cleaning { .. } => Some(ui_text::tr!(
+                "run_control.session.removing_the_stopped_run_s_incomplete"
+            )),
             // RUN-07: the user's Stop is waiting for the solver's final write.
-            Stage::FinalWrite { .. } if self.user_final_write => Some("Stopping the solver"),
+            Stage::FinalWrite { .. } if self.user_final_write => {
+                Some(ui_text::tr!("run_control.session.stopping_the_solver"))
+            }
             Stage::Solving | Stage::FinalWrite { .. } => None,
         }
     }

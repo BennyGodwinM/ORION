@@ -32,9 +32,9 @@ impl AxisSystem {
 
     pub fn label(self) -> &'static str {
         match self {
-            AxisSystem::Body => "Body axes",
-            AxisSystem::Stability => "Stability axes",
-            AxisSystem::Wind => "Wind axes",
+            AxisSystem::Body => ui_text::tr!("post_processing.axis_systems.body_axes"),
+            AxisSystem::Stability => ui_text::tr!("post_processing.axis_systems.stability_axes"),
+            AxisSystem::Wind => ui_text::tr!("post_processing.axis_systems.wind_axes"),
         }
     }
 

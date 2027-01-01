@@ -51,8 +51,17 @@ impl TimeStepQuantity {
                 index,
                 component,
             } => match component {
-                Some(c) => format!("{field}[{c}] at probe {index}"),
-                None => format!("{field} at probe {index}"),
+                Some(c) => ui_text::tr!(
+                    "numerical_trust.time_step_study.at_probe",
+                    field = field,
+                    c = c,
+                    index = index
+                ),
+                None => ui_text::tr!(
+                    "numerical_trust.time_step_study.at_probe_2",
+                    field = field,
+                    index = index
+                ),
             },
         }
     }
@@ -70,16 +79,25 @@ impl TimeStepQuantity {
                     .into_iter()
                     .next()
                     .ok_or_else(|| {
-                        format!("wrote no probes output for {field}; add a probe in Case Setup")
+                        ui_text::tr!(
+                            "numerical_trust.time_step_study.wrote_no_probes_output_for_add",
+                            field = field
+                        )
                     })?;
                 let history = post_processing::probes::read_probe_set(&set, field)?;
                 let signal = history.signal(*index, *component).ok_or_else(|| {
-                    format!("has no probe {index} for {field}; pick a probe the case has")
+                    ui_text::tr!(
+                        "numerical_trust.time_step_study.has_no_probe_for_pick_a",
+                        index = index,
+                        field = field
+                    )
                 })?;
-                signal
-                    .last()
-                    .copied()
-                    .ok_or_else(|| format!("wrote no {field} probe values; run the case again"))
+                signal.last().copied().ok_or_else(|| {
+                    ui_text::tr!(
+                        "numerical_trust.time_step_study.wrote_no_probe_values_run_the",
+                        field = field
+                    )
+                })
             }
         }
     }
@@ -123,36 +141,45 @@ impl TimeStepResult {
 
     /// The report text, first line the heading.
     pub fn lines(&self) -> Vec<String> {
-        let mut lines = vec![format!("Time-step convergence study: {}", self.quantity)];
+        let mut lines = vec![ui_text::tr!(
+            "numerical_trust.time_step_study.time_step_convergence_study",
+            quantity = self.quantity
+        )];
         for (name, (dt, v)) in CASE_NAMES
             .iter()
             .zip(self.time_steps.iter().zip(self.values.iter()))
         {
-            lines.push(format!("  {name}: time step {dt} s, value {v}"));
+            lines.push(ui_text::tr!(
+                "numerical_trust.time_step_study.time_step_s_value",
+                name = name,
+                dt = dt,
+                v = v
+            ));
         }
-        lines.push(format!(
-            "  observed order {:.4}, extrapolated value {:.6e}, time-step GCI (fine) {:.4} %",
-            self.gci.p,
-            self.gci.phi_ext,
-            100.0 * self.gci.gci_fine21
+        lines.push(ui_text::tr!(
+            "numerical_trust.time_step_study.observed_order_extrapolated_value_time",
+            p = format!("{:.4}", self.gci.p),
+            phi_ext = format!("{:.6e}", self.gci.phi_ext),
+            gci_fine21 = format!("{:.4}", 100.0 * self.gci.gci_fine21)
         ));
         match (self.scheme_order, self.order_difference_percent()) {
             (Some(order), Some(diff)) => {
-                lines.push(format!(
-                    "  time scheme {} (order {order}): observed order differs by {diff:.1} %",
-                    self.scheme
+                lines.push(ui_text::tr!(
+                    "numerical_trust.time_step_study.time_scheme_order_observed_order_differs",
+                    scheme = self.scheme,
+                    order = order,
+                    diff = format!("{:.1}", diff)
                 ));
                 if diff > ORDER_TOLERANCE_PERCENT {
-                    lines.push(format!(
-                        "  Warning: the observed order is more than {ORDER_TOLERANCE_PERCENT} % \
-                         from the scheme order, so the runs are not in the asymptotic range. \
-                         Make the finest time step smaller and run the study again."
+                    lines.push(ui_text::tr!(
+                        "numerical_trust.time_step_study.warning_the_observed_order_is_more",
+                        ORDER_TOLERANCE_PERCENT = ORDER_TOLERANCE_PERCENT
                     ));
                 }
             }
-            _ => lines.push(format!(
-                "  time scheme {}: its order is not known, so the observed order is not checked",
-                self.scheme
+            _ => lines.push(ui_text::tr!(
+                "numerical_trust.time_step_study.time_scheme_its_order_is_not",
+                scheme = self.scheme
             )),
         }
         lines
@@ -178,21 +205,32 @@ pub fn scheme_order(scheme: &str) -> Option<f64> {
 
 /// The `ddtSchemes default` of a case's `system/fvSchemes`.
 pub fn read_time_scheme(case_dir: &Path) -> Result<String, String> {
-    let text = std::fs::read_to_string(case_dir.join("system").join("fvSchemes"))
-        .map_err(|_| "has no readable system/fvSchemes".to_string())?;
-    let start = text
-        .find("ddtSchemes")
-        .ok_or_else(|| "system/fvSchemes has no ddtSchemes".to_string())?;
+    let text =
+        std::fs::read_to_string(case_dir.join("system").join("fvSchemes")).map_err(|_| {
+            ui_text::tr!("numerical_trust.time_step_study.has_no_readable_system_fvschemes")
+                .to_string()
+        })?;
+    let start = text.find("ddtSchemes").ok_or_else(|| {
+        ui_text::tr!("numerical_trust.time_step_study.system_fvschemes_has_no_ddtschemes")
+            .to_string()
+    })?;
     let block = &text[start..];
-    let open = block.find('{').ok_or("ddtSchemes has no block")?;
-    let close = block.find('}').ok_or("ddtSchemes block is not closed")?;
+    let open = block.find('{').ok_or(ui_text::tr!(
+        "numerical_trust.time_step_study.ddtschemes_has_no_block"
+    ))?;
+    let close = block.find('}').ok_or(ui_text::tr!(
+        "numerical_trust.time_step_study.ddtschemes_block_is_not_closed"
+    ))?;
     block[open + 1..close]
         .lines()
         .map(str::trim)
         .find_map(|l| l.strip_prefix("default"))
         .map(|v| v.trim().trim_end_matches(';').trim().to_string())
         .filter(|v| !v.is_empty())
-        .ok_or_else(|| "ddtSchemes has no default scheme".to_string())
+        .ok_or_else(|| {
+            ui_text::tr!("numerical_trust.time_step_study.ddtschemes_has_no_default_scheme")
+                .to_string()
+        })
 }
 
 /// A top-level `key value;` entry of a dictionary text.
@@ -249,23 +287,27 @@ pub fn prepare_time_step_study(
     ratio: f64,
 ) -> Result<TimeStepStudy, String> {
     if !(fine_dt.is_finite() && fine_dt > 0.0) {
-        return Err(format!(
-            "the finest time step {fine_dt} is not a positive number; enter one such as 0.001"
+        return Err(ui_text::tr!(
+            "numerical_trust.time_step_study.the_finest_time_step_is_not",
+            fine_dt = fine_dt
         ));
     }
     if !(ratio.is_finite() && ratio > 1.0) {
-        return Err(format!(
-            "the time-step ratio {ratio} is not above 1; use 2 (the default) or another ratio \
-             above 1"
+        return Err(ui_text::tr!(
+            "numerical_trust.time_step_study.the_time_step_ratio_is_not",
+            ratio = ratio
         ));
     }
     let control =
         std::fs::read_to_string(base_case.join("system").join("controlDict")).map_err(|_| {
-            "the case has no readable system/controlDict; open a complete case".to_string()
+            ui_text::tr!("numerical_trust.time_step_study.the_case_has_no_readable_system")
+                .to_string()
         })?;
     let end_time: f64 = entry(&control, "endTime")
         .and_then(|v| v.parse().ok())
-        .ok_or("system/controlDict has no numeric endTime; set one in Case Setup")?;
+        .ok_or(ui_text::tr!(
+            "numerical_trust.time_step_study.system_controldict_has_no_numeric_endtime"
+        ))?;
     let start_time: f64 = entry(&control, "startTime")
         .and_then(|v| v.parse().ok())
         .unwrap_or(0.0);
@@ -273,10 +315,10 @@ pub fn prepare_time_step_study(
     let span = end_time - start_time;
     let steps = span / time_steps[2];
     if !(steps >= 1.0 && (steps - steps.round()).abs() < 1e-6) {
-        return Err(format!(
-            "the run length {span} s is not a whole number of the coarsest time step {} s; \
-             change the end time or the finest time step so that it is",
-            time_steps[2]
+        return Err(ui_text::tr!(
+            "numerical_trust.time_step_study.the_run_length_s_is_not",
+            span = span,
+            time_steps = time_steps[2]
         ));
     }
     let scheme = read_time_scheme(base_case)?;
@@ -284,17 +326,31 @@ pub fn prepare_time_step_study(
     let mut cases: Vec<PathBuf> = Vec::new();
     for (name, dt) in CASE_NAMES.iter().zip(time_steps) {
         let dir = folder.join(name);
-        copy_case(base_case, &dir, true, &cancelled)
-            .map_err(|e| format!("could not copy the case for {name}: {e}"))?;
+        copy_case(base_case, &dir, true, &cancelled).map_err(|e| {
+            ui_text::tr!(
+                "numerical_trust.time_step_study.could_not_copy_the_case_for",
+                name = name,
+                e = e
+            )
+        })?;
         let path = dir.join("system").join("controlDict");
-        let text = std::fs::read_to_string(&path)
-            .map_err(|_| format!("could not read the copied controlDict of {name}"))?;
+        let text = std::fs::read_to_string(&path).map_err(|_| {
+            ui_text::tr!(
+                "numerical_trust.time_step_study.could_not_read_the_copied_controldict",
+                name = name
+            )
+        })?;
         let text = set_entries(
             &text,
             &[("deltaT", format!("{dt}")), ("adjustTimeStep", "no".into())],
         );
-        std::fs::write(&path, text)
-            .map_err(|e| format!("could not write the controlDict of {name}: {e}"))?;
+        std::fs::write(&path, text).map_err(|e| {
+            ui_text::tr!(
+                "numerical_trust.time_step_study.could_not_write_the_controldict_of",
+                name = name,
+                e = e
+            )
+        })?;
         cases.push(dir);
     }
     Ok(TimeStepStudy {
@@ -319,7 +375,12 @@ pub fn time_step_result(
             .map_err(|why| format!("{} {why}", CASE_NAMES[i]))?;
     }
     let gci = compute_gci_from_spacings(study.time_steps, values, SAFETY_FACTOR_THREE_GRID)
-        .map_err(|e| format!("the time-step study has no result: {e}"))?;
+        .map_err(|e| {
+            ui_text::tr!(
+                "numerical_trust.time_step_study.the_time_step_study_has_no",
+                e = e
+            )
+        })?;
     Ok(TimeStepResult {
         quantity: quantity.label(),
         time_steps: study.time_steps,
@@ -344,12 +405,17 @@ pub fn run_time_step_study(
         tracing::info!("Time-step study: {name}: solving");
         let mut session = RunSession::start(installation, dir, make_backend(), num_cores).map_err(
             |e| match e {
-                wsl2_bridge::BackendError::Unreachable { distribution } => format!(
-                    "{name}: the solver could not start (WSL2 distribution '{distribution}' was \
-                     not found); choose a distribution in Settings > OpenFOAM"
+                wsl2_bridge::BackendError::Unreachable { distribution } => ui_text::tr!(
+                    "numerical_trust.time_step_study.the_solver_could_not_start_wsl2",
+                    name = name,
+                    distribution = distribution
                 ),
                 wsl2_bridge::BackendError::ProcessError(msg) => {
-                    format!("{name}: the solver could not start ({msg})")
+                    ui_text::tr!(
+                        "numerical_trust.time_step_study.the_solver_could_not_start",
+                        name = name,
+                        msg = msg
+                    )
                 }
             },
         )?;
@@ -360,15 +426,19 @@ pub fn run_time_step_study(
                     session.poll();
                     std::thread::sleep(std::time::Duration::from_millis(20));
                 }
-                return Err("the time-step study was cancelled".into());
+                return Err(ui_text::tr!(
+                    "numerical_trust.time_step_study.the_time_step_study_was_cancelled"
+                )
+                .into());
             }
             session.poll();
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         let _ = std::fs::write(dir.join("run.log"), session.log_text());
         if !matches!(session.status, RunStatus::Converged | RunStatus::Finished) {
-            return Err(format!(
-                "{name}: the solver run failed; open its run.log to see why"
+            return Err(ui_text::tr!(
+                "numerical_trust.time_step_study.the_solver_run_failed_open_its",
+                name = name
             ));
         }
         tracing::info!("Time-step study: {name}: done");

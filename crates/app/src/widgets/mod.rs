@@ -14,12 +14,12 @@ pub mod unconfirmed_banner;
 
 /// UIX-06: the hover text of a box the user types into, from its label.
 pub fn enter_hover(label: &str) -> String {
-    format!("Enter the {}", mid_sentence(label))
+    ui_text::tr!("widgets.enter_the", label = mid_sentence(label))
 }
 
 /// UIX-06: the hover text of a list the user picks from, from its label.
 pub fn choose_hover(label: &str) -> String {
-    format!("Choose the {}", mid_sentence(label))
+    ui_text::tr!("widgets.choose_the", label = mid_sentence(label))
 }
 
 /// `label` as it reads inside a sentence: the first capital lowered, unless the first word is an

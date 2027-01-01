@@ -1,0 +1,1 @@
+altitude_must_be_between_0_m = "Altitude must be between 0 m and {max_m} m (the {label} table's range). Enter an altitude in that range."

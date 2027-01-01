@@ -49,7 +49,7 @@ fn a_forced_crash_asks_before_anything_is_saved() {
     prompt.check(&app_dir);
     texts(&ctx, &mut prompt, vec![]);
     let shown = texts(&ctx, &mut prompt, vec![]);
-    for part in ["ORION crashed earlier", SAVE_LABEL, LATER_LABEL] {
+    for part in ["ORION crashed earlier", SAVE_LABEL.get(), LATER_LABEL.get()] {
         assert!(shown.contains(part), "{shown}");
     }
     let escape = egui::Event::Key {

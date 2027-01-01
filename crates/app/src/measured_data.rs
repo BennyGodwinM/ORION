@@ -61,8 +61,11 @@ impl Pedigree {
             ("source", &self.source),
             ("citation", &self.citation),
             ("date", &self.date),
+            // not-ui-text: measured data file keys
             ("measurement uncertainty", &self.uncertainty),
+            // not-ui-text: measured data file keys
             ("test conditions", &self.conditions),
+            // not-ui-text: measured data file keys
             ("distribution statement", &self.distribution),
         ]
     }
@@ -79,7 +82,12 @@ impl Pedigree {
     /// The mark every plot and report that uses the data set carries; `None` for a full pedigree.
     pub fn mark(&self) -> Option<String> {
         let missing = self.missing();
-        (!missing.is_empty()).then(|| format!("Missing pedigree: {}", missing.join(", ")))
+        (!missing.is_empty()).then(|| {
+            ui_text::tr!(
+                "measured_data.missing_pedigree",
+                missing = missing.join(", ")
+            )
+        })
     }
 
     /// The pedigree as `# ` comment lines for an export: the items given, then the mark.
@@ -114,7 +122,10 @@ impl MeasuredTable {
     /// pedigree item given, then the missing-pedigree mark when any item is missing (none for
     /// a full pedigree).
     pub fn pedigree_report_lines(&self) -> Vec<String> {
-        let mut lines = vec![format!("Measured data set {}:", self.file_name)];
+        let mut lines = vec![ui_text::tr!(
+            "measured_data.measured_data_set",
+            value = self.file_name
+        )];
         lines.extend(
             self.pedigree
                 .comment_lines()
@@ -144,33 +155,31 @@ pub fn parse_measured(text: &str, file_name: &str) -> Result<MeasuredTable, Stri
         .filter(|(_, l)| !l.is_empty() && !l.starts_with('#'))
         .collect();
     let Some(&(_, first)) = lines.first() else {
-        return Err("it has no data. Give one header line, then one line per point".into());
+        return Err(ui_text::tr!("measured_data.it_has_no_data_give_one").into());
     };
     let separator = [',', ';', '\t'].into_iter().find(|c| first.contains(*c));
     let head = fields(first, separator);
     let numeric = |f: &[String]| f.iter().all(|v| v.parse::<f64>().is_ok());
     let (columns, body) = if numeric(&head) {
-        let names = (1..=head.len()).map(|i| format!("column {i}")).collect();
+        let names = (1..=head.len())
+            .map(|i| ui_text::tr!("measured_data.column", i = i))
+            .collect();
         (names, &lines[..])
     } else {
         (head, &lines[1..])
     };
     if columns.len() < 2 {
-        return Err(
-            "it has fewer than two columns. Give the parameter and the coefficient as \
-                    two columns"
-                .into(),
-        );
+        return Err(ui_text::tr!("measured_data.it_has_fewer_than_two_columns").into());
     }
     let mut rows = Vec::with_capacity(body.len());
     for &(number, line) in body {
         let f = fields(line, separator);
         if f.len() != columns.len() {
-            return Err(format!(
-                "line {number} has {} values where the header has {} columns. Give every line \
-                 one value per column",
-                f.len(),
-                columns.len()
+            return Err(ui_text::tr!(
+                "measured_data.line_has_values_where_the_header",
+                number = number,
+                f = f.len(),
+                columns = columns.len()
             ));
         }
         let values = f
@@ -178,12 +187,12 @@ pub fn parse_measured(text: &str, file_name: &str) -> Result<MeasuredTable, Stri
             .map(|v| v.parse::<f64>().ok().filter(|x| x.is_finite()))
             .collect::<Option<Vec<f64>>>()
             .ok_or_else(|| {
-                format!("line {number} has a value that is not a number. Fix or remove that line")
+                ui_text::tr!("measured_data.line_has_a_value_that_is", number = number)
             })?;
         rows.push(values);
     }
     if rows.is_empty() {
-        return Err("it has a header but no data lines. Add one line per measured point".into());
+        return Err(ui_text::tr!("measured_data.it_has_a_header_but_no").into());
     }
     Ok(MeasuredTable {
         pedigree: Pedigree::from_comments(text),
@@ -225,12 +234,13 @@ impl MeasuredTable {
             _ if self.columns.len() == 2 => (0, 1),
             (xi, _) => {
                 let missing = if xi.is_none() { x } else { y };
-                return Err(format!(
-                    "{} has no column named '{missing}' (its columns are {}). Name its columns \
-                     after the plotted parameter and coefficient ({x}, {y}), or keep only those \
-                     two columns.",
-                    self.file_name,
-                    self.columns.join(", ")
+                return Err(ui_text::tr!(
+                    "measured_data.has_no_column_named_its_columns",
+                    value = self.file_name,
+                    missing = missing,
+                    columns = self.columns.join(", "),
+                    x = x,
+                    y = y
                 ));
             }
         };
@@ -310,6 +320,7 @@ pub fn validation_of(
         .map(|c| numerical_trust::asme_vv20::compare(c, row.measured, parts))
 }
 
+// not-ui-text-block: CSV header
 /// The difference table as CSV; with `parts` (FAA-03) two more columns hold the validation
 /// uncertainty and `yes` or `no` for whether the comparison error is within it.
 pub fn differences_csv_with(

@@ -63,14 +63,14 @@ mod ffi {
 
 fn usage() -> ExitCode {
     eprintln!(
-        "Error: invalid arguments. Usage: orion-step tessellate <file.step> --tolerance-mm <mm> \
-         [--angle-deg <deg>] --out <surface.stl> | orion-step write-reference <file.step> \
-         [--schema AP203|AP214|AP242|IGES] [--unit MM|M|INCH] | orion-step --version"
+        "{}",
+        ui_text::tr!("step_import.bin.orion_step.error_invalid_arguments_usage_orion_step")
     );
     ExitCode::from(2)
 }
 
 fn fail(problem: &str) -> ExitCode {
+    // not-ui-text: "Error: " prefix is parsed by step-import
     eprintln!("Error: {problem}.");
     ExitCode::from(1)
 }
@@ -87,6 +87,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("--version") => {
+            // not-ui-text: parseable --version output
             println!("orion-step v{}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
@@ -140,10 +141,15 @@ fn tessellate(args: &[String]) -> ExitCode {
         step_import::weld_tracked(&t.nodes, &t.triangles, (size_mm * 1e-6).max(1e-9));
     let bodies = step_import::body_runs(&t.body_names, &t.triangle_body, &kept);
     if mesh.triangles.is_empty() {
-        return fail("OpenCASCADE made no triangles for this file");
+        return fail(ui_text::tr!(
+            "step_import.bin.orion_step.opencascade_made_no_triangles_for_this"
+        ));
     }
     if let Err(e) = geometry::stl::write(&mesh, &out) {
-        return fail(&format!("could not write the tessellated surface ({e})"));
+        return fail(&ui_text::tr!(
+            "step_import.bin.orion_step.could_not_write_the_tessellated_surface",
+            e = e
+        ));
     }
     let report = step_import::StepReport {
         faces: t.face_count,

@@ -11,18 +11,15 @@ use crate::widgets::group::GroupExt;
 use egui::Ui;
 use post_processing::axis_systems::AxisSystem;
 
+// not-ui-text: section name, matched with options.csv
 pub const HEADING: &str = "Stability and control derivatives";
-pub const COMPUTE_LABEL: &str = "Compute derivatives";
-pub const EXPORT_LABEL: &str = "Export derivatives (CSV)…";
-pub const NO_SWEEP_TEXT: &str = "A derivative needs a study that varies a parameter. Add a \
-    parameter to the study matrix (angle of attack, sideslip or a control deflection) and run \
-    the study.";
-pub const NOT_COMPUTED_TEXT: &str = "No derivatives computed yet. Choose the swept parameter \
-    and press Compute derivatives.";
-pub const NO_AXES_TEXT: &str = "Choose at least one axis system (body, stability or wind), then \
-    press Compute derivatives again.";
+pub const COMPUTE_LABEL: ui_text::Text = ui_text::text!("study_derivatives.compute_label");
+pub const EXPORT_LABEL: ui_text::Text = ui_text::text!("study_derivatives.export_label");
+pub const NO_SWEEP_TEXT: ui_text::Text = ui_text::text!("study_derivatives.no_sweep_text");
+pub const NOT_COMPUTED_TEXT: ui_text::Text = ui_text::text!("study_derivatives.not_computed_text");
+pub const NO_AXES_TEXT: ui_text::Text = ui_text::text!("study_derivatives.no_axes_text");
 /// What the angle drop-downs say for "this parameter is not in the study" (the angle is 0).
-pub const NO_PARAMETER: &str = "(none, 0°)";
+pub const NO_PARAMETER: ui_text::Text = ui_text::text!("study_derivatives.no_parameter");
 
 /// The panel's inputs and its last result.
 #[derive(Clone, Debug, PartialEq)]
@@ -118,7 +115,9 @@ impl DerivativePanel {
         self.result = Some(
             derivatives(r, &request)
                 .map(|groups| (request, groups))
-                .map_err(|e| format!("Could not compute the derivatives: {e}.")),
+                .map_err(|e| {
+                    ui_text::tr!("study_derivatives.could_not_compute_the_derivatives", e = e)
+                }),
         );
     }
 
@@ -155,23 +154,23 @@ impl DerivativePanel {
                     ui.colored_label(error, e.as_str());
                 }
                 Some(Ok((request, groups))) => {
-                    ui.label(format!(
-                        "Derivatives with respect to {} ({}); the stability and wind axes \
-                             are fixed at alpha0 = {} deg, beta0 = {} deg. Forces are positive \
-                             along the axis named, moments follow the right-hand rule.",
-                        request.sweep,
-                        request
+                    ui.label(ui_text::tr!(
+                        "study_derivatives.derivatives_with_respect_to_the_stability",
+                        sweep = request.sweep,
+                        value = request
                             .axes
                             .iter()
                             .map(|a| format!("{a:?}").to_lowercase())
                             .collect::<Vec<_>>()
                             .join(", "),
-                        request.alpha0_deg,
-                        request.beta0_deg
+                        alpha0_deg = request.alpha0_deg,
+                        beta0_deg = request.beta0_deg
                     ));
                     if ui
                         .button(EXPORT_LABEL)
-                        .on_hover_text("Save the derivatives table as a CSV file")
+                        .on_hover_text(ui_text::tr!(
+                            "study_derivatives.save_the_derivatives_table_as_a"
+                        ))
                         .clicked()
                     {
                         self.export_request = true;
@@ -198,20 +197,28 @@ impl DerivativePanel {
                     String::new(),
                     NO_PARAMETER,
                 )
-                .on_hover_text("Use no parameter for this angle");
+                .on_hover_text(ui_text::tr!(
+                    "study_derivatives.use_no_parameter_for_this_angle"
+                ));
                 for p in &r.parameter_names {
                     crate::widgets::selectable::selectable_value(ui, value, p.clone(), p.as_str())
-                        .on_hover_text(format!("Read the angle from the parameter {p}"));
+                        .on_hover_text(ui_text::tr!(
+                            "study_derivatives.read_the_angle_from_the_parameter",
+                            p = p
+                        ));
                 }
             })
             .response
-            .on_hover_text(format!("{label}: the parameter that holds this angle"))
+            .on_hover_text(ui_text::tr!(
+                "study_derivatives.the_parameter_that_holds_this_angle",
+                label = label
+            ))
             .labelled_by(l.id);
     }
 
     fn render_inputs(&mut self, ui: &mut Ui, r: &StudyResults) {
         ui.horizontal_wrapped(|ui| {
-            let l = ui.label("Swept parameter");
+            let l = ui.label(ui_text::tr!("study_derivatives.swept_parameter"));
             egui::ComboBox::from_id_source("study_derivatives_sweep")
                 .selected_text(self.sweep.as_str())
                 .show_ui(ui, |ui| {
@@ -222,52 +229,73 @@ impl DerivativePanel {
                             p.clone(),
                             p.as_str(),
                         )
-                        .on_hover_text(format!("Take derivatives along the parameter {p}"));
+                        .on_hover_text(ui_text::tr!(
+                            "study_derivatives.take_derivatives_along_the_parameter",
+                            p = p
+                        ));
                     }
                 })
                 .response
-                .on_hover_text("The swept parameter the derivatives are taken against")
+                .on_hover_text(ui_text::tr!(
+                    "study_derivatives.the_swept_parameter_the_derivatives_are"
+                ))
                 .labelled_by(l.id);
             Self::param_combo(
                 ui,
                 "study_derivatives_alpha",
-                "Angle of attack from",
+                ui_text::tr!("study_derivatives.angle_of_attack_from"),
                 &mut self.alpha_param,
                 r,
             );
             Self::param_combo(
                 ui,
                 "study_derivatives_beta",
-                "Sideslip from",
+                ui_text::tr!("study_derivatives.sideslip_from"),
                 &mut self.beta_param,
                 r,
             );
         });
         ui.horizontal_wrapped(|ui| {
-            let l = ui.label("Reference alpha0 (deg)");
+            let l = ui.label(ui_text::tr!("study_derivatives.reference_alpha0_deg"));
             ui.add(egui::DragValue::new(&mut self.alpha0_deg).speed(0.1))
                 .labelled_by(l.id)
-                .on_hover_text("Angle of attack at which derivatives are taken");
-            let l = ui.label("beta0 (deg)");
+                .on_hover_text(ui_text::tr!(
+                    "study_derivatives.angle_of_attack_at_which_derivatives"
+                ));
+            let l = ui.label(ui_text::tr!("study_derivatives.beta0_deg"));
             ui.add(egui::DragValue::new(&mut self.beta0_deg).speed(0.1))
                 .labelled_by(l.id)
-                .on_hover_text("Sideslip angle at which derivatives are taken");
-            ui.label("Axes");
-            ui.checkbox(&mut self.body, "Body")
-                .on_hover_text("Report forces and moments in body axes");
-            ui.checkbox(&mut self.stability, "Stability")
-                .on_hover_text("Report forces and moments in stability axes");
-            ui.checkbox(&mut self.wind, "Wind")
-                .on_hover_text("Report forces and moments in wind axes");
+                .on_hover_text(ui_text::tr!(
+                    "study_derivatives.sideslip_angle_at_which_derivatives_are"
+                ));
+            ui.label(ui_text::tr!("study_derivatives.axes"));
+            ui.checkbox(&mut self.body, ui_text::tr!("study_derivatives.body"))
+                .on_hover_text(ui_text::tr!(
+                    "study_derivatives.report_forces_and_moments_in_body"
+                ));
+            ui.checkbox(
+                &mut self.stability,
+                ui_text::tr!("study_derivatives.stability"),
+            )
+            .on_hover_text(ui_text::tr!(
+                "study_derivatives.report_forces_and_moments_in_stability"
+            ));
+            ui.checkbox(&mut self.wind, ui_text::tr!("study_derivatives.wind"))
+                .on_hover_text(ui_text::tr!(
+                    "study_derivatives.report_forces_and_moments_in_wind"
+                ));
         });
         ui.horizontal(|ui| {
             if ui
                 .button(COMPUTE_LABEL)
-                .on_hover_text("Work out the stability derivatives from the finished cases")
+                .on_hover_text(ui_text::tr!(
+                    "study_derivatives.work_out_the_stability_derivatives_from"
+                ))
                 .clicked()
             {
                 self.compute(r);
             }
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "study.derivatives");
         });
     }
@@ -283,13 +311,13 @@ impl DerivativePanel {
                         .striped(true)
                         .show(ui, |ui| {
                             for h in [
-                                "Axes",
-                                "Derivative",
-                                "Meaning",
-                                "Per degree",
-                                "Per radian",
-                                "Points",
-                                "Largest residual",
+                                ui_text::tr!("study_derivatives.axes"),
+                                ui_text::tr!("study_derivatives.derivative"),
+                                ui_text::tr!("study_derivatives.meaning"),
+                                ui_text::tr!("study_derivatives.per_degree"),
+                                ui_text::tr!("study_derivatives.per_radian"),
+                                ui_text::tr!("study_derivatives.points"),
+                                ui_text::tr!("study_derivatives.largest_residual"),
                             ] {
                                 ui.strong(h);
                             }

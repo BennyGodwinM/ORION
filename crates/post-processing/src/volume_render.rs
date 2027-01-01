@@ -48,9 +48,15 @@ impl OpacityMode {
 
     pub fn label(self) -> &'static str {
         match self {
-            OpacityMode::HighOpaque => "High values opaque",
-            OpacityMode::LowOpaque => "Low values opaque",
-            OpacityMode::MiddleOpaque => "Middle values opaque",
+            OpacityMode::HighOpaque => {
+                ui_text::tr!("post_processing.volume_render.high_values_opaque")
+            }
+            OpacityMode::LowOpaque => {
+                ui_text::tr!("post_processing.volume_render.low_values_opaque")
+            }
+            OpacityMode::MiddleOpaque => {
+                ui_text::tr!("post_processing.volume_render.middle_values_opaque")
+            }
         }
     }
 
@@ -201,13 +207,15 @@ pub fn build_grid(
     mesh.check()?;
     let cells = mesh.cell_count();
     if cells == 0 || mesh.points.is_empty() {
-        return Err("The mesh has no cells. Mesh the case, then render again.".to_string());
+        return Err(
+            ui_text::tr!("post_processing.volume_render.the_mesh_has_no_cells_mesh").to_string(),
+        );
     }
     if cell_values.len() < cells {
-        return Err(format!(
-            "The field holds {} values but the mesh has {cells} cells. Reload the results, then \
-             render again.",
-            cell_values.len()
+        return Err(ui_text::tr!(
+            "post_processing.volume_render.the_field_holds_values_but_the",
+            cell_values = cell_values.len(),
+            cells = cells
         ));
     }
     let resolution = resolution.clamp(2, MAX_RESOLUTION);
@@ -221,7 +229,9 @@ pub fn build_grid(
     let extent = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
     let longest = extent[0].max(extent[1]).max(extent[2]);
     if longest <= 0.0 || !longest.is_finite() {
-        return Err("The mesh has no extent. Check the case's points file.".to_string());
+        return Err(
+            ui_text::tr!("post_processing.volume_render.the_mesh_has_no_extent_check").to_string(),
+        );
     }
     let h = longest / resolution as f64;
     let dims = [0, 1, 2].map(|a| ((extent[a] / h).round() as usize).clamp(1, resolution));

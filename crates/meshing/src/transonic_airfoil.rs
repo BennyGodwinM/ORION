@@ -53,17 +53,10 @@ impl TransonicSolver {
     pub fn help(self) -> &'static str {
         match self {
             TransonicSolver::DensityBased => {
-                "Density-based (rhoCentralFoam): central fluxes made for shocks. It is \
-                 explicit, so the smallest cell and the speed of sound set its time step. \
-                 Choose it for strong shocks and supersonic flow, and when the shock position \
-                 must be right on a modest mesh."
+                ui_text::tr!("meshing.transonic_airfoil.density_based_rhocentralfoam_central")
             }
             TransonicSolver::PressureBased => {
-                "Pressure-based (rhoPimpleFoam, transonic): the pressure equation carries the \
-                 flow's convection, so it captures shocks. It is implicit and takes larger time \
-                 steps. Choose it for mostly subsonic flow with local shocks. It smears the shock \
-                 and loses lift on a coarse mesh. On this case it needed three times the cells of \
-                 the density-based solver to place the shock within 2 percent of the chord."
+                ui_text::tr!("meshing.transonic_airfoil.pressure_based_rhopimplefoam_transonic")
             }
         }
     }
@@ -125,6 +118,7 @@ impl TransonicAirfoilSpec {
     pub fn gas(&self) -> GasModel {
         let m = case_writer::gas_properties::AIR_MOL_WEIGHT;
         GasModel::perfect_gas(
+            // not-ui-text: gas model name saved with the case
             "inviscid air, gamma 1.4",
             m,
             3.5 * RR / m,
@@ -151,32 +145,43 @@ impl TransonicAirfoilSpec {
     pub fn problems(&self) -> Vec<String> {
         let mut out = Vec::new();
         if !(self.mach > 0.5 && self.mach < 1.0) {
-            out.push(format!(
-                "Mach {} is not transonic. Enter a freestream Mach number from 0.5 to 1.",
-                self.mach
+            out.push(ui_text::tr!(
+                "meshing.transonic_airfoil.mach_is_not_transonic_enter_a",
+                mach = self.mach
             ));
         }
         if self.alpha_deg.is_nan() || self.alpha_deg.abs() > 10.0 {
-            out.push(
-                "The angle of attack must be within 10 degrees. Enter a smaller angle.".into(),
-            );
+            out.push(ui_text::tr!("meshing.transonic_airfoil.the_angle_of_attack_must_be").into());
         }
         for (v, what) in [
-            (self.pressure_pa, "The freestream pressure"),
-            (self.temperature_k, "The freestream temperature"),
-            (self.transits, "The run length in chord transits"),
+            (
+                self.pressure_pa,
+                ui_text::tr!("meshing.transonic_airfoil.the_freestream_pressure"),
+            ),
+            (
+                self.temperature_k,
+                ui_text::tr!("meshing.transonic_airfoil.the_freestream_temperature"),
+            ),
+            (
+                self.transits,
+                ui_text::tr!("meshing.transonic_airfoil.the_run_length_in_chord_transits"),
+            ),
         ] {
             if !(v > 0.0 && v.is_finite()) {
-                out.push(format!("{what} must be above 0. Enter a positive value."));
+                out.push(ui_text::tr!(
+                    "meshing.transonic_airfoil.must_be_above_0_enter_a",
+                    what = what
+                ));
             }
         }
         if !(self.max_courant > 0.0 && self.max_courant <= 5.0) {
-            out.push("The Courant limit must be above 0 and at most 5. Enter 0.5.".into());
+            out.push(
+                ui_text::tr!("meshing.transonic_airfoil.the_courant_limit_must_be_above").into(),
+            );
         }
         if self.solver == TransonicSolver::DensityBased && self.max_courant > 0.5 {
             out.push(
-                "rhoCentralFoam is explicit and unstable above a Courant number of about 0.5. \
-                 Enter 0.5 or less."
+                ui_text::tr!("meshing.transonic_airfoil.rhocentralfoam_is_explicit_and_unstable")
                     .into(),
             );
         }
@@ -209,16 +214,18 @@ fn write(dir: &Path, rel: &str, class: &str, body: &str) -> Result<(), String> {
         .unwrap_or_default();
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| {
-            format!(
-                "Could not create the folder for {rel} ({}). Choose a folder you can write to.",
-                e.kind()
+            ui_text::tr!(
+                "meshing.transonic_airfoil.could_not_create_the_folder_for",
+                rel = rel,
+                kind = e.kind()
             )
         })?;
     }
     std::fs::write(&path, format!("{}{body}", header(class, &object))).map_err(|e| {
-        format!(
-            "Could not write {rel} ({}). Choose a folder you can write to.",
-            e.kind()
+        ui_text::tr!(
+            "meshing.transonic_airfoil.could_not_write_choose_a_folder",
+            rel = rel,
+            kind = e.kind()
         )
     })
 }
@@ -261,15 +268,15 @@ pub fn write_transonic_airfoil(
     let bm = mesh.dict_text();
     let path = dir.join("system/blockMeshDict");
     std::fs::create_dir_all(dir.join("system")).map_err(|e| {
-        vec![format!(
-            "Could not create the system folder ({}). Choose a folder you can write to.",
-            e.kind()
+        vec![ui_text::tr!(
+            "meshing.transonic_airfoil.could_not_create_the_system_folder",
+            kind = e.kind()
         )]
     })?;
     std::fs::write(&path, bm).map_err(|e| {
-        vec![format!(
-            "Could not write system/blockMeshDict ({}). Choose a folder you can write to.",
-            e.kind()
+        vec![ui_text::tr!(
+            "meshing.transonic_airfoil.could_not_write_system_blockmeshdict",
+            kind = e.kind()
         )]
     })?;
     let u = spec.speed_m_s();
@@ -395,13 +402,13 @@ pub fn internal_scalars(text: &str) -> Result<Vec<f64>, String> {
 
 /// The `internalField` list of a written vector field (`(x y z)` entries).
 pub fn internal_vectors(text: &str) -> Result<Vec<[f64; 3]>, String> {
-    let at = text
-        .find("internalField")
-        .ok_or("The field file has no internalField. Run the solver again.")?;
+    let at = text.find("internalField").ok_or(ui_text::tr!(
+        "meshing.transonic_airfoil.the_field_file_has_no_internalfield"
+    ))?;
     let rest = &text[at..];
-    let open = rest
-        .find("\n(")
-        .ok_or("The field's internalField is not a list. Run the solver again.")?;
+    let open = rest.find("\n(").ok_or(ui_text::tr!(
+        "meshing.transonic_airfoil.the_field_s_internalfield_is_not"
+    ))?;
     let mut out = Vec::new();
     for line in rest[open + 2..].lines() {
         let line = line.trim();
@@ -433,12 +440,11 @@ pub fn shock_report(
         spec.mesh.cells_per_sector as usize,
     );
     if centres.len() != 4 * nr * ns || p.len() != centres.len() {
-        return Err(format!(
-            "The result has {} cell centres and {} pressures, not the {} cells of this O-grid. \
-             Run blockMesh and the solver on the written case again.",
-            centres.len(),
-            p.len(),
-            4 * nr * ns
+        return Err(ui_text::tr!(
+            "meshing.transonic_airfoil.the_result_has_cell_centres_and",
+            centres = centres.len(),
+            p = p.len(),
+            ns = 4 * nr * ns
         ));
     }
     let q = 0.5 * spec.density_kg_m3() * spec.speed_m_s().powi(2);
@@ -499,9 +505,9 @@ pub fn case_report(
 ) -> Result<(ShockReport, Option<(f64, f64)>), String> {
     let latest = std::fs::read_dir(dir)
         .map_err(|e| {
-            format!(
-                "Could not read the case folder ({}). Check the case folder.",
-                e.kind()
+            ui_text::tr!(
+                "meshing.transonic_airfoil.could_not_read_the_case_folder",
+                kind = e.kind()
             )
         })?
         .flatten()
@@ -513,17 +519,27 @@ pub fn case_report(
                 .map(|t| (t, e.path()))
         })
         .max_by(|a, b| a.0.total_cmp(&b.0))
-        .ok_or("The case has no solved time folder. Run blockMesh and the solver in it first.")?
+        .ok_or(ui_text::tr!(
+            "meshing.transonic_airfoil.the_case_has_no_solved_time"
+        ))?
         .1;
     let read = |name: &str, fix: &str| {
-        std::fs::read_to_string(latest.join(name))
-            .map_err(|_| format!("The latest time folder has no {name} file. {fix}"))
+        std::fs::read_to_string(latest.join(name)).map_err(|_| {
+            ui_text::tr!(
+                "meshing.transonic_airfoil.the_latest_time_folder_has_no",
+                name = name,
+                fix = fix
+            )
+        })
     };
     let centres = internal_vectors(&read(
         "C",
-        "Run postProcess -func writeCellCentres -latestTime in the case.",
+        ui_text::tr!("meshing.transonic_airfoil.run_postprocess_func_writecellcentres"),
     )?)?;
-    let p = internal_scalars(&read("p", "Run the solver again.")?)?;
+    let p = internal_scalars(&read(
+        "p",
+        ui_text::tr!("meshing.transonic_airfoil.run_the_solver_again"),
+    )?)?;
     let report = shock_report(spec, &centres, &p)?;
     let coeffs = std::fs::read_to_string(dir.join("postProcessing/forceCoeffs1/0/coefficient.dat"))
         .ok()

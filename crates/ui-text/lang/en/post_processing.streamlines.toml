@@ -1,0 +1,6 @@
+seed_outside_the_mesh = "seed outside the mesh"
+left_the_mesh = "left the mesh"
+reached_the_step_limit = "reached the step limit"
+velocity_vanished = "velocity vanished"
+the_vector_field_has_cell_values = "The vector field has {cell_vectors} cell values but the mesh has {n_cells} cells. Reload the case so the mesh and the results match."
+the_mesh_and_the_results_do = "The mesh and the results do not match. Reload the case so the mesh and the results match."

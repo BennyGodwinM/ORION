@@ -9,18 +9,18 @@ use crate::widgets::tool_button::{self, Icon};
 use project_store::annotations::{tag_problem, Annotations, Target};
 use std::path::Path;
 
-pub const NOTES_HEADING: &str = "Notes, tags and search";
-pub const NOTE_ON_LABEL: &str = "Note on";
-pub const NOTE_LABEL: &str = "Note";
-pub const NEW_TAG_LABEL: &str = "New tag";
-pub const ADD_TAG_BUTTON: &str = "Add tag";
-pub const SAVE_NOTE_BUTTON: &str = "Save note";
-pub const SEARCH_TEXT_LABEL: &str = "Find words";
-pub const SEARCH_TAG_LABEL: &str = "With tag";
-pub const SEARCH_SOLVER_LABEL: &str = "With solver";
-pub const SEARCH_KIND_LABEL: &str = "Of kind";
-pub const SEARCH_BUTTON: &str = "Search";
-pub const NO_MATCHES: &str = "No project, case or run matches. Change or clear a search option.";
+pub const NOTES_HEADING: ui_text::Text = ui_text::text!("project_notes.notes_heading");
+pub const NOTE_ON_LABEL: ui_text::Text = ui_text::text!("project_notes.note_on_label");
+pub const NOTE_LABEL: ui_text::Text = ui_text::text!("project_notes.note_label");
+pub const NEW_TAG_LABEL: ui_text::Text = ui_text::text!("project_notes.new_tag_label");
+pub const ADD_TAG_BUTTON: ui_text::Text = ui_text::text!("project_notes.add_tag_button");
+pub const SAVE_NOTE_BUTTON: ui_text::Text = ui_text::text!("project_notes.save_note_button");
+pub const SEARCH_TEXT_LABEL: ui_text::Text = ui_text::text!("project_notes.search_text_label");
+pub const SEARCH_TAG_LABEL: ui_text::Text = ui_text::text!("project_notes.search_tag_label");
+pub const SEARCH_SOLVER_LABEL: ui_text::Text = ui_text::text!("project_notes.search_solver_label");
+pub const SEARCH_KIND_LABEL: ui_text::Text = ui_text::text!("project_notes.search_kind_label");
+pub const SEARCH_BUTTON: ui_text::Text = ui_text::text!("project_notes.search_button");
+pub const NO_MATCHES: ui_text::Text = ui_text::text!("project_notes.no_matches");
 /// The most matches listed on screen.
 const MAX_SHOWN: usize = 200;
 
@@ -54,10 +54,10 @@ fn target_of(item: &Item) -> Target {
 
 fn describe(item: &Item) -> String {
     match item.kind {
-        Kind::Project => "This project".to_string(),
-        Kind::Case if item.label.is_empty() => format!("Case {}", item.id),
-        Kind::Case => format!("Case {} ({})", item.id, item.label),
-        Kind::Run => format!("Run {} ({})", item.id, item.label),
+        Kind::Project => ui_text::tr!("project_notes.this_project").to_string(),
+        Kind::Case if item.label.is_empty() => ui_text::tr!("project_notes.case", id = item.id),
+        Kind::Case => ui_text::tr!("project_notes.case_2", id = item.id, label = item.label),
+        Kind::Run => ui_text::tr!("project_notes.run", id = item.id, label = item.label),
     }
 }
 
@@ -91,7 +91,7 @@ impl NotesPanel {
         let target = target_of(item);
         let result = (|| -> Result<(), String> {
             let mut notes = Annotations::load(dir, name)
-                .map_err(|e| format!("the notes could not be read ({e})"))?;
+                .map_err(|e| ui_text::tr!("project_notes.the_notes_could_not_be_read", e = e))?;
             notes.set_text(&target, &self.text)?;
             for old in notes.note(&target).tags {
                 if !self.tags.iter().any(|t| t.eq_ignore_ascii_case(&old)) {
@@ -103,12 +103,11 @@ impl NotesPanel {
             }
             notes
                 .save(dir, name)
-                .map_err(|e| format!("the notes could not be written ({e})"))
+                .map_err(|e| ui_text::tr!("project_notes.the_notes_could_not_be_written", e = e))
         })();
         match result {
             Ok(()) => {
-                self.status =
-                    Some("Note saved: it is kept with the project and found by Search.".into());
+                self.status = Some(ui_text::tr!("project_notes.note_saved_it_is_kept_with").into());
                 let keep = (
                     self.items[self.target].kind,
                     self.items[self.target].id.clone(),
@@ -121,9 +120,10 @@ impl NotesPanel {
                     .unwrap_or(0);
             }
             Err(e) => {
-                self.status = Some(format!(
-                    "Could not save the note: {e}. Check the project folder is writable, then \
-                     click {SAVE_NOTE_BUTTON} again."
+                self.status = Some(ui_text::tr!(
+                    "project_notes.could_not_save_the_note_check",
+                    e = e,
+                    SAVE_NOTE_BUTTON = SAVE_NOTE_BUTTON
                 ));
             }
         }
@@ -150,7 +150,7 @@ impl NotesPanel {
     fn render_notes(&mut self, ui: &mut egui::Ui, dir: &Path, name: &str) {
         let own = self.own(name);
         if own.is_empty() {
-            ui.label("This project has no saved file yet. Save it, then add notes.");
+            ui.label(ui_text::tr!("project_notes.this_project_has_no_saved_file"));
             return;
         }
         ui.horizontal(|ui| {
@@ -171,12 +171,12 @@ impl NotesPanel {
                             i,
                             describe(&self.items[i]),
                         )
-                        .on_hover_text("Attach the note to this item");
+                        .on_hover_text(ui_text::tr!("project_notes.attach_the_note_to_this_item"));
                     }
                 })
                 .response
                 .labelled_by(label.id)
-                .on_hover_text("Choose what the note is about");
+                .on_hover_text(ui_text::tr!("project_notes.choose_what_the_note_is_about"));
             if chosen != self.target {
                 self.target = chosen;
                 self.load_target();
@@ -190,17 +190,17 @@ impl NotesPanel {
                     .desired_width(420.0),
             )
             .labelled_by(label.id)
-            .on_hover_text("Type the note to keep with the chosen item");
+            .on_hover_text(ui_text::tr!("project_notes.type_the_note_to_keep_with"));
         });
         ui.horizontal_wrapped(|ui| {
-            ui.label("Tags:");
+            ui.label(ui_text::tr!("project_notes.tags"));
             if self.tags.is_empty() {
-                ui.label("none");
+                ui.label(ui_text::tr!("project_notes.none"));
             }
             let mut remove = None;
             for (i, tag) in self.tags.iter().enumerate() {
                 if tool_button::action_button(ui, Icon::Delete, tag)
-                    .on_hover_text(format!("Remove the tag '{tag}'"))
+                    .on_hover_text(ui_text::tr!("project_notes.remove_the_tag", tag = tag))
                     .clicked()
                 {
                     remove = Some(i);
@@ -215,11 +215,11 @@ impl NotesPanel {
             let edit = ui
                 .add(egui::TextEdit::singleline(&mut self.new_tag).desired_width(160.0))
                 .labelled_by(label.id)
-                .on_hover_text("Type a tag, then press Enter");
+                .on_hover_text(ui_text::tr!("project_notes.type_a_tag_then_press_enter"));
             let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             if ui
                 .button(ADD_TAG_BUTTON)
-                .on_hover_text("Add the typed tag to this note")
+                .on_hover_text(ui_text::tr!("project_notes.add_the_typed_tag_to_this"))
                 .clicked()
                 || enter
             {
@@ -239,8 +239,8 @@ impl NotesPanel {
         if let Some(e) = &self.tag_error {
             ui.colored_label(ui.visuals().error_fg_color, e);
         }
-        if tool_button::action_button(ui, Icon::Save, SAVE_NOTE_BUTTON)
-            .on_hover_text("Save the note and its tags")
+        if tool_button::action_button(ui, Icon::Save, SAVE_NOTE_BUTTON.get())
+            .on_hover_text(ui_text::tr!("project_notes.save_the_note_and_its_tags"))
             .clicked()
         {
             self.save(dir, name);
@@ -251,7 +251,12 @@ impl NotesPanel {
     }
 
     fn render_search(&mut self, ui: &mut egui::Ui, dir: &Path) {
-        ui.label(egui::RichText::new("Search this folder's projects, cases and runs").strong());
+        ui.label(
+            egui::RichText::new(ui_text::tr!(
+                "project_notes.search_this_folder_s_projects_cases"
+            ))
+            .strong(),
+        );
         let row = |ui: &mut egui::Ui, label: &str, value: &mut String| {
             ui.horizontal(|ui| {
                 let l = ui.label(label);
@@ -260,12 +265,14 @@ impl NotesPanel {
                     .on_hover_text(crate::widgets::enter_hover(label));
             });
         };
-        row(ui, SEARCH_TEXT_LABEL, &mut self.query_text);
-        row(ui, SEARCH_TAG_LABEL, &mut self.query_tag);
-        row(ui, SEARCH_SOLVER_LABEL, &mut self.query_solver);
+        row(ui, SEARCH_TEXT_LABEL.get(), &mut self.query_text);
+        row(ui, SEARCH_TAG_LABEL.get(), &mut self.query_tag);
+        row(ui, SEARCH_SOLVER_LABEL.get(), &mut self.query_solver);
         ui.horizontal(|ui| {
             let label = ui.label(SEARCH_KIND_LABEL);
-            let shown = self.query_kind.map_or("Any", Kind::label);
+            let shown = self
+                .query_kind
+                .map_or(ui_text::tr!("project_notes.any"), Kind::label);
             egui::ComboBox::from_id_source("notes_search_kind")
                 .selected_text(shown)
                 .show_ui(ui, |ui| {
@@ -273,9 +280,9 @@ impl NotesPanel {
                         ui,
                         &mut self.query_kind,
                         None,
-                        "Any",
+                        ui_text::tr!("project_notes.any"),
                     )
-                    .on_hover_text("Search notes on every kind of item");
+                    .on_hover_text(ui_text::tr!("project_notes.search_notes_on_every_kind_of"));
                     for k in [Kind::Project, Kind::Case, Kind::Run] {
                         crate::widgets::selectable::selectable_value(
                             ui,
@@ -288,10 +295,10 @@ impl NotesPanel {
                 })
                 .response
                 .labelled_by(label.id)
-                .on_hover_text("Choose which kind of item to search");
+                .on_hover_text(ui_text::tr!("project_notes.choose_which_kind_of_item_to"));
         });
-        if tool_button::action_button(ui, Icon::Search, SEARCH_BUTTON)
-            .on_hover_text("Find notes that match all the boxes")
+        if tool_button::action_button(ui, Icon::Search, SEARCH_BUTTON.get())
+            .on_hover_text(ui_text::tr!("project_notes.find_notes_that_match_all_the"))
             .clicked()
         {
             self.refresh(dir);
@@ -319,10 +326,10 @@ impl NotesPanel {
                 ui.label(NO_MATCHES);
             }
             Some(r) => {
-                ui.label(format!(
-                    "{} match{}",
-                    r.len(),
-                    if r.len() == 1 { "" } else { "es" }
+                ui.label(ui_text::tr!(
+                    "project_notes.match",
+                    r = r.len(),
+                    else_value = if r.len() == 1 { "" } else { "es" }
                 ));
                 for &i in r.iter().take(MAX_SHOWN) {
                     let it = &self.items[i];
@@ -330,11 +337,13 @@ impl NotesPanel {
                         "{} · {} · {}{}{}",
                         it.project,
                         describe(it),
-                        it.solver.as_deref().unwrap_or("no solver"),
+                        it.solver
+                            .as_deref()
+                            .unwrap_or(ui_text::tr!("project_notes.no_solver")),
                         if it.tags.is_empty() {
                             String::new()
                         } else {
-                            format!(" · tags: {}", it.tags.join(", "))
+                            ui_text::tr!("project_notes.tags_2", tags = it.tags.join(", "))
                         },
                         it.notes
                             .lines()
@@ -343,8 +352,9 @@ impl NotesPanel {
                     ));
                 }
                 if r.len() > MAX_SHOWN {
-                    ui.label(format!(
-                        "Showing the first {MAX_SHOWN}. Narrow the search to see the rest."
+                    ui.label(ui_text::tr!(
+                        "project_notes.showing_the_first_narrow_the_search",
+                        MAX_SHOWN = MAX_SHOWN
                     ));
                 }
             }
@@ -423,7 +433,7 @@ mod tests {
         let shown = painted_text(|ui| again.render_notes(ui, &d, "Wing Study"));
         assert!(shown.contains("Case case-001 (alpha = 4)"), "{shown}");
         assert!(
-            shown.lines().any(|l| l == "stall") && shown.contains(NEW_TAG_LABEL),
+            shown.lines().any(|l| l == "stall") && shown.contains(NEW_TAG_LABEL.get()),
             "{shown}"
         );
         // Removing a tag and saving drops it from the file.
@@ -479,11 +489,11 @@ mod tests {
             SEARCH_SOLVER_LABEL,
             SEARCH_KIND_LABEL,
         ] {
-            assert!(shown.contains(label), "{label}");
+            assert!(shown.contains(label.get()), "{label}");
         }
         panel.results = Some(Vec::new());
         let none = painted_text(|ui| panel.render_search(ui, &d));
-        assert!(none.contains(NO_MATCHES), "{none}");
+        assert!(none.contains(NO_MATCHES.get()), "{none}");
         let _ = std::fs::remove_dir_all(&d);
     }
 }

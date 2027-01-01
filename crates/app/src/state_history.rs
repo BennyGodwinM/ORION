@@ -1,3 +1,4 @@
+//! not-ui-text-file: change history field names and values, saved and matched by case_snapshots
 //! Issue #49 / TOR-06-euXu5ZG: the change-history entries for edits outside Case Setup — the
 //! geometry (import, repair, wrap), named patches, the domain, refinement boxes, the material
 //! point, the mesh settings, and the core count — each with its field, old value, new value, and

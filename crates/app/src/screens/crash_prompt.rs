@@ -7,11 +7,11 @@ use crate::widgets::modal::{self, ModalFocus};
 use crate::widgets::tool_button::{self, Icon};
 use std::path::{Path, PathBuf};
 
-pub const TITLE: &str = "Crash report";
-pub const QUESTION: &str = "ORION crashed earlier. It wrote a report on this computer with the error, the recent log lines and the application state, which names your projects and folders. Nothing has been sent, and ORION does not send it. Do you want to save a copy to a file you choose, for example to give to support?";
-pub const SAVE_LABEL: &str = "Save report…";
-pub const DELETE_LABEL: &str = "Delete report";
-pub const LATER_LABEL: &str = "Ask me later";
+pub const TITLE: ui_text::Text = ui_text::text!("crash_prompt.title");
+pub const QUESTION: ui_text::Text = ui_text::text!("crash_prompt.question");
+pub const SAVE_LABEL: ui_text::Text = ui_text::text!("crash_prompt.save_label");
+pub const DELETE_LABEL: ui_text::Text = ui_text::text!("crash_prompt.delete_label");
+pub const LATER_LABEL: ui_text::Text = ui_text::text!("crash_prompt.later_label");
 
 #[derive(Default)]
 pub struct CrashPrompt {
@@ -41,8 +41,9 @@ impl CrashPrompt {
                 self.open = false;
             }
             Err(e) => {
-                self.problem = Some(format!(
-                    "The report could not be saved ({e}). Choose a folder you can write to."
+                self.problem = Some(ui_text::tr!(
+                    "crash_prompt.the_report_could_not_be_saved",
+                    e = e
                 ));
             }
         }
@@ -65,7 +66,7 @@ impl CrashPrompt {
         let (mut save, mut delete) = (false, false);
         let focus = self.needs_initial_focus;
         modal::backdrop(ctx, "crash_backdrop");
-        modal::dialog_window(TITLE).show(ctx, |ui| {
+        modal::dialog_window(TITLE.get()).show(ctx, |ui| {
             ui.set_max_width(520.0);
             ui.heading(TITLE);
             ui.add(egui::Label::new(QUESTION).wrap());
@@ -76,11 +77,13 @@ impl CrashPrompt {
             ui.horizontal(|ui| {
                 let l = ui
                     .button(LATER_LABEL)
-                    .on_hover_text("Keep the report and ask at the next start");
-                let s = tool_button::action_button(ui, Icon::Save, SAVE_LABEL)
-                    .on_hover_text("Save a copy of the report where you choose");
-                let d = tool_button::action_button(ui, Icon::Delete, DELETE_LABEL)
-                    .on_hover_text("Delete the report without saving a copy");
+                    .on_hover_text(ui_text::tr!("crash_prompt.keep_the_report_and_ask_at"));
+                let s = tool_button::action_button(ui, Icon::Save, SAVE_LABEL.get())
+                    .on_hover_text(ui_text::tr!("crash_prompt.save_a_copy_of_the_report"));
+                let d = tool_button::action_button(ui, Icon::Delete, DELETE_LABEL.get())
+                    .on_hover_text(ui_text::tr!(
+                        "crash_prompt.delete_the_report_without_saving_a"
+                    ));
                 order.extend([l.id, s.id, d.id]);
                 if focus {
                     l.request_focus();

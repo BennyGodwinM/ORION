@@ -1,0 +1,6 @@
+fix = "Turn on force coefficients and force monitoring in Case Setup, write the case and run it to completion"
+the_case_results_could_not_be = "the case results could not be loaded ({e}). Run the case first"
+the_latest_time_has_no_pressure = "the latest time has no pressure field p that matches the mesh. Run the case first"
+system_controldict_could_not_be_read = "system/controlDict could not be read; is this a case folder ORION set up?"
+the_forcecoeffs_object_has_no_positive = "the forceCoeffs object has no positive rhoInf, so a kinematic pressure cannot be turned into newtons. Enter the density in Case Setup, write the case again and re-run it"
+the_pressure_field_p_is_in = "the pressure field p is in {p_unit}, so the load units are unknown. Give p a `dimensions` entry and run the case again"

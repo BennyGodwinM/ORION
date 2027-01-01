@@ -40,10 +40,12 @@ impl ZoneShape {
     /// zone's display name ("Box 1").
     pub fn kind_label(&self) -> &'static str {
         match self {
-            ZoneShape::Box { .. } => "Box",
-            ZoneShape::Sphere { .. } => "Sphere",
-            ZoneShape::Cylinder { .. } => "Cylinder",
-            ZoneShape::ClosedSurface { .. } => "Closed surface",
+            ZoneShape::Box { .. } => ui_text::tr!("meshing.refinement_zone.box"),
+            ZoneShape::Sphere { .. } => ui_text::tr!("meshing.refinement_zone.sphere"),
+            ZoneShape::Cylinder { .. } => ui_text::tr!("meshing.refinement_zone.cylinder"),
+            ZoneShape::ClosedSurface { .. } => {
+                ui_text::tr!("meshing.refinement_zone.closed_surface")
+            }
         }
     }
 }
@@ -94,20 +96,21 @@ pub fn display_name(zones: &[RefinementZone], index: usize) -> String {
 
 /// TOR-02-vxorSeC: the level message every zone shares.
 pub fn level_problem(name: &str) -> String {
-    format!(
-        "Refinement level for zone '{name}' must be from 0 to {MAX_SURFACE_LEVEL}. Enter a level \
-         from 0 to {MAX_SURFACE_LEVEL}."
+    ui_text::tr!(
+        "meshing.refinement_zone.refinement_level_for_zone_must_be",
+        name = name,
+        MAX_SURFACE_LEVEL = MAX_SURFACE_LEVEL
     )
 }
 
-pub const SPHERE_RADIUS_PROBLEM: &str =
-    "Sphere radius must be greater than 0. Enter a positive radius.";
-pub const CYLINDER_RADIUS_PROBLEM: &str =
-    "Cylinder radius must be greater than 0. Enter a positive radius.";
-pub const NOT_CLOSED_PROBLEM: &str = "Cannot use this surface as a refinement zone: it is not \
-     closed. Repair it on the Geometry Workspace or choose a closed surface.";
-pub const OUTSIDE_DOMAIN_PROBLEM: &str = "This refinement zone lies outside the domain, so it \
-     would refine no cells. Move it inside the domain box or remove it.";
+pub const SPHERE_RADIUS_PROBLEM: ui_text::Text =
+    ui_text::text!("meshing.refinement_zone.sphere_radius_problem");
+pub const CYLINDER_RADIUS_PROBLEM: ui_text::Text =
+    ui_text::text!("meshing.refinement_zone.cylinder_radius_problem");
+pub const NOT_CLOSED_PROBLEM: ui_text::Text =
+    ui_text::text!("meshing.refinement_zone.not_closed_problem");
+pub const OUTSIDE_DOMAIN_PROBLEM: ui_text::Text =
+    ui_text::text!("meshing.refinement_zone.outside_domain_problem");
 
 fn finite3(p: &[f64; 3]) -> bool {
     p.iter().all(|c| c.is_finite())
@@ -120,7 +123,10 @@ pub fn load_closed_surface(source: &Path) -> Result<TriangleMesh, ZoneProblem> {
     let mesh = geometry::stl::parse(source).map_err(|e| {
         ZoneProblem::new(
             ZoneField::Zone,
-            format!("Could not read the refinement zone surface: {e}. Choose a readable STL file."),
+            ui_text::tr!(
+                "meshing.refinement_zone.could_not_read_the_refinement_zone",
+                e = e
+            ),
         )
     })?;
     if mesh.triangles.is_empty() || !geometry::watertight::open_edge_loops(&mesh).is_empty() {
@@ -175,13 +181,13 @@ impl RefinementZone {
                 if !finite3(min) || !finite3(max) {
                     return Err(ZoneProblem::new(
                         ZoneField::Coordinates,
-                        "Box corners must be numbers. Enter each coordinate as a number.",
+                        ui_text::tr!("meshing.refinement_zone.box_corners_must_be_numbers_enter"),
                     ));
                 }
                 if (0..3).any(|a| min[a] >= max[a]) {
                     return Err(ZoneProblem::new(
                         ZoneField::Coordinates,
-                        "Box min must be below max on every axis. Correct the corner coordinates.",
+                        ui_text::tr!("meshing.refinement_zone.box_min_must_be_below_max"),
                     ));
                 }
             }
@@ -189,7 +195,7 @@ impl RefinementZone {
                 if !finite3(centre) {
                     return Err(ZoneProblem::new(
                         ZoneField::Coordinates,
-                        "Sphere centre must be numbers. Enter each coordinate as a number.",
+                        ui_text::tr!("meshing.refinement_zone.sphere_centre_must_be_numbers_enter"),
                     ));
                 }
                 if !(radius.is_finite() && *radius > 0.0) {
@@ -204,7 +210,9 @@ impl RefinementZone {
                 if !finite3(point1) || !finite3(point2) {
                     return Err(ZoneProblem::new(
                         ZoneField::Coordinates,
-                        "Cylinder axis points must be numbers. Enter each coordinate as a number.",
+                        ui_text::tr!(
+                            "meshing.refinement_zone.cylinder_axis_points_must_be_numbers"
+                        ),
                     ));
                 }
                 if !(radius.is_finite() && *radius > 0.0) {
@@ -213,8 +221,7 @@ impl RefinementZone {
                 if point1 == point2 {
                     return Err(ZoneProblem::new(
                         ZoneField::Coordinates,
-                        "Cylinder axis has zero length: its two points are the same. Move one \
-                         end of the axis.",
+                        ui_text::tr!("meshing.refinement_zone.cylinder_axis_has_zero_length_its"),
                     ));
                 }
             }

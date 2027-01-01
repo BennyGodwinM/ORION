@@ -109,35 +109,46 @@ pub(crate) fn polygon_area(points: &[[f64; 3]], face: &[usize]) -> f64 {
 /// `density` kg/m3 (use 1 for the kinematic flux of an incompressible solver's `phi` to give
 /// m3/s; a compressible solver's `phi` is already kg/s and `density` is 1 too).
 pub fn flow_balance(case_dir: &Path, density: f64) -> Result<FlowBalance, String> {
-    let time = latest_time(case_dir)
-        .ok_or("The case has no written result. Run the solver in the case first.")?;
+    let time = latest_time(case_dir).ok_or(ui_text::tr!(
+        "post_processing.flow_balance.the_case_has_no_written_result"
+    ))?;
     let boundary_text = std::fs::read_to_string(case_dir.join("constant/polyMesh/boundary"))
         .map_err(|e| {
-            format!(
-                "The case has no readable constant/polyMesh/boundary ({}). Make the mesh first.",
-                e.kind()
+            ui_text::tr!(
+                "post_processing.flow_balance.the_case_has_no_readable_constant",
+                kind = e.kind()
             )
         })?;
     let defs = parse_boundary(&strip_comments(&boundary_text)).map_err(|_| {
-        "The mesh boundary file could not be read. Make the mesh again.".to_string()
+        ui_text::tr!("post_processing.flow_balance.the_mesh_boundary_file_could_not").to_string()
     })?;
     let phi_text = crate::foam_files::read_boundary_field_text(&time.join("phi")).map_err(|e| {
-        format!(
-            "The flux field phi could not be read ({}). Run the solver so that it writes phi.",
-            e.problem()
+        ui_text::tr!(
+            "post_processing.flow_balance.the_flux_field_phi_could_not",
+            problem = e.problem()
         )
     })?;
     let phi_text = strip_comments(&phi_text);
     let points = crate::foam_files::read_points(&case_dir.join("constant/polyMesh/points"))
-        .map_err(|e| format!("The mesh points could not be read ({}).", e.problem()))?;
-    let faces = crate::foam_files::read_faces(&case_dir.join("constant/polyMesh/faces"))
-        .map_err(|e| format!("The mesh faces could not be read ({}).", e.problem()))?;
+        .map_err(|e| {
+            ui_text::tr!(
+                "post_processing.flow_balance.the_mesh_points_could_not_be",
+                problem = e.problem()
+            )
+        })?;
+    let faces =
+        crate::foam_files::read_faces(&case_dir.join("constant/polyMesh/faces")).map_err(|e| {
+            ui_text::tr!(
+                "post_processing.flow_balance.the_mesh_faces_could_not_be",
+                problem = e.problem()
+            )
+        })?;
     let mut patches = Vec::new();
     for def in defs.iter().filter(|d| d.patch_type == "patch") {
         let phi = patch_scalars(&phi_text, &def.name, def.n_faces).ok_or_else(|| {
-            format!(
-                "The flux of patch '{}' has no readable values. Run the solver again.",
-                def.name
+            ui_text::tr!(
+                "post_processing.flow_balance.the_flux_of_patch_has_no",
+                def = def.name
             )
         })?;
         let area: f64 = (def.start_face..def.start_face + def.n_faces)
@@ -153,7 +164,7 @@ pub fn flow_balance(case_dir: &Path, density: f64) -> Result<FlowBalance, String
         });
     }
     if patches.len() < 2 {
-        return Err("The case has fewer than 2 open patches (inlet and outlet), so there is no flow to balance.".into());
+        return Err(ui_text::tr!("post_processing.flow_balance.the_case_has_fewer_than_2").into());
     }
     let inflow: f64 = -patches.iter().map(|p| p.mass_flow.min(0.0)).sum::<f64>();
     let outflow: f64 = patches.iter().map(|p| p.mass_flow.max(0.0)).sum();
@@ -179,9 +190,9 @@ pub fn patch_average_pressure(case_dir: &Path, patch: &str) -> Result<f64, Strin
     let mut best: Option<(f64, std::path::PathBuf)> = None;
     for entry in std::fs::read_dir(&dir)
         .map_err(|_| {
-            format!(
-                "There is no surface average of patch '{patch}'. Add it under the run's \
-                 surface averages and run the case again."
+            ui_text::tr!(
+                "post_processing.flow_balance.there_is_no_surface_average_of",
+                patch = patch
             )
         })?
         .flatten()
@@ -192,13 +203,17 @@ pub fn patch_average_pressure(case_dir: &Path, patch: &str) -> Result<f64, Strin
             }
         }
     }
-    let file = best
-        .map(|b| b.1.join(FILE_NAME))
-        .ok_or_else(|| format!("The surface average of patch '{patch}' has no output yet."))?;
+    let file = best.map(|b| b.1.join(FILE_NAME)).ok_or_else(|| {
+        ui_text::tr!(
+            "post_processing.flow_balance.the_surface_average_of_patch_has",
+            patch = patch
+        )
+    })?;
     let text = std::fs::read_to_string(&file).map_err(|e| {
-        format!(
-            "The surface average of patch '{patch}' could not be read ({}).",
-            e.kind()
+        ui_text::tr!(
+            "post_processing.flow_balance.the_surface_average_of_patch_could",
+            patch = patch,
+            kind = e.kind()
         )
     })?;
     let history = parse_surface_values(patch, &text)?;
@@ -206,12 +221,22 @@ pub fn patch_average_pressure(case_dir: &Path, patch: &str) -> Result<f64, Strin
         .columns
         .iter()
         .find(|c| c.field == "p")
-        .ok_or_else(|| format!("The surface average of patch '{patch}' has no p column."))?;
+        .ok_or_else(|| {
+            ui_text::tr!(
+                "post_processing.flow_balance.the_surface_average_of_patch_has_2",
+                patch = patch
+            )
+        })?;
     column
         .values
         .last()
         .and_then(|v| v.first().copied())
-        .ok_or_else(|| format!("The surface average of patch '{patch}' has no rows."))
+        .ok_or_else(|| {
+            ui_text::tr!(
+                "post_processing.flow_balance.the_surface_average_of_patch_has_3",
+                patch = patch
+            )
+        })
 }
 
 /// The pressure drop and loss coefficient from patch `from` to patch `to`. `density` converts the
@@ -231,9 +256,10 @@ pub fn pressure_loss(
             .find(|p| p.name == name)
             .ok_or_else(|| {
                 let names: Vec<&str> = balance.patches.iter().map(|p| p.name.as_str()).collect();
-                format!(
-                    "The case has no open patch '{name}'. Choose one of: {}.",
-                    names.join(", ")
+                ui_text::tr!(
+                    "post_processing.flow_balance.the_case_has_no_open_patch",
+                    name = name,
+                    names = names.join(", ")
                 )
             })
     };
@@ -263,17 +289,20 @@ pub fn pressure_loss(
 impl FlowBalance {
     /// A text report: the flow of each patch and the balance.
     pub fn report(&self) -> String {
-        let mut out =
-            String::from("Patch, area (m2), volume flow out (m3/s), mass flow out (kg/s)\n");
+        let mut out = String::from(ui_text::tr!(
+            "post_processing.flow_balance.patch_area_m2_volume_flow_out"
+        ));
         for p in &self.patches {
             out.push_str(&format!(
                 "{}, {:.6e}, {:.6e}, {:.6e}\n",
                 p.name, p.area_m2, p.volume_flow, p.mass_flow
             ));
         }
-        out.push_str(&format!(
-            "Inflow {:.6e} kg/s, outflow {:.6e} kg/s, imbalance {:.4} percent\n",
-            self.inflow, self.outflow, self.imbalance_percent
+        out.push_str(&ui_text::tr!(
+            "post_processing.flow_balance.inflow_kg_s_outflow_kg_s",
+            inflow = format!("{:.6e}", self.inflow),
+            outflow = format!("{:.6e}", self.outflow),
+            imbalance_percent = format!("{:.4}", self.imbalance_percent)
         ));
         out
     }

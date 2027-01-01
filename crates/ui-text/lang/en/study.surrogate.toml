@@ -1,0 +1,8 @@
+the_cases_do_not_pin_down = "The cases do not pin down a surrogate: some are at the same point, or the parameters move together. Remove a duplicate case or vary the parameters independently."
+the_surrogate_needs_at_least_one = "The surrogate needs at least one parameter."
+every_case_needs_one_value_per = "Every case needs one value per parameter and one result."
+a_surrogate_over_parameter_needs_at = "A surrogate over {d} parameter{else_value} needs at least {d2} cases and has {n}. Run more cases in the study."
+a_surrogate_is_built_from_at = "A surrogate is built from at most {MAX_POINTS} cases and this has {n}. Use a smaller study."
+a_case_has_a_value_that = "A case has a value that is not a number. Remove the case or re-run it."
+has_the_same_value_in_every = "{j} has the same value in every case. Vary it in the study or leave it out of the surrogate."
+give_one_value_for_each_of = "Give one value for each of {parameters}."

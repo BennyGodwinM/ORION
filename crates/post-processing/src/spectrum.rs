@@ -32,6 +32,7 @@ pub struct Spectrum {
 impl Spectrum {
     /// `frequency_hz,amplitude` rows with a header.
     pub fn to_csv(&self) -> String {
+        // not-ui-text: CSV header
         let mut out = String::from("frequency_hz,amplitude\n");
         for (f, a) in self.frequencies.iter().zip(&self.amplitudes) {
             out.push_str(&format!("{f:e},{a:e}\n"));
@@ -77,21 +78,17 @@ fn fft(re: &mut [f64], im: &mut [f64]) {
 /// The spectrum of `values` sampled at `times` (seconds, strictly increasing).
 pub fn amplitude_spectrum(times: &[f64], values: &[f64]) -> Result<Spectrum, String> {
     if times.len() != values.len() {
-        return Err("the times and values differ in length".into());
+        return Err(ui_text::tr!("post_processing.spectrum.the_times_and_values_differ_in").into());
     }
     if times.len() < MIN_SAMPLES {
-        return Err(format!(
-            "the signal has {} samples; a spectrum needs at least {MIN_SAMPLES}. Run the case \
-             longer, then try again",
-            times.len()
+        return Err(ui_text::tr!(
+            "post_processing.spectrum.the_signal_has_samples_a_spectrum",
+            times = times.len(),
+            MIN_SAMPLES = MIN_SAMPLES
         ));
     }
     if times.windows(2).any(|w| w[1] <= w[0]) || values.iter().any(|v| !v.is_finite()) {
-        return Err(
-            "the signal's times do not increase or a value is not a number. Check the probes \
-             output, then try again"
-                .into(),
-        );
+        return Err(ui_text::tr!("post_processing.spectrum.the_signal_s_times_do_not").into());
     }
     let m = times.len();
     let n = m.next_power_of_two();
@@ -129,7 +126,9 @@ pub fn amplitude_spectrum(times: &[f64], values: &[f64]) -> Result<Spectrum, Str
         .iter()
         .enumerate()
         .max_by(|a, b| a.1.total_cmp(b.1))
-        .ok_or("the spectrum is empty")?;
+        .ok_or(ui_text::tr!(
+            "post_processing.spectrum.the_spectrum_is_empty"
+        ))?;
     let mut peak_hz = frequencies[top];
     if top > 0 && top + 1 < amplitudes.len() {
         let (a, b, c) = (amplitudes[top - 1], peak_amplitude, amplitudes[top + 1]);

@@ -1,0 +1,5 @@
+a_tag_cannot_be_empty_type = "A tag cannot be empty. Type a word such as 'baseline' or 'flap-study'."
+a_tag_can_have_at_most = "A tag can have at most {MAX_TAG_CHARS} characters. Shorten it."
+a_tag_cannot_contain_a_comma = "A tag cannot contain a comma or a control character. Use letters, digits, spaces, '-' or '_'."
+a_note_can_have_at_most = "A note can have at most {MAX_NOTE_CHARS} characters. Shorten it."
+an_item_can_have_at_most = "An item can have at most {MAX_TAGS} tags. Remove one first."

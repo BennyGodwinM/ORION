@@ -1,0 +1,8 @@
+the_conversion_folder_could_not_be = "The conversion folder could not be created ({e}). Check the disk is writable."
+the_chemkin_file_could_not_be = "The CHEMKIN {what} file could not be read ({e}). Choose the file again."
+chemkintofoam_could_not_be_started_open = "chemkinToFoam could not be started ({describe}). Open Settings > OpenFOAM and check the installation."
+chemkintofoam_could_not_be_waited_for = "chemkinToFoam could not be waited for ({describe}). Try the import again."
+chemkintofoam_failed_with_exit_code_check = "chemkinToFoam failed with exit code {code}: {why}. Check that the mechanism, thermodynamics and transport files belong together (the transport file is an OpenFOAM dictionary), or import OpenFOAM reactions and thermo files instead."
+the_chemkin_conversion_was_cancelled = "The CHEMKIN conversion was cancelled. Import again when ready."
+the_chemkin_conversion_took_more_than = "The CHEMKIN conversion took more than 2 minutes and was stopped. Try a smaller mechanism, or convert it by hand with chemkinToFoam and import the two OpenFOAM files."
+chemkintofoam_wrote_no_file_check_the = "chemkinToFoam wrote no {name} file ({e}). Check the three input files."

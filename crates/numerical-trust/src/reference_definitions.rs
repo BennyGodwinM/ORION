@@ -85,9 +85,9 @@ impl PhaseReport {
 
 pub fn parse(text: &str) -> Result<Vec<ReferenceCaseDefinition>, String> {
     toml::from_str::<File>(text).map(|f| f.case).map_err(|e| {
-        format!(
-            "The reference case definitions are not valid: {}",
-            e.message()
+        ui_text::tr!(
+            "numerical_trust.reference_definitions.the_reference_case_definitions_are_not",
+            message = e.message()
         )
     })
 }

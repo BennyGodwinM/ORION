@@ -1,0 +1,4 @@
+gpu_solver_option_available_with = "GPU solver option available: {gpu} with {lib}"
+no_gpu_solver_option_no_gpu = "No GPU solver option: no GPU answered nvidia-smi. The solvers run on the CPU"
+no_gpu_solver_option_is_present = "No GPU solver option: {gpu} is present, but the OpenFOAM installation has no AmgX library (libamgx*.so). Build OpenFOAM with the AmgX plug-in to enable it"
+gpu_options = "gpu-options: {else_value}"

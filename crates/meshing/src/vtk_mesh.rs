@@ -48,10 +48,10 @@ pub fn vtu_cell_count(path: &Path) -> Result<u64, String> {
     let mut head = Vec::new();
     std::fs::File::open(path)
         .and_then(|f| f.take(64 * 1024).read_to_end(&mut head))
-        .map_err(|e| format!("the VTK file could not be read: {e}"))?;
+        .map_err(|e| ui_text::tr!("meshing.vtk_mesh.the_vtk_file_could_not_be", e = e))?;
     let text = String::from_utf8_lossy(&head);
     if !text.contains("UnstructuredGrid") {
-        return Err("the VTK file is not an unstructured grid (.vtu)".to_string());
+        return Err(ui_text::tr!("meshing.vtk_mesh.the_vtk_file_is_not_an").to_string());
     }
     let mut total = 0u64;
     let mut pieces = 0;
@@ -63,14 +63,17 @@ pub fn vtu_cell_count(path: &Path) -> Result<u64, String> {
                 let rest = tag.split_once(key)?.1;
                 rest.split(['\'', '"']).next()
             })
-            .ok_or("a piece of the VTK file has no NumberOfCells")?;
-        total += value
-            .parse::<u64>()
-            .map_err(|_| format!("the VTK file's NumberOfCells '{value}' is not a number"))?;
+            .ok_or(ui_text::tr!("meshing.vtk_mesh.a_piece_of_the_vtk_file"))?;
+        total += value.parse::<u64>().map_err(|_| {
+            ui_text::tr!(
+                "meshing.vtk_mesh.the_vtk_file_s_numberofcells_is",
+                value = value
+            )
+        })?;
         pieces += 1;
     }
     if pieces == 0 {
-        return Err("the VTK file has no pieces".to_string());
+        return Err(ui_text::tr!("meshing.vtk_mesh.the_vtk_file_has_no_pieces").to_string());
     }
     Ok(total)
 }

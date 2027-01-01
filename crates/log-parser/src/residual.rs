@@ -295,6 +295,7 @@ pub fn is_converged_with(sample: &ResidualSample, targets: &ResidualTargets) -> 
     // Every velocity component the solver actually solved for must meet the criterion — a 2D
     // case has no `Uz` line at all (OpenFOAM skips the empty direction), which must not keep
     // it from ever converging. At least one component must be present.
+    // not-ui-text: OpenFOAM field names
     let velocity: Vec<f64> = ["Ux", "Uy", "Uz"]
         .iter()
         .filter_map(|f| sample.fields.get(*f).copied())

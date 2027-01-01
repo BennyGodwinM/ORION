@@ -155,6 +155,33 @@ pub fn get(id: usize) -> &'static str {
     table()[id]
 }
 
+/// The English of a text on screen, for the few places that decide something by a label's
+/// words (the icon of a menu item): `shown` itself when no text of the language in use reads so.
+pub fn english_of(shown: &str) -> &str {
+    let active = table();
+    if std::ptr::eq(active, english()) {
+        return shown;
+    }
+    active
+        .iter()
+        .position(|text| *text == shown)
+        .map_or(shown, |id| ENGLISH[id].1)
+}
+
+/// A name the code also keeps as a key (a dock panel, an options section) as the window shows
+/// it: the `names.*` entry whose English is `name`, or `name` itself when there is none.
+pub fn name_shown(name: &str) -> &str {
+    if std::ptr::eq(table(), english()) {
+        return name;
+    }
+    let first = ENGLISH.partition_point(|(key, _)| *key < "names.");
+    ENGLISH[first..]
+        .iter()
+        .take_while(|(key, _)| key.starts_with("names."))
+        .position(|(_, english)| *english == name)
+        .map_or(name, |at| get(first + at))
+}
+
 /// The text of entry `id` with its `{names}` replaced by `values`.
 pub fn fill(id: usize, values: &[(&str, &dyn fmt::Display)]) -> String {
     use fmt::Write;
@@ -314,6 +341,12 @@ impl<'a> PartialEq<&'a str> for Text {
 impl PartialEq<Text> for &str {
     fn eq(&self, other: &Text) -> bool {
         *self == other.get()
+    }
+}
+
+impl PartialEq<Text> for &String {
+    fn eq(&self, other: &Text) -> bool {
+        self.as_str() == other.get()
     }
 }
 

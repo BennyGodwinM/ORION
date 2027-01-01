@@ -93,7 +93,9 @@ pub struct ChecksumMismatch;
 
 impl std::fmt::Display for ChecksumMismatch {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("the file is damaged: its checksum does not match its contents")
+        f.write_str(ui_text::tr!(
+            "project_store.autosave.the_file_is_damaged_its_checksum"
+        ))
     }
 }
 
@@ -113,10 +115,12 @@ impl std::fmt::Display for NewerFormat {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "the file was saved by a newer ORION (project format {}; this ORION reads format {} \
-             and older)",
-            self.found,
-            crate::format_backup::CURRENT_FORMAT_VERSION
+            "{}",
+            ui_text::tr!(
+                "project_store.autosave.the_file_was_saved_by_a",
+                found = self.found,
+                format_backup = crate::format_backup::CURRENT_FORMAT_VERSION
+            )
         )
     }
 }
@@ -268,7 +272,12 @@ fn unix_ns(t: SystemTime) -> u64 {
 pub fn format_time_of_day_utc(unix_ns: u64) -> String {
     let secs = unix_ns / 1_000_000_000;
     let t = secs % 86_400;
-    format!("{:02}:{:02}:{:02} UTC", t / 3600, (t / 60) % 60, t % 60)
+    ui_text::tr!(
+        "project_store.autosave.utc",
+        t = format!("{:02}", t / 3600),
+        t2 = format!("{:02}", (t / 60) % 60),
+        t3 = format!("{:02}", t % 60)
+    )
 }
 
 /// What a background write was for — so the UI can say which save failed.
@@ -302,16 +311,15 @@ fn check_free_space(probe: DiskProbe, path: &Path) -> Result<Option<String>, io:
     };
     match level(free) {
         DiskLevel::Ok => Ok(None),
-        DiskLevel::Low => Ok(Some(format!(
-            "only {} is free on the disk, and ORION stops saving below 1 GB",
-            format_gb(free)
+        DiskLevel::Low => Ok(Some(ui_text::tr!(
+            "project_store.autosave.only_is_free_on_the_disk",
+            free = format_gb(free)
         ))),
         DiskLevel::Critical => Err(io::Error::new(
             io::ErrorKind::StorageFull,
-            format!(
-                "only {} is free on the disk, so ORION did not write it and the file on disk is \
-                 unchanged",
-                format_gb(free)
+            ui_text::tr!(
+                "project_store.autosave.only_is_free_on_the_disk_2",
+                free = format_gb(free)
             ),
         )),
     }
@@ -565,9 +573,9 @@ pub fn recover<T: DeserializeOwned>(
                 state: Some(state),
                 recovered_at_unix_ns: Some(stamp),
                 unrecoverable: lost_newer.then(|| {
-                    format!(
-                        "Changes after {} could not be recovered: the last autosave was damaged.",
-                        format_time_of_day_utc(stamp)
+                    ui_text::tr!(
+                        "project_store.autosave.changes_after_could_not_be_recovered",
+                        stamp = format_time_of_day_utc(stamp)
                     )
                 }),
             }
@@ -576,7 +584,7 @@ pub fn recover<T: DeserializeOwned>(
             state: None,
             recovered_at_unix_ns: None,
             unrecoverable: Some(
-                "Nothing could be recovered: every autosave and the project file were damaged."
+                ui_text::tr!("project_store.autosave.nothing_could_be_recovered_every_autosave")
                     .to_string(),
             ),
         },
@@ -584,7 +592,8 @@ pub fn recover<T: DeserializeOwned>(
             state: None,
             recovered_at_unix_ns: None,
             unrecoverable: Some(
-                "Nothing could be recovered: no autosave or project file was found.".to_string(),
+                ui_text::tr!("project_store.autosave.nothing_could_be_recovered_no_autosave")
+                    .to_string(),
             ),
         },
     }

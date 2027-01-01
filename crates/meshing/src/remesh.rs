@@ -31,6 +31,7 @@
 use std::path::{Path, PathBuf};
 
 pub const HEADER: &str =
+    // not-ui-text: OpenFOAM file banner
     "/*--------------------------------*- C++ -*----------------------------------*\\\n\
   | ORION: written by ORION; edit through the application.                      |\n\
   \\*---------------------------------------------------------------------------*/\n";
@@ -66,18 +67,10 @@ impl RefineBetweenRuns {
     /// The first problem with the settings, with the fix, or `Ok`.
     pub fn validate(&self) -> Result<(), String> {
         if !is_word(&self.field) {
-            return Err(
-                "The refinement field must start with a letter and use only letters, \
-                 digits, dots and underscores, such as U or p."
-                    .into(),
-            );
+            return Err(ui_text::tr!("meshing.remesh.the_refinement_field_must_start_with").into());
         }
         if !(self.top_fraction > 0.0 && self.top_fraction <= 1.0) {
-            return Err(
-                "The fraction of cells to refine must be above 0 and at most 1. Enter, \
-                 for example, 0.1 to refine the 10 % of cells where the field changes most."
-                    .into(),
-            );
+            return Err(ui_text::tr!("meshing.remesh.the_fraction_of_cells_to_refine").into());
         }
         Ok(())
     }
@@ -108,8 +101,10 @@ impl RefineBetweenRuns {
 /// only, because splitting through the empty direction would break it.
 pub fn refine_mesh_dict(two_d: bool) -> String {
     let directions = if two_d {
+        // not-ui-text: OpenFOAM dictionary text
         "(tan1 tan2)"
     } else {
+        // not-ui-text: OpenFOAM dictionary text
         "(tan1 tan2 normal)"
     };
     format!(
@@ -122,11 +117,7 @@ pub fn refine_mesh_dict(two_d: bool) -> String {
 /// The values of a scalar volume field's `internalField`, from the text of the field file. A
 /// `uniform` field gives one value per cell of `cells`.
 pub fn gradient_values(text: &str, cells: usize) -> Result<Vec<f64>, String> {
-    let bad = || {
-        "The gradient file could not be read. Run the post-processing step again and check that \
-         the field is a scalar written in ascii."
-            .to_string()
-    };
+    let bad = || ui_text::tr!("meshing.remesh.the_gradient_file_could_not_be").to_string();
     let start = text.find("internalField").ok_or_else(bad)?;
     let rest = &text[start + "internalField".len()..];
     let rest = rest.trim_start();
@@ -157,18 +148,14 @@ pub fn gradient_values(text: &str, cells: usize) -> Result<Vec<f64>, String> {
 /// kept). Fails on an empty list or a fraction outside (0, 1].
 pub fn threshold_for_top_fraction(values: &[f64], fraction: f64) -> Result<f64, String> {
     if values.is_empty() {
-        return Err("The result has no cells to choose from. Check the case and run again.".into());
+        return Err(ui_text::tr!("meshing.remesh.the_result_has_no_cells_to").into());
     }
     if !(fraction > 0.0 && fraction <= 1.0) {
-        return Err(
-            "The fraction of cells to refine must be above 0 and at most 1. Enter, for \
-             example, 0.1."
-                .into(),
-        );
+        return Err(ui_text::tr!("meshing.remesh.the_fraction_of_cells_to_refine_2").into());
     }
     let mut sorted: Vec<f64> = values.iter().copied().filter(|v| v.is_finite()).collect();
     if sorted.is_empty() {
-        return Err("The gradient values are not numbers. Check the result and run again.".into());
+        return Err(ui_text::tr!("meshing.remesh.the_gradient_values_are_not_numbers").into());
     }
     sorted.sort_by(|a, b| b.total_cmp(a));
     let keep = ((sorted.len() as f64 * fraction).ceil() as usize).clamp(1, sorted.len());
@@ -180,18 +167,14 @@ pub fn threshold_for_top_fraction(values: &[f64], fraction: f64) -> Result<f64, 
 /// `system/refineMeshDict`. Fails with the next action when a field in `0` is not uniform.
 pub fn prepare_refined_case(source: &Path, target: &Path) -> Result<(), String> {
     let io = |what: &str, e: std::io::Error| {
-        format!(
-            "The refined case could not be prepared ({what}: {}). Check that the folder is \
-             writable and try again.",
-            e.kind()
+        ui_text::tr!(
+            "meshing.remesh.the_refined_case_could_not_be",
+            what = what,
+            kind = e.kind()
         )
     };
     if target.exists() && std::fs::read_dir(target).is_ok_and(|mut d| d.next().is_some()) {
-        return Err(
-            "The refined case folder already has files in it. Choose an empty folder or \
-             remove the old refined case first."
-                .into(),
-        );
+        return Err(ui_text::tr!("meshing.remesh.the_refined_case_folder_already_has").into());
     }
     for dir in ["constant", "system", "0"] {
         let from = source.join(dir);
@@ -205,9 +188,9 @@ pub fn prepare_refined_case(source: &Path, target: &Path) -> Result<(), String> 
             let text = std::fs::read_to_string(entry.path()).unwrap_or_default();
             if text.contains("nonuniform") && text.contains("internalField") {
                 let name = entry.file_name().to_string_lossy().into_owned();
-                return Err(format!(
-                    "The initial field {name} in 0 is not uniform, so it cannot be mapped onto \
-                     the finer mesh. Set its internalField to a uniform value and try again."
+                return Err(ui_text::tr!(
+                    "meshing.remesh.the_initial_field_in_0_is",
+                    name = name
                 ));
             }
         }
@@ -269,14 +252,20 @@ fn run_tool(
     use std::sync::atomic::Ordering;
     log.push_str(&format!("=== {program} ===\n"));
     if let Err(e) = backend.start(distribution, program, args) {
-        return ToolEnd::Failed(format!("{program} could not start ({e:?})"));
+        return ToolEnd::Failed(ui_text::tr!(
+            "meshing.remesh.could_not_start",
+            program = program,
+            e = format!("{:?}", e)
+        ));
     }
     let code = loop {
         if cancelled.load(Ordering::Relaxed) {
             return match backend.cancel() {
                 Ok(()) => ToolEnd::Cancelled,
-                Err(e) => ToolEnd::Failed(format!(
-                    "{program} could not be stopped ({e:?}); end it in Task Manager before refining again"
+                Err(e) => ToolEnd::Failed(ui_text::tr!(
+                    "meshing.remesh.could_not_be_stopped_end_it",
+                    program = program,
+                    e = format!("{:?}", e)
                 )),
             };
         }
@@ -297,8 +286,9 @@ fn run_tool(
     if code == 0 {
         ToolEnd::Done
     } else {
-        ToolEnd::Failed(format!(
-            "{program} stopped with an error (see the refinement log)"
+        ToolEnd::Failed(ui_text::tr!(
+            "meshing.remesh.stopped_with_an_error_see_the",
+            program = program
         ))
     }
 }
@@ -329,19 +319,14 @@ pub fn run_refine_between_runs<B: wsl2_bridge::Backend + ?Sized>(
     cancelled: &std::sync::atomic::AtomicBool,
 ) -> Result<RefineOutcome, String> {
     settings.validate()?;
-    let cells_before = cell_count(source).ok_or_else(|| {
-        "The finished case has no mesh in constant/polyMesh. Mesh and run the case first, \
-         then refine it from its result."
-            .to_string()
-    })?;
+    let cells_before = cell_count(source)
+        .ok_or_else(|| ui_text::tr!("meshing.remesh.the_finished_case_has_no_mesh").to_string())?;
     let latest = latest_time_dir(source).ok_or_else(|| {
-        "The finished case has no result time folder yet. Run the case until it writes a \
-         result, then refine it."
-            .to_string()
+        ui_text::tr!("meshing.remesh.the_finished_case_has_no_result").to_string()
     })?;
     let arg = |p: &Path| {
         wsl2_bridge::windows_to_wsl_path(p)
-            .map_err(|e| format!("The case folder is not usable: {e}"))
+            .map_err(|e| ui_text::tr!("meshing.remesh.the_case_folder_is_not_usable", e = e))
     };
     let source_arg = arg(source)?;
     let distribution = installation.distribution.as_str();
@@ -351,12 +336,11 @@ pub fn run_refine_between_runs<B: wsl2_bridge::Backend + ?Sized>(
         match run_tool(backend, distribution, program, &args, cancelled, &mut log) {
             ToolEnd::Done => Ok(()),
             ToolEnd::Cancelled => {
-                Err("The refinement was stopped. Press Refine again to restart it.".into())
+                Err(ui_text::tr!("meshing.remesh.the_refinement_was_stopped_press_refine").into())
             }
-            ToolEnd::Failed(why) => Err(format!(
-                "Refining the mesh failed: {why}. Refinement splits the cells of a serial, \
-                 hexahedral mesh (blockMesh): check the case has one and ran to a result, \
-                 then try again."
+            ToolEnd::Failed(why) => Err(ui_text::tr!(
+                "meshing.remesh.refining_the_mesh_failed_refinement",
+                why = why
             )),
         }
     };
@@ -372,9 +356,9 @@ pub fn run_refine_between_runs<B: wsl2_bridge::Backend + ?Sized>(
     // 2. The cells whose gradient is in the top fraction.
     let grad_text =
         std::fs::read_to_string(latest.join(settings.gradient_file())).map_err(|e| {
-            format!(
-                "The gradient field could not be read ({}). Run the case again.",
-                e.kind()
+            ui_text::tr!(
+                "meshing.remesh.the_gradient_field_could_not_be",
+                kind = e.kind()
             )
         })?;
     let values = gradient_values(&grad_text, cells_before)?;
@@ -385,10 +369,9 @@ pub fn run_refine_between_runs<B: wsl2_bridge::Backend + ?Sized>(
         settings.top_set_dict(threshold),
     )
     .map_err(|e| {
-        format!(
-            "system/topoSetDict could not be written ({}). Check that the case folder is \
-             writable.",
-            e.kind()
+        ui_text::tr!(
+            "meshing.remesh.system_toposetdict_could_not_be_written",
+            kind = e.kind()
         )
     })?;
     step(backend, "topoSet", case_arg(&source_arg))?;
@@ -402,7 +385,8 @@ pub fn run_refine_between_runs<B: wsl2_bridge::Backend + ?Sized>(
         "-overwrite".into(),
     ]);
     step(backend, "refineMesh", args)?;
-    let cells_after = cell_count(target).ok_or("The refined mesh could not be read. Try again.")?;
+    let cells_after =
+        cell_count(target).ok_or(ui_text::tr!("meshing.remesh.the_refined_mesh_could_not_be"))?;
     // 4. The solution onto the finer mesh (`cellPointInterpolate` keeps the gradients: a split
     // cell gets a smooth field, not its parent's one value).
     let mut args = case_arg(&target_arg);
@@ -449,6 +433,7 @@ pub struct Residual {
 /// line.
 fn parse_solving(line: &str) -> Option<(String, Residual)> {
     let at = line.find("Solving for ")?;
+    // not-ui-text: matched against the solver log
     let rest = &line[at + "Solving for ".len()..];
     let (name, rest) = rest.split_once(',')?;
     let rest = rest.trim().strip_prefix("Initial residual = ")?;

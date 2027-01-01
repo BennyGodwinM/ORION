@@ -30,17 +30,23 @@ impl std::fmt::Display for EditError {
         match self {
             EditError::EmptyMesh => write!(
                 f,
-                "the geometry has no triangles. Import a geometry file first"
+                "{}",
+                ui_text::tr!("geometry.edit.the_geometry_has_no_triangles_import")
             ),
             EditError::TooLarge { triangles } => write!(
                 f,
-                "the two bodies have {triangles} triangles together and the limit is \
-                 {MAX_BOOLEAN_TRIANGLES}. Wrap or simplify the model first, or use a smaller tool body"
+                "{}",
+                ui_text::tr!(
+                    "geometry.edit.the_two_bodies_have_triangles_together",
+                    triangles = triangles,
+                    MAX_BOOLEAN_TRIANGLES = MAX_BOOLEAN_TRIANGLES
+                )
             ),
             EditError::BadParameter(why) => write!(f, "{why}"),
             EditError::SelfIntersecting => write!(
                 f,
-                "the result would cross itself. Use a smaller offset distance"
+                "{}",
+                ui_text::tr!("geometry.edit.the_result_would_cross_itself_use")
             ),
         }
     }
@@ -92,7 +98,7 @@ fn to_mesh(vertices: Vec<V>, triangles: Vec<[u32; 3]>) -> TriangleMesh {
 pub fn block(min: [f64; 3], max: [f64; 3]) -> Result<TriangleMesh, EditError> {
     if (0..3).any(|a| !(min[a].is_finite() && max[a].is_finite() && max[a] > min[a])) {
         return Err(EditError::BadParameter(
-            "a block needs a size above zero along x, y and z. Enter positive sizes".to_string(),
+            ui_text::tr!("geometry.edit.a_block_needs_a_size_above").to_string(),
         ));
     }
     let p = |x: usize, y: usize, z: usize| {
@@ -151,8 +157,7 @@ fn triangulate_profile(profile: &[[f64; 2]]) -> Result<Vec<[usize; 3]>, EditErro
         .sum();
     if area2.abs() < 1e-18 {
         return Err(EditError::BadParameter(
-            "the profile has no area. Give it at least three corners that are not in a line"
-                .to_string(),
+            ui_text::tr!("geometry.edit.the_profile_has_no_area_give").to_string(),
         ));
     }
     // Two sides that are not neighbours must not cross.
@@ -170,8 +175,7 @@ fn triangulate_profile(profile: &[[f64; 2]]) -> Result<Vec<[usize; 3]>, EditErro
             let (d3, d4) = (side(r, t, p), side(r, t, q));
             if d1 * d2 < 0.0 && d3 * d4 < 0.0 {
                 return Err(EditError::BadParameter(
-                    "the profile crosses itself. Draw a profile whose sides do not cross"
-                        .to_string(),
+                    ui_text::tr!("geometry.edit.the_profile_crosses_itself_draw_a").to_string(),
                 ));
             }
         }
@@ -192,7 +196,7 @@ fn triangulate_profile(profile: &[[f64; 2]]) -> Result<Vec<[usize; 3]>, EditErro
         guard += 1;
         if guard > n * n + 10 {
             return Err(EditError::BadParameter(
-                "the profile crosses itself. Draw a profile whose sides do not cross".to_string(),
+                ui_text::tr!("geometry.edit.the_profile_crosses_itself_draw_a").to_string(),
             ));
         }
         let m = order.len();
@@ -217,7 +221,7 @@ fn triangulate_profile(profile: &[[f64; 2]]) -> Result<Vec<[usize; 3]>, EditErro
         }
         if !clipped {
             return Err(EditError::BadParameter(
-                "the profile crosses itself. Draw a profile whose sides do not cross".to_string(),
+                ui_text::tr!("geometry.edit.the_profile_crosses_itself_draw_a").to_string(),
             ));
         }
     }
@@ -236,7 +240,7 @@ pub fn extrude(
 ) -> Result<TriangleMesh, EditError> {
     if axis > 2 {
         return Err(EditError::BadParameter(
-            "the axis must be x, y or z".to_string(),
+            ui_text::tr!("geometry.edit.the_axis_must_be_x_y").to_string(),
         ));
     }
     if profile.len() < 3
@@ -245,12 +249,12 @@ pub fn extrude(
             .any(|p| !(p[0].is_finite() && p[1].is_finite()))
     {
         return Err(EditError::BadParameter(
-            "a profile needs at least three corners. Add more corners".to_string(),
+            ui_text::tr!("geometry.edit.a_profile_needs_at_least_three").to_string(),
         ));
     }
     if !(depth.is_finite() && depth != 0.0 && start.is_finite()) {
         return Err(EditError::BadParameter(
-            "the extrusion depth must be a number other than zero. Enter a depth".to_string(),
+            ui_text::tr!("geometry.edit.the_extrusion_depth_must_be_a").to_string(),
         ));
     }
     let n = profile.len();
@@ -313,12 +317,12 @@ pub fn cylinder(
 ) -> Result<TriangleMesh, EditError> {
     if !(diameter.is_finite() && diameter > 0.0 && length.is_finite() && length > 0.0) {
         return Err(EditError::BadParameter(
-            "a cylinder needs a diameter and a length above zero. Enter positive sizes".to_string(),
+            ui_text::tr!("geometry.edit.a_cylinder_needs_a_diameter_and").to_string(),
         ));
     }
     if segments < 8 || !segments.is_multiple_of(2) {
         return Err(EditError::BadParameter(
-            "a cylinder needs an even number of sides, at least 8".to_string(),
+            ui_text::tr!("geometry.edit.a_cylinder_needs_an_even_number").to_string(),
         ));
     }
     let r = diameter / 2.0;
@@ -367,7 +371,7 @@ pub fn offset(mesh: &TriangleMesh, distance: f64) -> Result<TriangleMesh, EditEr
     }
     if !distance.is_finite() {
         return Err(EditError::BadParameter(
-            "the offset distance must be a number. Enter a distance".to_string(),
+            ui_text::tr!("geometry.edit.the_offset_distance_must_be_a").to_string(),
         ));
     }
     let was_inward = signed_volume(mesh) < 0.0;
@@ -941,14 +945,20 @@ fn boolean(a: &TriangleMesh, b: &TriangleMesh, op: Boolean) -> Result<TriangleMe
             }
             to_welded_mesh(&na.all_polygons(), 1e-6 * diag)
         })
-        .map_err(|e| EditError::BadParameter(format!("could not start the boolean: {e}")))?;
-    let mesh = worker
-        .join()
-        .map_err(|_| EditError::BadParameter("the boolean stopped unexpectedly".to_string()))?;
+        .map_err(|e| {
+            EditError::BadParameter(ui_text::tr!(
+                "geometry.edit.could_not_start_the_boolean",
+                e = e
+            ))
+        })?;
+    let mesh = worker.join().map_err(|_| {
+        EditError::BadParameter(
+            ui_text::tr!("geometry.edit.the_boolean_stopped_unexpectedly").to_string(),
+        )
+    })?;
     if mesh.triangles.is_empty() {
         return Err(EditError::BadParameter(
-            "nothing is left after the operation. Check that the tool body overlaps the model"
-                .to_string(),
+            ui_text::tr!("geometry.edit.nothing_is_left_after_the_operation").to_string(),
         ));
     }
     Ok(mesh)

@@ -1,0 +1,8 @@
+speed_viscosity_lengths_cell_sizes_and = "Speed, viscosity, lengths, cell sizes and viscosity ratio must be positive. Enter SI values."
+the_freestream_turbulence_level_must_be = "The freestream turbulence level must be between 0.3 and 10 percent. Enter 3.3 for the T3A case."
+use_at_least_20_cells_across = "Use at least 20 cells across the height and 100 iterations."
+the_first_cell_is_at_y = "The first cell is at y+ {y_plus}. A transition model needs y+ below 1: use a first cell height below {sqrt} m."
+the_height_must_be_at_least = "The height must be at least a tenth of the plate length so the top boundary stays out of the boundary layer."
+the_skin_friction_has_no_minimum = "The skin friction has no minimum followed by a rise: the boundary layer stayed laminar on this plate. Lengthen the plate or raise the turbulence level."
+the_solved_case_does_not_match = "The solved case does not match the plate settings. Run orion flat-plate with the same options, then blockMesh and the solver."
+the_plate_patch_has_the_wrong = "The plate patch has the wrong number of faces. Run blockMesh again."

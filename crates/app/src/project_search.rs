@@ -77,8 +77,7 @@ pub fn date_problem(date: &str) -> Option<String> {
         && b.iter()
             .enumerate()
             .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit());
-    (!ok)
-        .then(|| format!("'{date}' is not a date. Write it as YYYY-MM-DD, for example 2026-12-22."))
+    (!ok).then(|| ui_text::tr!("project_search.is_not_a_date_write_it", date = date))
 }
 
 fn solver_of(case_dir: &Path) -> Option<String> {
@@ -252,10 +251,10 @@ pub fn results_text(found: &[&Item]) -> String {
             }
         ));
     }
-    out.push_str(&format!(
-        "{} match{}\n",
-        found.len(),
-        if found.len() == 1 { "" } else { "es" }
+    out.push_str(&ui_text::tr!(
+        "project_search.match",
+        found = found.len(),
+        else_value = if found.len() == 1 { "" } else { "es" }
     ));
     out
 }

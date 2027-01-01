@@ -12,60 +12,67 @@ use egui::Ui;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
+// not-ui-text: section name, matched with options.csv
 pub const HEADING: &str = "Study results";
-pub const EMPTY_TEXT: &str = "No study results yet. Press Run study above, run the queued cases \
-                              from Run & Monitoring, then press Refresh.";
-pub const LOADING_TEXT: &str = "Reading the study's results…";
-pub const REFRESH_LABEL: &str = "Refresh";
-pub const EXPORT_LABEL: &str = "Export results (CSV)…";
+pub const EMPTY_TEXT: ui_text::Text = ui_text::text!("screens.study_results.empty_text");
+pub const LOADING_TEXT: ui_text::Text = ui_text::text!("screens.study_results.loading_text");
+pub const REFRESH_LABEL: ui_text::Text = ui_text::text!("screens.study_results.refresh_label");
+pub const EXPORT_LABEL: ui_text::Text = ui_text::text!("screens.study_results.export_label");
 /// NUM-12: loads a measured-data CSV to compare with the plotted results.
-pub const MEASURED_LABEL: &str = "Load measured data…";
+pub const MEASURED_LABEL: ui_text::Text = ui_text::text!("screens.study_results.measured_label");
 /// NUM-12: takes the measured data off the plot.
-pub const MEASURED_REMOVE_LABEL: &str = "Remove measured data";
+pub const MEASURED_REMOVE_LABEL: ui_text::Text =
+    ui_text::text!("screens.study_results.measured_remove_label");
 /// NUM-12: the difference table's heading.
-pub const DIFFERENCE_HEADING: &str = "Difference from measured data";
+pub const DIFFERENCE_HEADING: ui_text::Text =
+    ui_text::text!("screens.study_results.difference_heading");
 /// NUM-12: saves the difference table.
-pub const DIFFERENCE_EXPORT_LABEL: &str = "Export differences (CSV)…";
+pub const DIFFERENCE_EXPORT_LABEL: ui_text::Text =
+    ui_text::text!("screens.study_results.difference_export_label");
 /// INT-13: merges this study's table with another study's exported table into a new file.
-pub const MERGE_LABEL: &str = "Merge another study…";
+pub const MERGE_LABEL: ui_text::Text = ui_text::text!("screens.study_results.merge_label");
 /// PHY-34: what an out-of-date case's row says after its folder name.
-pub const OUT_OF_DATE: &str = "out of date";
+pub const OUT_OF_DATE: ui_text::Text = ui_text::text!("screens.study_results.out_of_date");
 
 /// PHY-34: the button that offers to make the out-of-date cases again.
-pub const REMAKE_LABEL: &str = "Remake out-of-date cases…";
+pub const REMAKE_LABEL: ui_text::Text = ui_text::text!("screens.study_results.remake_label");
 /// PHY-34: the confirmation's confirm button (Cancel is the default and Escape's).
-pub const REMAKE_CONFIRM_LABEL: &str = "Delete and remake";
+pub const REMAKE_CONFIRM_LABEL: ui_text::Text =
+    ui_text::text!("screens.study_results.remake_confirm_label");
 
 /// PHY-34: the confirmation's title.
 pub fn remake_title(n: usize) -> String {
-    format!(
-        "Remake {n} out-of-date {}?",
-        if n == 1 { "case" } else { "cases" }
+    ui_text::tr!(
+        "screens.study_results.remake_out_of_date",
+        n = n,
+        else_value = if n == 1 { "case" } else { "cases" }
     )
 }
 
 /// PHY-34: what the confirmation says will happen.
-pub const REMAKE_BODY: &str = "Each case folder below, its results included, is deleted and \
-    made again from the current Case Setup, then queued. A case no longer in the study matrix \
-    is kept as it is. This cannot be undone.";
+pub const REMAKE_BODY: ui_text::Text = ui_text::text!("screens.study_results.remake_body");
 
 /// PHY-34: the note over the table naming the cases made from an earlier Case Setup, and how
 /// to make them again.
 pub fn out_of_date_text(folders: &[&str]) -> String {
     let n = folders.len();
     let listed = if n > 5 {
-        format!("{} and {} more", folders[..5].join(", "), n - 5)
+        ui_text::tr!(
+            "screens.study_results.and_more",
+            folders = folders[..5].join(", "),
+            n = n - 5
+        )
     } else {
         folders.join(", ")
     };
-    format!(
-        "{} {} made from an earlier Case Setup, so {} results do not reflect the current setup \
-         ({listed}). Press {} to make {} again.",
-        crate::screens::study_matrix::cases_text(n),
-        if n == 1 { "was" } else { "were" },
-        if n == 1 { "its" } else { "their" },
-        REMAKE_LABEL.trim_end_matches('…'),
-        if n == 1 { "it" } else { "them" },
+    ui_text::tr!(
+        "screens.study_results.made_from_an_earlier_case_setup",
+        n = crate::screens::study_matrix::cases_text(n),
+        else_value = if n == 1 { "was" } else { "were" },
+        else_value2 = if n == 1 { "its" } else { "their" },
+        listed = listed,
+        trim_end_matches = REMAKE_LABEL.trim_end_matches('…'),
+        else_value3 = if n == 1 { "it" } else { "them" }
     )
 }
 
@@ -140,7 +147,8 @@ pub struct StudyResultsView {
 }
 
 /// NUM-09: the heading of the numerical-uncertainty section of the Study results.
-pub const NUMERICAL_UNCERTAINTY_HEADING: &str = "Numerical uncertainty";
+pub const NUMERICAL_UNCERTAINTY_HEADING: ui_text::Text =
+    ui_text::text!("screens.study_results.numerical_uncertainty_heading");
 const UNQUANTIFIED_TEXT: &str = crate::study_results::UNQUANTIFIED;
 
 /// Reads `dir` the way the background read does; `base_case` (the case Case Setup writes) is
@@ -151,9 +159,7 @@ pub fn read_state(dir: &Path, base_case: Option<&Path>) -> ResultsState {
     }
     if crate::study_run::is_incomplete(dir) {
         return ResultsState::Error(
-            "The study was not finished being made (ORION stopped while copying its cases). \
-             Press Run study to make it again."
-                .to_string(),
+            ui_text::tr!("screens.study_results.the_study_was_not_finished_being").to_string(),
         );
     }
     match crate::study_results::read_study(dir) {
@@ -224,10 +230,15 @@ impl StudyResultsView {
                 });
             ui.horizontal(|ui| {
                 let cancel = ui
-                    .button("Cancel")
-                    .on_hover_text("Keep the results as they are (Escape)");
-                let confirm = tool_button::action_button(ui, Icon::Delete, REMAKE_CONFIRM_LABEL)
-                    .on_hover_text("Make the cases again; the existing results are replaced");
+                    .button(ui_text::tr!("screens.study_results.cancel"))
+                    .on_hover_text(ui_text::tr!(
+                        "screens.study_results.keep_the_results_as_they_are"
+                    ));
+                let confirm =
+                    tool_button::action_button(ui, Icon::Delete, REMAKE_CONFIRM_LABEL.get())
+                        .on_hover_text(ui_text::tr!(
+                            "screens.study_results.make_the_cases_again_the_existing"
+                        ));
                 buttons = Some((cancel, confirm));
             });
         });
@@ -294,12 +305,15 @@ impl StudyResultsView {
                     .unwrap_or_default();
             }
             if !r.coefficient_names.contains(&self.y) {
-                self.y = ["Cl", "Cd"]
-                    .iter()
-                    .map(|s| s.to_string())
-                    .find(|s| r.coefficient_names.contains(s))
-                    .or_else(|| r.coefficient_names.first().cloned())
-                    .unwrap_or_default();
+                self.y = [
+                    ui_text::tr!("screens.study_results.cl"),
+                    ui_text::tr!("screens.study_results.cd"),
+                ]
+                .iter()
+                .map(|s| s.to_string())
+                .find(|s| r.coefficient_names.contains(s))
+                .or_else(|| r.coefficient_names.first().cloned())
+                .unwrap_or_default();
             }
         }
         if let (ResultsState::Populated(r), Some(dir)) = (&state, &self.dir) {
@@ -336,17 +350,21 @@ impl StudyResultsView {
                     path,
                     self.stamp.csv(&csv).as_bytes(),
                 ) {
-                    Ok(()) => Ok(format!(
-                        "Exported {} to {name}.",
-                        crate::screens::study_matrix::cases_text(r.cases.len())
+                    Ok(()) => Ok(ui_text::tr!(
+                        "screens.study_results.exported_to",
+                        cases = crate::screens::study_matrix::cases_text(r.cases.len()),
+                        name = name
                     )),
-                    Err(e) => Err(format!(
-                        "Could not write {name} ({e}). Choose a folder you can write to, then \
-                         export again."
+                    Err(e) => Err(ui_text::tr!(
+                        "screens.study_results.could_not_write_choose_a_folder",
+                        name = name,
+                        e = e
                     )),
                 }
             }
-            _ => Err("There are no study results to export. Press Refresh first.".to_string()),
+            _ => {
+                Err(ui_text::tr!("screens.study_results.there_are_no_study_results_to").to_string())
+            }
         });
     }
 
@@ -359,11 +377,16 @@ impl StudyResultsView {
         self.measured = Some(
             std::fs::read_to_string(path)
                 .map_err(|e| {
-                    format!("Could not read {name} ({e}). Choose a CSV file you can open.")
+                    ui_text::tr!(
+                        "screens.study_results.could_not_read_choose_a_csv",
+                        name = name,
+                        e = e
+                    )
                 })
                 .and_then(|text| {
-                    crate::measured_data::parse_measured(&text, &name)
-                        .map_err(|e| format!("Could not load {name}: {e}."))
+                    crate::measured_data::parse_measured(&text, &name).map_err(|e| {
+                        ui_text::tr!("screens.study_results.could_not_load", name = name, e = e)
+                    })
                 }),
         );
     }
@@ -377,9 +400,9 @@ impl StudyResultsView {
             return Ok(None);
         }
         let names = [
-            "numerical uncertainty",
-            "input uncertainty",
-            "measurement uncertainty",
+            ui_text::tr!("screens.study_results.numerical_uncertainty"),
+            ui_text::tr!("screens.study_results.input_uncertainty"),
+            ui_text::tr!("screens.study_results.measurement_uncertainty"),
         ];
         let mut v = [0.0; 3];
         for (i, text) in self.uncertainty_text.iter().enumerate() {
@@ -392,11 +415,10 @@ impl StudyResultsView {
                 .ok()
                 .filter(|x| x.is_finite() && *x >= 0.0)
                 .ok_or_else(|| {
-                    format!(
-                        "The {} '{}' is not a number of 0 or more. Enter the standard \
-                         uncertainty in the units of the plotted coefficient.",
-                        names[i],
-                        text.trim()
+                    ui_text::tr!(
+                        "screens.study_results.the_is_not_a_number_of",
+                        i = names[i],
+                        text = text.trim()
                     )
                 })?;
         }
@@ -437,6 +459,7 @@ impl StudyResultsView {
                 let parts = self.uncertainty_parts().ok().flatten();
                 let mut csv = match &self.measured {
                     Some(Ok(t)) => {
+                        // not-ui-text: CSV comment line
                         let mut head = vec![format!("# Measured data: {}", t.file_name)];
                         head.extend(t.pedigree.comment_lines());
                         head.join("\n") + "\n"
@@ -453,15 +476,20 @@ impl StudyResultsView {
                     path,
                     self.stamp.csv(&csv).as_bytes(),
                 ) {
-                    Ok(()) => Ok(format!("Exported {} differences to {name}.", rows.len())),
-                    Err(e) => Err(format!(
-                        "Could not write {name} ({e}). Choose a folder you can write to, then \
-                         export again."
+                    Ok(()) => Ok(ui_text::tr!(
+                        "screens.study_results.exported_differences_to",
+                        rows = rows.len(),
+                        name = name
+                    )),
+                    Err(e) => Err(ui_text::tr!(
+                        "screens.study_results.could_not_write_choose_a_folder",
+                        name = name,
+                        e = e
                     )),
                 }
             }
             Some(Err(e)) => Err(e),
-            None => Err("Load measured data first.".to_string()),
+            None => Err(ui_text::tr!("screens.study_results.load_measured_data_first").to_string()),
         };
         self.export_note = Some(note);
     }
@@ -477,31 +505,37 @@ impl StudyResultsView {
                 .unwrap_or_default()
         };
         let ResultsState::Populated(r) = &self.state else {
-            self.export_note = Some(Err(
-                "There are no study results to merge. Press Refresh first.".into(),
-            ));
+            self.export_note = Some(Err(ui_text::tr!(
+                "screens.study_results.there_are_no_study_results_to_2"
+            )
+            .into()));
             return;
         };
         let this = match study_merge::parse_table(&results_csv(r)) {
             Ok(t) => t,
             Err(e) => {
-                self.export_note = Some(Err(format!("Could not read this study's table: {e}.")));
+                self.export_note = Some(Err(ui_text::tr!(
+                    "screens.study_results.could_not_read_this_study_s",
+                    e = e
+                )));
                 return;
             }
         };
         let other_table = std::fs::read_to_string(other)
             .map_err(|e| {
-                format!(
-                    "Could not read {} ({e}). Choose a CSV file you can open.",
-                    name(other)
+                ui_text::tr!(
+                    "screens.study_results.could_not_read_choose_a_csv_2",
+                    other = name(other),
+                    e = e
                 )
             })
             .and_then(|text| {
                 study_merge::parse_table(&text).map_err(|e| {
-                    format!(
-                        "Could not merge {}: {e}. Choose a table made by {}.",
-                        name(other),
-                        EXPORT_LABEL.trim_end_matches('…')
+                    ui_text::tr!(
+                        "screens.study_results.could_not_merge_choose_a_table",
+                        other = name(other),
+                        e = e,
+                        trim_end_matches = EXPORT_LABEL.trim_end_matches('…')
                     )
                 })
             });
@@ -522,10 +556,10 @@ impl StudyResultsView {
         self.export_note = Some(
             match project_store::atomic_write::atomic_write(out, self.stamp.csv(&csv).as_bytes()) {
                 Ok(()) => Ok(study_merge::outcome_text(&merged, &name(out))),
-                Err(e) => Err(format!(
-                    "Could not write {} ({e}). Choose a folder you can write to, then merge \
-                     again.",
-                    name(out)
+                Err(e) => Err(ui_text::tr!(
+                    "screens.study_results.could_not_write_choose_a_folder_2",
+                    out = name(out),
+                    e = e
                 )),
             },
         );
@@ -555,19 +589,22 @@ impl StudyResultsView {
         ui.horizontal(|ui| {
             refresh = ui
                 .button(REFRESH_LABEL)
-                .on_hover_text("Read every study case's latest coefficients again")
+                .on_hover_text(ui_text::tr!(
+                    "screens.study_results.read_every_study_case_s_latest"
+                ))
                 .clicked();
             if matches!(self.state, ResultsState::Populated(_)) {
                 export = ui
                     .button(EXPORT_LABEL)
-                    .on_hover_text("Save the results table as a CSV file")
+                    .on_hover_text(ui_text::tr!(
+                        "screens.study_results.save_the_results_table_as_a"
+                    ))
                     .clicked();
                 merge = ui
                     .button(MERGE_LABEL)
-                    .on_hover_text(
-                        "Combine this study's table with another study's exported table into \
-                         one table with no duplicate rows",
-                    )
+                    .on_hover_text(ui_text::tr!(
+                        "screens.study_results.combine_this_study_s_table_with"
+                    ))
                     .clicked();
             }
         });
@@ -622,10 +659,9 @@ impl StudyResultsView {
         ui.horizontal(|ui| {
             if ui
                 .button(MEASURED_LABEL)
-                .on_hover_text(
-                    "Compare with wind tunnel, flight test or other measured data: a CSV with a \
-                     header naming the plotted parameter and coefficient",
-                )
+                .on_hover_text(ui_text::tr!(
+                    "screens.study_results.compare_with_wind_tunnel_flight_test"
+                ))
                 .clicked()
             {
                 self.measured_request = true;
@@ -633,7 +669,9 @@ impl StudyResultsView {
             if self.measured.is_some()
                 && ui
                     .button(MEASURED_REMOVE_LABEL)
-                    .on_hover_text("Stop comparing the results with the measured data")
+                    .on_hover_text(ui_text::tr!(
+                        "screens.study_results.stop_comparing_the_results_with_the"
+                    ))
                     .clicked()
             {
                 self.measured = None;
@@ -647,13 +685,13 @@ impl StudyResultsView {
             }
             Some(Ok((points, rows))) => {
                 if let Some(Ok(t)) = &self.measured {
-                    ui.label(format!(
-                        "Measured data: {}, {} {} ({} against {}).",
-                        t.file_name,
-                        points.len(),
-                        if points.len() == 1 { "point" } else { "points" },
-                        self.y,
-                        self.x
+                    ui.label(ui_text::tr!(
+                        "screens.study_results.measured_data_against",
+                        t = t.file_name,
+                        points = points.len(),
+                        else_value = if points.len() == 1 { "point" } else { "points" },
+                        y = self.y,
+                        x = self.x
                     ));
                     if let Some(mark) = t.pedigree.mark() {
                         ui.colored_label(ui.visuals().warn_fg_color, mark);
@@ -672,9 +710,9 @@ impl StudyResultsView {
         };
         ui.horizontal_wrapped(|ui| {
             for (text, label) in self.uncertainty_text.iter_mut().zip([
-                "Numerical uncertainty",
-                "Input uncertainty",
-                "Measurement uncertainty",
+                ui_text::tr!("screens.study_results.numerical_uncertainty_heading"),
+                ui_text::tr!("screens.study_results.input_uncertainty_2"),
+                ui_text::tr!("screens.study_results.measurement_uncertainty_2"),
             ]) {
                 let l = ui.label(label);
                 ui.add(
@@ -682,8 +720,9 @@ impl StudyResultsView {
                         .desired_width(70.0)
                         .hint_text("0.01"),
                 )
-                .on_hover_text(format!(
-                    "{label}: a number, in the units of the compared quantity"
+                .on_hover_text(ui_text::tr!(
+                    "screens.study_results.a_number_in_the_units_of",
+                    label = label
                 ))
                 .labelled_by(l.id);
             }
@@ -693,7 +732,7 @@ impl StudyResultsView {
             .show_remembered(ui, "study_results/differences", |ui| {
                 if ui
                     .button(DIFFERENCE_EXPORT_LABEL)
-                    .on_hover_text("Save the differences between cases as a CSV file")
+                    .on_hover_text(ui_text::tr!("screens.study_results.save_the_differences_between_cases_as"))
                     .clicked()
                 {
                     self.differences_export_request = true;
@@ -707,18 +746,18 @@ impl StudyResultsView {
                             .striped(true)
                             .show(ui, |ui| {
                                 for h in [
-                                    "Series".to_string(),
+                                    ui_text::tr!("screens.study_results.series").to_string(),
                                     self.x.clone(),
-                                    format!("Measured {}", self.y),
-                                    format!("CFD {}", self.y),
-                                    "Difference".into(),
-                                    "Difference %".into(),
+                                    ui_text::tr!("screens.study_results.measured", y = self.y),
+                                    ui_text::tr!("screens.study_results.cfd", y = self.y),
+                                    ui_text::tr!("screens.study_results.difference").into(),
+                                    ui_text::tr!("screens.study_results.difference_2").into(),
                                 ] {
                                     ui.strong(h);
                                 }
                                 if parts.is_some() {
-                                    ui.strong("Validation uncertainty");
-                                    ui.strong("Within validation uncertainty");
+                                    ui.strong(ui_text::tr!("screens.study_results.validation_uncertainty"));
+                                    ui.strong(ui_text::tr!("screens.study_results.within_validation_uncertainty"));
                                 }
                                 ui.end_row();
                                 for row in rows.iter().take(TABLE_CAP) {
@@ -726,7 +765,7 @@ impl StudyResultsView {
                                     ui.label(format!("{}", row.x));
                                     ui.label(format!("{}", row.measured));
                                     if row.cfd.is_none() {
-                                        ui.label("outside the study's range");
+                                        ui.label(ui_text::tr!("screens.study_results.outside_the_study_s_range"));
                                     } else {
                                         ui.label(fmt(row.cfd));
                                     }
@@ -742,7 +781,7 @@ impl StudyResultsView {
                                                 ui.label(if c.within {
                                                     "yes"
                                                 } else {
-                                                    "no: larger than the validation uncertainty"
+                                                    ui_text::tr!("screens.study_results.no_larger_than_the_validation_uncertainty")
                                                 });
                                             }
                                             None => {
@@ -765,11 +804,9 @@ impl StudyResultsView {
             ui,
             "study_results/numerical_uncertainty",
             |ui| {
-                ui.label(format!(
-                    "Numerical uncertainty of {coefficient}: u_num is the root sum of squares of a \
-                     mesh part, an iteration part and a time-step part. The mesh part is the \
-                     fine-mesh GCI of the latest completed mesh study times the value. The \
-                     iteration part is the end-of-run estimate from the coefficient history."
+                ui.label(ui_text::tr!(
+                    "screens.study_results.numerical_uncertainty_of_u_num_is",
+                    coefficient = coefficient
                 ));
                 for case in &r.cases {
                     if case.outcome.is_err() {
@@ -780,9 +817,9 @@ impl StudyResultsView {
                         .get(&(case.folder.clone(), coefficient.to_string()))
                     {
                         Some(u) => u.explanation(),
-                        None => format!(
-                            "{UNQUANTIFIED_TEXT}: no part was estimated. Run a mesh convergence \
-                             study for this case, or let the run write more iterations."
+                        None => ui_text::tr!(
+                            "screens.study_results.no_part_was_estimated_run_a",
+                            UNQUANTIFIED_TEXT = UNQUANTIFIED_TEXT
                         ),
                     };
                     ui.label(format!("{}: {text}", case.folder));
@@ -792,17 +829,17 @@ impl StudyResultsView {
     }
 
     fn render_populated(&mut self, ui: &mut Ui, r: &StudyResults, error: egui::Color32) {
-        ui.strong(format!(
-            "{} of {} have results",
-            r.with_results(),
-            crate::screens::study_matrix::cases_text(r.cases.len())
+        ui.strong(ui_text::tr!(
+            "screens.study_results.of_have_results",
+            with_results = r.with_results(),
+            cases = crate::screens::study_matrix::cases_text(r.cases.len())
         ));
         let stale = r.out_of_date();
         if !stale.is_empty() {
             ui.colored_label(ui.visuals().warn_fg_color, out_of_date_text(&stale));
-            let button = ui.button(REMAKE_LABEL).on_hover_text(
-                "Delete these cases and make them again from the current Case Setup",
-            );
+            let button = ui.button(REMAKE_LABEL).on_hover_text(ui_text::tr!(
+                "screens.study_results.delete_these_cases_and_make_them"
+            ));
             if button.clicked() {
                 self.remake_confirm = Some(stale.iter().map(|s| s.to_string()).collect());
                 self.remake_needs_focus = true;
@@ -811,7 +848,7 @@ impl StudyResultsView {
         }
         if r.with_results() > 0 && !r.parameter_names.is_empty() {
             ui.horizontal(|ui| {
-                let l = ui.label("Plot");
+                let l = ui.label(ui_text::tr!("screens.study_results.plot"));
                 egui::ComboBox::from_id_source("study_results_y")
                     .selected_text(self.y.as_str())
                     .show_ui(ui, |ui| {
@@ -822,13 +859,18 @@ impl StudyResultsView {
                                 c.clone(),
                                 c.as_str(),
                             )
-                            .on_hover_text(format!("Plot {c} on the vertical axis"));
+                            .on_hover_text(ui_text::tr!(
+                                "screens.study_results.plot_on_the_vertical_axis",
+                                c = c
+                            ));
                         }
                     })
                     .response
-                    .on_hover_text("The coefficient plotted on the vertical axis")
+                    .on_hover_text(ui_text::tr!(
+                        "screens.study_results.the_coefficient_plotted_on_the_vertical"
+                    ))
                     .labelled_by(l.id);
-                let l = ui.label("against");
+                let l = ui.label(ui_text::tr!("screens.study_results.against"));
                 egui::ComboBox::from_id_source("study_results_x")
                     .selected_text(self.x.as_str())
                     .show_ui(ui, |ui| {
@@ -839,11 +881,16 @@ impl StudyResultsView {
                                 p.clone(),
                                 p.as_str(),
                             )
-                            .on_hover_text(format!("Plot against {p}"));
+                            .on_hover_text(ui_text::tr!(
+                                "screens.study_results.plot_against",
+                                p = p
+                            ));
                         }
                     })
                     .response
-                    .on_hover_text("The parameter plotted on the horizontal axis")
+                    .on_hover_text(ui_text::tr!(
+                        "screens.study_results.the_parameter_plotted_on_the_horizontal"
+                    ))
                     .labelled_by(l.id);
             });
             let lines = series(r, &self.x, &self.y);
@@ -854,8 +901,12 @@ impl StudyResultsView {
             };
             let measured_name = match &self.measured {
                 Some(Ok(t)) => match t.pedigree.mark() {
-                    Some(mark) => format!("Measured ({}) — {mark}", t.file_name),
-                    None => format!("Measured ({})", t.file_name),
+                    Some(mark) => ui_text::tr!(
+                        "screens.study_results.measured_2",
+                        t = t.file_name,
+                        mark = mark
+                    ),
+                    None => ui_text::tr!("screens.study_results.measured_3", t = t.file_name),
                 },
                 _ => String::new(),
             };
@@ -873,40 +924,49 @@ impl StudyResultsView {
                 )])
                 .y_axis_label(self.y.as_str())
                 .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
-                .show_named(ui, "Study results plot", |plot| {
-                    let dark = plot.ctx().style().visuals.dark_mode;
-                    for (i, s) in lines.iter().enumerate() {
-                        if hidden.contains(&s.name) {
-                            continue;
-                        }
-                        let (colour, style) = crate::screens::plot_series::residual_line(i, dark);
-                        plot.line(
-                            egui_plot::Line::new(egui_plot::PlotPoints::from(s.points.clone()))
-                                .name(&s.name)
-                                .color(colour)
-                                .style(style),
-                        );
-                        plot.points(
-                            egui_plot::Points::new(egui_plot::PlotPoints::from(s.points.clone()))
+                .show_named(
+                    ui,
+                    ui_text::tr!("screens.study_results.study_results_plot"),
+                    |plot| {
+                        let dark = plot.ctx().style().visuals.dark_mode;
+                        for (i, s) in lines.iter().enumerate() {
+                            if hidden.contains(&s.name) {
+                                continue;
+                            }
+                            let (colour, style) =
+                                crate::screens::plot_series::residual_line(i, dark);
+                            plot.line(
+                                egui_plot::Line::new(egui_plot::PlotPoints::from(s.points.clone()))
+                                    .name(&s.name)
+                                    .color(colour)
+                                    .style(style),
+                            );
+                            plot.points(
+                                egui_plot::Points::new(egui_plot::PlotPoints::from(
+                                    s.points.clone(),
+                                ))
                                 .shape(crate::screens::plot_series::residual_marker(i))
                                 .radius(3.5_f32)
                                 .name(&s.name)
                                 .color(colour),
-                        );
-                    }
-                    if let Some(points) = &measured_points {
-                        if !hidden.contains(&measured_name) {
-                            let i = lines.len();
-                            plot.points(
-                                egui_plot::Points::new(egui_plot::PlotPoints::from(points.clone()))
+                            );
+                        }
+                        if let Some(points) = &measured_points {
+                            if !hidden.contains(&measured_name) {
+                                let i = lines.len();
+                                plot.points(
+                                    egui_plot::Points::new(egui_plot::PlotPoints::from(
+                                        points.clone(),
+                                    ))
                                     .shape(crate::screens::plot_series::residual_marker(i))
                                     .radius(4.0_f32)
                                     .name(&measured_name)
                                     .color(crate::screens::plot_series::residual_line(i, dark).0),
-                            );
+                                );
+                            }
                         }
-                    }
-                });
+                    },
+                );
             self.render_measured(ui, comparison, error);
             Self::render_numerical_uncertainty(ui, r, &self.y);
         }
@@ -936,7 +996,10 @@ impl StudyResultsView {
                                 (false, _) => add(ui, egui::RichText::new(text).strong().into()),
                             };
                             let clicked = response
-                                .on_hover_text(format!("Sort the table by {text}"))
+                                .on_hover_text(ui_text::tr!(
+                                    "screens.study_results.sort_the_table_by",
+                                    text = text
+                                ))
                                 .clicked();
                             if clicked {
                                 if self.sort == key {
@@ -947,15 +1010,27 @@ impl StudyResultsView {
                                 }
                             }
                         };
-                        header(ui, "Case", SortKey::Case);
+                        header(
+                            ui,
+                            ui_text::tr!("screens.study_results.case"),
+                            SortKey::Case,
+                        );
                         if validated {
                             ui.strong(crate::screens::study_validation::COLUMN);
                         }
-                        header(ui, "Settings", SortKey::Settings);
+                        header(
+                            ui,
+                            ui_text::tr!("screens.study_results.settings"),
+                            SortKey::Settings,
+                        );
                         for p in &r.parameter_names {
                             header(ui, p, SortKey::Parameter(p.clone()));
                         }
-                        header(ui, "Time", SortKey::Time);
+                        header(
+                            ui,
+                            ui_text::tr!("screens.study_results.time"),
+                            SortKey::Time,
+                        );
                         for c in &r.coefficient_names {
                             header(ui, c, SortKey::Coefficient(c.clone()));
                         }
@@ -1003,9 +1078,9 @@ impl StudyResultsView {
                     });
             });
         if r.cases.len() > TABLE_CAP {
-            ui.label(format!(
-                "… and {} more (all are in the CSV export)",
-                r.cases.len() - TABLE_CAP
+            ui.label(ui_text::tr!(
+                "screens.study_results.and_more_all_are_in_the",
+                cases = r.cases.len() - TABLE_CAP
             ));
         }
         self.derivatives.render(ui, r, &self.options);
@@ -1037,14 +1112,19 @@ impl StudyResultsView {
                 path,
                 self.stamp.csv(&text).as_bytes(),
             ) {
-                Ok(()) => Ok(format!("Exported the derivatives to {name}.")),
-                Err(e) => Err(format!(
-                    "Could not write {name} ({e}). Choose a folder you can write to, then \
-                         export again."
+                Ok(()) => Ok(ui_text::tr!(
+                    "screens.study_results.exported_the_derivatives_to",
+                    name = name
+                )),
+                Err(e) => Err(ui_text::tr!(
+                    "screens.study_results.could_not_write_choose_a_folder",
+                    name = name,
+                    e = e
                 )),
             },
             None => Err(
-                "There are no derivatives to export. Press Compute derivatives first.".to_string(),
+                ui_text::tr!("screens.study_results.there_are_no_derivatives_to_export")
+                    .to_string(),
             ),
         });
     }

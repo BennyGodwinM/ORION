@@ -24,10 +24,10 @@ pub fn read_case_text(path: &Path) -> Result<String, String> {
 
 /// The case-relative, actionable message for a case file that could not be read.
 pub fn read_error(path: &Path, cause: &std::io::Error) -> String {
-    format!(
-        "{}: could not be read ({cause}). Check that the file exists in the project's case \
-         folder and is not open in another program, then run the mesh step again.",
-        case_relative(path)
+    ui_text::tr!(
+        "meshing.foam_files.could_not_be_read_check_that",
+        path = case_relative(path),
+        cause = cause
     )
 }
 

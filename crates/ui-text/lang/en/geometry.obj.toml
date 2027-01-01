@@ -1,0 +1,5 @@
+vertex_record_on_line_does_not = "vertex record on line {n} does not have three numbers; fix that line and import again"
+face_record_on_line_has_an = "face record on line {n} has an unreadable vertex index \"{take}\"; fix that line and import again"
+face_record_on_line_uses_vertex = "face record on line {n} uses vertex index 0, but OBJ counts from 1; re-export the file from its source"
+face_record_on_line_refers_to = "face record on line {n} refers to vertex {i} which is not defined before it; re-export the file from its source"
+face_record_on_line = "face record on line {n}: {m}"

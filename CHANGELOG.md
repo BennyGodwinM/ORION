@@ -10,7 +10,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- Languages (UIX-41): on-screen text is moving into language files (`crates/ui-text/lang`). A new language is a folder of those files, picked with `ORION_LANG`; `ORION_LANG=longer` shows a test language 40 percent longer than English (see `docs/ui-text.md`).
+- Languages (UIX-41): all on-screen text, messages and command-line help are in language files (`crates/ui-text/lang`). A new language is a folder of those files, picked with `ORION_LANG`; `ORION_LANG=longer` shows a test language 40 percent longer than English (see `docs/ui-text.md`).
 
 ### Fixed
 - The window no longer pauses after an import while the link to the CAD file is written to a busy disk (BAS-08).

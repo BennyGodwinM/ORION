@@ -38,7 +38,11 @@ fn write_file(case: &Path, name: &str, class: &str, body: &str) -> Result<(), St
         .map_or(Ok(()), std::fs::create_dir_all)
         .and_then(|()| std::fs::write(&path, header + body))
         .map_err(|e| {
-            format!("the file {name} could not be written ({e}). Check that the folder is writable")
+            ui_text::tr!(
+                "validation_cases.the_file_could_not_be_written",
+                name = name,
+                e = e
+            )
         })
 }
 
@@ -143,7 +147,10 @@ pub fn write_case(kind: &str, case: &Path) -> Result<(), String> {
 }
 
 fn unknown_kind(kind: &str) -> String {
-    format!("the library entry has the unknown kind '{kind}'. Reinstall ORION or report this build")
+    ui_text::tr!(
+        "validation_cases.the_library_entry_has_the_unknown",
+        kind = kind
+    )
 }
 
 fn wedge_spec() -> WedgeSpec {
@@ -295,7 +302,10 @@ fn write_dict_text(case: &Path, text: &str) -> Result<(), String> {
     std::fs::create_dir_all(case.join("system"))
         .and_then(|()| std::fs::write(case.join("system/blockMeshDict"), text))
         .map_err(|e| {
-            format!("system/blockMeshDict could not be written ({e}). Check that the folder is writable")
+            ui_text::tr!(
+                "validation_cases.system_blockmeshdict_could_not_be_written",
+                e = e
+            )
         })
 }
 
@@ -491,15 +501,17 @@ pub fn measure(kind: &str, case: &Path) -> Result<f64, String> {
         "flat-plate" => {
             let points = wall_shear_x(case)?;
             let tau = interpolate(&points, PLATE_STATION_M)
-                .ok_or("the plate has no wall value at the station. Run the case again")?;
+                .ok_or(ui_text::tr!("validation_cases.the_plate_has_no_wall_value"))?;
             Ok(tau.abs() / (0.5 * PLATE_U * PLATE_U))
         }
+        // not-ui-text: coefficient column name
         "cylinder" => strouhal(&coefficient(case, "Cl")?, CYLINDER_MEASURE_FROM_S),
+        // not-ui-text: coefficient column name
         "airfoil" => settled_mean(&coefficient(case, "Cl")?),
         "backward-step" => reattachment(&wall_shear_x(case)?)
             .map(|x| x / STEP_HEIGHT_M)
             .ok_or_else(|| {
-                "the lower wall shows no reattachment. Check the solver log in run.log".to_string()
+                ui_text::tr!("validation_cases.the_lower_wall_shows_no_reattachment").to_string()
             }),
         "wedge" => {
             let time = latest_time(case)?;
@@ -513,13 +525,18 @@ fn latest_time(case: &Path) -> Result<String, String> {
     post_processing::field_reader::find_latest_time_dir(case)
         .and_then(|d| d.file_name().map(|n| n.to_string_lossy().into_owned()))
         .filter(|n| n != "0")
-        .ok_or_else(|| "the case has no solved time folder. Check run.log".to_string())
+        .ok_or_else(|| ui_text::tr!("validation_cases.the_case_has_no_solved_time").to_string())
 }
 
 /// The newest file called `name` under `case/postProcessing/<object>/<time>/`.
 fn post_file(case: &Path, object: &str, wanted: impl Fn(&str) -> bool) -> Result<String, String> {
     let root = case.join("postProcessing").join(object);
-    let missing = || format!("the case has no postProcessing/{object} result. Check run.log");
+    let missing = || {
+        ui_text::tr!(
+            "validation_cases.the_case_has_no_postprocessing_result",
+            object = object
+        )
+    };
     let mut times: Vec<(f64, std::path::PathBuf)> = std::fs::read_dir(&root)
         .map_err(|_| missing())?
         .flatten()
@@ -590,8 +607,12 @@ fn coefficient(case: &Path, column: &str) -> Result<Vec<(f64, f64)>, String> {
     let text = post_file(case, "forceCoeffs1", |n| {
         n.starts_with("coefficient") && n.ends_with(".dat")
     })?;
-    parse_coefficient(&text, column)
-        .ok_or_else(|| format!("the force coefficient table has no {column} column"))
+    parse_coefficient(&text, column).ok_or_else(|| {
+        ui_text::tr!(
+            "validation_cases.the_force_coefficient_table_has_no",
+            column = column
+        )
+    })
 }
 
 /// A `forceCoeffs` table: the last `#` line names the columns.
@@ -619,16 +640,17 @@ pub fn parse_coefficient(text: &str, column: &str) -> Option<Vec<(f64, f64)>> {
 pub fn settled_mean(history: &[(f64, f64)]) -> Result<f64, String> {
     let tail = &history[history.len().saturating_sub(200)..];
     if tail.len() < 2 {
-        return Err("the force history is empty. Check run.log".to_string());
+        return Err(ui_text::tr!("validation_cases.the_force_history_is_empty_check").to_string());
     }
     let mean = tail.iter().map(|p| p.1).sum::<f64>() / tail.len() as f64;
     let (lo, hi) = tail.iter().fold((f64::MAX, f64::MIN), |(lo, hi), p| {
         (lo.min(p.1), hi.max(p.1))
     });
     if hi - lo > 0.005 * mean.abs() {
-        return Err(format!(
-            "the force has not settled: it still moves by {:.4} around {mean:.4}. Check run.log",
-            hi - lo
+        return Err(ui_text::tr!(
+            "validation_cases.the_force_has_not_settled_it",
+            lo = format!("{:.4}", hi - lo),
+            mean = format!("{:.4}", mean)
         ));
     }
     Ok(mean)
@@ -647,10 +669,7 @@ pub fn strouhal(history: &[(f64, f64)], from: f64) -> Result<f64, String> {
         .collect();
     let amplitude = tail.iter().map(|p| (p.1 - mean).abs()).fold(0.0, f64::max);
     if crossings.len() < 6 || amplitude < 0.05 {
-        return Err(
-            "the lift shows no steady shedding over the last part of the run. Check run.log"
-                .to_string(),
-        );
+        return Err(ui_text::tr!("validation_cases.the_lift_shows_no_steady_shedding").to_string());
     }
     let periods = (crossings.len() - 1) as f64;
     Ok(periods / (crossings[crossings.len() - 1] - crossings[0]))

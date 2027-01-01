@@ -10,18 +10,16 @@ use run_control::history::{history_file_for_project, RunHistory};
 use run_control::run_inputs::RunInputs;
 use std::path::Path;
 
-pub const COMPARE_HEADING: &str = "Compare two states or runs";
-pub const WHAT_LABEL: &str = "Compare";
-pub const FIRST_LABEL: &str = "First";
-pub const SECOND_LABEL: &str = "Second";
-pub const COMPARE_BUTTON: &str = "Compare";
-pub const NO_DIFFERENCES: &str = "No differences: the two have exactly the same settings.";
-pub const NO_STATES: &str = "No change in this project has a stored state yet. Make a change in \
-     Case Setup or Geometry, then come back to compare it.";
-pub const NO_RUNS: &str = "No run of this project stored its inputs yet. Start a run, then come \
-     back to compare it with another.";
-pub const NEED_TWO_STATES: &str = "Only one state is stored. Make another change to compare two.";
-pub const NEED_TWO_RUNS: &str = "Only one run stored its inputs. Start another run to compare two.";
+pub const COMPARE_HEADING: ui_text::Text = ui_text::text!("state_comparison.compare_heading");
+pub const WHAT_LABEL: ui_text::Text = ui_text::text!("state_comparison.what_label");
+pub const FIRST_LABEL: ui_text::Text = ui_text::text!("state_comparison.first_label");
+pub const SECOND_LABEL: ui_text::Text = ui_text::text!("state_comparison.second_label");
+pub const COMPARE_BUTTON: ui_text::Text = ui_text::text!("state_comparison.what_label");
+pub const NO_DIFFERENCES: ui_text::Text = ui_text::text!("state_comparison.no_differences");
+pub const NO_STATES: ui_text::Text = ui_text::text!("state_comparison.no_states");
+pub const NO_RUNS: ui_text::Text = ui_text::text!("state_comparison.no_runs");
+pub const NEED_TWO_STATES: ui_text::Text = ui_text::text!("state_comparison.need_two_states");
+pub const NEED_TWO_RUNS: ui_text::Text = ui_text::text!("state_comparison.need_two_runs");
 const MAX_SETTINGS_SHOWN: usize = 500;
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -76,10 +74,15 @@ impl ComparePanel {
                     let mark = if marks.is_empty() {
                         String::new()
                     } else {
-                        format!(" [bookmark: {}]", marks.join(", "))
+                        ui_text::tr!("state_comparison.bookmark", marks = marks.join(", "))
                     };
                     self.states.push(StateChoice {
-                        label: format!("Change #{}: {}{mark}", i + 1, short(&e.description)),
+                        label: ui_text::tr!(
+                            "state_comparison.change",
+                            i = i + 1,
+                            description = short(&e.description),
+                            mark = mark
+                        ),
                         snapshot: n,
                     });
                 }
@@ -89,7 +92,12 @@ impl ComparePanel {
             for r in history.records {
                 if let Some(inputs) = r.inputs {
                     self.runs.push(RunChoice {
-                        label: format!("Run {} ({:?}, started {})", r.id, r.status, r.started_at),
+                        label: ui_text::tr!(
+                            "state_comparison.run_started",
+                            id = r.id,
+                            status = format!("{:?}", r.status),
+                            started_at = r.started_at
+                        ),
                         inputs,
                     });
                 }
@@ -130,9 +138,10 @@ impl ComparePanel {
                     .and_then(|snap| compare_snapshots(&snap, a.snapshot, b.snapshot))
                     .map(Output::States)
                     .map_err(|e| {
-                        format!(
-                            "The stored states could not be read ({e}). Check the project \
-                             folder, then press {COMPARE_BUTTON} again."
+                        ui_text::tr!(
+                            "state_comparison.the_stored_states_could_not_be",
+                            e = e,
+                            COMPARE_BUTTON = COMPARE_BUTTON
                         )
                     })
             }
@@ -146,9 +155,10 @@ impl ComparePanel {
                     .and_then(|store| compare_runs(&store, &a.inputs, &b.inputs))
                     .map(Output::Runs)
                     .map_err(|e| {
-                        format!(
-                            "The runs could not be compared: {e}. Check the project folder, \
-                             then press {COMPARE_BUTTON} again."
+                        ui_text::tr!(
+                            "state_comparison.the_runs_could_not_be_compared",
+                            e = e,
+                            COMPARE_BUTTON = COMPARE_BUTTON
                         )
                     })
             }
@@ -178,8 +188,8 @@ impl ComparePanel {
             let label = ui.label(WHAT_LABEL);
             let before = self.what;
             let shown = match self.what {
-                What::States => "Two history states",
-                What::Runs => "Two runs",
+                What::States => ui_text::tr!("state_comparison.two_history_states"),
+                What::Runs => ui_text::tr!("state_comparison.two_runs"),
             };
             egui::ComboBox::from_id_source("compare_what")
                 .selected_text(shown)
@@ -188,20 +198,26 @@ impl ComparePanel {
                         ui,
                         &mut self.what,
                         What::States,
-                        "Two history states",
+                        ui_text::tr!("state_comparison.two_history_states"),
                     )
-                    .on_hover_text("Compare two states from the change history");
+                    .on_hover_text(ui_text::tr!(
+                        "state_comparison.compare_two_states_from_the_change"
+                    ));
                     crate::widgets::selectable::selectable_value(
                         ui,
                         &mut self.what,
                         What::Runs,
-                        "Two runs",
+                        ui_text::tr!("state_comparison.two_runs"),
                     )
-                    .on_hover_text("Compare the inputs of two runs");
+                    .on_hover_text(ui_text::tr!(
+                        "state_comparison.compare_the_inputs_of_two_runs"
+                    ));
                 })
                 .response
                 .labelled_by(label.id)
-                .on_hover_text("Choose what to compare, states or runs");
+                .on_hover_text(ui_text::tr!(
+                    "state_comparison.choose_what_to_compare_states_or"
+                ));
             if before != self.what {
                 self.reload(dir, name);
             }
@@ -239,12 +255,14 @@ impl ComparePanel {
                                 i,
                                 self.label_of(i),
                             )
-                            .on_hover_text("Use this item in the comparison");
+                            .on_hover_text(ui_text::tr!(
+                                "state_comparison.use_this_item_in_the_comparison"
+                            ));
                         }
                     })
                     .response
                     .labelled_by(l.id)
-                    .on_hover_text("Choose one of the two items to compare");
+                    .on_hover_text(ui_text::tr!("state_comparison.choose_one_of_the_two_items"));
                 let slot = if second {
                     &mut self.second
                 } else {
@@ -258,7 +276,9 @@ impl ComparePanel {
         }
         if ui
             .button(COMPARE_BUTTON)
-            .on_hover_text("Show how the two chosen items differ")
+            .on_hover_text(ui_text::tr!(
+                "state_comparison.show_how_the_two_chosen_items"
+            ))
             .clicked()
         {
             self.compare(dir, name);
@@ -291,18 +311,18 @@ fn show_settings(ui: &mut egui::Ui, rows: &[SideBySide]) {
         return;
     }
     ui.label(if rows.len() == 1 {
-        "1 setting differs.".to_string()
+        ui_text::tr!("state_comparison.n_1_setting_differs").to_string()
     } else {
-        format!("{} settings differ.", rows.len())
+        ui_text::tr!("state_comparison.settings_differ", rows = rows.len())
     });
     egui::Grid::new("compare_settings")
         .striped(true)
         .max_col_width(300.0)
         .num_columns(3)
         .show(ui, |ui| {
-            ui.strong("Setting");
-            ui.strong("First");
-            ui.strong("Second");
+            ui.strong(ui_text::tr!("state_comparison.setting"));
+            ui.strong(ui_text::tr!("state_comparison.first_label"));
+            ui.strong(ui_text::tr!("state_comparison.second_label"));
             ui.end_row();
             for row in rows.iter().take(MAX_SETTINGS_SHOWN) {
                 ui.label(row.path.replace('_', " "));
@@ -312,8 +332,9 @@ fn show_settings(ui: &mut egui::Ui, rows: &[SideBySide]) {
             }
         });
     if rows.len() > MAX_SETTINGS_SHOWN {
-        ui.label(format!(
-            "Only the first {MAX_SETTINGS_SHOWN} settings are shown."
+        ui.label(ui_text::tr!(
+            "state_comparison.only_the_first_settings_are_shown",
+            MAX_SETTINGS_SHOWN = MAX_SETTINGS_SHOWN
         ));
     }
 }
@@ -324,9 +345,9 @@ fn show_files(ui: &mut egui::Ui, rows: &[FileRow]) {
         return;
     }
     ui.label(if rows.len() == 1 {
-        "1 input file differs.".to_string()
+        ui_text::tr!("state_comparison.n_1_input_file_differs").to_string()
     } else {
-        format!("{} input files differ.", rows.len())
+        ui_text::tr!("state_comparison.input_files_differ", rows = rows.len())
     });
     for (i, row) in rows.iter().enumerate() {
         egui::CollapsingHeader::new(format!("{} ({})", row.path, row.change.label())) // group-ok: a result row
@@ -344,12 +365,20 @@ fn show_files(ui: &mut egui::Ui, rows: &[FileRow]) {
                     .max_col_width(450.0)
                     .num_columns(2)
                     .show(ui, |ui| {
-                        ui.strong("First");
-                        ui.strong("Second");
+                        ui.strong(ui_text::tr!("state_comparison.first_label"));
+                        ui.strong(ui_text::tr!("state_comparison.second_label"));
                         ui.end_row();
                         for line in &row.lines {
-                            ui.label(line.left.as_deref().unwrap_or("(no line)"));
-                            ui.label(line.right.as_deref().unwrap_or("(no line)"));
+                            ui.label(
+                                line.left
+                                    .as_deref()
+                                    .unwrap_or(ui_text::tr!("state_comparison.no_line")),
+                            );
+                            ui.label(
+                                line.right
+                                    .as_deref()
+                                    .unwrap_or(ui_text::tr!("state_comparison.no_line")),
+                            );
                             ui.end_row();
                         }
                     });
@@ -437,7 +466,7 @@ mod tests {
         panel.second = 0;
         panel.compare(&dir, "wing");
         let same = frame(|ui| panel.body(ui, &dir, "wing"));
-        assert!(same.contains(NO_DIFFERENCES), "{same}");
+        assert!(same.contains(NO_DIFFERENCES.get()), "{same}");
     }
 
     #[test]
@@ -448,10 +477,10 @@ mod tests {
         let mut panel = ComparePanel::default();
         panel.reload(&dir, "wing");
         let shown = frame(|ui| panel.body(ui, &dir, "wing"));
-        assert!(shown.contains(NO_STATES), "{shown}");
+        assert!(shown.contains(NO_STATES.get()), "{shown}");
         panel.what = What::Runs;
         panel.reload(&dir, "wing");
         let shown = frame(|ui| panel.body(ui, &dir, "wing"));
-        assert!(shown.contains(NO_RUNS), "{shown}");
+        assert!(shown.contains(NO_RUNS.get()), "{shown}");
     }
 }

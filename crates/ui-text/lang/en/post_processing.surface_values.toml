@@ -1,0 +1,5 @@
+the_surface_values_file_for_has = "the surface values file for {name} has no column header; is it a surfaceFieldValue output?"
+the_surface_values_file_for_has_2 = "the surface values file for {name} has no data rows. Run the case longer, then try again"
+no_surface_values_were_found_for = "no surface values were found for {name}. Turn on Surface averages in Case Setup and run the case"
+a_surface_values_file_for_could = "a surface values file for {name} could not be read ({e}). Try again"
+the_surface_values_for_have_no = "the surface values for {name} have no data rows. Run the case longer, then try again"

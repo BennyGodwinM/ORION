@@ -73,15 +73,12 @@ impl ShockZone {
         if self.faces == 0 || self.largest_spacing <= self.recommended {
             return None;
         }
-        Some(format!(
-            "The shock zone is too coarse: cells across the shock are up to {:.4} apart, above \
-             the recommended {:.4} (the standoff distance over {}). Refine the {} shock cells \
-             (for example with Refine from result or a refinement region around the shock) \
-             and run again.",
-            self.largest_spacing,
-            self.recommended,
-            CELLS_ACROSS_SHOCK_LAYER,
-            self.cells.len()
+        Some(ui_text::tr!(
+            "meshing.shock_zone.the_shock_zone_is_too_coarse",
+            largest_spacing = format!("{:.4}", self.largest_spacing),
+            recommended = format!("{:.4}", self.recommended),
+            value = CELLS_ACROSS_SHOCK_LAYER,
+            cells = self.cells.len()
         ))
     }
 }
@@ -93,10 +90,10 @@ pub fn shock_zone(
     recommended: f64,
 ) -> Result<ShockZone, String> {
     if p.len() != topology.n_cells() {
-        return Err(format!(
-            "the pressure field has {} values but the mesh has {} cells",
-            p.len(),
-            topology.n_cells()
+        return Err(ui_text::tr!(
+            "meshing.shock_zone.the_pressure_field_has_values_but",
+            p = p.len(),
+            n_cells = topology.n_cells()
         ));
     }
     let centre = crate::quality_stats::cell_centres(topology);
@@ -133,32 +130,37 @@ pub fn check_case(
     nose_radius: f64,
 ) -> Result<ShockZone, String> {
     if !(mach > 1.0 && mach.is_finite()) {
-        return Err(format!(
-            "Mach {mach} has no shock. Enter the freestream Mach number, above 1."
+        return Err(ui_text::tr!(
+            "meshing.shock_zone.mach_has_no_shock_enter_the",
+            mach = mach
         ));
     }
     if !(nose_radius > 0.0 && nose_radius.is_finite()) {
-        return Err("The nose radius must be above 0. Enter it in metres.".to_string());
+        return Err(ui_text::tr!("meshing.shock_zone.the_nose_radius_must_be_above").to_string());
     }
     let topology = PolyTopology::load(case_dir)?;
-    let time = post_processing::field_reader::find_latest_time_dir(case_dir)
-        .ok_or("the case has no written time folder. Run the solver first.")?;
+    let time = post_processing::field_reader::find_latest_time_dir(case_dir).ok_or(
+        ui_text::tr!("meshing.shock_zone.the_case_has_no_written_time"),
+    )?;
     let path = time.join("p");
     let text = std::fs::read_to_string(&path).map_err(|e| {
-        format!(
-            "the latest time folder has no readable p field ({}). Run the solver until it writes p.",
-            e.kind()
+        ui_text::tr!(
+            "meshing.shock_zone.the_latest_time_folder_has_no",
+            kind = e.kind()
         )
     })?;
-    let p = match post_processing::field_reader::parse_field_file(&text)
-        .map_err(|e| format!("the p field could not be read: {e:?}"))?
-    {
+    let p = match post_processing::field_reader::parse_field_file(&text).map_err(|e| {
+        ui_text::tr!(
+            "meshing.shock_zone.the_p_field_could_not_be",
+            e = format!("{:?}", e)
+        )
+    })? {
         post_processing::field_reader::FieldData::Scalars(v) => v,
         post_processing::field_reader::FieldData::Uniform(_) => {
             vec![1.0; topology.n_cells()]
         }
         post_processing::field_reader::FieldData::Vectors(_) => {
-            return Err("p is a vector field. Check that the case is compressible.".to_string())
+            return Err(ui_text::tr!("meshing.shock_zone.p_is_a_vector_field_check").to_string())
         }
     };
     shock_zone(

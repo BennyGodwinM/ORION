@@ -268,28 +268,48 @@ impl std::fmt::Display for StepImportError {
         match self {
             StepImportError::HelperMissing => write!(
                 f,
-                "the STEP reader ({HELPER_NAME}) is not installed beside ORION"
+                "{}",
+                ui_text::tr!(
+                    "step_import.the_step_reader_is_not_installed",
+                    HELPER_NAME = HELPER_NAME
+                )
             ),
-            StepImportError::Unreadable(e) => write!(f, "the file could not be read ({e})"),
+            StepImportError::Unreadable(e) => write!(
+                f,
+                "{}",
+                ui_text::tr!("step_import.the_file_could_not_be_read", e = e)
+            ),
             StepImportError::NotStep => write!(
                 f,
-                "the file is not STEP data (it does not start with \"ISO-10303-21\")"
+                "{}",
+                ui_text::tr!("step_import.the_file_is_not_step_data")
             ),
             StepImportError::NotIges => write!(
                 f,
-                "the file is not ASCII IGES data (its first record does not end in the Start \
-                 section marker S in column 73)"
+                "{}",
+                ui_text::tr!("step_import.the_file_is_not_ascii_iges")
             ),
             StepImportError::BadTolerance => write!(
                 f,
-                "the tessellation tolerance must be a positive number of at least \
-                 {MIN_TOLERANCE_MM} mm"
+                "{}",
+                ui_text::tr!(
+                    "step_import.the_tessellation_tolerance_must_be_a",
+                    MIN_TOLERANCE_MM = MIN_TOLERANCE_MM
+                )
             ),
             StepImportError::Kernel(e) => write!(f, "{e}"),
             StepImportError::HelperCrashed(e) => {
-                write!(f, "the STEP reader stopped unexpectedly ({e})")
+                write!(
+                    f,
+                    "{}",
+                    ui_text::tr!("step_import.the_step_reader_stopped_unexpectedly", e = e)
+                )
             }
-            StepImportError::Cancelled => write!(f, "the import was cancelled"),
+            StepImportError::Cancelled => write!(
+                f,
+                "{}",
+                ui_text::tr!("step_import.the_import_was_cancelled")
+            ),
         }
     }
 }
@@ -301,31 +321,29 @@ impl StepImportError {
     pub fn next_action(&self) -> &'static str {
         match self {
             StepImportError::HelperMissing => {
-                "Reinstall ORION to restore the STEP reader, or export the geometry from your \
-                 CAD tool as STL and import that."
+                ui_text::tr!("step_import.reinstall_orion_to_restore_the_step")
             }
             StepImportError::Unreadable(_) => {
-                "Check that the file exists and is not open \
-                 elsewhere, then import it again."
+                ui_text::tr!("step_import.check_that_the_file_exists_and")
             }
             StepImportError::NotStep => {
-                "Export the geometry from your CAD tool as STEP \
-                 (AP203, AP214 or AP242) and import that file."
+                ui_text::tr!("step_import.export_the_geometry_from_your_cad")
             }
             StepImportError::NotIges => {
-                "Export the geometry from your CAD tool as ASCII IGES (.igs) or STEP and import \
-                 that file."
+                ui_text::tr!("step_import.export_the_geometry_from_your_cad_2")
             }
-            StepImportError::BadTolerance => "Enter a tolerance such as 0.1 mm and import again.",
+            StepImportError::BadTolerance => {
+                ui_text::tr!("step_import.enter_a_tolerance_such_as_0")
+            }
             StepImportError::Kernel(_) => {
-                "Export the geometry again from your CAD tool (STEP AP214 or AP242), or as STL, \
-                 and import that file."
+                ui_text::tr!("step_import.export_the_geometry_again_from_your")
             }
             StepImportError::HelperCrashed(_) => {
-                "Import again with a larger STEP tolerance; if it fails again, export the \
-                 geometry again from your CAD tool (STEP AP214 or AP242) or as STL."
+                ui_text::tr!("step_import.import_again_with_a_larger_step")
             }
-            StepImportError::Cancelled => "Import the file again when you are ready.",
+            StepImportError::Cancelled => {
+                ui_text::tr!("step_import.import_the_file_again_when_you")
+            }
         }
     }
 }
@@ -389,7 +407,9 @@ pub fn run(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| StepImportError::HelperCrashed(format!("could not start it: {e}")))?;
+        .map_err(|e| {
+            StepImportError::HelperCrashed(ui_text::tr!("step_import.could_not_start_it", e = e))
+        })?;
     // Drain both pipes on their own threads so a chatty helper never blocks on a full pipe.
     let mut stdout = child.stdout.take().expect("piped stdout");
     let mut stderr = child.stderr.take().expect("piped stderr");
@@ -419,7 +439,10 @@ pub fn run(
     let stderr = err_reader.join().unwrap_or_default();
     if status.success() {
         return serde_json::from_str(stdout.trim()).map_err(|e| {
-            StepImportError::HelperCrashed(format!("its report was unreadable: {e}"))
+            StepImportError::HelperCrashed(ui_text::tr!(
+                "step_import.its_report_was_unreadable",
+                e = e
+            ))
         });
     }
     // Exit 1 with "Error: <problem>." on stderr is the helper's own diagnosis of the file.
@@ -433,8 +456,8 @@ pub fn run(
         }
     }
     let how = match status.code() {
-        Some(code) => format!("exit code {code}"),
-        None => "it was stopped by the system".to_string(),
+        Some(code) => ui_text::tr!("step_import.exit_code", code = code),
+        None => ui_text::tr!("step_import.it_was_stopped_by_the_system").to_string(),
     };
     Err(StepImportError::HelperCrashed(how))
 }

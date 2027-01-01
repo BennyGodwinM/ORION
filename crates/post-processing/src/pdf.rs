@@ -116,12 +116,14 @@ pub fn report_pdf(title: &str, text: &str, charts: &[Chart]) -> Vec<u8> {
         .iter()
         .map(|page| {
             let mut stream = format!(
+                // not-ui-text: PDF syntax
                 "BT\n/F1 {FONT_SIZE} Tf\n{LEADING} TL\n{MARGIN} {} Td\n",
                 PAGE_HEIGHT - MARGIN - FONT_SIZE
             );
             for line in page.iter() {
                 stream.push_str(&format!("({}) '\n", escape(line)));
             }
+            // not-ui-text: PDF syntax
             stream.push_str("ET\n");
             stream
         })
@@ -170,10 +172,12 @@ pub fn report_pdf(title: &str, text: &str, charts: &[Chart]) -> Vec<u8> {
     let mut offsets = Vec::new();
     for (i, body) in objects.iter().enumerate() {
         offsets.push(pdf.len());
+        // not-ui-text: PDF syntax
         pdf.extend_from_slice(format!("{} 0 obj\n{body}\nendobj\n", i + 1).as_bytes());
     }
     let xref = pdf.len();
     pdf.extend_from_slice(
+        // not-ui-text: PDF syntax
         format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes(),
     );
     for offset in offsets {

@@ -10,14 +10,14 @@ use crate::theme_file::Problem;
 use crate::widgets::group::GroupExt;
 use crate::widgets::modal::{self, ModalFocus};
 
-pub const THEME_TITLE: &str = "Settings > Theme";
-pub const TEXT_LABEL: &str = "Theme file text";
-pub const APPLY_LABEL: &str = "Apply";
-pub const IMPORT_LABEL: &str = "Import theme…";
-pub const EXPORT_LABEL: &str = "Export theme…";
-pub const RESET_LABEL: &str = "Use built-in colours";
-pub const CLOSE_LABEL: &str = "Close";
-pub const TOKENS_HEADING: &str = "Token names";
+pub const THEME_TITLE: ui_text::Text = ui_text::text!("theme_settings.theme_title");
+pub const TEXT_LABEL: ui_text::Text = ui_text::text!("theme_settings.text_label");
+pub const APPLY_LABEL: ui_text::Text = ui_text::text!("theme_settings.apply_label");
+pub const IMPORT_LABEL: ui_text::Text = ui_text::text!("theme_settings.import_label");
+pub const EXPORT_LABEL: ui_text::Text = ui_text::text!("theme_settings.export_label");
+pub const RESET_LABEL: ui_text::Text = ui_text::text!("theme_settings.reset_label");
+pub const CLOSE_LABEL: ui_text::Text = ui_text::text!("theme_settings.close_label");
+pub const TOKENS_HEADING: ui_text::Text = ui_text::text!("theme_settings.tokens_heading");
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ThemeAction {
@@ -96,7 +96,7 @@ impl ThemeScreen {
         let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape));
         let (mut apply, mut import, mut export, mut reset) = (false, false, false, false);
         modal::backdrop(ctx, "theme_backdrop");
-        modal::dialog_window(THEME_TITLE).show(ctx, |ui| {
+        modal::dialog_window(THEME_TITLE.get()).show(ctx, |ui| {
             ui.set_max_width(640.0);
             ui.heading(THEME_TITLE);
             crate::widgets::settings_nav::show(
@@ -108,20 +108,17 @@ impl ThemeScreen {
                 ui.label(notice);
             }
             ui.add(
-                egui::Label::new(
-                    "One 'token = #RRGGBB' line per colour; a line starting with # is a comment; \
-                     a token left out keeps its built-in colour. Apply changes the colours \
-                     now, with no restart.",
-                )
+                egui::Label::new(ui_text::tr!(
+                    "theme_settings.one_token_rrggbb_line_per_colour"
+                ))
                 .wrap(),
             );
             if !self.problems.is_empty() {
                 ui.colored_label(
                     ui.visuals().error_fg_color,
-                    format!(
-                        "{} problem(s). Nothing was applied. Fix the lines below, then press \
-                         Apply again.",
-                        self.problems.len()
+                    ui_text::tr!(
+                        "theme_settings.problem_s_nothing_was_applied_fix",
+                        problems = self.problems.len()
                     ),
                 );
                 egui::ScrollArea::vertical()
@@ -160,7 +157,7 @@ impl ThemeScreen {
                                 .desired_rows(12)
                                 .desired_width(f32::INFINITY),
                         )
-                        .on_hover_text("One colour per line, as token = #RRGGBB")
+                        .on_hover_text(ui_text::tr!("theme_settings.one_colour_per_line_as_token"))
                         .labelled_by(label.id);
                     crate::widgets::selectable::focus_ring(ui, &edit);
                     order.push(edit.id);
@@ -171,11 +168,9 @@ impl ThemeScreen {
             let tokens = egui::CollapsingHeader::new(TOKENS_HEADING)
                 .default_open(false)
                 .show_remembered(ui, "theme_settings/token_names", |ui| {
-                    ui.label(format!(
-                        "{} tokens. dark.* and light.* are the colours of each theme; \
-                         failed_metric.1 to .6 colour the failed mesh checks; map.<name>.<n> are \
-                         the stops of a colour map.",
-                        crate::theme_file::token_names().len()
+                    ui.label(ui_text::tr!(
+                        "theme_settings.tokens_dark_and_light_are_the",
+                        token_names = crate::theme_file::token_names().len()
                     ));
                     for name in crate::theme_file::token_names() {
                         ui.monospace(name);
@@ -186,19 +181,19 @@ impl ThemeScreen {
             ui.horizontal_wrapped(|ui| {
                 let a = ui
                     .button(APPLY_LABEL)
-                    .on_hover_text("Use these colours now");
-                let i = ui
-                    .button(IMPORT_LABEL)
-                    .on_hover_text("Load colours from a theme file");
+                    .on_hover_text(ui_text::tr!("theme_settings.use_these_colours_now"));
+                let i = ui.button(IMPORT_LABEL).on_hover_text(ui_text::tr!(
+                    "theme_settings.load_colours_from_a_theme_file"
+                ));
                 let e = ui
                     .button(EXPORT_LABEL)
-                    .on_hover_text("Save these colours to a theme file");
+                    .on_hover_text(ui_text::tr!("theme_settings.save_these_colours_to_a_theme"));
                 let r = ui
                     .button(RESET_LABEL)
-                    .on_hover_text("Go back to the colours that come with ORION");
+                    .on_hover_text(ui_text::tr!("theme_settings.go_back_to_the_colours_that"));
                 let c = ui
                     .button(CLOSE_LABEL)
-                    .on_hover_text("Close this page (Escape)");
+                    .on_hover_text(ui_text::tr!("theme_settings.close_this_page_escape"));
                 order.extend([a.id, i.id, e.id, r.id, c.id]);
                 if self.needs_initial_focus {
                     // The safe control first: closing changes nothing.

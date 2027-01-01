@@ -1,0 +1,7 @@
+the_bend_template_has_no_developed = "The bend template has no developed (mapped) inlet. Turn the developed inlet off, or use a straight pipe."
+the_bend_template_needs_turbulent_flow = "The bend template needs turbulent flow (Reynolds number above 4000). Raise the flow rate."
+the_bend_radius_must_be_at = "The bend radius must be at least 1 pipe diameter (the centre-line radius). Enter a larger radius."
+the_inlet_length = "The inlet length"
+the_outlet_length = "The outlet length"
+must_be_above_0_m_enter = "{name} must be above 0 m. Enter a length."
+could_not_write_system_blockmeshdict = "Could not write system/blockMeshDict ({kind}). Check that the case folder can be written."

@@ -9,55 +9,51 @@ use std::path::Path;
 /// The text for stdout, or the problem and the next action.
 pub fn run(case_dir: &Path, apply: bool, restore: bool) -> Result<String, String> {
     if !case_dir.join("system").is_dir() && !case_dir.join("constant").is_dir() {
-        return Err(
-            "The folder is not an OpenFOAM case (it has no system or constant folder). Give the case folder."
-                .to_string(),
-        );
+        return Err(ui_text::tr!("case_compression.the_folder_is_not_an_openfoam").to_string());
     }
     if restore {
         let files = compression::compressed_files(case_dir);
         if files.is_empty() {
-            return Ok("compress-case: no compressed time-folder files. Nothing to expand.".into());
+            return Ok(
+                ui_text::tr!("case_compression.compress_case_no_compressed_time_folder").into(),
+            );
         }
         let bytes: u64 = files.iter().map(|f| f.bytes).sum();
         if !apply {
-            return Ok(format!(
-                "compress-case: {} compressed file(s), {} on disk, would be expanded. Nothing was changed. Add --apply to expand them.",
-                files.len(),
-                gb_text(bytes)
+            return Ok(ui_text::tr!(
+                "case_compression.compress_case_compressed_file_s_on",
+                files = files.len(),
+                bytes = gb_text(bytes)
             ));
         }
         let out = compression::restore(case_dir)?;
-        return Ok(format!(
-            "compress-case: expanded {} file(s): {} -> {}",
-            out.files,
-            gb_text(out.bytes_before),
-            gb_text(out.bytes_after)
+        return Ok(ui_text::tr!(
+            "case_compression.compress_case_expanded_file_s",
+            files = out.files,
+            bytes_before = gb_text(out.bytes_before),
+            bytes_after = gb_text(out.bytes_after)
         ));
     }
     let plan = compression::plan(case_dir);
     if plan.files.is_empty() {
-        return Ok(
-            "compress-case: nothing to compress (the first and the latest time stay as they are, and small or already compressed files are skipped)."
-                .into(),
-        );
+        return Ok(ui_text::tr!("case_compression.compress_case_nothing_to_compress_the").into());
     }
     if !apply {
-        return Ok(format!(
-            "compress-case: {} file(s) in {} time folder(s) ({}), {} now, would be compressed. Nothing was changed. Add --apply to compress them.",
-            plan.files.len(),
-            plan.times.len(),
-            plan.times.join(", "),
-            gb_text(plan.plain_bytes())
+        return Ok(ui_text::tr!(
+            "case_compression.compress_case_file_s_in_time",
+            files = plan.files.len(),
+            times = plan.times.len(),
+            times2 = plan.times.join(", "),
+            plain_bytes = gb_text(plan.plain_bytes())
         ));
     }
     let out = compression::compress(case_dir, &plan)?;
-    Ok(format!(
-        "compress-case: compressed {} file(s): {} -> {} (saved {})",
-        out.files,
-        gb_text(out.bytes_before),
-        gb_text(out.bytes_after),
-        gb_text(out.bytes_before.saturating_sub(out.bytes_after))
+    Ok(ui_text::tr!(
+        "case_compression.compress_case_compressed_file_s_saved",
+        files = out.files,
+        bytes_before = gb_text(out.bytes_before),
+        bytes_after = gb_text(out.bytes_after),
+        bytes_after2 = gb_text(out.bytes_before.saturating_sub(out.bytes_after))
     ))
 }
 

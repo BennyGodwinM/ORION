@@ -37,7 +37,9 @@ impl From<String> for ExportError {
 impl std::fmt::Display for ExportError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ExportError::Cancelled => f.write_str("Export cancelled. No file was written."),
+            ExportError::Cancelled => f.write_str(ui_text::tr!(
+                "post_processing.vtk_export.export_cancelled_no_file_was_written"
+            )),
             ExportError::Failed(text) => f.write_str(text),
         }
     }
@@ -113,19 +115,24 @@ impl ExportMesh {
 
     pub(crate) fn check(&self) -> Result<(), String> {
         let bad = |why: &str| {
-            Err(format!(
-                "The mesh files do not agree ({why}). Mesh or run the case again, then export again."
+            Err(ui_text::tr!(
+                "post_processing.vtk_export.the_mesh_files_do_not_agree",
+                why = why
             ))
         };
         if self.owner.len() != self.faces.len() || self.neighbour.len() > self.faces.len() {
-            return bad("the owner list does not match the faces");
+            return bad(ui_text::tr!(
+                "post_processing.vtk_export.the_owner_list_does_not_match"
+            ));
         }
         if self
             .faces
             .iter()
             .any(|f| f.iter().any(|&p| p >= self.points.len()))
         {
-            return bad("a face names a point that does not exist");
+            return bad(ui_text::tr!(
+                "post_processing.vtk_export.a_face_names_a_point_that"
+            ));
         }
         Ok(())
     }
@@ -141,20 +148,26 @@ fn columns(fields: &ResultFields, cell_count: usize) -> Result<Vec<(String, Colu
     let mut out = Vec::new();
     for (name, data) in &fields.fields {
         let mismatch = |why: &str| {
-            format!(
-                "Field {name} cannot be exported: {why}. Reload the results, then export again."
+            ui_text::tr!(
+                "post_processing.vtk_export.field_cannot_be_exported_reload_the",
+                name = name,
+                why = why
             )
         };
         if let Some(count) = data.count() {
             if count != cell_count {
-                return Err(mismatch(&format!(
-                    "it holds {count} values but the mesh has {cell_count} cells"
+                return Err(mismatch(&ui_text::tr!(
+                    "post_processing.vtk_export.it_holds_values_but_the_mesh",
+                    count = count,
+                    cell_count = cell_count
                 )));
             }
         }
-        let first = data
-            .value_at(0)
-            .ok_or_else(|| mismatch("it holds no values"))?;
+        let first = data.value_at(0).ok_or_else(|| {
+            mismatch(ui_text::tr!(
+                "post_processing.vtk_export.it_holds_no_values"
+            ))
+        })?;
         out.push((
             name.clone(),
             match first {
@@ -162,7 +175,9 @@ fn columns(fields: &ResultFields, cell_count: usize) -> Result<Vec<(String, Colu
                     (0..cell_count)
                         .map(|i| match data.value_at(i) {
                             Some(FieldValue::Scalar(v)) => Ok(v),
-                            _ => Err(mismatch("its values are not all scalars")),
+                            _ => Err(mismatch(ui_text::tr!(
+                                "post_processing.vtk_export.its_values_are_not_all_scalars"
+                            ))),
                         })
                         .collect::<Result<_, _>>()?,
                 ),
@@ -170,7 +185,9 @@ fn columns(fields: &ResultFields, cell_count: usize) -> Result<Vec<(String, Colu
                     (0..cell_count)
                         .map(|i| match data.value_at(i) {
                             Some(FieldValue::Vector(v)) => Ok(v),
-                            _ => Err(mismatch("its values are not all vectors")),
+                            _ => Err(mismatch(ui_text::tr!(
+                                "post_processing.vtk_export.its_values_are_not_all_vectors"
+                            ))),
                         })
                         .collect::<Result<_, _>>()?,
                 ),
@@ -202,7 +219,11 @@ pub fn vtu_text_with_progress(
     let cell_count = mesh.cell_count();
     progress.total.store(cell_count, Ordering::Relaxed);
     if cell_count == 0 {
-        return Err("The mesh has no cells, so there is nothing to export. Mesh the case, then export again.".to_string().into());
+        return Err(
+            ui_text::tr!("post_processing.vtk_export.the_mesh_has_no_cells_so")
+                .to_string()
+                .into(),
+        );
     }
     let columns = columns(fields, cell_count)?;
 
@@ -293,10 +314,14 @@ pub fn vtu_text_with_progress(
     }
     out.push_str("\n</DataArray>\n</Points>\n<Cells>\n");
     for (name, ty, body) in [
+        // not-ui-text: VTK type name
         ("connectivity", "Int64", &connectivity),
+        // not-ui-text: VTK type name
         ("offsets", "Int64", &offsets),
         ("types", "UInt8", &types),
+        // not-ui-text: VTK type name
         ("faces", "Int64", &faces),
+        // not-ui-text: VTK type name
         ("faceoffsets", "Int64", &face_offsets),
     ] {
         let _ = writeln!(
@@ -331,7 +356,11 @@ pub fn cell_values_csv_with_progress(
     let cell_count = cell_centres.len();
     progress.total.store(cell_count, Ordering::Relaxed);
     if cell_count == 0 {
-        return Err("The mesh has no cells, so there is nothing to export. Mesh the case, then export again.".to_string().into());
+        return Err(
+            ui_text::tr!("post_processing.vtk_export.the_mesh_has_no_cells_so")
+                .to_string()
+                .into(),
+        );
     }
     let columns = columns(fields, cell_count)?;
     let mut out = String::from("cell,x,y,z");
@@ -393,9 +422,10 @@ pub fn write_atomic_bytes_with_progress(
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
     let fail = |e: std::io::Error| {
-        format!(
-            "Could not write {name} ({}). Choose a folder you can write to, then export again.",
-            e.kind()
+        ui_text::tr!(
+            "post_processing.vtk_export.could_not_write_choose_a_folder",
+            name = name,
+            kind = e.kind()
         )
     };
     let mut tmp_name = path.file_name().unwrap_or_default().to_os_string();

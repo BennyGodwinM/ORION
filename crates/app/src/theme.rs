@@ -116,10 +116,12 @@ const JETBRAINS_MONO_REGULAR: &[u8] =
 pub fn install_fonts(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
     fonts.font_data.insert(
+        // not-ui-text: font family names
         "Inter".to_owned(),
         egui::FontData::from_static(INTER_REGULAR),
     );
     fonts.font_data.insert(
+        // not-ui-text: font family names
         "JetBrains Mono".to_owned(),
         egui::FontData::from_static(JETBRAINS_MONO_REGULAR).tweak(egui::FontTweak {
             scale: 0.92,
@@ -127,7 +129,9 @@ pub fn install_fonts(ctx: &egui::Context) {
         }),
     );
     for (family, name) in [
+        // not-ui-text: font family names
         (egui::FontFamily::Proportional, "Inter"),
+        // not-ui-text: font family names
         (egui::FontFamily::Monospace, "JetBrains Mono"),
     ] {
         fonts
@@ -299,11 +303,11 @@ impl ColourMap {
 
     pub fn label(self) -> &'static str {
         match self {
-            ColourMap::Viridis => "Viridis (colour-blind safe)",
-            ColourMap::Rainbow => "Rainbow",
-            ColourMap::CoolToWarm => "Cool to warm",
-            ColourMap::Grey => "Grey",
-            ColourMap::Heat => "Heat",
+            ColourMap::Viridis => ui_text::tr!("theme.viridis_colour_blind_safe"),
+            ColourMap::Rainbow => ui_text::tr!("theme.rainbow"),
+            ColourMap::CoolToWarm => ui_text::tr!("theme.cool_to_warm"),
+            ColourMap::Grey => ui_text::tr!("theme.grey"),
+            ColourMap::Heat => ui_text::tr!("theme.heat"),
         }
     }
 

@@ -65,23 +65,18 @@ impl AblSpec {
         let mut out = Vec::new();
         let pos = |v: f64| v > 0.0 && v.is_finite();
         if !pos(self.u_ref_m_s) || !pos(self.z_ref_m) {
-            out.push(
-                "Reference speed and height must be positive. Enter, for example, 10 m/s at \
-                 20 m."
-                    .into(),
-            );
+            out.push(ui_text::tr!("case_writer.abl.reference_speed_and_height_must_be").into());
         }
         if !pos(self.z0_m) || self.z0_m >= self.z_ref_m {
-            out.push(format!(
-                "Roughness length {} m must be positive and below the reference height. Enter, \
-                 for example, 0.03 for open grass or 0.1 for farmland.",
-                self.z0_m
+            out.push(ui_text::tr!(
+                "case_writer.abl.roughness_length_m_must_be_positive",
+                z0_m = self.z0_m
             ));
         }
         if !(self.d_m >= 0.0 && self.d_m < self.z_ref_m) {
-            out.push(format!(
-                "Displacement height {} m must be 0 or more and below the reference height.",
-                self.d_m
+            out.push(ui_text::tr!(
+                "case_writer.abl.displacement_height_m_must_be_0",
+                d_m = self.d_m
             ));
         }
         let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -90,11 +85,7 @@ impl AblSpec {
             dot(self.z_dir, self.z_dir).sqrt(),
         );
         if nf < 1e-12 || nz < 1e-12 || (dot(self.flow_dir, self.z_dir) / (nf * nz)).abs() > 1e-6 {
-            out.push(
-                "The flow direction and the vertical direction must be non-zero and at right \
-                 angles. Enter, for example, (1 0 0) and (0 0 1)."
-                    .into(),
-            );
+            out.push(ui_text::tr!("case_writer.abl.the_flow_direction_and_the_vertical").into());
         }
         out
     }
@@ -163,11 +154,7 @@ fn header(class: &str, object: &str) -> String {
 pub fn write_abl_case(dir: &Path, spec: &AblCaseSpec) -> Result<(), Vec<String>> {
     let mut problems = spec.abl.problems();
     if spec.abl.flow_dir != [1.0, 0.0, 0.0] || spec.abl.z_dir != [0.0, 0.0, 1.0] {
-        problems.push(
-            "The check case runs along x with z up. Set the flow direction to (1 0 0) and the \
-             vertical to (0 0 1)."
-                .into(),
-        );
+        problems.push(ui_text::tr!("case_writer.abl.the_check_case_runs_along_x").into());
     }
     if !(spec.length_m > 0.0 && spec.height_m > spec.abl.z_ref_m)
         || spec.cells_x < 2
@@ -176,11 +163,7 @@ pub fn write_abl_case(dir: &Path, spec: &AblCaseSpec) -> Result<(), Vec<String>>
         || spec.grading < 1.0
         || spec.iterations == 0
     {
-        problems.push(
-            "The domain must be taller than the reference height. It needs at least 2 by 10 cells, \
-             a grading of 1 or more and at least 1 iteration."
-                .into(),
-        );
+        problems.push(ui_text::tr!("case_writer.abl.the_domain_must_be_taller_than").into());
     }
     if !problems.is_empty() {
         return Err(problems);
@@ -315,8 +298,10 @@ pub fn write_abl_case(dir: &Path, spec: &AblCaseSpec) -> Result<(), Vec<String>>
         std::fs::create_dir_all(path.parent().unwrap())
             .and_then(|_| std::fs::write(&path, format!("{}{body}", header(class, &object))))
             .map_err(|e| {
-                vec![format!(
-                    "Could not write {rel} ({e}). Choose a folder you can write to."
+                vec![ui_text::tr!(
+                    "case_writer.abl.could_not_write_choose_a_folder",
+                    rel = rel,
+                    e = e
                 )]
             })?;
     }

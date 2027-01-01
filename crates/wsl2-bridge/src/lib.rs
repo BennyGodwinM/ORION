@@ -19,7 +19,10 @@ impl BackendError {
     pub fn describe(&self) -> String {
         match self {
             BackendError::Unreachable { distribution } => {
-                format!("the WSL2 distribution '{distribution}' could not be reached")
+                ui_text::tr!(
+                    "wsl2_bridge.the_wsl2_distribution_could_not_be",
+                    distribution = distribution
+                )
             }
             BackendError::ProcessError(message) => message.clone(),
         }
@@ -67,14 +70,14 @@ pub trait Backend {
     /// solver loses no state. Backends that cannot freeze a process say so.
     fn pause(&mut self) -> Result<(), BackendError> {
         Err(BackendError::ProcessError(
-            "this backend cannot pause a run".to_string(),
+            ui_text::tr!("wsl2_bridge.this_backend_cannot_pause_a_run").to_string(),
         ))
     }
 
     /// RUN-07: lets a run frozen by `pause` go on (SIGCONT to its whole Linux session).
     fn unpause(&mut self) -> Result<(), BackendError> {
         Err(BackendError::ProcessError(
-            "this backend cannot pause a run".to_string(),
+            ui_text::tr!("wsl2_bridge.this_backend_cannot_pause_a_run").to_string(),
         ))
     }
 
@@ -120,7 +123,7 @@ pub trait Backend {
     ) -> Result<(), BackendError> {
         let _ = (distribution, process);
         Err(BackendError::ProcessError(
-            "this backend cannot reconnect to a running solver".to_string(),
+            ui_text::tr!("wsl2_bridge.this_backend_cannot_reconnect_to_a").to_string(),
         ))
     }
 }
@@ -248,8 +251,9 @@ pub fn physical_core_count() -> Result<u32, String> {
     // SAFETY: no preconditions.
     let last_error = unsafe { GetLastError() };
     if ok != 0 || last_error != ERROR_INSUFFICIENT_BUFFER || len == 0 {
-        return Err(format!(
-            "Windows did not report the processor layout (error {last_error})"
+        return Err(ui_text::tr!(
+            "wsl2_bridge.windows_did_not_report_the_processor",
+            last_error = last_error
         ));
     }
     // u64 storage keeps the records 8-byte aligned, as the API's structures require.
@@ -265,8 +269,9 @@ pub fn physical_core_count() -> Result<u32, String> {
     if ok == 0 {
         // SAFETY: no preconditions.
         let error = unsafe { GetLastError() };
-        return Err(format!(
-            "Windows did not report the processor layout (error {error})"
+        return Err(ui_text::tr!(
+            "wsl2_bridge.windows_did_not_report_the_processor_2",
+            error = error
         ));
     }
     let bytes: Vec<u8> = buffer.iter().flat_map(|w| w.to_le_bytes()).collect();
@@ -280,7 +285,7 @@ pub fn physical_core_count() -> Result<u32, String> {
 pub fn physical_core_count() -> Result<u32, String> {
     std::thread::available_parallelism()
         .map(|n| u32::try_from(n.get()).unwrap_or(u32::MAX))
-        .map_err(|e| format!("the number of cores could not be determined ({e})"))
+        .map_err(|e| ui_text::tr!("wsl2_bridge.the_number_of_cores_could_not", e = e))
 }
 
 /// Counts the `RelationProcessorCore` records in a `SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX`
@@ -295,7 +300,9 @@ pub fn count_processor_core_records(bytes: &[u8]) -> Result<u32, String> {
         let relationship = field(offset);
         let size = field(offset + 4) as usize;
         if size < 8 {
-            return Err("Windows returned a malformed processor record".to_string());
+            return Err(
+                ui_text::tr!("wsl2_bridge.windows_returned_a_malformed_processor").to_string(),
+            );
         }
         if relationship == 0 {
             cores += 1;
@@ -303,7 +310,7 @@ pub fn count_processor_core_records(bytes: &[u8]) -> Result<u32, String> {
         offset += size;
     }
     if cores == 0 {
-        return Err("Windows reported no processor cores".to_string());
+        return Err(ui_text::tr!("wsl2_bridge.windows_reported_no_processor_cores").to_string());
     }
     Ok(cores)
 }
@@ -340,18 +347,18 @@ impl std::fmt::Display for WslPathError {
         match self {
             WslPathError::NetworkPath(p) => write!(
                 f,
-                "the case folder '{p}' is on a network path, which WSL2 cannot open by drive \
-                 letter. Move the project to a local drive (for example C:\\) and try again."
+                "{}",
+                ui_text::tr!("wsl2_bridge.the_case_folder_is_on_a", p = p)
             ),
             WslPathError::NotAbsoluteDrivePath(p) => write!(
                 f,
-                "the case folder '{p}' is not a full path on a local drive. Save the project to \
-                 a folder on a local drive (for example C:\\Users\\...) and try again."
+                "{}",
+                ui_text::tr!("wsl2_bridge.the_case_folder_is_not_a", p = p)
             ),
             WslPathError::UnsafeCharacters(p) => write!(
                 f,
-                "the folder '{p}' in the case's path contains characters that are not safe to \
-                 pass to the WSL2 distribution. Rename that folder and try again."
+                "{}",
+                ui_text::tr!("wsl2_bridge.the_folder_in_the_case_s", p = p)
             ),
         }
     }
@@ -397,7 +404,7 @@ pub fn windows_to_wsl_path(path: &std::path::Path) -> Result<String, WslPathErro
     let name = raw
         .rsplit(['\\', '/'])
         .find(|part| !part.is_empty())
-        .unwrap_or("the case folder")
+        .unwrap_or(ui_text::tr!("wsl2_bridge.the_case_folder"))
         .to_string();
     let mut s = raw.as_str();
     if let Some(rest) = s.strip_prefix(r"\\?\").or_else(|| s.strip_prefix("//?/")) {
@@ -754,13 +761,7 @@ pub fn unconfirmed_refusal(case_dir: &std::path::Path) -> Option<String> {
     migrate_legacy_case_markers(case_dir);
     (case_dir.join(UNCONFIRMED_MARKER).is_file()
         || case_dir.join(LEGACY_CASE_MARKERS[0].0).is_file())
-    .then(|| {
-        "A solver or mesher stopped in this case could not be confirmed ended and may still be \
-         writing to it. Run 'wsl --shutdown' in a terminal, then click 'Solver is gone' on Run & \
-         Monitor or the Mesh Workspace, and try again. From a command line, delete the file \
-         .orion-unconfirmed-process in the case folder instead of clicking."
-            .to_string()
-    })
+    .then(|| ui_text::tr!("wsl2_bridge.a_solver_or_mesher_stopped_in").to_string())
 }
 
 /// Records that a stopped process in `case_dir` could not be confirmed ended. An error means the
@@ -768,7 +769,7 @@ pub fn unconfirmed_refusal(case_dir: &std::path::Path) -> Option<String> {
 pub fn mark_unconfirmed(case_dir: &std::path::Path) -> std::io::Result<()> {
     std::fs::write(
         case_dir.join(UNCONFIRMED_MARKER),
-        "a stopped process could not be confirmed ended\n",
+        ui_text::tr!("wsl2_bridge.a_stopped_process_could_not_be"),
     )
 }
 
@@ -917,14 +918,13 @@ impl Wsl2Bridge {
     fn signal_session(&mut self, signal: SessionSignal) -> Result<(), BackendError> {
         let Some(pid) = *self.linux_pid.lock().unwrap() else {
             return Err(BackendError::ProcessError(
-                "the solver has not started yet, so there is nothing to pause. Try again in a \
-                 moment."
-                    .to_string(),
+                ui_text::tr!("wsl2_bridge.the_solver_has_not_started_yet").to_string(),
             ));
         };
         spawn_detached_wsl(signal_session_argv(&self.distribution, signal, pid)).map_err(|e| {
-            BackendError::ProcessError(format!(
-                "could not signal the solver inside the WSL2 distribution: {e}"
+            BackendError::ProcessError(ui_text::tr!(
+                "wsl2_bridge.could_not_signal_the_solver_inside",
+                e = e
             ))
         })
     }
@@ -1090,8 +1090,9 @@ impl Backend for Wsl2Bridge {
         match pid {
             Some(pid) => {
                 spawn_detached_wsl(kill_process_argv(&self.distribution, pid)).map_err(|e| {
-                    BackendError::ProcessError(format!(
-                        "could not signal the solver inside the WSL2 distribution: {e}"
+                    BackendError::ProcessError(ui_text::tr!(
+                        "wsl2_bridge.could_not_signal_the_solver_inside",
+                        e = e
                     ))
                 })
             }
@@ -1135,8 +1136,9 @@ impl Backend for Wsl2Bridge {
             return Ok(());
         };
         spawn_detached_wsl(kill_session_argv(&self.distribution, pid)).map_err(|e| {
-            BackendError::ProcessError(format!(
-                "could not end the solver inside the WSL2 distribution: {e}"
+            BackendError::ProcessError(ui_text::tr!(
+                "wsl2_bridge.could_not_end_the_solver_inside",
+                e = e
             ))
         })?;
         let state = Arc::new(AtomicU8::new(KILL_PENDING));

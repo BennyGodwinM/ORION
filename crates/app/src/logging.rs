@@ -170,6 +170,7 @@ impl LogFile {
                 self.failed = true;
                 let _ = writeln!(
                     std::io::stderr(),
+                    // not-ui-text: log line
                     "WARN the diagnostics log file could not be written ({e}); logging to the \
                      console only"
                 );

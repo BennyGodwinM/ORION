@@ -28,12 +28,13 @@ pub fn lock_name_for(app_data: &std::path::Path) -> Result<String, String> {
     // reported, never hashed as given (a second spelling would then get a second lock).
     let resolved = std::fs::canonicalize(app_data).map_err(|e| {
         let name = app_data.file_name().map_or_else(
-            || "the folder".to_string(),
+            || ui_text::tr!("single_instance.the_folder").to_string(),
             |n| n.to_string_lossy().into_owned(),
         );
-        format!(
-            "Error: the --app-data folder '{name}' could not be resolved ({e}). Check that it \
-             still exists and that you can read it, then run again."
+        ui_text::tr!(
+            "single_instance.error_the_app_data_folder_could",
+            name = name,
+            e = e
         )
     })?;
     let app_data = resolved.as_path();
@@ -172,11 +173,13 @@ const ACK_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// Issue #155: what a second launch sends: this lock's name, on one line.
 fn focus_request(lock_name: &str) -> Vec<u8> {
+    // not-ui-text: focus protocol between two ORION processes
     format!("orion focus {lock_name}\n").into_bytes()
 }
 
 /// Issue #155: what only this lock's listener answers a valid request with.
 fn focus_ack(lock_name: &str) -> Vec<u8> {
+    // not-ui-text: focus protocol between two ORION processes
     format!("orion focused {lock_name}\n").into_bytes()
 }
 
@@ -285,7 +288,11 @@ fn warn_limited(limit: &LogLimit, message: &str) -> Option<String> {
         let line = if suppressed == 0 {
             message.to_string()
         } else {
-            format!("{message} ({suppressed} more like this in the last interval were not logged.)")
+            ui_text::tr!(
+                "single_instance.more_like_this_in_the_last",
+                message = message,
+                suppressed = suppressed
+            )
         };
         tracing::warn!("{line}");
         Some(line)
@@ -403,7 +410,7 @@ fn spawn_focus_listener_with(
                     accept_errors = accept_errors.saturating_add(1);
                     warn_limited(
                         &LOG_ACCEPT,
-                        &format!("The focus listener could not accept a connection ({e})."),
+                        &ui_text::tr!("single_instance.the_focus_listener_could_not_accept", e = e),
                     );
                     let backoff_ms = (10u64 << accept_errors.min(7)).min(1000);
                     std::thread::sleep(std::time::Duration::from_millis(backoff_ms));
@@ -417,8 +424,7 @@ fn spawn_focus_listener_with(
                 in_flight.fetch_sub(1, Ordering::SeqCst);
                 warn_limited(
                     &LOG_OVER_CAP,
-                    "The focus listener closed a connection: too many connections were open at \
-                     once.",
+                    ui_text::tr!("single_instance.the_focus_listener_closed_a_connection"),
                 );
                 continue;
             }
@@ -437,8 +443,9 @@ fn spawn_focus_listener_with(
                             let on_signal = on_signal.lock().unwrap_or_else(|poisoned| {
                                 warn_limited(
                                     &LOG_POISON,
-                                    "A focus callback panicked earlier; the focus listener \
-                                     carries on.",
+                                    ui_text::tr!(
+                                        "single_instance.a_focus_callback_panicked_earlier_the"
+                                    ),
                                 );
                                 poisoned.into_inner()
                             });
@@ -446,22 +453,27 @@ fn spawn_focus_listener_with(
                         } else {
                             warn_limited(
                                 &LOG_BAD_CONNECTION,
-                                "The focus listener could not acknowledge a focus request; the \
-                                 second launch will retry.",
+                                ui_text::tr!(
+                                    "single_instance.the_focus_listener_could_not_acknowledge"
+                                ),
                             );
                         }
                     }
                     Ok(_) => {
                         warn_limited(
                             &LOG_INVALID_LINE,
-                            "The focus listener closed a connection: it sent a line that is not \
-                             a focus request for this window.",
+                            ui_text::tr!(
+                                "single_instance.the_focus_listener_closed_a_connection_2"
+                            ),
                         );
                     }
                     Err(problem) => {
                         warn_limited(
                             &LOG_BAD_CONNECTION,
-                            &format!("The focus listener closed a connection: {problem:?}."),
+                            &ui_text::tr!(
+                                "single_instance.the_focus_listener_closed_a_connection_3",
+                                problem = format!("{:?}", problem)
+                            ),
                         );
                     }
                 }
@@ -474,7 +486,7 @@ fn spawn_focus_listener_with(
             {
                 warn_limited(
                     &LOG_SPAWN,
-                    &format!("The focus listener could not start a thread for a connection ({e})."),
+                    &ui_text::tr!("single_instance.the_focus_listener_could_not_start", e = e),
                 );
             }
         }

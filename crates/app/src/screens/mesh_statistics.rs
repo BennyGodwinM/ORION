@@ -10,11 +10,10 @@ use meshing::quality_stats::{QualityStats, BINS};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::Arc;
 
-pub const STATS_HEADING: &str = "Mesh statistics";
-pub const COMPUTE_LABEL: &str = "Compute statistics";
-pub const EMPTY_TEXT: &str =
-    "No statistics yet. Click Compute statistics to analyse every cell of the mesh.";
-pub const LOADING_TEXT: &str = "Analysing every cell of the mesh…";
+pub const STATS_HEADING: ui_text::Text = ui_text::text!("mesh_statistics.stats_heading");
+pub const COMPUTE_LABEL: ui_text::Text = ui_text::text!("mesh_statistics.compute_label");
+pub const EMPTY_TEXT: ui_text::Text = ui_text::text!("mesh_statistics.empty_text");
+pub const LOADING_TEXT: ui_text::Text = ui_text::text!("mesh_statistics.loading_text");
 
 /// The section's state.
 #[derive(Default)]
@@ -46,9 +45,10 @@ impl MeshStatistics {
                 self.result = None;
             }
             Err(problem) => {
-                self.result = Some(Err(format!(
-                    "The mesh could not be read ({problem}). Generate the mesh again, then \
-                     click {COMPUTE_LABEL}."
+                self.result = Some(Err(ui_text::tr!(
+                    "mesh_statistics.the_mesh_could_not_be_read",
+                    problem = problem,
+                    COMPUTE_LABEL = COMPUTE_LABEL
                 )));
             }
         }
@@ -66,8 +66,9 @@ impl MeshStatistics {
             }
             Err(TryRecvError::Empty) => {}
             Err(TryRecvError::Disconnected) => {
-                self.result = Some(Err(format!(
-                    "The analysis stopped before it finished. Click {COMPUTE_LABEL} to try again."
+                self.result = Some(Err(ui_text::tr!(
+                    "mesh_statistics.the_analysis_stopped_before_it_finished",
+                    COMPUTE_LABEL = COMPUTE_LABEL
                 )));
                 self.running = None;
             }
@@ -105,7 +106,9 @@ impl MeshStatistics {
                     !running,
                     egui::Button::new(COMPUTE_LABEL),
                 )
-                .on_hover_text("Measure the quality of every cell of the mesh")
+                .on_hover_text(ui_text::tr!(
+                    "mesh_statistics.measure_the_quality_of_every_cell"
+                ))
                 .clicked()
                 {
                     compute = true;
@@ -117,8 +120,10 @@ impl MeshStatistics {
                         // Progress feedback: a long analysis can be cancelled (its thread
                         // finishes on its own; the result is dropped).
                         if ui
-                            .button("Cancel")
-                            .on_hover_text("Stop waiting for the statistics")
+                            .button(ui_text::tr!("mesh_statistics.cancel"))
+                            .on_hover_text(ui_text::tr!(
+                                "mesh_statistics.stop_waiting_for_the_statistics"
+                            ))
                             .clicked()
                         {
                             self.running = None;
@@ -144,20 +149,23 @@ impl MeshStatistics {
 
 /// The populated section: per measure, a histogram and its percentile row.
 fn render_stats(ui: &mut egui::Ui, stats: &QualityStats) {
-    ui.label(format!("{} cells analysed.", stats.cells));
+    ui.label(ui_text::tr!(
+        "mesh_statistics.cells_analysed",
+        cells = stats.cells
+    ));
     let number = crate::screens::post_processing::format_significant;
     egui::Grid::new("mesh_statistics_table")
         .striped(true)
         .show(ui, |ui| {
-            ui.label("Measure");
+            ui.label(ui_text::tr!("mesh_statistics.measure"));
             for (p, _) in &stats.measures[0].percentiles {
                 ui.label(if *p >= 100.0 {
-                    "Max".to_string()
+                    ui_text::tr!("mesh_statistics.max").to_string()
                 } else {
                     format!("P{p:.0}")
                 });
             }
-            ui.label("Mean");
+            ui.label(ui_text::tr!("mesh_statistics.mean"));
             ui.end_row();
             for m in &stats.measures {
                 ui.label(m.measure.label());
@@ -169,15 +177,15 @@ fn render_stats(ui: &mut egui::Ui, stats: &QualityStats) {
             }
         });
     // MSH-11: the cell-size groups (one per refinement level).
-    ui.label(format!(
-        "Cell size groups: {} (cells of about the same size)",
-        stats.size_groups.len()
+    ui.label(ui_text::tr!(
+        "mesh_statistics.cell_size_groups_cells_of_about",
+        size_groups = stats.size_groups.len()
     ));
     egui::Grid::new("mesh_statistics_size_groups")
         .striped(true)
         .show(ui, |ui| {
-            ui.label("Cell size (mm)");
-            ui.label("Cells");
+            ui.label(ui_text::tr!("mesh_statistics.cell_size_mm"));
+            ui.label(ui_text::tr!("mesh_statistics.cells"));
             ui.end_row();
             for g in &stats.size_groups {
                 ui.label(number(g.size * 1000.0));
@@ -197,16 +205,23 @@ fn render_stats(ui: &mut egui::Ui, stats: &QualityStats) {
                 egui_plot::Bar::new(lo + (i as f64 + 0.5) * width, n as f64).width(width)
             })
             .collect();
-        ui.label(format!("{} — cells per bin", m.measure.label()));
+        ui.label(ui_text::tr!(
+            "mesh_statistics.cells_per_bin",
+            label = m.measure.label()
+        ));
         egui_plot::Plot::new(("mesh_statistics_histogram", m.measure.label()))
             .height(110.0)
             .allow_scroll(false)
             .allow_drag(false)
-            .y_axis_label("Cells")
+            .y_axis_label(ui_text::tr!("mesh_statistics.cells"))
             .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
-            .show_named(ui, "Mesh quality histogram", |plot_ui| {
-                plot_ui.bar_chart(egui_plot::BarChart::new(bars).color(color));
-            });
+            .show_named(
+                ui,
+                ui_text::tr!("mesh_statistics.mesh_quality_histogram"),
+                |plot_ui| {
+                    plot_ui.bar_chart(egui_plot::BarChart::new(bars).color(color));
+                },
+            );
     }
 }
 

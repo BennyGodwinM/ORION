@@ -24,9 +24,9 @@ impl Priority {
 
     pub fn label(self) -> &'static str {
         match self {
-            Priority::High => "High",
-            Priority::Normal => "Normal",
-            Priority::Low => "Low",
+            Priority::High => ui_text::tr!("run_control.queue.high"),
+            Priority::Normal => ui_text::tr!("run_control.queue.normal"),
+            Priority::Low => ui_text::tr!("run_control.queue.low"),
         }
     }
 }
@@ -47,12 +47,12 @@ pub enum QueueState {
 impl QueueState {
     pub fn label(&self) -> String {
         match self {
-            QueueState::Queued => "Queued".into(),
-            QueueState::Running => "Running".into(),
-            QueueState::Converged => "Converged".into(),
-            QueueState::Finished => "Finished (not converged)".into(),
-            QueueState::Failed(why) => format!("Failed: {why}"),
-            QueueState::Cancelled => "Cancelled (not run)".into(),
+            QueueState::Queued => ui_text::tr!("run_control.queue.queued").into(),
+            QueueState::Running => ui_text::tr!("run_control.queue.running").into(),
+            QueueState::Converged => ui_text::tr!("run_control.queue.converged").into(),
+            QueueState::Finished => ui_text::tr!("run_control.queue.finished_not_converged").into(),
+            QueueState::Failed(why) => ui_text::tr!("run_control.queue.failed", why = why),
+            QueueState::Cancelled => ui_text::tr!("run_control.queue.cancelled_not_run").into(),
         }
     }
 }
@@ -276,15 +276,16 @@ impl RunQueue {
         if let Some(i) = inner.position(id) {
             inner.entries[i].inputs = outcome.inputs.clone();
             inner.entries[i].state = if stopped_by_user {
-                QueueState::Failed("cancelled while running and stopped".into())
+                QueueState::Failed(
+                    ui_text::tr!("run_control.queue.cancelled_while_running_and_stopped").into(),
+                )
             } else if outcome.converged {
                 QueueState::Converged
             } else if outcome.failed {
                 QueueState::Failed(
-                    outcome
-                        .failure
-                        .clone()
-                        .unwrap_or_else(|| "the solver failed".into()),
+                    outcome.failure.clone().unwrap_or_else(|| {
+                        ui_text::tr!("run_control.queue.the_solver_failed").into()
+                    }),
                 )
             } else {
                 QueueState::Finished

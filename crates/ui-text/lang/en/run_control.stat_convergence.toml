@@ -1,0 +1,2 @@
+at_least_samples_are_needed_there = "at least {MIN_SAMPLES} samples are needed, there are {values}"
+a_sample_is_not_a_number = "a sample is not a number"

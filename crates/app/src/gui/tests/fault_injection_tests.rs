@@ -169,8 +169,8 @@ fn open_banner(file: &Path) -> Shown {
 
 /// Starts a solver run on the S-04 case and returns the error banner S-04 shows.
 fn run_and_get_error(app: &mut OrionApp, ctx: &egui::Context) -> Shown {
-    let output = frames_until_visible(ctx, app, &[RUN_BUTTON]);
-    press_and_release(ctx, app, &output, RUN_BUTTON);
+    let output = frames_until_visible(ctx, app, &[RUN_BUTTON.get()]);
+    press_and_release(ctx, app, &output, RUN_BUTTON.get());
     for _ in 0..400 {
         frame(ctx, app, vec![]);
         if app.run_monitoring.error.is_some() {
@@ -380,8 +380,8 @@ fn test_bas_06_twenty_injected_faults_each_show_a_clear_message_with_a_suggested
     std::fs::create_dir_all(&not_a_case).unwrap();
     app20.queue_folder_dialog = Box::new(move || Some(not_a_case.clone()));
     let add_case = crate::screens::run_queue::ADD_CASE_LABEL;
-    let out = frames_until_visible(&ctx20, &mut app20, &[add_case]);
-    click_text_at(&ctx20, &mut app20, TALL_WINDOW, &out, add_case);
+    let out = frames_until_visible(&ctx20, &mut app20, &[add_case.get()]);
+    click_text_at(&ctx20, &mut app20, TALL_WINDOW, &out, add_case.get());
     add(
         "queue: folder is not a case",
         Shown::text(app20.run_queue.problem.clone().expect("queue refusal")),

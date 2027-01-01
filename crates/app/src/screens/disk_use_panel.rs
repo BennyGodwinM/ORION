@@ -8,11 +8,11 @@ use run_control::storage::gb_text;
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
 
-pub const COMPRESS_LABEL: &str = "Compress stored times";
-pub const EXPAND_LABEL: &str = "Expand compressed files";
-pub const CHECK_LABEL: &str = "Check disk use";
-pub const CONFIRM_LABEL: &str = "Compress files";
-pub const KEEP_LABEL: &str = "Keep files as they are";
+pub const COMPRESS_LABEL: ui_text::Text = ui_text::text!("disk_use_panel.compress_label");
+pub const EXPAND_LABEL: ui_text::Text = ui_text::text!("disk_use_panel.expand_label");
+pub const CHECK_LABEL: ui_text::Text = ui_text::text!("disk_use_panel.check_label");
+pub const CONFIRM_LABEL: ui_text::Text = ui_text::text!("disk_use_panel.confirm_label");
+pub const KEEP_LABEL: ui_text::Text = ui_text::text!("disk_use_panel.keep_label");
 
 /// What the section knows about the case.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -79,24 +79,20 @@ pub fn summarise(case: &std::path::Path) -> Summary {
 pub fn summary_lines(s: &Summary) -> Vec<String> {
     let mut lines = Vec::new();
     if s.plain_files == 0 {
-        lines.push(
-            "Nothing to compress: the first and the latest time stay as they are, and small or \
-             already compressed files are skipped."
-                .to_string(),
-        );
+        lines.push(ui_text::tr!("disk_use_panel.nothing_to_compress_the_first_and").to_string());
     } else {
-        lines.push(format!(
-            "{} file(s) in {} time folder(s) take {} and can be compressed.",
-            s.plain_files,
-            s.times.len(),
-            gb_text(s.plain_bytes)
+        lines.push(ui_text::tr!(
+            "disk_use_panel.file_s_in_time_folder_s",
+            plain_files = s.plain_files,
+            times = s.times.len(),
+            plain_bytes = gb_text(s.plain_bytes)
         ));
     }
     if s.compressed_files > 0 {
-        lines.push(format!(
-            "{} compressed file(s) take {} on disk. The result readers need them expanded.",
-            s.compressed_files,
-            gb_text(s.compressed_bytes)
+        lines.push(ui_text::tr!(
+            "disk_use_panel.compressed_file_s_take_on_disk",
+            compressed_files = s.compressed_files,
+            compressed_bytes = gb_text(s.compressed_bytes)
         ));
     }
     lines
@@ -126,9 +122,9 @@ impl DiskUsePanel {
         self.confirming = false;
         self.state = DiskState::Working(
             match job {
-                Job::Check => "Checking the time folders…",
-                Job::Compress => "Compressing the stored times…",
-                Job::Expand => "Expanding the compressed files…",
+                Job::Check => ui_text::tr!("disk_use_panel.checking_the_time_folders"),
+                Job::Compress => ui_text::tr!("disk_use_panel.compressing_the_stored_times"),
+                Job::Expand => ui_text::tr!("disk_use_panel.expanding_the_compressed_files"),
             }
             .to_string(),
         );
@@ -140,20 +136,20 @@ impl DiskUsePanel {
                 Job::Compress => {
                     let plan = compression::plan(&case);
                     DiskState::Done(compression::compress(&case, &plan).map(|o| {
-                        format!(
-                            "compressed {} file(s): {} down to {}.",
-                            o.files,
-                            gb_text(o.bytes_before),
-                            gb_text(o.bytes_after)
+                        ui_text::tr!(
+                            "disk_use_panel.compressed_file_s_down_to",
+                            files = o.files,
+                            bytes_before = gb_text(o.bytes_before),
+                            bytes_after = gb_text(o.bytes_after)
                         )
                     }))
                 }
                 Job::Expand => DiskState::Done(compression::restore(&case).map(|o| {
-                    format!(
-                        "expanded {} file(s): {} up to {}.",
-                        o.files,
-                        gb_text(o.bytes_before),
-                        gb_text(o.bytes_after)
+                    ui_text::tr!(
+                        "disk_use_panel.expanded_file_s_up_to",
+                        files = o.files,
+                        bytes_before = gb_text(o.bytes_before),
+                        bytes_after = gb_text(o.bytes_after)
                     )
                 })),
             };
@@ -181,10 +177,10 @@ impl DiskUsePanel {
             Err(TryRecvError::Empty) => {}
             Err(TryRecvError::Disconnected) => {
                 self.rx = None;
-                self.state = DiskState::Done(Err(
-                    "The disk check stopped without a result. Click Check disk use again."
-                        .to_string(),
-                ));
+                self.state = DiskState::Done(Err(ui_text::tr!(
+                    "disk_use_panel.the_disk_check_stopped_without_a"
+                )
+                .to_string()));
             }
         }
     }
@@ -196,7 +192,7 @@ impl DiskUsePanel {
         if let Some(case) = case {
             self.poll(case);
         } else {
-            ui.label("No case to check: open or create a case first.");
+            ui.label(ui_text::tr!("disk_use_panel.no_case_to_check_open_or"));
         }
         let have_case = case.is_some();
         let case_path = case.map(std::path::Path::to_path_buf).unwrap_or_default();
@@ -206,14 +202,17 @@ impl DiskUsePanel {
         }
         ui.horizontal(|ui| {
             if add_enabled_skippable(ui, have_case && !working, egui::Button::new(CHECK_LABEL))
-                .on_hover_text("Reads the time folders and tells what could be compressed.")
-                .on_disabled_hover_text("Needs a case, with no other disk job running")
+                .on_hover_text(ui_text::tr!(
+                    "disk_use_panel.reads_the_time_folders_and_tells"
+                ))
+                .on_disabled_hover_text(ui_text::tr!("disk_use_panel.needs_a_case_with_no_other"))
                 .clicked()
                 && !working
                 && have_case
             {
                 self.start(case_path.clone(), Job::Check);
             }
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "run.disk_check");
         });
         let summary = self.summary.clone();
@@ -225,8 +224,12 @@ impl DiskUsePanel {
                 have_case && !working && can_compress,
                 egui::Button::new(COMPRESS_LABEL),
             )
-            .on_hover_text("Compresses the stored times with gzip, after you confirm.")
-            .on_disabled_hover_text("Check disk use first; some files must be uncompressed")
+            .on_hover_text(ui_text::tr!(
+                "disk_use_panel.compresses_the_stored_times_with_gzip"
+            ))
+            .on_disabled_hover_text(ui_text::tr!(
+                "disk_use_panel.check_disk_use_first_some_files"
+            ))
             .clicked()
                 && !working
                 && can_compress
@@ -234,23 +237,22 @@ impl DiskUsePanel {
                 self.confirming = true;
                 self.confirm_focus = true;
             }
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "run.disk_compress");
         });
         if self.confirming {
             if let Some(s) = &summary {
-                ui.label(format!(
-                    "Compress {} file(s) in {} time folder(s) ({})? Each plain file is replaced \
-                     by a compressed copy after the copy is checked. The first and the latest \
-                     time stay as they are.",
-                    s.plain_files,
-                    s.times.len(),
-                    gb_text(s.plain_bytes)
+                ui.label(ui_text::tr!(
+                    "disk_use_panel.compress_file_s_in_time_folder",
+                    plain_files = s.plain_files,
+                    times = s.times.len(),
+                    plain_bytes = gb_text(s.plain_bytes)
                 ));
             }
             ui.horizontal(|ui| {
                 let keep = ui
                     .button(KEEP_LABEL)
-                    .on_hover_text("Leave the files as they are");
+                    .on_hover_text(ui_text::tr!("disk_use_panel.leave_the_files_as_they_are"));
                 if self.confirm_focus {
                     keep.request_focus();
                     if keep.has_focus() {
@@ -259,7 +261,7 @@ impl DiskUsePanel {
                 }
                 let go = ui
                     .button(CONFIRM_LABEL)
-                    .on_hover_text("Compress the listed files now");
+                    .on_hover_text(ui_text::tr!("disk_use_panel.compress_the_listed_files_now"));
                 if keep.clicked() {
                     self.confirming = false;
                 } else if go.clicked() {
@@ -273,19 +275,26 @@ impl DiskUsePanel {
                 have_case && !working && can_expand,
                 egui::Button::new(EXPAND_LABEL),
             )
-            .on_hover_text("Expands every compressed time-folder file back to a plain file.")
-            .on_disabled_hover_text("Check disk use first; some files must be compressed")
+            .on_hover_text(ui_text::tr!(
+                "disk_use_panel.expands_every_compressed_time_folder_file"
+            ))
+            .on_disabled_hover_text(ui_text::tr!(
+                "disk_use_panel.check_disk_use_first_some_files_2"
+            ))
             .clicked()
                 && !working
                 && can_expand
             {
                 self.start(case_path.clone(), Job::Expand);
             }
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "run.disk_expand");
         });
         match self.state.clone() {
             DiskState::Empty => {
-                ui.label("Disk use not checked yet. Click Check disk use.");
+                ui.label(ui_text::tr!(
+                    "disk_use_panel.disk_use_not_checked_yet_click"
+                ));
             }
             DiskState::Working(text) => {
                 ui.horizontal(|ui| {
@@ -301,7 +310,7 @@ impl DiskUsePanel {
                 }
             }
             DiskState::Done(Ok(text)) => {
-                ui.label(format!("Disk use: {text}"));
+                ui.label(ui_text::tr!("disk_use_panel.disk_use", text = text));
                 if let Some(s) = &self.summary {
                     for line in summary_lines(s) {
                         ui.label(line);
@@ -311,9 +320,9 @@ impl DiskUsePanel {
             DiskState::Done(Err(text)) => {
                 ui.colored_label(
                     ui.visuals().error_fg_color,
-                    format!(
-                        "Could not change the files: {text} Free some disk space or check the \
-                         case folder, then try again."
+                    ui_text::tr!(
+                        "disk_use_panel.could_not_change_the_files_free",
+                        text = text
                     ),
                 );
             }

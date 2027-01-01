@@ -59,10 +59,9 @@ pub fn parse_bytes_cancelable(
                         .next()
                         .and_then(|w| w.parse::<f64>().ok())
                         .ok_or_else(|| {
-                            malformed(format!(
-                                "vertex record on line {} does not have three numbers; fix that \
-                                 line and import again",
-                                n + 1
+                            malformed(ui_text::tr!(
+                                "geometry.obj.vertex_record_on_line_does_not",
+                                n = n + 1
                             ))
                         })?;
                 }
@@ -74,38 +73,37 @@ pub fn parse_bytes_cancelable(
                 for w in words {
                     let first = w.split('/').next().unwrap_or("");
                     let i: i64 = first.parse().map_err(|_| {
-                        malformed(format!(
-                            "face record on line {} has an unreadable vertex index \"{}\"; fix \
-                             that line and import again",
-                            n + 1,
-                            first.chars().take(20).collect::<String>()
+                        malformed(ui_text::tr!(
+                            "geometry.obj.face_record_on_line_has_an",
+                            n = n + 1,
+                            take = first.chars().take(20).collect::<String>()
                         ))
                     })?;
                     let zero_based = match i {
                         0 => {
-                            return Err(malformed(format!(
-                                "face record on line {} uses vertex index 0, but OBJ counts \
-                                 from 1; re-export the file from its source",
-                                n + 1
+                            return Err(malformed(ui_text::tr!(
+                                "geometry.obj.face_record_on_line_uses_vertex",
+                                n = n + 1
                             )))
                         }
                         i if i > 0 => i - 1,
                         i => count + i,
                     };
                     if zero_based < 0 || zero_based >= count {
-                        return Err(malformed(format!(
-                            "face record on line {} refers to vertex {} which is not defined \
-                             before it; re-export the file from its source",
-                            n + 1,
-                            i
+                        return Err(malformed(ui_text::tr!(
+                            "geometry.obj.face_record_on_line_refers_to",
+                            n = n + 1,
+                            i = i
                         )));
                     }
                     raw.push(zero_based as usize);
                 }
                 builder.add_polygon(&raw).map_err(|e| match e {
-                    MeshFileError::Malformed(m) => {
-                        malformed(format!("face record on line {}: {m}", n + 1))
-                    }
+                    MeshFileError::Malformed(m) => malformed(ui_text::tr!(
+                        "geometry.obj.face_record_on_line",
+                        n = n + 1,
+                        m = m
+                    )),
                     other => other,
                 })?;
             }

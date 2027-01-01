@@ -1,0 +1,6 @@
+pick = "Pick:"
+off = "Off"
+do_not_pick_in_the_3d = "Do not pick in the 3D view: clicking only moves the camera"
+selected = "Selected: {description}"
+n_3d_view = "3D view"
+n_3d_viewport_no_gpu_render_state = "3D viewport (no GPU render state)"

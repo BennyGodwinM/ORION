@@ -3,8 +3,8 @@
 
 use meshing::rotor_zone::{Rotation, RotorZone};
 
-pub const ROTOR_HEADING: &str = "Rotating zone (MRF)";
-pub const ROTOR_SWITCH_LABEL: &str = "Add a rotating zone";
+pub const ROTOR_HEADING: ui_text::Text = ui_text::text!("rotor_fields.rotor_heading");
+pub const ROTOR_SWITCH_LABEL: ui_text::Text = ui_text::text!("rotor_fields.rotor_switch_label");
 
 /// The rate's unit, as the combo offers it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,19 +23,19 @@ impl RateUnit {
 }
 
 /// The captions, in field order (`RotorFields::parse` reports a problem by index).
-pub const FIELD_LABELS: [&str; 10] = [
-    "Rotor zone name",
-    "Origin x",
-    "Origin y",
-    "Origin z",
-    "Axis x",
-    "Axis y",
-    "Axis z",
-    "Zone radius",
-    "Zone extent along the axis",
-    "Rotation rate",
+pub const FIELD_LABELS: [ui_text::Text; 10] = [
+    ui_text::text!("rotor_fields.rotor_zone_name"),
+    ui_text::text!("rotor_fields.origin_x"),
+    ui_text::text!("rotor_fields.origin_y"),
+    ui_text::text!("rotor_fields.origin_z"),
+    ui_text::text!("rotor_fields.axis_x"),
+    ui_text::text!("rotor_fields.axis_y"),
+    ui_text::text!("rotor_fields.axis_z"),
+    ui_text::text!("rotor_fields.zone_radius"),
+    ui_text::text!("rotor_fields.zone_extent_along_the_axis"),
+    ui_text::text!("rotor_fields.rotation_rate"),
 ];
-pub const PATCHES_LABEL: &str = "Non-rotating patches (comma-separated)";
+pub const PATCHES_LABEL: ui_text::Text = ui_text::text!("rotor_fields.patches_label");
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct RotorFields {
@@ -96,9 +96,9 @@ impl RotorFields {
                 .ok_or_else(|| {
                     (
                         i,
-                        format!(
-                            "Enter {} as a number, such as 0.5.",
-                            FIELD_LABELS[i].to_lowercase()
+                        ui_text::tr!(
+                            "rotor_fields.enter_as_a_number_such_as",
+                            i = FIELD_LABELS[i].to_lowercase()
                         ),
                     )
                 })

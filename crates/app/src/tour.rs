@@ -4,52 +4,52 @@
 
 /// One card of the tour.
 pub struct Card {
-    pub title: &'static str,
-    pub text: &'static [&'static str],
+    pub title: ui_text::Text,
+    pub text: &'static [ui_text::Text],
 }
 
 /// The cards, in order.
 pub const CARDS: [Card; 5] = [
     Card {
-        title: "Welcome to ORION",
+        title: ui_text::text!("tour.welcome_to_orion"),
         text: &[
-            "ORION takes a case from a geometry file to a result you can check, and writes the OpenFOAM files for you.",
-            "This tour takes about a minute. You can skip it at any time and open the help later with F1.",
+            ui_text::text!("tour.orion_takes_a_case_from_a"),
+            ui_text::text!("tour.this_tour_takes_about_a_minute"),
         ],
     },
     Card {
-        title: "Six steps, left to right",
+        title: ui_text::text!("tour.six_steps_left_to_right"),
         text: &[
-            "The bar at the top has one tab for each step: Geometry, Mesh, Case Setup, Run & Monitor, Post-Processing, and History & Trust.",
-            "Under it, a line in words shows the state of every step. Ctrl+1 to Ctrl+6 open the tabs.",
+            ui_text::text!("tour.the_bar_at_the_top_has"),
+            ui_text::text!("tour.under_it_a_line_in_words"),
         ],
     },
     Card {
-        title: "Start a project",
+        title: ui_text::text!("tour.start_a_project"),
         text: &[
-            "Choose New Project, give it a name and a unit, then import an STL surface on the Geometry tab.",
-            "Each tab says what it needs before the next step can start, next to the control that is waiting for it.",
+            ui_text::text!("tour.choose_new_project_give_it_a"),
+            ui_text::text!("tour.each_tab_says_what_it_needs"),
         ],
     },
     Card {
-        title: "Find any command",
+        title: ui_text::text!("tour.find_any_command"),
         text: &[
-            "Ctrl+Shift+P opens the command palette: type part of a command's name to run it.",
-            "Right-click in the 3D view for the actions on the part under the pointer. Settings > Keyboard shortcuts lists every shortcut.",
+            ui_text::text!("tour.ctrl_shift_p_opens_the_command"),
+            ui_text::text!("tour.right_click_in_the_3d_view"),
         ],
     },
     Card {
-        title: "Your work is kept safe",
+        title: ui_text::text!("tour.your_work_is_kept_safe"),
         text: &[
-            "Save with Ctrl+S. ORION also writes autosave copies, and offers to recover them if it closes unexpectedly.",
-            "Press F1 for the help. That is all: choose Done to start.",
+            ui_text::text!("tour.save_with_ctrl_s_orion_also"),
+            ui_text::text!("tour.press_f1_for_the_help_that"),
         ],
     },
 ];
 
 /// The window's title, with the card's place in it.
 pub fn window_title(card: usize) -> String {
-    format!("Tour: step {} of {}", card + 1, CARDS.len())
+    ui_text::tr!("tour.tour_step_of", card = card + 1, value = CARDS.len())
 }
 
 /// Where the tour stands.
@@ -124,19 +124,23 @@ impl Tour {
                 ui.horizontal(|ui| {
                     if card > 0
                         && ui
-                            .button("Back")
-                            .on_hover_text("Show the previous card")
+                            .button(ui_text::tr!("tour.back"))
+                            .on_hover_text(ui_text::tr!("tour.show_the_previous_card"))
                             .clicked()
                     {
                         next = Some(card - 1);
                     }
-                    let forward =
-                        ui.button(if last { "Done" } else { "Next" })
-                            .on_hover_text(if last {
-                                "End the tour"
-                            } else {
-                                "Show the next card"
-                            });
+                    let forward = ui
+                        .button(if last {
+                            ui_text::tr!("tour.done")
+                        } else {
+                            ui_text::tr!("tour.next")
+                        })
+                        .on_hover_text(if last {
+                            ui_text::tr!("tour.end_the_tour")
+                        } else {
+                            ui_text::tr!("tour.show_the_next_card")
+                        });
                     if std::mem::take(&mut self.focus_next) {
                         forward.request_focus();
                     }
@@ -149,8 +153,8 @@ impl Tour {
                     }
                     if !last
                         && ui
-                            .button("Skip tour")
-                            .on_hover_text("End the tour now (Escape); it will not show again")
+                            .button(ui_text::tr!("tour.skip_tour"))
+                            .on_hover_text(ui_text::tr!("tour.end_the_tour_now_escape_it"))
                             .clicked()
                     {
                         skip = true;

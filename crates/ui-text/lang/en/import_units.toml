@@ -1,0 +1,4 @@
+km = "{largest_m} km"
+if_it_was_drawn_in_import = " If it was drawn in {u}, import it again with File unit \"{u}\" (it would be {u2} m)."
+check_the_file_s_unit_and = " Check the file's unit and import it again with the right File unit."
+check_the_unit_read_as_this = "Check the unit: read as {unit}, this part is {size} across, which is not a plausible part size (1 micrometre to 1 km).{fix}"

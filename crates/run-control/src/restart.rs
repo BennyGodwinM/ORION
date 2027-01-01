@@ -54,18 +54,23 @@ fn latest_time(case_dir: &Path) -> Option<String> {
 /// starts from, and whether later results were cleared.
 pub fn restart_log_line(plan: &RestartPlan) -> String {
     let option = match plan.point {
-        RestartPoint::Latest => "the latest time",
-        RestartPoint::Time(_) => "the selected time",
-        RestartPoint::Start => "the start",
+        RestartPoint::Latest => ui_text::tr!("run_control.restart.the_latest_time"),
+        RestartPoint::Time(_) => ui_text::tr!("run_control.restart.the_selected_time"),
+        RestartPoint::Start => ui_text::tr!("run_control.restart.the_start"),
     };
     let results = if plan.cleared.is_empty() {
-        "earlier results kept".to_string()
+        ui_text::tr!("run_control.restart.earlier_results_kept").to_string()
     } else {
-        format!("{} later result folder(s) cleared", plan.cleared.len())
+        ui_text::tr!(
+            "run_control.restart.later_result_folder_s_cleared",
+            cleared = plan.cleared.len()
+        )
     };
-    format!(
-        "ORION: restarting from {option}: time {} ({results})",
-        plan.start_time
+    ui_text::tr!(
+        "run_control.restart.orion_restarting_from_time",
+        option = option,
+        start_time = plan.start_time,
+        results = results
     )
 }
 
@@ -85,13 +90,10 @@ pub fn apply_restart(
         RestartPoint::Time(t) => root_times.iter().find(|name| *name == t).cloned(),
     }
     .ok_or_else(|| match point {
-        RestartPoint::Time(t) => format!(
-            "the case has no time folder '{t}' to restart from. Choose one of the listed \
-             times, or restart from the start."
-        ),
-        _ => "the case has no time folders to start from. Write the case again from Case \
-              Setup, then click Run."
-            .to_string(),
+        RestartPoint::Time(t) => {
+            ui_text::tr!("run_control.restart.the_case_has_no_time_folder", t = t)
+        }
+        _ => ui_text::tr!("run_control.restart.the_case_has_no_time_folders").to_string(),
     })?;
     let start_value: f64 = start_time.parse().unwrap_or(0.0);
 
@@ -122,9 +124,10 @@ pub fn apply_restart(
             for (value, name) in time_dirs(&folder) {
                 if value > start_value {
                     std::fs::remove_dir_all(folder.join(&name)).map_err(|e| {
-                        format!(
-                            "the result folder '{name}' could not be removed ({e}). Close any \
-                             program using the case folder, then try again."
+                        ui_text::tr!(
+                            "run_control.restart.the_result_folder_could_not_be",
+                            name = name,
+                            e = e
                         )
                     })?;
                     if !cleared.contains(&name) {
@@ -146,9 +149,9 @@ pub fn apply_restart(
 fn set_control_entries(case_dir: &Path, entries: &[(&str, &str)]) -> Result<(), String> {
     let path = case_dir.join("system/controlDict");
     let text = std::fs::read_to_string(&path).map_err(|e| {
-        format!(
-            "the case's system/controlDict could not be read ({e}). Write the case again from \
-             Case Setup, then click Run."
+        ui_text::tr!(
+            "run_control.restart.the_case_s_system_controldict_could",
+            e = e
         )
     })?;
     let mut found = vec![false; entries.len()];
@@ -176,9 +179,9 @@ fn set_control_entries(case_dir: &Path, entries: &[(&str, &str)]) -> Result<(), 
     }
     if out != text {
         std::fs::write(&path, out).map_err(|e| {
-            format!(
-                "the case's system/controlDict could not be updated ({e}). Check the project \
-                 folder is writable, then try again."
+            ui_text::tr!(
+                "run_control.restart.the_case_s_system_controldict_could_2",
+                e = e
             )
         })?;
     }

@@ -8,14 +8,12 @@ use crate::case_templates::{CaseTemplate, Written};
 use crate::plugins::Addition;
 use egui::Ui;
 
-pub const PICKER_LABEL: &str = "Start from";
-pub const EMPTY_LABEL: &str = "Empty project";
-pub const EMPTY_TEXT: &str = "An empty project. Import geometry or use Case Setup to build the \
-    case.";
-pub const HEADING: &str = "Case template written";
-pub const DISMISS_LABEL: &str = "Dismiss";
-pub const UNITS_NOTE: &str = "The template case is written in metres, whatever the project's \
-    length unit.";
+pub const PICKER_LABEL: ui_text::Text = ui_text::text!("template_picker.picker_label");
+pub const EMPTY_LABEL: ui_text::Text = ui_text::text!("template_picker.empty_label");
+pub const EMPTY_TEXT: ui_text::Text = ui_text::text!("template_picker.empty_text");
+pub const HEADING: ui_text::Text = ui_text::text!("template_picker.heading");
+pub const DISMISS_LABEL: ui_text::Text = ui_text::text!("template_picker.dismiss_label");
+pub const UNITS_NOTE: ui_text::Text = ui_text::text!("template_picker.units_note");
 /// The id of the "Start from" list.
 pub const PICKER_ID: &str = "new_project_template";
 
@@ -41,7 +39,7 @@ pub fn show(
                 selected.is_none() && plugin_selected.is_none(),
                 EMPTY_LABEL,
             )
-            .on_hover_text("Start with an empty project")
+            .on_hover_text(ui_text::tr!("template_picker.start_with_an_empty_project"))
             .clicked()
             {
                 *selected = None;
@@ -61,13 +59,19 @@ pub fn show(
                 }
             }
             for p in plugin_templates {
-                let text = format!("{} (plugin {})", p.title, p.plugin_name);
+                let text = ui_text::tr!(
+                    "template_picker.plugin",
+                    title = p.title,
+                    plugin_name = p.plugin_name
+                );
                 if crate::widgets::selectable::selectable_label(
                     ui,
                     plugin_selected.as_ref() == Some(p),
                     text,
                 )
-                .on_hover_text("Start with this plug-in template")
+                .on_hover_text(ui_text::tr!(
+                    "template_picker.start_with_this_plug_in_template"
+                ))
                 .clicked()
                 {
                     *selected = None;
@@ -77,12 +81,14 @@ pub fn show(
         })
         .response
         .labelled_by(label.id)
-        .on_hover_text("Start the project from an empty case or a ready-made one");
+        .on_hover_text(ui_text::tr!(
+            "template_picker.start_the_project_from_an_empty"
+        ));
     ui.weak(match (&*plugin_selected, *selected) {
         (Some(p), _) if !p.description.is_empty() => p.description.as_str(),
-        (Some(_), _) => "A solver template added by a plugin.",
+        (Some(_), _) => ui_text::tr!("template_picker.a_solver_template_added_by_a"),
         (None, Some(t)) => t.description(),
-        (None, None) => EMPTY_TEXT,
+        (None, None) => EMPTY_TEXT.get(),
     });
 }
 
@@ -139,22 +145,27 @@ pub fn render_note(ui: &mut Ui, note: &TemplateNote) -> bool {
         Some(problem) => {
             ui.colored_label(
                 ui.visuals().error_fg_color,
-                format!(
-                    "The {} template could not be written. {problem} Open the project's case \
-                     folder in Case Setup instead, or start a new project.",
-                    note.label
+                ui_text::tr!(
+                    "template_picker.the_template_could_not_be_written",
+                    label = note.label,
+                    problem = problem
                 ),
             );
         }
         None => {
-            ui.label(format!(
-                "{} was written into the project's case folder.",
-                note.label
+            ui.label(ui_text::tr!(
+                "template_picker.was_written_into_the_project_s",
+                label = note.label
             ));
             if note.cells > 0 {
-                ui.label(format!("The mesh has {} cells.", note.cells));
+                ui.label(ui_text::tr!(
+                    "template_picker.the_mesh_has_cells",
+                    cells = note.cells
+                ));
             }
-            ui.label("Run these commands in the case folder, in order:");
+            ui.label(ui_text::tr!(
+                "template_picker.run_these_commands_in_the_case"
+            ));
             for (i, step) in note.steps.iter().enumerate() {
                 ui.label(format!("{}. {step}", i + 1));
             }
@@ -166,7 +177,7 @@ pub fn render_note(ui: &mut Ui, note: &TemplateNote) -> bool {
     }
     if ui
         .button(DISMISS_LABEL)
-        .on_hover_text("Hide this note")
+        .on_hover_text(ui_text::tr!("template_picker.hide_this_note"))
         .clicked()
     {
         dismissed = true;

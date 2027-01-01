@@ -1,0 +1,5 @@
+it_ends_early_or_holds_a = "it ends early or holds a value that cannot be read"
+system_controldict_could_not_be_read = "system/controlDict could not be read"
+system_controldict_has_no_application = "system/controlDict has no application entry"
+the_time_directory = "the {time_name} time directory"
+no_wall_treatment_check_y_is = "No wall treatment check: y+ is {e}"

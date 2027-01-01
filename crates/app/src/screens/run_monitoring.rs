@@ -34,28 +34,29 @@ use wsl2_bridge::{Backend, BackendError, OpenFoamInstallation};
 pub const CANCEL_AFTER: Duration = crate::screens::mesh_workspace::CANCEL_AFTER;
 
 /// TOR-04-62vW5Nx: the Empty state's exact text.
-pub const EMPTY_STATE_TEXT: &str = "No run started yet.";
+pub const EMPTY_STATE_TEXT: ui_text::Text = ui_text::text!("run_monitoring.empty_state_text");
 /// TOR-04-62vW5Nx / TOR-04-alxx3vv: the button that starts the solver.
-pub const RUN_BUTTON: &str = "Run";
+pub const RUN_BUTTON: ui_text::Text = ui_text::text!("run_monitoring.run_button");
 /// TOR-04-PAzJ5Rl / UX Baseline "Screen states": the force-coefficient plot before any
 /// forceCoeffs output has been read.
-pub const FORCE_COEFFS_EMPTY_TEXT: &str =
-    "No force-coefficient data yet — Cl, Cd and Cm are plotted as the solver writes them.";
+pub const FORCE_COEFFS_EMPTY_TEXT: ui_text::Text =
+    ui_text::text!("run_monitoring.force_coeffs_empty_text");
 /// TOR-04-J9U9MFT: the button that stops a running solver.
-pub const STOP_BUTTON: &str = "Stop";
+pub const STOP_BUTTON: ui_text::Text = ui_text::text!("run_monitoring.stop_button");
 /// Issue #101 review (UX Baseline "Progress feedback": over 10 s can be cancelled): offered
 /// while the run is stopping and the solver has not been killed yet — ends it at once instead of
 /// waiting out the stop timeout.
-pub const KILL_NOW_BUTTON: &str = "Stop now";
+pub const KILL_NOW_BUTTON: ui_text::Text = ui_text::text!("run_monitoring.kill_now_button");
 /// TOR-04-J9U9MFT: the button a stopped run offers to continue from its last time directory.
-pub const RESUME_BUTTON: &str = "Resume";
+pub const RESUME_BUTTON: ui_text::Text = ui_text::text!("run_monitoring.resume_button");
 /// RUN-07: freezes a running solver without losing its state.
-pub const PAUSE_BUTTON: &str = "Pause";
+pub const PAUSE_BUTTON: ui_text::Text = ui_text::text!("run_monitoring.pause_button");
 /// RUN-07: lets a paused run go on (not the Resume of a stopped run, `RESUME_BUTTON`).
-pub const CONTINUE_BUTTON: &str = "Continue";
+pub const CONTINUE_BUTTON: ui_text::Text = ui_text::text!("run_monitoring.continue_button");
 
 /// RUN-09: the title of the confirmation shown before a restart clears later results.
-pub const CLEAR_RESULTS_DIALOG_TITLE: &str = "Clear later results?";
+pub const CLEAR_RESULTS_DIALOG_TITLE: ui_text::Text =
+    ui_text::text!("run_monitoring.clear_results_dialog_title");
 
 /// RUN-09: which restart option the Stopped / ended run control has selected.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -70,7 +71,8 @@ pub enum RestartChoice {
 }
 
 /// NUM-01: the heading of the end-of-run convergence report.
-pub const CONVERGENCE_REPORT_HEADING: &str = "Convergence report";
+pub const CONVERGENCE_REPORT_HEADING: ui_text::Text =
+    ui_text::text!("run_monitoring.convergence_report_heading");
 /// NUM-07: the averaging-start lines a transient run's convergence report carries, and the
 /// warning shown above it when the case's field averaging starts inside the start-up transient.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -163,32 +165,33 @@ pub fn averaging_note(
             suggested_start,
         } => {
             let mut note = AveragingNote {
-                lines: vec![format!(
-                    "{AVERAGING_HEADING}: CD settled after its start-up transient at about {}; \
-                     start averaging at {} or later.",
-                    seconds(settled_at),
-                    seconds(suggested_start)
+                lines: vec![ui_text::tr!(
+                    "run_monitoring.cd_settled_after_its_start_up",
+                    AVERAGING_HEADING = AVERAGING_HEADING,
+                    settled_at = seconds(settled_at),
+                    suggested_start = seconds(suggested_start)
                 )],
                 warning: None,
             };
             if let Some(start) = field_average_start(case_dir) {
                 let from = start.unwrap_or(times[0]);
                 if from < suggested_start {
-                    note.warning = Some(format!(
-                        "Field averaging in this case starts at {}, inside the start-up \
-                         transient (settled at about {}), so the mean fields include it. Set \
-                         \"timeStart {};\" in the fieldAverage entry of system/controlDict and \
-                         run again.",
-                        seconds(from),
-                        seconds(settled_at),
-                        (suggested_start * 1000.0).round() / 1000.0
+                    note.warning = Some(ui_text::tr!(
+                        "run_monitoring.field_averaging_in_this_case_starts",
+                        from = seconds(from),
+                        settled_at = seconds(settled_at),
+                        suggested_start = (suggested_start * 1000.0).round() / 1000.0
                     ));
                 }
             }
             note
         }
         AveragingStart::NotSettled(why) => AveragingNote {
-            lines: vec![format!("{AVERAGING_HEADING}: no start suggested: {why}.")],
+            lines: vec![ui_text::tr!(
+                "run_monitoring.no_start_suggested",
+                AVERAGING_HEADING = AVERAGING_HEADING,
+                why = why
+            )],
             warning: None,
         },
     }
@@ -199,9 +202,10 @@ pub fn averaging_note(
 type AnalysisKey = (usize, String, std::path::PathBuf);
 
 /// PST-09 / PST-10: the heading of a finished transient run's averages and spectrum.
-pub const TRANSIENT_ANALYSIS_HEADING: &str = "Time averages and spectrum (transient run)";
+pub const TRANSIENT_ANALYSIS_HEADING: ui_text::Text =
+    ui_text::text!("run_monitoring.transient_analysis_heading");
 /// PST-09: the caption of the averaging start field.
-pub const AVERAGE_FROM_LABEL: &str = "Average from (s)";
+pub const AVERAGE_FROM_LABEL: ui_text::Text = ui_text::text!("run_monitoring.average_from_label");
 
 /// PST-09: the averaging start field's id.
 pub fn average_from_field_id() -> egui::Id {
@@ -246,17 +250,17 @@ pub fn transient_analysis(
             AveragingStart::Settled {
                 suggested_start, ..
             } => {
-                lines.push(format!(
-                    "From {} s (the suggested averaging start; type another start to change it).",
-                    significant(suggested_start)
+                lines.push(ui_text::tr!(
+                    "run_monitoring.from_s_the_suggested_averaging_start",
+                    suggested_start = significant(suggested_start)
                 ));
                 suggested_start
             }
             AveragingStart::NotSettled(_) => {
                 let first = times.first().copied().unwrap_or(0.0);
-                lines.push(format!(
-                    "From {} s (the start of the run: no settled start was found; type a start time to leave out the start-up transient).",
-                    significant(first)
+                lines.push(ui_text::tr!(
+                    "run_monitoring.from_s_the_start_of_the",
+                    significant = significant(first)
                 ));
                 first
             }
@@ -267,11 +271,18 @@ pub fn transient_analysis(
             .parse()
             .ok()
             .filter(|v: &f64| v.is_finite())
-            .ok_or("Enter a start time in seconds (a number such as 2.5).")?;
-        lines.push(format!("From {} s.", significant(from)));
+            .ok_or(ui_text::tr!("run_monitoring.enter_a_start_time_in_seconds"))?;
+        lines.push(ui_text::tr!(
+            "run_monitoring.from_s",
+            from = significant(from)
+        ));
         from
     };
-    for (name, values) in [("CD", &cd), ("CL", &cl), ("Cm", &cm)] {
+    for (name, values) in [
+        ("CD", &cd),
+        ("CL", &cl),
+        (ui_text::tr!("run_monitoring.cm"), &cm),
+    ] {
         let a = time_average(&times, values, from).map_err(|e| {
             let mut c = e.chars();
             match c.next() {
@@ -285,10 +296,11 @@ pub fn transient_analysis(
         } else {
             a.rms
         };
-        lines.push(format!(
-            "{name}: mean {}, RMS {}",
-            significant(a.mean),
-            significant(rms)
+        lines.push(ui_text::tr!(
+            "run_monitoring.mean_rms",
+            name = name,
+            mean = significant(a.mean),
+            rms = significant(rms)
         ));
         // MSH-42: how well the mean is known, from the samples after the start.
         let after: Vec<f64> = times
@@ -297,16 +309,23 @@ pub fn transient_analysis(
             .filter(|(t, _)| **t >= from)
             .map(|(_, v)| *v)
             .collect();
-        lines.push(match run_control::stat_convergence::stat_convergence(&after) {
-            Ok(s) => format!(
-                "{name} statistical convergence: standard error {}, 95 % interval ± {}, {} independent samples of {}",
-                significant(s.standard_error),
-                significant(s.half_width),
-                significant(s.effective_sample_size),
-                s.samples
-            ),
-            Err(e) => format!("{name} statistical convergence: not available ({e})."),
-        });
+        lines.push(
+            match run_control::stat_convergence::stat_convergence(&after) {
+                Ok(s) => ui_text::tr!(
+                    "run_monitoring.statistical_convergence_standard_error_95",
+                    name = name,
+                    standard_error = significant(s.standard_error),
+                    half_width = significant(s.half_width),
+                    effective_sample_size = significant(s.effective_sample_size),
+                    samples = s.samples
+                ),
+                Err(e) => ui_text::tr!(
+                    "run_monitoring.statistical_convergence_not_available",
+                    name = name,
+                    e = e
+                ),
+            },
+        );
     }
     let (t, v): (Vec<f64>, Vec<f64>) = times
         .iter()
@@ -316,19 +335,19 @@ pub fn transient_analysis(
         .unzip();
     lines.push(
         match post_processing::spectrum::amplitude_spectrum(&t, &v) {
-            Ok(s) => format!(
-                "CL spectrum: peak at {} Hz (amplitude {})",
-                significant(s.peak_hz),
-                significant(s.peak_amplitude)
+            Ok(s) => ui_text::tr!(
+                "run_monitoring.cl_spectrum_peak_at_hz_amplitude",
+                peak_hz = significant(s.peak_hz),
+                peak_amplitude = significant(s.peak_amplitude)
             ),
-            Err(e) => format!("CL spectrum: not available ({e})."),
+            Err(e) => ui_text::tr!("run_monitoring.cl_spectrum_not_available", e = e),
         },
     );
     Ok(lines)
 }
 
 /// NUM-07: the start of the averaging-start line.
-pub const AVERAGING_HEADING: &str = "Averaging start (transient run)";
+pub const AVERAGING_HEADING: ui_text::Text = ui_text::text!("run_monitoring.averaging_heading");
 
 /// NUM-01: what a cached convergence report was computed from (residual and coefficient sample
 /// counts, tolerance text, case folder).
@@ -400,7 +419,8 @@ pub type DecompositionPreviewResult =
 
 /// RUN-06: a decomposition imbalance above this many percent gets a warning line.
 /// RUN-06: the preview button's label.
-pub const DECOMPOSITION_PREVIEW_LABEL: &str = "Preview decomposition";
+pub const DECOMPOSITION_PREVIEW_LABEL: ui_text::Text =
+    ui_text::text!("run_monitoring.decomposition_preview_label");
 
 pub const IMBALANCE_WARNING_PERCENT: f64 = 10.0;
 
@@ -410,10 +430,9 @@ pub fn preview_lines(p: &run_control::decomposition_preview::DecompositionPrevie
     if p.stats.imbalance_percent() > IMBALANCE_WARNING_PERCENT {
         lines.insert(
             1,
-            format!(
-                "Warning: the busiest processor has {:.1} % more cells than the average, so the \
-                 other cores wait for it. Choose the scotch method or fewer cores.",
-                p.stats.imbalance_percent()
+            ui_text::tr!(
+                "run_monitoring.warning_the_busiest_processor_has_more",
+                imbalance_percent = format!("{:.1}", p.stats.imbalance_percent())
             ),
         );
     }
@@ -424,7 +443,7 @@ pub fn preview_lines(p: &run_control::decomposition_preview::DecompositionPrevie
 /// criterion sets one.
 pub const DEFAULT_STATE_WINDOW: usize = 100;
 /// MON-08: the section's heading.
-pub const VALUE_STATE_HEADING: &str = "Convergence state";
+pub const VALUE_STATE_HEADING: ui_text::Text = ui_text::text!("run_monitoring.value_state_heading");
 
 /// MON-08: one plotted value's row in the Convergence state section.
 #[derive(Clone, Debug, PartialEq)]
@@ -460,9 +479,9 @@ pub fn value_state_rows(
                 Ok(v) if v.is_finite() && v > 0.0 => (Some(v), None),
                 _ => (
                     None,
-                    Some(format!(
-                        "'{t}' is not a number above 0. Enter one such as 1e-5, or clear it \
-                         to use the default."
+                    Some(ui_text::tr!(
+                        "run_monitoring.is_not_a_number_above_0",
+                        t = t
                     )),
                 ),
             },
@@ -830,16 +849,20 @@ fn next_run_id() -> String {
 pub fn start_failure_banner(error: BackendError) -> ErrorBanner {
     match error {
         BackendError::Unreachable { distribution } => ErrorBanner::new(
-            format!(
-                "Could not start the solver: WSL2 distribution '{distribution}' was not found."
+            ui_text::tr!(
+                "run_monitoring.could_not_start_the_solver_wsl2",
+                distribution = distribution
             ),
-            "Open Settings > OpenFOAM to choose a distribution, then click Retry.",
-            "Retry",
+            ui_text::tr!("run_monitoring.open_settings_openfoam_to_choose_a"),
+            ui_text::tr!("run_monitoring.retry"),
         ),
         BackendError::ProcessError(message) => ErrorBanner::new(
-            format!("Could not start the solver: {message}"),
-            "Click Retry once that is fixed.",
-            "Retry",
+            ui_text::tr!(
+                "run_monitoring.could_not_start_the_solver",
+                message = message
+            ),
+            ui_text::tr!("run_monitoring.click_retry_once_that_is_fixed"),
+            ui_text::tr!("run_monitoring.retry"),
         ),
     }
 }
@@ -866,17 +889,20 @@ fn failure_banner(failure: &RunFailure, log: &str) -> ErrorBanner {
             }
         }
         RunFailure::EndedUnobserved { program } => ErrorBanner::new(
-            format!(
-                "The solver process stopped unexpectedly: {program} ended while ORION was \
-                 closed, without finishing its run."
+            ui_text::tr!(
+                "run_monitoring.the_solver_process_stopped_unexpectedly",
+                program = program
             ),
-            "Open the run's log from Run History to see why, fix the cause, then click Retry.",
-            "Retry",
+            ui_text::tr!("run_monitoring.open_the_run_s_log_from"),
+            ui_text::tr!("run_monitoring.retry"),
         ),
         RunFailure::StartFailed(message) => ErrorBanner::new(
-            format!("The solver process stopped unexpectedly: the next stage could not start ({message})"),
-            "Click Retry to run the case again.",
-            "Retry",
+            ui_text::tr!(
+                "run_monitoring.the_solver_process_stopped_unexpectedly_2",
+                message = message
+            ),
+            ui_text::tr!("run_monitoring.click_retry_to_run_the_case"),
+            ui_text::tr!("run_monitoring.retry"),
         ),
     }
 }
@@ -943,9 +969,9 @@ impl RunMonitoring {
         let Some(num_cores) = self.cores.value else {
             self.session = None;
             self.error = Some(ErrorBanner::new(
-                "Could not start the solver: the run settings have no core count.",
-                "Enter a core count from 1 to 256 in \"Core count\", then click Retry.",
-                "Retry",
+                ui_text::tr!("run_monitoring.could_not_start_the_solver_the"),
+                ui_text::tr!("run_monitoring.enter_a_core_count_from_1"),
+                ui_text::tr!("run_monitoring.retry"),
             ));
             self.state = ScreenState::Error;
             return;
@@ -993,9 +1019,9 @@ impl RunMonitoring {
                 Err(e) => {
                     self.session = None;
                     self.error = Some(ErrorBanner::new(
-                        format!("Could not restart the solver: {e}"),
-                        "Click Retry once that is fixed.",
-                        "Retry",
+                        ui_text::tr!("run_monitoring.could_not_restart_the_solver", e = e),
+                        ui_text::tr!("run_monitoring.click_retry_once_that_is_fixed"),
+                        ui_text::tr!("run_monitoring.retry"),
                     ));
                     self.state = ScreenState::Error;
                     return;
@@ -1006,7 +1032,7 @@ impl RunMonitoring {
         // case. A failure does not stop the run; it is logged, and the record has no inputs.
         let inputs = self.inputs_target.take().and_then(|(dir, name, entry)| {
             let captured = project_store::snapshots::SnapshotStore::open(&dir, &name)
-                .map_err(|e| format!("the project's store could not be opened ({e})"))
+                .map_err(|e| ui_text::tr!("run_monitoring.the_project_s_store_could_not", e = e))
                 .and_then(|store| run_control::run_inputs::capture(&store, case_dir, entry));
             match captured {
                 Ok(inputs) => Some(inputs),
@@ -1088,31 +1114,36 @@ impl RunMonitoring {
                 .map_err(|_| {
                     (
                         ConvergenceField::Tolerance,
-                        "Enter a valid tolerance percentage (a number such as 0.1).".to_string(),
+                        ui_text::tr!("run_monitoring.enter_a_valid_tolerance_percentage_a")
+                            .to_string(),
                     )
                 })?;
         if !(tolerance_percent > 0.0 && tolerance_percent.is_finite()) {
             return Err((
                 ConvergenceField::Tolerance,
-                "Enter a tolerance percentage greater than 0.".to_string(),
+                ui_text::tr!("run_monitoring.enter_a_tolerance_percentage_greater_than")
+                    .to_string(),
             ));
         }
         let window: usize = self.convergence_window.trim().parse().map_err(|_| {
             (
                 ConvergenceField::Window,
-                "Enter a valid iteration window (a whole number such as 100).".to_string(),
+                ui_text::tr!("run_monitoring.enter_a_valid_iteration_window_a").to_string(),
             )
         })?;
         if window == 0 {
             return Err((
                 ConvergenceField::Window,
-                "Enter an iteration window greater than 0.".to_string(),
+                ui_text::tr!("run_monitoring.enter_an_iteration_window_greater_than").to_string(),
             ));
         }
         if window > MAX_CONVERGENCE_WINDOW as usize {
             return Err((
                 ConvergenceField::Window,
-                format!("Enter an iteration window of at most {MAX_CONVERGENCE_WINDOW}."),
+                ui_text::tr!(
+                    "run_monitoring.enter_an_iteration_window_of_at",
+                    MAX_CONVERGENCE_WINDOW = MAX_CONVERGENCE_WINDOW
+                ),
             ));
         }
         self.convergence_criterion = Some(ConvergenceCriterion {
@@ -1222,40 +1253,37 @@ impl RunMonitoring {
                 // RUN-11: a stop at the wall-time limit says so.
                 if let (None, Some(limit)) = (&note, &session.wall_time_reached) {
                     self.run_message = Some(ErrorBanner::new(
-                        format!(
-                            "The run reached its wall-time limit of {limit} and was stopped \
-                             with a final write."
+                        ui_text::tr!(
+                            "run_monitoring.the_run_reached_its_wall_time",
+                            limit = limit
                         ),
-                        "Click Resume to continue from that time; raise or clear the limit \
-                         first if the run needs longer.",
-                        "Dismiss",
+                        ui_text::tr!("run_monitoring.click_resume_to_continue_from_that"),
+                        ui_text::tr!("run_monitoring.dismiss"),
                     ));
                 }
                 // RUN-11: a stop at the memory cap says so.
                 if let (None, Some(reached)) = (&note, &session.memory_limit_reached) {
                     self.run_message = Some(ErrorBanner::new(
-                        format!(
-                            "The run reached its memory cap ({reached}) and was stopped with \
-                             a final write."
+                        ui_text::tr!(
+                            "run_monitoring.the_run_reached_its_memory_cap",
+                            reached = reached
                         ),
-                        "Raise the cap or run on more cores, then click Resume to continue \
-                         from that time.",
-                        "Dismiss",
+                        ui_text::tr!("run_monitoring.raise_the_cap_or_run_on"),
+                        ui_text::tr!("run_monitoring.dismiss"),
                     ));
                 }
                 // RUN-13: a divergence stop says why and what to change.
                 if let (Some(note), Some(_)) = (&note, &session.diverged) {
                     self.run_message = Some(ErrorBanner::new(
                         note.clone(),
-                        "Click Resume to continue from the last good time once the case is \
-                         changed.",
-                        "Dismiss",
+                        ui_text::tr!("run_monitoring.click_resume_to_continue_from_the"),
+                        ui_text::tr!("run_monitoring.dismiss"),
                     ));
                 } else if let Some(note) = note {
                     self.run_message = Some(ErrorBanner::new(
-                        format!("The run was stopped, but not cleanly: {note}"),
-                        "Click Resume to continue from the last written time.",
-                        "Dismiss",
+                        ui_text::tr!("run_monitoring.the_run_was_stopped_but_not", note = note),
+                        ui_text::tr!("run_monitoring.click_resume_to_continue_from_the_2"),
+                        ui_text::tr!("run_monitoring.dismiss"),
                     ));
                 }
                 self.state = ScreenState::Populated;
@@ -1284,9 +1312,9 @@ impl RunMonitoring {
                 tracing::error!("solver log could not be written: {e}");
                 self.history_refused_action = None;
                 self.history_message = Some(ErrorBanner::new(
-                    format!("The solver log could not be written ({e})."),
-                    "Check the case folder is writable; the next run's log will be written there.",
-                    "Dismiss",
+                    ui_text::tr!("run_monitoring.the_solver_log_could_not_be", e = e),
+                    ui_text::tr!("run_monitoring.check_the_case_folder_is_writable"),
+                    ui_text::tr!("run_monitoring.dismiss"),
                 ));
                 None
             }
@@ -1358,23 +1386,23 @@ impl RunMonitoring {
     /// start — and "Clear results after the restart time".
     fn render_restart_options(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
-            ui.label("Restart from:");
+            ui.label(ui_text::tr!("run_monitoring.restart_from"));
             ui.radio_value(
                 &mut self.restart_choice,
                 RestartChoice::Latest,
-                "Latest time",
+                ui_text::tr!("run_monitoring.latest_time"),
             )
-            .on_hover_text("Carry on from the last time the solver wrote");
+            .on_hover_text(ui_text::tr!("run_monitoring.carry_on_from_the_last_time"));
             ui.radio_value(
                 &mut self.restart_choice,
                 RestartChoice::Selected,
-                "Selected time",
+                ui_text::tr!("run_monitoring.selected_time"),
             )
-            .on_hover_text("Carry on from a written time you choose");
+            .on_hover_text(ui_text::tr!("run_monitoring.carry_on_from_a_written_time"));
             if self.restart_choice == RestartChoice::Selected {
-                egui::ComboBox::from_label("Restart time")
+                egui::ComboBox::from_label(ui_text::tr!("run_monitoring.restart_time"))
                     .selected_text(if self.restart_time.is_empty() {
-                        "no written times"
+                        ui_text::tr!("run_monitoring.no_written_times")
                     } else {
                         self.restart_time.as_str()
                     })
@@ -1386,22 +1414,37 @@ impl RunMonitoring {
                                 time.clone(),
                                 time.clone(),
                             )
-                            .on_hover_text(format!("Restart the run from time {time}"));
+                            .on_hover_text(ui_text::tr!(
+                                "run_monitoring.restart_the_run_from_time",
+                                time = time
+                            ));
                         }
                     })
                     .response
-                    .on_hover_text("The written time the run restarts from");
+                    .on_hover_text(ui_text::tr!(
+                        "run_monitoring.the_written_time_the_run_restarts"
+                    ));
             }
-            ui.radio_value(&mut self.restart_choice, RestartChoice::Start, "Start")
-                .on_hover_text("Begin again from the initial fields");
+            ui.radio_value(
+                &mut self.restart_choice,
+                RestartChoice::Start,
+                ui_text::tr!("run_monitoring.start"),
+            )
+            .on_hover_text(ui_text::tr!(
+                "run_monitoring.begin_again_from_the_initial_fields"
+            ));
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "run.restart_from");
         });
         ui.horizontal(|ui| {
             ui.checkbox(
                 &mut self.clear_later_results,
-                "Clear results written after the restart time",
+                ui_text::tr!("run_monitoring.clear_results_written_after_the_restart"),
             )
-            .on_hover_text("Delete the times written after the restart time so the run does not mix old and new results");
+            .on_hover_text(ui_text::tr!(
+                "run_monitoring.delete_the_times_written_after_the"
+            ));
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "run.clear_results");
         });
     }
@@ -1469,10 +1512,8 @@ impl RunMonitoring {
         if !self.is_running() || self.is_stopping() {
             return;
         }
-        egui::CollapsingHeader::new("Change run parameters").show_remembered(
-            ui,
-            "run_monitoring/change_run_parameters",
-            |ui| {
+        egui::CollapsingHeader::new(ui_text::tr!("run_monitoring.change_run_parameters"))
+            .show_remembered(ui, "run_monitoring/change_run_parameters", |ui| {
                 egui::Grid::new("live_run_parameters").show(ui, |ui| {
                     for (index, parameter) in LiveParameter::ALL.into_iter().enumerate() {
                         let label = ui.label(format!(
@@ -1494,15 +1535,16 @@ impl RunMonitoring {
                     ui.colored_label(ui.visuals().error_fg_color, error);
                 }
                 if ui
-                    .button("Apply to solver")
-                    .on_hover_text("Write the new values for the running solver to read")
+                    .button(ui_text::tr!("run_monitoring.apply_to_solver"))
+                    .on_hover_text(ui_text::tr!("run_monitoring.write_the_new_values_for_the"))
                     .clicked()
                 {
                     self.apply_live_parameters();
                 }
-                ui.weak("The solver reads the new values at its next time step.");
-            },
-        );
+                ui.weak(ui_text::tr!(
+                    "run_monitoring.the_solver_reads_the_new_values"
+                ));
+            });
     }
 
     /// What is shown above the run controls: live parameters, warnings, live values and the status.
@@ -1535,11 +1577,11 @@ impl RunMonitoring {
             for warning in session.run_warnings() {
                 ui.colored_label(
                     ui.visuals().warn_fg_color,
-                    format!(
-                        "Warning: {} (time {}). {}",
-                        warning.kind.label(),
-                        warning.time,
-                        warning.message
+                    ui_text::tr!(
+                        "run_monitoring.warning_time",
+                        label = warning.kind.label(),
+                        time = warning.time,
+                        message = warning.message
                     ),
                 );
             }
@@ -1577,14 +1619,14 @@ impl RunMonitoring {
         ui.horizontal(|ui| {
             if ui
                 .button(csv_label)
-                .on_hover_text("Save the plotted values as a CSV file")
+                .on_hover_text(ui_text::tr!("run_monitoring.save_the_plotted_values_as_a"))
                 .clicked()
             {
                 self.plot_export.request = Some((kind, PlotFormat::Csv));
             }
             if ui
                 .button(image_label)
-                .on_hover_text("Save the plot as a PNG picture")
+                .on_hover_text(ui_text::tr!("run_monitoring.save_the_plot_as_a_png"))
                 .clicked()
             {
                 self.plot_export.request = Some((kind, PlotFormat::Image));
@@ -1599,15 +1641,15 @@ impl RunMonitoring {
         for (kind, heading, empty, axis) in [
             (
                 PlotKind::Continuity,
-                "Continuity errors",
+                ui_text::tr!("run_monitoring.continuity_errors"),
                 CONTINUITY_EMPTY_TEXT,
-                "Continuity error",
+                ui_text::tr!("run_monitoring.continuity_error"),
             ),
             (
                 PlotKind::FieldRange,
-                "Field minimum and maximum",
+                ui_text::tr!("run_monitoring.field_minimum_and_maximum"),
                 FIELD_RANGE_EMPTY_TEXT,
-                "Field value",
+                ui_text::tr!("run_monitoring.field_value"),
             ),
         ] {
             ui.label(heading);
@@ -1632,21 +1674,25 @@ impl RunMonitoring {
                     ui,
                     crate::screens::plot_series::XAxis::at_time(self.is_transient()).label(),
                 )])
-                .show_named(ui, "Solver quantity plot", |plot_ui| {
-                    for name in &names {
-                        let series = &quantities[*name];
-                        let points = self.decimated.borrow_mut().line(
-                            &format!("quantity {name}"),
-                            0,
-                            crate::screens::plot_series::series_mark(series),
-                            || series.clone(),
-                        );
-                        plot_ui.line(
-                            egui_plot::Line::new(egui_plot::PlotPoints::from(points))
-                                .name(name.as_str()),
-                        );
-                    }
-                });
+                .show_named(
+                    ui,
+                    ui_text::tr!("run_monitoring.solver_quantity_plot"),
+                    |plot_ui| {
+                        for name in &names {
+                            let series = &quantities[*name];
+                            let points = self.decimated.borrow_mut().line(
+                                &ui_text::tr!("run_monitoring.quantity", name = name),
+                                0,
+                                crate::screens::plot_series::series_mark(series),
+                                || series.clone(),
+                            );
+                            plot_ui.line(
+                                egui_plot::Line::new(egui_plot::PlotPoints::from(points))
+                                    .name(name.as_str()),
+                            );
+                        }
+                    },
+                );
             self.plot_export.record_rect(kind, response.response.rect);
             self.render_plot_export_buttons(ui, kind);
         }
@@ -1664,7 +1710,10 @@ impl RunMonitoring {
         };
         ui.label(match cells {
             Some(n) => format!("{CELL_COUNT_LABEL}: {n}"),
-            None => format!("{CELL_COUNT_LABEL}: not known (the mesh has no cell count yet)"),
+            None => ui_text::tr!(
+                "run_monitoring.not_known_the_mesh_has_no",
+                CELL_COUNT_LABEL = CELL_COUNT_LABEL
+            ),
         });
     }
 
@@ -1685,8 +1734,9 @@ impl RunMonitoring {
                     let now = run_control::live_probes::probe_points(&self.case_dir);
                     post_processing::probes::read_probe_set_with(set, file, Some(&now))
                 }
-                None => Err(format!(
-                    "no probes output for {file} yet. Add a probe below and run the case"
+                None => Err(ui_text::tr!(
+                    "run_monitoring.no_probes_output_for_yet_add",
+                    file = file
                 )),
             };
             static READS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -1751,6 +1801,7 @@ impl RunMonitoring {
                 tracing::info!("probes changed during the run");
                 self.pending_history
                     .push(change_history::ChangeEntry::field_edit(
+                        // not-ui-text: change history field name
                         "Run probes",
                         text(&before),
                         text(&after),
@@ -1814,15 +1865,19 @@ impl RunMonitoring {
         for name in self.saved_layouts.keys() {
             ui.horizontal(|ui| {
                 if ui
-                    .button(format!("Load layout {name}"))
-                    .on_hover_text("Show the views saved in this layout")
+                    .button(ui_text::tr!("run_monitoring.load_layout", name = name))
+                    .on_hover_text(ui_text::tr!("run_monitoring.show_the_views_saved_in_this"))
                     .clicked()
                 {
                     load = Some(name.clone());
                 }
-                if tool_button::action_button(ui, Icon::Delete, &format!("Delete layout {name}"))
-                    .on_hover_text("Remove this saved layout")
-                    .clicked()
+                if tool_button::action_button(
+                    ui,
+                    Icon::Delete,
+                    &ui_text::tr!("run_monitoring.delete_layout", name = name),
+                )
+                .on_hover_text(ui_text::tr!("run_monitoring.remove_this_saved_layout"))
+                .clicked()
                 {
                     ask_delete = Some(name.clone());
                 }
@@ -1832,19 +1887,19 @@ impl RunMonitoring {
         if let Some(name) = self.layout_panel.delete_pending.clone() {
             ui.colored_label(
                 ui.visuals().warn_fg_color,
-                format!("Delete the layout '{name}'? It cannot be brought back."),
+                ui_text::tr!("run_monitoring.delete_the_layout_it_cannot_be", name = name),
             );
             ui.horizontal(|ui| {
                 let k = ui
                     .button(ml::KEEP_DELETE_LABEL)
-                    .on_hover_text("Keep the layout");
+                    .on_hover_text(ui_text::tr!("run_monitoring.keep_the_layout"));
                 if self.layout_panel.focus_keep_delete {
                     k.request_focus();
                     self.layout_panel.focus_keep_delete = false;
                 }
                 keep_layout = k.clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
-                delete = tool_button::action_button(ui, Icon::Delete, ml::DELETE_LABEL)
-                    .on_hover_text("Delete the layout for good")
+                delete = tool_button::action_button(ui, Icon::Delete, ml::DELETE_LABEL.get())
+                    .on_hover_text(ui_text::tr!("run_monitoring.delete_the_layout_for_good"))
                     .clicked();
             });
         }
@@ -1857,9 +1912,11 @@ impl RunMonitoring {
                     .desired_width(180.0),
             )
             .labelled_by(label.id)
-            .on_hover_text("Type a name for this set of views");
-            save = tool_button::action_button(ui, Icon::Save, ml::SAVE_LABEL)
-                .on_hover_text("Save the current views under this name")
+            .on_hover_text(ui_text::tr!("run_monitoring.type_a_name_for_this_set"));
+            save = tool_button::action_button(ui, Icon::Save, ml::SAVE_LABEL.get())
+                .on_hover_text(ui_text::tr!(
+                    "run_monitoring.save_the_current_views_under_this"
+                ))
                 .clicked();
         });
         if let Some(problem) = &self.layout_panel.error {
@@ -1868,14 +1925,15 @@ impl RunMonitoring {
         if let Some(name) = self.layout_panel.replace_pending.clone() {
             ui.colored_label(
                 ui.visuals().warn_fg_color,
-                format!(
-                    "A layout named '{name}' is already saved. Replace it with the current views?"
+                ui_text::tr!(
+                    "run_monitoring.a_layout_named_is_already_saved",
+                    name = name
                 ),
             );
             ui.horizontal(|ui| {
                 let k = ui
                     .button(ml::KEEP_LABEL)
-                    .on_hover_text("Keep the layout already saved");
+                    .on_hover_text(ui_text::tr!("run_monitoring.keep_the_layout_already_saved"));
                 if self.layout_panel.focus_keep {
                     k.request_focus();
                     self.layout_panel.focus_keep = false;
@@ -1883,7 +1941,9 @@ impl RunMonitoring {
                 keep = k.clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
                 replace = ui
                     .button(ml::REPLACE_LABEL)
-                    .on_hover_text("Overwrite the saved layout with the current views")
+                    .on_hover_text(ui_text::tr!(
+                        "run_monitoring.overwrite_the_saved_layout_with_the"
+                    ))
                     .clicked();
             });
         }
@@ -1914,7 +1974,8 @@ impl RunMonitoring {
         if let Some(name) = load {
             if let Some(layout) = self.saved_layouts.get(&name).cloned() {
                 self.apply_layout(&layout);
-                self.layout_panel.note = Some(format!("Layout '{name}' loaded."));
+                self.layout_panel.note =
+                    Some(ui_text::tr!("run_monitoring.layout_loaded", name = name));
             }
         }
     }
@@ -1930,10 +1991,18 @@ impl RunMonitoring {
         let mut remove = None;
         for (i, p) in points.iter().enumerate() {
             ui.horizontal(|ui| {
-                ui.label(format!("Probe {i}: ({} {} {})", p[0], p[1], p[2]));
+                ui.label(ui_text::tr!(
+                    "run_monitoring.probe",
+                    i = i,
+                    p = p[0],
+                    p2 = p[1],
+                    p3 = p[2]
+                ));
                 if ui
-                    .button(format!("Remove probe {i}"))
-                    .on_hover_text("Stop recording values at this point")
+                    .button(ui_text::tr!("run_monitoring.remove_probe", i = i))
+                    .on_hover_text(ui_text::tr!(
+                        "run_monitoring.stop_recording_values_at_this_point"
+                    ))
                     .clicked()
                 {
                     remove = Some(i);
@@ -1951,10 +2020,12 @@ impl RunMonitoring {
             let enter = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             response
                 .labelled_by(label.id)
-                .on_hover_text("Type a point as three numbers, then press Enter");
+                .on_hover_text(ui_text::tr!("run_monitoring.type_a_point_as_three_numbers"));
             if ui
-                .button("Add probe")
-                .on_hover_text("Record values at the typed point")
+                .button(ui_text::tr!("run_monitoring.add_probe"))
+                .on_hover_text(ui_text::tr!(
+                    "run_monitoring.record_values_at_the_typed_point"
+                ))
                 .clicked()
                 || enter
             {
@@ -1965,13 +2036,21 @@ impl RunMonitoring {
             ui.colored_label(ui.visuals().error_fg_color, error);
         }
         if self.is_running() {
-            ui.weak("The solver reads a probe change at its next step; the new probe shows data from then on.");
+            ui.weak(ui_text::tr!(
+                "run_monitoring.the_solver_reads_a_probe_change"
+            ));
         }
         ui.horizontal(|ui| {
             ui.radio_value(&mut self.probe_field, ProbeField::Pressure, "p")
-                .on_hover_text("Plot the pressure at each probe");
-            ui.radio_value(&mut self.probe_field, ProbeField::Velocity, "U (magnitude)")
-                .on_hover_text("Plot the flow speed at each probe");
+                .on_hover_text(ui_text::tr!(
+                    "run_monitoring.plot_the_pressure_at_each_probe"
+                ));
+            ui.radio_value(
+                &mut self.probe_field,
+                ProbeField::Velocity,
+                ui_text::tr!("run_monitoring.u_magnitude"),
+            )
+            .on_hover_text(ui_text::tr!("run_monitoring.plot_the_flow_speed_at_each"));
         });
         let current = points.clone();
         let probe_history = self.probe_history();
@@ -1983,71 +2062,80 @@ impl RunMonitoring {
                     .x_grid_spacer(crate::screens::plot_series::whole_number_marks)
                     .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
                         ui,
-                        "Iteration",
+                        ui_text::tr!("run_monitoring.iteration"),
                     )])
                     .y_axis_label(match self.probe_field {
                         ProbeField::Pressure => "p",
                         ProbeField::Velocity => "|U|",
                     })
                     .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
-                    .show_named(ui, "Probe history plot", |plot_ui| {
-                        for (i, series) in history.probes.iter().enumerate() {
-                            // A probe added mid-run has no location in the file: use the
-                            // controlDict's point of that number.
-                            let location = if series.location[0].is_finite() {
-                                series.location
-                            } else {
-                                current.get(i).copied().unwrap_or(series.location)
-                            };
-                            // A probe removed mid-run has no value from then on.
-                            let removed = series
-                                .values
-                                .last()
-                                .is_some_and(|v| v.iter().any(|x| x.is_nan()));
-                            // The line is thinned again only when the file has been read again
-                            // or has grown (its signal is built from the rows on that frame only).
-                            let end = |at: Option<&Vec<f64>>| {
-                                at.and_then(|v| v.first()).copied().unwrap_or(f64::NAN)
-                            };
-                            let mark = (
-                                series.values.len(),
-                                [
-                                    history.times.first().copied().unwrap_or(f64::NAN),
-                                    end(series.values.first()),
-                                ],
-                                [
-                                    history.times.last().copied().unwrap_or(f64::NAN),
-                                    end(series.values.last()),
-                                ],
-                            );
-                            let points = self.decimated.borrow_mut().line(
-                                &format!("probe {i}"),
-                                probe_read,
-                                mark,
-                                || {
-                                    let values = history.signal(i, None).unwrap_or_default();
-                                    history
-                                        .times
-                                        .iter()
-                                        .zip(&values)
-                                        .filter(|(_, v)| v.is_finite() && v.abs() < 1e30)
-                                        .map(|(t, v)| [*t, *v])
-                                        .collect()
-                                },
-                            );
-                            plot_ui.line(
-                                egui_plot::Line::new(egui_plot::PlotPoints::from(points)).name(
-                                    format!(
-                                        "Probe {i} ({} {} {}){}",
-                                        location[0],
-                                        location[1],
-                                        location[2],
-                                        if removed { " (removed)" } else { "" }
+                    .show_named(
+                        ui,
+                        ui_text::tr!("run_monitoring.probe_history_plot"),
+                        |plot_ui| {
+                            for (i, series) in history.probes.iter().enumerate() {
+                                // A probe added mid-run has no location in the file: use the
+                                // controlDict's point of that number.
+                                let location = if series.location[0].is_finite() {
+                                    series.location
+                                } else {
+                                    current.get(i).copied().unwrap_or(series.location)
+                                };
+                                // A probe removed mid-run has no value from then on.
+                                let removed = series
+                                    .values
+                                    .last()
+                                    .is_some_and(|v| v.iter().any(|x| x.is_nan()));
+                                // The line is thinned again only when the file has been read again
+                                // or has grown (its signal is built from the rows on that frame only).
+                                let end = |at: Option<&Vec<f64>>| {
+                                    at.and_then(|v| v.first()).copied().unwrap_or(f64::NAN)
+                                };
+                                let mark = (
+                                    series.values.len(),
+                                    [
+                                        history.times.first().copied().unwrap_or(f64::NAN),
+                                        end(series.values.first()),
+                                    ],
+                                    [
+                                        history.times.last().copied().unwrap_or(f64::NAN),
+                                        end(series.values.last()),
+                                    ],
+                                );
+                                let points = self.decimated.borrow_mut().line(
+                                    &ui_text::tr!("run_monitoring.probe_2", i = i),
+                                    probe_read,
+                                    mark,
+                                    || {
+                                        let values = history.signal(i, None).unwrap_or_default();
+                                        history
+                                            .times
+                                            .iter()
+                                            .zip(&values)
+                                            .filter(|(_, v)| v.is_finite() && v.abs() < 1e30)
+                                            .map(|(t, v)| [*t, *v])
+                                            .collect()
+                                    },
+                                );
+                                plot_ui.line(
+                                    egui_plot::Line::new(egui_plot::PlotPoints::from(points)).name(
+                                        ui_text::tr!(
+                                            "run_monitoring.probe_3",
+                                            i = i,
+                                            location = location[0],
+                                            location2 = location[1],
+                                            location3 = location[2],
+                                            else_value = if removed {
+                                                ui_text::tr!("run_monitoring.removed")
+                                            } else {
+                                                ""
+                                            }
+                                        ),
                                     ),
-                                ),
-                            );
-                        }
-                    });
+                                );
+                            }
+                        },
+                    );
             }
             Err(text) => {
                 ui.label(text);
@@ -2191,16 +2279,16 @@ impl RunMonitoring {
                 .add(
                     egui::TextEdit::singleline(&mut self.storage_limit_text)
                         .desired_width(72.0)
-                        .hint_text("none"),
+                        .hint_text(ui_text::tr!("run_monitoring.none")),
                 )
                 .labelled_by(label.id)
-                .on_hover_text(
-                    "Warns when the stored time folders take more than this, and offers to \
-                     remove older ones. Leave empty for no limit.",
-                );
+                .on_hover_text(ui_text::tr!(
+                    "run_monitoring.warns_when_the_stored_time_folders"
+                ));
             if response.changed() {
                 self.storage_limit_error = storage_limit_problem(&self.storage_limit_text);
             }
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "run.storage_limit");
             if let Some(error) = &self.storage_limit_error {
                 ui.colored_label(ui.visuals().error_fg_color, error);
@@ -2219,14 +2307,14 @@ impl RunMonitoring {
             ui.horizontal_wrapped(|ui| {
                 ui.colored_label(
                     ui.visuals().warn_fg_color,
-                    format!(
-                        "The stored time folders take {}, over your {} limit.",
-                        run_control::storage::gb_text(total),
-                        run_control::storage::gb_text(limit)
+                    ui_text::tr!(
+                        "run_monitoring.the_stored_time_folders_take_over",
+                        total = run_control::storage::gb_text(total),
+                        limit = run_control::storage::gb_text(limit)
                     ),
                 );
                 if plan.is_empty() {
-                    ui.label("Only the first and the latest valid time are left.");
+                    ui.label(ui_text::tr!("run_monitoring.only_the_first_and_the_latest"));
                 } else if ui.button(REMOVE_OLD_TIMES_LABEL).clicked() {
                     self.storage_confirm = Some(plan);
                     self.storage_confirm_needs_focus = true;
@@ -2261,21 +2349,26 @@ impl RunMonitoring {
         crate::widgets::modal::backdrop(ctx, "storage_confirm_backdrop");
         let mut cancel = None;
         let mut remove = None;
-        crate::widgets::modal::dialog_window(REMOVE_OLD_TIMES_DIALOG_TITLE).show(ctx, |ui| {
-            ui.label(format!(
-                "Remove {} older time folder(s): {}? The first time ({first}) and the latest \
-                 valid time ({latest}) are kept. This cannot be undone.",
-                plan.len(),
-                plan.join(", ")
+        crate::widgets::modal::dialog_window(REMOVE_OLD_TIMES_DIALOG_TITLE.get()).show(ctx, |ui| {
+            ui.label(ui_text::tr!(
+                "run_monitoring.remove_older_time_folder_s_the",
+                plan = plan.len(),
+                plan2 = plan.join(", "),
+                first = first,
+                latest = latest
             ));
             ui.horizontal(|ui| {
                 cancel = Some(
-                    ui.button("Cancel")
-                        .on_hover_text("Keep the result folders (Escape)"),
+                    ui.button(ui_text::tr!("run_monitoring.cancel"))
+                        .on_hover_text(ui_text::tr!(
+                            "run_monitoring.keep_the_result_folders_escape"
+                        )),
                 );
                 remove = Some(
-                    ui.button("Remove")
-                        .on_hover_text("Delete the listed result folders for good"),
+                    ui.button(ui_text::tr!("run_monitoring.remove"))
+                        .on_hover_text(ui_text::tr!(
+                            "run_monitoring.delete_the_listed_result_folders_for"
+                        )),
                 );
             });
         });
@@ -2299,25 +2392,22 @@ impl RunMonitoring {
     pub fn remove_old_times(&mut self, plan: &[String]) {
         if self.is_running() {
             self.storage_status =
-                Some("Nothing was removed: a run is in progress. Try again once it ends.".into());
+                Some(ui_text::tr!("run_monitoring.nothing_was_removed_a_run_is").into());
             return;
         }
         self.storage_status = Some(
             match run_control::storage::remove_times(&self.storage_case_dir(), plan) {
                 Ok(freed) => {
                     tracing::info!("removed {} older time folders", plan.len());
-                    format!(
-                        "Removed {} older time folder(s), freeing {}.",
-                        plan.len(),
-                        run_control::storage::gb_text(freed)
+                    ui_text::tr!(
+                        "run_monitoring.removed_older_time_folder_s_freeing",
+                        plan = plan.len(),
+                        freed = run_control::storage::gb_text(freed)
                     )
                 }
                 Err(e) => {
                     tracing::error!("older time folders could not be removed: {e}");
-                    format!(
-                        "Some time folders could not be removed ({e}). Close any program using \
-                         the case folder, then try again."
-                    )
+                    ui_text::tr!("run_monitoring.some_time_folders_could_not_be", e = e)
                 }
             },
         );
@@ -2373,7 +2463,10 @@ impl RunMonitoring {
         let (end, _) = self.eta_end_time?;
         Some(match self.eta.estimate(end) {
             Some(estimate) => format!("{TIME_REMAINING_LABEL} {}", estimate.text()),
-            None => format!("{TIME_REMAINING_LABEL} measuring the iteration speed…"),
+            None => ui_text::tr!(
+                "run_monitoring.measuring_the_iteration_speed",
+                TIME_REMAINING_LABEL = TIME_REMAINING_LABEL
+            ),
         })
     }
 
@@ -2395,21 +2488,19 @@ impl RunMonitoring {
                 None
             }
             DiskLevel::Low => {
-                self.disk_warning = Some(format!(
-                    "Low disk space: {} free on the project's drive. The run stops safely \
-                     below 1 GB. Free some space to keep it running.",
-                    format_gb(free)
+                self.disk_warning = Some(ui_text::tr!(
+                    "run_monitoring.low_disk_space_free_on_the",
+                    free = format_gb(free)
                 ));
                 None
             }
             DiskLevel::Critical => Some(ErrorBanner::new(
-                format!(
-                    "Stopped writing to protect the project: only {} is free on the \
-                     project's drive (at least 1 GB is needed).",
-                    format_gb(free)
+                ui_text::tr!(
+                    "run_monitoring.stopped_writing_to_protect_the_project",
+                    free = format_gb(free)
                 ),
-                "Free disk space on that drive, then click Resume (or Retry).",
-                "Dismiss",
+                ui_text::tr!("run_monitoring.free_disk_space_on_that_drive"),
+                ui_text::tr!("run_monitoring.dismiss"),
             )),
         }
     }
@@ -2473,9 +2564,9 @@ impl RunMonitoring {
         if let Err(problem) = result {
             tracing::error!("run could not be stopped cleanly");
             self.run_message = Some(ErrorBanner::new(
-                format!("The run is stopping, but {problem}"),
-                "Fix that, then click Resume.",
-                "Dismiss",
+                ui_text::tr!("run_monitoring.the_run_is_stopping_but", problem = problem),
+                ui_text::tr!("run_monitoring.fix_that_then_click_resume"),
+                ui_text::tr!("run_monitoring.dismiss"),
             ));
         }
         self.state = ScreenState::Populated;
@@ -2522,9 +2613,12 @@ impl RunMonitoring {
         if let Err(problem) = result {
             tracing::error!("run could not be paused or continued");
             self.run_message = Some(ErrorBanner::new(
-                format!("The run state did not change: {problem}"),
-                "Try again, or use Stop.",
-                "Dismiss",
+                ui_text::tr!(
+                    "run_monitoring.the_run_state_did_not_change",
+                    problem = problem
+                ),
+                ui_text::tr!("run_monitoring.try_again_or_use_stop"),
+                ui_text::tr!("run_monitoring.dismiss"),
             ));
         }
     }
@@ -2700,7 +2794,7 @@ impl RunMonitoring {
                     ui.add(
                         egui::TextEdit::singleline(&mut self.average_from_text)
                             .id(average_from_field_id())
-                            .hint_text("suggested")
+                            .hint_text(ui_text::tr!("run_monitoring.suggested"))
                             .desired_width(80.0),
                     )
                     .labelled_by(label.id);
@@ -2728,11 +2822,12 @@ impl RunMonitoring {
         // already says how many values are in each state.
         let count = |st| rows.iter().filter(|r| r.state == st).count();
         use run_control::value_state::ValueState as S;
-        let heading = format!(
-            "{VALUE_STATE_HEADING}: {} converged, {} not converged, {} diverging",
-            count(S::Converged),
-            count(S::NotConverged),
-            count(S::Diverging)
+        let heading = ui_text::tr!(
+            "run_monitoring.converged_not_converged_diverging",
+            VALUE_STATE_HEADING = VALUE_STATE_HEADING,
+            value = count(S::Converged),
+            value2 = count(S::NotConverged),
+            value3 = count(S::Diverging)
         );
         egui::CollapsingHeader::new(heading)
             .default_open(false)
@@ -2740,7 +2835,12 @@ impl RunMonitoring {
                 egui::Grid::new("run_value_states_grid")
                     .striped(true)
                     .show(ui, |ui| {
-                        for h in ["Value", "Latest", "Criterion", "State"] {
+                        for h in [
+                            ui_text::tr!("run_monitoring.value"),
+                            ui_text::tr!("run_monitoring.latest"),
+                            ui_text::tr!("run_monitoring.criterion"),
+                            ui_text::tr!("run_monitoring.state"),
+                        ] {
                             ui.strong(h);
                         }
                         ui.end_row();
@@ -2752,7 +2852,7 @@ impl RunMonitoring {
                                 let hint = match (row.criterion, row.is_coefficient) {
                                     (Some(c), true) => format!("{c} %"),
                                     (Some(c), false) => format!("{c:e}"),
-                                    (None, _) => "not set".to_string(),
+                                    (None, _) => ui_text::tr!("run_monitoring.not_set").to_string(),
                                 };
                                 ui.add(
                                     egui::TextEdit::singleline(text)
@@ -2762,12 +2862,15 @@ impl RunMonitoring {
                                 .labelled_by(name.id)
                                 .on_hover_text(
                                     if row.is_coefficient {
-                                        format!(
-                                            "Tolerance of {} in percent over the window",
-                                            row.name
+                                        ui_text::tr!(
+                                            "run_monitoring.tolerance_of_in_percent_over_the",
+                                            row = row.name
                                         )
                                     } else {
-                                        format!("Residual target of {}", row.name)
+                                        ui_text::tr!(
+                                            "run_monitoring.residual_target_of",
+                                            row = row.name
+                                        )
                                     },
                                 );
                                 ui.label(if row.is_coefficient { "%" } else { "(-)" });
@@ -2839,33 +2942,49 @@ impl RunMonitoring {
             (None, _) => EMPTY_STATE_TEXT.to_string(),
             // RUN-07: a frozen run says so whatever stage it was in.
             (Some(RunStatus::Running), Some(i)) if self.is_paused() => {
-                format!("Iteration {i} · Status: Paused")
+                ui_text::tr!("run_monitoring.iteration_status_paused", i = i)
             }
-            (Some(RunStatus::Running), None) if self.is_paused() => "Status: Paused".to_string(),
+            (Some(RunStatus::Running), None) if self.is_paused() => {
+                ui_text::tr!("run_monitoring.status_paused").to_string()
+            }
             // Issue #84: a parallel run's decompose and reconstruct stages are named.
             (Some(RunStatus::Running), i) if self.stage_text().is_some() => {
                 let stage = self.stage_text().unwrap_or_default();
                 match i {
-                    Some(i) => format!("Iteration {i} · Status: {stage}…"),
-                    None => format!("Status: {stage}…"),
+                    Some(i) => {
+                        ui_text::tr!("run_monitoring.iteration_status", i = i, stage = stage)
+                    }
+                    None => ui_text::tr!("run_monitoring.status", stage = stage),
                 }
             }
-            (Some(RunStatus::Running), _) if self.converged_criterion_name().is_some() => format!(
-                "Status: {} converged — writing the final time step",
-                self.converged_criterion_name().unwrap_or_default()
-            ),
-            (Some(RunStatus::Running), Some(i)) => format!("Iteration {i} · Status: Running"),
-            (Some(RunStatus::Running), None) => "Status: Running".to_string(),
-            (Some(RunStatus::Converged), _) => match self.converged_criterion_name() {
-                Some(name) => format!("Status: Converged — {name}"),
-                None => "Status: Converged".to_string(),
-            },
-            (Some(RunStatus::Finished), _) => "Status: Finished (not converged)".to_string(),
-            (Some(RunStatus::Stopped), Some(i)) => {
-                format!("Iteration {i} · Status: Stopped (resumable)")
+            (Some(RunStatus::Running), _) if self.converged_criterion_name().is_some() => {
+                ui_text::tr!(
+                    "run_monitoring.status_converged_writing_the_final_time",
+                    converged_criterion_name = self.converged_criterion_name().unwrap_or_default()
+                )
             }
-            (Some(RunStatus::Stopped), None) => "Status: Stopped (resumable)".to_string(),
-            (Some(RunStatus::Failed), _) => "Status: Failed".to_string(),
+            (Some(RunStatus::Running), Some(i)) => {
+                ui_text::tr!("run_monitoring.iteration_status_running", i = i)
+            }
+            (Some(RunStatus::Running), None) => {
+                ui_text::tr!("run_monitoring.status_running").to_string()
+            }
+            (Some(RunStatus::Converged), _) => match self.converged_criterion_name() {
+                Some(name) => ui_text::tr!("run_monitoring.status_converged", name = name),
+                None => ui_text::tr!("run_monitoring.status_converged_2").to_string(),
+            },
+            (Some(RunStatus::Finished), _) => {
+                ui_text::tr!("run_monitoring.status_finished_not_converged").to_string()
+            }
+            (Some(RunStatus::Stopped), Some(i)) => {
+                ui_text::tr!("run_monitoring.iteration_status_stopped_resumable", i = i)
+            }
+            (Some(RunStatus::Stopped), None) => {
+                ui_text::tr!("run_monitoring.status_stopped_resumable").to_string()
+            }
+            (Some(RunStatus::Failed), _) => {
+                ui_text::tr!("run_monitoring.status_failed").to_string()
+            }
         }
     }
 }
@@ -2874,20 +2993,20 @@ impl RunMonitoring {
     /// TOR-04-62vW5Nx: the Empty state's text and its one action.
     pub fn render_empty_state(ui: &mut egui::Ui, enabled: bool) -> egui::Response {
         ui.label(EMPTY_STATE_TEXT);
-        crate::widgets::shell::primary_action(ui, Icon::Run, RUN_BUTTON, |ui, button| {
+        crate::widgets::shell::primary_action(ui, Icon::Run, RUN_BUTTON.get(), |ui, button| {
             add_enabled_skippable(ui, enabled, button)
         })
-        .on_hover_text("Start the solver on the case set up in Case Setup (F5)")
+        .on_hover_text(ui_text::tr!("run_monitoring.start_the_solver_on_the_case"))
     }
 
     /// UX Baseline "Progress feedback": the progress indicator is shown at once; Cancel (which
     /// stops the run) appears once the start has taken `CANCEL_AFTER`. Returns whether Cancel
     /// was clicked. `elapsed` comes from the caller's (injectable) clock.
     pub fn render_loading_state(ui: &mut egui::Ui, elapsed: Duration) -> bool {
-        ui.label("Starting solver…");
+        ui.label(ui_text::tr!("run_monitoring.starting_solver"));
         ui.spinner();
         if elapsed >= CANCEL_AFTER {
-            ui.button("Cancel").clicked()
+            ui.button(ui_text::tr!("run_monitoring.cancel")).clicked()
         } else {
             false
         }
@@ -2907,7 +3026,8 @@ impl RunMonitoring {
             match run_control::decomposition_preview::read_processor_dirs(case_dir) {
                 Ok(stats) => DecompositionPreviewState::Ready {
                     lines: stats.report_lines(),
-                    source: "from the case's processor folders".to_string(),
+                    source: ui_text::tr!("run_monitoring.from_the_case_s_processor_folders")
+                        .to_string(),
                 },
                 Err(_) => DecompositionPreviewState::Empty,
             };
@@ -2923,7 +3043,8 @@ impl RunMonitoring {
             Ok(Ok(preview)) => {
                 self.decomposition_preview = DecompositionPreviewState::Ready {
                     lines: preview_lines(&preview),
-                    source: "previewed on a scratch copy of the mesh".to_string(),
+                    source: ui_text::tr!("run_monitoring.previewed_on_a_scratch_copy_of")
+                        .to_string(),
                 };
                 self.decomposition_preview_rx = None;
             }
@@ -2934,8 +3055,7 @@ impl RunMonitoring {
             Err(std::sync::mpsc::TryRecvError::Empty) => {}
             Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                 self.decomposition_preview = DecompositionPreviewState::Failed(
-                    "the preview stopped without a result; click Preview decomposition again"
-                        .to_string(),
+                    ui_text::tr!("run_monitoring.the_preview_stopped_without_a_result").to_string(),
                 );
                 self.decomposition_preview_rx = None;
             }
@@ -2995,22 +3115,27 @@ impl RunMonitoring {
     pub fn render_run_settings(&mut self, ui: &mut egui::Ui) -> RunSettingsAction {
         // UIX-37: the settings are grouped in collapsible sections, with a search box; each
         // option is listed in options.csv.
+        // not-ui-text: panel name, matched with options.csv
         const PANEL: &str = "Run & Monitor";
         let mut action = RunSettingsAction::default();
         let mut view = std::mem::take(&mut self.options_view);
-        ui.label(egui::RichText::new("Run settings").strong());
+        ui.label(egui::RichText::new(ui_text::tr!("run_monitoring.run_settings")).strong());
         ui.add_space(4.0);
         view.header(ui, PANEL);
         ui.add_space(6.0);
+        // not-ui-text: section name, matched with options.csv
         view.section_card(ui, PANEL, "Parallel run", |ui| {
             self.render_parallel_run(ui, &mut action);
         });
+        // not-ui-text: section name, matched with options.csv
         view.section_card(ui, PANEL, "Guards and warnings", |ui| {
             self.render_guards_and_warnings(ui);
         });
+        // not-ui-text: section name, matched with options.csv
         view.section_card(ui, PANEL, "Run limits", |ui| {
             self.render_run_limits(ui);
         });
+        // not-ui-text: section name, matched with options.csv
         view.section_card(ui, PANEL, "Convergence", |ui| {
             self.render_convergence_settings(ui, &mut action);
         });
@@ -3021,9 +3146,11 @@ impl RunMonitoring {
     /// RUN-14 / INT-18: the Cluster run and Disk use sections. They stand below the queue, at
     /// the end of the screen, so the controls above them keep their places.
     pub fn render_remote_settings(&mut self, ui: &mut egui::Ui) -> RunSettingsAction {
+        // not-ui-text: panel name, matched with options.csv
         const PANEL: &str = "Run & Monitor";
         let mut action = RunSettingsAction::default();
         let view = std::mem::take(&mut self.options_view);
+        // not-ui-text: section name, matched with options.csv
         view.section(ui, PANEL, "Cluster run", |ui| {
             let case_ready = self
                 .case_folder
@@ -3031,6 +3158,7 @@ impl RunMonitoring {
                 .is_some_and(|c| c.join("system").is_dir());
             action.cluster_run_clicked = self.cluster.render(ui, case_ready);
         });
+        // not-ui-text: section name, matched with options.csv
         view.section(ui, PANEL, "Disk use", |ui| {
             self.disk.render(ui, self.case_folder.as_deref());
         });
@@ -3041,13 +3169,18 @@ impl RunMonitoring {
     /// RUN-05 / TOR-04-RGQuJRC: the core count and the decomposition method.
     fn render_parallel_run(&mut self, ui: &mut egui::Ui, action: &mut RunSettingsAction) {
         ui.horizontal(|ui| {
-            self.cores.ui(ui, "Core count", run_core_count_field_id());
+            self.cores.ui(
+                ui,
+                ui_text::tr!("run_monitoring.core_count"),
+                run_core_count_field_id(),
+            );
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "run.cores");
         });
         // RUN-05: the decomposition method, used whenever the run has more than one core.
         let before = self.decomposition;
         ui.horizontal(|ui| {
-            let label = ui.label("Decomposition method");
+            let label = ui.label(ui_text::tr!("run_monitoring.decomposition_method"));
             egui::ComboBox::from_id_source("decomposition_method")
                 .selected_text(self.decomposition.label())
                 .show_ui(ui, |ui| {
@@ -3063,7 +3196,8 @@ impl RunMonitoring {
                 })
                 .response
                 .labelled_by(label.id)
-                .on_hover_text("Used when the core count is more than 1.");
+                .on_hover_text(ui_text::tr!("run_monitoring.used_when_the_core_count_is"));
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "run.decomposition");
         });
         if self.decomposition != before {
@@ -3080,29 +3214,32 @@ impl RunMonitoring {
         let cores = self.cores.value.unwrap_or(1);
         let running = self.decomposition_preview == DecompositionPreviewState::Loading;
         ui.horizontal(|ui| {
-            let response = ui.button(DECOMPOSITION_PREVIEW_LABEL).on_hover_text(
-                "Splits a scratch copy of the mesh with the chosen method and core count; the \
-                 case is not changed.",
-            );
+            let response = ui
+                .button(DECOMPOSITION_PREVIEW_LABEL)
+                .on_hover_text(ui_text::tr!("run_monitoring.splits_a_scratch_copy_of_the"));
             if response.clicked() && !running {
                 action.preview_decomposition_clicked = true;
             }
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "run.decomposition_preview");
         });
         match &self.decomposition_preview {
             DecompositionPreviewState::Empty if cores < 2 => {
-                ui.label("No decomposition preview: set the core count to 2 or more.");
+                ui.label(ui_text::tr!(
+                    "run_monitoring.no_decomposition_preview_set_the_core"
+                ));
             }
             DecompositionPreviewState::Empty => {
-                ui.label(
-                    "No decomposition preview yet. Click Preview decomposition to see how the \
-                     mesh splits across the cores.",
-                );
+                ui.label(ui_text::tr!(
+                    "run_monitoring.no_decomposition_preview_yet_click"
+                ));
             }
             DecompositionPreviewState::Loading => {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label("Previewing the decomposition on a scratch copy of the mesh…");
+                    ui.label(ui_text::tr!(
+                        "run_monitoring.previewing_the_decomposition_on_a_scratch"
+                    ));
                 });
                 ui.ctx()
                     .request_repaint_after(std::time::Duration::from_millis(100));
@@ -3110,11 +3247,17 @@ impl RunMonitoring {
             DecompositionPreviewState::Failed(why) => {
                 ui.colored_label(
                     ui.visuals().error_fg_color,
-                    format!("Could not preview the decomposition: {why}."),
+                    ui_text::tr!(
+                        "run_monitoring.could_not_preview_the_decomposition",
+                        why = why
+                    ),
                 );
             }
             DecompositionPreviewState::Ready { lines, source } => {
-                ui.label(format!("Decomposition ({source}):"));
+                ui.label(ui_text::tr!(
+                    "run_monitoring.decomposition",
+                    source = source
+                ));
                 for line in lines {
                     ui.label(line);
                 }
@@ -3127,10 +3270,10 @@ impl RunMonitoring {
         // RUN-13: the divergence guard, on one line.
         ui.horizontal(|ui| {
             ui.checkbox(&mut self.divergence_guard_enabled, DIVERGENCE_GUARD_LABEL)
-                .on_hover_text(
-                    "Stops the solver, without a write, when an initial residual passes the \
-                     limit or is not a number, and keeps the last good time.",
-                );
+                .on_hover_text(ui_text::tr!(
+                    "run_monitoring.stops_the_solver_without_a_write"
+                ));
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "run.divergence_guard");
             if self.divergence_guard_enabled {
                 let label = ui.label(DIVERGENCE_LIMIT_LABEL);
@@ -3139,15 +3282,15 @@ impl RunMonitoring {
                         egui::TextEdit::singleline(&mut self.divergence_limit_text)
                             .desired_width(60.0),
                     )
-                    .on_hover_text(
-                        "The residual above which the run counts as diverged and is stopped: a \
-                         number above 0",
-                    )
+                    .on_hover_text(ui_text::tr!(
+                        "run_monitoring.the_residual_above_which_the_run"
+                    ))
                     .labelled_by(label.id);
                 if response.changed() {
                     self.divergence_limit_error =
                         divergence_limit_problem(&self.divergence_limit_text);
                 }
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "run.divergence_limit");
                 if let Some(error) = &self.divergence_limit_error {
                     ui.colored_label(ui.visuals().error_fg_color, error);
@@ -3160,13 +3303,13 @@ impl RunMonitoring {
             let response = ui
                 .add(egui::TextEdit::singleline(&mut self.courant_warning_text).desired_width(60.0))
                 .labelled_by(label.id)
-                .on_hover_text(
-                    "The monitoring view warns when the solver's maximum Courant number goes \
-                     above this value.",
-                );
+                .on_hover_text(ui_text::tr!(
+                    "run_monitoring.the_monitoring_view_warns_when_the"
+                ));
             if response.changed() {
                 self.courant_warning_error = courant_warning_problem(&self.courant_warning_text);
             }
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "run.courant_warning");
             if let Some(error) = &self.courant_warning_error {
                 ui.colored_label(ui.visuals().error_fg_color, error);
@@ -3183,16 +3326,14 @@ impl RunMonitoring {
                 .add(
                     egui::TextEdit::singleline(&mut self.wall_time_text)
                         .desired_width(72.0)
-                        .hint_text("none"),
+                        .hint_text(ui_text::tr!("run_monitoring.none")),
                 )
                 .labelled_by(label.id)
-                .on_hover_text(
-                    "The run stops with a final write once the solver has run this long. \
-                     Leave empty for no limit.",
-                );
+                .on_hover_text(ui_text::tr!("run_monitoring.the_run_stops_with_a_final"));
             if response.changed() {
                 self.wall_time_error = wall_time_problem(&self.wall_time_text);
             }
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "run.wall_time");
             if let Some(error) = &self.wall_time_error {
                 ui.colored_label(ui.visuals().error_fg_color, error);
@@ -3205,17 +3346,14 @@ impl RunMonitoring {
                 .add(
                     egui::TextEdit::singleline(&mut self.memory_cap_text)
                         .desired_width(72.0)
-                        .hint_text("none"),
+                        .hint_text(ui_text::tr!("run_monitoring.none")),
                 )
                 .labelled_by(label.id)
-                .on_hover_text(
-                    "The run stops with a final write once the solver (all its processes) \
-                     uses more memory than this. Memory is read every 2 seconds, so a sudden \
-                     spike can pass before it is seen. Leave empty for no cap.",
-                );
+                .on_hover_text(ui_text::tr!("run_monitoring.the_run_stops_with_a_final_2"));
             if response.changed() {
                 self.memory_cap_error = memory_cap_problem(&self.memory_cap_text);
             }
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "run.memory_cap");
             if let Some(error) = &self.memory_cap_error {
                 ui.colored_label(ui.visuals().error_fg_color, error);
@@ -3227,18 +3365,19 @@ impl RunMonitoring {
     /// TOR-04-vLvHbD1: stop on a monitored quantity.
     fn render_convergence_settings(&mut self, ui: &mut egui::Ui, action: &mut RunSettingsAction) {
         ui.horizontal(|ui| {
-            ui.checkbox(&mut self.convergence_enabled, "Stop on monitored quantity")
-                .on_hover_text(
-                    "Stop the run when a force or moment coefficient stops changing, within the \
-                     tolerance set here",
-                );
+            ui.checkbox(
+                &mut self.convergence_enabled,
+                ui_text::tr!("run_monitoring.stop_on_monitored_quantity"),
+            )
+            .on_hover_text(ui_text::tr!("run_monitoring.stop_the_run_when_a_force"));
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "run.stop_on_quantity");
         });
         if self.convergence_enabled {
             let focus = self.focus_convergence_field.take();
             let error = self.convergence_error.clone();
             egui::Grid::new("convergence_criterion_grid").show(ui, |ui| {
-                let label = ui.label("Quantity");
+                let label = ui.label(ui_text::tr!("run_monitoring.quantity_2"));
                 egui::ComboBox::from_id_source("convergence_quantity")
                     .selected_text(self.convergence_quantity.label())
                     .show_ui(ui, |ui| {
@@ -3257,19 +3396,21 @@ impl RunMonitoring {
                         }
                     })
                     .response
-                    .on_hover_text("The coefficient whose change decides when the run stops")
+                    .on_hover_text(ui_text::tr!(
+                        "run_monitoring.the_coefficient_whose_change_decides_when"
+                    ))
                     .labelled_by(label.id);
                 ui.end_row();
                 for (field, text, caption) in [
                     (
                         ConvergenceField::Tolerance,
                         &mut self.convergence_tolerance_percent,
-                        "Tolerance (%)",
+                        ui_text::tr!("run_monitoring.tolerance"),
                     ),
                     (
                         ConvergenceField::Window,
                         &mut self.convergence_window,
-                        "Window (iterations)",
+                        ui_text::tr!("run_monitoring.window_iterations"),
                     ),
                 ] {
                     let label = ui.label(caption);
@@ -3281,8 +3422,9 @@ impl RunMonitoring {
                                     // Narrow, so the help button beside it is not drawn over it.
                                     .desired_width(120.0),
                             )
-                            .on_hover_text(format!(
-                                "{caption}: a number; a problem with it shows beside the field"
+                            .on_hover_text(ui_text::tr!(
+                                "run_monitoring.a_number_a_problem_with_it",
+                                caption = caption
                             ))
                             .labelled_by(label.id);
                         if focus == Some(field) {
@@ -3305,8 +3447,10 @@ impl RunMonitoring {
                 }
             });
             if ui
-                .button("Apply")
-                .on_hover_text("Use these stopping criteria for the run")
+                .button(ui_text::tr!("run_monitoring.apply"))
+                .on_hover_text(ui_text::tr!(
+                    "run_monitoring.use_these_stopping_criteria_for_the"
+                ))
                 .clicked()
             {
                 action.apply_convergence_clicked = true;
@@ -3324,7 +3468,7 @@ impl RunMonitoring {
         // In one scope, so that a line appearing or going away up here (the live parameters go as
         // soon as Stop is pressed) does not renumber the buttons below: egui keeps the keyboard
         // focus by that number, and it would land on a different button.
-        crate::widgets::shell::card(ui, Some("Run"), |ui| {
+        crate::widgets::shell::card(ui, Some(ui_text::tr!("run_monitoring.run_button")), |ui| {
             ui.scope(|ui| self.render_run_header(ui));
             // Issue #101 review: a stopped process that could not be confirmed ended keeps Run and
             // Resume off in every state, with the reason; the way back is explicit.
@@ -3332,13 +3476,18 @@ impl RunMonitoring {
             match self.run_status() {
                 Some(RunStatus::Running) => {
                     // Issue #101: Stop is not offered again while the solver is already stopping.
-                    let stop =
-                        tool_button::with_icon(ui, Icon::Stop, STOP_BUTTON, None, |ui, text| {
+                    let stop = tool_button::with_icon(
+                        ui,
+                        Icon::Stop,
+                        STOP_BUTTON.get(),
+                        None,
+                        |ui, text| {
                             add_enabled_skippable(ui, !self.is_stopping(), egui::Button::new(text))
-                        })
-                        .on_hover_text(
-                            "Stop the solver after it writes its final results (Shift+F5)",
-                        );
+                        },
+                    )
+                    .on_hover_text(ui_text::tr!(
+                        "run_monitoring.stop_the_solver_after_it_writes"
+                    ));
                     if stop.clicked() {
                         action.stop_clicked = true;
                     }
@@ -3347,18 +3496,18 @@ impl RunMonitoring {
                         let (label, hint) = if self.is_paused() {
                             (
                                 CONTINUE_BUTTON,
-                                "Let the paused solver go on from where it stopped",
+                                ui_text::tr!("run_monitoring.let_the_paused_solver_go_on"),
                             )
                         } else {
                             (
                                 PAUSE_BUTTON,
-                                "Freeze the solver where it is, without stopping it",
+                                ui_text::tr!("run_monitoring.freeze_the_solver_where_it_is"),
                             )
                         };
                         let toggle = if self.is_paused() {
                             ui.button(label)
                         } else {
-                            tool_button::action_button(ui, Icon::Pause, label)
+                            tool_button::action_button(ui, Icon::Pause, label.get())
                         };
                         if toggle.on_hover_text(hint).clicked() {
                             action.pause_toggle_clicked = true;
@@ -3367,8 +3516,11 @@ impl RunMonitoring {
                     // Issue #101 review / RUN-07: Stop waits for the solver's final write; it can be
                     // cut short with an immediate stop.
                     if self.can_kill_now() {
-                        let kill_now = tool_button::action_button(ui, Icon::Stop, KILL_NOW_BUTTON)
-                            .on_hover_text("Stop the solver at once, without a final write");
+                        let kill_now =
+                            tool_button::action_button(ui, Icon::Stop, KILL_NOW_BUTTON.get())
+                                .on_hover_text(ui_text::tr!(
+                                    "run_monitoring.stop_the_solver_at_once_without"
+                                ));
                         // #169 review (#177 rule): Stop disables itself once pressed; a keyboard
                         // user's focus moves on to Stop now instead of being lost.
                         crate::widgets::skippable::hand_focus_to(&stop, &kill_now);
@@ -3380,7 +3532,7 @@ impl RunMonitoring {
                 Some(RunStatus::Stopped) => {
                     self.render_restart_options(ui);
                     if add_enabled_skippable(ui, !unconfirmed, egui::Button::new(RESUME_BUTTON))
-                        .on_hover_text("Carry on the stopped run from the time chosen above")
+                        .on_hover_text(ui_text::tr!("run_monitoring.carry_on_the_stopped_run_from"))
                         .clicked()
                         && self.request_restart()
                     {
@@ -3389,10 +3541,12 @@ impl RunMonitoring {
                 }
                 _ => {
                     self.render_restart_options(ui);
-                    if tool_button::with_icon(ui, Icon::Run, RUN_BUTTON, None, |ui, text| {
+                    if tool_button::with_icon(ui, Icon::Run, RUN_BUTTON.get(), None, |ui, text| {
                         add_enabled_skippable(ui, !unconfirmed, egui::Button::new(text))
                     })
-                    .on_hover_text("Start the solver again on this case (F5)")
+                    .on_hover_text(ui_text::tr!(
+                        "run_monitoring.start_the_solver_again_on_this"
+                    ))
                     .clicked()
                         && self.request_restart()
                     {
@@ -3438,13 +3592,13 @@ impl RunMonitoring {
             ui.add_space(8.0);
         }
 
-        crate::widgets::shell::card(ui, Some("Residuals"), |ui| {
+        crate::widgets::shell::card(ui, Some(ui_text::tr!("run_monitoring.residuals")), |ui| {
             // MON-03: one checkbox per field the solver solves; a cleared field's line is gone
             // from this same frame on.
             let fields = self.residual_fields();
             if !fields.is_empty() {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label("Show residuals:");
+                    ui.label(ui_text::tr!("run_monitoring.show_residuals"));
                     let dark = ui.visuals().dark_mode;
                     for (i, field) in fields.iter().enumerate() {
                         // UIX-18: the key, a sample of the field's line beside its name, so a
@@ -3453,7 +3607,10 @@ impl RunMonitoring {
                         let mut shown = !self.hidden_residuals.contains(field);
                         if ui
                             .checkbox(&mut shown, field)
-                            .on_hover_text(format!("Show or hide the {field} residual line"))
+                            .on_hover_text(ui_text::tr!(
+                                "run_monitoring.show_or_hide_the_residual_line",
+                                field = field
+                            ))
                             .changed()
                         {
                             if shown {
@@ -3479,14 +3636,16 @@ impl RunMonitoring {
                     }
                 })
                 .response
-                .on_hover_text("Plot the residual before each solve (initial) or after it (final)");
+                .on_hover_text(ui_text::tr!(
+                    "run_monitoring.plot_the_residual_before_each_solve"
+                ));
             self.residual_kind = kind;
             let series = self.residual_series.borrow();
             // MON-11: drag pans, Ctrl+scroll zooms, double-click or this button resets.
             let reset_residuals = ui
                 .push_id("reset_residual_view", |ui| {
                     ui.button(crate::screens::plot_series::RESET_VIEW_LABEL)
-                        .on_hover_text("Fit the plot to all the values again (or double-click it)")
+                        .on_hover_text(ui_text::tr!("run_monitoring.fit_the_plot_to_all_the"))
                 })
                 .inner
                 .clicked();
@@ -3498,7 +3657,10 @@ impl RunMonitoring {
             let residual_axis = crate::screens::plot_series::XAxis::residuals(self.is_transient());
             let residual_response = residual_plot
                 .height(220.0)
-                .y_axis_label(format!("{} (log scale)", kind.label()))
+                .y_axis_label(ui_text::tr!(
+                    "run_monitoring.log_scale",
+                    label = kind.label()
+                ))
                 .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
                 .x_grid_spacer(residual_axis.grid_spacer())
                 .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
@@ -3522,10 +3684,10 @@ impl RunMonitoring {
                                 name,
                                 match kind {
                                     crate::screens::plot_series::ResidualKind::Initial => {
-                                        "Residual"
+                                        ui_text::tr!("run_monitoring.residual")
                                     }
                                     crate::screens::plot_series::ResidualKind::Final => {
-                                        "Final residual"
+                                        ui_text::tr!("run_monitoring.final_residual")
                                     }
                                 },
                                 residual_axis,
@@ -3540,29 +3702,35 @@ impl RunMonitoring {
                         ),
                     }
                 })
-                .show_named(ui, "Residual plot", |plot_ui| {
-                    let dark = plot_ui.ctx().style().visuals.dark_mode;
-                    // A field keeps its line (by its place among all the fields) when another
-                    // is hidden, so the key stays true.
-                    for field in plotted.iter() {
-                        let i = fields.iter().position(|f| f == field).unwrap_or(0);
-                        let log =
-                            crate::screens::plot_series::to_log10(series.plotted_kind(kind, field));
-                        // UIX-18: lines differ in style, lightness and marker shape, not only in
-                        // hue.
-                        let (colour, style) = crate::screens::plot_series::residual_line(i, dark);
-                        plot_ui.points(
-                            crate::screens::plot_series::residual_markers(&log, i, dark)
-                                .name(field),
-                        );
-                        plot_ui.line(
-                            egui_plot::Line::new(egui_plot::PlotPoints::from(log))
-                                .name(field)
-                                .color(colour)
-                                .style(style),
-                        );
-                    }
-                });
+                .show_named(
+                    ui,
+                    ui_text::tr!("run_monitoring.residual_plot"),
+                    |plot_ui| {
+                        let dark = plot_ui.ctx().style().visuals.dark_mode;
+                        // A field keeps its line (by its place among all the fields) when another
+                        // is hidden, so the key stays true.
+                        for field in plotted.iter() {
+                            let i = fields.iter().position(|f| f == field).unwrap_or(0);
+                            let log = crate::screens::plot_series::to_log10(
+                                series.plotted_kind(kind, field),
+                            );
+                            // UIX-18: lines differ in style, lightness and marker shape, not only in
+                            // hue.
+                            let (colour, style) =
+                                crate::screens::plot_series::residual_line(i, dark);
+                            plot_ui.points(
+                                crate::screens::plot_series::residual_markers(&log, i, dark)
+                                    .name(field),
+                            );
+                            plot_ui.line(
+                                egui_plot::Line::new(egui_plot::PlotPoints::from(log))
+                                    .name(field)
+                                    .color(colour)
+                                    .style(style),
+                            );
+                        }
+                    },
+                );
             drop(series);
             self.plot_export
                 .record_rect(PlotKind::Residuals, residual_response.response.rect);
@@ -3572,14 +3740,14 @@ impl RunMonitoring {
 
         crate::widgets::shell::card(ui, None, |ui| {
             let force_coeffs = self.force_coeff_samples();
-            ui.label("Force coefficients");
+            ui.label(ui_text::tr!("run_monitoring.force_coefficients"));
             if force_coeffs.is_empty() {
                 ui.label(FORCE_COEFFS_EMPTY_TEXT);
             }
             let reset_coeffs = ui
                 .push_id("reset_force_coeffs_view", |ui| {
                     ui.button(crate::screens::plot_series::RESET_VIEW_LABEL)
-                        .on_hover_text("Fit the plot to all the values again (or double-click it)")
+                        .on_hover_text(ui_text::tr!("run_monitoring.fit_the_plot_to_all_the"))
                 })
                 .inner
                 .clicked();
@@ -3602,7 +3770,7 @@ impl RunMonitoring {
             let coeffs_axis = crate::screens::plot_series::XAxis::at_time(self.is_transient());
             let coeffs_response = coeffs_plot
                 .height(220.0)
-                .y_axis_label("Coefficient")
+                .y_axis_label(ui_text::tr!("run_monitoring.coefficient"))
                 .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
                 .x_grid_spacer(coeffs_axis.grid_spacer())
                 .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
@@ -3619,45 +3787,50 @@ impl RunMonitoring {
                             coeffs_axis,
                             sample,
                         ),
-                        None => format!(
-                            "{} {}\nValue {:.4e}",
-                            coeffs_axis.label(),
-                            coeffs_axis.value_text(point.x),
-                            point.y
+                        None => ui_text::tr!(
+                            "run_monitoring.value_2",
+                            label = coeffs_axis.label(),
+                            point_x = coeffs_axis.value_text(point.x),
+                            point_y = format!("{:.4e}", point.y)
                         ),
                     }
                 })
-                .show_named(ui, "Force coefficient plot", |plot_ui| {
-                    for (label, pick) in [
-                        (
-                            "Cl",
-                            (|s: &run_control::force_coeffs::ForceCoeffSample| s.cl)
-                                as fn(&run_control::force_coeffs::ForceCoeffSample) -> f64,
-                        ),
-                        ("Cd", |s| s.cd),
-                        ("Cm", |s| s.cm),
-                    ] {
-                        // MON-09/MON-10: a long run's coefficients are drawn decimated too, thinned
-                        // again only when a sample has been added.
-                        let at = |s: &run_control::force_coeffs::ForceCoeffSample| {
-                            [s.iteration as f64, pick(s)]
-                        };
-                        let mark = (
-                            force_coeffs.len(),
-                            force_coeffs.first().map_or([f64::NAN; 2], at),
-                            force_coeffs.last().map_or([f64::NAN; 2], at),
-                        );
-                        let points = self.decimated.borrow_mut().line(
-                            &format!("coefficient {label}"),
-                            0,
-                            mark,
-                            || force_coeffs.iter().map(at).collect(),
-                        );
-                        plot_ui.line(
-                            egui_plot::Line::new(egui_plot::PlotPoints::from(points)).name(label),
-                        );
-                    }
-                });
+                .show_named(
+                    ui,
+                    ui_text::tr!("run_monitoring.force_coefficient_plot"),
+                    |plot_ui| {
+                        for (label, pick) in [
+                            (
+                                ui_text::tr!("run_monitoring.cl"),
+                                (|s: &run_control::force_coeffs::ForceCoeffSample| s.cl)
+                                    as fn(&run_control::force_coeffs::ForceCoeffSample) -> f64,
+                            ),
+                            (ui_text::tr!("run_monitoring.cd"), |s| s.cd),
+                            (ui_text::tr!("run_monitoring.cm"), |s| s.cm),
+                        ] {
+                            // MON-09/MON-10: a long run's coefficients are drawn decimated too, thinned
+                            // again only when a sample has been added.
+                            let at = |s: &run_control::force_coeffs::ForceCoeffSample| {
+                                [s.iteration as f64, pick(s)]
+                            };
+                            let mark = (
+                                force_coeffs.len(),
+                                force_coeffs.first().map_or([f64::NAN; 2], at),
+                                force_coeffs.last().map_or([f64::NAN; 2], at),
+                            );
+                            let points = self.decimated.borrow_mut().line(
+                                &ui_text::tr!("run_monitoring.coefficient_2", label = label),
+                                0,
+                                mark,
+                                || force_coeffs.iter().map(at).collect(),
+                            );
+                            plot_ui.line(
+                                egui_plot::Line::new(egui_plot::PlotPoints::from(points))
+                                    .name(label),
+                            );
+                        }
+                    },
+                );
             self.plot_export
                 .record_rect(PlotKind::ForceCoefficients, coeffs_response.response.rect);
             self.render_plot_export_buttons(ui, PlotKind::ForceCoefficients);
@@ -3686,7 +3859,7 @@ impl RunMonitoring {
 
         // RUN-17: the solver log as written in the case folder, with search and filter.
         crate::widgets::shell::card(ui, None, |ui| {
-            ui.label(egui::RichText::new("Solver log").strong());
+            ui.label(egui::RichText::new(ui_text::tr!("run_monitoring.solver_log")).strong());
             let log_file = self.session.as_ref().map(|s| s.solver_log_file());
             let earlier = self.session.as_ref().map(|s| s.earlier_log());
             self.log_view.set_source(log_file, earlier);
@@ -3709,7 +3882,7 @@ impl RunMonitoring {
     /// unlocked run's Delete asks for confirmation first (`render_delete_confirm`).
     pub fn render_run_history(&mut self, ui: &mut egui::Ui) -> HistoryAction {
         let mut action = HistoryAction::default();
-        ui.label(egui::RichText::new("Run History").strong());
+        ui.label(egui::RichText::new(ui_text::tr!("run_monitoring.run_history")).strong());
         if let Some(banner) = self.history_message.clone() {
             if let Some(refused) = &self.history_refused_action {
                 ui.colored_label(ui.visuals().error_fg_color, refused);
@@ -3724,7 +3897,7 @@ impl RunMonitoring {
             }
         }
         if self.history.records.is_empty() {
-            ui.label("No runs recorded yet.");
+            ui.label(ui_text::tr!("run_monitoring.no_runs_recorded_yet"));
             return action;
         }
         let mut clicked: Option<(usize, RowControl)> = None;
@@ -3738,14 +3911,14 @@ impl RunMonitoring {
                     .striped(false)
                     .show(ui, |ui| {
                         for heading in [
-                            "Run ID",
-                            "Started",
-                            "Status",
-                            "Source",
-                            "Solver",
-                            "Cells",
-                            "Duration",
-                            "Final residual (max)",
+                            ui_text::tr!("run_monitoring.run_id"),
+                            ui_text::tr!("run_monitoring.started"),
+                            ui_text::tr!("run_monitoring.status_2"),
+                            ui_text::tr!("run_monitoring.source"),
+                            ui_text::tr!("run_monitoring.solver"),
+                            ui_text::tr!("run_monitoring.cells"),
+                            ui_text::tr!("run_monitoring.duration"),
+                            ui_text::tr!("run_monitoring.final_residual_max"),
                             "",
                             "",
                             "",
@@ -3756,7 +3929,9 @@ impl RunMonitoring {
                         ui.end_row();
                         for (i, record) in self.history.records.iter().enumerate() {
                             if crate::widgets::selectable::selectable_label(ui, false, &record.id)
-                                .on_hover_text("Open this run's solver log")
+                                .on_hover_text(ui_text::tr!(
+                                    "run_monitoring.open_this_run_s_solver_log"
+                                ))
                                 .clicked()
                             {
                                 clicked = Some((i, RowControl::OpenLog));
@@ -3765,11 +3940,14 @@ impl RunMonitoring {
                             ui.label(record.status.label());
                             match &record.source {
                                 RunSource::Interactive => {
-                                    ui.label("Interactive");
+                                    ui.label(ui_text::tr!("run_monitoring.interactive"));
                                 }
                                 RunSource::Headless(script) => {
-                                    ui.label("Headless")
-                                        .on_hover_text(format!("Sweep: {script}"));
+                                    ui.label(ui_text::tr!("run_monitoring.headless"))
+                                        .on_hover_text(ui_text::tr!(
+                                            "run_monitoring.sweep",
+                                            script = script
+                                        ));
                                 }
                             }
                             // PRJ-05: solver, mesh size, duration and final residuals.
@@ -3787,49 +3965,72 @@ impl RunMonitoring {
                             } else {
                                 ui.label(largest).on_hover_text(summary.residuals_text());
                             }
-                            let lock_label = if record.locked { "Unlock" } else { "Lock" };
+                            let lock_label = if record.locked {
+                                ui_text::tr!("run_monitoring.unlock")
+                            } else {
+                                ui_text::tr!("run_monitoring.lock")
+                            };
                             let lock = ui
                                 .push_id(("run_lock", i), |ui| ui.button(lock_label))
                                 .inner
-                                .on_hover_text("Protect this run from deletion, or allow it again");
+                                .on_hover_text(ui_text::tr!(
+                                    "run_monitoring.protect_this_run_from_deletion_or"
+                                ));
                             if lock.clicked() {
                                 clicked = Some((i, RowControl::ToggleLock));
                             }
                             let rerun = ui
-                                .push_id(("run_rerun", i), |ui| ui.button("Re-run"))
+                                .push_id(("run_rerun", i), |ui| {
+                                    ui.button(ui_text::tr!("run_monitoring.re_run"))
+                                })
                                 .inner
-                                .on_hover_text("Solve this run's case again");
+                                .on_hover_text(ui_text::tr!(
+                                    "run_monitoring.solve_this_run_s_case_again"
+                                ));
                             if rerun.clicked() {
                                 clicked = Some((i, RowControl::Rerun));
                             }
                             let delete = ui
-                                .push_id(("run_delete", i), |ui| tool_button::action_button(ui, Icon::Delete, "Delete"))
+                                .push_id(("run_delete", i), |ui| {
+                                    tool_button::action_button(
+                                        ui,
+                                        Icon::Delete,
+                                        ui_text::tr!("run_monitoring.delete"),
+                                    )
+                                })
                                 .inner
-                                .on_hover_text("Delete this run from the history, after asking");
+                                .on_hover_text(ui_text::tr!(
+                                    "run_monitoring.delete_this_run_from_the_history"
+                                ));
                             // BAS-05: the Delete key on a focused row control asks to delete that run
                             // (the same "Delete run?" confirmation as the button).
-                            let row_focused = lock.has_focus() || rerun.has_focus() || delete.has_focus();
+                            let row_focused =
+                                lock.has_focus() || rerun.has_focus() || delete.has_focus();
                             if delete.clicked()
-                                || (row_focused && ui.input(|inp| inp.key_pressed(egui::Key::Delete)))
+                                || (row_focused
+                                    && ui.input(|inp| inp.key_pressed(egui::Key::Delete)))
                             {
                                 clicked = Some((i, RowControl::Delete));
                             }
                             // PHY-39: the run's exact inputs can be written out again.
                             match &record.inputs {
                                 Some(inputs) => {
-                                    let entry = inputs
-                                        .history_entry
-                                        .map_or("no recorded change".to_string(), |n| {
-                                            format!("change #{n}")
-                                        });
+                                    let entry = inputs.history_entry.map_or(
+                                        ui_text::tr!("run_monitoring.no_recorded_change")
+                                            .to_string(),
+                                        |n| ui_text::tr!("run_monitoring.change", n = n),
+                                    );
                                     if ui
-                                        .push_id(("run_inputs", i), |ui| ui.button(REBUILD_INPUTS_LABEL))
+                                        .push_id(("run_inputs", i), |ui| {
+                                            ui.button(REBUILD_INPUTS_LABEL)
+                                        })
                                         .inner
-                                        .on_hover_text(format!(
-                                            "Write this run's {} input files again into a new folder. \
-                                             Started at {entry}; inputs SHA-256 {}.",
-                                            inputs.files,
-                                            &inputs.inputs_sha256[..12.min(inputs.inputs_sha256.len())]
+                                        .on_hover_text(ui_text::tr!(
+                                            "run_monitoring.write_this_run_s_input_files",
+                                            files = inputs.files,
+                                            entry = entry,
+                                            inputs_sha256 = &inputs.inputs_sha256
+                                                [..12.min(inputs.inputs_sha256.len())]
                                         ))
                                         .clicked()
                                     {
@@ -3837,10 +4038,9 @@ impl RunMonitoring {
                                     }
                                 }
                                 None => {
-                                    ui.label("—").on_hover_text(
-                                        "This run's inputs were not recorded (it ran before ORION kept \
-                                         them, or they could not be stored).",
-                                    );
+                                    ui.label("—").on_hover_text(ui_text::tr!(
+                                        "run_monitoring.this_run_s_inputs_were_not"
+                                    ));
                                 }
                             }
                             ui.end_row();
@@ -3870,7 +4070,9 @@ impl RunMonitoring {
                     self.delete_confirm = Some(record.id);
                     self.delete_confirm_needs_initial_focus = true;
                 }
-                Err(reason) => self.refuse("Delete", &record.id, reason),
+                Err(reason) => {
+                    self.refuse(ui_text::tr!("run_monitoring.delete"), &record.id, reason)
+                }
             },
         }
         action
@@ -3879,11 +4081,19 @@ impl RunMonitoring {
     /// Shows why `verb` on run `id` was refused: the exact reason, and what to do next.
     fn refuse(&mut self, verb: &str, id: &str, reason: project_store::run_lock::RunLockedError) {
         tracing::warn!("run history: {verb} refused for a locked run");
-        self.history_refused_action = Some(format!("{verb} refused for {id}."));
+        self.history_refused_action = Some(ui_text::tr!(
+            "run_monitoring.refused_for",
+            verb = verb,
+            id = id
+        ));
         self.history_message = Some(ErrorBanner::new(
             reason.to_string(),
-            format!("Click Unlock on {id}'s row to {} it.", verb.to_lowercase()),
-            "Dismiss",
+            ui_text::tr!(
+                "run_monitoring.click_unlock_on_s_row_to",
+                id = id,
+                verb = verb.to_lowercase()
+            ),
+            ui_text::tr!("run_monitoring.dismiss"),
         ));
     }
 
@@ -3908,9 +4118,9 @@ impl RunMonitoring {
         if let Err(e) = self.history.save(&self.history_path) {
             tracing::error!("run history: could not be saved: {e}");
             self.show_history_problem(ErrorBanner::new(
-                format!("The run history could not be saved: {e}."),
-                "Check the project folder is writable, then try again.",
-                "Dismiss",
+                ui_text::tr!("run_monitoring.the_run_history_could_not_be", e = e),
+                ui_text::tr!("run_monitoring.check_the_project_folder_is_writable"),
+                ui_text::tr!("run_monitoring.dismiss"),
             ));
         }
     }
@@ -3973,14 +4183,13 @@ impl RunMonitoring {
                 tracing::error!("could not reconnect to the running solver");
                 self.session = None;
                 self.error = Some(ErrorBanner::new(
-                    format!(
-                        "Could not reconnect to the solver of run {}, which was running when \
-                         ORION closed: {}.",
-                        record.id,
-                        e.describe()
+                    ui_text::tr!(
+                        "run_monitoring.could_not_reconnect_to_the_solver",
+                        id = record.id,
+                        describe = e.describe()
                     ),
-                    "Check WSL2 is running, then reopen the project to reconnect.",
-                    "Dismiss",
+                    ui_text::tr!("run_monitoring.check_wsl2_is_running_then_reopen"),
+                    ui_text::tr!("run_monitoring.dismiss"),
                 ));
                 self.state = ScreenState::Error;
                 false
@@ -4000,7 +4209,10 @@ impl RunMonitoring {
                 Ok(())
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(format!("the run history could not be read ({e})")),
+            Err(e) => Err(ui_text::tr!(
+                "run_monitoring.the_run_history_could_not_be_2",
+                e = e
+            )),
         }
     }
 
@@ -4047,26 +4259,28 @@ impl RunMonitoring {
         }
         let point = self.chosen_restart();
         let from = match &point {
-            RestartPoint::Latest => "the latest time".to_string(),
-            RestartPoint::Time(t) => format!("time {t}"),
-            RestartPoint::Start => "the start".to_string(),
+            RestartPoint::Latest => ui_text::tr!("run_monitoring.the_latest_time").to_string(),
+            RestartPoint::Time(t) => ui_text::tr!("run_monitoring.time", t = t),
+            RestartPoint::Start => ui_text::tr!("run_monitoring.the_start").to_string(),
         };
         crate::widgets::modal::backdrop(ctx, "restart_clear_backdrop");
         let mut cancel = None;
         let mut clear = None;
-        crate::widgets::modal::dialog_window(CLEAR_RESULTS_DIALOG_TITLE).show(ctx, |ui| {
-            ui.label(format!(
-                "Restart from {from} and delete every result folder written after it? This \
-                 cannot be undone."
+        crate::widgets::modal::dialog_window(CLEAR_RESULTS_DIALOG_TITLE.get()).show(ctx, |ui| {
+            ui.label(ui_text::tr!(
+                "run_monitoring.restart_from_and_delete_every_result",
+                from = from
             ));
             ui.horizontal(|ui| {
                 cancel = Some(
-                    ui.button("Cancel")
-                        .on_hover_text("Keep the results and do not restart (Escape)"),
+                    ui.button(ui_text::tr!("run_monitoring.cancel"))
+                        .on_hover_text(ui_text::tr!("run_monitoring.keep_the_results_and_do_not")),
                 );
                 clear = Some(
-                    ui.button("Clear and restart")
-                        .on_hover_text("Delete the later results and restart the run"),
+                    ui.button(ui_text::tr!("run_monitoring.clear_and_restart"))
+                        .on_hover_text(ui_text::tr!(
+                            "run_monitoring.delete_the_later_results_and_restart"
+                        )),
                 );
             });
         });
@@ -4102,15 +4316,25 @@ impl RunMonitoring {
         crate::widgets::modal::backdrop(ctx, "run_delete_backdrop");
         let mut cancel = None;
         let mut delete = None;
-        crate::widgets::modal::dialog_window(DELETE_RUN_DIALOG_TITLE).show(ctx, |ui| {
-            ui.label(format!(
-                "Delete {id} from the Run History? This cannot be undone."
+        crate::widgets::modal::dialog_window(DELETE_RUN_DIALOG_TITLE.get()).show(ctx, |ui| {
+            ui.label(ui_text::tr!(
+                "run_monitoring.delete_from_the_run_history_this",
+                id = id
             ));
             ui.horizontal(|ui| {
-                cancel = Some(ui.button("Cancel").on_hover_text("Keep the run (Escape)"));
+                cancel = Some(
+                    ui.button(ui_text::tr!("run_monitoring.cancel"))
+                        .on_hover_text(ui_text::tr!("run_monitoring.keep_the_run_escape")),
+                );
                 delete = Some(
-                    tool_button::action_button(ui, Icon::Delete, "Delete run")
-                        .on_hover_text("Delete this run from the history for good"),
+                    tool_button::action_button(
+                        ui,
+                        Icon::Delete,
+                        ui_text::tr!("run_monitoring.delete_run"),
+                    )
+                    .on_hover_text(ui_text::tr!(
+                        "run_monitoring.delete_this_run_from_the_history_2"
+                    )),
                 );
             });
         });
@@ -4131,14 +4355,15 @@ impl RunMonitoring {
                     self.deleted_ids.insert(id);
                     self.save_history();
                 }
-                Err(reason) => self.refuse("Delete", &id, reason),
+                Err(reason) => self.refuse(ui_text::tr!("run_monitoring.delete"), &id, reason),
             }
         }
     }
 }
 
 /// TOR-08-HqCeiax: the Delete confirmation's title.
-pub const DELETE_RUN_DIALOG_TITLE: &str = "Delete run?";
+pub const DELETE_RUN_DIALOG_TITLE: ui_text::Text =
+    ui_text::text!("run_monitoring.delete_run_dialog_title");
 
 #[derive(Clone, Copy, Debug)]
 enum RowControl {
@@ -4187,35 +4412,37 @@ pub struct ProbeCache {
 
 /// MON-06: how often the probes output is read again during a run.
 pub const PROBE_REFRESH: std::time::Duration = std::time::Duration::from_secs(1);
-pub const PROBES_HEADING: &str = "Probes";
-pub const ADD_PROBE_LABEL: &str = "Add probe at x y z (metres)";
-pub const PROBES_NONE_TEXT: &str =
-    "No probes yet. Add a point below, or pick Probes in Case Setup.";
+pub const PROBES_HEADING: ui_text::Text = ui_text::text!("run_monitoring.probes_heading");
+pub const ADD_PROBE_LABEL: ui_text::Text = ui_text::text!("run_monitoring.add_probe_label");
+pub const PROBES_NONE_TEXT: ui_text::Text = ui_text::text!("run_monitoring.probes_none_text");
 
 /// RUN-13: the divergence guard's controls.
-pub const DIVERGENCE_GUARD_LABEL: &str = "Stop if the run diverges";
-pub const DIVERGENCE_LIMIT_LABEL: &str = "Residual limit";
+pub const DIVERGENCE_GUARD_LABEL: ui_text::Text =
+    ui_text::text!("run_monitoring.divergence_guard_label");
+pub const DIVERGENCE_LIMIT_LABEL: ui_text::Text =
+    ui_text::text!("run_monitoring.divergence_limit_label");
 /// MON-22: the Courant warning limit's label, the heading over the run's warnings and the text
 /// when there are none.
-pub const COURANT_WARNING_LABEL: &str = "Warn above Courant number";
-pub const RUN_WARNINGS_HEADING: &str = "Run warnings";
-pub const NO_RUN_WARNINGS_TEXT: &str = "No warnings.";
+pub const COURANT_WARNING_LABEL: ui_text::Text =
+    ui_text::text!("run_monitoring.courant_warning_label");
+pub const RUN_WARNINGS_HEADING: ui_text::Text =
+    ui_text::text!("run_monitoring.run_warnings_heading");
+pub const NO_RUN_WARNINGS_TEXT: ui_text::Text =
+    ui_text::text!("run_monitoring.no_run_warnings_text");
 /// MON-07: the text shown in place of an empty plot, and the cell count's label.
-pub const CONTINUITY_EMPTY_TEXT: &str =
-    "No continuity errors yet. The solver prints them every step once it is running.";
-pub const FIELD_RANGE_EMPTY_TEXT: &str =
-    "No field minimum or maximum yet. Check \"Field minimum and maximum\" in Case \
-     Setup's function objects to plot every field; otherwise the solver prints them only for a \
-     field it had to bound (such as k or epsilon).";
-pub const CELL_COUNT_LABEL: &str = "Mesh cells";
+pub const CONTINUITY_EMPTY_TEXT: ui_text::Text =
+    ui_text::text!("run_monitoring.continuity_empty_text");
+pub const FIELD_RANGE_EMPTY_TEXT: ui_text::Text =
+    ui_text::text!("run_monitoring.field_range_empty_text");
+pub const CELL_COUNT_LABEL: ui_text::Text = ui_text::text!("run_monitoring.cell_count_label");
 
 /// MON-22: what is wrong with a typed Courant warning limit; `None` when valid.
 pub fn courant_warning_problem(text: &str) -> Option<String> {
     match text.trim().parse::<f64>() {
         Ok(v) if v.is_finite() && v > 0.0 => None,
-        _ => Some(format!(
-            "Enter a positive number such as 1. Until then the limit is {}.",
-            run_control::run_warnings::DEFAULT_COURANT_LIMIT
+        _ => Some(ui_text::tr!(
+            "run_monitoring.enter_a_positive_number_such_as",
+            run_warnings = run_control::run_warnings::DEFAULT_COURANT_LIMIT
         )),
     }
 }
@@ -4224,17 +4451,19 @@ pub fn courant_warning_problem(text: &str) -> Option<String> {
 pub fn divergence_limit_problem(text: &str) -> Option<String> {
     match text.trim().parse::<f64>() {
         Ok(v) if v.is_finite() && v > 0.0 => None,
-        _ => Some(format!(
-            "Enter a positive number such as 10. Until then the limit is {}.",
-            run_control::divergence::DEFAULT_RESIDUAL_LIMIT
+        _ => Some(ui_text::tr!(
+            "run_monitoring.enter_a_positive_number_such_as_2",
+            divergence = run_control::divergence::DEFAULT_RESIDUAL_LIMIT
         )),
     }
 }
 
 /// REL-16: the storage limit's label, the removal button and its confirmation's title.
-pub const STORAGE_LIMIT_LABEL: &str = "Results storage limit (GB)";
-pub const REMOVE_OLD_TIMES_LABEL: &str = "Remove older times…";
-pub const REMOVE_OLD_TIMES_DIALOG_TITLE: &str = "Remove older times?";
+pub const STORAGE_LIMIT_LABEL: ui_text::Text = ui_text::text!("run_monitoring.storage_limit_label");
+pub const REMOVE_OLD_TIMES_LABEL: ui_text::Text =
+    ui_text::text!("run_monitoring.remove_old_times_label");
+pub const REMOVE_OLD_TIMES_DIALOG_TITLE: ui_text::Text =
+    ui_text::text!("run_monitoring.remove_old_times_dialog_title");
 
 /// REL-16: what is wrong with a typed storage limit; `None` when empty (no limit) or valid.
 pub fn storage_limit_problem(text: &str) -> Option<String> {
@@ -4244,11 +4473,7 @@ pub fn storage_limit_problem(text: &str) -> Option<String> {
     }
     match text.parse::<f64>() {
         Ok(v) if v.is_finite() && v > 0.0 => None,
-        _ => Some(
-            "Enter the limit in GB as a positive number such as 10, or leave it empty for no \
-             limit."
-                .to_string(),
-        ),
+        _ => Some(ui_text::tr!("run_monitoring.enter_the_limit_in_gb_as").to_string()),
     }
 }
 
@@ -4262,7 +4487,7 @@ pub const MAX_MEMORY_CAP_GB: f64 = 100_000.0;
 pub const MAX_CONVERGENCE_WINDOW: u32 = 1_000_000;
 
 /// RUN-11: the wall-time limit's label.
-pub const WALL_TIME_LABEL: &str = "Wall-time limit (minutes)";
+pub const WALL_TIME_LABEL: ui_text::Text = ui_text::text!("run_monitoring.wall_time_label");
 
 /// RUN-11: what is wrong with a typed wall-time limit, with the fix; `None` when it is empty
 /// (no limit) or valid.
@@ -4273,16 +4498,12 @@ pub fn wall_time_problem(text: &str) -> Option<String> {
     }
     match text.parse::<f64>() {
         Ok(v) if v.is_finite() && v > 0.0 && v <= MAX_WALL_TIME_MINUTES => None,
-        _ => Some(
-            "Enter the minutes as a positive number such as 90 (at most 525600), or leave it \
-             empty for no limit. Until then there is no limit."
-                .to_string(),
-        ),
+        _ => Some(ui_text::tr!("run_monitoring.enter_the_minutes_as_a_positive").to_string()),
     }
 }
 
 /// RUN-11: the memory cap field's label.
-pub const MEMORY_CAP_LABEL: &str = "Memory cap (GB)";
+pub const MEMORY_CAP_LABEL: ui_text::Text = ui_text::text!("run_monitoring.memory_cap_label");
 
 /// RUN-11: what is wrong with a typed memory cap, with the fix; `None` when it is empty (no
 /// cap) or valid.
@@ -4293,19 +4514,17 @@ pub fn memory_cap_problem(text: &str) -> Option<String> {
     }
     match text.parse::<f64>() {
         Ok(v) if v.is_finite() && (MIN_MEMORY_CAP_GB..=MAX_MEMORY_CAP_GB).contains(&v) => None,
-        _ => Some(
-            "Enter the GB as a number from 0.1 to 100000, such as 16, or leave it empty for no \
-             cap. Until then there is no cap."
-                .to_string(),
-        ),
+        _ => Some(ui_text::tr!("run_monitoring.enter_the_gb_as_a_number").to_string()),
     }
 }
 
 /// RUN-18: the start of the time-remaining line.
-pub const TIME_REMAINING_LABEL: &str = "Time remaining:";
+pub const TIME_REMAINING_LABEL: ui_text::Text =
+    ui_text::text!("run_monitoring.time_remaining_label");
 
 /// PHY-39: the Run History control that writes a run's exact inputs into a new folder.
-pub const REBUILD_INPUTS_LABEL: &str = "Inputs…";
+pub const REBUILD_INPUTS_LABEL: ui_text::Text =
+    ui_text::text!("run_monitoring.rebuild_inputs_label");
 
 /// What a click on the Run History table asked the caller (`gui.rs`) to do.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -4593,7 +4812,10 @@ mod tests {
 
         let note = averaging_note(&case_dir, &samples);
         assert_eq!(note.lines.len(), 1, "{note:?}");
-        assert!(note.lines[0].starts_with(AVERAGING_HEADING), "{note:?}");
+        assert!(
+            note.lines[0].starts_with(AVERAGING_HEADING.get()),
+            "{note:?}"
+        );
         let start: f64 = note.lines[0]
             .split("start averaging at ")
             .nth(1)
@@ -4811,7 +5033,7 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         let mut on_stop = false;
         for _ in 0..40 {
             let (output, _) = frame(&mut screen, vec![key(egui::Key::Tab)]);
-            if gained(&output, STOP_BUTTON) {
+            if gained(&output, STOP_BUTTON.get()) {
                 stop_id = ctx.memory(|m| m.focused());
                 on_stop = true;
                 break;

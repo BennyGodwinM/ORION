@@ -1,0 +1,6 @@
+not_estimated = "{name} not estimated"
+u_num_sqrt = "{named}; u_num = sqrt({squares}) = {c}"
+no_part_was_estimated_so_unquantified = "{named}; no part was estimated, so unquantified"
+mesh = "mesh"
+iteration = "iteration"
+time_step = "time step"

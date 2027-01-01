@@ -144,10 +144,11 @@ pub fn alder_exchange_toml(
     producer: &Producer,
     loads: &LoadOptions,
 ) -> Result<String, String> {
-    const FIX: &str = "Turn on force coefficients and force monitoring in Case Setup, write the \
-                       case, and run it to completion";
-    let dict = std::fs::read_to_string(case_dir.join("system").join("controlDict"))
-        .map_err(|_| "system/controlDict could not be read; is this a case folder ORION set up?")?;
+    const FIX: ui_text::Text = ui_text::text!("run_control.alder_export.fix");
+    let dict =
+        std::fs::read_to_string(case_dir.join("system").join("controlDict")).map_err(|_| {
+            ui_text::tr!("run_control.alder_export.system_controldict_could_not_be_read")
+        })?;
     // Reference values: the forceCoeffs object's own (never assumed).
     let refs = read_references(case_dir).map_err(|e| format!("{e}. {FIX}"))?;
     let coeffs_body = case_writer::functions_entry_names(&dict)
@@ -157,31 +158,30 @@ pub fn alder_exchange_toml(
         .unwrap_or_default();
     if entry(coeffs_body, "rhoInf").is_none() {
         return Err(
-            "the forceCoeffs object in system/controlDict has no 'rhoInf' (freestream \
-             density, kg/m3), so forces cannot be given in newtons. Enter the density in Case \
-             Setup, write the case again and re-run it"
-                .into(),
+            ui_text::tr!("run_control.alder_export.the_forcecoeffs_object_in_system").into(),
         );
     }
     let rho = refs.rho_inf;
     for (name, v) in [
+        // not-ui-text: forceCoeffs keyword
         ("Aref", refs.a_ref_m2),
         ("lRef", refs.l_ref_m),
         ("magUInf", refs.mag_u_inf_mps),
         ("rhoInf", rho),
     ] {
         if !(v.is_finite() && v > 0.0) {
-            return Err(format!(
-                "the forceCoeffs object has {name} = {v}, which must be positive. Fix it in Case \
-                 Setup and write the case again"
+            return Err(ui_text::tr!(
+                "run_control.alder_export.the_forcecoeffs_object_has_which_must",
+                name = name,
+                v = v
             ));
         }
     }
     for (name, d) in [("dragDir", refs.drag_dir), ("liftDir", refs.lift_dir)] {
         if !finite(&d) || d.iter().all(|c| *c == 0.0) {
-            return Err(format!(
-                "the forceCoeffs object has a zero {name}. Fix it in Case Setup and write the \
-                 case again"
+            return Err(ui_text::tr!(
+                "run_control.alder_export.the_forcecoeffs_object_has_a_zero",
+                name = name
             ));
         }
     }
@@ -193,31 +193,28 @@ pub fn alder_exchange_toml(
     let pitch = unit(pitch);
     if !finite(&pitch) {
         return Err(
-            "the forceCoeffs object's pitchAxis is zero or lift and drag are parallel. \
-                    Fix it in Case Setup and write the case again"
-                .into(),
+            ui_text::tr!("run_control.alder_export.the_forcecoeffs_object_s_pitchaxis_is").into(),
         );
     }
 
     // OpenFOAM identity.
     let of_version = post_processing::provenance::openfoam_version_from_logs(case_dir).ok_or(
-        "no solver log (log.*) in the case names the OpenFOAM version. Run the case from \
-                ORION so its solver log is kept, then export again",
+        ui_text::tr!("run_control.alder_export.no_solver_log_log_in_the"),
     )?;
 
     // Coefficients.
-    let coeffs_file = find_force_coeffs_file(case_dir)
-        .ok_or_else(|| format!("no forceCoeffs output under postProcessing/. {FIX}"))?;
+    let coeffs_file = find_force_coeffs_file(case_dir).ok_or_else(|| {
+        ui_text::tr!(
+            "run_control.alder_export.no_forcecoeffs_output_under",
+            FIX = FIX
+        )
+    })?;
     let samples = read_force_coeffs_samples(&coeffs_file).unwrap_or_default();
-    let last = samples
-        .last()
-        .ok_or("the forceCoeffs output has no data rows. Run the case first")?;
+    let last = samples.last().ok_or(ui_text::tr!(
+        "run_control.alder_export.the_forcecoeffs_output_has_no_data"
+    ))?;
     if !finite(&[last.cl, last.cd, last.cm, last.time]) {
-        return Err(
-            "the last forceCoeffs row has a non-finite value; the run diverged. Fix the \
-                    case and run it again"
-                .into(),
-        );
+        return Err(ui_text::tr!("run_control.alder_export.the_last_forcecoeffs_row_has_a").into());
     }
 
     // Forces: every `<patch>_forces` object of type forces.
@@ -232,31 +229,31 @@ pub fn alder_exchange_toml(
         .collect();
     patches.sort();
     if patches.is_empty() {
-        return Err(format!(
-            "system/controlDict has no '<patch>_forces' force monitoring objects. {FIX}"
+        return Err(ui_text::tr!(
+            "run_control.alder_export.system_controldict_has_no_patch_forces",
+            FIX = FIX
         ));
     }
     let p_unit = std::fs::read_to_string(case_dir.join("0").join("p"))
         .ok()
         .and_then(|t| post_processing::field_reader::parse_dimensions(&t))
         .map(post_processing::field_reader::unit_label)
-        .ok_or(
-            "0/p has no readable 'dimensions' entry, so the force units are unknown. Write \
-                the case again from Case Setup",
-        )?;
+        .ok_or(ui_text::tr!(
+            "run_control.alder_export.n_0_p_has_no_readable_dimensions"
+        ))?;
     let breakdown = match read_force_breakdown(case_dir, &patches, &p_unit) {
         ForceBreakdownState::Ready(b) => b,
         ForceBreakdownState::Unavailable(m) => return Err(m),
         ForceBreakdownState::NoWallPatches | ForceBreakdownState::MonitoringOff => {
-            return Err(format!("the case has no force monitoring output. {FIX}"))
+            return Err(ui_text::tr!(
+                "run_control.alder_export.the_case_has_no_force_monitoring",
+                FIX = FIX
+            ))
         }
     };
     if breakdown.units == ForceUnits::PerUnitDensity {
         return Err(
-            "the forces are per unit density (rhoInf 1 from an older case), not newtons. \
-                    Enter the freestream density in Case Setup, write the case again and re-run \
-                    it"
-            .into(),
+            ui_text::tr!("run_control.alder_export.the_forces_are_per_unit_density").into(),
         );
     }
     if breakdown
@@ -265,12 +262,10 @@ pub fn alder_exchange_toml(
         .zip(refs.cof_r_m)
         .any(|(a, b)| (a - b).abs() > 1e-9)
     {
-        return Err(
-            "the forces objects and the forceCoeffs object use different CofR moment \
-                    centres. Set one moment centre in Case Setup, write the case again and \
-                    re-run it"
-                .into(),
-        );
+        return Err(ui_text::tr!(
+            "run_control.alder_export.the_forces_objects_and_the_forcecoeffs"
+        )
+        .into());
     }
 
     // --- assemble ---
@@ -299,10 +294,9 @@ pub fn alder_exchange_toml(
     case.insert("name".into(), Value::String(name));
     case.insert(
         "solver".into(),
-        Value::String(controldict_entry(&dict, "application").ok_or(
-            "system/controlDict has no 'application' (solver) entry. Write the case again \
-                 from Case Setup",
-        )?),
+        Value::String(controldict_entry(&dict, "application").ok_or(ui_text::tr!(
+            "run_control.alder_export.system_controldict_has_no_application"
+        ))?),
     );
     if let Some(n) = cell_count(case_dir) {
         case.insert("cell_count".into(), Value::Integer(n));
@@ -340,10 +334,9 @@ pub fn alder_exchange_toml(
             row.moment.viscous,
         ];
         if !all.iter().all(|v| finite(v)) {
-            return Err(format!(
-                "the forces of patch '{}' contain a non-finite value; the run diverged. Fix the \
-                 case and run it again",
-                row.patch
+            return Err(ui_text::tr!(
+                "run_control.alder_export.the_forces_of_patch_contain_a",
+                patch = row.patch
             ));
         }
         let mut t = Table::new();
@@ -368,7 +361,8 @@ pub fn alder_exchange_toml(
     root.insert("coefficients".into(), Value::Table(c));
 
     // Sectional loads (ORN-C-009) from the latest time's surface pressure.
-    let cl = case_loads(case_dir, loads).map_err(|e| format!("sectional loads: {e}"))?;
+    let cl = case_loads(case_dir, loads)
+        .map_err(|e| ui_text::tr!("run_control.alder_export.sectional_loads", e = e))?;
     let surface = loads
         .surface
         .clone()
@@ -410,6 +404,7 @@ pub fn alder_exchange_toml(
     if cl.loads.viscous_included {
         push_provenance(
             &mut prov,
+            // not-ui-text: key written into the ALDER exchange TOML
             "sectional_loads (viscous)",
             case_dir,
             &time_dir.join("wallShearStress"),
@@ -417,20 +412,28 @@ pub fn alder_exchange_toml(
     }
     for patch in &patches {
         for file in patch_forces_source_files(case_dir, patch) {
+            // not-ui-text: key written into the ALDER exchange TOML
             push_provenance(&mut prov, &format!("forces ({patch})"), case_dir, &file)?;
         }
     }
     push_provenance(&mut prov, "coefficients", case_dir, &coeffs_file)?;
     push_provenance(
         &mut prov,
+        // not-ui-text: key written into the ALDER exchange TOML
         "reference and frame",
         case_dir,
         &case_dir.join("system").join("controlDict"),
     )?;
     root.insert("provenance".into(), Value::Array(prov));
 
-    let text = toml::to_string(&root).map_err(|e| format!("could not format the export ({e})"))?;
+    let text = toml::to_string(&root).map_err(|e| {
+        ui_text::tr!(
+            "run_control.alder_export.could_not_format_the_export",
+            e = e
+        )
+    })?;
     Ok(format!(
+        // not-ui-text: ALDER exchange TOML comment
         "# ORION v{} -> ALDER aero exchange (orion-to-alder schema {SCHEMA_VERSION})\n{text}",
         producer.orion_version
     ))

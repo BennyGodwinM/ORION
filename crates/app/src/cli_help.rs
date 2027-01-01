@@ -7,241 +7,343 @@ use regex::Regex;
 
 /// The command groups of `orion --help`: a heading, then each command with its one-line summary.
 /// Every subcommand must be listed once (a test checks this).
-pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
+pub const GROUPS: &[(ui_text::Text, &[(&str, ui_text::Text)])] = &[
     (
-        "Run cases",
+        ui_text::text!("cli_help.run_cases"),
         &[
             (
                 "run-script",
-                "Run one or more cases with no GUI (automation mode)",
+                ui_text::text!("cli_help.run_one_or_more_cases_with"),
             ),
             (
                 "run-container",
-                "Run a case in the OpenFOAM container image",
+                ui_text::text!("cli_help.run_a_case_in_the_openfoam"),
             ),
             (
                 "validate",
-                "Run a validation case and compare with published data",
+                ui_text::text!("cli_help.run_a_validation_case_and_compare"),
             ),
             (
                 "check-references",
-                "Check the written definition of each reference case",
+                ui_text::text!("cli_help.check_the_written_definition_of_each"),
             ),
             (
                 "decomposition-preview",
-                "Preview how a mesh splits across processors",
+                ui_text::text!("cli_help.preview_how_a_mesh_splits_across"),
             ),
             (
                 "time-step-study",
-                "Time-step convergence study of a transient case",
+                ui_text::text!("cli_help.time_step_convergence_study_of_a"),
             ),
             (
                 "compare-study",
-                "Compare schemes or turbulence models on one case",
+                ui_text::text!("cli_help.compare_schemes_or_turbulence_models_on"),
             ),
-            ("cluster-job", "Write a Slurm or PBS job script into a case"),
+            (
+                "cluster-job",
+                ui_text::text!("cli_help.write_a_slurm_or_pbs_job"),
+            ),
             (
                 "cluster-run",
-                "Run a case on a Slurm or PBS cluster over SSH",
+                ui_text::text!("cli_help.run_a_case_on_a_slurm"),
             ),
-            ("cluster-push", "Copy a case to a cluster folder"),
-            ("cluster-pull", "Copy a case back from a cluster"),
-            ("cluster-submit", "Submit the job script of a cluster case"),
+            (
+                "cluster-push",
+                ui_text::text!("cli_help.copy_a_case_to_a_cluster"),
+            ),
+            (
+                "cluster-pull",
+                ui_text::text!("cli_help.copy_a_case_back_from_a"),
+            ),
+            (
+                "cluster-submit",
+                ui_text::text!("cli_help.submit_the_job_script_of_a"),
+            ),
             (
                 "in-situ-case",
-                "Make a case write only chosen slices and fields",
+                ui_text::text!("cli_help.make_a_case_write_only_chosen"),
             ),
             (
                 "compress-case",
-                "Compress or restore the time folders of a case",
+                ui_text::text!("cli_help.compress_or_restore_the_time_folders"),
             ),
             (
                 "access-log",
-                "Show the access log of starts and cluster commands",
+                ui_text::text!("cli_help.show_the_access_log_of_starts"),
             ),
             (
                 "gpu-options",
-                "Say whether a GPU solver option is available",
+                ui_text::text!("cli_help.say_whether_a_gpu_solver_option"),
             ),
         ],
     ),
     (
-        "Write a case",
+        ui_text::text!("cli_help.write_a_case"),
         &[
             (
                 "o-grid",
-                "Write an O-grid around a cylinder as a blockMeshDict",
+                ui_text::text!("cli_help.write_an_o_grid_around_a"),
             ),
             (
                 "airfoil-grid",
-                "Write a 2D O-grid around a NACA 4-digit airfoil",
+                ui_text::text!("cli_help.write_a_2d_o_grid_around"),
             ),
-            ("wedge-pipe", "Write an axisymmetric (wedge) pipe mesh"),
-            ("pipe-case", "Write a straight pipe flow case"),
-            ("bend-case", "Write a 90 degree pipe bend case"),
-            ("venturi-case", "Write a venturi cavitation case"),
-            ("nozzle-case", "Write a converging-diverging nozzle case"),
-            ("wedge-shock", "Write a Mach 3 wedge oblique-shock case"),
-            ("blunt-body", "Write a Mach 10 blunt body case"),
+            (
+                "wedge-pipe",
+                ui_text::text!("cli_help.write_an_axisymmetric_wedge_pipe_mesh"),
+            ),
+            (
+                "pipe-case",
+                ui_text::text!("cli_help.write_a_straight_pipe_flow_case"),
+            ),
+            (
+                "bend-case",
+                ui_text::text!("cli_help.write_a_90_degree_pipe_bend"),
+            ),
+            (
+                "venturi-case",
+                ui_text::text!("cli_help.write_a_venturi_cavitation_case"),
+            ),
+            (
+                "nozzle-case",
+                ui_text::text!("cli_help.write_a_converging_diverging_nozzle_case"),
+            ),
+            (
+                "wedge-shock",
+                ui_text::text!("cli_help.write_a_mach_3_wedge_oblique"),
+            ),
+            (
+                "blunt-body",
+                ui_text::text!("cli_help.write_a_mach_10_blunt_body"),
+            ),
             (
                 "multi-rotor",
-                "Write a case with several rotors at their own speeds",
+                ui_text::text!("cli_help.write_a_case_with_several_rotors"),
             ),
-            ("flat-plate", "Write a flat plate transition case (T3A)"),
-            ("actuator-disk", "Write an actuator disk case"),
-            ("falling-sphere", "Write a sphere falling in still air case"),
+            (
+                "flat-plate",
+                ui_text::text!("cli_help.write_a_flat_plate_transition_case"),
+            ),
+            (
+                "actuator-disk",
+                ui_text::text!("cli_help.write_an_actuator_disk_case"),
+            ),
+            (
+                "falling-sphere",
+                ui_text::text!("cli_help.write_a_sphere_falling_in_still"),
+            ),
             (
                 "hover-rotor",
-                "Write the Caradonna-Tung hovering rotor case",
+                ui_text::text!("cli_help.write_the_caradonna_tung_hovering_rotor"),
             ),
             (
                 "su2-case",
-                "Write an SU2 mesh and configuration from a case",
+                ui_text::text!("cli_help.write_an_su2_mesh_and_configuration"),
             ),
-            ("su2-run", "Run SU2 on a case written by su2-case"),
-            ("su2-compare", "Compare the SU2 and OpenFOAM drag of a case"),
+            (
+                "su2-run",
+                ui_text::text!("cli_help.run_su2_on_a_case_written"),
+            ),
+            (
+                "su2-compare",
+                ui_text::text!("cli_help.compare_the_su2_and_openfoam_drag"),
+            ),
             (
                 "hypersonic-plate",
-                "Write the reference hypersonic flat plate case",
+                ui_text::text!("cli_help.write_the_reference_hypersonic_flat_plate"),
             ),
             (
                 "transonic-airfoil",
-                "Write the reference transonic airfoil case",
+                ui_text::text!("cli_help.write_the_reference_transonic_airfoil"),
             ),
             (
                 "forward-step-case",
-                "Write a forward-facing step case (compressible)",
+                ui_text::text!("cli_help.write_a_forward_facing_step_case"),
             ),
-            ("pulse-case", "Write a 1D acoustic pulse case"),
+            (
+                "pulse-case",
+                ui_text::text!("cli_help.write_a_1d_acoustic_pulse_case"),
+            ),
             (
                 "porous-case",
-                "Write a 1D porous-zone or screen channel case",
+                ui_text::text!("cli_help.write_a_1d_porous_zone_or"),
             ),
             (
                 "abl-case",
-                "Write a flat-terrain atmospheric boundary layer case",
+                ui_text::text!("cli_help.write_a_flat_terrain_atmospheric_boundary"),
             ),
             (
                 "heated-plate",
-                "Write a conjugate heat transfer case, a heated plate",
+                ui_text::text!("cli_help.write_a_conjugate_heat_transfer_case"),
             ),
-            ("droplet-case", "Write the droplet tracking files for icing"),
-            ("new-case", "Write a ready-to-run case from a template"),
-            ("branch-case", "Copy a case with one parameter changed"),
+            (
+                "droplet-case",
+                ui_text::text!("cli_help.write_the_droplet_tracking_files_for"),
+            ),
+            (
+                "new-case",
+                ui_text::text!("cli_help.write_a_ready_to_run_case"),
+            ),
+            (
+                "branch-case",
+                ui_text::text!("cli_help.copy_a_case_with_one_parameter"),
+            ),
         ],
     ),
     (
-        "Read results",
+        ui_text::text!("cli_help.read_results"),
         &[
-            ("compare", "Compare two runs as a difference field"),
-            ("fan-curve", "Print a fan curve from solved cases"),
-            ("rotor-performance", "Print a rotor's performance"),
+            (
+                "compare",
+                ui_text::text!("cli_help.compare_two_runs_as_a_difference"),
+            ),
+            (
+                "fan-curve",
+                ui_text::text!("cli_help.print_a_fan_curve_from_solved"),
+            ),
+            (
+                "rotor-performance",
+                ui_text::text!("cli_help.print_a_rotor_s_performance"),
+            ),
             (
                 "rotor-sweep",
-                "Make the cases of a rotor sweep, or plot their curve",
+                ui_text::text!("cli_help.make_the_cases_of_a_rotor"),
             ),
-            ("average", "Time average and RMS of a transient run"),
-            ("spectrum", "Frequency spectrum of a probe signal"),
+            (
+                "average",
+                ui_text::text!("cli_help.time_average_and_rms_of_a"),
+            ),
+            (
+                "spectrum",
+                ui_text::text!("cli_help.frequency_spectrum_of_a_probe_signal"),
+            ),
             (
                 "flow-balance",
-                "Mass, momentum and pressure balance of a solved case",
+                ui_text::text!("cli_help.mass_momentum_and_pressure_balance_of"),
             ),
             (
                 "scalar-balance",
-                "Scalar flow balance of a solved pipe case",
+                ui_text::text!("cli_help.scalar_flow_balance_of_a_solved"),
             ),
             (
                 "symmetry-check",
-                "Check that a symmetric case gives a symmetric result",
+                ui_text::text!("cli_help.check_that_a_symmetric_case_gives"),
             ),
             (
                 "periodicity-check",
-                "Check that a periodic case gives a periodic result",
+                ui_text::text!("cli_help.check_that_a_periodic_case_gives"),
             ),
             (
                 "shock-check",
-                "Check the shock zone against the recommended cell size",
+                ui_text::text!("cli_help.check_the_shock_zone_against_the"),
             ),
             (
                 "ice-shape",
-                "Grow the analytical ice shape of a droplet case",
+                ui_text::text!("cli_help.grow_the_analytical_ice_shape_of"),
             ),
             (
                 "gas-properties",
-                "Print a gas model's properties against published values",
+                ui_text::text!("cli_help.print_a_gas_model_s_properties"),
             ),
         ],
     ),
     (
-        "Export and share",
+        ui_text::text!("cli_help.export_and_share"),
         &[
-            ("export-case", "Export a clean, portable copy of a case"),
-            ("import-case", "Make a project from an OpenFOAM case folder"),
-            ("export-mesh", "Write a case's mesh as a Gmsh or VTK file"),
-            ("import-mesh", "Read a VTK mesh folder into a case"),
+            (
+                "export-case",
+                ui_text::text!("cli_help.export_a_clean_portable_copy_of"),
+            ),
+            (
+                "import-case",
+                ui_text::text!("cli_help.make_a_project_from_an_openfoam"),
+            ),
+            (
+                "export-mesh",
+                ui_text::text!("cli_help.write_a_case_s_mesh_as"),
+            ),
+            (
+                "import-mesh",
+                ui_text::text!("cli_help.read_a_vtk_mesh_folder_into"),
+            ),
             (
                 "export-polar",
-                "Export the drag polar of finished cases for AVIDES",
+                ui_text::text!("cli_help.export_the_drag_polar_of_finished"),
             ),
             (
                 "export-loads",
-                "Export surface pressure loads for a structural tool",
+                ui_text::text!("cli_help.export_surface_pressure_loads_for_a"),
             ),
             (
                 "export-alder",
-                "Write the ALDER aero exchange of a finished case",
+                ui_text::text!("cli_help.write_the_alder_aero_exchange_of"),
             ),
             (
                 "import-evidence",
-                "Read an evidence package and write its case",
+                ui_text::text!("cli_help.read_an_evidence_package_and_write"),
             ),
             (
                 "version-description",
-                "Write the software version description of this build",
+                ui_text::text!("cli_help.write_the_software_version_description_of"),
             ),
         ],
     ),
     (
-        "Studies and optimisation",
+        ui_text::text!("cli_help.studies_and_optimisation"),
         &[
-            ("merge-studies", "Merge two studies' results tables"),
+            (
+                "merge-studies",
+                ui_text::text!("cli_help.merge_two_studies_results_tables"),
+            ),
             (
                 "study-derivatives",
-                "Stability and control derivatives of a finished study",
+                ui_text::text!("cli_help.stability_and_control_derivatives_of_a"),
             ),
-            ("lhs-design", "Write a Latin hypercube sampling design"),
+            (
+                "lhs-design",
+                ui_text::text!("cli_help.write_a_latin_hypercube_sampling_design"),
+            ),
             (
                 "propagate-uncertainty",
-                "Mean and variance of a coefficient over a sampled study",
+                ui_text::text!("cli_help.mean_and_variance_of_a_coefficient"),
             ),
-            ("optimize", "Optimize parameters against an objective"),
+            (
+                "optimize",
+                ui_text::text!("cli_help.optimize_parameters_against_an_objective"),
+            ),
             (
                 "surrogate",
-                "Build a surrogate table of a coefficient from a study",
+                ui_text::text!("cli_help.build_a_surrogate_table_of_a"),
             ),
         ],
     ),
     (
-        "Projects",
+        ui_text::text!("cli_help.projects"),
         &[
+            ("note", ui_text::text!("cli_help.add_or_show_a_note_or")),
             (
-                "note",
-                "Add or show a note or tags on a project, case or run",
+                "search",
+                ui_text::text!("cli_help.search_projects_study_cases_and_runs"),
             ),
-            ("search", "Search projects, study cases and runs"),
             (
                 "rollback",
-                "Go back to the version replaced by the last update",
+                ui_text::text!("cli_help.go_back_to_the_version_replaced"),
             ),
-            ("plugins", "List the installed plugins and what they add"),
+            (
+                "plugins",
+                ui_text::text!("cli_help.list_the_installed_plugins_and_what"),
+            ),
             (
                 "apply-mesh-recipe",
-                "Apply a plugin's mesh recipe to a case",
+                ui_text::text!("cli_help.apply_a_plugin_s_mesh_recipe"),
             ),
-            ("record-actions", "Record a project's actions as a script"),
+            (
+                "record-actions",
+                ui_text::text!("cli_help.record_a_project_s_actions_as"),
+            ),
             (
                 "replay-actions",
-                "Replay an action script into a new project",
+                ui_text::text!("cli_help.replay_an_action_script_into_a"),
             ),
         ],
     ),
@@ -326,15 +428,16 @@ pub fn command() -> Command {
         listing.push('\n');
     }
     if !more.is_empty() {
-        listing.push_str("More commands:\n");
+        listing.push_str(ui_text::tr!("cli_help.more_commands"));
         for (name, line) in &more {
             listing.push_str(&format!("  {name:<width$}{line}\n"));
         }
         listing.push('\n');
     }
-    listing.push_str("Run `orion <command> --help` for the details of a command.");
-    command.help_template(format!(
-        "{{about-with-newline}}\n{{usage-heading}} {{usage}}\n\n{listing}\n\n{{all-args}}"
+    listing.push_str(ui_text::tr!("cli_help.run_orion_command_help_for_the"));
+    command.help_template(ui_text::tr!(
+        "cli_help.about_with_newline_usage_heading_usage",
+        listing = listing
     ))
 }
 
@@ -343,7 +446,7 @@ fn summary(name: &str) -> Option<&'static str> {
         .iter()
         .flat_map(|(_, entries)| entries.iter())
         .find(|(n, _)| *n == name)
-        .map(|(_, line)| *line)
+        .map(|(_, line)| line.get())
 }
 
 /// The command's own help texts and those of its arguments, without codes.
