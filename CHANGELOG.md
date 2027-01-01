@@ -25,6 +25,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 - VER-17: `orion rollback` goes back to the version the last in-app update replaced; the update dialog names the command after an install. The installer workflow refuses a badly signed update, installs a signed one, rolls it back and reopens a project made before it.
 - ARC-01, ARC-02, UIX-38, VER-08 and VER-17 (Passing): the installer workflow on Windows shows no Python, .NET, Java or Electron file, an install of 66 MB, an uninstall that keeps projects, and a working update roll-back.
+- INT-19 and VER-15 (Passing): the third-party licence list was reviewed and approved.
 - UIX-30 (Passing): the help wiki is dark like the application, whatever the browser prefers; a test draws every screen with changed theme colours and finds none left behind.
 - UIX-17 (still In progress): the screen reader now gets a role and a name for the 3D view, the mesh preview, every plot and every panel tab and its close button.
 - INT-15 (Passing): a case run on a real Slurm cluster comes back file for file equal to the cluster's copy (SHA-256 both ways, serial and 4 ranks).

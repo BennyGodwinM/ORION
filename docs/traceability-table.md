@@ -503,7 +503,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | INT-16 | P2  | 8a  | S    | Container image run                   | Passing     |
 | INT-17 | P1  | 7   | R    | Case with in-situ slices              | Passing     |
 | INT-18 | P1  | 7   | R    | Compressed vs plain case              | Passing     |
-| INT-19 | P0  | 9   | A    | About window licence list             | In progress |
+| INT-19 | P0  | 9   | A    | About window licence list             | Passing     |
 | INT-20 | P0  | 9   | A    | About window and installer notice     | Passing |
 | INT-21 | P1  | 8a  | I    | Two OpenFOAM installations            | Passing (the choice is kept per project, see 7.4) |
 | INT-22 | P0  | 9   | S    | pitzDaily with network off            | Passing |
@@ -528,7 +528,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | VER-12 | P1  | 9   | A    | This traceability table                                                               | In progress (tests and modules per row in traceability-tests.md; rows with a gap not yet 0) |
 | VER-13 | P1  | 9   | A    | Release notes and known issues                                                        | Passing (KNOWN-ISSUES.md; the installer workflow refuses a tag without both documents) |
 | VER-14 | P2  | 9   | S    | Forced crash consent prompt                                                           | Passing     |
-| VER-15 | P0  | 9   | A    | Licence scan                                                                          | In progress |
+| VER-15 | P0  | 9   | A    | Licence scan                                                                          | Passing     |
 | VER-16 | P0  | 9   | A    | Windows signature check on installer and executables (certificate ordered in Phase 0) | Not started |
 | VER-17 | P1  | 9   | S    | Bad-signature update and rollback test                                                | Passing     |
 | VER-18 | P0  | 9   | S    | One project per earlier released version, backup check                                | Passing     |
@@ -692,4 +692,5 @@ Choices made by a session that could not ask, so work could go on. Each can be r
 | UIX-17 | The docking library draws the panel dividers and window edges itself and gives them no screen reader role or name; ORION cannot set one without a patched copy of the library. | UIX-17 stays In progress. Every control the accessibility scan lists, plus the 3D view, mesh preview, plots, panel tabs and tab close buttons, has a role and a name. | Patch `egui_dock` and `egui` (or upgrade to releases that name them), then count every focusable node in `accessibility_scan.rs`. |
 | ARC-01, ARC-02, UIX-38, VER-08 | The rows name a clean install and a size script; no Windows PC was used for them. | Passing on GitHub's Windows runner (`.github/workflows/installer.yml` on `develop`, 1 January 2027): 0 forbidden components in the setup and installed folders, the install is 66 MB (limit 300) ([run](https://github.com/BennyGodwinM/ORION/actions/runs/53073282811)), and uninstall removed every program file and kept the test project. The hover summaries, icons and fonts are compiled into `orion.exe` (about 39 MB), so UIX-38's four items cannot exceed that plus the 1.4 MB wiki (limit 60). | Repeat the checks on a Windows 10 or 11 PC; set the row back to In progress if one differs. |
 | VER-17 | The row names no way to start a roll-back. | `orion rollback` (new). Checked on GitHub's Windows runner on an installed ORION: a badly signed update is refused, a signed one installs, `orion rollback` restores every file and a project made before it opens. The test signs with a throwaway key. | Add a button to the update dialog if a command is not enough. |
+| INT-19, VER-15 | The pass criterion needs a reviewer to approve the licence list. | Not a session's choice: Benny approved the list on 1 January 2027 (the About window list in `crates/app/src/third_party_licences.txt`, with `docs/bill-of-materials.md`). | A new library with a licence not in the list needs a new approval. |
 
