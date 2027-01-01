@@ -706,6 +706,9 @@ pub struct GeometryWorkspace {
     pub preview_drag_start: Option<egui::Pos2>,
     pub patches: PatchSet,
     pub patch_naming_dialog_open: bool,
+    /// The Name as patch dialog's error for the name last submitted (empty, not an OpenFOAM
+    /// word, or already used), shown under the field.
+    pub patch_name_error: Option<String>,
     /// UIX-15: the face list shows only the rows in view, so the Up and Down keys on a row move the
     /// focus (and the view) to the next row; this is the row to focus on the next frame.
     pub face_list_goto: Option<u32>,
@@ -870,6 +873,7 @@ impl Default for GeometryWorkspace {
             preview_drag_start: None,
             patches: PatchSet::default(),
             patch_naming_dialog_open: false,
+            patch_name_error: None,
             face_list_goto: None,
             face_list_visible: (0, 0),
             new_patch_name: String::new(),
@@ -921,6 +925,30 @@ impl Default for GeometryWorkspace {
 
 /// Stable `egui::Id`s for widgets that focus must move to/from — these are the same ids
 /// `gui.rs` assigns to the real widgets and this crate's tests check against.
+/// Why `name` cannot name a new patch (empty, not an OpenFOAM word, or used by an existing
+/// patch), as the text shown under the Name as patch field; `None` when it can.
+pub fn patch_name_problem<'a>(
+    name: &str,
+    existing: impl IntoIterator<Item = &'a str>,
+) -> Option<String> {
+    if name.is_empty() {
+        return Some(ui_text::tr!("geometry_workspace.patch_name_empty").to_string());
+    }
+    if !case_writer::is_valid_openfoam_word(name) {
+        return Some(ui_text::tr!(
+            "geometry_workspace.patch_name_not_a_word",
+            name = name
+        ));
+    }
+    if existing.into_iter().any(|e| e == name) {
+        return Some(ui_text::tr!(
+            "geometry_workspace.patch_name_used",
+            name = name
+        ));
+    }
+    None
+}
+
 pub fn new_project_name_field_id() -> egui::Id {
     egui::Id::new("orion.new_project.name_field")
 }
@@ -2335,7 +2363,6 @@ impl GeometryWorkspace {
             self.clear_leftovers_confirm_open = false;
             self.new_project_name_error = None;
         }
-        let is_invalid = self.new_project_name_error.is_some();
         if let Some(err) = &self.new_project_name_error {
             ui.colored_label(ui.visuals().error_fg_color, err);
         }
@@ -2353,7 +2380,8 @@ impl GeometryWorkspace {
             self.clear_leftovers_needs_focus = true;
         }
         self.render_clear_leftovers_confirm(ui.ctx());
-        if is_invalid && self.new_project_focus_name_field {
+        // Set when the dialog opens and after a failed Create: the name field takes the focus.
+        if self.new_project_focus_name_field {
             name_field.request_focus();
             self.new_project_focus_name_field = false;
         }
@@ -3024,6 +3052,14 @@ impl GeometryWorkspace {
             }
         });
 
+        if !self.patch_naming_dialog_open {
+            // The next opening focuses the name field again, with no error from last time.
+            let field_id = egui::Id::new("patch_naming_name_field");
+            if ui.ctx().data(|d| d.get_temp::<bool>(field_id).is_some()) {
+                ui.ctx().data_mut(|d| d.remove::<bool>(field_id));
+                self.patch_name_error = None;
+            }
+        }
         if self.patch_naming_dialog_open {
             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 self.patch_naming_dialog_open = false;
@@ -3036,24 +3072,50 @@ impl GeometryWorkspace {
                         "geometry_workspace.face_s_selected",
                         selected_faces = self.selected_faces.len()
                     ));
-                    ui.label(ui_text::tr!("geometry_workspace.patch_name"));
-                    ui.text_edit_singleline(&mut self.new_patch_name)
+                    let name_label = ui.label(ui_text::tr!("geometry_workspace.patch_name"));
+                    let field_id = egui::Id::new("patch_naming_name_field");
+                    let field = ui
+                        .add(egui::TextEdit::singleline(&mut self.new_patch_name).id(field_id))
+                        .labelled_by(name_label.id)
                         .on_hover_text(ui_text::tr!(
                             "geometry_workspace.the_name_the_selected_faces_get"
                         ));
+                    // UX baseline: focus moves inside the dialog on the frame it opens.
+                    let opened = !ui
+                        .ctx()
+                        .data(|d| d.get_temp::<bool>(field_id).unwrap_or(false));
+                    if opened {
+                        ui.ctx().data_mut(|d| d.insert_temp(field_id, true));
+                        field.request_focus();
+                    }
+                    if field.changed() {
+                        self.patch_name_error = None;
+                    }
+                    if let Some(err) = &self.patch_name_error {
+                        ui.colored_label(ui.visuals().error_fg_color, err);
+                    }
+                    let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                     ui.horizontal(|ui| {
-                        if ui
+                        let create = ui
                             .button(ui_text::tr!("geometry_workspace.create"))
                             .on_hover_text(ui_text::tr!(
                                 "geometry_workspace.make_a_patch_from_the_selected"
                             ))
                             .clicked()
-                            && !self.new_patch_name.trim().is_empty()
-                        {
-                            let name = self.new_patch_name.clone();
-                            self.name_selected_as_patch(&name);
-                            self.new_patch_name.clear();
-                            self.patch_naming_dialog_open = false;
+                            || enter;
+                        if create {
+                            let name = self.new_patch_name.trim().to_string();
+                            self.patch_name_error = patch_name_problem(
+                                &name,
+                                self.patches.patches.iter().map(|p| p.name.as_str()),
+                            );
+                            if self.patch_name_error.is_some() {
+                                field.request_focus();
+                            } else {
+                                self.name_selected_as_patch(&name);
+                                self.new_patch_name.clear();
+                                self.patch_naming_dialog_open = false;
+                            }
                         }
                         if ui
                             .button(ui_text::tr!("geometry_workspace.cancel"))

@@ -741,6 +741,9 @@ impl StudyResultsView {
                 egui::ScrollArea::both()
                     .id_source("study_results_differences_table")
                     .max_height(220.0)
+                    // Near the bottom of a scrolled page the space left is tiny, and
+                    // egui would squeeze the table to 64 px (one row); keep its height.
+                    .min_scrolled_height(220.0)
                     .show(ui, |ui| {
                         egui::Grid::new("study_results_differences_grid")
                             .striped(true)
@@ -918,6 +921,9 @@ impl StudyResultsView {
                 crate::screens::plot_series::toggle_legend(ui, "study_results_plot", &names);
             egui_plot::Plot::new("study_results_plot")
                 .height(240.0)
+                // The wheel scrolls the page: panning the plot by accident moved its curve out
+                // of view with no visible way back (drag still pans; double-click resets).
+                .allow_scroll(false)
                 .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
                     ui,
                     self.x.as_str(),
@@ -974,6 +980,9 @@ impl StudyResultsView {
         egui::ScrollArea::both()
             .id_source("study_results_table")
             .max_height(260.0)
+            // Near the bottom of a scrolled page the space left is tiny, and
+            // egui would squeeze the table to 64 px (one row); keep its height.
+            .min_scrolled_height(260.0)
             .show(ui, |ui| {
                 egui::Grid::new("study_results_grid")
                     .striped(true)

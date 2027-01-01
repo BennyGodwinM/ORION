@@ -92,7 +92,14 @@ pub fn default_name(source: &Path) -> String {
             }
         })
         .collect();
-    let cleaned = cleaned.trim().trim_end_matches('.').to_string();
+    let cleaned = cleaned.trim().trim_end_matches('.');
+    // An ORION case folder is `<project>.case`: importing one must not make `x.case.case`.
+    let cleaned = cleaned
+        .strip_suffix(".case")
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or(cleaned)
+        .trim()
+        .to_string();
     if cleaned.is_empty() {
         ui_text::tr!("case_import.imported_case").to_string()
     } else {
@@ -871,6 +878,8 @@ pub(crate) mod tests {
         assert!(!dir.join("Bike.orion.json").exists());
         assert_eq!(free_name(&dir, "Bike"), "Bike-2");
         assert_eq!(default_name(Path::new("/a/b/motor:Bike.")), "motor_Bike");
+        assert_eq!(default_name(Path::new("/a/step.case")), "step");
+        assert_eq!(default_name(Path::new("/a/.case")), ".case");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -719,6 +719,16 @@ impl CaseSetupWizard {
                     ui.label(ui_text::tr!(
                         "case_setup_wizard.case_written_no_manual_dictionary_edit"
                     ));
+                    // The written case stays as it is until Solve is pressed again.
+                    if ui
+                        .button(ui_text::tr!("case_setup_wizard.edit_setup"))
+                        .on_hover_text(ui_text::tr!("case_setup_wizard.edit_setup_hover"))
+                        .clicked()
+                    {
+                        self.solved = false;
+                        self.step_index = STEPS.len() - 1;
+                        self.show_step_errors = false;
+                    }
                     return;
                 }
                 if self.committed_values.is_none() {

@@ -158,12 +158,40 @@ impl RunSummary {
     }
 }
 
+/// Utilities a run's log can hold before or after the solver (a parallel run's log starts
+/// with `decomposePar`'s banner and ends with `reconstructPar`'s): never the run's solver.
+const NOT_A_SOLVER: &[&str] = &[
+    "decomposePar",
+    "reconstructPar",
+    "reconstructParMesh",
+    "redistributePar",
+    "foamDictionary",
+    "checkMesh",
+    "renumberMesh",
+    "setFields",
+    "mapFields",
+    "postProcess",
+    "foamToVTK",
+];
+
 /// The solver command from a log's `Exec   :` line, without the case path or `-parallel`.
+/// The first `Exec` line that is not a utility such as `decomposePar` wins; a log with only
+/// utility lines gives the first of them.
 pub fn solver_from_log(log_text: &str) -> Option<String> {
-    let line = log_text
+    let commands: Vec<&str> = log_text
         .lines()
-        .find_map(|l| l.trim_start().strip_prefix("Exec"))?;
-    let command = line.trim_start().strip_prefix(':')?.trim();
+        .filter_map(|l| l.trim_start().strip_prefix("Exec"))
+        .filter_map(|l| l.trim_start().strip_prefix(':'))
+        .map(str::trim)
+        .collect();
+    let command = commands
+        .iter()
+        .find(|c| {
+            c.split_whitespace()
+                .next()
+                .is_some_and(|w| !NOT_A_SOLVER.contains(&w))
+        })
+        .or(commands.first())?;
     let mut words = command.split_whitespace();
     let mut kept = Vec::new();
     while let Some(word) = words.next() {
@@ -456,6 +484,20 @@ mod tests {
         assert_eq!(read_mesh_cell_count(&dir), Some(12225));
         assert_eq!(read_mesh_cell_count(&dir.join("missing")), None);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn solver_from_a_parallel_log_skips_decompose_par() {
+        // A real parallel run's log (OpenFOAM v2406): decomposePar's banner comes first.
+        let log = "Exec   : decomposePar -force -case /tmp/q.case\n\
+                   Exec   : simpleFoam -parallel -case /tmp/q.case\n\
+                   Exec   : reconstructPar -latestTime -case /tmp/q.case\n";
+        assert_eq!(solver_from_log(log).as_deref(), Some("simpleFoam"));
+        let only_utility = "Exec   : decomposePar -force\n";
+        assert_eq!(
+            solver_from_log(only_utility).as_deref(),
+            Some("decomposePar -force")
+        );
     }
 
     #[test]
