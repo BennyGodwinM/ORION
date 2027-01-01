@@ -1,7 +1,9 @@
 //! BAS-16: the first-start check. The installation detection the app starts on its first frame
 //! (TOR-04-pSBKRkN) looks for WSL2 and OpenFOAM; when it settles with no OpenFOAM installation
 //! (no WSL2, no distribution, or a distribution without OpenFOAM), this guide opens over the
-//! window and walks the user through installing what is missing. "Check again" runs the
+//! window and walks the user through installing what is missing. With a project already open (or
+//! waiting to be recovered) it does not open by itself, because it would take the keyboard: it waits for the first try to
+//! mesh or solve, and Help > Set Up OpenFOAM opens it at any time. "Check again" runs the
 //! detection again; the guide closes by itself once an installation is found. Nothing is
 //! downloaded or installed by the app (INT-22: no network use the user did not start); the
 //! guide names the commands and the official pages.
@@ -78,6 +80,10 @@ pub struct SetupGuide {
     /// What the last finished check found missing.
     pub missing: Option<Missing>,
     needs_focus: bool,
+    /// Something is missing but a project was open, so the guide waits for a mesh or solver run.
+    deferred: bool,
+    /// What had the focus when the guide opened; it gets it back on closing.
+    return_focus: Option<egui::Id>,
     focus: ModalFocus,
     /// (Check again, Choose a folder, Not now) as last drawn.
     pub button_ids: Vec<egui::Id>,
@@ -85,8 +91,8 @@ pub struct SetupGuide {
 
 impl SetupGuide {
     /// Call every frame with the detection state: opens the guide when the watched detection
-    /// finds nothing, closes it once one finds an installation.
-    pub fn update(&mut self, detection: &DetectionState) {
+    /// finds nothing and no project is open, closes it once one finds an installation.
+    pub fn update(&mut self, detection: &DetectionState, project_open: bool) {
         if !self.watching {
             return;
         }
@@ -100,18 +106,56 @@ impl SetupGuide {
         self.missing = missing(detection);
         match &self.missing {
             Some(what) => {
-                if !self.open {
-                    tracing::warn!("first-start check: {what:?} missing; showing the setup guide");
-                    self.needs_focus = true;
+                let lacking = match what {
+                    Missing::Wsl2 => "WSL2",
+                    Missing::OpenFoam => "OpenFOAM",
+                };
+                if project_open && !self.open {
+                    tracing::warn!(
+                        "first-start check: {lacking} not found; the setup guide waits for a mesh \
+                         or solver run"
+                    );
+                    self.deferred = true;
+                } else if !self.open {
+                    tracing::warn!(
+                        "first-start check: {lacking} not found; showing the setup guide"
+                    );
+                    self.open_now();
                 }
-                self.open = true;
             }
             None => {
                 if self.open {
                     tracing::info!("first-start check: OpenFOAM found; setup guide closed");
                 }
                 self.open = false;
+                self.deferred = false;
             }
+        }
+    }
+
+    fn open_now(&mut self) {
+        self.open = true;
+        self.needs_focus = true;
+        self.deferred = false;
+    }
+
+    /// The user tried to mesh or solve without OpenFOAM: a guide that was held back opens.
+    pub fn show_deferred(&mut self) {
+        if self.deferred {
+            self.open_now();
+        }
+    }
+
+    /// Help > Set Up OpenFOAM.
+    pub fn show(&mut self, missing: Missing) {
+        self.missing = Some(missing);
+        self.open_now();
+    }
+
+    fn close(&mut self, ctx: &egui::Context) {
+        self.open = false;
+        if let Some(id) = self.return_focus.take() {
+            ctx.memory_mut(|m| m.request_focus(id));
         }
     }
 
@@ -129,7 +173,7 @@ impl SetupGuide {
             return action;
         }
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-            self.open = false;
+            self.close(ctx);
             return action;
         }
         let missing = self.missing.clone().unwrap_or(Missing::OpenFoam);
@@ -178,6 +222,7 @@ impl SetupGuide {
             return action;
         };
         if self.needs_focus {
+            self.return_focus = ctx.memory(|m| m.focused());
             not_now.request_focus();
             self.needs_focus = false;
         }
@@ -190,7 +235,7 @@ impl SetupGuide {
             self.open = false;
             action.open_settings = true;
         } else if not_now.clicked() {
-            self.open = false;
+            self.close(ctx);
         }
         action
     }

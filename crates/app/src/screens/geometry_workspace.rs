@@ -34,6 +34,27 @@ pub const RETRY_LABEL: ui_text::Text = ui_text::text!("geometry_workspace.retry_
 /// million-triangle import keeps the frame time inside the responsiveness budget.
 const PREVIEW_EDGE_LIMIT: usize = 20_000;
 const PREVIEW_POINT_BUDGET: usize = 20_000;
+/// Side of the screen cells a surface drawn as points is thinned to.
+const PREVIEW_CELL: f32 = 4.0;
+
+/// The centres of the screen cells that hold at least one of `points`, each once.
+fn preview_cells(points: impl Iterator<Item = egui::Pos2>) -> Vec<egui::Pos2> {
+    let mut cells: Vec<(i32, i32)> = points
+        .map(|p| {
+            (
+                (p.x / PREVIEW_CELL).floor() as i32,
+                (p.y / PREVIEW_CELL).floor() as i32,
+            )
+        })
+        .collect();
+    cells.sort_unstable();
+    cells.dedup();
+    let centre = |i: i32| (i as f32 + 0.5) * PREVIEW_CELL;
+    cells
+        .into_iter()
+        .map(|(x, y)| egui::pos2(centre(x), centre(y)))
+        .collect()
+}
 
 /// What a background import thread hands back to the UI thread.
 /// GEO-04: the first bytes of a file, where an exporter writes a unit.
@@ -3408,7 +3429,7 @@ impl GeometryWorkspace {
     }
 
     /// A model with more triangles than this gets its pick scene built off the UI thread.
-    const BACKGROUND_PICK_SCENE_TRIANGLES: usize = 200_000;
+    pub(crate) const BACKGROUND_PICK_SCENE_TRIANGLES: usize = 200_000;
 
     /// UIX-36: the view's pick scene, rebuilt when the mesh or the patches change. GEO-16: for a
     /// large model the build (edge connectivity over every triangle) runs on a background thread
@@ -3819,9 +3840,15 @@ impl GeometryWorkspace {
                 painter.add(egui::Shape::closed_line(pts, s));
             }
         } else {
+            // One point per screen cell: a dense surface would otherwise fill its whole
+            // outline with overlapping points and read as a blank block.
             let step = mesh.triangles.len().div_ceil(PREVIEW_POINT_BUDGET);
-            for tri in mesh.triangles.iter().step_by(step) {
-                let p = transform.to_screen(mesh.triangle_centroid(tri));
+            let centroids = mesh
+                .triangles
+                .iter()
+                .step_by(step)
+                .map(|tri| transform.to_screen(mesh.triangle_centroid(tri)));
+            for p in preview_cells(centroids) {
                 painter.circle_filled(p, 1.0, stroke.color);
             }
         }

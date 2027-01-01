@@ -127,7 +127,11 @@ Only one ORION window can run at a time. Starting it a second time brings the ex
 
 ## Step 5: The first-run check
 
-ORION checks the prerequisites by itself. When the search at start-up finishes with no OpenFOAM installation, the dialog **Set up OpenFOAM** opens over the window. It says what is missing (WSL2 or a distribution; or OpenFOAM v2406 or OpenFOAM 11 in the distributions), lists the steps to fix it, and has three buttons:
+ORION checks the prerequisites by itself. When the search at start-up finishes with no OpenFOAM installation, the dialog **Set up OpenFOAM** opens over the window. It says what is missing (WSL2 or a distribution; or OpenFOAM v2406 or OpenFOAM 11 in the distributions), lists the steps to fix it, and has three buttons.
+
+If a project is already open or waiting to be recovered, the dialog does not open by itself, so that it does not take the keyboard. It opens the first time you try to mesh or run, and you can open it at any time with **Help > Set Up OpenFOAM…**.
+
+The buttons:
 
 | Button | What it does |
 |---|---|

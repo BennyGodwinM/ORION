@@ -41,6 +41,10 @@ fn expected_list() -> String {
             "--filter-platform",
             SHIPPING_TARGET,
         ])
+        // Flags set for this machine's own build (a gnu toolchain's linker flags) are rejected
+        // when cargo asks rustc about the shipping target, and change nothing listed here.
+        .env_remove("CARGO_ENCODED_RUSTFLAGS")
+        .env_remove("RUSTFLAGS")
         .current_dir(repo_root())
         .output()
         .expect("cargo metadata runs");

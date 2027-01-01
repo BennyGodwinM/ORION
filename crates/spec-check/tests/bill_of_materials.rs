@@ -80,6 +80,10 @@ fn test_int_01_every_dependency_licence_is_in_the_bill_of_materials() {
             "--filter-platform",
         ])
         .arg(host_triple())
+        // Flags set for this machine's own build (a gnu toolchain's linker flags) are rejected
+        // when cargo asks rustc about the shipping target, and change nothing listed here.
+        .env_remove("CARGO_ENCODED_RUSTFLAGS")
+        .env_remove("RUSTFLAGS")
         .current_dir(repo_root())
         .output()
         .expect("cargo metadata runs");

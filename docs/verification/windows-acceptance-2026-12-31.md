@@ -101,10 +101,34 @@ Done on the release build of `develop` 321ba61b with the owner's approval of scr
 | BAS-15: 4K at 200 percent | Not checked. It needs that monitor, or a change to the PC's scaling. |
 | BAS-16: a PC with no OpenFOAM | ORION shows the "Set up OpenFOAM" guide with the WSL2 and OpenFOAM steps. The tutorial was not run. |
 
-Two pauses seen that no requirement covers yet, measured by pinging the window: opening the
-5-million-triangle project stops the window for 5.5 s, and the first visit to its Mesh tab for
-1.8 s. Later visits show no pause over 100 ms.
+### Screen by screen
 
+| Screen | What it showed | Now |
+|---|---|---|
+| First start | A short tour, then the "Set up OpenFOAM" guide. The guide also appears a few seconds after a project opens, and takes the keyboard. | Unchanged: it is how BAS-16 is meant to work. Whether it should wait until meshing or solving is asked for is the owner's choice. |
+| Geometry | The 5-million-triangle model draws and rotates. The top-view selection square is solid white for a dense surface. | The sampled points are drawn dimmed. Not looked at on screen again. |
+| Log panel | Program debug text: `window minimized: Some(false)` and `first-start check: Wsl2 missing`. | Reads `window minimized: no` and `first-start check: WSL2 not found`. |
+| Mesh | Only looking at the tab marked a saved project as changed. The first visit stopped the window for 1.5 s. | No longer marked. The 3D view's picking data is built on its own thread. |
+| Case Setup | The tab read "complete" but was dimmed, with no reason given. This test project has a case set up and no mesh. | Hovering now says why it is locked. The word "complete" is unchanged. Ctrl+3 still does nothing on a locked tab. |
+| Run & Monitor, Post-Processing, History & Trust | No clipped controls; long columns scroll. | Unchanged. |
+
+The Mesh tab's "Estimated mesh: about 2 cells before layers" looked too small for 4 base cells. It
+was not checked; the test surface is flat, so it may be right.
+
+### Opening a large project (BAS-08)
+
+Opening the 5-million-triangle project (264 MB) stopped the window for 5.1 to 5.5 s: the file is
+read twice, 1.9 s for the check that backs up an older format and 3.2 s to load it. A project file
+of 2 MiB or more is now read on its own thread, with an "Opening project" box. Same PC, release
+build, 8 runs:
+
+| | Before | After |
+|---|---|---|
+| Slowest frame from Open to the model showing and 300 frames after | 5.1 to 5.3 s | 23 to 24 ms |
+| Time until the model shows | 5.1 to 5.3 s | 5.1 to 5.2 s |
+
+First visit to the Mesh tab, 6 runs: slowest frame 56 to 59 ms (was 1.5 s); picking works about
+1.6 s after the visit.
 ## The remaining slow frame in the 10-million-triangle import (1 January)
 
 The first frame after an import wrote the CAD-file link beside the project on the UI thread.

@@ -44,6 +44,7 @@ ORION remembers the window position, size and maximised state, the active tab, t
 | **Run** | **Stop** | Shift+F5 | Stops the running solver. |
 | **Window** | **Minimize** | none | Minimises the window. |
 | **Help** | **ORION Help** | F1 | Opens the searchable help window. |
+| **Help** | **Set Up OpenFOAM…** | none | Opens the OpenFOAM setup dialog (Chapter 2), or **Settings > OpenFOAM** once an installation is found. |
 | **Help** | **About ORION** | none | Opens the About dialog. |
 
 : The menu bar. {#tbl:04-1-the-menu-bar}
@@ -98,7 +99,7 @@ The palette lists these commands.
 | Run | **Go to Run & Monitor**, **Run Solver**, **Stop Solver**, **Open Latest Run Log**, **Toggle Notification Sound** |
 | Results | **Go to Post-Processing**, **Export Report…**, **Export Study Results…** |
 | View | **Next Workflow Tab**, **Previous Workflow Tab**, **Reset Layout**, **Layouts…**, **Compact Toolbar**, **Toggle Advanced Options**, **Zoom to Fit**, **Zoom to Selection**, **Reset View**, **Clear Selection**, **Copy Coordinates**, **Use Dark Theme**, **Use Light Theme**, **Follow System Theme** |
-| Help | **About ORION** |
+| Help | **About ORION**, **Set Up OpenFOAM** |
 
 : Commands in the palette. {#tbl:palette}
 

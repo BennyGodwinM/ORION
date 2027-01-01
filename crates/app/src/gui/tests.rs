@@ -4411,6 +4411,7 @@ fn open_s05(ctx: &egui::Context, app: &mut OrionApp, wanted: &[&str]) -> egui::F
     click_text_at(ctx, app, TALL_WINDOW, &output, S05_TAB);
     assert_eq!(app.active_tab, 4);
     app.post_processing.wait_for_load();
+    app.post_processing.wait_for_cell_field();
     settled_with(ctx, app, TALL_WINDOW, wanted)
 }
 
@@ -9047,6 +9048,48 @@ fn test_bas_16_no_guide_when_openfoam_is_found() {
     }
     assert!(!app.setup_guide.open);
     assert!(!app.any_modal_open());
+    force_stop_launch(app);
+}
+
+/// BAS-16: with a project open, a missing OpenFOAM does not take the keyboard: the guide waits
+/// for the first try to solve, and Help > Set Up OpenFOAM opens it at any time.
+#[test]
+fn test_bas_16_the_guide_waits_for_a_run_when_a_project_is_open() {
+    use crate::command_palette::CommandId;
+    use crate::screens::setup_guide::SETUP_GUIDE_TITLE;
+    let mut app = OrionApp::from_persisted(PersistedState::default(), Mode::Dark, false, None);
+    app.openfoam
+        .set_probe(Arc::new(FixtureProbe::new().with_distribution("Ubuntu")));
+    app.open_project_dir = Some(std::env::temp_dir());
+    let ctx = egui::Context::default();
+    frames_until(&ctx, &mut app, "startup detection", |app| {
+        matches!(
+            app.openfoam.detection,
+            crate::screens::openfoam_settings::DetectionState::Done(_)
+        )
+    });
+    let shown = text_list(&frame(&ctx, &mut app, vec![]));
+    assert!(!app.setup_guide.open);
+    assert!(!app.any_modal_open());
+    assert!(!shown.iter().any(|t| t == SETUP_GUIDE_TITLE), "{shown:?}");
+
+    app.start_pipeline_mesh();
+    frames_until_visible(&ctx, &mut app, &[SETUP_GUIDE_TITLE.get()]);
+    assert!(app.setup_guide.open);
+    frame(
+        &ctx,
+        &mut app,
+        vec![key(egui::Key::Escape, egui::Modifiers::NONE)],
+    );
+    assert!(!app.setup_guide.open);
+
+    // Held back once: the next try shows the refusal alone.
+    app.start_pipeline_mesh();
+    frame(&ctx, &mut app, vec![]);
+    assert!(!app.setup_guide.open);
+
+    app.run_palette_command(CommandId::SetupGuide, &ctx);
+    frames_until_visible(&ctx, &mut app, &[SETUP_GUIDE_TITLE.get()]);
     force_stop_launch(app);
 }
 
@@ -22456,6 +22499,7 @@ mod graphics_contrast_scan;
 mod large_model;
 #[cfg(debug_assertions)]
 mod panel_options_audit;
+mod project_open;
 // BAS-09: every numeric field shows its unit.
 mod rebind_audit;
 mod run_pipeline_tests;

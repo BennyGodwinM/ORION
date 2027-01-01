@@ -3345,6 +3345,13 @@ impl PostProcessing {
     pub(crate) fn select_and_wait(&mut self, field: DerivedField) {
         self.selected_field = field;
         self.ensure_selected_cell_field();
+        self.wait_for_cell_field();
+    }
+
+    /// Tests: blocks until a field being computed is stored. Its progress lines are taller than
+    /// the result's, so a click aimed while it runs can miss what moves up under it.
+    #[cfg(test)]
+    pub(crate) fn wait_for_cell_field(&mut self) {
         while self.cell_job.is_some() {
             std::thread::sleep(Duration::from_millis(5));
             self.poll_cell_field();
