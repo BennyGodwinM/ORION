@@ -58,7 +58,7 @@ The specification and the reference cases give the limits. Where the specificati
 | ARC-01.1 | Python, .NET, Java, or Electron components in the installer | equal to 0 | components | Dependency scan of the installer | \[x\] |
 | ARC-02.1 | Installed folder size, without OpenFOAM and WSL | at most 300 | MB | Measure the folder after install | \[x\] |
 | ARC-03.1 | Median cold start to interactive window | less than 2.0 | s | 20 cold starts on the reference machine | \[ \] |
-| ARC-04.1 | Viewport frame rate with a 5-million-triangle model | at least 30 | frames per s | Profiler on a mid-range GPU | \[ \] |
+| ARC-04.1 | Viewport frame rate with a 5-million-triangle model | at least 30 | frames per s | Profiler on a mid-range GPU | \[x\] |
 | ARC-05.1 | GUI input delay while the solver runs | less than 100 | ms | Input latency probe during a solve | \[ \] |
 | ARC-05.2 | GUI state after the solver process is stopped | equal to responsive with failure state shown (error ÷ tolerance at most 1.0) | state | Stop the solver, check the GUI | \[ \] |
 | ARC-06.1 | Full tutorial case completes through WSL2 | equal to 1 | case | Run pitzDaily through the bridge | \[ \] |
@@ -85,7 +85,7 @@ The specification and the reference cases give the limits. Where the specificati
 | BAS-06.2 | Raw stack traces shown in the UI | equal to 0 | traces | Search all 20 fault screens | \[ \] |
 | BAS-07.1 | Operations over 1 s with no progress indicator | equal to 0 | operations | Scripted run of import, meshing, solving | \[ \] |
 | BAS-07.2 | Time for Cancel to stop an operation | less than 3 | s | Timer from click to stop | \[ \] |
-| BAS-08.1 | Maximum UI frame time during import, meshing, and solving | less than 50 | ms | Profiler | \[ \] |
+| BAS-08.1 | Maximum UI frame time during import, meshing, and solving | less than 50 | ms | Profiler | \[x\] |
 | BAS-09.1 | Numeric fields with no unit shown | equal to 0 | fields | UI audit script | \[x\] |
 | BAS-09.2 | SI to Imperial conversion error | less than 0.001 | percent | Table-driven test | \[x\] |
 | BAS-10.1 | Invalid inputs accepted | equal to 0 of 30 | inputs | Invalid-input test run | \[x\] |

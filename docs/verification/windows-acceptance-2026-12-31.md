@@ -89,10 +89,45 @@ draws an even sample if a card is still too small. The fixed build opened 3-mill
 5-million-triangle projects and kept running. The GEO-16 test could not see this because it
 draws no GPU buffer; the GPU probe now uses the window's own limits.
 
+## Screen click-through (1 January)
+
+Done on the release build of `develop` 321ba61b with the owner's approval of screen control, on a
+2560 x 1440 monitor at 100 percent scaling, with the 4,999,122-triangle test project.
+
+| Seen | Result |
+|---|---|
+| ARC-04: the 5-million-triangle model in the 3D view | Drawn, and turns when dragged. The frame rate comes from the GPU test above. |
+| BAS-15: clipped controls, window sized as a maximised 1920 x 1080 one | None on Geometry, Mesh, Run & Monitor, Post-Processing and History & Trust; long columns scroll. Case Setup needs a mesh, so it was not opened. |
+| BAS-15: 4K at 200 percent | Not checked. It needs that monitor, or a change to the PC's scaling. |
+| BAS-16: a PC with no OpenFOAM | ORION shows the "Set up OpenFOAM" guide with the WSL2 and OpenFOAM steps. The tutorial was not run. |
+
+Two pauses seen that no requirement covers yet, measured by pinging the window: opening the
+5-million-triangle project stops the window for 5.5 s, and the first visit to its Mesh tab for
+1.8 s. Later visits show no pause over 100 ms.
+
+## The remaining slow frame in the 10-million-triangle import (1 January)
+
+The first frame after an import wrote the CAD-file link beside the project on the UI thread.
+The write is flushed to the disk, which waits behind other disk writes: marks around it showed
+37 to 40 ms in slow runs and 747 ms in the first run after a build. It now runs on its own thread.
+
+After the change, on the same test:
+
+| Runs | Conditions | Slowest frame while the 3D view was prepared |
+|---|---|---|
+| 20 | PC otherwise idle (other builds present at the start of 3) | 19 to 24 ms, all 20 |
+| 20 | Another project's builds running | 21 to 29 ms in 18; 109 and 113 ms in the other 2 |
+
+The `frame_time_audit` on the same build: 19 ms importing 1M triangles, 3 ms meshing, 14 ms
+solving. The two long frames under load are not explained. Marks in further loaded runs put long
+gaps in different places each time, including the model tree, which asks the disk whether the case
+has been written on every frame. That is the first place to look if they show up on an idle PC.
+
 ## Not done
 
-- Clicking through the screens (BAS-15 at real 100 % and 200 % scaling, BAS-16, UIX-15 with the
-  file dialog, seeing the large surface): needs the PC's owner to allow screen control.
+- BAS-15 at 4K and 200 percent scaling, and the Case Setup tab.
+- Cold starts (ARC-03). A true cold start needs a restart of the PC, or administrator rights to
+  empty the system's file cache. Neither was available, so none was timed.
 - Anything that needs WSL2 and OpenFOAM: real solver runs, BAS-16's tutorial, REL-06 solving.
 - MIL-15.1: the per-user install needed no elevation, but no file-system monitor ran.
 - ARC-03 follow-up: forcing the DirectX 12 backend (`WGPU_BACKEND=dx12`) measured about 1.93 s
