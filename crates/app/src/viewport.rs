@@ -1056,9 +1056,10 @@ impl egui_wgpu::CallbackTrait for MeshPaintCallback {
             }),
         );
         if let Some(data) = &self.vertex_data {
+            let data = fit_to_buffer(data, device.limits().max_buffer_size);
             let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("mesh_viewport_vertex_buffer"),
-                contents: bytemuck::cast_slice(data),
+                contents: bytemuck::cast_slice(&data),
                 usage: wgpu::BufferUsages::VERTEX,
             });
             resources
@@ -1114,6 +1115,42 @@ pub(crate) fn build_vertex_data_with_overlay(
 /// required to hold at 30 frames per second). A bigger model is drawn from an even sample of its
 /// triangles; every triangle is still in the model, in the checks and in the files.
 pub const VIEW_TRIANGLE_CAP: usize = 5_000_000;
+
+/// The graphics setup the window runs with: eframe's own, asking for the largest buffer the
+/// adapter allows. eframe's default limit (256 MiB) holds 2.4 million triangles, fewer than
+/// `VIEW_TRIANGLE_CAP` (ARC-04), and a buffer over the limit is an error that ends the program.
+pub(crate) fn wgpu_configuration() -> egui_wgpu::WgpuConfiguration {
+    egui_wgpu::WgpuConfiguration {
+        device_descriptor: std::sync::Arc::new(|adapter| {
+            let describe = egui_wgpu::WgpuConfiguration::default().device_descriptor;
+            let mut descriptor = describe(adapter);
+            descriptor.required_limits.max_buffer_size = adapter.limits().max_buffer_size;
+            descriptor
+        }),
+        ..Default::default()
+    }
+}
+
+/// `data` (a triangle list) as it fits one buffer of at most `max_bytes`: itself, or an even
+/// sample of its triangles on a graphics card too small for the whole model.
+fn fit_to_buffer(data: &[Vertex], max_bytes: u64) -> std::borrow::Cow<'_, [Vertex]> {
+    let triangle_bytes = 3 * std::mem::size_of::<Vertex>() as u64;
+    let room = usize::try_from(max_bytes / triangle_bytes).unwrap_or(usize::MAX);
+    let triangles = data.len() / 3;
+    if triangles <= room {
+        return std::borrow::Cow::Borrowed(data);
+    }
+    let stride = triangles.div_ceil(room.max(1));
+    std::borrow::Cow::Owned(
+        data.as_chunks::<3>()
+            .0
+            .iter()
+            .step_by(stride)
+            .flatten()
+            .copied()
+            .collect(),
+    )
+}
 
 /// The surface in the plain colour, thinned to `VIEW_TRIANGLE_CAP` triangles when it has more.
 pub(crate) fn build_surface_vertices(mesh: &TriangleMesh) -> Vec<Vertex> {
@@ -1240,69 +1277,12 @@ mod tests {
             return;
         }
         let probe = crate::gpu_probe::GpuProbe::new().expect("a Vulkan adapter (lavapipe)");
-        let resources = GpuResources::new(&probe.device, crate::gpu_probe::FORMAT);
-        let aspect = crate::gpu_probe::TARGET[0] as f32 / crate::gpu_probe::TARGET[1] as f32;
         let n = 215usize; // 215^3 = 9.94 million cells
         let mut rates = Vec::new();
         for (label, keep_every) in [("full quality", 1usize), ("low quality", 4)] {
-            let mesh = block_surface_and_slice(n, keep_every);
-            let data = build_vertex_data_with_overlay(&mesh, None);
-            let vertex_buffer =
-                probe
-                    .device
-                    .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                        label: Some("mon20_vertices"),
-                        contents: bytemuck::cast_slice(&data),
-                        usage: wgpu::BufferUsages::VERTEX,
-                    });
-            let mut camera = OrbitCamera {
-                yaw: 0.6,
-                pitch: 0.4,
-                distance: n as f32 * 2.6,
-                pivot: [n as f32 / 2.0; 3],
-            };
-            let mut frame = || {
-                let started = std::time::Instant::now();
-                camera.orbit(egui::vec2(3.0, 0.0));
-                probe.queue.write_buffer(
-                    &resources.uniform_buffer,
-                    0,
-                    bytemuck::bytes_of(&CameraUniform {
-                        view_proj: camera.view_proj(aspect).to_cols_array_2d(),
-                        clip: [0.0; 4],
-                    }),
-                );
-                let mut encoder = probe
-                    .device
-                    .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-                {
-                    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                        label: Some("mon20"),
-                        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                            view: &probe.view,
-                            resolve_target: None,
-                            ops: wgpu::Operations {
-                                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                                store: wgpu::StoreOp::Store,
-                            },
-                        })],
-                        depth_stencil_attachment: None,
-                        timestamp_writes: None,
-                        occlusion_query_set: None,
-                    });
-                    pass.set_pipeline(&resources.pipeline);
-                    pass.set_bind_group(0, &resources.bind_group, &[]);
-                    pass.set_vertex_buffer(0, vertex_buffer.slice(..));
-                    pass.draw(0..data.len() as u32, 0..1);
-                }
-                probe.queue.submit(std::iter::once(encoder.finish()));
-                probe.wait();
-                started.elapsed()
-            };
-            frame();
-            frame();
-            let times: Vec<std::time::Duration> = (0..60).map(|_| frame()).collect();
-            let mean = times.iter().sum::<std::time::Duration>() / 60;
+            let data =
+                build_vertex_data_with_overlay(&block_surface_and_slice(n, keep_every), None);
+            let mean = orbit_frame_time(&probe, &data, n);
             let fps = 1.0 / mean.as_secs_f64();
             eprintln!(
                 "MON-20.2 on {}, {label}: {} triangles, {mean:?} per frame, {fps:.0} frames per second",
@@ -1316,6 +1296,113 @@ mod tests {
         if !cfg!(debug_assertions) {
             assert!(rates[1].1 >= 30.0, "{:?}", rates[1]);
         }
+    }
+
+    /// ARC-04: a buffer too small for the model takes an even sample of whole triangles.
+    #[test]
+    fn test_arc_04_a_model_too_big_for_one_buffer_is_drawn_from_a_sample() {
+        let data: Vec<Vertex> = (0..30)
+            .map(|i| Vertex {
+                position: [i as f32, 0.0, 0.0],
+                normal: [0.0, 0.0, 1.0],
+                color: [1.0; 3],
+            })
+            .collect();
+        let triangle = 3 * std::mem::size_of::<Vertex>() as u64;
+
+        assert_eq!(fit_to_buffer(&data, 10 * triangle).len(), 30);
+        let sampled = fit_to_buffer(&data, 4 * triangle);
+        // Every third triangle of ten: the first, fourth, seventh and tenth.
+        let firsts: Vec<f32> = sampled.iter().step_by(3).map(|v| v.position[0]).collect();
+        assert_eq!(firsts, [0.0, 9.0, 18.0, 27.0]);
+        assert!(sampled.len() as u64 / 3 * triangle <= 4 * triangle);
+    }
+
+    /// ARC-04.1, opt-in (`ORION_REAL_GPU=1`): a 5-million-triangle surface, uploaded to a device
+    /// made with the window's own limits and orbited in a 1920 x 1080 target, holds 30 frames
+    /// per second.
+    #[test]
+    fn test_arc_04_gpu_frame_rate_of_a_5_million_triangle_surface() {
+        if std::env::var("ORION_REAL_GPU").as_deref() != Ok("1") {
+            return;
+        }
+        let probe = crate::gpu_probe::GpuProbe::new().expect("a Vulkan adapter");
+        let n = 598usize; // 7 planes of 598 x 598 quads: 5,006,456 triangles
+        let data = build_vertex_data_with_overlay(&block_surface_and_slice(n, 1), None);
+        assert!(data.len() / 3 >= VIEW_TRIANGLE_CAP);
+        let mean = orbit_frame_time(&probe, &data, n);
+        let fps = 1.0 / mean.as_secs_f64();
+        eprintln!(
+            "ARC-04.1 on {}: {} triangles, {mean:?} per frame, {fps:.0} frames per second",
+            probe.adapter_name,
+            data.len() / 3
+        );
+        assert!(fps >= 30.0, "{fps}");
+    }
+
+    /// The mean time of 60 orbiting frames of `data`, a block of `n` units a side, drawn by
+    /// ORION's mesh pipeline and waited for.
+    fn orbit_frame_time(
+        probe: &crate::gpu_probe::GpuProbe,
+        data: &[Vertex],
+        n: usize,
+    ) -> std::time::Duration {
+        let resources = GpuResources::new(&probe.device, crate::gpu_probe::FORMAT);
+        let aspect = crate::gpu_probe::TARGET[0] as f32 / crate::gpu_probe::TARGET[1] as f32;
+        let vertex_buffer = probe
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("orbit_vertices"),
+                contents: bytemuck::cast_slice(data),
+                usage: wgpu::BufferUsages::VERTEX,
+            });
+        let mut camera = OrbitCamera {
+            yaw: 0.6,
+            pitch: 0.4,
+            distance: n as f32 * 2.6,
+            pivot: [n as f32 / 2.0; 3],
+        };
+        let mut frame = || {
+            let started = std::time::Instant::now();
+            camera.orbit(egui::vec2(3.0, 0.0));
+            probe.queue.write_buffer(
+                &resources.uniform_buffer,
+                0,
+                bytemuck::bytes_of(&CameraUniform {
+                    view_proj: camera.view_proj(aspect).to_cols_array_2d(),
+                    clip: [0.0; 4],
+                }),
+            );
+            let mut encoder = probe
+                .device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+            {
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("orbit"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &probe.view,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                });
+                pass.set_pipeline(&resources.pipeline);
+                pass.set_bind_group(0, &resources.bind_group, &[]);
+                pass.set_vertex_buffer(0, vertex_buffer.slice(..));
+                pass.draw(0..data.len() as u32, 0..1);
+            }
+            probe.queue.submit(std::iter::once(encoder.finish()));
+            probe.wait();
+            started.elapsed()
+        };
+        frame();
+        frame();
+        (0..60).map(|_| frame()).sum::<std::time::Duration>() / 60
     }
 
     /// TOR-02-Yo3vqyT (camera math): a known drag delta produces the expected yaw/pitch change,

@@ -10377,6 +10377,8 @@ fn native_options() -> eframe::NativeOptions {
         // (`OrionApp::note_system_theme`); the app draws its own colours over eframe's
         // plain reset (`OrionApp::apply_theme`).
         follow_system_theme: true,
+        // ARC-04: room for the 3D view's vertex buffer on a large model.
+        wgpu_options: crate::viewport::wgpu_configuration(),
         ..Default::default()
     }
 }

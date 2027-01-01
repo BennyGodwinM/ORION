@@ -10,6 +10,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- ORION ended without a message when the 3D view drew a surface of more than about 2.4 million triangles. The graphics device now allows the adapter's largest buffer, and a card too small for a model draws an even sample of it (ARC-04, found by the Windows acceptance run).
 - Imported and Case Setup cases now run their own solver: a case naming icoFoam, interFoam, buoyant solvers, scalarTransportFoam and others was run with simpleFoam. The pre-run check no longer refuses valid interFoam, scalarTransportFoam or rhoCentralFoam cases (found by VER-01).
 - Autosave no longer waits for a long edit (typing or dragging) to pause, so a crash during one loses no more than the autosave interval (found by VER-04, REL-01).
 - The Mesh Workspace's Rotating zones (AMI) and Adaptive refinement sections were never drawn, because the options list had no entry for them. They now show under Show advanced options, and a test fails for any drawn section the list leaves out.

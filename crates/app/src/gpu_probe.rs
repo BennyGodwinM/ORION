@@ -58,15 +58,9 @@ impl GpuProbe {
             compatible_surface: None,
         }))?;
         let adapter_name = adapter.get_info().name;
-        let (device, queue) = block_on(adapter.request_device(
-            &wgpu::DeviceDescriptor {
-                label: Some("gpu_probe"),
-                required_features: wgpu::Features::empty(),
-                required_limits: wgpu::Limits::default(),
-            },
-            None,
-        ))
-        .ok()?;
+        // The window's own limits, so a check here fails where ORION's window would.
+        let descriptor = (crate::viewport::wgpu_configuration().device_descriptor)(&adapter);
+        let (device, queue) = block_on(adapter.request_device(&descriptor, None)).ok()?;
         let target = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("gpu_probe_target"),
             size: wgpu::Extent3d {
