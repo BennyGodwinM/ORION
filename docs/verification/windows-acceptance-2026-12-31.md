@@ -44,6 +44,39 @@ each failed in one full run and passed in another and five times alone: they are
 The UIX-15, 16, 23, 24 and 25 tests are part of the suite and passed; their 200 % text size and
 theme reports are simulated, not the real Windows settings.
 
+## Measured again after the startup and import fixes
+
+`develop` 321ba61b (PR 652 and 653 merged), release builds made on the PC. "Before" is
+`develop` 938ccf63, just before them, built the same way. The installer artifact is the one from
+the first run (tree of 12fb76d7). In each series the builds were started in turn, after one
+warm-up start each; all starts are warm.
+
+| Start to first drawn frame, 20 starts each | Median | Range |
+|--------------------------------------------|--------|-------|
+| Series A: before, local build | 1.88 s | 1.80 to 1.92 s |
+| Series A: after, local build | **1.69 s** | 1.65 to 1.73 s |
+| Series B: installer build, 12fb76d7 | 1.95 s | 1.87 to 2.00 s |
+| Series B: before, local build | 1.89 s | 1.83 to 1.94 s |
+| Series B: after, local build | **1.72 s** | 1.59 to 1.78 s |
+
+- ARC-03: asking for Direct3D 12 only saves about 0.18 s, and the fixed local build is under
+  2.0 s. The row stays In progress: the requirement says cold starts, and the installer build of
+  321ba61b was not made or timed (the installer workflow takes about 100 Windows minutes).
+- The 2.22 s recorded above did not repeat: the same installer build measured 1.95 s in
+  series B. The cause is not known; the first series may have run on a busier PC.
+- Direct3D 12: by default the process loads `d3d12.dll` and no `vulkan-1.dll`. With
+  `WGPU_BACKEND=vulkan` it loads Vulkan. The 3-million-triangle (743 MB) and 5-million-triangle
+  (1.1 GB) projects opened under Direct3D 12 and stayed responsive. The restart with Vulkan or
+  OpenGL for a computer without Direct3D 12 was not exercised.
+
+| BAS-08.1, release build with debug assertions | Limit | Measured | Result |
+|------------------------------------------------|-------|----------|--------|
+| `frame_time_audit`: 1M-triangle import, meshing, solving (3 runs) | under 50 ms | slowest 18, 4 and 14 ms | Pass at this size |
+| `test_geo_16_ten_million_...`, 20 runs | under 50 ms | 22 to 27 ms in 15 runs; 54, 54, 56, 64 and 69 ms in 5 | **Fail** |
+
+The GEO-16 opt-in test now fails above 50 ms, so it fails about one run in four on this PC. Import
+took 5.1 to 5.5 s in the first five runs.
+
 ## Fault found: large surfaces ended the program (ARC-04)
 
 The installed build exited with code 101 as soon as it drew a 3-million-triangle surface:
