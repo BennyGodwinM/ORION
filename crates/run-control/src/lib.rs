@@ -23,7 +23,8 @@ pub mod log_quantities;
 pub mod polar;
 pub mod queue;
 pub mod report_sections;
-pub mod residual;
+/// ARC-10: the log parser is its own crate; re-exported here so callers keep this path.
+pub use log_parser::residual;
 pub mod restart;
 pub mod rotor_sweep;
 pub mod run_inputs;

@@ -12,6 +12,7 @@
 //! keystroke. `gui.rs` drains them into the project's `.history.jsonl` each frame.
 
 use crate::widgets::group::GroupExt;
+use crate::widgets::tool_button::{self, Icon};
 use case_writer::atmosphere::GAMMA_AIR;
 use case_writer::atmosphere::{flow_condition_in, AtmosphereModel, FlowCondition, SpeedInput};
 use case_writer::initial_conditions::InitialCondition;
@@ -5506,8 +5507,7 @@ fn render_physics_wizard(
             ui.colored_label(ui.visuals().error_fg_color, reason);
         }
     }
-    if ui
-        .button(HELP_ME_CHOOSE_LABEL)
+    if tool_button::action_button(ui, Icon::Help, HELP_ME_CHOOSE_LABEL)
         .on_hover_text("Answer five questions and get a recommended solver and setup")
         .clicked()
     {

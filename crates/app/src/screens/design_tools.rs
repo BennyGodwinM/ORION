@@ -10,6 +10,7 @@
 
 use crate::study_results::StudyResults;
 use crate::widgets::group::GroupExt;
+use crate::widgets::tool_button::{self, Icon};
 use case_writer::units::LengthUnit;
 use case_writer::wizard_state::WizardState;
 use egui::Ui;
@@ -870,10 +871,18 @@ impl DesignTools {
                 );
                 let running = self.opt_job.is_some();
                 ui.horizontal_wrapped(|ui| {
-                    if crate::widgets::skippable::add_enabled_skippable(
+                    if tool_button::with_icon(
                         ui,
-                        !running,
-                        egui::Button::new(OPTIMIZE_RUN_LABEL),
+                        Icon::Run,
+                        OPTIMIZE_RUN_LABEL,
+                        None,
+                        |ui, text| {
+                            crate::widgets::skippable::add_enabled_skippable(
+                                ui,
+                                !running,
+                                egui::Button::new(text),
+                            )
+                        },
                     )
                     .on_hover_text("Run the evaluator once per evaluation and keep the best")
                     .on_disabled_hover_text("A search is already running")
@@ -882,10 +891,18 @@ impl DesignTools {
                         let ctx = ui.ctx().clone();
                         self.start_search(&ctx);
                     }
-                    if crate::widgets::skippable::add_enabled_skippable(
+                    if tool_button::with_icon(
                         ui,
-                        running,
-                        egui::Button::new(OPTIMIZE_STOP_LABEL),
+                        Icon::Stop,
+                        OPTIMIZE_STOP_LABEL,
+                        None,
+                        |ui, text| {
+                            crate::widgets::skippable::add_enabled_skippable(
+                                ui,
+                                running,
+                                egui::Button::new(text),
+                            )
+                        },
                     )
                     .on_hover_text("End the search after the evaluation in progress")
                     .on_disabled_hover_text("No search is running")

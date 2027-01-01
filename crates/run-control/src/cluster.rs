@@ -244,6 +244,29 @@ pub fn pull_args(from: &Target, into: &std::path::Path) -> Vec<std::ffi::OsStrin
         .collect()
 }
 
+/// A checked folder as one word of a remote command. A leading `~/` stays outside the quotes,
+/// so the cluster's shell reads it as the home folder, as `scp` does.
+pub fn quoted_dir(dir: &str) -> String {
+    match dir.strip_prefix("~/") {
+        Some(rest) => format!("~/'{rest}'"),
+        None if dir == "~" => "~".to_string(),
+        None => format!("'{dir}'"),
+    }
+}
+
+/// The `ssh` arguments that make the folder `to` on the cluster. Without it, `scp -r` into a
+/// folder that is not there yet makes that folder the case itself. `None` for a local folder.
+pub fn make_dir_args(to: &Target) -> Option<Vec<String>> {
+    let host = to.host.clone()?;
+    Some(vec![
+        "-o".into(),
+        "BatchMode=yes".into(),
+        "--".into(),
+        host,
+        format!("mkdir -p -- {}", quoted_dir(&to.dir)),
+    ])
+}
+
 /// The `ssh` arguments that submit the job script in the remote case folder. The remote
 /// command is one string by the nature of `ssh`; both parts are checked words and the folder
 /// is single-quoted.
@@ -261,8 +284,8 @@ pub fn submit_args(scheduler: Scheduler, case_dir: &Target) -> Result<Vec<String
         "--".into(),
         host,
         format!(
-            "cd '{}' && {} {}",
-            case_dir.dir,
+            "cd {} && {} {}",
+            quoted_dir(&case_dir.dir),
             scheduler.submit_command(),
             scheduler.script_name()
         ),

@@ -5,6 +5,7 @@
 
 use crate::project_search::{Item, Kind, Query};
 use crate::widgets::group::GroupExt;
+use crate::widgets::tool_button::{self, Icon};
 use project_store::annotations::{tag_problem, Annotations, Target};
 use std::path::Path;
 
@@ -198,8 +199,7 @@ impl NotesPanel {
             }
             let mut remove = None;
             for (i, tag) in self.tags.iter().enumerate() {
-                if ui
-                    .button(format!("{tag} ✕"))
+                if tool_button::action_button(ui, Icon::Delete, tag)
                     .on_hover_text(format!("Remove the tag '{tag}'"))
                     .clicked()
                 {
@@ -239,8 +239,7 @@ impl NotesPanel {
         if let Some(e) = &self.tag_error {
             ui.colored_label(ui.visuals().error_fg_color, e);
         }
-        if ui
-            .button(SAVE_NOTE_BUTTON)
+        if tool_button::action_button(ui, Icon::Save, SAVE_NOTE_BUTTON)
             .on_hover_text("Save the note and its tags")
             .clicked()
         {
@@ -291,8 +290,7 @@ impl NotesPanel {
                 .labelled_by(label.id)
                 .on_hover_text("Choose which kind of item to search");
         });
-        if ui
-            .button(SEARCH_BUTTON)
+        if tool_button::action_button(ui, Icon::Search, SEARCH_BUTTON)
             .on_hover_text("Find notes that match all the boxes")
             .clicked()
         {
@@ -425,7 +423,7 @@ mod tests {
         let shown = painted_text(|ui| again.render_notes(ui, &d, "Wing Study"));
         assert!(shown.contains("Case case-001 (alpha = 4)"), "{shown}");
         assert!(
-            shown.contains("stall ✕") && shown.contains(NEW_TAG_LABEL),
+            shown.lines().any(|l| l == "stall") && shown.contains(NEW_TAG_LABEL),
             "{shown}"
         );
         // Removing a tag and saving drops it from the file.

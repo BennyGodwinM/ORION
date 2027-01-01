@@ -4,6 +4,7 @@
 //! draw the button with [`button`], keyed by the option's id, and the button opens that block in a
 //! small popup under it (Escape or a click outside closes it).
 
+use crate::widgets::tool_button::{self, Icon};
 use std::sync::OnceLock;
 
 /// The text of `option_help.txt`, read at build time so it ships inside the program.
@@ -141,7 +142,7 @@ pub fn button_name(help: &OptionHelp) -> String {
     format!("Help on {}", help.label)
 }
 
-/// Draws the help button of `option_id` (a small "?") and, while it is open, its popup with the
+/// Draws the help button of `option_id` (the Help icon alone) and, while it is open, its popup with the
 /// four parts. An id that is not in the list draws nothing (a test checks every id the screens
 /// use is listed).
 pub fn button(ui: &mut egui::Ui, option_id: &str) -> Option<egui::Response> {
@@ -153,18 +154,17 @@ pub fn button(ui: &mut egui::Ui, option_id: &str) -> Option<egui::Response> {
     let popup_id = popup_id(option_id);
     // Full row height (not `small()`): a shorter button sits lower in its row than the field
     // after it, and the keyboard order would then step up the screen.
-    let button = egui::Button::new(egui::RichText::new("?").strong())
-        .min_size(egui::vec2(0.0, ui.spacing().interact_size.y));
     // The id is pushed so two buttons in one row never share an id.
+    let name = button_name(help);
     let response = ui
-        .push_id(id, |ui| ui.add(button))
+        .push_id(id, |ui| {
+            tool_button::icon_only_button(ui, Icon::Help, &name)
+        })
         .inner
         .on_hover_text(format!(
             "{}: what it is, what it does, normal values and the risk of a wrong value",
             button_name(help)
         ));
-    let name = button_name(help);
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &name));
     if response.clicked() {
         ui.memory_mut(|m| m.toggle_popup(popup_id));
     }

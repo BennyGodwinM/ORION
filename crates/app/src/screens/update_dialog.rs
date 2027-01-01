@@ -6,6 +6,7 @@
 use crate::app_settings::{Values, UPDATE_CHANNEL, UPDATE_LOCATION, UPDATE_SOURCE};
 use crate::update_http::HttpFetcher;
 use crate::widgets::modal::{self, ModalFocus};
+use crate::widgets::tool_button::{self, Icon};
 use release_update::source::{self, Candidate, Channel, CheckResult, Source};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -336,7 +337,7 @@ impl UpdateDialog {
                         confirmed = install.clicked();
                     }
                     View::NoSource | View::Failed(_) => {
-                        let open = ui.button(SETTINGS_LABEL).on_hover_text("Choose where ORION looks for updates");
+                        let open = tool_button::action_button(ui, Icon::Settings, SETTINGS_LABEL).on_hover_text("Choose where ORION looks for updates");
                         order.push(open.id);
                         settings = open.clicked();
                     }

@@ -21422,16 +21422,26 @@ fn test_pst_15_study_results_table_sorts_by_lift() {
     frame(&ctx, &mut app, vec![egui::Event::PointerMoved(header)]);
     frame(&ctx, &mut app, vec![pointer(header, true)]);
     frame(&ctx, &mut app, vec![pointer(header, false)]);
-    let output = frames_until_visible(&ctx, &mut app, &["Cl ⏶"]);
-    drop(output);
-    let output = frame(&ctx, &mut app, vec![]);
+    // The sorted column shows the ascending mark beside its name.
+    let sorted_by = |ctx: &egui::Context, app: &mut OrionApp, icon| {
+        frame(ctx, app, vec![]);
+        crate::widgets::tool_button::take_drawn_actions();
+        let output = frame(ctx, app, vec![]);
+        let drawn = crate::widgets::tool_button::take_drawn_actions();
+        assert!(
+            drawn.iter().any(|d| d.label == "Cl" && d.icon == icon),
+            "no {icon:?} on Cl"
+        );
+        output
+    };
+    use crate::widgets::tool_button::Icon;
+    let output = sorted_by(&ctx, &mut app, Icon::SortAscending);
     // Lowest lift: i with (7 i) mod 24 = 0, 1, 2 -> i = 0, 7, 14.
     assert_eq!(first_rows(&output), ["case-001", "case-008", "case-015"]);
-    let output = click(&ctx, &mut app, &output, "Cl ⏶");
-    drop(output);
-    let output = frames_until_visible(&ctx, &mut app, &["Cl ⏷"]);
-    drop(output);
-    let output = frame(&ctx, &mut app, vec![]);
+    frame(&ctx, &mut app, vec![egui::Event::PointerMoved(header)]);
+    frame(&ctx, &mut app, vec![pointer(header, true)]);
+    frame(&ctx, &mut app, vec![pointer(header, false)]);
+    let output = sorted_by(&ctx, &mut app, Icon::SortDescending);
     // Highest lift: (7 i) mod 24 = 23, 22, 21 -> i = 17, 10, 3.
     assert_eq!(first_rows(&output), ["case-018", "case-011", "case-004"]);
     WINDOW_SIZE.with(|s| s.set(SCREEN));
@@ -22148,6 +22158,9 @@ mod option_help_audit;
 // UIX-01: every icon has its text label in the default setting.
 #[cfg(debug_assertions)]
 mod icon_label_audit;
+
+#[path = "tests/icon_set_audit.rs"]
+mod icon_set_audit;
 // UIX-03: Case Setup shows only the chosen solver family's controls.
 #[cfg(debug_assertions)]
 mod family_audit;

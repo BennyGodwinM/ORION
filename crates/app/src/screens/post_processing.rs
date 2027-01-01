@@ -15,6 +15,7 @@ use crate::viewport::MeshViewport;
 use crate::widgets::error_banner::ErrorBanner;
 use crate::widgets::group::GroupExt;
 use crate::widgets::skippable::add_enabled_skippable;
+use crate::widgets::tool_button::{self, Icon};
 use geometry::mesh::TriangleMesh;
 use post_processing::axis_systems::AxisSystem;
 use post_processing::case_loader::{self, CaseLoadError, LoadedCase};
@@ -1657,8 +1658,8 @@ impl PostProcessing {
             } else {
                 PLAY_LABEL
             };
-            if ui
-                .button(play)
+            let icon = if self.playing { Icon::Pause } else { Icon::Run };
+            if tool_button::action_button(ui, icon, play)
                 .on_hover_text("Step through the stored times, or stop")
                 .clicked()
             {

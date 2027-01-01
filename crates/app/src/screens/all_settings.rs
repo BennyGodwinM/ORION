@@ -8,6 +8,7 @@
 
 use crate::app_settings::{check, def, LineProblem, Values, DEFS};
 use crate::widgets::modal::{self, ModalFocus};
+use crate::widgets::tool_button::{self, Icon};
 use std::collections::BTreeMap;
 
 pub const ALL_SETTINGS_TITLE: &str = "Settings > All settings";
@@ -188,6 +189,7 @@ impl AllSettingsScreen {
             }
             ui.add_space(4.0);
             ui.horizontal(|ui| {
+                tool_button::icon_mark(ui, Icon::Search, SEARCH_LABEL);
                 let label = ui.label(SEARCH_LABEL);
                 let search = ui
                     .add(
@@ -256,7 +258,8 @@ impl AllSettingsScreen {
                 });
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                let s = ui.button(SAVE_LABEL).on_hover_text("Keep these settings");
+                let s = tool_button::action_button(ui, Icon::Save, SAVE_LABEL)
+                    .on_hover_text("Keep these settings");
                 let c = ui
                     .button(CLOSE_LABEL)
                     .on_hover_text("Close without saving these settings (Escape)");

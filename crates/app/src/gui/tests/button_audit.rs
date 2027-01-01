@@ -15,7 +15,7 @@ fn words(label: &str) -> usize {
     label_word_count(label.trim_end_matches('…').trim_end_matches("...").trim())
 }
 
-/// A button whose visible mark is "?" and whose name, "Help on <option>", repeats the label of the
+/// A button whose visible mark is the Help icon and whose name, "Help on <option>", repeats the label of the
 /// option it sits beside (UIX-04): the option's own label is the text label it has.
 fn is_help_button(label: &str) -> bool {
     label.starts_with("Help on ")
@@ -219,12 +219,27 @@ fn test_uix_32_button_labels_in_the_source_have_three_words_or_fewer() {
     }
     let mut problems = std::collections::BTreeSet::new();
     let mut checked = 0;
+    // The helpers that draw an icon before the label take it as their third argument.
+    let openers = [
+        (".button(", 0),
+        (".small_button(", 0),
+        ("Button::new(", 0),
+        ("action_button(", 2),
+        ("with_icon(", 2),
+        ("primary_action(", 2),
+    ];
     for (name, text) in &texts {
-        for opener in [".button(", ".small_button(", "Button::new("] {
+        for (opener, skip) in openers {
             let mut rest = text.as_str();
             while let Some(at) = rest.find(opener) {
                 rest = &rest[at + opener.len()..];
-                let label = literal(rest).or_else(|| consts.get(&ident(rest)).cloned());
+                let mut argument = rest;
+                for _ in 0..skip {
+                    argument = argument
+                        .split_once(',')
+                        .map_or("", |(_, after)| after.trim_start());
+                }
+                let label = literal(argument).or_else(|| consts.get(&ident(argument)).cloned());
                 let Some(label) = label else { continue };
                 checked += 1;
                 if !is_help_button(&label) && words(&label) > 3 {
