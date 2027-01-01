@@ -106,7 +106,13 @@ impl SetupGuide {
         match &self.missing {
             Some(what) => {
                 if !self.open {
-                    tracing::warn!("first-start check: {what:?} missing; showing the setup guide");
+                    let lacking = match what {
+                        Missing::Wsl2 => "WSL2",
+                        Missing::OpenFoam => "OpenFOAM",
+                    };
+                    tracing::warn!(
+                        "first-start check: {lacking} not found; showing the setup guide"
+                    );
                     self.needs_focus = true;
                 }
                 self.open = true;

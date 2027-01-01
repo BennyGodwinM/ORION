@@ -3247,7 +3247,7 @@ impl GeometryWorkspace {
     }
 
     /// A model with more triangles than this gets its pick scene built off the UI thread.
-    const BACKGROUND_PICK_SCENE_TRIANGLES: usize = 200_000;
+    pub(crate) const BACKGROUND_PICK_SCENE_TRIANGLES: usize = 200_000;
 
     /// UIX-36: the view's pick scene, rebuilt when the mesh or the patches change. GEO-16: for a
     /// large model the build (edge connectivity over every triangle) runs on a background thread
@@ -3638,9 +3638,12 @@ impl GeometryWorkspace {
             }
         } else {
             let step = mesh.triangles.len().div_ceil(PREVIEW_POINT_BUDGET);
+            // A dense surface covers its whole outline in points: dimmed, it does not read
+            // as a blank white block.
+            let dots = stroke.color.gamma_multiply(0.45);
             for tri in mesh.triangles.iter().step_by(step) {
                 let p = transform.to_screen(mesh.triangle_centroid(tri));
-                painter.circle_filled(p, 1.0, stroke.color);
+                painter.circle_filled(p, 1.0, dots);
             }
         }
 

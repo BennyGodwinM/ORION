@@ -19,7 +19,7 @@
 49 app/src/evidence_package.rs
 2 app/src/export_stamp.rs
 4 app/src/gpu_option.rs
-584 app/src/gui.rs
+583 app/src/gui.rs
 1 app/src/gui/currency.rs
 45 app/src/gui/layouts.rs
 10 app/src/help_page.rs

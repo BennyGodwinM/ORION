@@ -13,6 +13,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - Languages (UIX-41): on-screen text is moving into language files (`crates/ui-text/lang`). A new language is a folder of those files, picked with `ORION_LANG`; `ORION_LANG=longer` shows a test language 40 percent longer than English (see `docs/ui-text.md`).
 
 ### Fixed
+- Opening a large project no longer freezes the window (5 s with 5 million triangles): it is read in the background behind an "Opening project" box (BAS-08).
+- The first visit to the Mesh tab with a large surface no longer pauses the window for over a second (BAS-08).
+- Only looking at the Mesh tab no longer marks a saved project as having unsaved changes (BAS-02).
+- A locked workflow tab says why when hovered; two log messages are plain words; the top-view selection square is no longer solid white for a dense surface.
 - The window no longer pauses after an import while the link to the CAD file is written to a busy disk (BAS-08).
 - Importing a 10-million-triangle surface no longer freezes the window while the 3D view is prepared (BAS-08).
 - ORION starts sooner on Windows: it asks for Direct3D 12 only, and falls back to Vulkan or OpenGL if a computer has none (ARC-03). `WGPU_BACKEND` still chooses.

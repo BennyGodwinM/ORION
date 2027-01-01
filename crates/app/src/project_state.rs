@@ -324,7 +324,7 @@ impl ProjectState {
                 last_outcome: mesh.last_outcome.clone(),
                 override_recorded: mesh.override_recorded,
                 // Issue #55: the resolution fields as they stand, so an edit is saved.
-                mesh_settings: mesh.settings_for_save(),
+                mesh_settings: without_derived(mesh.settings_for_save()),
                 material_point: mesh.material_point,
                 num_cores: mesh.cores.value,
                 disk_stamp: mesh.disk_stamp,
@@ -428,6 +428,17 @@ impl ProjectState {
     }
 }
 
+/// A base cell size or surface level taken from the geometry follows the geometry, which is
+/// compared itself.
+/// Filling it in (the first visit to the Mesh tab does) is not an edit of the project.
+fn without_derived(mut settings: MeshSettings) -> MeshSettings {
+    if settings.base_cell_size_derived {
+        settings.base_cell_size = None;
+        settings.base_cell_size_derived = false;
+    }
+    settings.surface_levels.retain(|level| !level.derived);
+    settings
+}
 /// A cheap fingerprint of every screen's project state, for per-frame edit detection: the
 /// imported mesh is represented by its revision counter and patch face lists by a fast word
 /// hash, so the cost does not grow with the mesh's triangle count the way cloning and
@@ -502,7 +513,7 @@ pub fn fingerprint(screens: Screens<'_>) -> u64 {
         transforms: &geometry.transforms,
         last_outcome: &mesh.last_outcome,
         override_recorded: mesh.override_recorded,
-        mesh_settings: mesh.settings_for_save(),
+        mesh_settings: without_derived(mesh.settings_for_save()),
         mesh_material_point: mesh.material_point,
         mesh_num_cores: mesh.cores.value,
         mesh_disk_stamp: mesh.disk_stamp,

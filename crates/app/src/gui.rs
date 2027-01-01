@@ -718,6 +718,113 @@ fn migrate_legacy_project(dir: &Path, name: &str) -> Result<(), ErrorBanner> {
     Ok(())
 }
 
+/// The key a Mesh Workspace pick scene is being built for, and its thread.
+type MeshPickJob = (
+    (u64, usize, usize),
+    std::thread::JoinHandle<crate::picking::PickScene>,
+);
+
+/// A project file at least this large is read on a background thread.
+const BACKGROUND_OPEN_BYTES: u64 = 2 * 1024 * 1024;
+
+/// What reading a project's files gives back.
+struct ProjectRead {
+    state: ProjectState,
+    saved_at: u64,
+    interrupted: bool,
+}
+
+enum ProjectReadError {
+    Shown(ErrorBanner),
+    /// The file failed its checksum: the banner offering a backup is the window's to build.
+    Damaged,
+}
+
+/// A project being read on its background thread.
+struct ProjectOpenJob {
+    dir: std::path::PathBuf,
+    name: String,
+    force_switch: bool,
+    handle: std::thread::JoinHandle<Result<ProjectRead, ProjectReadError>>,
+}
+
+/// BAS-08: everything opening a project does with its files, none of it with the window's
+/// state, so a large project is read on a background thread. `ours` says this window already
+/// holds the project's lock.
+fn read_project(dir: &Path, name: &str, ours: bool) -> Result<ProjectRead, ProjectReadError> {
+    migrate_legacy_project(dir, name).map_err(ProjectReadError::Shown)?;
+    let path = project_file_path(dir, name);
+    // Issue #149: a project another window holds open is not opened here — two windows
+    // saving the same file would overwrite each other. (A lock this window holds is its own.)
+    if !ours {
+        match project_store::lock::is_held(&path) {
+            Ok(false) => {}
+            Ok(true) => {
+                tracing::warn!("open refused: the project is open in another window");
+                return Err(ProjectReadError::Shown(ErrorBanner::new(
+                    format!(
+                        "Could not open project '{name}': it is open in another ORION \
+                             window."
+                    ),
+                    "Close it in that window, or open a different project. Nothing was \
+                         changed.",
+                    "Dismiss",
+                )));
+            }
+            Err(e) => return Err(ProjectReadError::Shown(lock_unreadable_banner(name, &e))),
+        }
+    }
+    // Epic czhzI0d (TOR-06-1nZkFiD): a roll-back or suppression the last session did not finish
+    // is undone before the project is read.
+    let interrupted =
+        crate::history_actions::recover_interrupted(dir, name).map_err(ProjectReadError::Shown)?;
+    let (state, saved_at) = match project_store::autosave::load_stamped::<ProjectState>(&path) {
+        Ok(found) => found,
+        // REL-10: a damaged file (checksum mismatch) is named as such, and the newest
+        // backup that reads whole is offered.
+        Err(e) if project_store::autosave::is_checksum_mismatch(&e) => {
+            tracing::error!("project file failed its checksum check");
+            return Err(ProjectReadError::Damaged);
+        }
+        // VER-18 / ARC-08: a file from a newer ORION is not read, so a save cannot drop
+        // the settings this build does not know.
+        Err(e) if project_store::autosave::newer_format(&e).is_some() => {
+            tracing::error!("project file refused: {e}");
+            return Err(ProjectReadError::Shown(newer_format_banner(name, &e)));
+        }
+        Err(e) => {
+            tracing::error!("project file could not be read: {e}");
+            // BAS-06: a file that is simply not there is said so, not as an OS error code.
+            let why = if e.kind() == std::io::ErrorKind::NotFound {
+                "its project file was not found".to_string()
+            } else {
+                format!("its project file could not be read ({e})")
+            };
+            return Err(ProjectReadError::Shown(ErrorBanner::new(
+                format!("Could not open project '{name}': {why}."),
+                "Use File > Open Project… to choose the project file.",
+                "Dismiss",
+            )));
+        }
+    };
+    // An opened project file is untrusted input (hand-edited or crafted) — validate before
+    // `apply` indexes into its mesh/patches or writes its patch names into a generated
+    // OpenFOAM dict (`meshing::case_writer`).
+    if let Err(problem) = state.validate() {
+        tracing::error!("project file rejected: {problem}");
+        return Err(ProjectReadError::Shown(ErrorBanner::new(
+            format!("Could not open project '{name}': the file is invalid — {problem}."),
+            "Use File > Open Project… to choose a different file.",
+            "Dismiss",
+        )));
+    }
+    Ok(ProjectRead {
+        state,
+        saved_at,
+        interrupted,
+    })
+}
+
 /// Epic czhzI0d: what a history action running on its background thread hands back — the
 /// snapshotter it borrowed, and what it did.
 struct HistoryJobDone {
@@ -766,6 +873,8 @@ struct OrionApp {
     /// UIX-36: what the Mesh Workspace view's pick scene was built from (mesh revision, patch
     /// count, topology pointer), and the input whose "Pick" button is armed there.
     mesh_pick_key: Option<(u64, usize, usize)>,
+    /// BAS-08: the Mesh Workspace pick scene of a large surface, being built for this key.
+    mesh_pick_job: Option<MeshPickJob>,
     mesh_pick_armed: Option<crate::picking::PickTarget>,
     /// UIX-36: what the last pick in the Mesh Workspace view did, or why it did nothing.
     mesh_pick_note: Option<String>,
@@ -831,6 +940,8 @@ struct OrionApp {
     history_job: Option<HistoryJob>,
     /// INT-07 / BAS-08: the CAD link being written on its background thread.
     cad_link_save: Option<std::thread::JoinHandle<()>>,
+    /// BAS-08: a large project being read before it is put on screen.
+    project_open: Option<ProjectOpenJob>,
     /// Epic czhzI0d: the snapshot count and size last read from the store, and when.
     snapshot_stats: Option<(Instant, usize, f64)>,
     last_state_edit_at: Option<Instant>,
@@ -1708,6 +1819,7 @@ impl OrionApp {
             previous_tab: None,
             viewport: MeshViewport::new(),
             mesh_pick_key: None,
+            mesh_pick_job: None,
             mesh_pick_armed: None,
             mesh_pick_note: None,
             mesh_query: None,
@@ -1739,6 +1851,7 @@ impl OrionApp {
             snapshotter: None,
             history_job: None,
             cad_link_save: None,
+            project_open: None,
             snapshot_stats: None,
             last_state_edit_at: None,
             interaction_active: false,
@@ -1936,7 +2049,7 @@ impl OrionApp {
                             app.geometry.recover_needs_initial_focus = true;
                         }
                         Ok(false) => {
-                            if let Err(banner) = app.load_project(dir, name) {
+                            if let Err(banner) = app.open_project_at(dir, name) {
                                 app.project_banner = Some(banner);
                             }
                         }
@@ -3782,75 +3895,75 @@ impl OrionApp {
     /// screen from it, and opens the project. On failure nothing is changed and the returned
     /// banner names the problem and the next action.
     fn load_project(&mut self, dir: &Path, name: &str) -> Result<(), ErrorBanner> {
-        migrate_legacy_project(dir, name)?;
+        let read = read_project(dir, name, self.holds_lock_of(dir, name));
+        self.apply_read_project(dir, name, read)
+    }
+
+    fn holds_lock_of(&self, dir: &Path, name: &str) -> bool {
         let path = project_file_path(dir, name);
-        // Issue #149: a project another window holds open is not opened here — two windows
-        // saving the same file would overwrite each other. (A lock this window holds is its own.)
-        let ours = self
-            .project_lock
+        self.project_lock
             .as_ref()
-            .is_some_and(|lock| lock.is_for(&path));
-        if !ours {
-            match project_store::lock::is_held(&path) {
-                Ok(false) => {}
-                Ok(true) => {
-                    tracing::warn!("open refused: the project is open in another window");
-                    return Err(ErrorBanner::new(
-                        format!(
-                            "Could not open project '{name}': it is open in another ORION \
-                             window."
-                        ),
-                        "Close it in that window, or open a different project. Nothing was \
-                         changed.",
-                        "Dismiss",
-                    ));
-                }
-                Err(e) => return Err(lock_unreadable_banner(name, &e)),
-            }
+            .is_some_and(|lock| lock.is_for(&path))
+    }
+
+    /// Opens a project from the window: a large one is read on a background thread (BAS-08), with
+    /// the window saying so and taking no input until it is on screen.
+    fn open_project_at(&mut self, dir: &Path, name: &str) -> Result<(), ErrorBanner> {
+        let size = std::fs::metadata(project_file_path(dir, name)).map_or(0, |m| m.len());
+        if size < BACKGROUND_OPEN_BYTES {
+            return self.load_project(dir, name);
         }
-        // Epic czhzI0d (TOR-06-1nZkFiD): a roll-back or suppression the last session did not finish
-        // is undone before the project is read.
-        let interrupted = crate::history_actions::recover_interrupted(dir, name)?;
-        let (state, saved_at) = match project_store::autosave::load_stamped::<ProjectState>(&path) {
-            Ok(found) => found,
-            // REL-10: a damaged file (checksum mismatch) is named as such, and the newest
-            // backup that reads whole is offered.
-            Err(e) if project_store::autosave::is_checksum_mismatch(&e) => {
-                tracing::error!("project file failed its checksum check");
-                return Err(self.damaged_project_banner(dir, name));
-            }
-            // VER-18 / ARC-08: a file from a newer ORION is not read, so a save cannot drop
-            // the settings this build does not know.
-            Err(e) if project_store::autosave::newer_format(&e).is_some() => {
-                tracing::error!("project file refused: {e}");
-                return Err(newer_format_banner(name, &e));
-            }
-            Err(e) => {
-                tracing::error!("project file could not be read: {e}");
-                // BAS-06: a file that is simply not there is said so, not as an OS error code.
-                let why = if e.kind() == std::io::ErrorKind::NotFound {
-                    "its project file was not found".to_string()
-                } else {
-                    format!("its project file could not be read ({e})")
-                };
-                return Err(ErrorBanner::new(
-                    format!("Could not open project '{name}': {why}."),
-                    "Use File > Open Project… to choose the project file.",
-                    "Dismiss",
-                ));
-            }
+        let ours = self.holds_lock_of(dir, name);
+        let (thread_dir, thread_name) = (dir.to_path_buf(), name.to_string());
+        self.project_open = Some(ProjectOpenJob {
+            dir: dir.to_path_buf(),
+            name: name.to_string(),
+            force_switch: self.force_switch,
+            handle: std::thread::spawn(move || read_project(&thread_dir, &thread_name, ours)),
+        });
+        Ok(())
+    }
+
+    /// Puts a project read in the background on screen once it has arrived.
+    fn poll_project_open(&mut self, ctx: &egui::Context) {
+        let Some(job) = self.project_open.take() else {
+            return;
         };
-        // An opened project file is untrusted input (hand-edited or crafted) — validate before
-        // `apply` indexes into its mesh/patches or writes its patch names into a generated
-        // OpenFOAM dict (`meshing::case_writer`).
-        if let Err(problem) = state.validate() {
-            tracing::error!("project file rejected: {problem}");
-            return Err(ErrorBanner::new(
-                format!("Could not open project '{name}': the file is invalid — {problem}."),
-                "Use File > Open Project… to choose a different file.",
-                "Dismiss",
-            ));
+        if !job.handle.is_finished() {
+            self.project_open = Some(job);
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+            return;
         }
+        let read = job.handle.join().unwrap_or_else(|_| {
+            Err(ProjectReadError::Shown(ErrorBanner::new(
+                ui_text::tr!("gui.open_read_failed", name = job.name),
+                ui_text::tr!("gui.open_read_failed_next"),
+                ui_text::tr!("gui.dismiss"),
+            )))
+        });
+        self.force_switch = job.force_switch;
+        // Only a failure is shown: a notice the switch itself raised stays.
+        if let Err(banner) = self.apply_read_project(&job.dir, &job.name, read) {
+            self.project_banner = Some(banner);
+        }
+        self.force_switch = false;
+    }
+
+    fn apply_read_project(
+        &mut self,
+        dir: &Path,
+        name: &str,
+        read: Result<ProjectRead, ProjectReadError>,
+    ) -> Result<(), ErrorBanner> {
+        let ProjectRead {
+            state,
+            saved_at,
+            interrupted,
+        } = match read {
+            Ok(read) => read,
+            Err(ProjectReadError::Damaged) => return Err(self.damaged_project_banner(dir, name)),
+            Err(ProjectReadError::Shown(banner)) => return Err(banner),
+        };
         // Issue #149: leaving another open project: its queued change-history edits go to its
         // own log first, or the open is refused with that project untouched (they would
         // otherwise be written to this project's log with the next flush).
@@ -4019,7 +4132,7 @@ impl OrionApp {
         let result = match parsed {
             Some((dir, name)) => {
                 let (dir, name) = (dir.to_path_buf(), name.to_string());
-                self.load_project(&dir, &name)
+                self.open_project_at(&dir, &name)
             }
             None => Err(ErrorBanner::new(
                 "Could not open this file: it is not a ORION project file.",
@@ -4228,6 +4341,7 @@ impl OrionApp {
             || self.history_trust.modal_open()
             || self.history_trust.convergence.modal_open()
             || self.history_job.is_some()
+            || self.project_open.is_some()
             || self.palette.open
     }
 
@@ -4254,6 +4368,14 @@ impl OrionApp {
         }
     }
 
+    /// Why a step that is not enabled is locked.
+    fn locked_step_reason(tab: usize) -> &'static str {
+        match tab {
+            2 => "Case Setup opens once the mesh passes its checks.",
+            _ => "Run & Monitor opens once the case is set up.",
+        }
+    }
+
     /// One frame of the whole window — everything `update()` does once the native menu is
     /// attached, so tests drive exactly this with synthetic input.
     fn ui_frame(
@@ -4263,6 +4385,7 @@ impl OrionApp {
     ) {
         self.poll_mesh_export(ctx);
         self.poll_case_import(ctx);
+        self.poll_project_open(ctx);
         if crate::session_end::take() {
             self.save_for_session_end();
         }
@@ -4544,9 +4667,7 @@ impl OrionApp {
                                     let state = states.get(i).map_or("", |s| s.label());
                                     let enabled = self.tab_enabled(i);
                                     let tip = match (enabled, &tab_shortcut) {
-                                        (false, _) => {
-                                            format!("{tab}: not available yet")
-                                        }
+                                        (false, _) => Self::locked_step_reason(i).to_string(),
                                         (true, Some(key)) => format!("{tab} ({key})"),
                                         (true, None) => tab.to_string(),
                                     };
@@ -4838,6 +4959,19 @@ impl OrionApp {
         self.flush_settled_state_history(ctx);
         self.drive_history_requests(ctx);
         self.track_case_file_writes();
+
+        if let Some(job) = &self.project_open {
+            egui::Window::new(ui_text::tr!("gui.opening_title"))
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+                .show(ctx, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(ui_text::tr!("gui.opening_reading", name = job.name));
+                    });
+                });
+        }
 
         // TOR-08-9pSr1Ek: the recovery prompt is drawn from here, over whichever tab is active.
         self.geometry.render_recover_modal(ctx);
@@ -5408,6 +5542,10 @@ impl eframe::App for OrionApp {
         if let Some(job) = self.history_job.take() {
             let _ = job.handle.join();
         }
+        // A project still being read may be undoing an interrupted history action: let it finish.
+        if let Some(job) = self.project_open.take() {
+            let _ = job.handle.join();
+        }
         self.flush_state_history();
         // INT-07: a link still unwritten, or being written, lands before the process ends.
         self.finish_cad_link_save();
@@ -5632,7 +5770,7 @@ impl OrionApp {
                 self.geometry.render_step_tolerance(ui);
                 match crate::recent_projects::render(ui, &self.recent_projects) {
                     Some(RecentAction::Open(entry)) => {
-                        self.project_banner = self.load_project(&entry.dir, &entry.name).err();
+                        self.project_banner = self.open_project_at(&entry.dir, &entry.name).err();
                     }
                     Some(RecentAction::Remove(entry)) => {
                         self.recent_projects.remove(&entry.dir, &entry.name);
@@ -5775,6 +5913,18 @@ impl OrionApp {
         if self.mesh_pick_key == Some(key) {
             return;
         }
+        if let Some((building, job)) = self.mesh_pick_job.take() {
+            if building == key {
+                if job.is_finished() {
+                    // A build that failed is not retried every frame.
+                    self.show_mesh_pick_scene(key, job.join().ok());
+                } else {
+                    self.mesh_pick_job = Some((building, job));
+                }
+                return;
+            }
+        }
+        let large = mesh.triangles.len() >= GeometryWorkspace::BACKGROUND_PICK_SCENE_TRIANGLES;
         let named: Vec<(String, Vec<u32>)> = self
             .geometry
             .patches
@@ -5782,10 +5932,30 @@ impl OrionApp {
             .iter()
             .map(|p| (p.name.clone(), p.face_indices.clone()))
             .collect();
+        // BAS-08: building the scene of a large surface takes seconds, so it runs on its own
+        // thread, and the view picks nothing until it arrives.
+        if large {
+            if let Some(shared) = self.geometry.shared_mesh() {
+                self.viewport.set_pick_scene(None);
+                let job = std::thread::spawn(move || {
+                    let cells = topology.map(crate::picking::CellScene::new);
+                    crate::picking::PickScene::new((*shared).clone(), &named, cells)
+                });
+                self.mesh_pick_job = Some((key, job));
+            }
+            return;
+        }
         let cells = topology.map(crate::picking::CellScene::new);
         let scene = crate::picking::PickScene::new(mesh.clone(), &named, cells);
-        self.viewport
-            .set_pick_scene(Some(std::sync::Arc::new(scene)));
+        self.show_mesh_pick_scene(key, Some(scene));
+    }
+
+    fn show_mesh_pick_scene(
+        &mut self,
+        key: (u64, usize, usize),
+        scene: Option<crate::picking::PickScene>,
+    ) {
+        self.viewport.set_pick_scene(scene.map(std::sync::Arc::new));
         self.viewport.clear_selection();
         self.mesh_pick_key = Some(key);
     }
@@ -7600,7 +7770,7 @@ impl OrionApp {
             return;
         }
         tracing::info!("damaged project file set aside; opening its newest backup");
-        self.project_banner = self.load_project(dir, name).err();
+        self.project_banner = self.open_project_at(dir, name).err();
     }
 
     /// REL-07: puts a kept version on screen exactly as it was written. It is an undoable
@@ -9166,7 +9336,7 @@ impl OrionApp {
             SwitchTarget::Open { dir, name } => {
                 // Only a failure is shown: the "saved, N edits not in the history" notice the
                 // switch itself raised stays.
-                if let Err(banner) = self.load_project(&dir, &name) {
+                if let Err(banner) = self.open_project_at(&dir, &name) {
                     self.project_banner = Some(banner);
                 }
             }
@@ -9761,10 +9931,7 @@ impl OrionApp {
         use crate::command_palette::CommandId as C;
         let imported = self.geometry.imported_mesh.is_some();
         match id {
-            C::GoToTab(tab) if !self.tab_enabled(tab) => Some(match tab {
-                2 => "Case Setup opens once the mesh passes its checks.",
-                _ => "Run & Monitor opens once the case is set up.",
-            }),
+            C::GoToTab(tab) if !self.tab_enabled(tab) => Some(Self::locked_step_reason(tab)),
             C::Run if !self.tab_enabled(3) => Some("Set up the case first."),
             C::Run if self.run_monitoring.is_running() => Some("A solver is already running."),
             C::Stop if !self.run_monitoring.is_running() => Some("No solver is running."),
@@ -10470,7 +10637,12 @@ pub fn window_note(ctx: &egui::Context) -> String {
             || "unknown size".to_string(),
             |r| format!("{}x{}", r.width(), r.height()),
         );
-        format!("window minimized: {:?}, {size}", viewport.minimized)
+        let minimized = match viewport.minimized {
+            Some(true) => "yes",
+            Some(false) => "no",
+            None => "unknown",
+        };
+        format!("window minimized: {minimized}, {size}")
     })
 }
 

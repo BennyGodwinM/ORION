@@ -1,0 +1,6 @@
+# Texts of the main window (gui.rs).
+dismiss = "Dismiss"
+opening_title = "Opening project"
+opening_reading = "Reading '{name}'…"
+open_read_failed = "Could not open project '{name}': reading it failed."
+open_read_failed_next = "Nothing was changed. Use File > Open Project… to try again."

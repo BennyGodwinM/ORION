@@ -22194,6 +22194,7 @@ mod graphics_contrast_scan;
 mod large_model;
 #[cfg(debug_assertions)]
 mod panel_options_audit;
+mod project_open;
 // BAS-09: every numeric field shows its unit.
 mod rebind_audit;
 mod run_pipeline_tests;
