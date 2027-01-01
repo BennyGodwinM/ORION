@@ -56,8 +56,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                            | Status      |
 |--------|-----|-----|------|-------------------------------------------|-------------|
-| ARC-01 | P0  | 0   | A    | Dependency scan of installer              | In progress |
-| ARC-02 | P0  | 1   | R    | Installer size measurement                | In progress |
+| ARC-01 | P0  | 0   | A    | Dependency scan of installer              | Passing     |
+| ARC-02 | P0  | 1   | R    | Installer size measurement                | Passing     |
 | ARC-03 | P0  | 0   | R    | 20 cold starts on reference machine       | Not started |
 | ARC-04 | P0  | 0   | R    | 5-million-triangle test mesh              | In progress |
 | ARC-05 | P0  | 3   | F+R  | Stub backend with scripted logs           | Passing     |
@@ -383,7 +383,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-14 | P2  | 9   | A    | Technical writer review                                                     | Passing (script over every shipped string stands in for the writer, see 7.4) |
 | UIX-15 | P1  | 9   | S    | Keyboard-only pitzDaily run and 100-screen focus audit                      | Passing     |
 | UIX-16 | P1  | 9   | S    | 20 main screens at 200 percent text scaling                                 | Passing     |
-| UIX-17 | P2  | 9   | A    | Accessibility scan of 20 main screens                                       | In progress |
+| UIX-17 | P2  | 9   | A    | Accessibility scan of 20 main screens                                       | In progress (names and roles on every button, field, tab and plot, see 7.4; panel dividers of the docking library still have none) |
 | UIX-18 | P1  | 9   | A    | Grey-scale screenshots of workflow bar, mesh report, residual plot          | Passing     |
 | UIX-19 | P1  | 9   | S    | Offline wiki open, page count, 20-term search. `crates/wiki` builds 306 files: 14 module and 114 term pages from `docs/wiki/glossary.csv` (.1, 0 missing); no edit control (.5, static test). Headless Chromium, `file://`, network blocked (`scripts/wiki_check.js`, Linux): opens in 103 ms (.2), slowest of 20 term searches 8.5 ms (.3), 0 of 304 pages fail (.4). The installer puts it in `{app}\help` (installer script test); the Windows installer workflow, which also checks the installed files, has not been run since | Passing |
 | UIX-20 | P1  | 9   | S    | Hover test on 200 links, link check. Slowest preview of 200 random links 68 ms in headless Chromium (.1, `scripts/wiki_check.js`); every link has a summary of 1 to 40 words and leads to a page (.2, .3, static test) | Passing |
@@ -396,7 +396,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-27 | P1  | 7   | S    | 20 settings, 20 rebound commands, 10 conflicts                              | Passing     |
 | UIX-28 | P1  | 7   | S    | Palette timing, 50 menu commands                                            | Passing     |
 | UIX-29 | P0  | 1   | A    | 1920 by 1080 screenshot, brand and icon licence scan                        | Passing     |
-| UIX-30 | P1  | 7   | A    | Theme switch on 3D view, plots, wiki; 20-screen scan                        | In progress |
+| UIX-30 | P1  | 7   | A    | Theme switch on 3D view, plots, wiki; 20-screen scan                        | Passing     |
 | UIX-31 | P1  | 1   | A    | Icon audit, 12 common icons, 5-user naming test                             | In progress (.1-.4 and .6 met by icon_set_audit and icon_scan; .5 naming test with 5 new users not run, see 7.4) |
 | UIX-32 | P0  | 1   | A    | Button audit, tooltip timing                                                | Passing     |
 | UIX-33 | P0  | 1   | A    | Command audit, 20 collapsed groups after restart                            | Passing |
@@ -404,7 +404,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-35 | P1  | 2   | S    | 10 known points, motorBike mesh refined to 10 million cells                 | In progress |
 | UIX-36 | P0  | 2   | S    | Unit cube and sphere, 6 pick modes, box select                              | Passing     |
 | UIX-37 | P1  | 1   | A    | Panel audit, 20-option search                                               | Passing     |
-| UIX-38 | P1  | 9   | S    | Clean install, size script                                                  | In progress |
+| UIX-38 | P1  | 9   | S    | Clean install, size script                                                  | Passing     |
 | UIX-39 | P1  | 9   | S    | Example manifests, network trace of a full session. | Passing (manifest check .1; network trace of 10 examples opened and 304 wiki pages, 0 requests, docs/verification/uix-39-network-trace.md) |
 | UIX-40 | P1  | 7   | S    | Scripted monitor removal, scale-change test on 100 and 150 percent monitors | Not started |
 | UIX-41 | P1  | 1   | S    | Source scan, test-language audit of 20 screens, non-ASCII path run          | In progress |
@@ -503,7 +503,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | INT-16 | P2  | 8a  | S    | Container image run                   | Passing     |
 | INT-17 | P1  | 7   | R    | Case with in-situ slices              | Passing     |
 | INT-18 | P1  | 7   | R    | Compressed vs plain case              | Passing     |
-| INT-19 | P0  | 9   | A    | About window licence list             | In progress |
+| INT-19 | P0  | 9   | A    | About window licence list             | Passing     |
 | INT-20 | P0  | 9   | A    | About window and installer notice     | Passing |
 | INT-21 | P1  | 8a  | I    | Two OpenFOAM installations            | Passing (the choice is kept per project, see 7.4) |
 | INT-22 | P0  | 9   | S    | pitzDaily with network off            | Passing |
@@ -521,16 +521,16 @@ A row with two codes, for example I+S, needs both tests to pass.
 | VER-05 | P0  | 9   | K    | 72-hour soak                                                                          | Not started |
 | VER-06 | P0  | 9   | R    | Reference machine                                                                     | Not started |
 | VER-07 | P0  | 9   | S    | Clean Windows 10 and 11                                                               | Not started |
-| VER-08 | P0  | 9   | S    | Uninstall with test projects                                                          | In progress |
+| VER-08 | P0  | 9   | S    | Uninstall with test projects                                                          | Passing     |
 | VER-09 | P1  | 9   | P    | Limit and out-of-range values                                                         | Passing (`ver_09_range_test`: 387 limit values refused 0, 1,315 out-of-range values accepted 0; scope in 7.4) |
 | VER-10 | P1  | 9   | S    | Usability test, 5 new users                                                           | Not started |
 | VER-11 | P0  | 0   | A    | Document script check                                                                 | Passing     |
 | VER-12 | P1  | 9   | A    | This traceability table                                                               | In progress (tests and modules per row in traceability-tests.md; rows with a gap not yet 0) |
 | VER-13 | P1  | 9   | A    | Release notes and known issues                                                        | Passing (KNOWN-ISSUES.md; the installer workflow refuses a tag without both documents) |
 | VER-14 | P2  | 9   | S    | Forced crash consent prompt                                                           | Passing     |
-| VER-15 | P0  | 9   | A    | Licence scan                                                                          | In progress |
+| VER-15 | P0  | 9   | A    | Licence scan                                                                          | Passing     |
 | VER-16 | P0  | 9   | A    | Windows signature check on installer and executables (certificate ordered in Phase 0) | Not started |
-| VER-17 | P1  | 9   | S    | Bad-signature update and rollback test                                                | In progress |
+| VER-17 | P1  | 9   | S    | Bad-signature update and rollback test                                                | Passing     |
 | VER-18 | P0  | 9   | S    | One project per earlier released version, backup check                                | Passing     |
 | VER-19 | P1  | 0   | A    | Two builds on two machines, checksum compare                                          | Passing     |
 | VER-20 | P1  | 9   | A    | Release check of example results per solver type and application                      | Passing     |
@@ -688,3 +688,9 @@ Choices made by a session that could not ask, so work could go on. Each can be r
 | ADV-26 | "A reference store separation case" and "the published path" are not named, nor how the path error is measured. | The Eglin wing/pylon/finned store (Heim, AEDC-TSR-91-P4, 1991) at Mach 0.95, with its captive trajectory as tabulated in Dere (M.Sc. thesis, Istanbul Technical University, 2025, tables 3.3 and 3.4). Path = centre of gravity; error = largest distance from the published centre of gravity at the published times after release, divided by the published travel from release to 0.33 s (3.85 ft); limit 10 percent, fixed before the runs. The run starts at the end of the ejector stroke (0.06 s) from the published state, inviscid, with pylon, nose, boattail and fin shapes read off drawings. Measured 3.37 percent (80k cells) and 2.68 percent (354k cells); gravity alone gives 19.4. Attitude is reported, not checked: pitch turns nose down after 0.12 s (-6.6 against +1.8 degrees at 0.33 s). | Measure the path as each axis separately, or include the attitude (pitch would fail); simulate the ejector stroke; use the exact AEDC geometry. |
 | ADV-28 | "A flexible flap test case" and "the reference" are not named. | The preCICE perpendicular flap (preCICE tutorials v202404.0) with the project's published OpenFOAM plus deal.II result as the reference (first swing 0.19912 m at 0.75 s), tolerance 5 percent on the first swing. Solid solver CalculiX through the CalculiX-preCICE adapter, so the solid code differs from the reference's. Measured -0.40 percent; later swings -1.5 and +0.3 percent. | Pick the Turek-Hron FSI3 benchmark instead (needs a finer, longer run). |
 | ADV-31 | "An open-source acoustic analogy tool" is not named, nor the observer distance. | ORION's own Ffowcs Williams-Hawkings integral (Farassat 1A, fixed surface, `post_processing::fwh`, MIT) on OpenFOAM's sampled surface data, since v2406 has none and libAcoustics is not kept up for v2406. Observer 100 radii out (10 m); amplitude by a sine fit after 3 start-up periods. Measured +0.48 percent, phase -0.002 rad. | Drive libAcoustics instead and compare. |
+| UIX-30 | The row asks for the 3D view, plots and wiki to follow the selected theme after a switch. The theme has been fixed to Dark since 22 December 2026 (see the UIX-23 row above). | Passing on the dark theme: a theme file that changes the surface colours is drawn on every screen with 0 surfaces left in the built-in colours (`test_uix_30_every_screen_follows_the_theme_in_use`), the 3D view repaints on the next frame, colour map legends keep 4.5:1 in both token sets, and the help wiki is now dark whatever the browser prefers (304 pages checked in Chromium set to prefer light). | If the light theme returns, restore the wiki's `prefers-color-scheme` block and re-run the scan on both. |
+| UIX-17 | The docking library draws the panel dividers and window edges itself and gives them no screen reader role or name; ORION cannot set one without a patched copy of the library. | UIX-17 stays In progress. Every control the accessibility scan lists, plus the 3D view, mesh preview, plots, panel tabs and tab close buttons, has a role and a name. | Patch `egui_dock` and `egui` (or upgrade to releases that name them), then count every focusable node in `accessibility_scan.rs`. |
+| ARC-01, ARC-02, UIX-38, VER-08 | The rows name a clean install and a size script; no Windows PC was used for them. | Passing on GitHub's Windows runner (`.github/workflows/installer.yml` on `develop`, 1 January 2027): 0 forbidden components in the setup and installed folders, the install is 66 MB (limit 300) ([run](https://github.com/BennyGodwinM/ORION/actions/runs/53073282811)), and uninstall removed every program file and kept the test project. The hover summaries, icons and fonts are compiled into `orion.exe` (about 39 MB), so UIX-38's four items cannot exceed that plus the 1.4 MB wiki (limit 60). | Repeat the checks on a Windows 10 or 11 PC; set the row back to In progress if one differs. |
+| VER-17 | The row names no way to start a roll-back. | `orion rollback` (new). Checked on GitHub's Windows runner on an installed ORION: a badly signed update is refused, a signed one installs, `orion rollback` restores every file and a project made before it opens. The test signs with a throwaway key. | Add a button to the update dialog if a command is not enough. |
+| INT-19, VER-15 | The pass criterion needs a reviewer to approve the licence list. | Not a session's choice: Benny approved the list on 1 January 2027 (the About window list in `crates/app/src/third_party_licences.txt`, with `docs/bill-of-materials.md`). | A new library with a licence not in the list needs a new approval. |
+

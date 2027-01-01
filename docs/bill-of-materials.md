@@ -72,4 +72,4 @@ on x86_64-pc-windows-msvc), with its version and licence expression. The list is
 --test third_party_licences` rebuilds it from `cargo metadata` and fails when the file is out
 of date; regenerate it with `ORION_UPDATE_LICENCES=1 cargo test -p spec-check --test
 third_party_licences` (on a non-Windows machine, run `cargo fetch` first). INT-19 also asks
-for a reviewer to approve the list.
+for a reviewer to approve the list. Benny approved it on 1 January 2027.
