@@ -348,12 +348,28 @@ fn starts_at_least(path: &Path, min_start: Option<f64>) -> bool {
     }
 }
 
-/// The latest run's candidate: the newest start-time folder (REL-15: a resume writes
-/// `<startTime>/` beside `0/`), then the most recently modified file in it (a re-run writes
+/// The latest run's candidate. F16 (full-app test): only files written within a few seconds of
+/// the newest are considered, so a run restarted from time 0 (writing `0/coefficient_0.dat`) no
+/// longer reads the stale later folder an older, diverged run left (its Cd of 1e193 went into
+/// the report). Among those, the newest start-time folder (REL-15: a resume writes
+/// `<startTime>/` beside `0/`), then the most recently modified file (a re-run writes
 /// `coefficient_0.dat` beside the old file), then the later path name, so the choice never
 /// depends on `read_dir` order.
 fn newest(candidates: impl Iterator<Item = Candidate>) -> Option<PathBuf> {
+    // Files written within a couple of seconds of the newest count as written together (file
+    // times are coarse on some disks, and one run can write several), and among those the
+    // newest start folder wins, as before.
+    const TOGETHER: std::time::Duration = std::time::Duration::from_secs(2);
+    let candidates: Vec<Candidate> = candidates.collect();
+    let latest = candidates.iter().filter_map(|c| c.modified).max();
+    let recent = |c: &Candidate| match (latest, c.modified) {
+        (Some(latest), Some(m)) => latest.duration_since(m).unwrap_or_default() <= TOGETHER,
+        (Some(_), None) => false,
+        (None, _) => true,
+    };
     candidates
+        .into_iter()
+        .filter(recent)
         .max_by(|a, b| {
             let (ta, tb) = (
                 start_of(&a.path).unwrap_or(f64::MIN),
@@ -396,6 +412,26 @@ impl MonitoredQuantity {
 
 #[cfg(test)]
 mod tests {
+    /// F16: a run restarted from time 0 writes `0/coefficient_0.dat` while an earlier run's
+    /// `125/coefficient.dat` is still there; the file written last is the one read.
+    #[test]
+    fn a_restart_from_zero_is_read_before_an_older_later_folder() {
+        let dir = std::env::temp_dir().join(format!("orion_fc_restart_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let old = dir.join("postProcessing/forceCoeffs1/125");
+        let new = dir.join("postProcessing/forceCoeffs1/0");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::create_dir_all(&new).unwrap();
+        std::fs::write(old.join("coefficient.dat"), "# old\n").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(2600));
+        std::fs::write(new.join("coefficient_0.dat"), "# new\n").unwrap();
+        assert_eq!(
+            find_force_coeffs_file(&dir),
+            Some(new.join("coefficient_0.dat"))
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
 
     /// MON-21.1 read stress test: a writer standing in for the solver appends 10,000 rows to

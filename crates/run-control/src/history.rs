@@ -196,8 +196,14 @@ pub fn solver_from_log(log_text: &str) -> Option<String> {
     let mut kept = Vec::new();
     while let Some(word) = words.next() {
         match word {
+            // The case path may hold spaces (a project named "Q4 check" showed as
+            // "simpleFoam check.case"): skip every word up to the next option.
             "-case" => {
-                words.next();
+                let mut rest = words.clone().peekable();
+                while rest.peek().is_some_and(|w| !w.starts_with('-')) {
+                    rest.next();
+                    words.next();
+                }
             }
             "-parallel" => {}
             w => kept.push(w),
@@ -647,5 +653,16 @@ mod tests {
         let json = r#"{"records":[{"id":"run-1","started_at":"x","status":"Converged","source":"Interactive","log_path":null}]}"#;
         let history: RunHistory = serde_json::from_str(json).unwrap();
         assert!(!history.records[0].locked);
+    }
+
+    #[test]
+    fn a_case_path_with_a_space_is_not_part_of_the_solver_name() {
+        let log = "Exec   : simpleFoam -parallel -case /tmp/Docs/Q4 check.case\n";
+        assert_eq!(solver_from_log(log).as_deref(), Some("simpleFoam"));
+        let log = "Exec   : foamRun -case /tmp/My case -solver incompressibleFluid\n";
+        assert_eq!(
+            solver_from_log(log).as_deref(),
+            Some("foamRun -solver incompressibleFluid")
+        );
     }
 }

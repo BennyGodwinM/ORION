@@ -21,6 +21,11 @@ pub const GROWTH_ITERATIONS: usize = 5;
 pub const GROWTH_FACTOR: f64 = 2.0;
 /// Residuals below this are not flagged (converged noise).
 pub const GROWTH_FLOOR: f64 = 1e-4;
+/// In a transient run a time step's initial residual measures the change over that step, so
+/// it climbs and falls as the flow develops: a healthy rhoPimpleFoam step case (OpenFOAM v2406)
+/// climbed to 0.66 in its start-up. Growth there is flagged only once the residual is back at
+/// the level of a first time step (the step's start field is nothing like its solution).
+pub const TRANSIENT_GROWTH_FLOOR: f64 = 1.0;
 /// The Courant number above which the warning is raised.
 pub const DEFAULT_COURANT_LIMIT: f64 = 1.0;
 
@@ -64,6 +69,8 @@ pub struct WarningTracker {
     /// Per field: the value at the start of the current climb, the last value, and how many
     /// iterations in a row it has risen.
     climbs: BTreeMap<String, (f64, f64, usize)>,
+    /// The run is transient (`TRANSIENT_GROWTH_FLOOR` applies).
+    transient: bool,
 }
 
 impl Default for WarningTracker {
@@ -79,7 +86,13 @@ impl WarningTracker {
             time: String::new(),
             warnings: Vec::new(),
             climbs: BTreeMap::new(),
+            transient: false,
         }
+    }
+
+    /// Sets whether the run is transient, so normal start-up growth is not flagged.
+    pub fn set_transient(&mut self, transient: bool) {
+        self.transient = transient;
     }
 
     /// The warnings raised so far, oldest first.
@@ -130,7 +143,7 @@ impl WarningTracker {
                         let message = ui_text::tr!(
                             "run_control.run_warnings.went_negative_minimum_at_time_and",
                             field = field,
-                            min = min,
+                            min = readable_number(min),
                             time = self.time
                         );
                         self.raise(WarningKind::NegativeValues, field, message);
@@ -157,7 +170,12 @@ impl WarningTracker {
                 *entry = (value, value, 0);
             }
             let (start, last, rises) = *entry;
-            if rises >= GROWTH_ITERATIONS && last >= GROWTH_FACTOR * start && last > GROWTH_FLOOR {
+            let floor = if self.transient {
+                TRANSIENT_GROWTH_FLOOR
+            } else {
+                GROWTH_FLOOR
+            };
+            if rises >= GROWTH_ITERATIONS && last >= GROWTH_FACTOR * start && last >= floor {
                 let message = ui_text::tr!(
                     "run_control.run_warnings.the_initial_residual_has_risen_for",
                     field = field,
@@ -169,6 +187,17 @@ impl WarningTracker {
                 self.raise(WarningKind::ResidualGrowth, field, message);
             }
         }
+    }
+}
+
+/// A value as a person reads it: plain when it is of ordinary size, else in e-notation (a
+/// diverging k went negative "minimum -36267300000000000000000000").
+fn readable_number(value: f64) -> String {
+    let magnitude = value.abs();
+    if magnitude != 0.0 && !(1e-3..1e6).contains(&magnitude) {
+        format!("{value:.3e}")
+    } else {
+        format!("{value}")
     }
 }
 
@@ -186,6 +215,18 @@ mod tests {
             fields: [("p".to_string(), p)].into(),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_transient_start_up_climb_is_not_flagged_but_a_climb_to_one_is() {
+        let mut tracker = WarningTracker::default();
+        tracker.set_transient(true);
+        for (i, p) in [0.02, 0.04, 0.08, 0.16, 0.32, 0.64].into_iter().enumerate() {
+            tracker.observe_sample(&sample(i as u32 + 1, p));
+        }
+        assert!(tracker.warnings().is_empty());
+        tracker.observe_sample(&sample(7, 1.2));
+        assert_eq!(tracker.warnings().len(), 1);
     }
 
     #[test]

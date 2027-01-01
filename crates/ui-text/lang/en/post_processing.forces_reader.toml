@@ -1,5 +1,5 @@
 no_forces_output_found_for_patch = "No forces output found for patch '{patch}': expected postProcessing/{patch}_forces/<time>/forces.dat (OpenFOAM 11) or force.dat + moment.dat (OpenFOAM v2406). {REWRITE_AND_RERUN}"
-rewrite_and_rerun = "Re-write the case in Case Setup (click Solve on its Review step), re-run it on Run & Monitor, then click Reload Results."
+rewrite_and_rerun = "Re-write the case in Case Setup (click Write case on its Review step), re-run it on Run & Monitor, then click Reload Results."
 the_direction_is_zero_enter_a = "The {name} direction is zero. Enter a direction with a non-zero component."
 the_drag_and_lift_directions_are = "The drag and lift directions are parallel. Enter a lift direction at right angles to the drag direction."
 system_controldict_could_not_be_read = "system/controlDict could not be read. {REWRITE_AND_RERUN}"

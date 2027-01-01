@@ -348,7 +348,7 @@ mod tests {
             unlocked(i);
             i.setup_started = true;
         };
-        assert!(with(&started).contains("press Solve"));
+        assert!(with(&started).contains("press Write case"));
         let solved = |i: &mut NextInputs| {
             started(i);
             i.setup_solved = true;

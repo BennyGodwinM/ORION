@@ -410,6 +410,9 @@ enum LeaveAction {
     Close,
     Open(PathBuf),
     NewProject,
+    /// F24 (full-app test): File > Import OpenFOAM Case… asks first, so Cancel leaves nothing
+    /// behind (the import used to write the new project before the question).
+    ImportCase,
 }
 
 #[derive(Clone, Copy)]
@@ -898,6 +901,10 @@ struct OrionApp {
     /// MSH-41: the Mesh Workspace's mesh statistics section.
     mesh_statistics: crate::screens::mesh_statistics::MeshStatistics,
     post_viewport: MeshViewport,
+    /// F19: what the Mesh view's surface was last built from (the model's data address and
+    /// triangle count, then each highlight overlay's and its colour), so it is rebuilt only
+    /// when that changes.
+    mesh_view_key: Option<Vec<usize>>,
     /// MON-13: the live field view on Run & Monitoring.
     live_view: crate::screens::post_processing::LiveFieldView,
     show_about: bool,
@@ -1235,6 +1242,8 @@ struct OrionApp {
     versions: crate::screens::project_versions::VersionsPanel,
     /// RUN-10: the user's run queue (Run & Monitoring).
     run_queue: crate::screens::run_queue::RunQueuePanel,
+    /// F22: the Run queue cases already written to the project's Run History.
+    queue_recorded: std::collections::HashSet<u64>,
     /// RUN-10: asks for a case folder to queue (a native folder picker; tests substitute one).
     queue_folder_dialog: Box<dyn FnMut() -> Option<PathBuf>>,
     /// PHY-17: asks for the previous case a mapped start maps from (a test replaces it).
@@ -1849,6 +1858,7 @@ impl OrionApp {
             mesh_query: None,
             mesh_statistics: Default::default(),
             post_viewport: MeshViewport::new(),
+            mesh_view_key: None,
             live_view: Default::default(),
             show_about: false,
             about_focused: false,
@@ -2034,6 +2044,7 @@ impl OrionApp {
             export_note: None,
             access_dir: None,
             run_queue: Default::default(),
+            queue_recorded: Default::default(),
             queue_folder_dialog: Box::new(|| {
                 rfd::FileDialog::new()
                     .set_title(ui_text::tr!("gui.choose_a_case_folder_to_queue"))
@@ -2713,10 +2724,10 @@ impl OrionApp {
     ///
     /// - The mesh: a state that describes a mesh run whose files have since been replaced (a
     ///   later re-mesh) is refused, because undo cannot bring back an earlier mesh.
-    /// - The Case Setup files: when `target` says the case was written ("Solve") but the files
+    /// - The Case Setup files: when `target` says the case was written ("Write case") but the files
     ///   on disk differ (a re-mesh replaced controlDict, fvSchemes, and fvSolution with their
     ///   meshing versions), they are written again from `target`'s Case Setup values — exactly
-    ///   what "Solve" writes — so Run starts a case that matches the screen.
+    ///   what "Write case" writes — so Run starts a case that matches the screen.
     fn restore_step(
         &mut self,
         target: ProjectState,
@@ -4474,6 +4485,10 @@ impl OrionApp {
         // is showing, so its plot, history record, and convergence never wait on S-04 being
         // open — and a convergence opens Post-Processing from wherever the user is.
         self.poll_active_run(ctx);
+        self.record_finished_queue_cases();
+        if self.geometry.poll_material_point() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        }
         self.drive_pipeline(ctx);
 
         // Keyboard & focus: a modal dialog disables every other control so Tab can only move
@@ -6143,6 +6158,13 @@ impl OrionApp {
         let populated = self.mesh.state == MeshScreenState::Populated;
         self.sync_mesh_pick_scene();
         let picking = self.viewport.pick_mode().is_some();
+        // F19 (full-app test): a case imported from OpenFOAM, or a mesh imported from gmsh, has
+        // no geometry surface, so the view draws the mesh's own boundary faces instead.
+        let boundary = if populated && self.geometry.imported_mesh.is_none() {
+            self.mesh.boundary_view()
+        } else {
+            None
+        };
         if populated
             || (!outlines.is_empty() && self.geometry.imported_mesh.is_some())
             || (picking && self.geometry.imported_mesh.is_some())
@@ -6156,14 +6178,31 @@ impl OrionApp {
                     hint = self.viewport.pick_mode().map_or("", |m| m.hint())
                 ));
             }
-            if let Some(mesh) = &self.geometry.imported_mesh {
-                self.viewport.set_mesh(mesh);
+            if let Some(mesh) = self.geometry.imported_mesh.as_ref().or(boundary.as_deref()) {
                 let overlays = if populated {
                     self.mesh.highlight_overlays()
                 } else {
                     Vec::new()
                 };
-                self.viewport.set_highlight_overlays(mesh, &overlays);
+                // F19: the surface and camera are set again only when the model or the
+                // highlighted cells change; setting them every frame threw away the user's
+                // zoom and pan and rebuilt every vertex each frame.
+                let surface_key = (mesh.vertices.as_ptr() as usize, mesh.triangles.len());
+                let key: Vec<usize> = [surface_key.0, surface_key.1]
+                    .into_iter()
+                    .chain(overlays.iter().flat_map(|(m, c)| {
+                        [m.vertices.as_ptr() as usize, m.triangles.len()]
+                            .into_iter()
+                            .chain(c.iter().map(|v| v.to_bits() as usize))
+                    }))
+                    .collect();
+                if self.mesh_view_key.as_ref().map(|k| (k[0], k[1])) != Some(surface_key) {
+                    self.viewport.set_mesh(mesh);
+                }
+                if self.mesh_view_key.as_ref() != Some(&key) {
+                    self.viewport.set_highlight_overlays(mesh, &overlays);
+                    self.mesh_view_key = Some(key);
+                }
             }
             self.viewport.ui(ui, render_state);
             self.apply_mesh_pick();
@@ -7565,6 +7604,34 @@ impl OrionApp {
         }
     }
 
+    /// F22 (full-app test): a case the Run queue finished (a study case, or a folder added to
+    /// the queue) is recorded in the open project's Run History, marked Headless with "Run
+    /// queue" as its source, like a headless sweep's cases. Before, study cases run from the
+    /// queue left no record.
+    fn record_finished_queue_cases(&mut self) {
+        let finished: Vec<run_control::sweep::CaseOutcome> = self
+            .run_queue
+            .queue
+            .entries()
+            .into_iter()
+            .filter_map(|e| {
+                let outcome = e.outcome?;
+                self.queue_recorded.insert(e.id).then_some(outcome)
+            })
+            .collect();
+        if finished.is_empty() {
+            return;
+        }
+        for case in &finished {
+            let record = crate::cli::headless_run_record(
+                case,
+                "queue",
+                ui_text::tr!("gui.run_queue_source"),
+            );
+            self.run_monitoring.record_headless_run(record);
+        }
+    }
+
     /// The clock every elapsed-time decision uses (`clock_offset` lets tests advance it).
     fn now(&self) -> Instant {
         Instant::now() + self.clock_offset
@@ -8810,7 +8877,7 @@ impl OrionApp {
         );
         // Re-meshing replaces Case Setup's controlDict/fvSchemes/fvSolution with the meshing
         // versions, so the case is no longer solvable as written: Run & Monitor stays disabled
-        // until the user runs Case Setup's "Solve" again (PR #56 review).
+        // until the user runs Case Setup's "Write case" again (PR #56 review).
         if case_rewritten {
             self.case_setup.solved = false;
         }
@@ -9580,6 +9647,18 @@ impl OrionApp {
         if self.case_import_rx.is_some() {
             return;
         }
+        if self.has_unsaved_changes() {
+            self.ask_about_unsaved(LeaveAction::ImportCase);
+        } else {
+            self.import_case_after_asking();
+        }
+    }
+
+    /// PRJ-06: the import itself, once the open project's unsaved changes were dealt with.
+    fn import_case_after_asking(&mut self) {
+        if self.case_import_rx.is_some() {
+            return;
+        }
         let Some((case, into)) = (self.case_import_dialog)() else {
             return;
         };
@@ -9689,6 +9768,7 @@ impl OrionApp {
             }
             LeaveAction::Open(path) => self.open_project_file(&path),
             LeaveAction::NewProject => self.open_new_project_dialog(),
+            LeaveAction::ImportCase => self.import_case_after_asking(),
         }
     }
 
@@ -9703,6 +9783,7 @@ impl OrionApp {
             LeaveAction::Close => ui_text::tr!("gui.closing_orion"),
             LeaveAction::Open(_) => ui_text::tr!("gui.opening_another_project"),
             LeaveAction::NewProject => ui_text::tr!("gui.starting_a_new_project"),
+            LeaveAction::ImportCase => ui_text::tr!("gui.importing_an_openfoam_case"),
         };
         let mut order = Vec::new();
         let mut choice = None;

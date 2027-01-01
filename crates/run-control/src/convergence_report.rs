@@ -74,6 +74,9 @@ pub struct ConvergenceReport {
     pub passes: bool,
     /// Why the verdict is fail, or what it could not check; empty for a clean pass.
     pub notes: Vec<String>,
+    /// A transient run: its residuals are per time step and its coefficients may oscillate by
+    /// nature, so the report shows them without a pass/fail verdict (`for_transient`).
+    pub transient: bool,
 }
 
 fn mean(v: &[f64]) -> f64 {
@@ -215,15 +218,39 @@ pub fn convergence_report(
         tolerance_percent,
         passes,
         notes,
+        transient: false,
     }
 }
 
 impl ConvergenceReport {
+    /// The report of a transient run: a time step's residuals say how far that step's inner
+    /// loop converged, not whether the run did, and an unsteady flow's coefficients vary by
+    /// nature. So there is no PASS/FAIL, the values are shown as information, and a note says
+    /// how to judge the run instead.
+    pub fn for_transient(mut self) -> Self {
+        self.transient = true;
+        self.passes = false;
+        self.notes =
+            vec![ui_text::tr!("run_control.convergence_report.transient_note").to_string()];
+        self
+    }
+
+    /// The verdict word: PASS, FAIL, or (transient) not judged.
+    pub fn verdict(&self) -> &'static str {
+        if self.transient {
+            ui_text::tr!("run_control.convergence_report.not_judged_transient")
+        } else if self.passes {
+            "PASS"
+        } else {
+            "FAIL"
+        }
+    }
+
     /// The report as text lines, verdict first.
     pub fn lines(&self) -> Vec<String> {
         let mut out = vec![ui_text::tr!(
             "run_control.convergence_report.convergence_verdict",
-            else_value = if self.passes { "PASS" } else { "FAIL" }
+            else_value = self.verdict()
         )];
         for r in &self.residuals {
             out.push(ui_text::tr!(
@@ -231,7 +258,9 @@ impl ConvergenceReport {
                 field = r.field,
                 final_value = format!("{:.3e}", r.final_value),
                 target = format!("{:.1e}", r.target),
-                tr = if r.passes {
+                tr = if self.transient {
+                    ui_text::tr!("run_control.convergence_report.last_time_step")
+                } else if r.passes {
                     "ok"
                 } else {
                     ui_text::tr!("run_control.convergence_report.above_target")
@@ -265,7 +294,9 @@ impl ConvergenceReport {
                 first_iteration = c.first_iteration,
                 last_iteration = c.last_iteration,
                 variation_percent = format!("{:.3}", c.variation_percent),
-                tr = if c.passes {
+                tr = if self.transient {
+                    ui_text::tr!("run_control.convergence_report.not_judged")
+                } else if c.passes {
                     "ok"
                 } else {
                     ui_text::tr!("run_control.convergence_report.above_tolerance")
@@ -403,6 +434,35 @@ mod tests {
         assert_eq!(
             estimate_iterative_error(&[1.0; 10]),
             IterativeError::TooShort
+        );
+    }
+
+    /// Q3 (full-app test): a transient run's report has no FAIL for start-up residuals.
+    #[test]
+    fn a_transient_report_is_not_judged() {
+        let last = ResidualSample {
+            iteration: 300,
+            fields: [("p".to_string(), 0.18), ("Ux".to_string(), 0.013)].into(),
+            ..Default::default()
+        };
+        let report = convergence_report(Some(&last), &ResidualTargets::default(), &[], 0.1);
+        assert!(!report.passes);
+        assert!(report.lines()[0].ends_with("FAIL"));
+        let report = report.for_transient();
+        let lines = report.lines();
+        assert!(
+            lines[0].ends_with("not judged (transient run)"),
+            "{lines:?}"
+        );
+        assert!(
+            lines
+                .iter()
+                .all(|l| !l.contains("FAIL") && !l.contains("above target")),
+            "{lines:?}"
+        );
+        assert!(
+            lines.iter().any(|l| l.contains("time history")),
+            "{lines:?}"
         );
     }
 }

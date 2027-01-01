@@ -466,17 +466,17 @@ Each entry gives the symptom, the cause and the fix. Where a message appears on 
 
 **Fix.** Enter a value.
 
-### 76. No edit buttons after Solve
+### 76. Changing the setup after Write case
 
 **Cause.** The screen shows `Case written — no manual dictionary edit required.`
 
-**Fix.** Undo (Ctrl+Z) or re-mesh reopens the wizard.
+**Fix.** Click **Edit setup** (or undo with Ctrl+Z) to open the wizard again, then click **Write case**.
 
 ### 77. Case values change after a re-mesh
 
 **Cause.** A re-mesh reopens the wizard.
 
-**Fix.** Review each step and solve again.
+**Fix.** Review each step and click **Write case** again.
 
 ## Run and Monitor (S-04)
 
@@ -630,7 +630,7 @@ Each entry gives the symptom, the cause and the fix. Where a message appears on 
 
 **Cause.** The run had no force function objects.
 
-**Fix.** Turn on **Monitor forces and moments**, **Solve**, **Run**.
+**Fix.** Turn on **Monitor forces and moments**, **Write case**, **Run**.
 
 ### 103. `No wall patches in this case …`
 
@@ -674,7 +674,7 @@ Each entry gives the symptom, the cause and the fix. Where a message appears on 
 
 **Cause.** The rebuilt values fail validation.
 
-**Fix.** Open Case Setup, fix, click Solve.
+**Fix.** Open Case Setup, fix, click **Write case**.
 
 ### 110. A row shows `Cannot be suppressed: <reason>`
 

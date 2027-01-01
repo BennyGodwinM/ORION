@@ -104,9 +104,9 @@ For a Case Setup edit the report is titled `Change #N suppressed — case rebuil
 
 | Text | Meaning |
 |---|---|
-| `Case Setup now holds the rebuilt values.` | The wizard values changed. The case files were not yet written, or Solve is still needed. |
+| `Case Setup now holds the rebuilt values.` | The wizard values changed. The case files were not yet written, or Write case is still needed. |
 | `The case dictionaries were rewritten with the rebuilt values.` | The case had been solved, and its files were rewritten. |
-| `The rebuilt case is not valid yet: <problem>` / `Open Case Setup to fix it, then click Solve to write the case.` | The values no longer validate, for example because a role is now missing. |
+| `The rebuilt case is not valid yet: <problem>` / `Open Case Setup to fix it, then click **Write case**.` | The values no longer validate, for example because a role is now missing. |
 | `Could not suppress change #N: the case cannot take the rebuilt values (<problem>).` | The suppression was not applied. |
 
 : Case Setup suppression report. {#tbl:25-4-procedure-suppress-a-change}

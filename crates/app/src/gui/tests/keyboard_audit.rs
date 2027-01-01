@@ -405,7 +405,7 @@ fn test_uix_15_the_workflow_from_geometry_to_result_needs_no_pointer() {
     k.fill_field("Turbulence intensity (%)", "5");
     k.press_button("Next");
     k.press_button("Next");
-    k.press_button("Solve");
+    k.press_button("Write case");
     assert!(
         k.app.case_setup.solved,
         "Solve through the keyboard: {:?}",

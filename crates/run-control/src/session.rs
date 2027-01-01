@@ -267,6 +267,8 @@ pub struct RunSession {
     pub converged_criterion_name: Option<String>,
     /// RUN-13: the optional divergence guard. Set directly after `start()` returns.
     pub divergence_guard: Option<crate::divergence::DivergenceGuard>,
+    /// RUN-13: the guard's watch on the log's continuity errors.
+    continuity_watch: crate::divergence::ContinuityWatch,
     /// RUN-13: why the guard stopped the run, once it has.
     pub diverged: Option<String>,
     /// RUN-11: the longest the solver may run (wall clock, from when it started solving);
@@ -1070,6 +1072,15 @@ pub fn reconstruct_args(case_dir_arg: String) -> Vec<String> {
     ]
 }
 
+/// F27 (full-app test): the arguments of a parallel transient run's `reconstructPar` —
+/// `-newTimes -case <case>`, every written time not yet at the case root. A transient run's
+/// written times are its history (the time slider and the animation step through them), and
+/// it writes at its write interval rather than every step, so all of them are rebuilt; with
+/// `-latestTime` the time slider showed 1 of 1 after a parallel transient run.
+pub fn transient_reconstruct_args(case_dir_arg: String) -> Vec<String> {
+    vec!["-newTimes".to_string(), "-case".to_string(), case_dir_arg]
+}
+
 /// Issue #79: the arguments of the recovery `reconstructPar` — `-time <t> -case <case>`: only
 /// the time the resume continues from is rebuilt at the case root before the `processor<N>`
 /// folders are archived.
@@ -1421,6 +1432,7 @@ impl RunSession {
             failure: None,
             convergence_criterion: None,
             divergence_guard: None,
+            continuity_watch: crate::divergence::ContinuityWatch::default(),
             diverged: None,
             wall_time_limit: None,
             solving_since: std::time::Instant::now(),
@@ -1672,7 +1684,11 @@ impl RunSession {
         match self.backend.start(
             &self.distribution,
             "reconstructPar",
-            &reconstruct_args(case_dir_arg),
+            &if self.is_transient() {
+                transient_reconstruct_args(case_dir_arg)
+            } else {
+                reconstruct_args(case_dir_arg)
+            },
         ) {
             Ok(()) => {
                 self.stage = Stage::Reconstructing;
@@ -1993,7 +2009,7 @@ impl RunSession {
         self.observe_warnings(&lines, &finished);
         self.check_residual_format();
         progressed |= !finished.is_empty();
-        let diverging = self.check_divergence(&finished);
+        let diverging = self.check_divergence(&lines, &finished);
         self.add_samples(finished);
         progressed |= self.poll_force_coeffs();
         progressed |= self.poll_field_min_max();
@@ -2101,14 +2117,15 @@ impl RunSession {
     /// RUN-13: when the guard is on and a new sample trips it, stops the solver at once (no
     /// final write: the fields are already bad) and records why. `finish_stop` then sets the
     /// bad times aside so the case resumes from the last good one.
-    fn check_divergence(&mut self, new: &[ResidualSample]) -> bool {
+    fn check_divergence(&mut self, lines: &[String], new: &[ResidualSample]) -> bool {
         let Some(guard) = self.divergence_guard else {
             return false;
         };
         if self.diverged.is_some() {
             return false;
         }
-        let Some(reason) = new.iter().find_map(|s| guard.check(s)) else {
+        let from_continuity = self.continuity_watch.feed(lines);
+        let Some(reason) = new.iter().find_map(|s| guard.check(s)).or(from_continuity) else {
             return false;
         };
         self.log_text.push_str(&ui_text::tr!(
@@ -2579,6 +2596,9 @@ impl RunSession {
                 "run_control.session.reconstructing_the_stopped_run_s_last"
             )),
             Stage::Decomposing => Some(ui_text::tr!("run_control.session.decomposing_the_case")),
+            Stage::Reconstructing if self.is_transient() => Some(ui_text::tr!(
+                "run_control.session.reconstructing_the_written_times"
+            )),
             Stage::Reconstructing => Some(ui_text::tr!(
                 "run_control.session.reconstructing_the_final_time"
             )),
@@ -2640,6 +2660,7 @@ impl RunSession {
     fn observe_warnings(&mut self, lines: &[String], finished: &[ResidualSample]) {
         self.warnings.feed_lines(lines);
         self.quantities.feed_lines(lines);
+        self.warnings.set_transient(self.is_transient());
         for sample in finished {
             self.warnings.observe_sample(sample);
         }
@@ -3575,6 +3596,14 @@ mod tests {
     }
 
     /// Issue #101: a parallel converged run whose solver missed its final write is stopped, and
+    /// F27: a transient run rebuilds every new written time; a steady one the final time only.
+    #[test]
+    fn a_transient_reconstruct_rebuilds_every_new_time() {
+        let t = transient_reconstruct_args("/c".into());
+        assert_eq!(t, ["-newTimes", "-case", "/c"]);
+        assert_eq!(reconstruct_args("/c".into())[0], "-latestTime");
+    }
+
     /// `reconstructPar` starts only once the stopped solver has ended — never while it may still
     /// be writing the processor folders.
     #[test]

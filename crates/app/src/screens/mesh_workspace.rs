@@ -315,6 +315,8 @@ pub struct MeshWorkspace {
     pub pick_request: Option<crate::picking::PickTarget>,
     /// The last run's `constant/polyMesh` topology, read on first need.
     topology: Option<Arc<PolyTopology>>,
+    /// F19: the boundary surface drawn for a mesh with no geometry, and the topology it is from.
+    boundary_view: Option<(Arc<PolyTopology>, Arc<TriangleMesh>)>,
 
     /// TOR-02-tJ0k0k0: the snappyHexMesh settings the last run wrote (resolution from
     /// `resolution`, layers edited here); a Suggested Fix changes these before re-meshing.
@@ -464,6 +466,7 @@ impl Default for MeshWorkspace {
             pick_armed: None,
             pick_request: None,
             topology: None,
+            boundary_view: None,
             mesh_settings: MeshSettings::default(),
             resolution: ResolutionPanel::default(),
             meshed_geometry: None,
@@ -1602,6 +1605,22 @@ impl MeshWorkspace {
             return None;
         }
         self.topology().ok()
+    }
+
+    /// F19 (full-app test): the mesh's boundary faces as a surface to draw, for a mesh with no
+    /// geometry surface (an imported OpenFOAM case or gmsh mesh). Each polygonal face is fanned
+    /// into triangles; the surface is built once per mesh read. `None` before a mesh is shown
+    /// or when it cannot be read.
+    pub fn boundary_view(&mut self) -> Option<Arc<TriangleMesh>> {
+        let topology = self.pick_topology()?;
+        if let Some((from, view)) = &self.boundary_view {
+            if Arc::ptr_eq(from, &topology) {
+                return Some(Arc::clone(view));
+            }
+        }
+        let view = Arc::new(boundary_surface(&topology));
+        self.boundary_view = Some((topology, Arc::clone(&view)));
+        Some(view)
     }
 
     /// MSH-41: the mesh's geometric directions (`quality_stats::geometric_directions`), all
@@ -6452,3 +6471,47 @@ mod refusal_tests {
 #[cfg(test)]
 #[path = "mesh_workspace_shells_tests.rs"]
 mod shells_tests;
+
+/// F19: `topology`'s boundary faces (every face after the internal ones, which are the faces
+/// that have a neighbour) fanned into triangles, over all of the mesh's points.
+pub fn boundary_surface(topology: &PolyTopology) -> TriangleMesh {
+    let vertices = topology
+        .points
+        .iter()
+        .map(|p| [p[0] as f32, p[1] as f32, p[2] as f32])
+        .collect();
+    let triangles = topology.faces[topology.neighbour.len().min(topology.faces.len())..]
+        .iter()
+        .flat_map(|face| {
+            (1..face.len().saturating_sub(1))
+                .map(move |i| [face[0] as u32, face[i] as u32, face[i + 1] as u32])
+        })
+        .collect();
+    TriangleMesh {
+        vertices,
+        triangles,
+    }
+}
+
+#[cfg(test)]
+mod boundary_surface_tests {
+    use super::*;
+
+    /// F19: two hexahedral cells side by side: one internal face, ten boundary quads, so
+    /// twenty triangles, none of them from the internal face.
+    #[test]
+    fn the_boundary_faces_are_fanned_into_triangles() {
+        let t = PolyTopology {
+            points: vec![[0.0; 3]; 12],
+            faces: std::iter::once(vec![100, 101, 102, 103])
+                .chain((0..10).map(|i| vec![i, i + 1, i + 2, i % 3]))
+                .collect(),
+            owner: vec![0; 11],
+            neighbour: vec![1],
+        };
+        let s = boundary_surface(&t);
+        assert_eq!(s.triangles.len(), 20);
+        assert!(s.triangles.iter().all(|t| t.iter().all(|&v| v < 100)));
+        assert_eq!(s.vertices.len(), 12);
+    }
+}

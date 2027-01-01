@@ -4,7 +4,7 @@ title: "S-03 Case Setup"
 
 # S-03 Case Setup {#sec:s03}
 
-The **Case Setup** tab (page heading `Case Setup`) is a four-step wizard. You say what each mesh patch is, give the flow conditions and the turbulence model, choose the numerical schemes, and click **Solve**. **Solve** writes the OpenFOAM case files. You never edit a dictionary by hand, though you can preview and edit the generated files on the Review step.
+The **Case Setup** tab (page heading `Case Setup`) is a four-step wizard. You say what each mesh patch is, give the flow conditions and the turbulence model, choose the numerical schemes, and click **Write case**. **Write case** writes the OpenFOAM case files. You never edit a dictionary by hand, though you can preview and edit the generated files on the Review step.
 
 ## Purpose
 
@@ -20,7 +20,7 @@ The **Case Setup** tab (page heading `Case Setup`) is a four-step wizard. You sa
 
 The **Case Setup** tab stays greyed out until the mesh passes the quality gate or you record an override on the Mesh screen. It never opens while a named patch has 0 faces in the mesh (Chapter 21).
 
-The screen is built from the actual patches found in `constant/polyMesh/boundary` of the case folder. If you re-mesh, the wizard keeps your values but **Run & Monitor** locks until you click **Solve** again, because meshing rewrote the case files.
+The screen is built from the actual patches found in `constant/polyMesh/boundary` of the case folder. If you re-mesh, the wizard keeps your values but **Run & Monitor** locks until you click **Write case** again, because meshing rewrote the case files.
 
 ## Anatomy
 
@@ -32,7 +32,7 @@ Every step has the same layout.
 
 1. A heading line: `Step N of 4 · <step name> · <solver family>`, for example `Steady incompressible RANS (simpleFoam)`.
 2. The step's fields, each with its label, its unit in the label, and its error message directly beneath it.
-3. The navigation buttons at the bottom: **Back** (from step 2 on) and **Next**. On step 4 the buttons are **Solve** and **Back**.
+3. The navigation buttons at the bottom: **Back** (from step 2 on) and **Next**. On step 4 the buttons are **Write case** and **Back**.
 
 The four steps are **Patch Roles**, **Boundary Conditions**, **Numerics** and **Review**.
 
@@ -41,8 +41,8 @@ The four steps are **Patch Roles**, **Boundary Conditions**, **Numerics** and **
 | State | What you see | How you leave it |
 |---|---|---|
 | **Empty** | The **Physics** section, then `Choose a solver family to begin.` and a list **Solver family** showing `Select a solver family`. | Choose a family from the list. Only families that fit the Physics answers are offered. |
-| **Populated** (steps 1 to 4) | The wizard. | Fill each step and click **Solve**. |
-| **Populated, solved** | Only the line `Case written — no manual dictionary edit required.` | See "After Solve". |
+| **Populated** (steps 1 to 4) | The wizard. | Fill each step and click **Write case**. |
+| **Populated, solved** | Only the line `Case written — no manual dictionary edit required.` | See "After Write case". |
 | **Error** | `Could not set up the case.`, one or more messages, and **Retry**. | Fix the cause and click **Retry**. |
 
 : The states. {#tbl:22-1-the-states}
@@ -77,7 +77,7 @@ Choosing the family reads the patch list from the mesh and starts the wizard on 
 
 If the patch list cannot be read: `The mesh's patch list (constant/polyMesh/boundary) could not be read. Re-run meshing on the Mesh Workspace, then click Retry.` Go to the Mesh screen, click **Re-mesh**, and come back.
 
-If **Solve** fails while writing files, the Error state lists the first problem. Click **Retry** to return to the Review step.
+If **Write case** fails while writing files, the Error state lists the first problem. Click **Retry** to return to the Review step.
 
 ## Step 1: Patch Roles
 
@@ -211,7 +211,7 @@ The list **Turbulence model** offers `kEpsilon` (the default), `kOmegaSST` and `
 
 ### Chemistry (reacting family) {#sec:s03-chemistry}
 
-A reacting case (`reactingFoam`) shows a **Chemistry** section under the flow inputs. It starts with the built-in one-step methane and air chemistry. To use your own, click **Import OpenFOAM chemistry...** and choose the `reactions` file and then the thermo file (`thermo.compressibleGas`), or click **Import CHEMKIN mechanism...** and choose the CHEMKIN mechanism, its thermodynamics file and a transport file in OpenFOAM's dictionary format; ORION converts them with the installation's `chemkinToFoam`. ORION checks the files before it takes them: every species needs a thermo entry, and the mechanism must hold `O2` and `N2`, because the inflow is the fuel mixed with air. An error is shown under the buttons and names the file, the problem and the fix; the chemistry stays as it was. After an import, **Fuel species** picks the fuel (methane when present, else hydrogen and other common fuels), the fuel mass fraction applies to it, and the case gets one mass-fraction file per species. **Reference flame chemistry** loads the one-step methane chemistry tuned to the published flame speed of 0.36 m/s; **Built-in chemistry** goes back to the start. Each change is one entry in the change history, and the case is written again by the next **Solve**.
+A reacting case (`reactingFoam`) shows a **Chemistry** section under the flow inputs. It starts with the built-in one-step methane and air chemistry. To use your own, click **Import OpenFOAM chemistry...** and choose the `reactions` file and then the thermo file (`thermo.compressibleGas`), or click **Import CHEMKIN mechanism...** and choose the CHEMKIN mechanism, its thermodynamics file and a transport file in OpenFOAM's dictionary format; ORION converts them with the installation's `chemkinToFoam`. ORION checks the files before it takes them: every species needs a thermo entry, and the mechanism must hold `O2` and `N2`, because the inflow is the fuel mixed with air. An error is shown under the buttons and names the file, the problem and the fix; the chemistry stays as it was. After an import, **Fuel species** picks the fuel (methane when present, else hydrogen and other common fuels), the fuel mass fraction applies to it, and the case gets one mass-fraction file per species. **Reference flame chemistry** loads the one-step methane chemistry tuned to the published flame speed of 0.36 m/s; **Built-in chemistry** goes back to the start. Each change is one entry in the change history, and the case is written again by the next **Write case**.
 
 ## Step 3: Numerics
 
@@ -245,7 +245,7 @@ A reacting case (`reactingFoam`) shows a **Chemistry** section under the flow in
 
 ## Step 4: Review
 
-![Step 4, Review, with the Solve button.](img/screens/s03-case-setup-step4-dark.png){#fig:s03-step4 width=90%}
+![Step 4, Review, with the Write case button.](img/screens/s03-case-setup-step4-dark.png){#fig:s03-step4 width=90%}
 
 *Source: ORION 0.1.0, dark theme. Values shown depend on the project and the OpenFOAM installation used.*
 
@@ -258,25 +258,25 @@ The Review step lists, for checking:
 - the line `Function objects: …`,
 - the solver controls (or time controls) and `SIMPLEC` or `Adjustable time step`: on or off.
 
-Under **Show advanced options (manual dictionary edits)** the step previews every file Solve will write. Choose a file, change its text under `Raw text of <file>` and click **Save edit**; the OpenFOAM dictionary syntax is checked first, and an error names the line (`Line 4: …`) and blocks the save. A saved edit replaces the generated file whenever the case is written, until you click **Revert to generated**. Edits are recorded in the change history and survive in the project.
+Under **Show advanced options (manual dictionary edits)** the step previews every file Write case will write. Choose a file, change its text under `Raw text of <file>` and click **Save edit**; the OpenFOAM dictionary syntax is checked first, and an error names the line (`Line 4: …`) and blocks the save. A saved edit replaces the generated file whenever the case is written, until you click **Revert to generated**. Edits are recorded in the change history and survive in the project.
 
-If any field in any step is invalid, the text `Solve is unavailable until every step is valid. Go Back and fix:` is shown with every error, and **Solve** is greyed out. Otherwise **Solve** is active.
+If any field in any step is invalid, the text `Write case is unavailable until every step is valid. Go Back and fix:` is shown with every error, and **Write case** is greyed out. Otherwise **Write case** is active.
 
 ### Procedure: write the case
 
-1. Click **Solve**.
+1. Click **Write case**.
 
 **Expected result.** The screen is replaced by `Case written — no manual dictionary edit required.` The **Run & Monitor** tab becomes available.
 
-## What Solve writes
+## What Write case writes
 
-Solve writes into the case folder (Chapter 26). The same case runs under both OpenFOAM releases, because the case carries both sets of files and each release ignores the other's. The same inputs always give byte-identical files. If you edited a case file outside ORION since the last Solve, the dialog **Overwrite edited case files?** names the files and asks first; **Cancel** is the default.
+**Write case** writes into the case folder (Chapter 26). The same case runs under both OpenFOAM releases, because the case carries both sets of files and each release ignores the other's. The same inputs always give byte-identical files. If you edited a case file outside ORION since the last Solve, the dialog **Overwrite edited case files?** names the files and asks first; **Cancel** is the default.
 
 The table shows the steady incompressible case with the **Standard** linear solvers and the **Robust** preset; other families, presets and controls change the values written.
 
 | File | Content |
 |---|---|
-| `system/controlDict` | Written by the meshing step: `endTime 1000`, `deltaT 1`, `writeInterval 1`, `stopAt endTime`. Solve adds the solver entry and the function objects. |
+| `system/controlDict` | Written by the meshing step: `endTime 1000`, `deltaT 1`, `writeInterval 1`, `stopAt endTime`. Write case adds the solver entry and the function objects. |
 | `system/fvSchemes` | Steady state; your gradient, divergence and Laplacian schemes. |
 | `system/fvSolution` | `GAMG` for `p` (tolerance 1e-6, relTol 0.1); `smoothSolver` for the other fields; both `SIMPLE` (v2406) and `PIMPLE` (OpenFOAM 11) blocks with `residualControl` from the residual targets of the Numerics step (defaults `p 1e-4`, `U 1e-5`, turbulence 1e-5) and the relaxation factors you set (defaults 0.3 for `p`, 0.7 for the equations). |
 | `0/U`, `0/p`, `0/k`, `0/epsilon` or `0/omega`, `0/nut` | Initial and boundary conditions from the roles and inputs. |
@@ -284,16 +284,17 @@ The table shows the steady incompressible case with the **Standard** linear solv
 | `constant/turbulenceProperties` and `constant/momentumTransport` | The RAS model. |
 | function objects in `controlDict` | `forces` and `forceCoeffs` when monitoring is on, plus the probes, residuals and other function objects you ticked. |
 
-: What Solve writes. {#tbl:22-11-what-solve-writes}
+: What Write case writes. {#tbl:22-11-what-solve-writes}
 
 Before every solver start, a preflight check reads the case as it is on disk, raw edits included. It refuses to start when a field the solver needs is missing from the start folder or has no `internalField`, a mesh patch has no `boundaryField` entry in a field, or `fvSchemes` lacks a section; the banner `The case cannot run yet: <problem>` names the field and patch and says `Fix it, then click Run again.`
 
-## After Solve
+## After Write case
 
-Once the case is written, the Case Setup screen shows only the confirmation line. There are no edit buttons on it. To change a value after Solve:
+Once the case is written, the Case Setup screen shows the confirmation line and an **Edit setup** button. To change a value after Write case:
 
-- Press Ctrl+Z. Undo steps back through the project's recorded steps, and the Solve step is one of them. When you land on a state before Solve, the wizard is open again. Undo is refused while a run or the mesher is using the files (Chapter 4).
-- Or re-mesh on the Mesh screen. That also resets Solve and reopens the wizard with your values in place.
+- Click **Edit setup**. The wizard opens again at the Review step with your values; the case files stay as they are until you click **Write case** again.
+- Or press Ctrl+Z. Undo steps back through the project's recorded steps, and the Write case step is one of them. When you land on a state before Write case, the wizard is open again. Undo is refused while a run or the mesher is using the files (Chapter 4).
+- Or re-mesh on the Mesh screen. That also resets Write case and reopens the wizard with your values in place.
 
 ::: note
 The History & Trust screen can also change Case Setup values, by suppressing a recorded edit (Chapter 25). It rewrites the case files from the rebuilt values.
@@ -301,7 +302,7 @@ The History & Trust screen can also change Case Setup values, by suppressing a r
 
 ## History: every edit is recorded
 
-Every completed edit to a Case Setup field is recorded in the change history as a field edit: the field name, the old value and the new value, with a UTC timestamp. The field names follow the labels on screen, for example `Patch role (<patch>)`, `Inlet velocity (m/s)`, `Turbulence intensity (%)`, `Turbulence length scale (m)`, `Kinematic viscosity (m^2/s)`, `Moment centre X` (and Y, Z), `Freestream density (kg/m^3)`, `Reference length`, `Reference area`, `Drag direction`, `Lift direction`, `Monitor forces and moments`, `Turbulence model`, the scheme and solver-control fields, and each raw dictionary edit. An edit is recorded when you finish editing a field (leave it, click **Next**/**Back**, or press **Solve**), not on every keystroke. Chapter 25 shows how to read and suppress these entries.
+Every completed edit to a Case Setup field is recorded in the change history as a field edit: the field name, the old value and the new value, with a UTC timestamp. The field names follow the labels on screen, for example `Patch role (<patch>)`, `Inlet velocity (m/s)`, `Turbulence intensity (%)`, `Turbulence length scale (m)`, `Kinematic viscosity (m^2/s)`, `Moment centre X` (and Y, Z), `Freestream density (kg/m^3)`, `Reference length`, `Reference area`, `Drag direction`, `Lift direction`, `Monitor forces and moments`, `Turbulence model`, the scheme and solver-control fields, and each raw dictionary edit. An edit is recorded when you finish editing a field (leave it, click **Next**/**Back**, or press **Write case**), not on every keystroke. Chapter 25 shows how to read and suppress these entries.
 
 ## Setup file and design-point file
 
@@ -334,7 +335,7 @@ The Run & Monitor screen runs the queued cases (Chapter 23). Parameter and matri
 - A reference area in m^2 when the project is in mm. Use mm^2: a 1 m^2 area is `1000000` mm^2.
 - A lift direction that is not perpendicular to drag.
 - Turning the flow with the drag direction. The inflow direction comes from the angle of attack and sideslip fields; the drag direction only affects the force coefficients (unless **Force axes follow the inflow** is on).
-- Expecting to edit the wizard after **Solve** without undoing.
+- Expecting to edit the wizard after **Write case** without undoing.
 
 ## Reference: all fields
 

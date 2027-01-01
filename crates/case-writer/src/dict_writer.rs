@@ -3464,7 +3464,7 @@ mod tests {
     }
 
     /// TOR-03-2PuprqL: Given a meshed case (controlDict present), When the wizard's values for a
-    /// steady incompressible RANS case are written (what "Solve" does), Then the case directory
+    /// steady incompressible RANS case are written (what "Write case" does), Then the case directory
     /// has a valid controlDict, fvSchemes, fvSolution, and boundary-condition files for BOTH
     /// OpenFOAM v2406 and OpenFOAM 11, And nothing in them needs a manual edit: every field
     /// file has an entry for every mesh patch, wall functions on walls, the right dimensions
@@ -3937,7 +3937,7 @@ mod tests {
         assert_eq!(
             errors[0].message,
             "The case has no system/controlDict. Generate the mesh on the Mesh Workspace \
-             first, then click Solve again."
+             first, then click Write case again."
         );
         assert!(!empty.exists());
 

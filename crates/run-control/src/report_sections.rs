@@ -124,6 +124,9 @@ fn log_samples(text: &str) -> Vec<crate::residual::ResidualSample> {
     let mut accumulator = crate::residual::ResidualAccumulator::default();
     let mut samples = accumulator.feed(&all);
     samples.extend(accumulator.finish());
+    // F17 (full-app test): a `Time = 0` block before the first solve and the one after the
+    // last write carry no residuals; listed, they were empty "0:" and "89:" rows.
+    samples.retain(|s| !s.fields.is_empty());
     samples
 }
 
@@ -361,6 +364,33 @@ mod tests {
         assert_eq!(series[0].1[0], [1.0, 0.02]);
         assert_eq!(series[1].1[19], [20.0, 0.5]);
         assert!(residual_series(&dir, None).is_empty());
+    }
+
+    /// F17: a time block with no residuals (before the first solve, after the last write) is
+    /// not listed as an empty row.
+    #[test]
+    fn time_blocks_without_residuals_are_not_listed() {
+        let dir = case("empty-rows");
+        let r = record(&dir, false);
+        let log = r.log_path.clone().unwrap();
+        let text = std::fs::read_to_string(&log).unwrap();
+        std::fs::write(
+            &log,
+            format!("Time = 0\n\n{text}Time = 21\n\nExecutionTime = 1 s\nEnd\n"),
+        )
+        .unwrap();
+        let lines = convergence_lines(&dir, Some(&r));
+        assert!(
+            lines
+                .iter()
+                .filter(|l| l.starts_with("    "))
+                .all(|l| !l.trim_end().ends_with(':')),
+            "{lines:#?}"
+        );
+        assert!(
+            lines.iter().any(|l| l.starts_with("    1: Ux")),
+            "{lines:#?}"
+        );
     }
 
     /// PST-14: setup, mesh and convergence values equal what is in the files; the history

@@ -66,7 +66,7 @@ The workflow bar at the top of the window has six tabs. They are meant to be use
 |---|---|---|
 | Geometry | S-01 | Import an STL or STEP surface, check it is watertight, name the patches, define the flow domain and refinement boxes. |
 | Mesh | S-02 | Set mesh resolution and boundary layers, generate the mesh, read the quality check. |
-| Case Setup | S-03 | Choose physics and solver family, assign patch roles, set flow conditions and turbulence model, choose numerical schemes, click Solve to write the case. Studies and templates live here too. |
+| Case Setup | S-03 | Choose physics and solver family, assign patch roles, set flow conditions and turbulence model, choose numerical schemes, click **Write case**. Studies and templates live here too. |
 | Run & Monitor | S-04 | Start, pause, stop, resume and re-run the solver; watch residuals and force coefficients; manage run history and the run queue. |
 | Post-Processing | S-05 | Inspect fields on cut planes, probe values, read force breakdowns, export results and a report. |
 | History & Trust | S-06 | Review every recorded change, suppress or roll back edits, run a mesh-convergence study, view the credibility record. |
@@ -87,7 +87,7 @@ The "S-nn" numbers come from the product's screen inventory and are used in some
 4. **Name the surface.** Select faces and use **Name as patch…**. Every surface you want to treat as a wall, or to refine, needs a patch name.
 5. **Define the domain.** Accept the default domain (10 chords upstream, 20 downstream) or change it. Check that the **Material point** is in the air, not inside the body.
 6. **Mesh.** On the Mesh tab, click **Mesh**. Read the Mesh Check table. If a check fails, use **Apply and Re-mesh** or **Override…** with a justification.
-7. **Set up the case.** On Case Setup, choose a solver family, walk through the four steps and click **Solve**. This writes the case files.
+7. **Set up the case.** On Case Setup, choose a solver family, walk through the four steps and click **Write case**. This writes the case files.
 8. **Run.** On Run & Monitor, click **Run**. Watch the residual plot. When the run converges, Post-Processing opens.
 9. **Inspect.** Add a cut plane, pick values, read the force breakdown, and click **Export Report…**.
 10. **Record trust.** On History & Trust, review the change history. Optionally run a mesh-convergence study and attach the credibility record to the report.

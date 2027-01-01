@@ -37,7 +37,7 @@ A core count of 1 meshes serially: `blockMesh`, `snappyHexMesh`, `checkMesh`.
 The stage switches under **snappyHexMesh stages** change this list: with **Castellated mesh** off only the `blockMesh` background mesh is made (**Snap to surface** and **Add boundary layers** then turn off too). **Convert to polyhedral cells (polyDualMesh)** runs `polyDualMesh` after meshing and before `checkMesh`, which then checks the polyhedra. **Write the mesh for ParaView (foamToVTK)** runs `foamToVTK` after the quality check.
 
 ::: warning
-Meshing deletes the previous mesh first: `constant/polyMesh` and the `processor<N>` folders of the case folder are removed before `blockMesh` runs. Any hand edit of those is lost. The Case Setup files (`controlDict`, `fvSchemes`, `fvSolution` and the fields) are replaced by the meshing versions, which is why Case Setup, and then Run & Monitor, lock again after a re-mesh until you click **Solve** a second time.
+Meshing deletes the previous mesh first: `constant/polyMesh` and the `processor<N>` folders of the case folder are removed before `blockMesh` runs. Any hand edit of those is lost. The Case Setup files (`controlDict`, `fvSchemes`, `fvSolution` and the fields) are replaced by the meshing versions, which is why Case Setup, and then Run & Monitor, lock again after a re-mesh until you click **Write case** a second time.
 :::
 
 ::: note
@@ -431,6 +431,6 @@ A mesh run records the resolution it used (base cell size, levels, near-surface 
 
 - Treating **Override…** as a fix. It only records a decision.
 - Raising levels to 8 or 9 on a large body. The mesh needs tens of millions of cells; the limit on shells is 50,000,000 cells.
-- Forgetting that re-meshing locks Case Setup. After re-meshing you must click **Solve** again.
+- Forgetting that re-meshing locks Case Setup. After re-meshing you must click **Write case** again.
 - Leaving the default material point inside or on the body.
 - Forgetting that **Set first layer** is a choice: until you click it, the calculator changes nothing.

@@ -499,7 +499,7 @@ normal: Use it before post-processing a compressed case.
 risk: It needs the disk space the plain files take.
 
 [run.divergence_guard] Stop if the run diverges
-what: A guard that stops the run when a residual grows past a limit.
+what: A guard that stops the run when a residual grows past a limit. It also stops it when the continuity error runs away (over 1 and a thousand times its earlier low).
 does: Stops the solver and keeps the last good time, so a diverging run does not use hours or fill the disk.
 normal: On, for almost every case.
 risk: Off lets a diverging run write huge or broken files until it crashes.
