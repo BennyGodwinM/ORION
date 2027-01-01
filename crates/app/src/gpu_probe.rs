@@ -22,7 +22,7 @@ impl Wake for ThreadWaker {
 }
 
 fn block_on<T>(future: impl Future<Output = T>) -> T {
-    let mut future = Box::pin(future);
+    let mut future = std::pin::pin!(future);
     let waker = Waker::from(Arc::new(ThreadWaker(std::thread::current())));
     let mut cx = Context::from_waker(&waker);
     loop {

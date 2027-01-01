@@ -78,7 +78,6 @@ pub struct StepLook<'a> {
 /// a filled accent pill. A step that cannot open yet takes no keyboard focus. The painted label
 /// is its own text shape so the step can be found by its name.
 pub fn step(ui: &mut egui::Ui, look: &StepLook, tip: &str) -> egui::Response {
-    crate::widgets::tool_button::record_drawn(look.icon, look.label, !look.compact);
     let visuals = ui.visuals().clone();
     let t = theme::tokens_for(&visuals);
     let label_font = egui::FontId::proportional(13.5);
@@ -139,6 +138,7 @@ pub fn step(ui: &mut egui::Ui, look: &StepLook, tip: &str) -> egui::Response {
         icon_rect
     };
     crate::widgets::tool_button::paint_icon_at(painter, look.icon, icon_rect, main);
+    crate::widgets::tool_button::record_drawn(look.icon, look.label, !look.compact, icon_rect);
     if !look.compact {
         let x = icon_rect.right() + 8.0;
         let label_pos = egui::pos2(
@@ -192,6 +192,25 @@ pub fn primary_button<'a>(ui: &egui::Ui, label: &'a str) -> egui::Button<'a> {
     let t = theme::tokens_for(ui.visuals());
     egui::Button::new(egui::RichText::new(label).color(theme::color32(t.on_accent)))
         .fill(theme::color32(t.accent))
+}
+
+/// [`primary_button`] with an icon before the label.
+pub fn primary_action(
+    ui: &mut egui::Ui,
+    icon: Icon,
+    label: &str,
+    add: impl FnOnce(&mut egui::Ui, egui::Button<'static>) -> egui::Response,
+) -> egui::Response {
+    let t = theme::tokens_for(ui.visuals());
+    let enabled = ui.is_enabled();
+    let color = enabled.then(|| theme::color32(t.on_accent));
+    crate::widgets::tool_button::with_icon(ui, icon, label, color, |ui, text| {
+        let mut button = egui::Button::new(text);
+        if enabled {
+            button = button.fill(theme::color32(t.accent));
+        }
+        add(ui, button)
+    })
 }
 
 /// A row of numbered steps for a wizard: the current one filled, finished ones marked "done" in
@@ -289,8 +308,19 @@ pub fn command_bar(ui: &mut egui::Ui, center_x: f32, width: f32, shortcut: &str)
             },
         ),
     );
+    crate::widgets::tool_button::overlay_icon(
+        painter,
+        Icon::Search,
+        egui::Rect::from_center_size(
+            rect.left_center() + egui::vec2(8.0 + ICON_SIZE / 2.0, 0.0),
+            egui::Vec2::splat(ICON_SIZE),
+        ),
+        // Behind a dialog egui fades it, so it starts from the brightest text (as the steps do).
+        theme::color32(if ui.is_enabled() { t.mid } else { t.ink }),
+        "Search commands",
+    );
     painter.text(
-        rect.left_center() + egui::vec2(10.0, 0.0),
+        rect.left_center() + egui::vec2(14.0 + ICON_SIZE, 0.0),
         egui::Align2::LEFT_CENTER,
         "Search or run a command…",
         egui::FontId::proportional(13.0),

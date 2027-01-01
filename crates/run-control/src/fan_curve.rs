@@ -133,8 +133,8 @@ pub fn compare(points: &[FanPoint], reference: &[(f64, f64)]) -> Result<Comparis
     let rows: Vec<Deviation> = points
         .iter()
         .filter_map(|p| {
-            let r = interpolate(reference, p.flow_m3_s)?;
-            (r.abs() > 1e-9).then(|| Deviation {
+            let r = interpolate(reference, p.flow_m3_s).filter(|r| r.abs() > 1e-9)?;
+            Some(Deviation {
                 flow_m3_s: p.flow_m3_s,
                 computed_pa: p.total_to_static_rise_pa,
                 reference_pa: r,

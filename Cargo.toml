@@ -10,6 +10,7 @@ members = [
     "crates/project-store",
     "crates/case-writer",
     "crates/run-control",
+    "crates/log-parser",
     "crates/change-history",
     "crates/post-processing",
     "crates/numerical-trust",

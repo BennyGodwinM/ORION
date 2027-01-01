@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 wsl2-bridge = { path = "../wsl2-bridge" }
+log-parser = { path = "../log-parser" }
 project-store = { path = "../project-store" }
 case-writer = { path = "../case-writer" }
 study = { path = "../study" }

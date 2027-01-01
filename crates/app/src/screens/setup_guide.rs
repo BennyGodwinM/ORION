@@ -8,6 +8,7 @@
 
 use crate::screens::openfoam_settings::{DetectionState, Listing};
 use crate::widgets::modal::{self, ModalFocus};
+use crate::widgets::tool_button::{self, Icon};
 
 pub const SETUP_GUIDE_TITLE: &str = "Set up OpenFOAM";
 pub const CHECK_AGAIN_LABEL: &str = "Check again";
@@ -169,8 +170,7 @@ impl SetupGuide {
                     egui::Button::new(CHECK_AGAIN_LABEL),
                 )
                 .on_hover_text("Look for OpenFOAM again");
-                let settings = ui
-                    .button(OPEN_SETTINGS_LABEL)
+                let settings = tool_button::action_button(ui, Icon::Settings, OPEN_SETTINGS_LABEL)
                     .on_hover_text("Choose the OpenFOAM installation yourself");
                 let not_now = ui
                     .button(NOT_NOW_LABEL)

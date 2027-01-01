@@ -4,8 +4,10 @@
 //! TOR-07-NFsnsuB / TOR-07-m4G4lEn / TOR-07-oj6yD5f.
 
 use crate::screens::post_processing::format_significant;
+use crate::widgets::a11y::ShowNamed;
 use crate::widgets::error_banner::ErrorBanner;
 use crate::widgets::modal::{self, ModalFocus};
+use crate::widgets::tool_button::{self, Icon};
 use numerical_trust::study::{
     planned_case_dirs, prepare_study_cancellable, run_study, CaseStatus, ConvergenceStudy,
     MeshLink, OutputQuantity, QuantityResult, RefinementRatio, StudyStore,
@@ -573,10 +575,18 @@ impl ConvergenceStudyPanel {
             let running = self.is_running();
             let start = ui
                 .push_id(open_button_id(), |ui| {
-                    crate::widgets::skippable::add_enabled_skippable(
+                    tool_button::with_icon(
                         ui,
-                        !running,
-                        egui::Button::new("New Convergence Study…"),
+                        Icon::New,
+                        "New Convergence Study…",
+                        None,
+                        |ui, text| {
+                            crate::widgets::skippable::add_enabled_skippable(
+                                ui,
+                                !running,
+                                egui::Button::new(text),
+                            )
+                        },
                     )
                     .on_hover_text(
                         "Run the case on finer and finer meshes to see how the result changes \
@@ -712,7 +722,7 @@ impl ConvergenceStudyPanel {
             .allow_scroll(false)
             .allow_drag(false)
             .include_x(0.0)
-            .show(ui, |plot_ui| {
+            .show_named(ui, "Convergence study plot", |plot_ui| {
                 let values: Vec<[f64; 2]> = plot.meshes.iter().map(|p| [p.h, p.value]).collect();
                 plot_ui.line(
                     egui_plot::Line::new(egui_plot::PlotPoints::from(values.clone()))

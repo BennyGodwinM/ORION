@@ -1,0 +1,9 @@
+[package]
+name = "log-parser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# The convergence criteria are the ones the case writer puts in fvSolution (one source).
+case-writer = { path = "../case-writer" }

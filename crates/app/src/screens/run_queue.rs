@@ -1,6 +1,7 @@
 //! RUN-10: the Run & Monitoring screen's "Run queue" panel: queue case folders, set each one's
 //! priority, change the order, cancel, and run them one after another.
 
+use crate::widgets::tool_button::{self, Icon};
 use run_control::queue::{Priority, QueueState, RunQueue};
 
 /// PHY-31: the most cases the queue may run at once.
@@ -214,8 +215,7 @@ impl RunQueuePanel {
                                 if keep.clicked() {
                                     self.confirm_stop = None;
                                 }
-                                if ui
-                                    .button("Stop it")
+                                if tool_button::action_button(ui, Icon::Stop, "Stop it")
                                     .on_hover_text(
                                         "Stop this case now; its results so far are kept",
                                     )
@@ -249,11 +249,13 @@ impl RunQueuePanel {
             }
             let has_queued = entries.iter().any(|e| e.state == QueueState::Queued);
 
-            let start = crate::widgets::skippable::add_enabled_skippable(
-                ui,
-                has_queued && !running,
-                egui::Button::new(START_LABEL),
-            )
+            let start = tool_button::with_icon(ui, Icon::Run, START_LABEL, None, |ui, text| {
+                crate::widgets::skippable::add_enabled_skippable(
+                    ui,
+                    has_queued && !running,
+                    egui::Button::new(text),
+                )
+            })
             .on_hover_text("Run the queued cases, as many at once as set below")
             .on_disabled_hover_text("Add a case first, or wait for the queue to finish");
             if start.clicked() {

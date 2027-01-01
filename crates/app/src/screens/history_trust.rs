@@ -35,6 +35,7 @@ use crate::theme;
 use crate::widgets::error_banner::ErrorBanner;
 use crate::widgets::modal::{self, ModalFocus};
 use crate::widgets::skippable::add_enabled_skippable;
+use crate::widgets::tool_button::{self, Icon};
 use change_history::{
     category, ChangeEntry, ChangeLog, DependencyConflict, SuppressOutcome, Suppressibility,
     PROJECT_EDIT_KIND,
@@ -453,7 +454,14 @@ fn row_ui(ui: &mut egui::Ui, input: &RowInput) -> RowOutput {
                                    hover: String| {
                         // A disabled control is drawn with a hover-only sense, so Tab steps
                         // over it (WCAG 2.1.1; #177).
-                        let response = add_enabled_skippable(ui, enabled, egui::Button::new(label))
+                        let response = if control == RowControl::UndoRollback {
+                            tool_button::with_icon(ui, Icon::Undo, label, None, |ui, text| {
+                                add_enabled_skippable(ui, enabled, egui::Button::new(text))
+                            })
+                        } else {
+                            add_enabled_skippable(ui, enabled, egui::Button::new(label))
+                        };
+                        let response = response
                             .on_hover_text(hover.clone())
                             .on_disabled_hover_text(hover);
                         responses.push((control, response));
@@ -2414,6 +2422,16 @@ mod czhzi0d_tests {
             "only the row of the rollback offers the undo"
         );
 
+        // UIX-31: the button carries the standard Undo symbol.
+        crate::widgets::tool_button::take_drawn_actions();
+        h.settle();
+        assert!(
+            crate::widgets::tool_button::take_drawn_actions()
+                .iter()
+                .any(|d| d.label == UNDO_ROLLBACK_BUTTON
+                    && d.icon == crate::widgets::tool_button::Icon::Undo),
+            "Undo rollback draws the Undo icon"
+        );
         h.click(shot.button(11, UNDO_ROLLBACK_BUTTON).center());
         assert_eq!(
             h.screen.pending_request,

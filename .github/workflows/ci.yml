@@ -49,6 +49,29 @@ jobs:
       - name: Test
         run: cargo test --workspace --no-fail-fast
 
+  # ARC-10: each of the six modules the architecture names builds and passes its tests on its
+  # own (no other workspace crate's code is built beyond its dependencies). Linux runners bill
+  # at 1x and none of these crates is Windows-only; the full Windows suite above still runs.
+  module-alone:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # geometry, meshing, case writer, job runner, log parser, viewer (mesh and field data).
+        module: [geometry, meshing, case-writer, run-control, log-parser, post-processing]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: module-${{ matrix.module }}
+      - name: Build ${{ matrix.module }} alone
+        run: cargo build -p ${{ matrix.module }} --all-targets
+      - name: Test ${{ matrix.module }} alone
+        run: cargo test -p ${{ matrix.module }} --no-fail-fast
+
   # GEO-02: the orion-step helper compiles OpenCASCADE from source (about 30-60 minutes the
   # first time, cached after), so it runs only when started by hand, not on every PR.
   step-helper:

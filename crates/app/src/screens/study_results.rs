@@ -5,7 +5,9 @@
 //! text: loading, empty (no study yet), error, and populated.
 
 use crate::study_results::{results_csv, series, StudyResults};
+use crate::widgets::a11y::ShowNamed;
 use crate::widgets::group::GroupExt;
+use crate::widgets::tool_button::{self, Icon};
 use egui::Ui;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -224,8 +226,7 @@ impl StudyResultsView {
                 let cancel = ui
                     .button("Cancel")
                     .on_hover_text("Keep the results as they are (Escape)");
-                let confirm = ui
-                    .button(REMAKE_CONFIRM_LABEL)
+                let confirm = tool_button::action_button(ui, Icon::Delete, REMAKE_CONFIRM_LABEL)
                     .on_hover_text("Make the cases again; the existing results are replaced");
                 buttons = Some((cancel, confirm));
             });
@@ -872,7 +873,7 @@ impl StudyResultsView {
                 )])
                 .y_axis_label(self.y.as_str())
                 .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
-                .show(ui, |plot| {
+                .show_named(ui, "Study results plot", |plot| {
                     let dark = plot.ctx().style().visuals.dark_mode;
                     for (i, s) in lines.iter().enumerate() {
                         if hidden.contains(&s.name) {
@@ -919,18 +920,22 @@ impl StudyResultsView {
                     .show(ui, |ui| {
                         use crate::study_results::SortKey;
                         let mut header = |ui: &mut Ui, text: &str, key: SortKey| {
-                            let arrow = match (self.sort == key, self.descending) {
-                                (true, false) => " ⏶",
-                                (true, true) => " ⏷",
-                                (false, _) => "",
+                            let add = |ui: &mut Ui, label: egui::WidgetText| {
+                                ui.add(egui::Button::new(label).frame(false))
                             };
-                            let clicked = ui
-                                .add(
-                                    egui::Button::new(
-                                        egui::RichText::new(format!("{text}{arrow}")).strong(),
-                                    )
-                                    .frame(false),
-                                )
+                            let response = match (self.sort == key, self.descending) {
+                                (true, descending) => {
+                                    let icon = if descending {
+                                        Icon::SortDescending
+                                    } else {
+                                        Icon::SortAscending
+                                    };
+                                    let color = Some(ui.visuals().strong_text_color());
+                                    tool_button::with_icon(ui, icon, text, color, add)
+                                }
+                                (false, _) => add(ui, egui::RichText::new(text).strong().into()),
+                            };
+                            let clicked = response
                                 .on_hover_text(format!("Sort the table by {text}"))
                                 .clicked();
                             if clicked {

@@ -12,9 +12,11 @@
 
 use crate::theme;
 use crate::viewport::MeshViewport;
+use crate::widgets::a11y::ShowNamed;
 use crate::widgets::error_banner::ErrorBanner;
 use crate::widgets::group::GroupExt;
 use crate::widgets::skippable::add_enabled_skippable;
+use crate::widgets::tool_button::{self, Icon};
 use geometry::mesh::TriangleMesh;
 use post_processing::axis_systems::AxisSystem;
 use post_processing::case_loader::{self, CaseLoadError, LoadedCase};
@@ -1657,8 +1659,8 @@ impl PostProcessing {
             } else {
                 PLAY_LABEL
             };
-            if ui
-                .button(play)
+            let icon = if self.playing { Icon::Pause } else { Icon::Run };
+            if tool_button::action_button(ui, icon, play)
                 .on_hover_text("Step through the stored times, or stop")
                 .clicked()
             {
@@ -5213,7 +5215,7 @@ impl PostProcessing {
                             )])
                             .y_axis_label(label.as_str())
                             .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
-                            .show(ui, |p| {
+                            .show_named(ui, "Line plot", |p| {
                                 p.line(
                                     egui_plot::Line::new(egui_plot::PlotPoints::from(
                                         points.clone(),

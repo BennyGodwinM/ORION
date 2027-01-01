@@ -10,4 +10,4 @@ emoji-icon-font	egui (epaint 0.28.1) default fonts	MIT	LICENCE-font-emoji-icon-f
 Inter font	Inter 4.0 (rsms/inter), assets/brand/fonts	OFL-1.1	LICENCE-font-inter-OFL.txt
 JetBrains Mono font	JetBrains Mono 2.304, assets/brand/fonts	OFL-1.1	LICENCE-font-jetbrains-mono-OFL.txt
 ORION logo, app icon and installer pictures	ORION (assets/brand)	ORION's own artwork	-
-ORION tool icons	ORION (drawn in code, crates/app/src/widgets/tool_button.rs)	ORION's own artwork	-
+ORION icon set	ORION (drawn in code, crates/app/src/widgets/tool_button.rs)	ORION's own artwork	-

@@ -8,6 +8,8 @@ name: Windows installer
 #   - VER-08: the installed orion.exe runs; uninstall removes every installed file but keeps a
 #     project the user made and %APPDATA%\ORION,
 #   - MIL-14: the software version description with the SHA-256 of each delivered file.
+#   - VER-17: a badly signed update is refused; after a signed one, `orion rollback` restores
+#     every file and the project made before the update still opens.
 #   - FAA-09: the tool qualification kit with the test results of this release.
 # The installer, the description and SHA256SUMS.txt are uploaded as the "orion-installer"
 # artifact; a pushed tag v<version> also publishes them as a GitHub release.
@@ -184,6 +186,66 @@ jobs:
           if ($LASTEXITCODE) { throw "dependency scan failed" }
           cargo run -q --release -p spec-check -- install-size $env:ORION_DIR
           if ($LASTEXITCODE) { throw "install size check failed" }
+
+      - name: VER-17 bad signature refused; update, then roll back and reopen the project
+        run: |
+          $dir = $env:ORION_DIR
+          cargo build --release -q -p release-update
+          if ($LASTEXITCODE) { throw "building orion-release failed" }
+          $tool = "$PWD\target\release\orion-release.exe"
+          # orion.exe is a Windows-subsystem program: pipe its output to wait for it.
+          function Orion { & "$dir\orion.exe" @args 2>&1 | Out-String }
+          # A project made by the installed version, with a note to read back later.
+          $work = "$env:RUNNER_TEMP\ver17"
+          Orion pipe-case "$work\case" --diameter 0.05 --length 1 --flow-rate 0.001 --fluid water | Write-Host
+          if ($LASTEXITCODE) { throw "pipe-case failed" }
+          New-Item -ItemType Directory -Force "$work\projects" | Out-Null
+          Orion import-case "$work\case" --into "$work\projects" --name pipe | Write-Host
+          if ($LASTEXITCODE) { throw "import-case failed" }
+          $project = (Get-ChildItem "$work\projects" -Recurse -Filter pipe.orion.json).DirectoryName
+          Orion note $project pipe --text "written before the update" | Write-Host
+          if ($LASTEXITCODE) { throw "note failed" }
+          function Hashes { Get-ChildItem $dir -File -Recurse | Where-Object { $_.FullName -notlike "$dir\.*" -and $_.Name -notlike '*.old' } | ForEach-Object { "$($_.FullName)=$((Get-FileHash $_.FullName).Hash)" } | Sort-Object }
+          $before = Hashes
+          # A newer package: a changed program (bytes appended), changed notes and one new file.
+          $pkg = "$work\package"
+          New-Item -ItemType Directory -Force $pkg | Out-Null
+          Copy-Item "$dir\orion.exe" $pkg
+          $f = [IO.File]::Open("$pkg\orion.exe", 'Append'); $f.Write([byte[]](1,2,3,4), 0, 4); $f.Close()
+          Set-Content "$pkg\RELEASE-NOTES.md" "notes of 9.9.9"
+          Set-Content "$pkg\NEW-IN-9.9.9.txt" "added by the update"
+          $env:ORION_RELEASE_KEY = ((& $tool keygen | Select-Object -First 1) -replace '^secret=', '')
+          $pub = (& $tool public-key | Out-String).Trim()
+          & $tool manifest $pkg 9.9.9 CHANGELOG.md
+          if ($LASTEXITCODE) { throw "manifest failed" }
+          # 1. A signature made with another key is refused and nothing changes.
+          $good = Get-Content "$pkg\manifest.sig" -Raw
+          $mine = $env:ORION_RELEASE_KEY
+          $env:ORION_RELEASE_KEY = ((& $tool keygen | Select-Object -First 1) -replace '^secret=', '')
+          & $tool manifest $pkg 9.9.9 CHANGELOG.md
+          $env:ORION_RELEASE_KEY = $mine
+          & $tool apply $pkg $dir 0.0.1 $pub
+          if ($LASTEXITCODE -eq 0) { throw "an update with a bad signature was installed" }
+          if (Compare-Object $before (Hashes)) { throw "a refused update changed the install folder" }
+          Set-Content "$pkg\manifest.sig" $good -NoNewline
+          & $tool manifest $pkg 9.9.9 CHANGELOG.md
+          # 2. The signed update installs.
+          & $tool apply $pkg $dir 0.0.1 $pub
+          if ($LASTEXITCODE) { throw "the signed update did not install" }
+          if (-not (Compare-Object $before (Hashes))) { throw "the update changed nothing" }
+          # 3. The installed ORION rolls itself back and reads the project again.
+          $out = Orion rollback
+          Write-Host $out
+          if ($LASTEXITCODE -or $out -notmatch 'restored v0\.0\.1') { throw "orion rollback failed" }
+          $diff = Compare-Object $before (Hashes)
+          if ($diff) { throw "roll-back left differences: $($diff.InputObject -join ', ')" }
+          $note = Orion note $project pipe
+          Write-Host $note
+          if ($LASTEXITCODE -or $note -notmatch 'written before the update') { throw "the project did not open after the roll-back" }
+          # Leave the folder as the installer made it, for the uninstall check.
+          Remove-Item "$dir\orion.exe.old" -Force -ErrorAction SilentlyContinue
+          $global:LASTEXITCODE = 0
+          "Bad signature refused; update to 9.9.9 installed; orion rollback restored every file; the project opened."
 
       - name: VER-08 uninstall keeps user projects and settings
         run: |

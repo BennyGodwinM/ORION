@@ -10,7 +10,9 @@ First run of the Windows-only checks on a real Windows PC.
   solver. It has more memory than that definition (16 GB) and no WSL2.
 - Installer checks and timings: the `orion-installer` artifact of the Windows installer workflow
   (run 51548336991), whose source tree equals `develop` at 12fb76d7. SHA-256 sums matched.
-- Tests and GPU checks: `develop` at 12fb76d7 built on the PC (gnullvm toolchain, rust-lld).
+- Tests and GPU checks: `develop` at 12fb76d7 built on the PC (gnullvm toolchain, rust-lld). `develop`
+  then moved to dca9d83d while this run was being written up; it was merged in, the BAS-08
+  checks above ran on the merged tree, and so did the suite again (see below).
 
 ## Results
 
@@ -21,23 +23,24 @@ First run of the Windows-only checks on a real Windows PC.
 | UIX-38.1 wiki, hover summaries, icons, fonts | 60 MB or less | 1.40 MB | Pass |
 | VER-08 per-user install and uninstall | projects kept, no program files left | 14 of 14 project files unchanged; program folder, Start menu shortcut and uninstall entry gone; `%APPDATA%\ORION` kept | Pass |
 | ARC-03.1 start to first drawn frame, 20 starts | median under 2.0 s | 2.22 s (2.09 to 2.67 s). These are warm starts; a cold start would be slower | **Fail** |
-| ARC-04.1 5,006,456 triangles, 1920 x 1080 | 30 frames per second or more | 263 (GPU test, with the window's device limits) | Pass in the test; not yet seen on screen |
+| ARC-04.1 5,006,456 triangles, 1920 x 1080 | 30 frames per second or more | 263 to 299 (GPU test, with the window's device limits) | Pass in the test; not yet seen on screen |
 | ARC-09.1 working set after 10 idle minutes | 250 MB or less | 202 MB with a small pipe project. Just after opening: 745 MB with 3 million triangles, 1.1 GB with 5 million | Open (project size) |
-| MON-10.1 5-million-point history | 60 frames per second or more | 903 to 1,106 | Pass |
+| MON-10.1 5-million-point history | 60 frames per second or more | 807 to 1,123 (2 runs) | Pass |
 | MON-20.2 10-million-cell view | 30 frames per second or more | 1,965 (full), 3,907 (low quality) | Pass |
 | GEO-16 10-million-triangle STL | load under 20 s, frames 33 ms | load 5.8 s, median frame 2.2 ms of the app's own work | Pass |
 | GEO-14.1 clip plane on 5,242,880 triangles | 16.7 ms | 2.2 ms mean CPU part | Pass (CPU part) |
-| BAS-08.1 slowest frame while a 10-million-triangle view is prepared | under 50 ms | 113 ms (GEO-16 run) | **Fail** |
+| BAS-08.1 `frame_time_audit`, release build: 1M-triangle import, meshing, solving | under 50 ms | slowest 22, 4 and 16 ms (3 runs) | Pass at this size |
+| BAS-08.1 slowest frame while a 10-million-triangle view is prepared (GEO-16 run) | under 50 ms | 92 to 133 ms (5 runs) | **Fail** |
 | REL-04 frames while a 752 MB project autosaves | under 50 ms | 12.8 ms | Pass |
 | PRJ-03 2 GB case branch | under 10 s | 0.02 s (hard links) | Pass |
 | VER-04 1,000 editing kills (Windows process stop) | whole project every time | 1,000 of 1,000; worst loss 79 ms | Pass |
 
-The whole test suite passed on the PC with the fix below: 3,056 tests, 224 ignored (they need
-WSL2, Linux tools or an explicit opt-in). Two licence checks need `cargo fetch` and no
-`CARGO_ENCODED_RUSTFLAGS`. Two screen tests
-(`test_s05_frames_after_load_do_no_file_io_or_recomputation` and
-`test_tor_05_vvxfhwy_force_breakdown_lists_every_patch_and_total_matching_forces_output`) failed
-once in a repeat run and passed in the full run and five times alone: they are timing-sensitive.
+The whole test suite passed on the PC with the fix below, on the tree with `develop` dca9d83d
+merged in: 3,071 tests, 225 ignored (they need WSL2, Linux tools or an explicit opt-in). The
+licence and font checks ran without `CARGO_ENCODED_RUSTFLAGS`, which `cargo metadata` rejects.
+Two screen tests (`test_s05_frames_after_load_do_no_file_io_or_recomputation` and
+`test_tor_05_vvxfhwy_force_breakdown_lists_every_patch_and_total_matching_forces_output`) have
+each failed in one full run and passed in another and five times alone: they are timing-sensitive.
 The UIX-15, 16, 23, 24 and 25 tests are part of the suite and passed; their 200 % text size and
 theme reports are simulated, not the real Windows settings.
 

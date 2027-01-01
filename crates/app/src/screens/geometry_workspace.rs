@@ -3606,6 +3606,11 @@ impl GeometryWorkspace {
         };
         let size = egui::vec2(ui.available_width().clamp(200.0, 480.0), 150.0);
         let (response, painter) = ui.allocate_painter(size, egui::Sense::click_and_drag());
+        crate::widgets::a11y::name_control(
+            &response,
+            egui::accesskit::Role::Canvas,
+            "Mesh preview",
+        );
         let Some(bbox) = self.mesh_bounding_box() else {
             return;
         };
