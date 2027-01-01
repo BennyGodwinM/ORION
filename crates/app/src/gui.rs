@@ -10515,7 +10515,7 @@ pub fn run(app_data: Option<std::path::PathBuf>, backend: ExecutionBackend) {
         }
     };
 
-    let _ = eframe::run_native(
+    let started = eframe::run_native(
         APP_ID,
         native_options(),
         Box::new(move |cc| {
@@ -10535,6 +10535,32 @@ pub fn run(app_data: Option<std::path::PathBuf>, backend: ExecutionBackend) {
             Ok(Box::new(app))
         }),
     );
+    if let Err(error) = started {
+        tracing::error!(
+            "Could not open the ORION window: {error}. Update the graphics driver, or set WGPU_BACKEND to vulkan and start ORION again."
+        );
+        // ARC-03: a computer without Direct3D 12 gets the other interfaces.
+        let graphics = matches!(error, eframe::Error::Wgpu(_));
+        if graphics
+            && cfg!(windows)
+            && std::env::var_os(crate::viewport::BACKEND_VARIABLE).is_none()
+        {
+            restart_with_other_graphics();
+        }
+    }
+}
+
+/// Starts ORION again, with the same arguments, asking for Vulkan or OpenGL.
+fn restart_with_other_graphics() {
+    let restarted = std::env::current_exe().and_then(|program| {
+        std::process::Command::new(program)
+            .args(std::env::args_os().skip(1))
+            .env(crate::viewport::BACKEND_VARIABLE, "vulkan,gl")
+            .spawn()
+    });
+    if let Err(error) = restarted {
+        tracing::error!("Could not start ORION again: {error}. Start it yourself.");
+    }
 }
 
 mod layouts;

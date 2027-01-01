@@ -58,7 +58,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|-------------------------------------------|-------------|
 | ARC-01 | P0  | 0   | A    | Dependency scan of installer              | Passing     |
 | ARC-02 | P0  | 1   | R    | Installer size measurement                | Passing     |
-| ARC-03 | P0  | 0   | R    | 20 cold starts on reference machine       | In progress (Windows reference machine, 31 December: median of 20 warm starts 2.22 s, limit 2.0 s) |
+| ARC-03 | P0  | 0   | R    | 20 cold starts on reference machine       | In progress (Windows reference machine, 31 December: median of 20 warm starts 2.22 s, limit 2.0 s; the window now asks for Direct3D 12 only, about 1.93 s in a 7-start trial, to be re-measured) |
 | ARC-04 | P0  | 0   | R    | 5-million-triangle test mesh              | In progress (Windows, RTX 3070 Ti: 5 million triangles at 263 frames per second in the ARC-04.1 GPU test; not yet seen on screen) |
 | ARC-05 | P0  | 3   | F+R  | Stub backend with scripted logs           | Passing     |
 | ARC-06 | P0  | 0   | I    | pitzDaily and stub backend                | Passing     |
@@ -78,7 +78,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | BAS-05 | P0  | 1   | S    | Scripted shortcut test                     | Passing     |
 | BAS-06 | P0  | 1   | F    | 20 injected faults                         | Passing     |
 | BAS-07 | P0  | 1   | I    | Stub backend with long operations          | Passing     |
-| BAS-08 | P0  | 1   | R    | Profiler during import, meshing, solving   | In progress (Windows release build: slowest frame 22 ms import of 1M triangles, 4 ms meshing, 16 ms solving; one 92 to 133 ms frame on a 10M-triangle import; limit 50 ms; see 7.4) |
+| BAS-08 | P0  | 1   | R    | Profiler during import, meshing, solving   | In progress (Windows release build: slowest frame 22 ms import of 1M triangles, 4 ms meshing, 16 ms solving; one 92 to 133 ms frame on a 10M-triangle import; limit 50 ms; the model is no longer copied on the screen thread, worst frame here 180 to 41 ms, to be re-measured; see 7.4) |
 | BAS-09 | P0  | 1   | U    | SI to Imperial conversion table            | Passing (every numeric field shows its unit, `test_bas_09_every_numeric_field_shows_its_unit`; conversion, `test_bas_09_*`; see 7.4) |
 | BAS-10 | P0  | 1   | U    | 30 invalid-input cases                     | Passing     |
 | BAS-11 | P1  | 1   | I    | Log rotation at 100 MB                     | Passing     |
