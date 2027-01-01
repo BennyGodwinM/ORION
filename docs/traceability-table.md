@@ -56,15 +56,15 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                            | Status      |
 |--------|-----|-----|------|-------------------------------------------|-------------|
-| ARC-01 | P0  | 0   | A    | Dependency scan of installer              | In progress |
-| ARC-02 | P0  | 1   | R    | Installer size measurement                | In progress |
-| ARC-03 | P0  | 0   | R    | 20 cold starts on reference machine       | Not started |
-| ARC-04 | P0  | 0   | R    | 5-million-triangle test mesh              | In progress |
+| ARC-01 | P0  | 0   | A    | Dependency scan of installer              | Passing |
+| ARC-02 | P0  | 1   | R    | Installer size measurement                | Passing |
+| ARC-03 | P0  | 0   | R    | 20 cold starts on reference machine       | In progress (Windows reference machine, 31 December: median of 20 warm starts 2.22 s, limit 2.0 s) |
+| ARC-04 | P0  | 0   | R    | 5-million-triangle test mesh              | In progress (Windows, RTX 3070 Ti: 5 million triangles at 263 frames per second in the ARC-04.1 GPU test; not yet seen on screen) |
 | ARC-05 | P0  | 3   | F+R  | Stub backend with scripted logs           | Passing     |
 | ARC-06 | P0  | 0   | I    | pitzDaily and stub backend                | Passing     |
 | ARC-07 | P0  | 2   | S    | pitzDaily exported to plain WSL terminal  | Passing     |
 | ARC-08 | P1  | 1   | I    | Project file round trip, version N to N+1 | Passing (spec in docs/project-file-format.md; version 0 files round trip with no value lost, see 7.4) |
-| ARC-09 | P1  | 1   | R    | Idle project open for 10 minutes          | In progress (Linux, 10 minutes idle: 175 MB with an 8-triangle project, 514 MB with a 358,800-triangle surface; not measured on Windows, see 7.4) |
+| ARC-09 | P1  | 1   | R    | Idle project open for 10 minutes          | In progress (Windows, 31 December: 202 MB after 10 idle minutes with a small project; 1.1 GB with a 5-million-triangle surface open) |
 | ARC-10 | P1  | 0   | U+I  | Per-module build in CI                    | In progress |
 
 ### 2.2 Baseline Behavior (BAS)
@@ -78,7 +78,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | BAS-05 | P0  | 1   | S    | Scripted shortcut test                     | Passing     |
 | BAS-06 | P0  | 1   | F    | 20 injected faults                         | Passing     |
 | BAS-07 | P0  | 1   | I    | Stub backend with long operations          | Passing     |
-| BAS-08 | P0  | 1   | R    | Profiler during import, meshing, solving   | In progress |
+| BAS-08 | P0  | 1   | R    | Profiler during import, meshing, solving   | In progress (Windows: one 113 ms frame while a 10-million-triangle view is prepared) |
 | BAS-09 | P0  | 1   | U    | SI to Imperial conversion table            | Passing (every numeric field shows its unit, `test_bas_09_every_numeric_field_shows_its_unit`; conversion, `test_bas_09_*`; see 7.4) |
 | BAS-10 | P0  | 1   | U    | 30 invalid-input cases                     | Passing     |
 | BAS-11 | P1  | 1   | I    | Log rotation at 100 MB                     | Passing     |
@@ -327,7 +327,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MON-07 | P1  | 7   | I    | Scripted log with min and max          | Passing     |
 | MON-08 | P0  | 7   | I    | Converging and diverging scripted logs | Passing     |
 | MON-09 | P0  | 2   | R    | 1-hour run with 20 variables           | Passing     |
-| MON-10 | P1  | 7   | R    | 5-million-point history                | In progress |
+| MON-10 | P1  | 7   | R    | 5-million-point history                | Passing |
 | MON-11 | P0  | 2   | S    | Cursor value check                     | Passing     |
 | MON-12 | P1  | 7   | S    | CSV row count check                    | Passing     |
 | MON-13 | P0  | 7   | S    | motorBike cut plane during run         | Passing     |
@@ -404,7 +404,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-35 | P1  | 2   | S    | 10 known points, motorBike mesh refined to 10 million cells                 | In progress |
 | UIX-36 | P0  | 2   | S    | Unit cube and sphere, 6 pick modes, box select                              | Passing     |
 | UIX-37 | P1  | 1   | A    | Panel audit, 20-option search                                               | Passing     |
-| UIX-38 | P1  | 9   | S    | Clean install, size script                                                  | In progress |
+| UIX-38 | P1  | 9   | S    | Clean install, size script                                                  | Passing |
 | UIX-39 | P1  | 9   | S    | Example manifests, network trace of a full session. | Passing (manifest check .1; network trace of 10 examples opened and 304 wiki pages, 0 requests, docs/verification/uix-39-network-trace.md) |
 | UIX-40 | P1  | 7   | S    | Scripted monitor removal, scale-change test on 100 and 150 percent monitors | Not started |
 | UIX-41 | P1  | 1   | S    | Source scan, test-language audit of 20 screens, non-ASCII path run          | In progress |
@@ -521,7 +521,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | VER-05 | P0  | 9   | K    | 72-hour soak                                                                          | Not started |
 | VER-06 | P0  | 9   | R    | Reference machine                                                                     | Not started |
 | VER-07 | P0  | 9   | S    | Clean Windows 10 and 11                                                               | Not started |
-| VER-08 | P0  | 9   | S    | Uninstall with test projects                                                          | In progress |
+| VER-08 | P0  | 9   | S    | Uninstall with test projects                                                          | Passing |
 | VER-09 | P1  | 9   | P    | Limit and out-of-range values                                                         | Passing (`ver_09_range_test`: 387 limit values refused 0, 1,315 out-of-range values accepted 0; scope in 7.4) |
 | VER-10 | P1  | 9   | S    | Usability test, 5 new users                                                           | Not started |
 | VER-11 | P0  | 0   | A    | Document script check                                                                 | Passing     |
