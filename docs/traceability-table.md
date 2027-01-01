@@ -58,7 +58,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|-------------------------------------------|-------------|
 | ARC-01 | P0  | 0   | A    | Dependency scan of installer              | Passing     |
 | ARC-02 | P0  | 1   | R    | Installer size measurement                | Passing     |
-| ARC-03 | P0  | 0   | R    | 20 cold starts on reference machine       | In progress (Windows reference machine, 31 December: median of 20 warm starts 1.69 and 1.72 s in two series on a local build of `develop` 321ba61b, limit 2.0 s; not yet timed: cold starts, and the installer build of that commit) |
+| ARC-03 | P0  | 0   | R    | 20 cold starts on reference machine       | Passing (Windows reference machine, 1 January: median of 20 cold starts 0.91 s, 0.64 to 1.06 s, limit 2.0 s; "cold" is a cleared Windows file cache, not a restart, which the owner accepted; local release build, not the installer build) |
 | ARC-04 | P0  | 0   | R    | 5-million-triangle test mesh              | Passing (Windows, RTX 3070 Ti: 5 million triangles at 263 to 299 frames per second in the ARC-04.1 GPU test, and drawn and turned on screen on 1 January) |
 | ARC-05 | P0  | 3   | F+R  | Stub backend with scripted logs           | Passing     |
 | ARC-06 | P0  | 0   | I    | pitzDaily and stub backend                | Passing     |

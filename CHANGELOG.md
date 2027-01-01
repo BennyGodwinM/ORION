@@ -13,6 +13,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - Languages (UIX-41): all on-screen text, messages and command-line help are in language files (`crates/ui-text/lang`). A new language is a folder of those files, picked with `ORION_LANG`; `ORION_LANG=longer` shows a test language 40 percent longer than English (see `docs/ui-text.md`).
 
 ### Fixed
+- ORION starts about a second sooner: preparing the command-line help no longer takes most of the time before the window opens (ARC-03).
 - Opening a large project no longer freezes the window (5 s with 5 million triangles): it is read in the background behind an "Opening project" box (BAS-08).
 - The first visit to the Mesh tab with a large surface no longer pauses the window for over a second (BAS-08).
 - Only looking at the Mesh tab no longer marks a saved project as having unsaved changes (BAS-02).
