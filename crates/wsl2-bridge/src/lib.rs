@@ -532,6 +532,7 @@ pub const OPENFOAM_PROGRAM_MISSING_EXIT_CODE: i32 = 121;
 pub const OPENFOAM_ENV_SCRIPT: &str = concat!(
     r#"__sf_env="$1"; shift; __sf_argv=("$@"); set --; if [ ! -f "$__sf_env" ]; then printf '%s\n' "OpenFOAM environment file '$__sf_env' was not found in this WSL2 distribution: the chosen OpenFOAM installation is missing. Install it again, or choose another installation, then run again." >&2; exit 120; fi; . "$__sf_env"; if ! command -v -- "${__sf_argv[0]}" >/dev/null 2>&1; then printf '%s\n' "OpenFOAM program '${__sf_argv[0]}' was not found after loading '$__sf_env': the OpenFOAM installation is incomplete. Reinstall it in full, or choose another installation, then run again." >&2; exit 121; fi; "#,
     space_free_case_link!(),
+    // not-ui-text: shell code bash runs; the PID line is read by ORION, not by a user.
     r#"printf '%s %s\n' __ORION_PID__ "$$" >&2; exec "${__sf_argv[@]}""#
 );
 

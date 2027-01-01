@@ -348,24 +348,35 @@ fn starts_at_least(path: &Path, min_start: Option<f64>) -> bool {
     }
 }
 
-/// The latest run's candidate: the most recently modified file (the running or last run writes
-/// it: a resume writes `<startTime>/` beside `0/`, a re-run `coefficient_0.dat` beside the old
-/// file, and a run restarted from 0 writes in `0/` while an older run's later folder is left),
-/// then the newest start-time folder, then the later path name, so the choice never depends on
-/// `read_dir` order.
+/// The latest run's candidate. F16 (full-app test): only files written within a few seconds of
+/// the newest are considered, so a run restarted from time 0 (writing `0/coefficient_0.dat`) no
+/// longer reads the stale later folder an older, diverged run left (its Cd of 1e193 went into
+/// the report). Among those, the newest start-time folder (REL-15: a resume writes
+/// `<startTime>/` beside `0/`), then the most recently modified file (a re-run writes
+/// `coefficient_0.dat` beside the old file), then the later path name, so the choice never
+/// depends on `read_dir` order.
 fn newest(candidates: impl Iterator<Item = Candidate>) -> Option<PathBuf> {
+    // Files written within a couple of seconds of the newest count as written together (file
+    // times are coarse on some disks, and one run can write several), and among those the
+    // newest start folder wins, as before.
+    const TOGETHER: std::time::Duration = std::time::Duration::from_secs(2);
+    let candidates: Vec<Candidate> = candidates.collect();
+    let latest = candidates.iter().filter_map(|c| c.modified).max();
+    let recent = |c: &Candidate| match (latest, c.modified) {
+        (Some(latest), Some(m)) => latest.duration_since(m).unwrap_or_default() <= TOGETHER,
+        (Some(_), None) => false,
+        (None, _) => true,
+    };
     candidates
+        .into_iter()
+        .filter(recent)
         .max_by(|a, b| {
             let (ta, tb) = (
                 start_of(&a.path).unwrap_or(f64::MIN),
                 start_of(&b.path).unwrap_or(f64::MIN),
             );
-            // F16 (full-app test): the file written last is the current run's. Ordered by start
-            // folder first, a run restarted from time 0 read the stale folder an earlier,
-            // diverged run left at a later start time (its Cd of 1e193 went into the report).
-            a.modified
-                .cmp(&b.modified)
-                .then_with(|| ta.total_cmp(&tb))
+            ta.total_cmp(&tb)
+                .then_with(|| a.modified.cmp(&b.modified))
                 .then_with(|| a.path.cmp(&b.path))
         })
         .map(|c| c.path)
@@ -412,7 +423,7 @@ mod tests {
         std::fs::create_dir_all(&old).unwrap();
         std::fs::create_dir_all(&new).unwrap();
         std::fs::write(old.join("coefficient.dat"), "# old\n").unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(1100));
+        std::thread::sleep(std::time::Duration::from_millis(2600));
         std::fs::write(new.join("coefficient_0.dat"), "# new\n").unwrap();
         assert_eq!(
             find_force_coeffs_file(&dir),
