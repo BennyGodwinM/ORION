@@ -739,6 +739,20 @@ impl RunSignal {
             }
         )
     }
+    /// A run whose results are worth opening: converged, or finished at its end time. A
+    /// transient run never meets residual targets, so it ends Finished; a steady run that
+    /// used all its iterations ends Finished too. Both wrote their final fields, and the run
+    /// line and the report still say they did not converge.
+    fn inspectable(&self) -> bool {
+        self.converged()
+            || matches!(
+                self,
+                RunSignal::Latest {
+                    status: RunStatusRecord::Finished,
+                    ..
+                }
+            )
+    }
 }
 
 /// Loads one case — `case_loader::load_case` in the app; tests substitute a loader they hold
@@ -1408,8 +1422,8 @@ impl PostProcessing {
     /// TOR-05-QgkX7gX / TOR-05-jOrfkkV: called every frame the tab renders. Decides between
     /// the Empty state and opening the case — only when the case, or its latest run's record,
     /// changed, or the user just entered the tab (`entered`) — so the Empty state costs no
-    /// disk access per frame. A converged latest run opens; any other latest run (running,
-    /// failed, stopped, finished unconverged) is Empty; with no record at all, results on
+    /// disk access per frame. A converged or finished latest run opens (a transient run only
+    /// ever finishes); a running, failed or stopped one is Empty; with no record at all, results on
     /// disk (a run from outside the application) open.
     pub fn sync(
         &mut self,
@@ -1430,7 +1444,7 @@ impl PostProcessing {
             return;
         }
         let should_open = match &signal {
-            RunSignal::Latest { .. } => signal.converged(),
+            RunSignal::Latest { .. } => signal.inspectable(),
             RunSignal::NoRecord => case_loader::has_results_on_disk(case_dir),
         };
         if should_open {
@@ -6615,6 +6629,35 @@ mod tests {
         screen.wait_for_load();
         assert_eq!(screen.state, ScreenState::Populated);
         assert_eq!(screen.run_line(), "Run 1 · Converged at iteration 1,204");
+
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    /// A transient run never meets residual targets: it ends Finished at its end time. Its
+    /// results open (with a run line that says it finished), while a stopped run stays Empty.
+    #[test]
+    fn test_a_finished_run_opens_and_a_stopped_run_does_not() {
+        let case_dir = unique_dir("finished-run");
+        fixtures::write_grid_case(&case_dir, "simpleFoam", KINEMATIC, linear_p, linear_u);
+        let mut screen = PostProcessing::default();
+        let stopped = RunSignal::from_history(
+            &converged_record(&case_dir, RunStatusRecord::Stopped),
+            &case_dir,
+        );
+        screen.sync(&case_dir, "demo", stopped, true, Instant::now());
+        assert_eq!(screen.state, ScreenState::Empty);
+
+        let finished = RunSignal::from_history(
+            &converged_record(&case_dir, RunStatusRecord::Finished),
+            &case_dir,
+        );
+        screen.sync(&case_dir, "demo", finished, true, Instant::now());
+        screen.wait_for_load();
+        assert_eq!(screen.state, ScreenState::Populated);
+        assert!(
+            !screen.run.converged(),
+            "a finished run is not reported as converged"
+        );
 
         let _ = std::fs::remove_dir_all(&case_dir);
     }

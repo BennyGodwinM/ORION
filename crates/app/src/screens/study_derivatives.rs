@@ -304,6 +304,9 @@ impl DerivativePanel {
         egui::ScrollArea::both()
             .id_source("study_derivatives_table")
             .max_height(260.0)
+            // Near the bottom of a scrolled page the space left is tiny, and
+            // egui would squeeze the table to 64 px (one row); keep its height.
+            .min_scrolled_height(260.0)
             .show(ui, |ui| {
                 for g in groups {
                     ui.strong(g.name.as_str());

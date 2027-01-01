@@ -933,6 +933,9 @@ impl HistoryTrust {
             egui::ScrollArea::vertical()
                 .id_source("history_trust_outcome_scroll")
                 .max_height(260.0)
+                // Near the bottom of a scrolled page the space left is tiny, and
+                // egui would squeeze the table to 64 px (one row); keep its height.
+                .min_scrolled_height(260.0)
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
                     changes_grid(ui, "history_trust_outcome_diff", &outcome.changed);

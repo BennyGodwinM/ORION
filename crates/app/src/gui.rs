@@ -2474,7 +2474,13 @@ impl OrionApp {
                 )),
             };
         }
-        let first_open = (0..5).find(|i| states[*i] != StepState::Complete);
+        // A step never started behind a complete one was skipped on purpose (Geometry, when
+        // a mesh was imported), so it is not the next thing to do.
+        let first_open = (0..5).find(|i| {
+            states[*i] != StepState::Complete
+                && !(states[*i] == StepState::NotStarted
+                    && states[*i + 1..].contains(&StepState::Complete))
+        });
         if let Some(i) = first_open.filter(|i| *i != tab && self.tab_enabled(*i)) {
             return NextStep {
                 message: ui_text::tr!("gui.next_2", i = HINTS[i]),
@@ -2538,7 +2544,7 @@ impl OrionApp {
             mesh_made: self.mesh.last_outcome.is_some(),
             setup,
             setup_solved: self.case_setup.solved,
-            run: self.run_monitoring.run_status(),
+            run: self.run_monitoring.shown_run_status(),
             results,
         })
     }
@@ -2564,7 +2570,7 @@ impl OrionApp {
             setup_started: self.case_setup.state
                 != crate::screens::case_setup_wizard::ScreenState::Empty,
             setup_solved: self.case_setup.solved,
-            run: self.run_monitoring.run_status(),
+            run: self.run_monitoring.shown_run_status(),
             results_shown: self.post_processing.state
                 == crate::screens::post_processing::ScreenState::Populated,
         })
@@ -2575,8 +2581,8 @@ impl OrionApp {
         let length_unit = self.geometry.length_units().map(|u| u.to_string());
         sb::StatusItems {
             solver: sb::solver_text(
-                self.run_monitoring.run_status(),
-                self.run_monitoring.latest_iteration(),
+                self.run_monitoring.shown_run_status(),
+                self.run_monitoring.shown_latest_iteration(),
             ),
             mesh: sb::mesh_text(self.mesh.last_outcome.as_ref()),
             units: sb::units_text(self.case_setup.wizard.unit_system, length_unit.as_deref()),
@@ -3756,6 +3762,8 @@ impl OrionApp {
         // Issue #53: a fresh dialog — an error from an earlier, cancelled attempt is not shown
         // against a field the user has not touched yet.
         self.geometry.new_project_name_error = None;
+        // UX baseline: a modal moves focus inside on open, so typing goes into the name field.
+        self.geometry.new_project_focus_name_field = true;
     }
 
     /// TOR-08-EV9wIAO / TOR-08-9pSr1Ek: registers `dir`/`name` as the open project (so saves,
@@ -3776,6 +3784,7 @@ impl OrionApp {
         if let (Some(old_dir), Some(old_name)) = (&self.open_project_dir, &self.open_project_name) {
             if (old_dir, old_name) != (&dir, &name) {
                 self.writer.flush();
+                self.run_monitoring.leave_project();
                 if let Some(old_lock) = self.project_lock.take() {
                     old_lock.release();
                 }
@@ -3996,6 +4005,9 @@ impl OrionApp {
             }
         }
         self.apply_state(&state);
+        // Notes about the last import or study belong to the project they were made in.
+        self.case_setup.setup_note = None;
+        self.case_setup.study.matrix.run_note = None;
         self.adopt_mesh_basis_if_missing();
         // A loaded state is the starting point for change recording, not an edit.
         self.case_setup.rebaseline_history();
@@ -6984,9 +6996,11 @@ impl OrionApp {
                 if self.needs_mesh_hint.is_some_and(|(_, needs)| needs) {
                     ui.label(crate::run_pipeline::NEEDS_MESH_TEXT);
                 }
+                let last_run = self.run_monitoring.last_run_text();
                 let run_button = RunMonitoring::render_empty_state(
                     ui,
                     !self.run_monitoring.process_unconfirmed(),
+                    last_run.as_deref(),
                 );
                 self.run_monitoring.take_restored_focus(ui, &run_button);
                 if run_button.clicked() {

@@ -214,9 +214,14 @@ pub fn openfoam_version_from_logs(case_dir: &Path) -> Option<String> {
         .filter(|p| {
             p.file_name()
                 .and_then(|n| n.to_str())
-                .is_some_and(|n| n.starts_with("log."))
+                // A headless sweep writes `run.log`, a GUI run `run-<n>-<pid>.log` beside
+                // the OpenFOAM-style `log.<solver>`.
+                .is_some_and(|n| {
+                    n.starts_with("log.") || (n.starts_with("run") && n.ends_with(".log"))
+                })
         })
         .collect();
+    // `log.*` sorts before `run*.log`, so OpenFOAM's own logs are read first.
     logs.sort();
     logs.iter().find_map(|p| {
         let text = std::fs::read_to_string(p).ok()?;
@@ -273,6 +278,24 @@ mod tests {
         assert_eq!(openfoam_version_from_logs(&dir).as_deref(), Some("11-abc"));
         let _ = std::fs::remove_dir_all(&dir);
         assert!(case_inputs_sha256(&dir).is_err());
+    }
+
+    /// A headless sweep's case has only `run.log`: its banner still names the OpenFOAM build.
+    #[test]
+    fn openfoam_version_is_read_from_a_headless_run_log() {
+        let dir = std::env::temp_dir().join(format!("orion-prov-runlog-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(openfoam_version_from_logs(&dir), None);
+        std::fs::write(
+            dir.join("run.log"),
+            "Build  : _1653fa08-20260127 OPENFOAM=2406\n",
+        )
+        .unwrap();
+        assert_eq!(
+            openfoam_version_from_logs(&dir).as_deref(),
+            Some("_1653fa08-20260127 OPENFOAM=2406")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

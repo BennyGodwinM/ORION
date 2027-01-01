@@ -1198,6 +1198,64 @@ impl RunMonitoring {
         self.session.as_ref().map(|s| s.status)
     }
 
+    /// The newest finished interactive run in this project's Run History. A project that was
+    /// closed and opened again has no live session, but its runs are still on disk.
+    pub fn last_recorded_run(&self) -> Option<&RunRecord> {
+        self.history
+            .records
+            .iter()
+            .filter(|r| r.source == RunSource::Interactive && r.status != RunStatusRecord::Running)
+            .max_by(|a, b| a.started_at.cmp(&b.started_at))
+    }
+
+    /// The run status the workflow bar, the Next line and the status bar show: the live
+    /// session's, else (a reopened project) the newest recorded run's, so a converged run does
+    /// not read as "not started" after the project is opened again.
+    pub fn shown_run_status(&self) -> Option<RunStatus> {
+        self.run_status().or_else(|| {
+            self.last_recorded_run().map(|r| match r.status {
+                RunStatusRecord::Running => RunStatus::Running,
+                RunStatusRecord::Converged => RunStatus::Converged,
+                RunStatusRecord::Finished => RunStatus::Finished,
+                RunStatusRecord::Failed => RunStatus::Failed,
+                RunStatusRecord::Stopped => RunStatus::Stopped,
+            })
+        })
+    }
+
+    /// The live session's newest iteration, else the newest recorded run's final iteration.
+    pub fn shown_latest_iteration(&self) -> Option<u64> {
+        self.latest_iteration().or_else(|| {
+            self.last_recorded_run()
+                .and_then(|r| r.final_iteration)
+                .map(u64::from)
+        })
+    }
+
+    /// The Empty state's first line for a reopened project: what its last run did, instead of
+    /// "No run started yet.". `None` when the project has no finished run.
+    pub fn last_run_text(&self) -> Option<String> {
+        if self.session.is_some() {
+            return None;
+        }
+        let run = self.last_recorded_run()?;
+        let status = match run.status {
+            RunStatusRecord::Running => return None,
+            RunStatusRecord::Converged => ui_text::tr!("run_monitoring.last_run_converged"),
+            RunStatusRecord::Finished => ui_text::tr!("run_monitoring.last_run_finished"),
+            RunStatusRecord::Failed => ui_text::tr!("run_monitoring.last_run_failed"),
+            RunStatusRecord::Stopped => ui_text::tr!("run_monitoring.last_run_stopped"),
+        };
+        Some(match run.final_iteration {
+            Some(i) => ui_text::tr!(
+                "run_monitoring.last_run_at_iteration",
+                status = status,
+                i = i
+            ),
+            None => ui_text::tr!("run_monitoring.last_run", status = status),
+        })
+    }
+
     /// Called once per frame (whichever tab is showing) while a run is in flight. Returns the
     /// event the caller must act on.
     pub fn poll(&mut self) -> RunMonitoringEvent {
@@ -2649,6 +2707,18 @@ impl RunMonitoring {
     }
 
     /// Whether a solver run is in flight.
+    /// Another project was opened: the last run shown here (its error, status and notes) was
+    /// the previous project's. A run still in flight is kept (it is reattached or refused
+    /// elsewhere).
+    pub fn leave_project(&mut self) {
+        if self.is_running() {
+            return;
+        }
+        self.session = None;
+        self.error = None;
+        self.state = ScreenState::Empty;
+    }
+
     pub fn is_running(&self) -> bool {
         self.run_status() == Some(RunStatus::Running)
     }
@@ -2991,8 +3061,15 @@ impl RunMonitoring {
 
 impl RunMonitoring {
     /// TOR-04-62vW5Nx: the Empty state's text and its one action.
-    pub fn render_empty_state(ui: &mut egui::Ui, enabled: bool) -> egui::Response {
-        ui.label(EMPTY_STATE_TEXT);
+    pub fn render_empty_state(
+        ui: &mut egui::Ui,
+        enabled: bool,
+        last_run: Option<&str>,
+    ) -> egui::Response {
+        match last_run {
+            Some(text) => ui.label(text),
+            None => ui.label(EMPTY_STATE_TEXT),
+        };
         crate::widgets::shell::primary_action(ui, Icon::Run, RUN_BUTTON.get(), |ui, button| {
             add_enabled_skippable(ui, enabled, button)
         })

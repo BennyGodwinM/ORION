@@ -340,3 +340,5 @@ suggest_a_solver_and_setup_from = "Suggest a solver and setup from the answers a
 recommended = "Recommended: {label}, {label2}, {label3} ({solver})"
 accepted_the_physics_answers_above_are = "Accepted: the Physics answers above are filled in. Change any of them, or the questions, at any time."
 fill_in_the_physics_answers_with = "Fill in the Physics answers with this recommendation"
+edit_setup = "Edit setup"
+edit_setup_hover = "Change the setup of the written case. The case files stay as they are until you press Solve again."

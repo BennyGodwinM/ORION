@@ -13,6 +13,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - Languages (UIX-41): all on-screen text, messages and command-line help are in language files (`crates/ui-text/lang`). A new language is a folder of those files, picked with `ORION_LANG`; `ORION_LANG=longer` shows a test language 40 percent longer than English (see `docs/ui-text.md`).
 
 ### Fixed
+- Found in a full-app test with real OpenFOAM: a reopened project shows its last run ("Last run: converged at iteration 89") instead of "not started"; Post-Processing opens transient runs and steady runs that used all their iterations (they end Finished, not Converged); the study results table shows every row; the run summary names the solver, not `decomposePar`; `export-polar` records the OpenFOAM version after a headless sweep; a new or opened project no longer shows the previous project's failed run or Case Setup notes; importing a folder `x.case` makes project `x`, not `x.case.case`; the next-step button no longer sends an imported-mesh project to Geometry.
+- Case Setup has an **Edit setup** button once the case is written (there was no way back into the setup). Name as patch names the problem with an empty, invalid or duplicate name; New Project puts the cursor in the name field.
 - Opening a large project no longer freezes the window (5 s with 5 million triangles): it is read in the background behind an "Opening project" box (BAS-08).
 - The first visit to the Mesh tab with a large surface no longer pauses the window for over a second (BAS-08).
 - Only looking at the Mesh tab no longer marks a saved project as having unsaved changes (BAS-02).

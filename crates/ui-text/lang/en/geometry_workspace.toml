@@ -196,3 +196,6 @@ material_point_set_on_the_surface = "Material point set on the surface. Move it 
 refinement_box_set_from_the_box = "Refinement box {i} set from the box region."
 set_from_the_pick = "Set {describe} from the pick."
 mesh_preview = "Mesh preview"
+patch_name_empty = "Enter a patch name, for example wing or inlet."
+patch_name_not_a_word = "'{name}' is not a valid patch name: start with a letter and use only letters, digits and _."
+patch_name_used = "A patch named '{name}' already exists. Choose another name."
