@@ -266,6 +266,7 @@ dependencies = [
  "toml 0.8.2",
  "tracing",
  "tracing-subscriber",
+ "ui-text",
  "wgpu",
  "wiki",
  "windows-sys 0.61.2",
@@ -5187,6 +5188,14 @@ dependencies = [
  "memoffset 0.9.1",
  "tempfile",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "ui-text"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "toml 0.8.2",
 ]
 
 [[package]]

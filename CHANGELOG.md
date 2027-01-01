@@ -9,6 +9,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Languages (UIX-41): on-screen text is moving into language files (`crates/ui-text/lang`). A new language is a folder of those files, picked with `ORION_LANG`; `ORION_LANG=longer` shows a test language 40 percent longer than English (see `docs/ui-text.md`).
+
 ### Fixed
 - Importing a 10-million-triangle surface no longer freezes the window while the 3D view is prepared (BAS-08).
 - ORION starts sooner on Windows: it asks for Direct3D 12 only, and falls back to Vulkan or OpenGL if a computer has none (ARC-03). `WGPU_BACKEND` still chooses.

@@ -9,7 +9,7 @@
 
 mod common;
 
-use common::source_scan::{shipped_files, shipped_source, string_literals};
+use common::source_scan::{language_texts, shipped_files, shipped_source, string_literals};
 use std::path::Path;
 
 const MAX_WORDS: usize = 25;
@@ -119,6 +119,17 @@ fn all_long_sentences() -> Vec<String> {
                     file.join("/")
                 ));
             }
+        }
+    }
+    for (file, key, text) in language_texts() {
+        if QUOTED_WORDING
+            .iter()
+            .any(|q| file.ends_with(&q.replace(".rs", ".toml")))
+        {
+            continue;
+        }
+        for (words, sentence) in long_sentences(&text) {
+            found.push(format!("{file}: {key} ({words} words): {sentence}"));
         }
     }
     let app = Path::new(env!("CARGO_MANIFEST_DIR"));

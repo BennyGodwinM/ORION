@@ -195,3 +195,23 @@ pub fn shipped_files() -> Vec<PathBuf> {
     files.sort();
     files
 }
+
+/// UIX-41: every text in the language files, as `(file name, key, text)`. These are what the
+/// application shows, so the scans of shipped text read them beside the literals.
+pub fn language_texts() -> Vec<(String, String, String)> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui-text/lang/en");
+    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    files.sort();
+    let mut out = Vec::new();
+    for path in files {
+        let file = path.file_name().unwrap().to_string_lossy().into_owned();
+        let table: toml::Table = std::fs::read_to_string(&path).unwrap().parse().unwrap();
+        for (key, value) in table {
+            out.push((file.clone(), key, value.as_str().unwrap().to_string()));
+        }
+    }
+    out
+}

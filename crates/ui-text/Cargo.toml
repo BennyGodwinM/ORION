@@ -1,0 +1,18 @@
+[package]
+name = "ui-text"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "UIX-41: every text ORION shows a user, read from the language files in lang/ (English compiled in, other languages read at startup)."
+
+[features]
+# `From<Text>` for egui's text types, so a text constant goes straight into a widget.
+egui = ["dep:egui"]
+
+[dependencies]
+egui = { version = "0.28", optional = true }
+toml = "0.8"
+
+[build-dependencies]
+toml = "0.8"
