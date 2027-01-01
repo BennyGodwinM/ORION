@@ -32,6 +32,20 @@ fn emit_build_id() {
     println!("cargo:rustc-env=ORION_BUILD_ID={id}");
 }
 
+/// True when the target's linker (Cargo's `RUSTC_LINKER`, set only when one is configured) is
+/// LLD or GNU ld itself rather than a compiler driver such as gcc or clang.
+fn links_without_driver() -> bool {
+    println!("cargo:rerun-if-env-changed=RUSTC_LINKER");
+    std::env::var("RUSTC_LINKER").is_ok_and(|linker| {
+        let stem = std::path::Path::new(&linker)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        matches!(stem.as_str(), "rust-lld" | "ld.lld" | "lld" | "ld")
+    })
+}
+
 fn main() {
     emit_build_id();
     const ICON: &str = "../../assets/brand/icons/orion.ico";
@@ -45,6 +59,10 @@ fn main() {
     // for 16 MiB for the binaries.
     match std::env::var("CARGO_CFG_TARGET_ENV").as_deref() {
         Ok("msvc") => println!("cargo:rustc-link-arg-bins=/STACK:16777216"),
+        // A build that links with LLD or ld directly (no gcc/clang driver in between, as on a
+        // Windows PC with only the Rust toolchain: `linker = "rust-lld"`) takes the bare flag;
+        // `-Wl,` is understood only by a compiler driver.
+        _ if links_without_driver() => println!("cargo:rustc-link-arg-bins=--stack=16777216"),
         _ => println!("cargo:rustc-link-arg-bins=-Wl,--stack,16777216"),
     }
     let mut resource = winresource::WindowsResource::new();
