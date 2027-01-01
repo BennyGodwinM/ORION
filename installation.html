@@ -368,7 +368,9 @@ simpleFoam -help</code></pre></div>
 </ol>
 <p>Only one ORION window can run at a time. Starting it a second time brings the existing window to the front and restores it. If the existing window is frozen, the second start reports <code>ORION is already running, but its window did not respond.</code> and tells you to close the first copy (end it in Task Manager if no window is open) and start again.</p>
 <h2 data-number="2.6" id="installation-step-5-the-first-run-check"><span class="header-section-number">2.6</span> Step 5: The first-run check<a aria-label="Link to this section" class="headerlink" href="#installation-step-5-the-first-run-check">#</a></h2>
-<p>ORION checks the prerequisites by itself. When the search at start-up finishes with no OpenFOAM installation, the dialog <strong>Set up OpenFOAM</strong> opens over the window. It says what is missing (WSL2 or a distribution; or OpenFOAM v2406 or OpenFOAM 11 in the distributions), lists the steps to fix it, and has three buttons:</p>
+<p>ORION checks the prerequisites by itself. When the search at start-up finishes with no OpenFOAM installation, the dialog <strong>Set up OpenFOAM</strong> opens over the window. It says what is missing (WSL2 or a distribution; or OpenFOAM v2406 or OpenFOAM 11 in the distributions), lists the steps to fix it, and has three buttons.</p>
+<p>If a project is already open or waiting to be recovered, the dialog does not open by itself, so that it does not take the keyboard. It opens the first time you try to mesh or run, and you can open it at any time with <strong>Help &gt; Set Up OpenFOAM…</strong>.</p>
+<p>The buttons:</p>
 <div class="table-wrap"><table>
 
 <thead>
@@ -548,7 +550,7 @@ simpleFoam -help</code></pre></div>
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>5fe57fd0b</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>373bc3432</code></p>
   </div>
 </footer>
 
