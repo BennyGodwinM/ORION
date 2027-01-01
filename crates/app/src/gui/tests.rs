@@ -18290,7 +18290,7 @@ fn test_destructive_solve_asks_before_overwriting_hand_edited_case_files() {
     frame(&ctx, &mut app, vec![]);
 
     // Case Setup is open on its Review step again; meanwhile 0/U is edited in a text editor,
-    // then Solve is clicked.
+    // then Write case is clicked.
     app.case_setup.solved = false;
     app.with_undo_snapshot(set_up);
     let output = frames_until_visible(&ctx, &mut app, &["Write case"]);
