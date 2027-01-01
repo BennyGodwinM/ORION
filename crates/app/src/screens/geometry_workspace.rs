@@ -3124,7 +3124,8 @@ impl GeometryWorkspace {
             // GEO-16: a large model is measured on a background thread.
             if mesh.triangles.len() > Self::BACKGROUND_PICK_SCENE_TRIANGLES {
                 let (tx, rx) = mpsc::channel();
-                let owned = mesh.clone();
+                // BAS-08: the shared snapshot, not a copy made on the screen's thread.
+                let owned = self.shared_mesh().expect("a model is loaded");
                 std::thread::spawn(move || {
                     let _ = tx.send(geometry::measure::measure(&owned));
                 });
@@ -3269,7 +3270,8 @@ impl GeometryWorkspace {
         if let Some((pending_key, rx)) = &self.pending_pick_scene {
             match rx.try_recv() {
                 Ok(prepared) if *pending_key == key => {
-                    self.view.set_prepared_surface(prepared.vertices, mesh);
+                    let bbox = self.mesh_bounding_box().expect("a model is loaded");
+                    self.view.set_prepared_surface(prepared.vertices, bbox);
                     self.view.set_pick_scene(Some(Arc::new(prepared.scene)));
                     self.view.clear_selection();
                     self.pick_scene_key = Some(key);
@@ -3299,13 +3301,15 @@ impl GeometryWorkspace {
             .collect();
         if mesh.triangles.len() > Self::BACKGROUND_PICK_SCENE_TRIANGLES {
             let (tx, rx) = mpsc::channel();
-            let owned = mesh.clone();
+            // BAS-08: the shared snapshot; the pick scene's own copy is made on the thread.
+            let shared = self.shared_mesh().expect("a model is loaded");
             std::thread::spawn(move || {
-                let vertices = crate::viewport::build_surface_vertices(&owned);
-                let scene = crate::picking::PickScene::new(owned, &named, None);
+                let vertices = crate::viewport::build_surface_vertices(&shared);
+                let scene = crate::picking::PickScene::new((*shared).clone(), &named, None);
                 let _ = tx.send(PreparedView { vertices, scene });
             });
-            self.view.set_prepared_surface(Vec::new(), mesh);
+            let bbox = self.mesh_bounding_box().expect("a model is loaded");
+            self.view.set_prepared_surface(Vec::new(), bbox);
             self.view.set_pick_scene(None);
             self.pending_pick_scene = Some((key, rx));
             ctx.request_repaint_after(std::time::Duration::from_millis(100));

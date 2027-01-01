@@ -540,7 +540,10 @@ impl MeshViewport {
 
     /// Points the orbit camera at the centre of `mesh` from a distance that frames it.
     fn fit_camera(&mut self, mesh: &TriangleMesh) {
-        let bbox = mesh.bounding_box();
+        self.fit_camera_to(mesh.bounding_box());
+    }
+
+    fn fit_camera_to(&mut self, bbox: geometry::mesh::BoundingBox) {
         self.camera.pivot = bbox.center();
         let extent = bbox.extent(0).max(bbox.extent(1)).max(bbox.extent(2));
         // A model of any size is framed from twice its largest extent: a floor of one unit made
@@ -791,9 +794,15 @@ impl MeshViewport {
 
     /// GEO-16: like `set_mesh`, for vertex data a background thread already built with
     /// `build_surface_vertices` (that build is the slow part for a large model).
-    pub(crate) fn set_prepared_surface(&mut self, vertex_data: Vec<Vertex>, mesh: &TriangleMesh) {
+    /// The camera fits `bbox`, the model's box: walking a large model again for it would stall
+    /// the screen (BAS-08).
+    pub(crate) fn set_prepared_surface(
+        &mut self,
+        vertex_data: Vec<Vertex>,
+        bbox: geometry::mesh::BoundingBox,
+    ) {
         self.vertex_data = vertex_data;
-        self.fit_camera(mesh);
+        self.fit_camera_to(bbox);
         self.dirty = true;
     }
 
@@ -1121,7 +1130,7 @@ pub const VIEW_TRIANGLE_CAP: usize = 5_000_000;
 /// adapter allows. eframe's default limit (256 MiB) holds 2.4 million triangles, fewer than
 /// `VIEW_TRIANGLE_CAP` (ARC-04), and a buffer over the limit is an error that ends the program.
 pub(crate) fn wgpu_configuration() -> egui_wgpu::WgpuConfiguration {
-    egui_wgpu::WgpuConfiguration {
+    let mut configuration = egui_wgpu::WgpuConfiguration {
         device_descriptor: std::sync::Arc::new(|adapter| {
             let describe = egui_wgpu::WgpuConfiguration::default().device_descriptor;
             let mut descriptor = describe(adapter);
@@ -1129,7 +1138,22 @@ pub(crate) fn wgpu_configuration() -> egui_wgpu::WgpuConfiguration {
             descriptor
         }),
         ..Default::default()
+    };
+    let chosen = std::env::var_os(BACKEND_VARIABLE).is_some();
+    if let Some(backends) = window_backends(cfg!(windows), chosen) {
+        configuration.supported_backends = backends;
     }
+    configuration
+}
+
+/// The variable that names the graphics interface to use (`dx12`, `vulkan`, `gl`).
+pub(crate) const BACKEND_VARIABLE: &str = "WGPU_BACKEND";
+
+/// ARC-03: on Windows the window asks for Direct3D 12 alone, which every Windows 11 computer
+/// has: also starting Vulkan and OpenGL took about 0.3 s longer to the first frame. `None`
+/// (elsewhere, or when `BACKEND_VARIABLE` has chosen): eframe's default.
+fn window_backends(windows: bool, chosen: bool) -> Option<wgpu::Backends> {
+    (windows && !chosen).then_some(wgpu::Backends::DX12)
 }
 
 /// `data` (a triangle list) as it fits one buffer of at most `max_bytes`: itself, or an even
@@ -1297,6 +1321,14 @@ mod tests {
         if !cfg!(debug_assertions) {
             assert!(rates[1].1 >= 30.0, "{:?}", rates[1]);
         }
+    }
+
+    /// ARC-03: Direct3D 12 alone on Windows, unless the variable has chosen.
+    #[test]
+    fn test_arc_03_windows_asks_for_direct3d_12_alone() {
+        assert_eq!(window_backends(true, false), Some(wgpu::Backends::DX12));
+        assert_eq!(window_backends(true, true), None);
+        assert_eq!(window_backends(false, false), None);
     }
 
     /// ARC-04: a buffer too small for the model takes an even sample of whole triangles.

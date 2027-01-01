@@ -118,8 +118,9 @@ fn test_geo_16_ten_million_triangles_import_within_limits_and_frames_stay_at_30_
             peak / 1_000_000
         );
     }
+    // BAS-08.1: no frame over 50 ms.
     assert!(
-        slowest_wait < Duration::from_millis(500),
+        slowest_wait < Duration::from_millis(50),
         "the UI froze for {slowest_wait:?} while the 3D view was prepared"
     );
     // 30 frames per second is 33.3 ms a frame; the median frame is the sustained rate.
