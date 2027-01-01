@@ -230,7 +230,7 @@
 <li>Lock, re-run, inspect the inputs of and delete entries of the Run History.</li>
 </ul>
 <h2 data-number="16.2" id="s04-run-monitoring-when-the-tab-is-available"><span class="header-section-number">16.2</span> When the tab is available<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-when-the-tab-is-available">#</a></h2>
-<p>The tab is greyed out until you click <strong>Solve</strong> on Case Setup. After a re-mesh it is greyed out again until the next <strong>Solve</strong>.</p>
+<p>The tab is greyed out until you click <strong>Write case</strong> on Case Setup. After a re-mesh it is greyed out again until the next <strong>Write case</strong>.</p>
 <p>If no OpenFOAM installation is chosen, <strong>Run</strong> is refused with a banner that has an <strong>Open Settings</strong> button (Chapter 21 lists the four banners). Choosing an installation clears the banner.</p>
 <h2 data-number="16.3" id="s04-run-monitoring-anatomy"><span class="header-section-number">16.3</span> Anatomy<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-anatomy">#</a></h2>
 <figure data-num="16.1" id="fig:s04-running">
@@ -559,7 +559,7 @@
 <tbody>
 <tr class="odd">
 <td><strong>Stop if the run diverges</strong> with <strong>Residual limit</strong></td>
-<td>Stops the solver, without a write, when an initial residual passes the limit or is not a number, and keeps the last good time.</td>
+<td>Stops the solver, without a write, when an initial residual passes the limit or is not a number, or when the continuity error (<code>sum local</code>) goes above 1 and a thousand times its earlier low (initial residuals are normalised and can stay below 1 while the fields run away), and keeps the last good time.</td>
 </tr>
 <tr class="even">
 <td><strong>Warn above Courant number</strong></td>
@@ -769,7 +769,7 @@
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>373bc3432</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>8a13de958</code></p>
   </div>
 </footer>
 

@@ -623,7 +623,7 @@ k = 1.5\,(U I)^2 = 1.5\times(20\times0.01)^2 = 0.06\ \text{m}^2/\text{s}^2
 <p class="admonition-title">Warning</p>
 <p>Reference area and length are numbers you type. They are not read from the geometry. The frontal area is a projected area; the surface area (6 m²) is not the right value.</p>
 </div>
-<p>Numerics at defaults; Review; <strong>Solve</strong>. The written controlDict has <code>endTime 1000</code> (the “Number of iterations” of step 3) with residual controls of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mi>−</mi><mn>4</mn></mrow></msup><annotation encoding="application/x-tex">10^{-4}</annotation></semantics></math> for pressure and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mi>−</mi><mn>5</mn></mrow></msup><annotation encoding="application/x-tex">10^{-5}</annotation></semantics></math> for the other fields, so a large mesh may run out of iterations before it converges. Raise the iteration count in step 3 if it does. Keep the status “Finished (not converged)” in mind (section 7).</p>
+<p>Numerics at defaults; Review; <strong>Write case</strong>. The written controlDict has <code>endTime 1000</code> (the “Number of iterations” of step 3) with residual controls of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mi>−</mi><mn>4</mn></mrow></msup><annotation encoding="application/x-tex">10^{-4}</annotation></semantics></math> for pressure and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mi>−</mi><mn>5</mn></mrow></msup><annotation encoding="application/x-tex">10^{-5}</annotation></semantics></math> for the other fields, so a large mesh may run out of iterations before it converges. Raise the iteration count in step 3 if it does. Keep the status “Finished (not converged)” in mind (section 7).</p>
 <h2 data-number="32.8" id="example-motorbike-style-external-6-run-in-parallel"><span class="header-section-number">32.8</span> 6. Run in parallel<a aria-label="Link to this section" class="headerlink" href="#example-motorbike-style-external-6-run-in-parallel">#</a></h2>
 <p>On Run &amp; Monitor, <strong>Run settings</strong>, “Core count”: the default, or any value from 1 to 256. The solver is run as a parallel job on that many cores; the case is decomposed and the results reconstructed automatically. The pipeline is the same on v2406 (<code>simpleFoam</code>) and OpenFOAM 11 (<code>foamRun -solver incompressibleFluid</code>); the application chooses.</p>
 <figure data-num="32.2" id="fig:mb-run">
@@ -695,7 +695,7 @@ k = 1.5\,(U I)^2 = 1.5\times(20\times0.01)^2 = 0.06\ \text{m}^2/\text{s}^2
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>373bc3432</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>8a13de958</code></p>
   </div>
 </footer>
 

@@ -675,7 +675,7 @@
 </table></div>
 <p>The refinement level of each box is set on the Mesh screen (<strong>Refinement zones</strong>, row <code>Geometry box N (Box)</code>), where its default is 2.</p>
 <h3 data-number="13.11.3" id="s01-geometry-the-material-point"><span class="header-section-number">13.11.3</span> The material point<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-the-material-point">#</a></h3>
-<p><strong>Material point (checked before meshing)</strong> holds three drag values, <strong>X</strong>, <strong>Y</strong> and <strong>Z</strong>, in the project unit, and a <strong>Pick</strong> button. The default is <code>0, 0, 0</code>. The mesher keeps the region that contains this point and discards the rest.</p>
+<p><strong>Material point (checked before meshing)</strong> holds three drag values, <strong>X</strong>, <strong>Y</strong> and <strong>Z</strong>, in the project unit, and a <strong>Pick</strong> button. When a geometry is imported and the point is inside it or outside the domain, ORION moves it halfway between the domain’s upstream face and the body, level with the centre of the body’s bounding box (or downstream, or above, when that spot is not free). The mesher keeps the region that contains this point and discards the rest.</p>
 <p>Rules the Mesh screen enforces before starting any program:</p>
 <div class="table-wrap"><table data-num="13.10" id="tbl:20-8-the-material-point">
 <caption><span class="caption-label">TBL 13.10</span> The material point.</caption>
@@ -749,7 +749,7 @@
 </ul>
 <h2 data-number="13.14" id="s01-geometry-common-mistakes"><span class="header-section-number">13.14</span> Common mistakes<a aria-label="Link to this section" class="headerlink" href="#s01-geometry-common-mistakes">#</a></h2>
 <ul>
-<li><strong>Leaving the material point at 0, 0, 0</strong> when the body is at the origin.</li>
+<li><strong>Moving the material point into the body</strong> or changing the domain so the point falls outside it. The Mesh step refuses both.</li>
 <li><strong>Forgetting to name the surface.</strong> An unnamed body meshes, but it has no named patch, so the Named patches check does not protect you and the wall may not get the right role.</li>
 <li><strong>Importing a file in the wrong unit.</strong> The domain line gives it away.</li>
 <li><strong>Wrapping after naming patches.</strong> The names are lost (Ctrl+Z restores them).</li>
@@ -859,7 +859,7 @@
 <tr class="odd">
 <td>Material point X/Y/Z</td>
 <td>number</td>
-<td>0, 0, 0</td>
+<td>upstream of the body</td>
 <td>inside the domain, outside the body</td>
 <td>The fluid region to keep</td>
 </tr>
@@ -893,7 +893,7 @@
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>373bc3432</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>8a13de958</code></p>
   </div>
 </footer>
 

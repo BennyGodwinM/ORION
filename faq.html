@@ -252,7 +252,7 @@
 <p>Any number from 1 to 256. With 1 core the mesher runs serially. A higher count decomposes the case with <code>decomposePar</code> and reconstructs it afterwards. A sweep file can set <code>cores_per_case</code> for headless runs.</p>
 <h2 data-number="38.3" id="faq-case-setup-and-runs"><span class="header-section-number">38.3</span> Case Setup and runs<a aria-label="Link to this section" class="headerlink" href="#faq-case-setup-and-runs">#</a></h2>
 <p><strong>Where are the OpenFOAM files?</strong></p>
-<p>In the project’s case folder, <code>&lt;project name&gt;.case</code>, next to the project file (a project never saved uses a temporary folder). They are rewritten at each Solve. <strong>File &gt; Export Case…</strong> writes a clean copy with an <code>Allrun</code> script for running elsewhere.</p>
+<p>In the project’s case folder, <code>&lt;project name&gt;.case</code>, next to the project file (a project never saved uses a temporary folder). They are rewritten at each Write case. <strong>File &gt; Export Case…</strong> writes a clean copy with an <code>Allrun</code> script for running elsewhere.</p>
 <p><strong>Can I edit the OpenFOAM dictionaries by hand?</strong></p>
 <p>Case Setup writes them; you can edit them outside the program, but the change history does not record such edits and Undo is refused if the files were changed outside. To keep the edits, <strong>File &gt; Export Case…</strong> and work on the copy.</p>
 <p><strong>What are the default numerical schemes?</strong></p>
@@ -323,7 +323,7 @@
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>373bc3432</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>8a13de958</code></p>
   </div>
 </footer>
 

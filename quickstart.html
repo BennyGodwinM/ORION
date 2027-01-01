@@ -362,10 +362,10 @@ endsolid wingbox</code></pre></div></li>
 <p>The <strong>Domain &amp; Refinement</strong> section already holds sensible defaults.</p>
 <ol type="1">
 <li>Leave <strong>Upstream (chords)</strong> at <code>10</code> and <strong>Downstream (chords)</strong> at <code>20</code>. The line below reads <code>Domain: 10000.00 mm upstream · 20000.00 mm downstream</code>. One chord is the box length along X, which is 1000 mm.</li>
-<li>Under <strong>Material point (checked before meshing)</strong>, set <strong>X</strong> to <code>-5000</code>, <strong>Y</strong> to <code>50</code> and <strong>Z</strong> to <code>100</code>. These boxes are drag values: double-click one to type a number, then press Enter.</li>
+<li>Under <strong>Material point (checked before meshing)</strong>, check that <strong>X</strong> reads <code>-5000</code>, <strong>Y</strong> <code>50</code> and <strong>Z</strong> <code>100</code>. ORION placed it there when the box was imported: halfway between the upstream face of the domain and the box, level with the box’s centre. These boxes are drag values: double-click one to type a number, then press Enter.</li>
 </ol>
-<p>The material point tells the mesher which region is air. It must lie in the air, inside the domain and outside the box. The default of <code>0, 0, 0</code> is the box’s own corner, so it is not in the air, and the mesher is likely to refuse it.</p>
-<p><strong>Expected result.</strong> No red text appears. If you leave the default, the next step shows <code>Cannot mesh: the material point is inside the geometry, so the wrong region would be meshed.</code></p>
+<p>The material point tells the mesher which region is air. It must lie in the air, inside the domain and outside the box.</p>
+<p><strong>Expected result.</strong> No red text appears. If you move the point into the box, the next step shows <code>Cannot mesh: the material point is inside the geometry, so the wrong region would be meshed.</code></p>
 <h2 data-number="3.7" id="quickstart-step-6-mesh"><span class="header-section-number">3.7</span> Step 6: Mesh<a aria-label="Link to this section" class="headerlink" href="#quickstart-step-6-mesh">#</a></h2>
 <ol type="1">
 <li>Click the <strong>Mesh</strong> tab. The screen shows <code>No mesh generated yet.</code>.</li>
@@ -437,10 +437,10 @@ endsolid wingbox</code></pre></div></li>
 <li><p>Leave <strong>Turbulence model</strong> as <code>kEpsilon</code>. Click <strong>Next</strong>.</p></li>
 </ul></li>
 <li><strong>Step 3 of 4: Numerics.</strong> Leave the defaults and click <strong>Next</strong>.</li>
-<li><strong>Step 4 of 4: Review.</strong> Read the summary. Click <strong>Solve</strong>.</li>
+<li><strong>Step 4 of 4: Review.</strong> Read the summary. Click <strong>Write case</strong>.</li>
 </ol>
 <p><strong>Expected result.</strong> The text <code>Case written — no manual dictionary edit required.</code> appears, and the <strong>Run &amp; Monitor</strong> tab becomes available.</p>
-<p>If <strong>Solve</strong> is greyed out, the screen lists the fields to fix under <code>Solve is unavailable until every step is valid. Go Back and fix:</code>. If a vector is rejected, type three numbers separated by spaces, for example <code>1 0 0</code>.</p>
+<p>If <strong>Write case</strong> is greyed out, the screen lists the fields to fix under <code>Write case is unavailable until every step is valid. Go Back and fix:</code>. If a vector is rejected, type three numbers separated by spaces, for example <code>1 0 0</code>.</p>
 <h2 data-number="3.9" id="quickstart-step-8-run-and-watch-the-residuals"><span class="header-section-number">3.9</span> Step 8: Run and watch the residuals<a aria-label="Link to this section" class="headerlink" href="#quickstart-step-8-run-and-watch-the-residuals">#</a></h2>
 <ol type="1">
 <li><p>Click the <strong>Run &amp; Monitor</strong> tab. It shows <code>No run started yet.</code>.</p></li>
@@ -539,7 +539,7 @@ endsolid wingbox</code></pre></div></li>
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>373bc3432</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>8a13de958</code></p>
   </div>
 </footer>
 

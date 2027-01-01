@@ -360,7 +360,7 @@
 </table></div>
 <p>Every shortcut is rebindable (Chapter 28). Menu items show the shortcut now in force. While a dialog is open, the menu items and shortcuts are ignored. Close the dialog first.</p>
 <h3 data-number="4.2.1" id="interface-tour-the-run-menu"><span class="header-section-number">4.2.1</span> The Run menu<a aria-label="Link to this section" class="headerlink" href="#interface-tour-the-run-menu">#</a></h3>
-<p><strong>Run</strong> (F5) starts the solver, as the <strong>Run</strong> button on <strong>Run &amp; Monitor</strong> does. It does nothing while the <strong>Run &amp; Monitor</strong> tab is still greyed out (<strong>Solve</strong> has not written the case yet) or while a run is already in progress. If no OpenFOAM installation is chosen, you get the same refusal banner as from the button. <strong>Stop</strong> (Shift+F5) stops the running solver and does nothing when no run is in progress.</p>
+<p><strong>Run</strong> (F5) starts the solver, as the <strong>Run</strong> button on <strong>Run &amp; Monitor</strong> does. It does nothing while the <strong>Run &amp; Monitor</strong> tab is still greyed out (<strong>Write case</strong> has not written the case yet) or while a run is already in progress. If no OpenFOAM installation is chosen, you get the same refusal banner as from the button. <strong>Stop</strong> (Shift+F5) stops the running solver and does nothing when no run is in progress.</p>
 <h2 data-number="4.3" id="interface-tour-the-workflow-bar"><span class="header-section-number">4.3</span> The workflow bar<a aria-label="Link to this section" class="headerlink" href="#interface-tour-the-workflow-bar">#</a></h2>
 <p>The workflow bar holds six tabs. Ctrl+1 to Ctrl+6 open them, and <strong>Next Workflow Tab</strong> and <strong>Previous Workflow Tab</strong> in the command palette step through them.</p>
 <div class="table-wrap"><table data-num="4.2" id="tbl:tabs">
@@ -397,7 +397,7 @@
 <td>4</td>
 <td><strong>Run &amp; Monitor</strong></td>
 <td><code>Run &amp; Monitor</code></td>
-<td>After <strong>Solve</strong> has written the case on Case Setup.</td>
+<td>After <strong>Write case</strong> has written the case on Case Setup.</td>
 </tr>
 <tr class="odd">
 <td>5</td>
@@ -414,7 +414,7 @@
 </tbody>
 </table></div>
 <p>A tab that is not yet available is drawn greyed out and cannot be clicked or reached with the Tab key. The reason is always on the earlier screen: for <strong>Case Setup</strong>, the Mesh screen says <code>Case Setup is unlocked.</code> or <code>Case Setup stays locked until every named patch has faces in the mesh.</code> The palette says the same in a hover text.</p>
-<p>If you re-mesh after finishing Case Setup, <strong>Run &amp; Monitor</strong> is locked again until you click <strong>Solve</strong> a second time, because the mesh changed.</p>
+<p>If you re-mesh after finishing Case Setup, <strong>Run &amp; Monitor</strong> is locked again until you click <strong>Write case</strong> a second time, because the mesh changed.</p>
 <p>Entering some tabs refreshes them. <strong>History &amp; Trust</strong> re-reads the history log every time you open it. <strong>Run &amp; Monitor</strong> re-reads the Run History so that runs recorded by a headless script appear. <strong>Post-Processing</strong> checks the case folder for results.</p>
 <p><strong>Layouts</strong> opens the Layouts window and <strong>Help</strong> opens the help window. The version button <code>ORION v0.1.0</code> opens <strong>About ORION</strong>, which shows the version, the active theme, the OpenFOAM and OpenCASCADE notices and the open-source libraries with their licences. Press Escape or click <strong>Close</strong>. With <strong>View &gt; Compact Toolbar</strong> on, the tabs show their icons only and their hover text names them and their shortcut.</p>
 <h2 data-number="4.4" id="sec:tour-palette"><span class="header-section-number">4.4</span> The command palette<a aria-label="Link to this section" class="headerlink" href="#sec:tour-palette">#</a></h2>
@@ -610,7 +610,7 @@ options** box. Type part of an option’s name, and only the matching options an
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>373bc3432</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>8a13de958</code></p>
   </div>
 </footer>
 

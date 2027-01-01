@@ -274,7 +274,7 @@
 <p>The stage switches under <strong>snappyHexMesh stages</strong> change this list: with <strong>Castellated mesh</strong> off only the <code>blockMesh</code> background mesh is made (<strong>Snap to surface</strong> and <strong>Add boundary layers</strong> then turn off too). <strong>Convert to polyhedral cells (polyDualMesh)</strong> runs <code>polyDualMesh</code> after meshing and before <code>checkMesh</code>, which then checks the polyhedra. <strong>Write the mesh for ParaView (foamToVTK)</strong> runs <code>foamToVTK</code> after the quality check.</p>
 <div aria-label="Warning" class="admonition warning" role="note">
 <p class="admonition-title">Warning</p>
-<p>Meshing deletes the previous mesh first: <code>constant/polyMesh</code> and the <code>processor&lt;N&gt;</code> folders of the case folder are removed before <code>blockMesh</code> runs. Any hand edit of those is lost. The Case Setup files (<code>controlDict</code>, <code>fvSchemes</code>, <code>fvSolution</code> and the fields) are replaced by the meshing versions, which is why Case Setup, and then Run &amp; Monitor, lock again after a re-mesh until you click <strong>Solve</strong> a second time.</p>
+<p>Meshing deletes the previous mesh first: <code>constant/polyMesh</code> and the <code>processor&lt;N&gt;</code> folders of the case folder are removed before <code>blockMesh</code> runs. Any hand edit of those is lost. The Case Setup files (<code>controlDict</code>, <code>fvSchemes</code>, <code>fvSolution</code> and the fields) are replaced by the meshing versions, which is why Case Setup, and then Run &amp; Monitor, lock again after a re-mesh until you click <strong>Write case</strong> a second time.</p>
 </div>
 <div aria-label="Note" class="admonition note" role="note">
 <p class="admonition-title">Note</p>
@@ -996,7 +996,7 @@
 <ul>
 <li>Treating <strong>Override…</strong> as a fix. It only records a decision.</li>
 <li>Raising levels to 8 or 9 on a large body. The mesh needs tens of millions of cells; the limit on shells is 50,000,000 cells.</li>
-<li>Forgetting that re-meshing locks Case Setup. After re-meshing you must click <strong>Solve</strong> again.</li>
+<li>Forgetting that re-meshing locks Case Setup. After re-meshing you must click <strong>Write case</strong> again.</li>
 <li>Leaving the default material point inside or on the body.</li>
 <li>Forgetting that <strong>Set first layer</strong> is a choice: until you click it, the calculator changes nothing.</li>
 </ul>
@@ -1028,7 +1028,7 @@
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>373bc3432</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>8a13de958</code></p>
   </div>
 </footer>
 
