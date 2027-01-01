@@ -14,7 +14,7 @@
 
 mod common;
 
-use common::source_scan::{shipped_files, shipped_source, string_literals};
+use common::source_scan::{language_texts, shipped_files, shipped_source, string_literals};
 use std::path::{Path, PathBuf};
 
 /// Third-party product, company and icon-set names the scan looks for (whole words).
@@ -195,6 +195,9 @@ fn shipped_texts() -> Vec<(String, String)> {
         for (line, literal) in string_literals(&shipped_source(&path)) {
             out.push((format!("{name}:{line}"), literal));
         }
+    }
+    for (file, key, text) in language_texts() {
+        out.push((format!("{file}:{key}"), text));
     }
     let app = Path::new(env!("CARGO_MANIFEST_DIR"));
     let installer = root().join("installer");

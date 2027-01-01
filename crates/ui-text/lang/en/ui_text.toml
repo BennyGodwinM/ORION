@@ -1,0 +1,4 @@
+# Texts of the language loader's own tests.
+sample = "Wrote {count} files to {folder}."
+brace = "A {{brace}} and {value}."
+plain = "Generate mesh"
