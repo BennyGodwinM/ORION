@@ -2,6 +2,11 @@
   {
     "title": "Refresh Gantt, README and contracts",
     "state": "working",
-    "updated": "2026-12-24T16:07:25Z"
+    "updated": "2027-01-01T08:05:33Z"
+  },
+  {
+    "title": "Finish Windows acceptance checks",
+    "state": "working",
+    "updated": "2027-01-01T08:04:57Z"
   }
 ]

@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-24T16:08:01Z",
+ "generated": "2027-01-01T08:06:24Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "12fb76d",
+ "develop_sha": "1dae4b3",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,16 +972,24 @@
  "trace": {
   "rows": 390,
   "status": {
-   "In progress": 32,
-   "Not started": 8,
-   "Passing": 328,
+   "Passing": 337,
+   "In progress (Windows reference machine, 31 December: median of 20 warm starts 1.69 and 1.72 s in two series on a local build of `develop` 321ba61b, limit 2.0 s; not yet timed: cold starts, and the installer build of that commit)": 1,
+   "In progress (Windows, RTX 3070 Ti: 5 million triangles at 263 frames per second in the ARC-04.1 GPU test; not yet seen on screen)": 1,
    "Passing (spec in docs/project-file-format.md; version 0 files round trip with no value lost, see 7.4)": 1,
-   "In progress (Linux, 10 minutes idle: 175 MB with an 8-triangle project, 514 MB with a 358,800-triangle surface; not measured on Windows, see 7.4)": 1,
+   "In progress (10 minutes idle: Windows 202 MB with a small project; Linux 175 MB with an 8-triangle project, 514 MB with a 358,800-triangle surface; see 7.4. Windows with a 5-million-triangle surface just opened: 1.1 GB)": 1,
+   "Passing (CI job module-alone builds and tests geometry, meshing, case-writer, run-control, log-parser and post-processing alone, see 7.4)": 1,
+   "In progress (Windows release build of `develop` 321ba61b: slowest frame 18 ms import of 1M triangles, 4 ms meshing, 14 ms solving; on a 10M-triangle import 22 to 27 ms in 15 of 20 runs and 54 to 69 ms in the other 5; limit 50 ms; see 7.4)": 1,
    "Passing (every numeric field shows its unit, `test_bas_09_every_numeric_field_shows_its_unit`; conversion, `test_bas_09_*`; see 7.4)": 1,
+   "In progress": 15,
    "In progress (MSH-17.1 literal limit unreachable, see 7.4)": 1,
    "In progress (RUN-15.1 met on a CPU-only machine; no GPU or AmgX build to run a case, see 7.4)": 1,
+   "Passing (real motorBike result, 10.7 million cells, 50.9 GB: 13.7 s and 1.8 GB for the reader, 14.9 s and 2.3 GB on the Results screen, Linux, see 7.4)": 1,
    "Passing (hover audit of 175 screen states, 7,372 controls, 1,966 popups and the dialogs, disabled controls included; tooltip delay at most 0.5 s)": 1,
+   "Not started": 7,
    "Passing (script over every shipped string stands in for the writer, see 7.4)": 1,
+   "In progress (names and roles on every button, field, tab and plot, see 7.4; panel dividers of the docking library still have none)": 1,
+   "In progress (.1-.4 and .6 met by icon_set_audit and icon_scan; .5 naming test with 5 new users not run, see 7.4)": 1,
+   "Passing (10 points on a solved 10.7-million-cell motorBike: coordinates exact, p and Ux within 0.0003 %, all 6 items, each query under 160 ms, Linux, see 7.4)": 1,
    "Passing (manifest check .1; network trace of 10 examples opened and 304 wiki pages, 0 requests, docs/verification/uix-39-network-trace.md)": 1,
    "Passing (51.0 percent fewer shock-region cells at +0.1 percent thickness, real v2406; see 7.4)": 1,
    "Passing (Eglin wing/pylon/store, real v2406 moving mesh: path miss 2.68 percent of travel; see 7.4)": 1,
@@ -990,6 +998,7 @@
    "Passing (`orion validate`, five cases on OpenFOAM v2406, command line only, see 7.4)": 1,
    "Passing (CGNS and VTK files read with the same cell count by ParaView's readers; Post-Processing exports both, stamped, see 7.4)": 1,
    "Passing (real SU2 v8.1.0 against real OpenFOAM v2406 on 800 x 400: drag 4.09 percent apart, limit 5, see 7.4)": 1,
+   "Passing (real one-node Slurm with OpenFOAM v2406: copied-back case equals the cluster files, SHA-256 per file both ways, serial 33 and 4-rank 136 files; PBS checked statically, see 7.4)": 1,
    "Passing (the choice is kept per project, see 7.4)": 1,
    "Passing (10 OpenFOAM v2406 tutorials, ORION run and manual run give identical final residuals and force coefficients, docs/verification/ver-01-tutorials.md; Linux host, see 7.4)": 1,
    "Passing (five of five within tolerance on OpenFOAM v2406; the step is a numerical benchmark, see 7.4)": 1,
@@ -9583,15 +9592,105 @@
    "title": "INT-15, BAS-08, ARC-10 Passing; one vector icon set (UIX-31); cluster copy-back fixes",
    "url": "https://github.com/BennyGodwinM/ORION/pull/648",
    "created": "2026-12-24T12:53:47Z",
-   "merged": null,
-   "closed": null,
+   "merged": "2027-01-01T02:03:13Z",
+   "closed": "2027-01-01T02:03:13Z",
    "draft": false,
    "base": "develop",
    "head": "claude/project-thread-k8khuo",
    "author": "BennyGodwinM",
-   "state": "open",
+   "state": "merged",
    "kind": "mvp",
-   "landed": null
+   "landed": "develop"
+  },
+  {
+   "number": 649,
+   "title": "orion rollback (VER-17) and screen reader names for painted areas (UIX-17)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/649",
+   "created": "2027-01-01T02:17:29Z",
+   "merged": "2027-01-01T03:48:49Z",
+   "closed": "2027-01-01T03:48:49Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-cekuie",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 650,
+   "title": "Traceability: eight rows Passing",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/650",
+   "created": "2027-01-01T03:49:01Z",
+   "merged": "2027-01-01T04:03:08Z",
+   "closed": "2027-01-01T04:03:08Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-cekuie",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 651,
+   "title": "Fix the crash on large surfaces and record the Windows acceptance results",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/651",
+   "created": "2027-01-01T05:20:29Z",
+   "merged": "2027-01-01T06:03:04Z",
+   "closed": "2027-01-01T06:03:04Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/large-surface-viewport-crash",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "landed": "develop"
+  },
+  {
+   "number": 652,
+   "title": "UIX-35 and PST-16: pass on a 10.7-million-cell motorBike; cell click under 200 ms",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/652",
+   "created": "2027-01-01T06:07:55Z",
+   "merged": "2027-01-01T06:37:18Z",
+   "closed": "2027-01-01T06:37:18Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-cekuie",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 653,
+   "title": "No frame freeze on a 10-million-triangle import; Direct3D 12 at startup (BAS-08, ARC-03)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/653",
+   "created": "2027-01-01T06:39:58Z",
+   "merged": "2027-01-01T07:20:13Z",
+   "closed": "2027-01-01T07:20:13Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-cekuie",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 654,
+   "title": "Record the Windows re-measurement of startup and large import (ARC-03, BAS-08)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/654",
+   "created": "2027-01-01T07:40:44Z",
+   "merged": "2027-01-01T07:41:18Z",
+   "closed": "2027-01-01T07:41:18Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/windows-remeasure",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -11843,7 +11942,9 @@
   "2026-12-21": 85,
   "2026-12-22": 373,
   "2026-12-23": 30,
-  "2026-12-24": 24
+  "2026-12-24": 30,
+  "2026-12-31": 12,
+  "2027-01-01": 9
  },
  "annotations": [
   {
@@ -11891,7 +11992,12 @@
   {
    "title": "Refresh Gantt, README and contracts",
    "state": "working",
-   "updated": "2026-12-24T16:07:25Z"
+   "updated": "2027-01-01T08:05:33Z"
+  },
+  {
+   "title": "Finish Windows acceptance checks",
+   "state": "working",
+   "updated": "2027-01-01T08:04:57Z"
   }
  ]
 }
