@@ -749,3 +749,14 @@ pub fn write(out: &Path) -> Result<usize, String> {
     }
     Ok(files.len())
 }
+
+#[cfg(test)]
+mod theme_tests {
+    /// UIX-30: the help wiki follows ORION's theme, which is always dark, whatever the browser
+    /// or Windows prefers.
+    #[test]
+    fn test_uix_30_the_wiki_is_dark_whatever_the_system_prefers() {
+        assert!(super::STYLE.contains("color-scheme: dark"));
+        assert!(!super::STYLE.contains("prefers-color-scheme"));
+    }
+}

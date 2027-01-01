@@ -1,7 +1,4 @@
-:root { --bg: #ffffff; --fg: #15181d; --muted: #4b5563; --line: #c9ced6; --link: #0b57b7; --panel: #f3f5f8; }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #111418; --fg: #e8eaed; --muted: #a9b1bd; --line: #3a424d; --link: #7cb0ff; --panel: #1b2027; }
-}
+:root { color-scheme: dark; --bg: #111418; --fg: #e8eaed; --muted: #a9b1bd; --line: #3a424d; --link: #7cb0ff; --panel: #1b2027; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 "Segoe UI", system-ui, sans-serif; }
 header { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; align-items: center;
   padding: .7rem 1.5rem; background: var(--panel); border-bottom: 1px solid var(--line); }

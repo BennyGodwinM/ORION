@@ -571,7 +571,8 @@ pub fn parse_raw_vector_x(text: &str) -> Vec<(f64, f64)> {
 pub fn interpolate(points: &[(f64, f64)], x: f64) -> Option<f64> {
     points.windows(2).find_map(|w| {
         let ((x0, y0), (x1, y1)) = (w[0], w[1]);
-        (x0 <= x && x <= x1 && x1 > x0).then(|| y0 + (y1 - y0) * (x - x0) / (x1 - x0))
+        // `x1 > x0` rules out the zero division before the value is used.
+        (x0 <= x && x <= x1 && x1 > x0).then_some(y0 + (y1 - y0) * (x - x0) / (x1 - x0))
     })
 }
 
@@ -580,7 +581,7 @@ pub fn interpolate(points: &[(f64, f64)], x: f64) -> Option<f64> {
 pub fn reattachment(points: &[(f64, f64)]) -> Option<f64> {
     points.windows(2).find_map(|w| {
         let ((x0, y0), (x1, y1)) = (w[0], w[1]);
-        (x0 > 1.0 && y0 > 0.0 && y1 <= 0.0).then(|| x0 + (x1 - x0) * y0 / (y0 - y1))
+        (x0 > 1.0 && y0 > 0.0 && y1 <= 0.0).then_some(x0 + (x1 - x0) * y0 / (y0 - y1))
     })
 }
 
