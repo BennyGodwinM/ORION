@@ -1,0 +1,8 @@
+orion_run_converged = "ORION: run converged"
+orion_run_finished = "ORION: run finished"
+orion_run_failed = "ORION: run failed"
+the_project = "The project"
+the_solver_met_its_convergence_criteria = "{project}: the solver met its convergence criteria. Open ORION to see the results."
+the_solver_reached_its_end_time = "{project}: the solver reached its end time without meeting the convergence criteria. Open ORION to check the residuals."
+the_solver_stopped_with_an_error = "{project}: the solver stopped with an error. Open ORION > Run & Monitor to read the log."
+default = "Default"

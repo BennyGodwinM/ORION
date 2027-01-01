@@ -62,13 +62,14 @@ pub struct Annotations {
 pub fn tag_problem(tag: &str) -> Option<String> {
     let t = tag.trim();
     if t.is_empty() {
-        Some("A tag cannot be empty. Type a word such as 'baseline' or 'flap-study'.".into())
+        Some(ui_text::tr!("project_store.annotations.a_tag_cannot_be_empty_type").into())
     } else if t.chars().count() > MAX_TAG_CHARS {
-        Some(format!(
-            "A tag can have at most {MAX_TAG_CHARS} characters. Shorten it."
+        Some(ui_text::tr!(
+            "project_store.annotations.a_tag_can_have_at_most",
+            MAX_TAG_CHARS = MAX_TAG_CHARS
         ))
     } else if t.chars().any(|c| c.is_control() || c == ',') {
-        Some("A tag cannot contain a comma or a control character. Use letters, digits, spaces, '-' or '_'.".into())
+        Some(ui_text::tr!("project_store.annotations.a_tag_cannot_contain_a_comma").into())
     } else {
         None
     }
@@ -139,8 +140,9 @@ impl Annotations {
     /// Replaces the note's text (an empty text removes it).
     pub fn set_text(&mut self, target: &Target, text: &str) -> Result<(), String> {
         if text.chars().count() > MAX_NOTE_CHARS {
-            return Err(format!(
-                "A note can have at most {MAX_NOTE_CHARS} characters. Shorten it."
+            return Err(ui_text::tr!(
+                "project_store.annotations.a_note_can_have_at_most",
+                MAX_NOTE_CHARS = MAX_NOTE_CHARS
             ));
         }
         self.edit(target, |n| n.text = text.trim_end().to_string());
@@ -154,8 +156,9 @@ impl Annotations {
         }
         let tag = tag.trim().to_string();
         if self.note(target).tags.len() >= MAX_TAGS && !self.note(target).has_tag(&tag) {
-            return Err(format!(
-                "An item can have at most {MAX_TAGS} tags. Remove one first."
+            return Err(ui_text::tr!(
+                "project_store.annotations.an_item_can_have_at_most",
+                MAX_TAGS = MAX_TAGS
             ));
         }
         self.edit(target, |n| {

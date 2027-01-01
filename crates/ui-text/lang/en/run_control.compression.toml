@@ -1,0 +1,5 @@
+is_not_inside_the_case_folder = "'{relative}' is not inside the case folder. Make a new plan."
+could_not_be_read_check_that = "{name} could not be read ({e}). Check that the case is not open in another program."
+could_not_be_written_free_some = "{name} could not be written ({e}). Free some disk space, then try again."
+did_not_read_back_to_the = "{name} did not read back to the same bytes after the change, so nothing was replaced. Try again, or leave this file as it is."
+exists_beside_remove_one_of_them = "{dest} exists beside {relative}. Remove one of them, then try again."

@@ -15,20 +15,23 @@ use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 /// The window title and the screen's one heading (UX Baseline "Navigation").
-pub const GENERAL_TITLE: &str = "Settings > General";
-pub const THEME_LABEL: &str = "Theme";
-pub const DEFAULT_UNIT_LABEL: &str = "Default unit for new projects";
+pub const GENERAL_TITLE: ui_text::Text = ui_text::text!("general_settings.general_title");
+pub const THEME_LABEL: ui_text::Text = ui_text::text!("general_settings.theme_label");
+pub const DEFAULT_UNIT_LABEL: ui_text::Text = ui_text::text!("general_settings.default_unit_label");
 /// RUN-16: whether the notification a run raises when it ends also plays a sound.
-pub const NOTIFICATION_SOUND_LABEL: &str = "Play a sound with run notifications";
-pub const AUTOSAVE_LABEL: &str = "Autosave interval (seconds)";
-pub const SAVE_LABEL: &str = "Save";
-pub const CLOSE_LABEL: &str = "Close";
+pub const NOTIFICATION_SOUND_LABEL: ui_text::Text =
+    ui_text::text!("general_settings.notification_sound_label");
+pub const AUTOSAVE_LABEL: ui_text::Text = ui_text::text!("general_settings.autosave_label");
+pub const SAVE_LABEL: ui_text::Text = ui_text::text!("general_settings.save_label");
+pub const CLOSE_LABEL: ui_text::Text = ui_text::text!("general_settings.close_label");
 /// The Settings tabs' texts (see `widgets::settings_nav`).
 pub const OPENFOAM_PAGE_LABEL: &str = "OpenFOAM";
-pub const SHORTCUTS_PAGE_LABEL: &str = "Shortcuts";
-pub const ALL_SETTINGS_PAGE_LABEL: &str = "All settings";
-pub const THEME_PAGE_LABEL: &str = "Theme";
-pub const GENERAL_PAGE_LABEL: &str = "General";
+pub const SHORTCUTS_PAGE_LABEL: ui_text::Text =
+    ui_text::text!("general_settings.shortcuts_page_label");
+pub const ALL_SETTINGS_PAGE_LABEL: ui_text::Text =
+    ui_text::text!("general_settings.all_settings_page_label");
+pub const THEME_PAGE_LABEL: ui_text::Text = ui_text::text!("general_settings.theme_label");
+pub const GENERAL_PAGE_LABEL: ui_text::Text = ui_text::text!("general_settings.general_page_label");
 
 /// The autosave interval's allowed range, in seconds: REL-01 promises a crash loses at most the
 /// last 60 seconds of edits (TOR-08-jXiRL4l).
@@ -36,14 +39,12 @@ pub const AUTOSAVE_MIN_SECONDS: u32 = 1;
 pub const AUTOSAVE_MAX_SECONDS: u32 = 60;
 /// What the interval is until the user sets one: REL-01 sets the default at 60 seconds.
 /// Shown where the theme choice used to be.
-pub const THEME_FIXED_TEXT: &str = "Dark. ORION always uses the dark theme.";
+pub const THEME_FIXED_TEXT: ui_text::Text = ui_text::text!("general_settings.theme_fixed_text");
 
 pub const AUTOSAVE_DEFAULT_SECONDS: u32 = 60;
 
 /// The problem and the fix, shown next to the field (UX Baseline "Forms").
-pub const AUTOSAVE_ERROR: &str =
-    "The autosave interval must be a whole number of seconds from 1 to 60. Enter a number from 1 \
-     to 60.";
+pub const AUTOSAVE_ERROR: ui_text::Text = ui_text::text!("general_settings.autosave_error");
 
 /// What the state file remembers of the theme. ORION always draws dark: `Light` and
 /// `FollowSystem` stay readable so an older state file loads, and both mean Dark now.
@@ -60,9 +61,9 @@ impl ThemeChoice {
 
     pub fn label(self) -> &'static str {
         match self {
-            ThemeChoice::Dark => "Dark",
-            ThemeChoice::Light => "Light",
-            ThemeChoice::FollowSystem => "Follow system",
+            ThemeChoice::Dark => ui_text::tr!("general_settings.dark"),
+            ThemeChoice::Light => ui_text::tr!("general_settings.light"),
+            ThemeChoice::FollowSystem => ui_text::tr!("general_settings.follow_system"),
         }
     }
 
@@ -232,7 +233,7 @@ impl GeneralSettingsScreen {
         let mut order: Vec<egui::Id> = Vec::new();
         let (mut save, mut close) = (false, ctx.input(|i| i.key_pressed(egui::Key::Escape)));
         modal::backdrop(ctx, "general_settings_backdrop");
-        modal::dialog_window(GENERAL_TITLE).show(ctx, |ui| {
+        modal::dialog_window(GENERAL_TITLE.get()).show(ctx, |ui| {
             ui.set_max_width(520.0);
             ui.heading(GENERAL_TITLE);
             crate::widgets::settings_nav::show(
@@ -271,7 +272,9 @@ impl GeneralSettingsScreen {
                             .id(Self::interval_field_id())
                             .desired_width(56.0),
                     )
-                    .on_hover_text("Seconds between autosaves of the open project")
+                    .on_hover_text(ui_text::tr!(
+                        "general_settings.seconds_between_autosaves_of_the_open"
+                    ))
                     .labelled_by(label.id);
                 order.push(field.id);
                 if self.focus_interval {
@@ -291,16 +294,16 @@ impl GeneralSettingsScreen {
             ui.add_space(6.0);
             let sound = ui
                 .checkbox(&mut self.pending_sound, NOTIFICATION_SOUND_LABEL)
-                .on_hover_text("Play a sound when a run finishes or fails");
+                .on_hover_text(ui_text::tr!("general_settings.play_a_sound_when_a_run"));
             order.push(sound.id);
             ui.add_space(8.0);
 
             ui.horizontal(|ui| {
-                let s = tool_button::action_button(ui, Icon::Save, SAVE_LABEL)
-                    .on_hover_text("Keep these settings");
-                let c = ui
-                    .button(CLOSE_LABEL)
-                    .on_hover_text("Close without saving these settings (Escape)");
+                let s = tool_button::action_button(ui, Icon::Save, SAVE_LABEL.get())
+                    .on_hover_text(ui_text::tr!("general_settings.keep_these_settings"));
+                let c = ui.button(CLOSE_LABEL).on_hover_text(ui_text::tr!(
+                    "general_settings.close_without_saving_these_settings"
+                ));
                 order.extend([s.id, c.id]);
                 if self.needs_initial_focus {
                     // The safe control first: closing changes nothing.
@@ -356,7 +359,7 @@ mod tests {
         screen.interval_text = "0".into();
         assert!(!screen.save());
         assert_eq!(screen.saved, GeneralSettings::default());
-        assert_eq!(screen.interval_error.as_deref(), Some(AUTOSAVE_ERROR));
+        assert_eq!(screen.interval_error.as_deref(), Some(AUTOSAVE_ERROR.get()));
         screen.interval_text = "20".into();
         assert!(screen.save());
         assert_eq!(

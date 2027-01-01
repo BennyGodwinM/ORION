@@ -60,24 +60,21 @@ impl Distribution {
         match *self {
             Distribution::Uniform { min, max } => {
                 if !min.is_finite() || !max.is_finite() {
-                    Some(
-                        "A uniform range needs two numbers. Enter the lowest and highest value."
-                            .into(),
-                    )
+                    Some(ui_text::tr!("study.sampling.a_uniform_range_needs_two_numbers").into())
                 } else if min >= max {
-                    Some("A uniform range needs its lowest value below its highest. Swap or change the limits.".into())
+                    Some(ui_text::tr!("study.sampling.a_uniform_range_needs_its_lowest").into())
                 } else {
                     None
                 }
             }
             Distribution::Normal { mean, std_dev } => {
                 if !mean.is_finite() || !std_dev.is_finite() {
+                    Some(ui_text::tr!("study.sampling.a_normal_distribution_needs_a_mean").into())
+                } else if std_dev <= 0.0 {
                     Some(
-                        "A normal distribution needs a mean and a standard deviation as numbers."
+                        ui_text::tr!("study.sampling.a_normal_distribution_needs_a_standard")
                             .into(),
                     )
-                } else if std_dev <= 0.0 {
-                    Some("A normal distribution needs a standard deviation above 0. Enter a positive value.".into())
                 } else {
                     None
                 }
@@ -250,19 +247,15 @@ pub fn design(
     seed: u64,
 ) -> Result<Vec<BTreeMap<String, f64>>, String> {
     if variables.is_empty() {
-        return Err(
-            "The design samples no parameter. Add at least one parameter with a range.".into(),
-        );
+        return Err(ui_text::tr!("study.sampling.the_design_samples_no_parameter_add").into());
     }
     if n < 2 {
-        return Err(
-            "A Latin hypercube design needs at least 2 samples. Raise the number of samples."
-                .into(),
-        );
+        return Err(ui_text::tr!("study.sampling.a_latin_hypercube_design_needs_at").into());
     }
     if n > MAX_SAMPLES {
-        return Err(format!(
-            "A design may have at most {MAX_SAMPLES} samples. Lower the number of samples."
+        return Err(ui_text::tr!(
+            "study.sampling.a_design_may_have_at_most",
+            MAX_SAMPLES = MAX_SAMPLES
         ));
     }
     for (i, v) in variables.iter().enumerate() {
@@ -270,9 +263,9 @@ pub fn design(
             return Err(format!("{}: {p}", v.parameter));
         }
         if variables[..i].iter().any(|w| w.parameter == v.parameter) {
-            return Err(format!(
-                "{} is sampled twice. Give it one range.",
-                v.parameter
+            return Err(ui_text::tr!(
+                "study.sampling.is_sampled_twice_give_it_one",
+                parameter = v.parameter
             ));
         }
     }
@@ -317,6 +310,7 @@ pub fn design(
 pub fn matrix(variables: &[Variable], n: usize, seed: u64) -> Result<StudyMatrix, String> {
     let cases = design(variables, n, seed)?;
     let labels = (1..=cases.len())
+        // not-ui-text: case label saved with the study
         .map(|i| format!("sample {i} of {}", cases.len()))
         .collect();
     Ok(StudyMatrix::Explicit { cases, labels })

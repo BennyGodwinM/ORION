@@ -53,6 +53,7 @@ impl Default for WedgeSpec {
 pub fn gas() -> GasModel {
     let m = case_writer::gas_properties::AIR_MOL_WEIGHT;
     GasModel::perfect_gas(
+        // not-ui-text: gas model name saved with the case
         "inviscid air, gamma 1.4",
         m,
         3.5 * RR / m,
@@ -131,21 +132,12 @@ impl WedgeSpec {
         let mut out = Vec::new();
         let pos = |v: f64| v > 0.0 && v.is_finite();
         if !(self.mach.is_finite() && self.mach > 1.2) {
-            out.push(
-                "The Mach number must be above 1.2. Enter a supersonic value such as 3.".into(),
-            );
+            out.push(ui_text::tr!("meshing.wedge_shock.the_mach_number_must_be_above").into());
         }
         if !(self.theta_deg > 0.0 && self.theta_deg < 40.0) {
-            out.push(
-                "The ramp angle must be between 0 and 40 degrees. Enter 15 for the reference case."
-                    .into(),
-            );
+            out.push(ui_text::tr!("meshing.wedge_shock.the_ramp_angle_must_be_between").into());
         } else if self.mach > 1.2 && self.theory().is_none() {
-            out.push(
-                "The ramp turns the flow more than an attached shock can. Lower the angle or \
-                 raise the Mach number."
-                    .into(),
-            );
+            out.push(ui_text::tr!("meshing.wedge_shock.the_ramp_turns_the_flow_more").into());
         }
         if ![
             self.pressure_pa,
@@ -159,14 +151,14 @@ impl WedgeSpec {
         .into_iter()
         .all(pos)
         {
-            out.push("Pressure, temperature, lengths, cell size and run length must be positive. Enter SI values.".into());
+            out.push(
+                ui_text::tr!("meshing.wedge_shock.pressure_temperature_lengths_cell_size").into(),
+            );
         } else if self.cell_m > self.height_m / 20.0 {
-            out.push("Use a cell size below one twentieth of the height.".into());
+            out.push(ui_text::tr!("meshing.wedge_shock.use_a_cell_size_below_one").into());
         }
         if !(self.max_courant > 0.0 && self.max_courant <= 0.5) {
-            out.push(
-                "The Courant limit must be above 0 and at most 0.5 for rhoCentralFoam.".into(),
-            );
+            out.push(ui_text::tr!("meshing.wedge_shock.the_courant_limit_must_be_above").into());
         }
         out
     }
@@ -186,16 +178,18 @@ pub(crate) fn write(dir: &Path, rel: &str, class: &str, body: &str) -> Result<()
         .unwrap_or_default();
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| {
-            format!(
-                "Could not create the folder for {rel} ({}). Choose a folder you can write to.",
-                e.kind()
+            ui_text::tr!(
+                "meshing.wedge_shock.could_not_create_the_folder_for",
+                rel = rel,
+                kind = e.kind()
             )
         })?;
     }
     std::fs::write(&path, format!("{}{body}", header(class, &object))).map_err(|e| {
-        format!(
-            "Could not write {rel} ({}). Choose a folder you can write to.",
-            e.kind()
+        ui_text::tr!(
+            "meshing.wedge_shock.could_not_write_choose_a_folder",
+            rel = rel,
+            kind = e.kind()
         )
     })
 }
@@ -328,15 +322,15 @@ pub fn detect_shock(
     p: &[f64],
 ) -> Result<ShockResult, String> {
     if centres.len() != p.len() || p.is_empty() {
-        return Err(format!(
-            "The result has {} cell centres and {} pressures. Run postProcess -func writeCellCentres -latestTime and the solver again.",
-            centres.len(),
-            p.len()
+        return Err(ui_text::tr!(
+            "meshing.wedge_shock.the_result_has_cell_centres_and",
+            centres = centres.len(),
+            p = p.len()
         ));
     }
-    let (beta_t, ratio_t) = spec
-        .theory()
-        .ok_or("The ramp angle has no attached shock. Lower it.")?;
+    let (beta_t, ratio_t) = spec.theory().ok_or(ui_text::tr!(
+        "meshing.wedge_shock.the_ramp_angle_has_no_attached"
+    ))?;
     // The shock sits where the pressure is halfway between the freestream and the theoretical
     // plateau: the smearing of the shock over a few cells is symmetric about it.
     let (p_inf, p_hi) = (spec.pressure_pa, spec.pressure_pa * ratio_t);
@@ -373,9 +367,9 @@ pub fn detect_shock(
         }
     }
     if points.len() < 5 {
-        return Err(format!(
-            "Only {} shock points were found. Run the solver for more flow-through times.",
-            points.len()
+        return Err(ui_text::tr!(
+            "meshing.wedge_shock.only_shock_points_were_found_run",
+            points = points.len()
         ));
     }
     // Least-squares line y = a + s x.
@@ -407,7 +401,7 @@ pub fn detect_shock(
         .map(|(_, &pp)| pp)
         .collect();
     if plateau.is_empty() {
-        return Err("No cells between the ramp and the shock. Check the mesh and the run.".into());
+        return Err(ui_text::tr!("meshing.wedge_shock.no_cells_between_the_ramp_and").into());
     }
     plateau.sort_by(f64::total_cmp);
     let _ = (beta_t, xe);
@@ -422,9 +416,11 @@ pub fn detect_shock(
 pub fn case_report(dir: &Path, time: &str, spec: &WedgeSpec) -> Result<ShockResult, String> {
     let read = |f: &str| {
         std::fs::read_to_string(dir.join(time).join(f)).map_err(|e| {
-            format!(
-                "Could not read {time}/{f} ({}). Run rhoCentralFoam and `postProcess -func writeCellCentres -latestTime` in the case first.",
-                e.kind()
+            ui_text::tr!(
+                "meshing.wedge_shock.could_not_read_run_rhocentralfoam_and",
+                time = time,
+                f = f,
+                kind = e.kind()
             )
         })
     };

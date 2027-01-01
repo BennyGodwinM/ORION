@@ -676,7 +676,10 @@ fn main() {
                 "perfect" => meshing::blunt_body::BluntGas::Perfect,
                 "variable-cp" => meshing::blunt_body::BluntGas::VariableCp,
                 other => {
-                    eprintln!("Error: unknown gas '{other}'. Use perfect or variable-cp.");
+                    eprintln!(
+                        "{}",
+                        ui_text::tr!("main.error_unknown_gas_use_perfect_or", other = other)
+                    );
                     std::process::exit(2);
                 }
             };
@@ -684,7 +687,10 @@ fn main() {
                 "kurganov" => meshing::blunt_body::FluxScheme::Kurganov,
                 "tadmor" => meshing::blunt_body::FluxScheme::Tadmor,
                 other => {
-                    eprintln!("Error: unknown flux '{other}'. Use kurganov or tadmor.");
+                    eprintln!(
+                        "{}",
+                        ui_text::tr!("main.error_unknown_flux_use_kurganov_or", other = other)
+                    );
                     std::process::exit(2);
                 }
             };
@@ -1106,7 +1112,7 @@ fn main() {
                     std::process::exit(EXIT_SUCCESS);
                 }
                 Err(e) => {
-                    eprintln!("Error: {e}");
+                    eprintln!("{}", ui_text::tr!("main.error", e = e));
                     std::process::exit(cli::EXIT_OPERATIONAL_FAILURE);
                 }
             }
@@ -1133,7 +1139,7 @@ fn main() {
                     std::process::exit(EXIT_SUCCESS);
                 }
                 Err((invalid, e)) => {
-                    eprintln!("Error: {e}");
+                    eprintln!("{}", ui_text::tr!("main.error", e = e));
                     std::process::exit(if invalid {
                         cli::EXIT_INVALID_INVOCATION
                     } else {
@@ -1249,7 +1255,10 @@ fn main() {
                     std::process::exit(EXIT_SUCCESS);
                 }
                 None => {
-                    eprintln!("Error: this account has no settings folder, so there is no access log. Sign in to a normal user account.");
+                    eprintln!(
+                        "{}",
+                        ui_text::tr!("main.error_this_account_has_no_settings")
+                    );
                     std::process::exit(cli::EXIT_OPERATIONAL_FAILURE);
                 }
             }

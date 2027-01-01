@@ -19,43 +19,54 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 
 /// The section's heading.
+// not-ui-text: section name, matched with options.csv
 pub const HEADING: &str = "Study design and optimization";
-pub const INTRO_TEXT: &str = "Tools around the study. Sample a design, read an uncertainty or a \
-    surrogate from finished cases, and search for the best parameters. Branch a case, or \
-    compare numerical settings.";
-pub const NO_RESULTS_TEXT: &str = "There are no finished study cases to read yet. Run a study \
-    and refresh its results first.";
-pub const NO_COEFFICIENT_TEXT: &str = "The finished cases have no force coefficient. Run the \
-    cases with force monitoring on, then refresh the results.";
+pub const INTRO_TEXT: ui_text::Text = ui_text::text!("design_tools.intro_text");
+pub const NO_RESULTS_TEXT: ui_text::Text = ui_text::text!("design_tools.no_results_text");
+pub const NO_COEFFICIENT_TEXT: ui_text::Text = ui_text::text!("design_tools.no_coefficient_text");
 
-pub const LHS_HEADING: &str = "Latin hypercube design";
-pub const LHS_WRITE_LABEL: &str = "Make design";
-pub const LHS_USE_LABEL: &str = "Use in study";
-pub const LHS_EXPORT_LABEL: &str = "Export design (CSV)…";
-pub const SURROGATE_HEADING: &str = "Uncertainty and surrogate";
-pub const UNCERTAINTY_LABEL: &str = "Propagate uncertainty";
-pub const SURROGATE_LABEL: &str = "Fit surrogate";
-pub const SURROGATE_EXPORT_LABEL: &str = "Export table (CSV)…";
-pub const OPTIMIZE_HEADING: &str = "Optimization";
-pub const OPTIMIZE_RUN_LABEL: &str = "Run search";
-pub const OPTIMIZE_STOP_LABEL: &str = "Stop search";
-pub const OPTIMIZE_EXPORT_LABEL: &str = "Export search (CSV)…";
-pub const BRANCH_HEADING: &str = "Branch a case";
-pub const BRANCH_LABEL: &str = "Branch case";
-pub const BRANCH_CHOOSE_LABEL: &str = "Choose branch folder…";
-pub const COMPARE_HEADING: &str = "Compare numerical settings";
-pub const COMPARE_MAKE_LABEL: &str = "Make comparison cases";
-pub const COMPARE_READ_LABEL: &str = "Read comparison";
+pub const LHS_HEADING: ui_text::Text = ui_text::text!("design_tools.lhs_heading");
+pub const LHS_WRITE_LABEL: ui_text::Text = ui_text::text!("design_tools.lhs_write_label");
+pub const LHS_USE_LABEL: ui_text::Text = ui_text::text!("design_tools.lhs_use_label");
+pub const LHS_EXPORT_LABEL: ui_text::Text = ui_text::text!("design_tools.lhs_export_label");
+pub const SURROGATE_HEADING: ui_text::Text = ui_text::text!("design_tools.surrogate_heading");
+pub const UNCERTAINTY_LABEL: ui_text::Text = ui_text::text!("design_tools.uncertainty_label");
+pub const SURROGATE_LABEL: ui_text::Text = ui_text::text!("design_tools.surrogate_label");
+pub const SURROGATE_EXPORT_LABEL: ui_text::Text =
+    ui_text::text!("design_tools.surrogate_export_label");
+pub const OPTIMIZE_HEADING: ui_text::Text = ui_text::text!("design_tools.optimize_heading");
+pub const OPTIMIZE_RUN_LABEL: ui_text::Text = ui_text::text!("design_tools.optimize_run_label");
+pub const OPTIMIZE_STOP_LABEL: ui_text::Text = ui_text::text!("design_tools.optimize_stop_label");
+pub const OPTIMIZE_EXPORT_LABEL: ui_text::Text =
+    ui_text::text!("design_tools.optimize_export_label");
+pub const BRANCH_HEADING: ui_text::Text = ui_text::text!("design_tools.branch_heading");
+pub const BRANCH_LABEL: ui_text::Text = ui_text::text!("design_tools.branch_label");
+pub const BRANCH_CHOOSE_LABEL: ui_text::Text = ui_text::text!("design_tools.branch_choose_label");
+pub const COMPARE_HEADING: ui_text::Text = ui_text::text!("design_tools.compare_heading");
+pub const COMPARE_MAKE_LABEL: ui_text::Text = ui_text::text!("design_tools.compare_make_label");
+pub const COMPARE_READ_LABEL: ui_text::Text = ui_text::text!("design_tools.compare_read_label");
 
 /// What `branch_case` can change, as `(name for --set, what the user reads)`.
-pub const BRANCH_PARAMETERS: [(&str, &str); 7] = [
-    ("speed", "Inlet speed (m/s)"),
-    ("alpha", "Angle of attack (degrees)"),
-    ("beta", "Sideslip angle (degrees)"),
-    ("end_time", "End time"),
-    ("delta_t", "Time step"),
-    ("write_interval", "Write interval"),
-    ("kinematic_viscosity", "Kinematic viscosity (m²/s)"),
+pub const BRANCH_PARAMETERS: [(&str, ui_text::Text); 7] = [
+    ("speed", ui_text::text!("design_tools.inlet_speed_m_s")),
+    (
+        "alpha",
+        ui_text::text!("design_tools.angle_of_attack_degrees"),
+    ),
+    (
+        "beta",
+        ui_text::text!("design_tools.sideslip_angle_degrees"),
+    ),
+    ("end_time", ui_text::text!("design_tools.end_time")),
+    ("delta_t", ui_text::text!("design_tools.time_step")),
+    (
+        "write_interval",
+        ui_text::text!("design_tools.write_interval"),
+    ),
+    (
+        "kinematic_viscosity",
+        ui_text::text!("design_tools.kinematic_viscosity_m_s"),
+    ),
 ];
 
 /// BAS-09: the unit of the branch's "New value" for the parameter chosen (`BRANCH_PARAMETERS`
@@ -260,7 +271,11 @@ impl DesignTools {
             return Ok(default);
         }
         t.parse::<usize>().ok().filter(|n| *n > 0).ok_or_else(|| {
-            format!("'{t}' is not a whole number above 0. Type the {what} as a whole number.")
+            ui_text::tr!(
+                "design_tools.is_not_a_whole_number_above",
+                t = t,
+                what = what
+            )
         })
     }
 
@@ -272,11 +287,15 @@ impl DesignTools {
                 .map(|v| crate::study_design::parse_variable(v))
                 .collect::<Result<Vec<_>, String>>()?;
             if vars.is_empty() {
-                return Err("Give at least one parameter, one per line, for example \
-                            alpha=-2:8."
-                    .to_string());
+                return Err(
+                    ui_text::tr!("design_tools.give_at_least_one_parameter_one").to_string()
+                );
             }
-            let samples = Self::count(&self.lhs_samples, "number of samples", 20)?;
+            let samples = Self::count(
+                &self.lhs_samples,
+                ui_text::tr!("design_tools.number_of_samples"),
+                20,
+            )?;
             let seed = Self::count(&self.lhs_seed, "seed", 1)? as u64;
             let cases = study::sampling::design(&vars, samples, seed)?;
             Ok((vars, cases, samples, seed))
@@ -288,16 +307,17 @@ impl DesignTools {
                     .map(|v| v.parameter.as_str())
                     .filter(|n| !parameter_names.iter().any(|p| p == n))
                     .collect();
-                let mut text = format!(
-                    "A Latin hypercube design of {samples} samples over {} parameter{} (seed {seed}).",
-                    vars.len(),
-                    if vars.len() == 1 { "" } else { "s" }
+                let mut text = ui_text::tr!(
+                    "design_tools.a_latin_hypercube_design_of_samples",
+                    samples = samples,
+                    vars = vars.len(),
+                    else_value = if vars.len() == 1 { "" } else { "s" },
+                    seed = seed
                 );
                 if !missing.is_empty() {
-                    text.push_str(&format!(
-                        " The study has no parameter named {}. Add it under Parameters before \
-                         using these cases.",
-                        missing.join(", ")
+                    text.push_str(&ui_text::tr!(
+                        "design_tools.the_study_has_no_parameter_named",
+                        missing = missing.join(", ")
                     ));
                 }
                 self.lhs_cases = cases;
@@ -316,7 +336,11 @@ impl DesignTools {
             .iter()
             .map(|v| crate::study_design::parse_variable(v))
             .collect::<Result<Vec<_>, String>>()?;
-        let samples = Self::count(&self.lhs_samples, "number of samples", 20)?;
+        let samples = Self::count(
+            &self.lhs_samples,
+            ui_text::tr!("design_tools.number_of_samples"),
+            20,
+        )?;
         let seed = Self::count(&self.lhs_seed, "seed", 1)? as u64;
         crate::study_design::design_csv(&vars, samples, seed)
     }
@@ -383,7 +407,11 @@ impl DesignTools {
         if self.opt_job.is_some() {
             return;
         }
-        let evals = match Self::count(&self.opt_evals, "number of evaluations", 20) {
+        let evals = match Self::count(
+            &self.opt_evals,
+            ui_text::tr!("design_tools.number_of_evaluations"),
+            20,
+        ) {
             Ok(n) => n,
             Err(e) => {
                 self.opt_note = Some(Err(e));
@@ -396,8 +424,9 @@ impl DesignTools {
                 .parse::<f64>()
                 .ok()
                 .filter(|v| v.is_finite() && *v >= 0.0)
-                .ok_or(format!(
-                    "'{t}' is not a tolerance. Type a number of 0 or more, or leave it empty."
+                .ok_or(ui_text::tr!(
+                    "design_tools.is_not_a_tolerance_type_a",
+                    t = t
                 )),
         };
         let tolerance = match tolerance {
@@ -411,13 +440,9 @@ impl DesignTools {
         let evaluator = self.opt_evaluator.trim().to_string();
         if vars.is_empty() || evaluator.is_empty() {
             self.opt_note = Some(Err(if vars.is_empty() {
-                "Give at least one parameter with its bounds, one per line, for example \
-                 alpha=-2:8."
-                    .to_string()
+                ui_text::tr!("design_tools.give_at_least_one_parameter_with").to_string()
             } else {
-                "Give the evaluator program: the program that gets the parameters and prints \
-                 the objective."
-                    .to_string()
+                ui_text::tr!("design_tools.give_the_evaluator_program_the_program").to_string()
             }));
             return;
         }
@@ -439,8 +464,18 @@ impl DesignTools {
             crate::study_design::search(&request, cancel, &mut |count, result| {
                 if let Ok(mut p) = progress.lock() {
                     *p = match result {
-                        Ok(v) => format!("Evaluation {count} of {evals}: objective {v}."),
-                        Err(e) => format!("Evaluation {count} of {evals} failed: {e}"),
+                        Ok(v) => ui_text::tr!(
+                            "design_tools.evaluation_of_objective",
+                            count = count,
+                            evals = evals,
+                            v = v
+                        ),
+                        Err(e) => ui_text::tr!(
+                            "design_tools.evaluation_of_failed",
+                            count = count,
+                            evals = evals,
+                            e = e
+                        ),
                     };
                 }
             })
@@ -462,10 +497,11 @@ impl DesignTools {
                     .map(|(n, v)| format!("{n} = {}", study::parameters::format_number(*v)))
                     .collect::<Vec<_>>()
                     .join(", ");
-                self.opt_note = Some(Ok(format!(
-                    "Best of {} evaluations: {values}, objective {}.",
-                    found.evaluations.len(),
-                    study::parameters::format_number(best.objective)
+                self.opt_note = Some(Ok(ui_text::tr!(
+                    "design_tools.best_of_evaluations_objective",
+                    evaluations = found.evaluations.len(),
+                    values = values,
+                    objective = study::parameters::format_number(best.objective)
                 )));
                 self.opt_csv = Some(found.csv());
             }
@@ -502,7 +538,7 @@ impl DesignTools {
         let value = self.branch_value.trim().to_string();
         if value.is_empty() {
             self.branch_note = Some(Err(
-                "Type the new value of the parameter, then press Branch case.".to_string(),
+                ui_text::tr!("design_tools.type_the_new_value_of_the").to_string()
             ));
             return;
         }
@@ -516,7 +552,7 @@ impl DesignTools {
         self.branch_note = None;
         self.branch_job = Some(Job::spawn(ctx, move |_, progress| {
             if let Ok(mut p) = progress.lock() {
-                *p = "Copying the case and linking its mesh.".to_string();
+                *p = ui_text::tr!("design_tools.copying_the_case_and_linking_its").to_string();
             }
             let folder = out
                 .file_name()
@@ -541,7 +577,7 @@ impl DesignTools {
         self.compare_table = None;
         self.compare_job = Some(Job::spawn(ctx, move |_, progress| {
             if let Ok(mut p) = progress.lock() {
-                *p = format!("Making the {} cases.", kind.title());
+                *p = ui_text::tr!("design_tools.making_the_cases", title = kind.title());
             }
             let study_dir = cs::next_study_folder(&case, kind);
             cs::prepare(&case, &setup, unit, kind, &study_dir).map(|made| {
@@ -562,10 +598,7 @@ impl DesignTools {
         if let Some(outcome) = self.branch_job.as_ref().and_then(Job::poll) {
             self.branch_job = None;
             self.branch_note = Some(outcome.map(|summary| {
-                format!(
-                    "{summary}. The branch is a new case folder: open it as a project case or \
-                     run it from a terminal."
-                )
+                ui_text::tr!("design_tools.the_branch_is_a_new_case", summary = summary)
             }));
         }
         if let Some(outcome) = self.compare_job.as_ref().and_then(Job::poll) {
@@ -576,10 +609,10 @@ impl DesignTools {
                         .file_name()
                         .map(|n| n.to_string_lossy().into_owned())
                         .unwrap_or_default();
-                    self.compare_note = Some(Ok(format!(
-                        "Made {} cases in '{folder}' and queued them. Open Run & Monitor and \
-                         press Run queue; when they finish, press Read comparison.",
-                        cases.len()
+                    self.compare_note = Some(Ok(ui_text::tr!(
+                        "design_tools.made_cases_in_and_queued_them",
+                        cases = cases.len(),
+                        folder = folder
                     )));
                     self.compare_study = Some((dir, kind));
                     self.queue_cases = cases;
@@ -592,18 +625,18 @@ impl DesignTools {
     /// NUM-08 / NUM-10: reads the finished comparison and writes its table and plot.
     pub fn read_comparison(&mut self) {
         let Some((dir, kind)) = self.compare_study.clone() else {
-            self.compare_note = Some(Err(
-                "Make the comparison cases first, run them, then press Read comparison."
-                    .to_string(),
-            ));
+            self.compare_note = Some(Err(ui_text::tr!(
+                "design_tools.make_the_comparison_cases_first_run"
+            )
+            .to_string()));
             return;
         };
         match crate::compare_study::write_outputs(&dir, kind) {
             Ok((_, table)) => {
-                self.compare_note = Some(Ok(format!(
-                    "Wrote {} and {} in the study folder.",
-                    crate::compare_study::TABLE_FILE,
-                    crate::compare_study::PLOT_FILE
+                self.compare_note = Some(Ok(ui_text::tr!(
+                    "design_tools.wrote_and_in_the_study_folder",
+                    compare_study = crate::compare_study::TABLE_FILE,
+                    compare_study2 = crate::compare_study::PLOT_FILE
                 )));
                 self.compare_table = Some(table);
             }
@@ -627,22 +660,21 @@ impl DesignTools {
             .unwrap_or_default();
         let text = match request {
             CsvRequest::Design => self.design_csv(),
-            CsvRequest::Surrogate => self
-                .surrogate_table
-                .clone()
-                .ok_or_else(|| "Press Fit surrogate first, then export its table.".to_string()),
-            CsvRequest::Optimization => self
-                .opt_csv
-                .clone()
-                .ok_or_else(|| "Run the search first, then export it.".to_string()),
+            CsvRequest::Surrogate => self.surrogate_table.clone().ok_or_else(|| {
+                ui_text::tr!("design_tools.press_fit_surrogate_first_then_export").to_string()
+            }),
+            CsvRequest::Optimization => self.opt_csv.clone().ok_or_else(|| {
+                ui_text::tr!("design_tools.run_the_search_first_then_export").to_string()
+            }),
         };
         let note = text.and_then(|csv| {
             project_store::atomic_write::atomic_write(path, stamp.csv(&csv).as_bytes())
-                .map(|()| format!("Exported to {name}."))
+                .map(|()| ui_text::tr!("design_tools.exported_to", name = name))
                 .map_err(|e| {
-                    format!(
-                        "Could not write {name} ({e}). Choose a folder you can write to, then \
-                         export again."
+                    ui_text::tr!(
+                        "design_tools.could_not_write_choose_a_folder",
+                        name = name,
+                        e = e
                     )
                 })
         });
@@ -691,23 +723,39 @@ impl DesignTools {
             .default_open(false)
             .show_remembered(ui, "design_tools/lhs", |ui| {
                 ui.horizontal(|ui| {
-                    ui.label("Spread parameters over a range with the fewest cases.");
+                    ui.label(ui_text::tr!(
+                        "design_tools.spread_parameters_over_a_range_with"
+                    ));
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "study.design_lhs");
                 });
                 area(
                     ui,
-                    "Parameters",
+                    ui_text::tr!("design_tools.parameters"),
                     &mut self.lhs_vars,
+                    // not-ui-text: parameter syntax example
                     "alpha=-2:8\nspeed=normal:40:2",
                 );
                 ui.horizontal_wrapped(|ui| {
-                    field(ui, "Samples", &mut self.lhs_samples, "20", 60.0);
-                    field(ui, "Seed (-)", &mut self.lhs_seed, "1", 60.0);
+                    field(
+                        ui,
+                        ui_text::tr!("design_tools.samples"),
+                        &mut self.lhs_samples,
+                        "20",
+                        60.0,
+                    );
+                    field(
+                        ui,
+                        ui_text::tr!("design_tools.seed"),
+                        &mut self.lhs_seed,
+                        "1",
+                        60.0,
+                    );
                 });
                 ui.horizontal_wrapped(|ui| {
                     if ui
                         .button(LHS_WRITE_LABEL)
-                        .on_hover_text("Work out the design: one case per sample")
+                        .on_hover_text(ui_text::tr!("design_tools.work_out_the_design_one_case"))
                         .clicked()
                     {
                         self.make_design(&inputs.parameter_names);
@@ -718,14 +766,20 @@ impl DesignTools {
                         have,
                         egui::Button::new(LHS_USE_LABEL),
                     )
-                    .on_hover_text(
-                        "Replace the study's cases with the design's, as a list of cases",
-                    )
-                    .on_disabled_hover_text("Make a design first, then use it in the study")
+                    .on_hover_text(ui_text::tr!("design_tools.replace_the_study_s_cases_with"))
+                    .on_disabled_hover_text(ui_text::tr!(
+                        "design_tools.make_a_design_first_then_use"
+                    ))
                     .clicked()
                     {
                         let labels = (1..=self.lhs_cases.len())
-                            .map(|i| format!("sample {i} of {}", self.lhs_cases.len()))
+                            .map(|i| {
+                                ui_text::tr!(
+                                    "design_tools.sample_of",
+                                    i = i,
+                                    lhs_cases = self.lhs_cases.len()
+                                )
+                            })
                             .collect();
                         self.use_cases = Some((self.lhs_cases.clone(), labels));
                     }
@@ -734,8 +788,10 @@ impl DesignTools {
                         have,
                         egui::Button::new(LHS_EXPORT_LABEL),
                     )
-                    .on_hover_text("Save the design as a table, one column per parameter")
-                    .on_disabled_hover_text("Make a design first, then export it")
+                    .on_hover_text(ui_text::tr!("design_tools.save_the_design_as_a_table"))
+                    .on_disabled_hover_text(ui_text::tr!(
+                        "design_tools.make_a_design_first_then_export"
+                    ))
                     .clicked()
                     {
                         self.csv_request = Some(CsvRequest::Design);
@@ -754,13 +810,17 @@ impl DesignTools {
                     .map(|r| r.coefficient_names.clone())
                     .unwrap_or_default();
                 ui.horizontal(|ui| {
-                    ui.label("Read the finished study cases.");
+                    ui.label(ui_text::tr!("design_tools.read_the_finished_study_cases"));
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "study.design_surrogate");
                 });
                 ui.horizontal_wrapped(|ui| {
-                    let l = ui.label("Coefficient");
+                    let l = ui.label(ui_text::tr!("design_tools.coefficient"));
                     let shown = if self.coefficient.is_empty() {
-                        names.first().cloned().unwrap_or_else(|| "None yet".into())
+                        names
+                            .first()
+                            .cloned()
+                            .unwrap_or_else(|| ui_text::tr!("design_tools.none_yet").into())
                     } else {
                         self.coefficient.clone()
                     };
@@ -774,22 +834,27 @@ impl DesignTools {
                                     n.clone(),
                                     n.as_str(),
                                 )
-                                .on_hover_text(format!("Study the coefficient {n}"));
+                                .on_hover_text(ui_text::tr!(
+                                    "design_tools.study_the_coefficient",
+                                    n = n
+                                ));
                             }
                         })
                         .response
                         .labelled_by(l.id)
-                        .on_hover_text("Choose the coefficient to study");
+                        .on_hover_text(ui_text::tr!(
+                            "design_tools.choose_the_coefficient_to_study"
+                        ));
                     field(
                         ui,
-                        "Over parameters",
+                        ui_text::tr!("design_tools.over_parameters"),
                         &mut self.surrogate_params,
-                        "all varied",
+                        ui_text::tr!("design_tools.all_varied"),
                         140.0,
                     );
                     field(
                         ui,
-                        "Predict at",
+                        ui_text::tr!("design_tools.predict_at"),
                         &mut self.surrogate_point,
                         "alpha=3,flap=7",
                         160.0,
@@ -798,29 +863,29 @@ impl DesignTools {
                 ui.horizontal_wrapped(|ui| {
                     if ui
                         .button(UNCERTAINTY_LABEL)
-                        .on_hover_text(
-                            "The mean and variance of the coefficient over the finished cases",
-                        )
+                        .on_hover_text(ui_text::tr!("design_tools.the_mean_and_variance_of_the"))
                         .clicked()
                     {
                         self.propagate(inputs.results);
                     }
                     if ui
-                    .button(SURROGATE_LABEL)
-                    .on_hover_text(
-                        "Interpolate the coefficient over the parameters and show its model error",
-                    )
-                    .clicked()
-                {
-                    self.fit(inputs.results);
-                }
+                        .button(SURROGATE_LABEL)
+                        .on_hover_text(ui_text::tr!(
+                            "design_tools.interpolate_the_coefficient_over_the"
+                        ))
+                        .clicked()
+                    {
+                        self.fit(inputs.results);
+                    }
                     if crate::widgets::skippable::add_enabled_skippable(
                         ui,
                         self.surrogate_table.is_some(),
                         egui::Button::new(SURROGATE_EXPORT_LABEL),
                     )
-                    .on_hover_text("Save the cases with their leave-one-out errors")
-                    .on_disabled_hover_text("Fit the surrogate first, then export its table")
+                    .on_hover_text(ui_text::tr!("design_tools.save_the_cases_with_their_leave"))
+                    .on_disabled_hover_text(ui_text::tr!(
+                        "design_tools.fit_the_surrogate_first_then_export"
+                    ))
                     .clicked()
                     {
                         self.csv_request = Some(CsvRequest::Surrogate);
@@ -835,37 +900,57 @@ impl DesignTools {
             .default_open(false)
             .show_remembered(ui, "design_tools/optimize", |ui| {
                 ui.horizontal(|ui| {
-                    ui.label("Search for the parameters that give the lowest objective.");
+                    ui.label(ui_text::tr!(
+                        "design_tools.search_for_the_parameters_that_give"
+                    ));
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "study.design_optimize");
                 });
-                area(ui, "Parameter bounds", &mut self.opt_vars, "alpha=-2:8");
+                area(
+                    ui,
+                    ui_text::tr!("design_tools.parameter_bounds"),
+                    &mut self.opt_vars,
+                    "alpha=-2:8",
+                );
                 field(
                     ui,
-                    "Evaluator program",
+                    ui_text::tr!("design_tools.evaluator_program"),
                     &mut self.opt_evaluator,
-                    "program that prints the objective",
+                    ui_text::tr!("design_tools.program_that_prints_the_objective"),
                     260.0,
                 );
                 area(
                     ui,
-                    "Evaluator arguments (one per line)",
+                    ui_text::tr!("design_tools.evaluator_arguments_one_per_line"),
                     &mut self.opt_evaluator_args,
                     "",
                 );
                 ui.horizontal_wrapped(|ui| {
-                    field(ui, "Evaluations", &mut self.opt_evals, "20", 60.0);
-                    field(ui, "Stop tolerance (-)", &mut self.opt_tolerance, "0", 60.0);
+                    field(
+                        ui,
+                        ui_text::tr!("design_tools.evaluations"),
+                        &mut self.opt_evals,
+                        "20",
+                        60.0,
+                    );
+                    field(
+                        ui,
+                        ui_text::tr!("design_tools.stop_tolerance"),
+                        &mut self.opt_tolerance,
+                        "0",
+                        60.0,
+                    );
                 });
                 field(
                     ui,
-                    "External optimizer (optional)",
+                    ui_text::tr!("design_tools.external_optimizer_optional"),
                     &mut self.opt_tool,
-                    "built-in search",
+                    ui_text::tr!("design_tools.built_in_search"),
                     200.0,
                 );
                 area(
                     ui,
-                    "Optimizer arguments (one per line)",
+                    ui_text::tr!("design_tools.optimizer_arguments_one_per_line"),
                     &mut self.opt_tool_args,
                     "",
                 );
@@ -874,7 +959,7 @@ impl DesignTools {
                     if tool_button::with_icon(
                         ui,
                         Icon::Run,
-                        OPTIMIZE_RUN_LABEL,
+                        OPTIMIZE_RUN_LABEL.get(),
                         None,
                         |ui, text| {
                             crate::widgets::skippable::add_enabled_skippable(
@@ -884,8 +969,12 @@ impl DesignTools {
                             )
                         },
                     )
-                    .on_hover_text("Run the evaluator once per evaluation and keep the best")
-                    .on_disabled_hover_text("A search is already running")
+                    .on_hover_text(ui_text::tr!(
+                        "design_tools.run_the_evaluator_once_per_evaluation"
+                    ))
+                    .on_disabled_hover_text(ui_text::tr!(
+                        "design_tools.a_search_is_already_running"
+                    ))
                     .clicked()
                     {
                         let ctx = ui.ctx().clone();
@@ -894,7 +983,7 @@ impl DesignTools {
                     if tool_button::with_icon(
                         ui,
                         Icon::Stop,
-                        OPTIMIZE_STOP_LABEL,
+                        OPTIMIZE_STOP_LABEL.get(),
                         None,
                         |ui, text| {
                             crate::widgets::skippable::add_enabled_skippable(
@@ -904,8 +993,10 @@ impl DesignTools {
                             )
                         },
                     )
-                    .on_hover_text("End the search after the evaluation in progress")
-                    .on_disabled_hover_text("No search is running")
+                    .on_hover_text(ui_text::tr!(
+                        "design_tools.end_the_search_after_the_evaluation"
+                    ))
+                    .on_disabled_hover_text(ui_text::tr!("design_tools.no_search_is_running"))
                     .clicked()
                     {
                         if let Some(job) = &self.opt_job {
@@ -917,8 +1008,12 @@ impl DesignTools {
                         self.opt_csv.is_some(),
                         egui::Button::new(OPTIMIZE_EXPORT_LABEL),
                     )
-                    .on_hover_text("Save every evaluation and the best one")
-                    .on_disabled_hover_text("Run a search first, then export it")
+                    .on_hover_text(ui_text::tr!(
+                        "design_tools.save_every_evaluation_and_the_best"
+                    ))
+                    .on_disabled_hover_text(ui_text::tr!(
+                        "design_tools.run_a_search_first_then_export"
+                    ))
                     .clicked()
                     {
                         self.csv_request = Some(CsvRequest::Optimization);
@@ -927,7 +1022,10 @@ impl DesignTools {
                 if let Some(job) = &self.opt_job {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label(format!("Searching. {}", job.progress_text()));
+                        ui.label(ui_text::tr!(
+                            "design_tools.searching",
+                            progress_text = job.progress_text()
+                        ));
                     });
                 }
                 show_note(ui, &self.opt_note);
@@ -939,13 +1037,14 @@ impl DesignTools {
             .default_open(false)
             .show_remembered(ui, "design_tools/branch", |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(
-                        "Copy the case with one parameter changed; the mesh is linked, not copied.",
-                    );
+                    ui.label(ui_text::tr!(
+                        "design_tools.copy_the_case_with_one_parameter"
+                    ));
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "study.design_branch");
                 });
                 ui.horizontal_wrapped(|ui| {
-                    let l = ui.label("Parameter");
+                    let l = ui.label(ui_text::tr!("design_tools.parameter"));
                     let current =
                         BRANCH_PARAMETERS[self.branch_parameter.min(BRANCH_PARAMETERS.len() - 1)];
                     egui::ComboBox::from_id_source("design_tools_branch_parameter")
@@ -958,13 +1057,24 @@ impl DesignTools {
                                     i,
                                     *text,
                                 )
-                                .on_hover_text(format!("Change {text} in the new branch"));
+                                .on_hover_text(ui_text::tr!(
+                                    "design_tools.change_in_the_new_branch",
+                                    text = text
+                                ));
                             }
                         })
                         .response
                         .labelled_by(l.id)
-                        .on_hover_text("Choose the parameter the branch changes");
-                    field(ui, "New value", &mut self.branch_value, "40", 80.0);
+                        .on_hover_text(ui_text::tr!(
+                            "design_tools.choose_the_parameter_the_branch_changes"
+                        ));
+                    field(
+                        ui,
+                        ui_text::tr!("design_tools.new_value"),
+                        &mut self.branch_value,
+                        "40",
+                        80.0,
+                    );
                     ui.label(branch_unit(self.branch_parameter, inputs.case_dir));
                 });
                 ui.horizontal_wrapped(|ui| {
@@ -974,16 +1084,22 @@ impl DesignTools {
                         &self.branch_value,
                     );
                     let hint = if self.branch_value.trim().is_empty() {
-                        "beside the case, named for the change".to_string()
+                        ui_text::tr!("design_tools.beside_the_case_named_for_the").to_string()
                     } else {
                         hint.file_name()
                             .map(|n| n.to_string_lossy().into_owned())
                             .unwrap_or_default()
                     };
-                    field(ui, "Branch folder", &mut self.branch_target, &hint, 260.0);
+                    field(
+                        ui,
+                        ui_text::tr!("design_tools.branch_folder"),
+                        &mut self.branch_target,
+                        &hint,
+                        260.0,
+                    );
                     if ui
                         .button(BRANCH_CHOOSE_LABEL)
-                        .on_hover_text("Choose a new or empty folder for the branch")
+                        .on_hover_text(ui_text::tr!("design_tools.choose_a_new_or_empty_folder"))
                         .clicked()
                     {
                         self.branch_choose_request = true;
@@ -994,8 +1110,8 @@ impl DesignTools {
                     self.branch_job.is_none(),
                     egui::Button::new(BRANCH_LABEL),
                 )
-                .on_hover_text("Make the branch: a new case folder beside this one")
-                .on_disabled_hover_text("A branch is already being made")
+                .on_hover_text(ui_text::tr!("design_tools.make_the_branch_a_new_case"))
+                .on_disabled_hover_text(ui_text::tr!("design_tools.a_branch_is_already_being_made"))
                 .clicked()
                 {
                     let ctx = ui.ctx().clone();
@@ -1013,70 +1129,82 @@ impl DesignTools {
 
     fn render_compare(&mut self, ui: &mut Ui, inputs: &Inputs<'_>) {
         use crate::compare_study::CompareKind;
-        egui::CollapsingHeader::new(COMPARE_HEADING).default_open(false).show_remembered(ui, "design_tools/compare", |ui| {
-            ui.horizontal(|ui| {
-                ui.label("Solve the same case with each numerical choice and see how far the forces move.");
-                crate::option_help::button(ui, "study.design_compare");
-            });
-            let kind = self.compare_kind.unwrap_or(CompareKind::Schemes);
-            ui.horizontal_wrapped(|ui| {
-                let l = ui.label("Compare");
-                egui::ComboBox::from_id_source("design_tools_compare_kind")
-                    .selected_text(kind.title())
-                    .show_ui(ui, |ui| {
-                        for k in [CompareKind::Schemes, CompareKind::Turbulence] {
-                            let mut chosen = kind;
-                            crate::widgets::selectable::selectable_value(
-                                ui,
-                                &mut chosen,
-                                k,
-                                k.title(),
-                            ).on_hover_text(crate::option_hints::compare_kind(k));
-                            if chosen != kind {
-                                self.compare_kind = Some(chosen);
+        egui::CollapsingHeader::new(COMPARE_HEADING)
+            .default_open(false)
+            .show_remembered(ui, "design_tools/compare", |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(ui_text::tr!("design_tools.solve_the_same_case_with_each"));
+                    // not-ui-text: option help id (option_help.txt, options.csv)
+                    crate::option_help::button(ui, "study.design_compare");
+                });
+                let kind = self.compare_kind.unwrap_or(CompareKind::Schemes);
+                ui.horizontal_wrapped(|ui| {
+                    let l = ui.label(ui_text::tr!("design_tools.compare"));
+                    egui::ComboBox::from_id_source("design_tools_compare_kind")
+                        .selected_text(kind.title())
+                        .show_ui(ui, |ui| {
+                            for k in [CompareKind::Schemes, CompareKind::Turbulence] {
+                                let mut chosen = kind;
+                                crate::widgets::selectable::selectable_value(
+                                    ui,
+                                    &mut chosen,
+                                    k,
+                                    k.title(),
+                                )
+                                .on_hover_text(crate::option_hints::compare_kind(k));
+                                if chosen != kind {
+                                    self.compare_kind = Some(chosen);
+                                }
                             }
-                        }
-                    })
-                    .response
-                    .labelled_by(l.id)
-.on_hover_text("Choose which numerical choice to compare");
-            });
-            ui.horizontal_wrapped(|ui| {
-                if crate::widgets::skippable::add_enabled_skippable(ui,
+                        })
+                        .response
+                        .labelled_by(l.id)
+                        .on_hover_text(ui_text::tr!(
+                            "design_tools.choose_which_numerical_choice_to_compare"
+                        ));
+                });
+                ui.horizontal_wrapped(|ui| {
+                    if crate::widgets::skippable::add_enabled_skippable(
+                        ui,
                         self.compare_job.is_none(),
                         egui::Button::new(COMPARE_MAKE_LABEL),
                     )
-                    .on_hover_text("Copy the meshed case once per option and queue the copies")
-.on_disabled_hover_text("A comparison is already being made")
+                    .on_hover_text(ui_text::tr!("design_tools.copy_the_meshed_case_once_per"))
+                    .on_disabled_hover_text(ui_text::tr!(
+                        "design_tools.a_comparison_is_already_being_made"
+                    ))
                     .clicked()
-                {
-                    let ctx = ui.ctx().clone();
-                    self.start_compare(&ctx, inputs);
-                }
-                if crate::widgets::skippable::add_enabled_skippable(ui,
+                    {
+                        let ctx = ui.ctx().clone();
+                        self.start_compare(&ctx, inputs);
+                    }
+                    if crate::widgets::skippable::add_enabled_skippable(
+                        ui,
                         self.compare_study.is_some(),
                         egui::Button::new(COMPARE_READ_LABEL),
                     )
-                    .on_hover_text("Read the finished cases into a table and a plot")
-.on_disabled_hover_text("Make the comparison first, then read it")
+                    .on_hover_text(ui_text::tr!("design_tools.read_the_finished_cases_into_a"))
+                    .on_disabled_hover_text(ui_text::tr!(
+                        "design_tools.make_the_comparison_first_then_read"
+                    ))
                     .clicked()
-                {
-                    self.read_comparison();
+                    {
+                        self.read_comparison();
+                    }
+                });
+                if let Some(job) = &self.compare_job {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(job.progress_text());
+                    });
+                }
+                show_note(ui, &self.compare_note);
+                if let Some(table) = &self.compare_table {
+                    ui.add(egui::Label::new(
+                        egui::RichText::new(table.replace(',', "  ")).monospace(),
+                    ));
                 }
             });
-            if let Some(job) = &self.compare_job {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(job.progress_text());
-                });
-            }
-            show_note(ui, &self.compare_note);
-            if let Some(table) = &self.compare_table {
-                ui.add(egui::Label::new(
-                    egui::RichText::new(table.replace(',', "  ")).monospace(),
-                ));
-            }
-        });
     }
 }
 

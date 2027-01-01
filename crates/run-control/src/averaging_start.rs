@@ -65,23 +65,24 @@ fn std_dev(values: &[f64], mu: f64) -> f64 {
 pub fn suggest(times: &[f64], values: &[f64]) -> AveragingStart {
     let n = times.len().min(values.len());
     if n < MIN_SAMPLES {
-        return AveragingStart::NotSettled(format!(
-            "only {n} samples were written; at least {MIN_SAMPLES} are needed to judge the \
-             start-up transient"
+        return AveragingStart::NotSettled(ui_text::tr!(
+            "run_control.averaging_start.only_samples_were_written_at_least",
+            n = n,
+            MIN_SAMPLES = MIN_SAMPLES
         ));
     }
     let (t0, t1) = (times[0], times[n - 1]);
     let span = t1 - t0;
     if !(span.is_finite() && span > 0.0) {
-        return AveragingStart::NotSettled("the samples do not span any time".to_string());
+        return AveragingStart::NotSettled(
+            ui_text::tr!("run_control.averaging_start.the_samples_do_not_span_any").to_string(),
+        );
     }
     let width = span / BLOCKS as f64;
     let blocks = (span / width).floor() as usize;
     if blocks < MIN_BLOCKS {
         return AveragingStart::NotSettled(
-            "the run is too short for its oscillation period to judge the start-up transient; \
-             run longer"
-                .to_string(),
+            ui_text::tr!("run_control.averaging_start.the_run_is_too_short_for").to_string(),
         );
     }
     // Blocks are laid from the end of the run backwards, so the settled stretch is cut into
@@ -111,7 +112,7 @@ pub fn suggest(times: &[f64], values: &[f64]) -> AveragingStart {
         .collect();
     if settled.len() < MIN_BLOCKS / 2 {
         return AveragingStart::NotSettled(
-            "the second half of the run has too few samples to judge by".to_string(),
+            ui_text::tr!("run_control.averaging_start.the_second_half_of_the_run").to_string(),
         );
     }
     let mu = mean(&settled);
@@ -138,9 +139,7 @@ pub fn suggest(times: &[f64], values: &[f64]) -> AveragingStart {
     let slope_error = residual_sd.max(rounding) / sxx.sqrt();
     if slope.abs() > DRIFT_SIGMAS * slope_error {
         return AveragingStart::NotSettled(
-            "the signal is still drifting in the second half of the run; run longer before \
-             averaging"
-                .to_string(),
+            ui_text::tr!("run_control.averaging_start.the_signal_is_still_drifting_in").to_string(),
         );
     }
     let tolerance = (TOLERANCE_SIGMAS * std_dev(&settled, mu)).max(rounding);
@@ -153,9 +152,7 @@ pub fn suggest(times: &[f64], values: &[f64]) -> AveragingStart {
         .map_or(0, |b| b + 1);
     if first_settled >= blocks / 2 {
         return AveragingStart::NotSettled(
-            "the signal is still drifting in the second half of the run; run longer before \
-             averaging"
-                .to_string(),
+            ui_text::tr!("run_control.averaging_start.the_signal_is_still_drifting_in").to_string(),
         );
     }
     let block_start = |b: usize| {

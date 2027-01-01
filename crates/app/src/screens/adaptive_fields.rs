@@ -3,21 +3,22 @@
 
 use meshing::adaptive::AdaptiveRefinement;
 
-pub const ADAPTIVE_HEADING: &str = "Adaptive refinement";
-pub const ADAPTIVE_SWITCH_LABEL: &str = "Refine the mesh while the solver runs";
-pub const UNREFINE_LABEL: &str = "Unrefine where the field is smooth";
+pub const ADAPTIVE_HEADING: ui_text::Text = ui_text::text!("adaptive_fields.adaptive_heading");
+pub const ADAPTIVE_SWITCH_LABEL: ui_text::Text =
+    ui_text::text!("adaptive_fields.adaptive_switch_label");
+pub const UNREFINE_LABEL: ui_text::Text = ui_text::text!("adaptive_fields.unrefine_label");
 
 /// The captions, in field order (`AdaptiveFields::parse` reports a problem by index). The last
 /// one is the unrefine level, used only while the unrefine option is on.
-pub const FIELD_LABELS: [&str; 8] = [
-    "Refinement field",
-    "Lower refine level",
-    "Upper refine level",
-    "Refine interval (steps)",
-    "Maximum cell count",
-    "Buffer layers",
-    "Most refinement levels",
-    "Unrefine below",
+pub const FIELD_LABELS: [ui_text::Text; 8] = [
+    ui_text::text!("adaptive_fields.refinement_field"),
+    ui_text::text!("adaptive_fields.lower_refine_level"),
+    ui_text::text!("adaptive_fields.upper_refine_level"),
+    ui_text::text!("adaptive_fields.refine_interval_steps"),
+    ui_text::text!("adaptive_fields.maximum_cell_count"),
+    ui_text::text!("adaptive_fields.buffer_layers"),
+    ui_text::text!("adaptive_fields.most_refinement_levels"),
+    ui_text::text!("adaptive_fields.unrefine_below"),
 ];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -66,9 +67,9 @@ impl AdaptiveFields {
             text.trim().parse::<T>().map_err(|_| {
                 (
                     i,
-                    format!(
-                        "Enter {} as a whole number, such as 2.",
-                        FIELD_LABELS[i].to_lowercase()
+                    ui_text::tr!(
+                        "adaptive_fields.enter_as_a_whole_number_such",
+                        i = FIELD_LABELS[i].to_lowercase()
                     ),
                 )
             })
@@ -82,9 +83,9 @@ impl AdaptiveFields {
                 .ok_or_else(|| {
                     (
                         i,
-                        format!(
-                            "Enter {} as a number, such as 0.5.",
-                            FIELD_LABELS[i].to_lowercase()
+                        ui_text::tr!(
+                            "adaptive_fields.enter_as_a_number_such_as",
+                            i = FIELD_LABELS[i].to_lowercase()
                         ),
                     )
                 })

@@ -32,13 +32,13 @@ impl ViewObject {
     /// The menu's heading.
     pub fn label(self) -> &'static str {
         match self {
-            ViewObject::Point => "Point",
-            ViewObject::Edge => "Edge",
-            ViewObject::Face => "Face",
-            ViewObject::Cell => "Cell",
-            ViewObject::Part => "Part",
-            ViewObject::Region => "Box region",
-            ViewObject::Background => "View",
+            ViewObject::Point => ui_text::tr!("view_menu.point"),
+            ViewObject::Edge => ui_text::tr!("view_menu.edge"),
+            ViewObject::Face => ui_text::tr!("view_menu.face"),
+            ViewObject::Cell => ui_text::tr!("view_menu.cell"),
+            ViewObject::Part => ui_text::tr!("view_menu.part"),
+            ViewObject::Region => ui_text::tr!("view_menu.box_region"),
+            ViewObject::Background => ui_text::tr!("view_menu.view"),
         }
     }
 
@@ -66,11 +66,11 @@ pub enum ViewCommand {
 impl ViewCommand {
     pub fn label(self) -> &'static str {
         match self {
-            ViewCommand::ZoomToSelection => "Zoom to selection",
-            ViewCommand::CopyCoordinates => "Copy coordinates",
-            ViewCommand::ClearSelection => "Clear selection",
-            ViewCommand::ZoomToFit => "Zoom to fit",
-            ViewCommand::ResetView => "Reset view",
+            ViewCommand::ZoomToSelection => ui_text::tr!("view_menu.zoom_to_selection"),
+            ViewCommand::CopyCoordinates => ui_text::tr!("view_menu.copy_coordinates"),
+            ViewCommand::ClearSelection => ui_text::tr!("view_menu.clear_selection"),
+            ViewCommand::ZoomToFit => ui_text::tr!("view_menu.zoom_to_fit"),
+            ViewCommand::ResetView => ui_text::tr!("view_menu.reset_view"),
         }
     }
 }

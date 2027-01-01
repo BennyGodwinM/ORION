@@ -1,0 +1,7 @@
+h_min = "{s} h {s2} min"
+min_s = "{s} min {s2} s"
+running = "Running"
+converged = "Converged"
+finished_not_converged = "Finished (not converged)"
+failed = "Failed"
+stopped = "Stopped"

@@ -90,11 +90,10 @@ pub fn read_hits(case_dir: &Path, patch: &str) -> Result<Vec<Hit>, String> {
         .join("kinematicCloud")
         .join(HIT_FUNCTION_NAME);
     let times = std::fs::read_dir(&root).map_err(|_| {
-        format!(
-            "The case has no droplet hits ({}). Write the droplet files with an ice-shape patch \
-             and run uncoupledKinematicParcelFoam in the case first.",
+        ui_text::tr!(
+            "case_writer.ice_shape.the_case_has_no_droplet_hits",
             // path-ok: relative to the case folder
-            root.strip_prefix(case_dir).unwrap_or(&root).display()
+            root = root.strip_prefix(case_dir).unwrap_or(&root).display()
         )
     })?;
     let mut hits = Vec::new();
@@ -108,9 +107,9 @@ pub fn read_hits(case_dir: &Path, patch: &str) -> Result<Vec<Hit>, String> {
         hits.extend(parse_hits(&text)?);
     }
     if !found {
-        return Err(format!(
-            "The case has no droplet hits on the patch '{patch}'. Check the patch name against \
-             the ice-shape patches the droplet files were written with."
+        return Err(ui_text::tr!(
+            "case_writer.ice_shape.the_case_has_no_droplet_hits_2",
+            patch = patch
         ));
     }
     Ok(hits)
@@ -121,7 +120,9 @@ pub fn parse_hits(text: &str) -> Result<Vec<Hit>, String> {
     let header = text
         .lines()
         .find(|l| l.starts_with('#'))
-        .ok_or("The droplet hit file has no header line. Run the droplet case again.")?;
+        .ok_or(ui_text::tr!(
+            "case_writer.ice_shape.the_droplet_hit_file_has_no"
+        ))?;
     // Vectors and the like are written "(a0 a1 a2)": every component is one column.
     let names: Vec<&str> = header
         .trim_start_matches('#')
@@ -130,7 +131,10 @@ pub fn parse_hits(text: &str) -> Result<Vec<Hit>, String> {
         .collect();
     let column = |name: &str| {
         names.iter().position(|n| *n == name).ok_or_else(|| {
-            format!("The droplet hit file has no '{name}' column. Run the droplet case again.")
+            ui_text::tr!(
+                "case_writer.ice_shape.the_droplet_hit_file_has_no_2",
+                name = name
+            )
         })
     };
     let (face, n_particle, diameter, rho) = (
@@ -152,9 +156,9 @@ pub fn parse_hits(text: &str) -> Result<Vec<Hit>, String> {
             cols.get(i)
                 .and_then(|t| t.parse::<f64>().ok())
                 .ok_or_else(|| {
-                    format!(
-                        "A droplet hit row does not read as numbers ('{line}'). Run the droplet \
-                         case again."
+                    ui_text::tr!(
+                        "case_writer.ice_shape.a_droplet_hit_row_does_not",
+                        line = line
                     )
                 })
         };
@@ -171,34 +175,42 @@ pub fn parse_hits(text: &str) -> Result<Vec<Hit>, String> {
 fn read_record(case_dir: &Path) -> Result<Vec<String>, String> {
     let path = case_dir.join("icing-condition.json");
     let text = std::fs::read_to_string(&path).map_err(|_| {
-        "The case has no icing-condition.json. Write the droplet files into the case first."
-            .to_string()
+        ui_text::tr!("case_writer.ice_shape.the_case_has_no_icing_condition").to_string()
     })?;
     let v: serde_json::Value = serde_json::from_str(&text).map_err(|_| {
-        "icing-condition.json is damaged. Write the droplet files again.".to_string()
+        ui_text::tr!("case_writer.ice_shape.icing_condition_json_is_damaged_write").to_string()
     })?;
     let number = |key: &str| {
         v[key].as_f64().ok_or_else(|| {
-            format!("icing-condition.json has no '{key}'. Write the droplet files again.")
+            ui_text::tr!(
+                "case_writer.ice_shape.icing_condition_json_has_no_write",
+                key = key
+            )
         })
     };
     Ok(vec![
-        format!(
-            "Icing envelope: {}",
-            v["envelope"]
-                .as_str()
-                .ok_or("icing-condition.json has no 'envelope'. Write the droplet files again.")?
+        ui_text::tr!(
+            "case_writer.ice_shape.icing_envelope",
+            tr = v["envelope"].as_str().ok_or(ui_text::tr!(
+                "case_writer.ice_shape.icing_condition_json_has_no_envelope"
+            ))?
         ),
-        format!(
-            "Liquid water content: {} g/m3",
-            number("liquid_water_content_g_m3")?
+        ui_text::tr!(
+            "case_writer.ice_shape.liquid_water_content_g_m3",
+            number = number("liquid_water_content_g_m3")?
         ),
-        format!(
-            "Median volume diameter: {} um",
-            number("median_volume_diameter_um")?
+        ui_text::tr!(
+            "case_writer.ice_shape.median_volume_diameter_um",
+            number = number("median_volume_diameter_um")?
         ),
-        format!("Temperature: {} degC", number("temperature_c")?),
-        format!("Exposure time: {} s", number("exposure_s")?),
+        ui_text::tr!(
+            "case_writer.ice_shape.temperature_degc",
+            number = number("temperature_c")?
+        ),
+        ui_text::tr!(
+            "case_writer.ice_shape.exposure_time_s",
+            number = number("exposure_s")?
+        ),
     ])
 }
 
@@ -226,30 +238,38 @@ fn unit(v: [f64; 3]) -> [f64; 3] {
 /// Grows the rime ice shape on `patch` of the solved droplet case in `case_dir`.
 pub fn accrete(case_dir: &Path, patch: &str, ice_density_kg_m3: f64) -> Result<IceShape, String> {
     if !ice_density_kg_m3.is_finite() || ice_density_kg_m3 <= 0.0 {
-        return Err(
-            "The ice density must be above 0 kg/m3. Enter it (rime ice is 600 to 900).".into(),
-        );
+        return Err(ui_text::tr!("case_writer.ice_shape.the_ice_density_must_be_above").into());
     }
     let record = read_record(case_dir)?;
     let hits = read_hits(case_dir, patch)?;
     let boundary_text =
         std::fs::read_to_string(case_dir.join("constant").join("polyMesh").join("boundary"))
             .map_err(|_| {
-                "The case has no mesh (constant/polyMesh/boundary). Use the solved droplet case."
-                    .to_string()
+                ui_text::tr!("case_writer.ice_shape.the_case_has_no_mesh_constant").to_string()
             })?;
     let def = parse_boundary(&boundary_text)
-        .map_err(|_| "constant/polyMesh/boundary is damaged. Mesh the case again.".to_string())?
+        .map_err(|_| {
+            ui_text::tr!("case_writer.ice_shape.constant_polymesh_boundary_is_damaged").to_string()
+        })?
         .into_iter()
         .find(|p| p.name == patch)
         .ok_or_else(|| {
-            format!("The mesh has no patch '{patch}'. Use a patch name from constant/polyMesh/boundary.")
+            ui_text::tr!(
+                "case_writer.ice_shape.the_mesh_has_no_patch_use",
+                patch = patch
+            )
         })?;
     let mesh = load_poly_mesh(case_dir).map_err(|e| {
-        format!("Could not read the mesh of the case ({e:?}). Mesh the case again.")
+        ui_text::tr!(
+            "case_writer.ice_shape.could_not_read_the_mesh_of",
+            e = format!("{:?}", e)
+        )
     })?;
     let walls = mesh.wall_faces.get(patch).ok_or_else(|| {
-        format!("The patch '{patch}' is not a wall. Choose the wall patch the ice grows on.")
+        ui_text::tr!(
+            "case_writer.ice_shape.the_patch_is_not_a_wall",
+            patch = patch
+        )
     })?;
     let first_boundary_face = mesh_internal_faces(case_dir)?;
     let mut mass = vec![0.0; def.n_faces];
@@ -260,10 +280,10 @@ pub fn accrete(case_dir: &Path, patch: &str, ice_density_kg_m3: f64) -> Result<I
             .checked_sub(def.start_face)
             .filter(|i| *i < def.n_faces)
         else {
-            return Err(format!(
-                "A droplet hit names face {} which is not on the patch '{patch}'. Run the droplet \
-                 case again on this mesh.",
-                h.face
+            return Err(ui_text::tr!(
+                "case_writer.ice_shape.a_droplet_hit_names_face_which",
+                face = h.face,
+                patch = patch
             ));
         };
         mass[i] += h.water_mass_kg;
@@ -295,7 +315,9 @@ pub fn accrete(case_dir: &Path, patch: &str, ice_density_kg_m3: f64) -> Result<I
         let b = mesh
             .boundary_faces
             .get(def.start_face + i - first_boundary_face)
-            .ok_or("The mesh and its boundary file do not agree. Mesh the case again.")?;
+            .ok_or(ui_text::tr!(
+                "case_writer.ice_shape.the_mesh_and_its_boundary_file"
+            ))?;
         let ids: Vec<usize> = b
             .vertices
             .iter()
@@ -340,29 +362,37 @@ pub fn accrete(case_dir: &Path, patch: &str, ice_density_kg_m3: f64) -> Result<I
 /// The number of internal faces: the boundary faces of the mesh come after them.
 fn mesh_internal_faces(case_dir: &Path) -> Result<usize, String> {
     let text = std::fs::read_to_string(case_dir.join("constant").join("polyMesh").join("boundary"))
-        .map_err(|_| "The case has no mesh. Use the solved droplet case.".to_string())?;
+        .map_err(|_| ui_text::tr!("case_writer.ice_shape.the_case_has_no_mesh_use").to_string())?;
     parse_boundary(&text)
-        .map_err(|_| "constant/polyMesh/boundary is damaged. Mesh the case again.".to_string())?
+        .map_err(|_| {
+            ui_text::tr!("case_writer.ice_shape.constant_polymesh_boundary_is_damaged").to_string()
+        })?
         .iter()
         .map(|p| p.start_face)
         .min()
-        .ok_or_else(|| "The mesh has no patches. Mesh the case again.".to_string())
+        .ok_or_else(|| {
+            ui_text::tr!("case_writer.ice_shape.the_mesh_has_no_patches_mesh").to_string()
+        })
 }
 
 impl IceShape {
     /// The per-face table as CSV; its first lines (`#`) carry the mark and the 5 condition fields.
     pub fn csv(&self) -> String {
+        // not-ui-text-block: CSV comment and header rows
         let mut out = format!("# {ANALYTICAL_ICE_MARK}\n");
         for line in &self.record {
             out.push_str(&format!("# {line}\n"));
         }
         out.push_str(&format!(
+            // not-ui-text: CSV comment, header and rows
             "# Ice model: rime (all water that reaches the wall freezes where it hits), ice density {} kg/m3, wall patch {}\n",
             self.ice_density_kg_m3, self.patch
         ));
+        // not-ui-text: CSV comment, header and rows
         out.push_str("face,x_m,y_m,z_m,nx,ny,nz,area_m2,parcels,water_mass_kg,thickness_m\n");
         for (i, f) in self.faces.iter().enumerate() {
             out.push_str(&format!(
+                // not-ui-text: CSV comment, header and rows
                 "{i},{:.9e},{:.9e},{:.9e},{:.6},{:.6},{:.6},{:.9e},{},{:.9e},{:.9e}\n",
                 f.centre[0],
                 f.centre[1],
@@ -380,6 +410,8 @@ impl IceShape {
     }
 
     /// The iced surface as an ASCII STL; the mark is the name of the solid.
+    // not-ui-text-block: STL file
+    // not-ui-text-block: STL file syntax.
     pub fn stl(&self) -> String {
         let mut out = format!("solid {ANALYTICAL_ICE_MARK}\n");
         for t in &self.triangles {
@@ -410,6 +442,7 @@ impl IceShape {
         let value = serde_json::json!({
             "ice_shape_mark": ANALYTICAL_ICE_MARK,
             "condition": self.record,
+            // not-ui-text: a value of the JSON record.
             "ice_model": "rime: all water that reaches the wall freezes where it hits; no runback, splash or heat balance",
             "ice_density_kg_m3": self.ice_density_kg_m3,
             "wall_patch": self.patch,
@@ -426,9 +459,9 @@ impl IceShape {
     /// is missing). Each carries the analytical mark.
     pub fn write_files(&self, out_dir: &Path) -> Result<(), String> {
         std::fs::create_dir_all(out_dir).map_err(|e| {
-            format!(
-                "Could not create the ice-shape folder ({}). Check the folder.",
-                e.kind()
+            ui_text::tr!(
+                "case_writer.ice_shape.could_not_create_the_ice_shape",
+                kind = e.kind()
             )
         })?;
         for (name, text) in [
@@ -437,9 +470,10 @@ impl IceShape {
             ("ice-shape.json", self.json()),
         ] {
             std::fs::write(out_dir.join(name), text).map_err(|e| {
-                format!(
-                    "Could not write {name} ({}). Check that the folder can be written.",
-                    e.kind()
+                ui_text::tr!(
+                    "case_writer.ice_shape.could_not_write_check_that_the",
+                    name = name,
+                    kind = e.kind()
                 )
             })?;
         }

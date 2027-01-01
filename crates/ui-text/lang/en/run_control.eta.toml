@@ -1,0 +1,3 @@
+about_left = "About {remaining_s} left (± {accuracy_percent} %)"
+min_s = "{s} min {s2} s"
+h_min = "{s} h {s2} min"

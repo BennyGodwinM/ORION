@@ -44,24 +44,30 @@ fn arrays(text: &str, file: &str) -> Result<Vec<(String, String)>, String> {
     let mut out = Vec::new();
     let mut rest = text;
     while let Some(at) = rest.find("<DataArray") {
-        let tag_end = rest[at..]
-            .find('>')
-            .ok_or_else(|| format!("{file} is cut off. Export the mesh again"))?
-            + at;
+        let tag_end = rest[at..].find('>').ok_or_else(|| {
+            ui_text::tr!(
+                "meshing.vtk_exchange.is_cut_off_export_the_mesh",
+                file = file
+            )
+        })? + at;
         let tag = &rest[at..tag_end];
-        let body_end = rest[tag_end..]
-            .find("</DataArray>")
-            .ok_or_else(|| format!("{file} is cut off. Export the mesh again"))?
-            + tag_end;
+        let body_end = rest[tag_end..].find("</DataArray>").ok_or_else(|| {
+            ui_text::tr!(
+                "meshing.vtk_exchange.is_cut_off_export_the_mesh",
+                file = file
+            )
+        })? + tag_end;
         if let Some(format) = attribute(tag, "format") {
             if format != "ascii" {
-                return Err(format!(
-                    "{file} holds {format} data, which ORION cannot read. Write the VTK files as \
-                     ASCII (foamToVTK -ascii, or Data Mode ASCII when saving in ParaView)"
+                return Err(ui_text::tr!(
+                    "meshing.vtk_exchange.holds_data_which_orion_cannot_read",
+                    file = file,
+                    format = format
                 ));
             }
         }
         out.push((
+            // not-ui-text: VTK XML names
             attribute(tag, "Name").unwrap_or_default(),
             rest[tag_end + 1..body_end].to_string(),
         ));
@@ -74,21 +80,35 @@ fn array<'a>(all: &'a [(String, String)], name: &str, file: &str) -> Result<&'a 
     all.iter()
         .find(|(n, _)| n == name)
         .map(|(_, b)| b.as_str())
-        .ok_or_else(|| format!("{file} has no {name} array. Export the mesh again"))
+        .ok_or_else(|| {
+            ui_text::tr!(
+                "meshing.vtk_exchange.has_no_array_export_the_mesh",
+                file = file,
+                name = name
+            )
+        })
 }
 
 fn numbers<T: std::str::FromStr>(text: &str, file: &str) -> Result<Vec<T>, String> {
     text.split_whitespace()
         .map(|t| {
-            t.parse()
-                .map_err(|_| format!("{file} has '{t}' where a number belongs. Export it again"))
+            t.parse().map_err(|_| {
+                ui_text::tr!(
+                    "meshing.vtk_exchange.has_where_a_number_belongs_export",
+                    file = file,
+                    t = t
+                )
+            })
         })
         .collect()
 }
 
 fn triples(values: Vec<f64>, file: &str) -> Result<Vec<[f64; 3]>, String> {
     if !values.len().is_multiple_of(3) {
-        return Err(format!("{file} has a point list that is not in threes"));
+        return Err(ui_text::tr!(
+            "meshing.vtk_exchange.has_a_point_list_that_is",
+            file = file
+        ));
     }
     Ok(values.chunks(3).map(|c| [c[0], c[1], c[2]]).collect())
 }
@@ -168,11 +188,11 @@ fn area_vector(points: &[[f64; 3]], face: &[usize]) -> ([f64; 3], [f64; 3]) {
 pub fn read_vtk_folder(dir: &Path) -> Result<FaceMesh, String> {
     let vtu_path = dir.join("internal.vtu");
     let vtu = std::fs::read_to_string(&vtu_path).map_err(|_| {
-        "The folder has no internal.vtu. Choose the folder foamToVTK (or ORION's VTK export) wrote"
-            .to_string()
+        ui_text::tr!("meshing.vtk_exchange.the_folder_has_no_internal_vtu").to_string()
     })?;
     let found = arrays(&vtu, "internal.vtu")?;
     let points = triples(
+        // not-ui-text: VTK XML names
         numbers(array(&found, "Points", "internal.vtu")?, "internal.vtu")?,
         "internal.vtu",
     )?;
@@ -193,7 +213,7 @@ pub fn read_vtk_folder(dir: &Path) -> Result<FaceMesh, String> {
     let n_cells = types.len();
     if offsets.len() != n_cells {
         return Err(
-            "internal.vtu has a different number of offsets and cell types. Export it again".into(),
+            ui_text::tr!("meshing.vtk_exchange.internal_vtu_has_a_different_number").into(),
         );
     }
     // The outward faces of every cell.
@@ -201,44 +221,48 @@ pub fn read_vtk_folder(dir: &Path) -> Result<FaceMesh, String> {
     let mut start = 0;
     let mut face_start = 0;
     for c in 0..n_cells {
-        let verts = connectivity
-            .get(start..offsets[c])
-            .ok_or("internal.vtu has offsets outside its connectivity. Export it again")?;
+        let verts = connectivity.get(start..offsets[c]).ok_or(ui_text::tr!(
+            "meshing.vtk_exchange.internal_vtu_has_offsets_outside_its"
+        ))?;
         start = offsets[c];
         let mut faces: Vec<Vec<usize>> = Vec::new();
         if types[c] == 42 {
-            let end = *face_offsets
-                .get(c)
-                .ok_or("internal.vtu has polyhedra but no faceoffsets. Export it again")?;
-            let stream = face_stream
-                .get(face_start..end)
-                .ok_or("internal.vtu has faceoffsets outside its faces. Export it again")?;
+            let end = *face_offsets.get(c).ok_or(ui_text::tr!(
+                "meshing.vtk_exchange.internal_vtu_has_polyhedra_but_no"
+            ))?;
+            let stream = face_stream.get(face_start..end).ok_or(ui_text::tr!(
+                "meshing.vtk_exchange.internal_vtu_has_faceoffsets_outside_its"
+            ))?;
             face_start = end;
-            let n_faces = *stream.first().ok_or("a polyhedron has no faces")?;
+            let n_faces = *stream.first().ok_or(ui_text::tr!(
+                "meshing.vtk_exchange.a_polyhedron_has_no_faces"
+            ))?;
             let mut at = 1;
             for _ in 0..n_faces {
-                let n = *stream.get(at).ok_or("a polyhedron is cut off")?;
+                let n = *stream
+                    .get(at)
+                    .ok_or(ui_text::tr!("meshing.vtk_exchange.a_polyhedron_is_cut_off"))?;
                 faces.push(
                     stream
                         .get(at + 1..at + 1 + n)
-                        .ok_or("a polyhedron is cut off")?
+                        .ok_or(ui_text::tr!("meshing.vtk_exchange.a_polyhedron_is_cut_off"))?
                         .to_vec(),
                 );
                 at += 1 + n;
             }
         } else {
             let table = standard_faces(types[c]).ok_or_else(|| {
-                format!(
-                    "cell {c} has VTK type {}, which ORION cannot import. Use hexahedra, \
-                     tetrahedra, wedges, pyramids or polyhedra",
-                    types[c]
+                ui_text::tr!(
+                    "meshing.vtk_exchange.cell_has_vtk_type_which_orion",
+                    c = c,
+                    c2 = types[c]
                 )
             })?;
             let mut centre = [0.0; 3];
             for &v in verts {
-                let p = points
-                    .get(v)
-                    .ok_or("a cell names a point that does not exist")?;
+                let p = points.get(v).ok_or(ui_text::tr!(
+                    "meshing.vtk_exchange.a_cell_names_a_point_that"
+                ))?;
                 for k in 0..3 {
                     centre[k] += p[k] / verts.len() as f64;
                 }
@@ -260,7 +284,7 @@ pub fn read_vtk_folder(dir: &Path) -> Result<FaceMesh, String> {
         for f in faces {
             if f.iter().any(|&v| v >= points.len()) {
                 return Err(
-                    "a cell names a point that does not exist. Export the mesh again".into(),
+                    ui_text::tr!("meshing.vtk_exchange.a_cell_names_a_point_that_2").into(),
                 );
             }
             let mut key = f.clone();
@@ -305,7 +329,10 @@ pub fn read_vtk_folder(dir: &Path) -> Result<FaceMesh, String> {
     for (index, name) in patch_names.iter().enumerate() {
         let file = format!("{name}.vtp");
         let text = std::fs::read_to_string(boundary_dir.join(&file)).map_err(|_| {
-            format!("boundary/{file} is missing. Export the mesh again, with its boundary folder")
+            ui_text::tr!(
+                "meshing.vtk_exchange.boundary_is_missing_export_the_mesh",
+                file = file
+            )
         })?;
         let kind = text
             .find("<!--")
@@ -316,21 +343,27 @@ pub fn read_vtk_folder(dir: &Path) -> Result<FaceMesh, String> {
                 .unwrap_or_else(|| "patch".to_string()),
         );
         let found = arrays(&text, &file)?;
+        // not-ui-text: VTK XML names
         let local = triples(numbers(array(&found, "Points", &file)?, &file)?, &file)?;
         let connectivity: Vec<usize> = numbers(array(&found, "connectivity", &file)?, &file)?;
         let offsets: Vec<usize> = numbers(array(&found, "offsets", &file)?, &file)?;
         let mut at = 0;
         for end in offsets {
             let mut key = Vec::new();
-            for &l in connectivity
-                .get(at..end)
-                .ok_or_else(|| format!("{file} has offsets outside its connectivity"))?
-            {
-                let p = local
-                    .get(l)
-                    .ok_or_else(|| format!("{file} names a point that does not exist"))?;
+            for &l in connectivity.get(at..end).ok_or_else(|| {
+                ui_text::tr!(
+                    "meshing.vtk_exchange.has_offsets_outside_its_connectivity",
+                    file = file
+                )
+            })? {
+                let p = local.get(l).ok_or_else(|| {
+                    ui_text::tr!(
+                        "meshing.vtk_exchange.names_a_point_that_does_not",
+                        file = file
+                    )
+                })?;
                 key.push(*by_coordinates.get(&point_key(*p)).ok_or_else(|| {
-                    format!("a point of patch {name} is not a point of the mesh. Export both again together")
+                    ui_text::tr!("meshing.vtk_exchange.a_point_of_patch_is_not", name = name)
                 })?);
             }
             at = end;
@@ -355,8 +388,9 @@ pub fn read_vtk_folder(dir: &Path) -> Result<FaceMesh, String> {
                 internal.push((first.0, second.0, first.1.clone()));
             }
             n => {
-                return Err(format!(
-                    "a face is shared by {n} cells, so the mesh is not valid. Repair it and export again"
+                return Err(ui_text::tr!(
+                    "meshing.vtk_exchange.a_face_is_shared_by_cells",
+                    n = n
                 ))
             }
         }
@@ -407,16 +441,17 @@ fn header(class: &str, object: &str, note: &str) -> String {
 pub fn write_poly_mesh(mesh: &FaceMesh, case_dir: &Path) -> Result<(), String> {
     let dir = case_dir.join("constant").join("polyMesh");
     std::fs::create_dir_all(&dir).map_err(|e| {
-        format!(
-            "Could not create the mesh folder ({}). Choose a folder you can write to",
-            e.kind()
+        ui_text::tr!(
+            "meshing.vtk_exchange.could_not_create_the_mesh_folder",
+            kind = e.kind()
         )
     })?;
     let write = |name: &str, text: String| {
         std::fs::write(dir.join(name), text).map_err(|e| {
-            format!(
-                "Could not write {name} ({}). Choose a folder you can write to",
-                e.kind()
+            ui_text::tr!(
+                "meshing.vtk_exchange.could_not_write_choose_a_folder",
+                name = name,
+                kind = e.kind()
             )
         })
     };
@@ -516,16 +551,16 @@ pub fn export_vtk_folder(case_dir: &Path, out: &Path) -> Result<MeshSummary, Str
     )?;
     let boundary: PathBuf = out.join("boundary");
     std::fs::create_dir_all(&boundary).map_err(|e| {
-        format!(
-            "Could not create the output folder ({}). Choose a folder you can write to",
-            e.kind()
+        ui_text::tr!(
+            "meshing.vtk_exchange.could_not_create_the_output_folder",
+            kind = e.kind()
         )
     })?;
     let put = |path: PathBuf, text: String| {
         std::fs::write(&path, text).map_err(|e| {
-            format!(
-                "Could not write a VTK file ({}). Choose a folder you can write to",
-                e.kind()
+            ui_text::tr!(
+                "meshing.vtk_exchange.could_not_write_a_vtk_file",
+                kind = e.kind()
             )
         })
     };
@@ -537,7 +572,9 @@ pub fn export_vtk_folder(case_dir: &Path, out: &Path) -> Result<MeshSummary, Str
         let polygons: Vec<Vec<usize>> = mesh
             .faces
             .get(patch.start_face..patch.start_face + patch.n_faces)
-            .ok_or("a boundary face is outside the mesh. Make the mesh again")?
+            .ok_or(ui_text::tr!(
+                "meshing.vtk_exchange.a_boundary_face_is_outside_the"
+            ))?
             .to_vec();
         put(
             boundary.join(format!("{}.vtp", patch.name)),

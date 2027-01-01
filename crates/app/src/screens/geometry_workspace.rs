@@ -18,15 +18,17 @@ use std::sync::{mpsc, Arc};
 
 /// TOR-08-9pSr1Ek: the crash-relaunch dialog's title and body, verbatim from the S-01
 /// wireframe.
-pub const RECOVER_DIALOG_TITLE: &str = "Recover Project?";
+pub const RECOVER_DIALOG_TITLE: ui_text::Text =
+    ui_text::text!("geometry_workspace.recover_dialog_title");
 /// Issue #146: the log line written when the Recover Project? prompt is first drawn; the system
 /// check (`tests/recover_prompt_system.rs`) reads it from the launched process's stderr.
-pub const RECOVER_PROMPT_PAINTED: &str = "Recover Project? prompt painted";
-pub const RECOVER_DIALOG_BODY: &str = "An unclean shutdown was detected. Recovering restores the \
-                                       project to its state just before the crash.";
+pub const RECOVER_PROMPT_PAINTED: ui_text::Text =
+    ui_text::text!("geometry_workspace.recover_prompt_painted");
+pub const RECOVER_DIALOG_BODY: ui_text::Text =
+    ui_text::text!("geometry_workspace.recover_dialog_body");
 
 /// Label of the action button on import errors (TOR-01-UcNx2Rb).
-pub const RETRY_LABEL: &str = "Retry";
+pub const RETRY_LABEL: ui_text::Text = ui_text::text!("geometry_workspace.retry_label");
 
 /// Above this many triangles the preview draws sampled centroids instead of every edge, so a
 /// million-triangle import keeps the frame time inside the responsiveness budget.
@@ -98,8 +100,10 @@ pub fn read_sidecar_frame(path: &std::path::Path) -> Option<Result<SidecarFrame,
     let dp = match design_point::parse(&text) {
         Ok(dp) => dp,
         Err(e) => {
-            return Some(Err(format!(
-                "{name} next to the geometry was not used: {e}"
+            return Some(Err(ui_text::tr!(
+                "geometry_workspace.next_to_the_geometry_was_not",
+                name = name,
+                e = e
             )))
         }
     };
@@ -113,7 +117,13 @@ pub fn read_sidecar_frame(path: &std::path::Path) -> Option<Result<SidecarFrame,
                 axes_text: format!("x {}, y {}, z {}", g.axes.x, g.axes.y, g.axes.z),
                 transform,
             })
-            .map_err(|e| format!("{name} next to the geometry was not used: {e}")),
+            .map_err(|e| {
+                ui_text::tr!(
+                    "geometry_workspace.next_to_the_geometry_was_not",
+                    name = name,
+                    e = e
+                )
+            }),
     )
 }
 
@@ -154,26 +164,27 @@ impl StepImportSummary {
         } else {
             self.schema
                 .as_ref()
-                .map(|s| format!("STEP {s}"))
+                .map(|s| ui_text::tr!("geometry_workspace.step", s = s))
                 .unwrap_or_else(|| "STEP".to_string())
         };
         let r = &self.report;
-        let mut text = format!(
-            "{schema} · {} CAD faces · {} · tessellated at {} mm: largest deviation {:.4} mm ({})",
-            format_count(r.faces as usize),
-            count_of(r.solids as usize, "solid", "solids"),
-            r.tolerance_mm,
-            r.max_deviation_mm,
-            if r.within_tolerance() {
-                "within tolerance"
+        let mut text = ui_text::tr!(
+            "geometry_workspace.cad_faces_tessellated_at_mm_largest",
+            schema = schema,
+            faces = format_count(r.faces as usize),
+            solids = count_of(r.solids as usize, "solid", "solids"),
+            tolerance_mm = r.tolerance_mm,
+            max_deviation_mm = format!("{:.4}", r.max_deviation_mm),
+            tr = if r.within_tolerance() {
+                ui_text::tr!("geometry_workspace.within_tolerance")
             } else {
-                "ABOVE tolerance: import again with a smaller tolerance"
+                ui_text::tr!("geometry_workspace.above_tolerance_import_again_with_a")
             }
         );
         if r.untessellated_faces > 0 {
-            text.push_str(&format!(
-                " · {} could not be tessellated and are missing",
-                count_of(r.untessellated_faces as usize, "face", "faces")
+            text.push_str(&ui_text::tr!(
+                "geometry_workspace.could_not_be_tessellated_and_are",
+                untessellated_faces = count_of(r.untessellated_faces as usize, "face", "faces")
             ));
         }
         text
@@ -286,11 +297,12 @@ pub fn body_patches(bodies: &[step_import::StepBody], triangle_count: usize) -> 
 
 /// GEO-17: what the Repair confirmation says. A repair is one change in the project, so Edit >
 /// Undo restores the unrepaired surface (it used to say it could not be undone).
-pub const REPAIR_CONFIRM_TEXT: &str = "Repair closes every open-edge loop by filling it with \
-     new triangles. This changes the mesh; Edit > Undo (Ctrl+Z) restores the unrepaired surface.";
+pub const REPAIR_CONFIRM_TEXT: ui_text::Text =
+    ui_text::text!("geometry_workspace.repair_confirm_text");
 
 /// BAS-07: the Cancel button shown while a repair runs past 1 s.
-pub const REPAIR_CANCEL_LABEL: &str = "Cancel repair";
+pub const REPAIR_CANCEL_LABEL: ui_text::Text =
+    ui_text::text!("geometry_workspace.repair_cancel_label");
 
 /// GEO-06: what the watertight check finds besides open-edge loops.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -317,13 +329,13 @@ pub fn geometry_defects_text(d: GeometryDefects) -> String {
         "{} · {}",
         count_of(
             d.non_manifold_edges,
-            "non-manifold edge",
-            "non-manifold edges"
+            ui_text::tr!("geometry_workspace.non_manifold_edge"),
+            ui_text::tr!("geometry_workspace.non_manifold_edges")
         ),
         count_of(
             d.self_intersections,
-            "self-intersecting triangle pair",
-            "self-intersecting triangle pairs"
+            ui_text::tr!("geometry_workspace.self_intersecting_triangle_pair"),
+            ui_text::tr!("geometry_workspace.self_intersecting_triangle_pairs")
         )
     )
 }
@@ -347,29 +359,29 @@ pub(crate) fn units_symbol(units: Units) -> &'static str {
 }
 
 pub fn repair_fixes_text(report: &RepairReport) -> String {
-    format!(
-        "{} removed · {} removed · {} flipped",
-        count_of(
+    ui_text::tr!(
+        "geometry_workspace.removed_removed_flipped",
+        tr = count_of(
             report.duplicates_removed,
-            "duplicate triangle",
-            "duplicate triangles"
+            ui_text::tr!("geometry_workspace.duplicate_triangle"),
+            ui_text::tr!("geometry_workspace.duplicate_triangles")
         ),
-        count_of(
+        tr2 = count_of(
             report.degenerates_removed,
-            "degenerate triangle",
-            "degenerate triangles"
+            ui_text::tr!("geometry_workspace.degenerate_triangle"),
+            ui_text::tr!("geometry_workspace.degenerate_triangles")
         ),
-        count_of(report.normals_flipped, "triangle", "triangles"),
+        normals_flipped = count_of(report.normals_flipped, "triangle", "triangles")
     )
 }
 
 /// The Repair result line under the model summary.
 pub fn repair_report_text(report: &RepairReport) -> String {
-    format!(
-        "Repaired: {} closed · volume change {:.2}% · {}",
-        count_of(report.loops_fixed, "loop", "loops"),
-        report.volume_change_percent(),
-        repair_fixes_text(report)
+    ui_text::tr!(
+        "geometry_workspace.repaired_closed_volume_change",
+        loops_fixed = count_of(report.loops_fixed, "loop", "loops"),
+        volume_change_percent = format!("{:.2}", report.volume_change_percent()),
+        report = repair_fixes_text(report)
     )
 }
 
@@ -396,8 +408,8 @@ pub fn count_of(n: usize, singular: &str, plural: &str) -> String {
 
 /// TOR-01-puC1MPt: the hint on the original-to-wrapped report line, so 2.86 mm against a 2 mm
 /// wrap resolution is explained on screen, not left for the user to guess.
-pub const WRAP_ORIGINAL_HINT: &str =
-    " (not bounded by the wrap resolution; includes walls buried inside the wrapped solid)";
+pub const WRAP_ORIGINAL_HINT: ui_text::Text =
+    ui_text::text!("geometry_workspace.wrap_original_hint");
 
 /// Issue #83 review: `v` to `figures` significant figures, with no trailing zeros
 /// ("2500", "-0.5", "0.01234"), so a small body in metres never reads as 0.00. Non-finite
@@ -469,7 +481,11 @@ pub fn first_invalid_s01_field(
 /// TOR-01-aTvQGp0: the watertight-check count as the panel reads it — "5 open-edge loops",
 /// "0 open-edge loops", and (issue #53) "1 open-edge loop".
 pub fn open_edge_loops_text(n: usize) -> String {
-    count_of(n, "open-edge loop", "open-edge loops")
+    count_of(
+        n,
+        ui_text::tr!("geometry_workspace.open_edge_loop"),
+        ui_text::tr!("geometry_workspace.open_edge_loops"),
+    )
 }
 
 /// Maps the mesh's XY bounding box (top-down orthographic view) into a screen rectangle and
@@ -535,9 +551,11 @@ pub enum RecoverChoice {
 }
 
 /// REL-05: the heading over the Compare list in the Recover Project? prompt.
-pub const RECOVER_COMPARE_HEADING: &str = "What Recover restores, compared with the last save:";
+pub const RECOVER_COMPARE_HEADING: ui_text::Text =
+    ui_text::text!("geometry_workspace.recover_compare_heading");
 /// REL-05: shown by Compare when the recovered state matches the last save.
-pub const RECOVER_COMPARE_SAME: &str = "No differences: the recovered state matches the last save.";
+pub const RECOVER_COMPARE_SAME: ui_text::Text =
+    ui_text::text!("geometry_workspace.recover_compare_same");
 
 /// Height kept under the 3D view for the box-select preview and the selection controls.
 const PREVIEW_PANEL_RESERVE: f32 = 300.0;
@@ -925,7 +943,8 @@ pub fn wrap_resolution_field_id() -> egui::Id {
 }
 
 /// Issue #149 review: the New Project dialog's action for a name an earlier project left files for.
-pub const CLEAR_LEFTOVERS_LABEL: &str = "Clear leftovers…";
+pub const CLEAR_LEFTOVERS_LABEL: ui_text::Text =
+    ui_text::text!("geometry_workspace.clear_leftovers_label");
 
 impl GeometryWorkspace {
     /// TOR-01-KWk35x0: validates the New Project form; returns the field error text (naming
@@ -995,8 +1014,8 @@ impl GeometryWorkspace {
     /// the importer cannot read. STEP is read since GEO-02, so the fix names both formats.
     pub fn unsupported_format_error() -> ErrorBanner {
         ErrorBanner::new(
-            "Could not import this file: unsupported format.",
-            "Choose an STL, STEP, IGES, OBJ or PLY file.",
+            ui_text::tr!("geometry_workspace.could_not_import_this_file_unsupported"),
+            ui_text::tr!("geometry_workspace.choose_an_stl_step_iges_obj"),
             RETRY_LABEL,
         )
     }
@@ -1124,8 +1143,8 @@ impl GeometryWorkspace {
                 self.pending_import = None;
                 self.import_started_at = None;
                 self.error = Some(ErrorBanner::new(
-                    "Could not import this file: the import stopped unexpectedly.",
-                    "Try the import again.",
+                    ui_text::tr!("geometry_workspace.could_not_import_this_file_the"),
+                    ui_text::tr!("geometry_workspace.try_the_import_again"),
                     RETRY_LABEL,
                 ));
                 self.state = ScreenState::Error;
@@ -1190,10 +1209,14 @@ impl GeometryWorkspace {
     /// INT-08: the dimension fields and the "Rebuild geometry" button of a parametric model.
     pub fn render_model_dimensions(&mut self, ui: &mut egui::Ui) {
         let Some(model) = self.parametric.as_mut() else {
-            ui.label("This geometry was not built from a parametric model.");
+            ui.label(ui_text::tr!(
+                "geometry_workspace.this_geometry_was_not_built_from"
+            ));
             return;
         };
-        ui.label("Change a dimension, then press Rebuild geometry.");
+        ui.label(ui_text::tr!(
+            "geometry_workspace.change_a_dimension_then_press_rebuild"
+        ));
         let mut first_bad = None;
         for d in &model.dimensions {
             let shown = model.values.get(&d.name).copied().unwrap_or(d.value);
@@ -1213,7 +1236,7 @@ impl GeometryWorkspace {
                 if text.trim().parse::<f64>().map_or(true, |v| !v.is_finite()) {
                     ui.colored_label(
                         ui.visuals().warn_fg_color,
-                        format!("{} needs a number.", d.name),
+                        ui_text::tr!("geometry_workspace.needs_a_number", d = d.name),
                     );
                     if first_bad.is_none() {
                         first_bad = Some(response.id);
@@ -1221,7 +1244,9 @@ impl GeometryWorkspace {
                 }
             });
         }
-        let rebuild = ui.button("Rebuild geometry").clicked();
+        let rebuild = ui
+            .button(ui_text::tr!("geometry_workspace.rebuild_geometry"))
+            .clicked();
         if rebuild {
             match first_bad {
                 Some(id) => ui.memory_mut(|m| m.request_focus(id)),
@@ -1389,7 +1414,11 @@ impl GeometryWorkspace {
                     first.make_ascii_lowercase();
                 }
                 self.error = Some(ErrorBanner::new(
-                    format!("Could not import this {label} file: {problem}."),
+                    ui_text::tr!(
+                        "geometry_workspace.could_not_import_this_file",
+                        label = label,
+                        problem = problem
+                    ),
                     e.next_action(),
                     RETRY_LABEL,
                 ));
@@ -1402,8 +1431,15 @@ impl GeometryWorkspace {
                     first.make_ascii_lowercase();
                 }
                 self.error = Some(ErrorBanner::new(
-                    format!("Could not import this {format} file: {problem}."),
-                    format!("Export the geometry again as a valid {format} file, or as STL, and import that."),
+                    ui_text::tr!(
+                        "geometry_workspace.could_not_import_this_file_2",
+                        format = format,
+                        problem = problem
+                    ),
+                    ui_text::tr!(
+                        "geometry_workspace.export_the_geometry_again_as_a",
+                        format = format
+                    ),
                     RETRY_LABEL,
                 ));
                 self.state = ScreenState::Error;
@@ -1411,7 +1447,7 @@ impl GeometryWorkspace {
             Err(ImportFailure::Parametric(problem)) => {
                 tracing::error!("geometry: the parametric model failed: {problem}");
                 self.error = Some(ErrorBanner::new(
-                    "Could not build this model.",
+                    ui_text::tr!("geometry_workspace.could_not_build_this_model"),
                     problem,
                     RETRY_LABEL,
                 ));
@@ -1420,8 +1456,8 @@ impl GeometryWorkspace {
             Err(ImportFailure::Stl(e)) => {
                 tracing::error!("geometry: import failed: the STL data is unreadable ({e})");
                 self.error = Some(ErrorBanner::new(
-                    format!("Could not import this file: the STL data is unreadable ({e})."),
-                    "Choose a valid STL file.",
+                    ui_text::tr!("geometry_workspace.could_not_import_this_file_the_2", e = e),
+                    ui_text::tr!("geometry_workspace.choose_a_valid_stl_file"),
                     RETRY_LABEL,
                 ));
                 self.state = ScreenState::Error;
@@ -1440,7 +1476,7 @@ impl GeometryWorkspace {
         frame: &Option<Result<SidecarFrame, String>>,
         declared_unit: Option<Units>,
     ) -> Option<Units> {
-        let name = file_name.unwrap_or("The geometry");
+        let name = file_name.unwrap_or(ui_text::tr!("geometry_workspace.the_geometry"));
         self.frame_note = None;
         match frame {
             Some(Ok(frame)) => {
@@ -1453,29 +1489,34 @@ impl GeometryWorkspace {
                     }
                 }
                 let turned = if frame.transform.is_identity_rotation() {
-                    "matching ORION's axes"
+                    ui_text::tr!("geometry_workspace.matching_orion_s_axes")
                 } else {
-                    "turned to ORION's x aft, y right, z up"
+                    ui_text::tr!("geometry_workspace.turned_to_orion_s_x_aft")
                 };
-                self.frame_note = Some(format!(
-                    "{name}: {} ({}) states {} and {}, {turned}.",
-                    frame.sidecar_name, frame.producer, frame.unit, frame.axes_text
+                self.frame_note = Some(ui_text::tr!(
+                    "geometry_workspace.states_and",
+                    name = name,
+                    sidecar_name = frame.sidecar_name,
+                    producer = frame.producer,
+                    unit = frame.unit,
+                    axes_text = frame.axes_text,
+                    turned = turned
                 ));
                 tracing::info!("geometry: {}", self.frame_note.as_deref().unwrap_or(""));
                 Some(frame.unit)
             }
             Some(Err(e)) => {
                 tracing::warn!("geometry: {e}");
-                self.frame_note = Some(format!(
-                    "{e}. ORION assumed no axes: check that x points downstream, y along the \
-                     span and z up, and fix the file or use Transform."
+                self.frame_note = Some(ui_text::tr!(
+                    "geometry_workspace.orion_assumed_no_axes_check_that",
+                    e = e
                 ));
                 declared_unit
             }
             None => {
-                self.frame_note = Some(format!(
-                    "{name} states no axes. Check that x points downstream, y along the span and z \
-                     up (use Transform if not), or put a design-point file next to it."
+                self.frame_note = Some(ui_text::tr!(
+                    "geometry_workspace.states_no_axes_check_that_x",
+                    name = name
                 ));
                 declared_unit
             }
@@ -1494,17 +1535,23 @@ impl GeometryWorkspace {
         use crate::screens::import_units;
         let project = self.length_units();
         let (file_unit, how) = match (chosen, declared) {
-            (Some(u), _) => (Some(u), "as chosen"),
-            (None, Some(u)) => (Some(u), "as the file declares"),
+            (Some(u), _) => (Some(u), ui_text::tr!("geometry_workspace.as_chosen")),
+            (None, Some(u)) => (
+                Some(u),
+                ui_text::tr!("geometry_workspace.as_the_file_declares"),
+            ),
             (None, None) => (project, ""),
         };
         self.import_note = None;
         if let (Some(file), Some(proj)) = (file_unit, project) {
             if file != proj {
                 import_units::convert(mesh, file, proj);
-                let note = format!(
-                    "Read in {file} ({how}) and converted to the project's {proj} (× {}).",
-                    import_units::scale_factor(file, proj)
+                let note = ui_text::tr!(
+                    "geometry_workspace.read_in_and_converted_to_the",
+                    file = file,
+                    how = how,
+                    proj = proj,
+                    proj2 = import_units::scale_factor(file, proj)
                 );
                 tracing::info!("geometry: {note}");
                 self.import_note = Some(note);
@@ -1522,19 +1569,17 @@ impl GeometryWorkspace {
     /// clamped to what the reader accepts, so it can never hold an invalid number.
     pub fn render_step_tolerance(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            let label = ui.label("STEP tolerance");
+            let label = ui.label(ui_text::tr!("geometry_workspace.step_tolerance"));
             ui.add(
                 egui::DragValue::new(&mut self.step_tolerance_mm)
                     .range(step_import::MIN_TOLERANCE_MM..=100.0)
                     .speed(0.01)
                     .max_decimals(4)
-                    .suffix(" mm"),
+                    .suffix(ui_text::tr!("geometry_workspace.mm")),
             )
-            .on_hover_text(
-                "How far the triangles of an imported STEP surface may stray from the CAD \
-                 surface. Smaller is more accurate but makes more triangles. 0.1 mm suits most \
-                 parts.",
-            )
+            .on_hover_text(ui_text::tr!(
+                "geometry_workspace.how_far_the_triangles_of_an"
+            ))
             .labelled_by(label.id);
         });
     }
@@ -1542,10 +1587,10 @@ impl GeometryWorkspace {
     /// GEO-04: the "File unit" choice for the next import.
     pub fn render_import_unit(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            let label = ui.label("File unit");
+            let label = ui.label(ui_text::tr!("geometry_workspace.file_unit"));
             let text = match self.import_unit {
                 Some(u) => u.to_string(),
-                None => "Automatic (file, else project)".to_string(),
+                None => ui_text::tr!("geometry_workspace.automatic_file_else_project").to_string(),
             };
             egui::ComboBox::from_id_source("import_file_unit")
                 .selected_text(text)
@@ -1554,9 +1599,9 @@ impl GeometryWorkspace {
                         ui,
                         &mut self.import_unit,
                         None,
-                        "Automatic (file, else project)",
+                        ui_text::tr!("geometry_workspace.automatic_file_else_project"),
                     )
-                    .on_hover_text("Use the unit in the file, else the unit of the project");
+                    .on_hover_text(ui_text::tr!("geometry_workspace.use_the_unit_in_the_file"));
                     for unit in Units::ALL {
                         crate::widgets::selectable::selectable_value(
                             ui,
@@ -1564,14 +1609,16 @@ impl GeometryWorkspace {
                             Some(unit),
                             unit.to_string(),
                         )
-                        .on_hover_text(format!("Read the file's lengths in {unit}"));
+                        .on_hover_text(ui_text::tr!(
+                            "geometry_workspace.read_the_file_s_lengths_in",
+                            unit = unit
+                        ));
                     }
                 })
                 .response
-                .on_hover_text(
-                    "The length unit the next imported file is in. Automatic uses the unit the \
-                     file states, else the project's unit.",
-                )
+                .on_hover_text(ui_text::tr!(
+                    "geometry_workspace.the_length_unit_the_next_imported"
+                ))
                 .labelled_by(label.id);
         });
     }
@@ -1627,8 +1674,8 @@ impl GeometryWorkspace {
     }
 
     /// Shown after a cancelled repair.
-    pub const REPAIR_CANCELLED: &'static str =
-        "Repair cancelled — the geometry is unchanged. Click Repair to try again.";
+    pub const REPAIR_CANCELLED: ui_text::Text =
+        ui_text::text!("geometry_workspace.repair_cancelled");
 
     /// Applies the background repair's result once it has arrived. Returns `true` once done
     /// (including when there is nothing pending), `false` while still waiting.
@@ -1659,8 +1706,8 @@ impl GeometryWorkspace {
                 self.pending_repair = None;
                 self.repair_started_at = None;
                 self.error = Some(ErrorBanner::new(
-                    "Could not repair this mesh: the repair stopped unexpectedly.",
-                    "Re-import the file and try repairing again.",
+                    ui_text::tr!("geometry_workspace.could_not_repair_this_mesh_the"),
+                    ui_text::tr!("geometry_workspace.re_import_the_file_and_try"),
                     RETRY_LABEL,
                 ));
                 self.state = ScreenState::Error;
@@ -1705,7 +1752,8 @@ impl GeometryWorkspace {
     }
 
     /// TOR-01-15Ha9W0: the exact validation error text shown next to the wrap-resolution field.
-    pub const WRAP_RESOLUTION_ERROR: &'static str = "Enter a wrap resolution greater than 0 mm.";
+    pub const WRAP_RESOLUTION_ERROR: ui_text::Text =
+        ui_text::text!("geometry_workspace.wrap_resolution_error");
 
     /// TOR-01-puC1MPt / TOR-01-15Ha9W0: parses the wrap-resolution field (millimetres) and, if
     /// valid, starts wrapping the imported mesh on a background thread at that resolution
@@ -1726,11 +1774,8 @@ impl GeometryWorkspace {
         };
         self.wrap_resolution_error = None;
         let Some(units) = self.length_units() else {
-            self.wrap_problem = Some(
-                "Cannot wrap: the project has no length unit yet, so a resolution in mm cannot \
-                 be applied to the geometry. Create a project (File > New Project) first."
-                    .to_string(),
-            );
+            self.wrap_problem =
+                Some(ui_text::tr!("geometry_workspace.cannot_wrap_the_project_has_no").to_string());
             return false;
         };
         self.begin_wrap(wrap_resolution_in_mesh_units(resolution_mm, units), units);
@@ -1802,14 +1847,12 @@ impl GeometryWorkspace {
     }
 
     /// Shown after a cancelled wrap.
-    pub const WRAP_CANCELLED: &'static str =
-        "Wrap cancelled — the geometry is unchanged. Click Wrap Surface to try again.";
+    pub const WRAP_CANCELLED: ui_text::Text = ui_text::text!("geometry_workspace.wrap_cancelled");
 
     /// Shown after a wrap that replaced a surface carrying named patches: their face indices
     /// referred to the old triangles, so keeping them would put names on unrelated faces.
-    pub const WRAP_CLEARED_PATCHES: &'static str =
-        "Wrapping replaced the surface, so its patch names were cleared. Name the patches again \
-         before meshing (Edit > Undo restores the unwrapped surface and its patches).";
+    pub const WRAP_CLEARED_PATCHES: ui_text::Text =
+        ui_text::text!("geometry_workspace.wrap_cleared_patches");
 
     fn finish_wrap(&mut self, result: WrapOutcome, units: Units) {
         match result {
@@ -1847,14 +1890,14 @@ impl GeometryWorkspace {
             }
             Err(e @ WrapError::TooFine { .. }) => {
                 tracing::warn!("geometry: wrap refused: {e}");
-                self.wrap_problem = Some(format!(
-                    "Cannot wrap: {e}. Enter a coarser wrap resolution and confirm again."
+                self.wrap_problem = Some(ui_text::tr!(
+                    "geometry_workspace.cannot_wrap_enter_a_coarser_wrap",
+                    e = e
                 ));
             }
             Err(WrapError::EmptyMesh) => {
                 self.wrap_problem = Some(
-                    "Cannot wrap: the geometry has no triangles. Import an STL file first."
-                        .to_string(),
+                    ui_text::tr!("geometry_workspace.cannot_wrap_the_geometry_has_no").to_string(),
                 );
             }
         }
@@ -1865,10 +1908,10 @@ impl GeometryWorkspace {
     /// resolution), converted from the mesh unit to millimetres.
     pub fn wrap_report_text(&self) -> Option<String> {
         let (report, units) = self.wrap_report.as_ref()?;
-        Some(format!(
-            "Wrapped surface: {} · largest deviation of the wrapped surface from the original {:.4} mm",
-            open_edge_loops_text(report.remaining_open_loops),
-            mesh_length_in_mm(report.largest_deviation, *units)
+        Some(ui_text::tr!(
+            "geometry_workspace.wrapped_surface_largest_deviation_of_the",
+            remaining_open_loops = open_edge_loops_text(report.remaining_open_loops),
+            units = format!("{:.4}", mesh_length_in_mm(report.largest_deviation, *units))
         ))
     }
 
@@ -1878,9 +1921,13 @@ impl GeometryWorkspace {
     /// over, lie farther than the wrap resolution from the one remaining surface.
     pub fn wrap_report_original_text(&self) -> Option<String> {
         let (report, units) = self.wrap_report.as_ref()?;
-        Some(format!(
-            "Largest deviation of the original surface from the wrapped surface: {:.4} mm{WRAP_ORIGINAL_HINT}",
-            mesh_length_in_mm(report.original_to_wrapped, *units)
+        Some(ui_text::tr!(
+            "geometry_workspace.largest_deviation_of_the_original_surface",
+            units = format!(
+                "{:.4}",
+                mesh_length_in_mm(report.original_to_wrapped, *units)
+            ),
+            WRAP_ORIGINAL_HINT = WRAP_ORIGINAL_HINT
         ))
     }
 
@@ -1964,21 +2011,22 @@ impl GeometryWorkspace {
         };
         let file_name = self.imported_file_name.as_deref().unwrap_or("geometry");
         let mut lines = vec![
-            format!(
-                "{file_name} · {} triangles",
-                format_count(mesh.triangles.len())
+            ui_text::tr!(
+                "geometry_workspace.triangles",
+                file_name = file_name,
+                triangles = format_count(mesh.triangles.len())
             ),
-            format!(
-                "Watertight check: {}",
-                open_edge_loops_text(self.watertight_loop_count)
+            ui_text::tr!(
+                "geometry_workspace.watertight_check",
+                watertight_loop_count = open_edge_loops_text(self.watertight_loop_count)
             ),
         ];
         for patch in &self.patches.patches {
-            lines.push(format!(
-                "Patch {} — {} faces · {}",
-                patch.name,
-                format_count(patch.face_indices.len()),
-                patch.kind.label()
+            lines.push(ui_text::tr!(
+                "geometry_workspace.patch_faces",
+                patch = patch.name,
+                face_indices = format_count(patch.face_indices.len()),
+                label = patch.kind.label()
             ));
         }
         lines.extend(self.refinement_box_labels());
@@ -1987,12 +2035,12 @@ impl GeometryWorkspace {
 
     pub fn refinement_box_labels(&self) -> Vec<String> {
         (1..=self.refinement_boxes.len())
-            .map(|i| format!("Refinement box {i}"))
+            .map(|i| ui_text::tr!("geometry_workspace.refinement_box", i = i))
             .collect()
     }
 
     pub fn render_geometry_tree(&self, ui: &mut egui::Ui) {
-        ui.label("Geometry tree");
+        ui.label(ui_text::tr!("geometry_workspace.geometry_tree"));
         for line in self.geometry_tree_lines() {
             ui.label(line);
         }
@@ -2025,9 +2073,10 @@ impl GeometryWorkspace {
                         .upstream_problem()
                         .or_else(|| self.domain.downstream_problem())
                     {
-                        Some(problem) => format!("No box was added. {problem}"),
-                        None => "No box was added: the domain leaves no room around the body. \
-                                 Increase Upstream or Downstream (chords), then try again."
+                        Some(problem) => {
+                            ui_text::tr!("geometry_workspace.no_box_was_added", problem = problem)
+                        }
+                        None => ui_text::tr!("geometry_workspace.no_box_was_added_the_domain")
                             .to_string(),
                     },
                 );
@@ -2046,14 +2095,15 @@ impl GeometryWorkspace {
             .map(|u| format!(" {u}"))
             .unwrap_or_default();
         let f = |v: f32| significant(v as f64, 4);
-        Some(format!(
-            "From ({}, {}, {}) to ({}, {}, {}){units}",
-            f(min[0]),
-            f(min[1]),
-            f(min[2]),
-            f(max[0]),
-            f(max[1]),
-            f(max[2])
+        Some(ui_text::tr!(
+            "geometry_workspace.from_to",
+            f = f(min[0]),
+            f2 = f(min[1]),
+            f3 = f(min[2]),
+            f4 = f(max[0]),
+            f5 = f(max[1]),
+            f6 = f(max[2]),
+            units = units
         ))
     }
 
@@ -2061,27 +2111,20 @@ impl GeometryWorkspace {
     /// with Upstream (or Downstream) at 0 chords it also says why the box then has no margin
     /// (or wake) — the domain, which clips the box, has no room there.
     pub fn refinement_box_sizing_note(domain: &DomainBox) -> String {
-        let mut note = format!(
-            "A new box covers the body plus {} chord upstream and on each side and {} chords \
-             downstream for the wake, inside the domain. Downstream is always +X (as for the \
-             domain); the flow direction set in Case Setup is not used. Edit its centre and \
-             half-size below.",
-            geometry::domain::REFINEMENT_BOX_MARGIN_CHORDS,
-            geometry::domain::REFINEMENT_BOX_WAKE_CHORDS
+        let mut note = ui_text::tr!(
+            "geometry_workspace.a_new_box_covers_the_body",
+            domain = geometry::domain::REFINEMENT_BOX_MARGIN_CHORDS,
+            domain2 = geometry::domain::REFINEMENT_BOX_WAKE_CHORDS
         );
         if domain.upstream_chords == 0.0 {
-            note.push_str(
-                " With Upstream at 0 chords the domain ends at the body upstream and at its \
-                 sides, so a new box gets no margin there; Mesh is blocked while a named patch \
-                 lies on the domain boundary, so set Upstream above 0.",
-            );
+            note.push_str(ui_text::tr!(
+                "geometry_workspace.with_upstream_at_0_chords_the"
+            ));
         }
         if domain.downstream_chords == 0.0 {
-            note.push_str(
-                " With Downstream at 0 chords the domain ends at the body downstream, so a new \
-                 box gets no wake; Mesh is blocked while a named patch lies on the domain \
-                 boundary, so set Downstream above 0.",
-            );
+            note.push_str(ui_text::tr!(
+                "geometry_workspace.with_downstream_at_0_chords_the"
+            ));
         }
         note
     }
@@ -2089,9 +2132,9 @@ impl GeometryWorkspace {
     /// Issue #83 review: the warning shown next to box `number`'s centre fields when part of
     /// the box lies outside the domain.
     pub fn box_leaves_domain_warning(number: usize) -> String {
-        format!(
-            "Box {number} extends outside the domain; the part outside refines nothing. Move it \
-             or shrink its half-size to keep it inside."
+        ui_text::tr!(
+            "geometry_workspace.box_extends_outside_the_domain_the",
+            number = number
         )
     }
 
@@ -2120,7 +2163,10 @@ impl GeometryWorkspace {
                     && self.refinement_boxes[i].leaves_domain(m, &self.domain)
             });
             ui.horizontal(|ui| {
-                ui.label(format!("Refinement box {number}"));
+                ui.label(ui_text::tr!(
+                    "geometry_workspace.refinement_box_2",
+                    number = number
+                ));
                 self.pick_button(ui, crate::picking::PickTarget::RefinementBox(i));
             });
             for half_size in [false, true] {
@@ -2133,7 +2179,12 @@ impl GeometryWorkspace {
                         } else {
                             &mut rb.center[axis]
                         };
-                        let label = ui.label(format!("Box {number} {title} {name}"));
+                        let label = ui.label(ui_text::tr!(
+                            "geometry_workspace.box",
+                            number = number,
+                            title = title,
+                            name = name
+                        ));
                         let response = ui
                             .add(egui::DragValue::new(value).speed(speed))
                             .labelled_by(label.id);
@@ -2194,11 +2245,11 @@ impl GeometryWorkspace {
     /// the single source both the real UI and this crate's tests read, so a test asserting
     /// this text is asserting what the screen actually shows, not a hand-picked duplicate.
     pub fn empty_state_text() -> &'static str {
-        "No geometry imported yet."
+        ui_text::tr!("geometry_workspace.no_geometry_imported_yet")
     }
 
     pub fn empty_state_button_label() -> &'static str {
-        "Import Geometry…"
+        ui_text::tr!("geometry_workspace.import_geometry")
     }
 
     /// TOR-01-1Dpr8YH: renders the Loading state's spinner (within 1s) and Cancel control
@@ -2209,13 +2260,13 @@ impl GeometryWorkspace {
         ui: &mut egui::Ui,
         elapsed: std::time::Duration,
     ) -> (bool, Option<egui::Response>) {
-        ui.label("Importing geometry…");
+        ui.label(ui_text::tr!("geometry_workspace.importing_geometry"));
         let (show_indicator, show_cancel) = Self::progress_visibility(elapsed);
         if show_indicator {
             ui.spinner();
         }
         if show_cancel {
-            let response = ui.button("Cancel");
+            let response = ui.button(ui_text::tr!("geometry_workspace.cancel"));
             (response.clicked(), Some(response))
         } else {
             (false, None)
@@ -2228,9 +2279,11 @@ impl GeometryWorkspace {
     /// rendering path, not a duplicate. Returns (label response, button response).
     pub fn render_empty_state(ui: &mut egui::Ui) -> (egui::Response, egui::Response) {
         let label = ui.label(Self::empty_state_text());
-        let button = ui.button(Self::empty_state_button_label()).on_hover_text(
-            "Choose an STL, STEP, IGES, OBJ or PLY file to import as the geometry of this project",
-        );
+        let button = ui
+            .button(Self::empty_state_button_label())
+            .on_hover_text(ui_text::tr!(
+                "geometry_workspace.choose_an_stl_step_iges_obj_2"
+            ));
         (label, button)
     }
 
@@ -2241,14 +2294,16 @@ impl GeometryWorkspace {
     /// is the id of the control that opened the dialog; closing by Cancel, a successful
     /// Create, or Escape returns focus there.
     pub fn render_new_project_dialog(&mut self, ui: &mut egui::Ui, return_focus_to: egui::Id) {
-        let name_label = ui.label("Project name");
+        let name_label = ui.label(ui_text::tr!("geometry_workspace.project_name"));
         let name_field = ui
             .add(
                 egui::TextEdit::singleline(&mut self.new_project_name)
                     .id(new_project_name_field_id()),
             )
             .labelled_by(name_label.id)
-            .on_hover_text("The project's name; it also names the project file");
+            .on_hover_text(ui_text::tr!(
+                "geometry_workspace.the_project_s_name_it_also"
+            ));
         // Issue #149 review: the leftovers belong to the name they were found for. Any edit of
         // the name forgets them (and the confirmation, and the message about them), so nothing
         // can be cleared for a name the user has since changed to.
@@ -2268,7 +2323,9 @@ impl GeometryWorkspace {
         if !self.new_project_leftovers.is_empty()
             && ui
                 .button(CLEAR_LEFTOVERS_LABEL)
-                .on_hover_text("Delete the files an earlier project with this name left behind")
+                .on_hover_text(ui_text::tr!(
+                    "geometry_workspace.delete_the_files_an_earlier_project"
+                ))
                 .clicked()
         {
             self.clear_leftovers_confirm_open = true;
@@ -2279,7 +2336,7 @@ impl GeometryWorkspace {
             name_field.request_focus();
             self.new_project_focus_name_field = false;
         }
-        let units_label = ui.label("Units");
+        let units_label = ui.label(ui_text::tr!("geometry_workspace.units"));
         egui::ComboBox::from_id_source("new_project_units")
             .selected_text(self.new_project_units.to_string())
             .show_ui(ui, |ui| {
@@ -2295,7 +2352,9 @@ impl GeometryWorkspace {
             })
             .response
             .labelled_by(units_label.id)
-            .on_hover_text("The length unit geometry is measured in for this project");
+            .on_hover_text(ui_text::tr!(
+                "geometry_workspace.the_length_unit_geometry_is_measured"
+            ));
         let found = self
             .plugins_found
             .get_or_insert_with(crate::plugins::load_installed);
@@ -2313,14 +2372,17 @@ impl GeometryWorkspace {
             &templates,
         );
         if problems > 0 {
-            ui.weak(format!(
-                "{problems} plugin problem(s). Run 'orion plugins' in a terminal to read them."
+            ui.weak(ui_text::tr!(
+                "geometry_workspace.plugin_problem_s_run_orion_plugins",
+                problems = problems
             ));
         }
         ui.horizontal(|ui| {
             if ui
-                .button("Create")
-                .on_hover_text("Create the project file and open the project (Enter)")
+                .button(ui_text::tr!("geometry_workspace.create"))
+                .on_hover_text(ui_text::tr!(
+                    "geometry_workspace.create_the_project_file_and_open"
+                ))
                 .clicked()
                 && self.submit_new_project()
             {
@@ -2337,23 +2399,25 @@ impl GeometryWorkspace {
                         self.new_project_leftovers_for = self.new_project_name.trim().to_string();
                         self.new_project_name_error =
                             Some(if e.kind() == std::io::ErrorKind::AlreadyExists {
-                                format!(
-                                "A project named '{}' already exists. Choose a different name, \
-                                 or open it with Open Project….",
-                                self.new_project_name.trim()
-                            )
+                                ui_text::tr!(
+                                    "geometry_workspace.a_project_named_already_exists_choose",
+                                    new_project_name = self.new_project_name.trim()
+                                )
                             } else {
-                                format!(
-                                "Could not create the project file ({e}). Choose a different name."
-                            )
+                                ui_text::tr!(
+                                    "geometry_workspace.could_not_create_the_project_file",
+                                    e = e
+                                )
                             });
                         self.new_project_focus_name_field = true;
                     }
                 }
             }
             if ui
-                .button("Cancel")
-                .on_hover_text("Close this window without creating a project (Escape)")
+                .button(ui_text::tr!("geometry_workspace.cancel"))
+                .on_hover_text(ui_text::tr!(
+                    "geometry_workspace.close_this_window_without_creating_a"
+                ))
                 .clicked()
             {
                 self.new_project_dialog_open = false;
@@ -2375,22 +2439,22 @@ impl GeometryWorkspace {
         }
         let mut cancelled = ctx.input(|i| i.key_pressed(egui::Key::Escape));
         let mut confirmed = false;
-        egui::Window::new("Clear leftover files?")
+        egui::Window::new(ui_text::tr!("geometry_workspace.clear_leftover_files"))
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
-                ui.label(format!(
-                    "An earlier project named '{}' left these files in this folder. Clearing them \
-                     deletes them for good — recovery copies, change and run history, studies and \
-                     credibility record belonging to that name:",
-                    self.new_project_leftovers_for
+                ui.label(ui_text::tr!(
+                    "geometry_workspace.an_earlier_project_named_left_these",
+                    new_project_leftovers_for = self.new_project_leftovers_for
                 ));
                 for file in &self.new_project_leftovers {
                     ui.label(format!("  {file}"));
                 }
                 ui.horizontal(|ui| {
-                    let cancel = ui.button("Cancel").on_hover_text("Keep the files (Escape)");
+                    let cancel = ui
+                        .button(ui_text::tr!("geometry_workspace.cancel"))
+                        .on_hover_text(ui_text::tr!("geometry_workspace.keep_the_files_escape"));
                     if self.clear_leftovers_needs_focus {
                         cancel.request_focus();
                         self.clear_leftovers_needs_focus = false;
@@ -2399,8 +2463,8 @@ impl GeometryWorkspace {
                         cancelled = true;
                     }
                     if ui
-                        .button("Clear leftovers")
-                        .on_hover_text("Delete the leftover files")
+                        .button(ui_text::tr!("geometry_workspace.clear_leftovers"))
+                        .on_hover_text(ui_text::tr!("geometry_workspace.delete_the_leftover_files"))
                         .clicked()
                     {
                         confirmed = true;
@@ -2415,9 +2479,10 @@ impl GeometryWorkspace {
                 Ok(removed) => {
                     tracing::info!("{removed} leftover file(s) of '{name}' cleared");
                     self.new_project_leftovers.clear();
-                    self.new_project_name_error = Some(format!(
-                        "Cleared {removed} leftover file(s) of '{name}'. Click Create to make the \
-                         project."
+                    self.new_project_name_error = Some(ui_text::tr!(
+                        "geometry_workspace.cleared_leftover_file_s_of_click",
+                        removed = removed,
+                        name = name
                     ));
                 }
                 Err(problem) => {
@@ -2426,9 +2491,10 @@ impl GeometryWorkspace {
                     );
                     self.new_project_leftovers =
                         project::leftover_file_names(&self.project_dir, &name);
-                    self.new_project_name_error = Some(format!(
-                        "The leftover files of '{name}' could not all be cleared: {problem}. Close \
-                         what is using them, or choose another name."
+                    self.new_project_name_error = Some(ui_text::tr!(
+                        "geometry_workspace.the_leftover_files_of_could_not",
+                        name = name,
+                        problem = problem
                     ));
                 }
             }
@@ -2506,7 +2572,7 @@ impl GeometryWorkspace {
         let mut compare = None;
         let mut recover = None;
         let comparison = self.recover_comparison.clone();
-        modal::dialog_window(RECOVER_DIALOG_TITLE).show(ctx, |ui| {
+        modal::dialog_window(RECOVER_DIALOG_TITLE.get()).show(ctx, |ui| {
             ui.label(RECOVER_DIALOG_BODY);
             // REL-05: Compare lists what Recover would change against the last save.
             match &comparison {
@@ -2531,17 +2597,23 @@ impl GeometryWorkspace {
             }
             ui.horizontal(|ui| {
                 discard = Some(
-                    ui.button("Discard")
-                        .on_hover_text("Close the project and leave its files as they are"),
+                    ui.button(ui_text::tr!("geometry_workspace.discard"))
+                        .on_hover_text(ui_text::tr!(
+                            "geometry_workspace.close_the_project_and_leave_its"
+                        )),
                 );
                 compare = Some(
-                    ui.button("Compare")
-                        .on_hover_text("List what the autosave differs in from the last save"),
+                    ui.button(ui_text::tr!("geometry_workspace.compare"))
+                        .on_hover_text(ui_text::tr!(
+                            "geometry_workspace.list_what_the_autosave_differs_in"
+                        )),
                 );
                 recover = Some(
                     ui.push_id(recover_button_id(), |ui| {
-                        ui.button("Recover")
-                            .on_hover_text("Open the project from the newest autosave")
+                        ui.button(ui_text::tr!("geometry_workspace.recover"))
+                            .on_hover_text(ui_text::tr!(
+                                "geometry_workspace.open_the_project_from_the_newest"
+                            ))
                     })
                     .inner,
                 );
@@ -2585,23 +2657,26 @@ impl GeometryWorkspace {
         if self.pending_wrap.is_some() && !self.poll_wrap() {
             // UX Baseline "Progress feedback": visible progress at once, Cancel always offered.
             if let Some(pending) = &self.pending_wrap {
-                ui.label(format!(
-                    "Wrapping surface… {}%",
-                    pending.control.progress_percent()
+                ui.label(ui_text::tr!(
+                    "geometry_workspace.wrapping_surface",
+                    progress_percent = pending.control.progress_percent()
                 ));
                 ui.spinner();
             }
-            if ui.button("Cancel wrap").clicked() {
+            if ui
+                .button(ui_text::tr!("geometry_workspace.cancel_wrap"))
+                .clicked()
+            {
                 self.cancel_wrap();
             }
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(100));
         } else if !self.wrap_dialog_open {
             if ui
-                .button("Wrap Surface")
-                .on_hover_text(
-                    "Wrap a new watertight surface around the geometry at a chosen resolution",
-                )
+                .button(ui_text::tr!("geometry_workspace.wrap_surface"))
+                .on_hover_text(ui_text::tr!(
+                    "geometry_workspace.wrap_a_new_watertight_surface_around"
+                ))
                 .clicked()
             {
                 self.wrap_dialog_open = true;
@@ -2610,14 +2685,17 @@ impl GeometryWorkspace {
         } else {
             let field = ui
                 .horizontal(|ui| {
-                    let label = ui.label("Wrap resolution (mm)");
+                    let label = ui.label(ui_text::tr!("geometry_workspace.wrap_resolution_mm"));
                     let field = ui
                         .add(
                             egui::TextEdit::singleline(&mut self.wrap_resolution_mm)
                                 .id(wrap_resolution_field_id()),
                         )
                         .labelled_by(label.id)
-                        .on_hover_text("Enter the size of the smallest detail the wrap keeps");
+                        .on_hover_text(ui_text::tr!(
+                            "geometry_workspace.enter_the_size_of_the_smallest"
+                        ));
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "geo.wrap_resolution");
                     field
                 })
@@ -2631,16 +2709,18 @@ impl GeometryWorkspace {
             }
             ui.horizontal(|ui| {
                 if ui
-                    .button("Cancel")
-                    .on_hover_text("Close without wrapping")
+                    .button(ui_text::tr!("geometry_workspace.cancel"))
+                    .on_hover_text(ui_text::tr!("geometry_workspace.close_without_wrapping"))
                     .clicked()
                 {
                     self.wrap_dialog_open = false;
                     self.wrap_resolution_error = None;
                 }
                 if ui
-                    .button("Confirm")
-                    .on_hover_text("Wrap the surface at this resolution")
+                    .button(ui_text::tr!("geometry_workspace.confirm"))
+                    .on_hover_text(ui_text::tr!(
+                        "geometry_workspace.wrap_the_surface_at_this_resolution"
+                    ))
                     .clicked()
                 {
                     self.submit_wrap();
@@ -2678,6 +2758,7 @@ impl GeometryWorkspace {
         }
         // UIX-37: the tools are grouped in collapsible sections with a search box; each option is
         // listed in options.csv.
+        // not-ui-text: panel name, matched with options.csv
         const PANEL: &str = "Geometry";
         let mut view = std::mem::take(&mut self.options_view);
         view.header(ui, PANEL);
@@ -2718,7 +2799,7 @@ impl GeometryWorkspace {
                 .map(|t| t.elapsed())
                 .unwrap_or_default();
             let (show_indicator, show_cancel) = Self::progress_visibility(elapsed);
-            ui.label("Repairing geometry…");
+            ui.label(ui_text::tr!("geometry_workspace.repairing_geometry"));
             if show_indicator {
                 ui.spinner();
             }
@@ -2735,8 +2816,10 @@ impl GeometryWorkspace {
         if self.pending_repair.is_none()
             && self.watertight_loop_count > 0
             && ui
-                .button("Repair")
-                .on_hover_text("Close the open-edge loops of this mesh (asks first)")
+                .button(ui_text::tr!("geometry_workspace.repair"))
+                .on_hover_text(ui_text::tr!(
+                    "geometry_workspace.close_the_open_edge_loops_of"
+                ))
                 .clicked()
         {
             self.repair_confirm_open = true;
@@ -2747,15 +2830,17 @@ impl GeometryWorkspace {
             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 self.repair_confirm_open = false;
             }
-            egui::Window::new("Repair this mesh?")
+            egui::Window::new(ui_text::tr!("geometry_workspace.repair_this_mesh"))
                 .collapsible(false)
                 .resizable(false)
                 .show(ui.ctx(), |ui| {
                     ui.label(REPAIR_CONFIRM_TEXT);
                     ui.horizontal(|ui| {
                         let cancel = ui
-                            .button("Cancel")
-                            .on_hover_text("Leave the mesh as it is (Escape)");
+                            .button(ui_text::tr!("geometry_workspace.cancel"))
+                            .on_hover_text(ui_text::tr!(
+                                "geometry_workspace.leave_the_mesh_as_it_is"
+                            ));
                         if self.repair_confirm_needs_initial_focus {
                             cancel.request_focus();
                             self.repair_confirm_needs_initial_focus = false;
@@ -2764,8 +2849,10 @@ impl GeometryWorkspace {
                             self.repair_confirm_open = false;
                         }
                         if ui
-                            .button("Repair")
-                            .on_hover_text("Change the mesh to close its gaps and overlaps")
+                            .button(ui_text::tr!("geometry_workspace.repair"))
+                            .on_hover_text(ui_text::tr!(
+                                "geometry_workspace.change_the_mesh_to_close_its"
+                            ))
                             .clicked()
                         {
                             self.repair_confirm_open = false;
@@ -2776,19 +2863,24 @@ impl GeometryWorkspace {
         }
 
         ui.separator();
+        // not-ui-text: section name, matched with options.csv
         view.section(ui, PANEL, "Wrap surface", |ui| self.render_wrap_panel(ui));
 
         if self.parametric.is_some() {
             ui.separator();
+            // not-ui-text: section name, matched with options.csv
             view.section(ui, PANEL, "Model dimensions", |ui| {
                 self.render_model_dimensions(ui)
             });
         }
 
         ui.separator();
+        // not-ui-text: section name, matched with options.csv
         view.section(ui, PANEL, "Transform", |ui| {
             if self.pending_repair.is_none() && self.pending_wrap.is_none() {
-                let unit = self.length_units().map_or("model units", units_symbol);
+                let unit = self
+                    .length_units()
+                    .map_or(ui_text::tr!("geometry_workspace.model_units"), units_symbol);
                 if let Some(transform) = self.transform_panel.ui(ui, unit) {
                     self.apply_transform(transform);
                 }
@@ -2804,17 +2896,21 @@ impl GeometryWorkspace {
         }
 
         ui.separator();
+        // not-ui-text: section name, matched with options.csv
         view.section(ui, PANEL, "Clip plane", |ui| self.render_clip_panel(ui));
 
         ui.separator();
+        // not-ui-text: section name, matched with options.csv
         view.section(ui, PANEL, "Edit geometry", |ui| self.render_edit_panel(ui));
 
         ui.separator();
+        // not-ui-text: section name, matched with options.csv
         view.section(ui, PANEL, "Measure", |ui| self.render_measure_panel(ui));
 
         ui.separator();
+        // not-ui-text: section name, matched with options.csv
         view.section(ui, PANEL, "Patches", |ui| {
-            ui.label("Patches");
+            ui.label(ui_text::tr!("geometry_workspace.patches"));
             let triangle_count = self
                 .imported_mesh
                 .as_ref()
@@ -2841,9 +2937,11 @@ impl GeometryWorkspace {
                     let response = crate::widgets::selectable::selectable_label(
                         ui,
                         selected,
-                        format!("face {face}"),
+                        ui_text::tr!("geometry_workspace.face", face = face),
                     )
-                    .on_hover_text("Select this face; hold Ctrl to add more");
+                    .on_hover_text(ui_text::tr!(
+                        "geometry_workspace.select_this_face_hold_ctrl_to"
+                    ));
                     if self.face_list_goto == Some(face) {
                         response.request_focus();
                         self.face_list_goto = None;
@@ -2873,8 +2971,10 @@ impl GeometryWorkspace {
                             self.select_face(face, false);
                         }
                         if ui
-                            .button("Name as patch…")
-                            .on_hover_text("Give the selected faces a patch name")
+                            .button(ui_text::tr!("geometry_workspace.name_as_patch"))
+                            .on_hover_text(ui_text::tr!(
+                                "geometry_workspace.give_the_selected_faces_a_patch"
+                            ))
                             .clicked()
                         {
                             self.patch_naming_dialog_open = true;
@@ -2889,10 +2989,14 @@ impl GeometryWorkspace {
             if crate::widgets::skippable::add_enabled_skippable(
                 ui,
                 !self.selected_faces.is_empty(),
-                egui::Button::new("Name as patch…"),
+                egui::Button::new(ui_text::tr!("geometry_workspace.name_as_patch")),
             )
-            .on_hover_text("Give the selected faces a patch name")
-            .on_disabled_hover_text("Select one or more faces first")
+            .on_hover_text(ui_text::tr!(
+                "geometry_workspace.give_the_selected_faces_a_patch"
+            ))
+            .on_disabled_hover_text(ui_text::tr!(
+                "geometry_workspace.select_one_or_more_faces_first"
+            ))
             .clicked()
             {
                 self.patch_naming_dialog_open = true;
@@ -2903,18 +3007,25 @@ impl GeometryWorkspace {
             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 self.patch_naming_dialog_open = false;
             }
-            egui::Window::new("Name as patch")
+            egui::Window::new(ui_text::tr!("geometry_workspace.name_as_patch_2"))
                 .collapsible(false)
                 .resizable(false)
                 .show(ui.ctx(), |ui| {
-                    ui.label(format!("{} face(s) selected", self.selected_faces.len()));
-                    ui.label("Patch name");
+                    ui.label(ui_text::tr!(
+                        "geometry_workspace.face_s_selected",
+                        selected_faces = self.selected_faces.len()
+                    ));
+                    ui.label(ui_text::tr!("geometry_workspace.patch_name"));
                     ui.text_edit_singleline(&mut self.new_patch_name)
-                        .on_hover_text("The name the selected faces get");
+                        .on_hover_text(ui_text::tr!(
+                            "geometry_workspace.the_name_the_selected_faces_get"
+                        ));
                     ui.horizontal(|ui| {
                         if ui
-                            .button("Create")
-                            .on_hover_text("Make a patch from the selected faces")
+                            .button(ui_text::tr!("geometry_workspace.create"))
+                            .on_hover_text(ui_text::tr!(
+                                "geometry_workspace.make_a_patch_from_the_selected"
+                            ))
                             .clicked()
                             && !self.new_patch_name.trim().is_empty()
                         {
@@ -2924,8 +3035,10 @@ impl GeometryWorkspace {
                             self.patch_naming_dialog_open = false;
                         }
                         if ui
-                            .button("Cancel")
-                            .on_hover_text("Close without naming a patch (Escape)")
+                            .button(ui_text::tr!("geometry_workspace.cancel"))
+                            .on_hover_text(ui_text::tr!(
+                                "geometry_workspace.close_without_naming_a_patch_escape"
+                            ))
                             .clicked()
                         {
                             self.patch_naming_dialog_open = false;
@@ -2934,15 +3047,16 @@ impl GeometryWorkspace {
                 });
         }
 
+        // not-ui-text: section name, matched with options.csv
         view.section(ui, PANEL, "Patch types", |ui| {
             // GEO-08: each named patch has a type (wall, inlet, outlet or symmetry), written into
             // snappyHexMeshDict and used as its starting role in Case Setup.
             for (index, patch) in self.patches.patches.iter_mut().enumerate() {
                 ui.horizontal(|ui| {
-                    let label = ui.label(format!(
-                        "{} — {} face(s)",
-                        patch.name,
-                        patch.face_indices.len()
+                    let label = ui.label(ui_text::tr!(
+                        "geometry_workspace.face_s",
+                        patch = patch.name,
+                        face_indices = patch.face_indices.len()
                     ));
                     egui::ComboBox::from_id_source(("geometry_patch_kind", index))
                         .selected_text(patch.kind.label())
@@ -2958,9 +3072,10 @@ impl GeometryWorkspace {
                             }
                         })
                         .response
-                        .on_hover_text("Patch type")
+                        .on_hover_text(ui_text::tr!("geometry_workspace.patch_type"))
                         .labelled_by(label.id);
                     if index == 0 {
+                        // not-ui-text: option help id (option_help.txt, options.csv)
                         crate::option_help::button(ui, "geo.patch_kind");
                     }
                 });
@@ -2968,14 +3083,15 @@ impl GeometryWorkspace {
         });
 
         ui.separator();
+        // not-ui-text: section name, matched with options.csv
         view.section(ui, PANEL, "Domain & Refinement", |ui| {
-            ui.label("Domain & Refinement");
+            ui.label(ui_text::tr!("geometry_workspace.domain_refinement"));
             // Issue #83 review: a chord value that is not greater than 0 shows its problem and fix
             // next to the field (and write_case refuses to mesh with it).
             let error = ui.visuals().error_fg_color;
             // GEO-12: the domain's shape (box, cylinder or half-space).
             ui.horizontal(|ui| {
-                let label = ui.label("Domain shape");
+                let label = ui.label(ui_text::tr!("geometry_workspace.domain_shape"));
                 egui::ComboBox::from_id_source("geo_domain_shape")
                     .selected_text(self.domain.shape.label())
                     .show_ui(ui, |ui| {
@@ -2985,20 +3101,26 @@ impl GeometryWorkspace {
                                 &mut self.domain.shape,
                                 shape,
                                 shape.label(),
-                            ).on_hover_text(crate::option_hints::domain_shape(shape));
+                            )
+                            .on_hover_text(crate::option_hints::domain_shape(shape));
                         }
                     })
                     .response
                     .labelled_by(label.id)
-                    .on_hover_text("Choose the shape of the flow domain");
+                    .on_hover_text(ui_text::tr!(
+                        "geometry_workspace.choose_the_shape_of_the_flow"
+                    ));
             });
             ui.label(self.domain.shape.hint());
             ui.horizontal(|ui| {
-                let label = ui.label("Upstream (chords)");
+                let label = ui.label(ui_text::tr!("geometry_workspace.upstream_chords"));
                 let response = ui
                     .add(egui::DragValue::new(&mut self.domain.upstream_chords))
                     .labelled_by(label.id)
-                    .on_hover_text("Set how far the domain reaches ahead of the body");
+                    .on_hover_text(ui_text::tr!(
+                        "geometry_workspace.set_how_far_the_domain_reaches"
+                    ));
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "geo.upstream");
                 if self.focus_request == Some(S01Field::Upstream) && self.can_take_focus(ui) {
                     response.request_focus();
@@ -3009,11 +3131,14 @@ impl GeometryWorkspace {
                 ui.colored_label(error, problem);
             }
             ui.horizontal(|ui| {
-                let label = ui.label("Downstream (chords)");
+                let label = ui.label(ui_text::tr!("geometry_workspace.downstream_chords"));
                 let response = ui
                     .add(egui::DragValue::new(&mut self.domain.downstream_chords))
                     .labelled_by(label.id)
-                    .on_hover_text("Set how far the domain reaches behind the body");
+                    .on_hover_text(ui_text::tr!(
+                        "geometry_workspace.set_how_far_the_domain_reaches_2"
+                    ));
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "geo.downstream");
                 if self.focus_request == Some(S01Field::Downstream) && self.can_take_focus(ui) {
                     response.request_focus();
@@ -3025,27 +3150,30 @@ impl GeometryWorkspace {
             }
             match (self.domain_dimensions(), self.length_units()) {
                 (Some((upstream, downstream)), Some(units)) => {
-                    ui.label(format!(
-                        "Domain: {upstream:.2} {units} upstream · {downstream:.2} {units} downstream"
+                    ui.label(ui_text::tr!(
+                        "geometry_workspace.domain_upstream_downstream",
+                        upstream = format!("{:.2}", upstream),
+                        units = units,
+                        downstream = format!("{:.2}", downstream)
                     ))
-                    .on_hover_text(
-                        "STL files carry no unit of their own — these numbers are the file's raw \
-                         coordinates, assumed to already be in the project's unit. If the file was \
-                         authored in a different unit, these lengths are wrong by that scale \
-                         factor.",
-                    );
+                    .on_hover_text(ui_text::tr!(
+                        "geometry_workspace.stl_files_carry_no_unit_of"
+                    ));
                 }
                 (Some(_), None) => {
-                    ui.label("Create a project to set the length unit for the domain.");
+                    ui.label(ui_text::tr!(
+                        "geometry_workspace.create_a_project_to_set_the"
+                    ));
                 }
                 _ => {}
             }
             let add_box = ui
                 .horizontal(|ui| {
                     let clicked = ui
-                        .button("Add Refinement Box")
-                        .on_hover_text("Add a box where the mesh is made finer")
+                        .button(ui_text::tr!("geometry_workspace.add_refinement_box"))
+                        .on_hover_text(ui_text::tr!("geometry_workspace.add_a_box_where_the_mesh"))
                         .clicked();
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "geo.refinement_box");
                     clicked
                 })
@@ -3058,13 +3186,16 @@ impl GeometryWorkspace {
             }
             ui.label(Self::refinement_box_sizing_note(&self.domain));
             self.render_refinement_boxes(ui);
-
         });
 
         ui.separator();
+        // not-ui-text: section name, matched with options.csv
         view.section(ui, PANEL, "Material point", |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.label("Material point (checked before meshing)");
+                ui.label(ui_text::tr!(
+                    "geometry_workspace.material_point_checked_before_meshing"
+                ));
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "geo.material_point");
             });
             ui.horizontal(|ui| {
@@ -3073,9 +3204,14 @@ impl GeometryWorkspace {
                     let label = ui.label(name);
                     ui.add(egui::DragValue::new(&mut self.material_point[axis]).speed(0.1))
                         .labelled_by(label.id)
-                        .on_hover_text(format!("Set the {name} position of the material point"));
+                        .on_hover_text(ui_text::tr!(
+                            "geometry_workspace.set_the_position_of_the_material",
+                            name = name
+                        ));
                 }
-                let unit = self.length_units().map_or("model units", units_symbol);
+                let unit = self
+                    .length_units()
+                    .map_or(ui_text::tr!("geometry_workspace.model_units"), units_symbol);
                 ui.label(format!("({unit})"));
                 self.pick_button(ui, crate::picking::PickTarget::MaterialPoint);
             });
@@ -3088,11 +3224,13 @@ impl GeometryWorkspace {
         self.render_3d_view(ui);
 
         ui.separator();
-        ui.label("Drag a rectangle to box-select faces (top view); right-click to name them.");
+        ui.label(ui_text::tr!(
+            "geometry_workspace.drag_a_rectangle_to_box_select"
+        ));
         self.render_preview(ui);
-        ui.label(format!(
-            "{} face(s) selected",
-            format_count(self.selected_faces.len())
+        ui.label(ui_text::tr!(
+            "geometry_workspace.face_s_selected",
+            selected_faces = format_count(self.selected_faces.len())
         ));
         // GEO-09: how a click selects faces (one face, a connected surface, or by feature angle).
         self.face_select_ui(ui);
@@ -3147,53 +3285,70 @@ impl GeometryWorkspace {
         let m = match self.measurements(ui.ctx()) {
             Measured::Ready(m) => m,
             Measured::Working => {
-                ui.label("Measuring the model…");
+                ui.label(ui_text::tr!("geometry_workspace.measuring_the_model"));
                 return;
             }
             Measured::NoModel => {
-                ui.label("No model to measure. Import a geometry file to see its size.");
+                ui.label(ui_text::tr!(
+                    "geometry_workspace.no_model_to_measure_import_a"
+                ));
                 return;
             }
         };
-        let unit = self.length_units().map_or("model units", units_symbol);
+        let unit = self
+            .length_units()
+            .map_or(ui_text::tr!("geometry_workspace.model_units"), units_symbol);
         let size = m.bbox_size();
-        ui.label(format!(
-            "Bounding box size: {} × {} × {} {unit}",
-            measure_number(size[0]),
-            measure_number(size[1]),
-            measure_number(size[2])
+        ui.label(ui_text::tr!(
+            "geometry_workspace.bounding_box_size",
+            size = measure_number(size[0]),
+            size2 = measure_number(size[1]),
+            size3 = measure_number(size[2]),
+            unit = unit
         ));
-        ui.label(format!(
-            "Bounding box minimum: {}, {}, {} {unit}",
-            measure_number(m.bbox_min[0]),
-            measure_number(m.bbox_min[1]),
-            measure_number(m.bbox_min[2])
+        ui.label(ui_text::tr!(
+            "geometry_workspace.bounding_box_minimum",
+            bbox_min = measure_number(m.bbox_min[0]),
+            bbox_min2 = measure_number(m.bbox_min[1]),
+            bbox_min3 = measure_number(m.bbox_min[2]),
+            unit = unit
         ));
-        ui.label(format!(
-            "Bounding box maximum: {}, {}, {} {unit}",
-            measure_number(m.bbox_max[0]),
-            measure_number(m.bbox_max[1]),
-            measure_number(m.bbox_max[2])
+        ui.label(ui_text::tr!(
+            "geometry_workspace.bounding_box_maximum",
+            bbox_max = measure_number(m.bbox_max[0]),
+            bbox_max2 = measure_number(m.bbox_max[1]),
+            bbox_max3 = measure_number(m.bbox_max[2]),
+            unit = unit
         ));
-        ui.label(format!(
-            "Surface area: {} {unit}²",
-            measure_number(m.surface_area)
+        ui.label(ui_text::tr!(
+            "geometry_workspace.surface_area",
+            surface_area = measure_number(m.surface_area),
+            unit = unit
         ));
         if m.volume_is_reliable {
-            ui.label(format!(
-                "Enclosed volume: {} {unit}³",
-                measure_number(m.enclosed_volume)
+            ui.label(ui_text::tr!(
+                "geometry_workspace.enclosed_volume",
+                enclosed_volume = measure_number(m.enclosed_volume),
+                unit = unit
             ));
         } else {
-            ui.label("Enclosed volume: not available — the surface is open. Repair it first.");
+            ui.label(ui_text::tr!(
+                "geometry_workspace.enclosed_volume_not_available_the_surface"
+            ));
         }
         ui.add_space(4.0);
         for i in 0..3u8 {
             ui.horizontal(|ui| {
                 let name = crate::picking::measure_point_name(i);
                 let text = match self.measure_points[i as usize] {
-                    Some(p) => format!("Measure point {name}: {}", crate::picking::format_point(p)),
-                    None => format!("Measure point {name}: not picked"),
+                    Some(p) => ui_text::tr!(
+                        "geometry_workspace.measure_point",
+                        name = name,
+                        p = crate::picking::format_point(p)
+                    ),
+                    None => {
+                        ui_text::tr!("geometry_workspace.measure_point_not_picked", name = name)
+                    }
                 };
                 ui.label(text);
                 self.pick_button(ui, crate::picking::PickTarget::MeasurePoint(i));
@@ -3201,25 +3356,31 @@ impl GeometryWorkspace {
         }
         let [a, b, c] = self.measure_points;
         match (a, b) {
-            (Some(a), Some(b)) => ui.label(format!(
-                "Distance A to B: {} {unit}",
-                measure_number(geometry::measure::distance(a, b))
+            (Some(a), Some(b)) => ui.label(ui_text::tr!(
+                "geometry_workspace.distance_a_to_b",
+                b = measure_number(geometry::measure::distance(a, b)),
+                unit = unit
             )),
-            _ => ui.label("Distance A to B: pick points A and B."),
+            _ => ui.label(ui_text::tr!(
+                "geometry_workspace.distance_a_to_b_pick_points"
+            )),
         };
         match (a, b, c) {
             (Some(a), Some(b), Some(c)) => {
                 let text = match geometry::measure::angle_at_vertex(a, b, c) {
-                    Some(deg) => format!("Angle A-B-C at B: {deg:.2}°"),
-                    None => "Angle A-B-C at B: undefined — two of the points coincide.".to_string(),
+                    Some(deg) => ui_text::tr!(
+                        "geometry_workspace.angle_a_b_c_at_b",
+                        deg = format!("{:.2}", deg)
+                    ),
+                    None => ui_text::tr!("geometry_workspace.angle_a_b_c_at_b_2").to_string(),
                 };
                 ui.label(text)
             }
-            _ => ui.label("Angle A-B-C at B: pick points A, B and C."),
+            _ => ui.label(ui_text::tr!("geometry_workspace.angle_a_b_c_at_b_3")),
         };
         if ui
-            .button("Clear measure points")
-            .on_hover_text("Forget points A, B and C so you can pick new ones.")
+            .button(ui_text::tr!("geometry_workspace.clear_measure_points"))
+            .on_hover_text(ui_text::tr!("geometry_workspace.forget_points_a_b_and_c"))
             .clicked()
         {
             self.measure_points = [None; 3];
@@ -3388,18 +3549,19 @@ impl GeometryWorkspace {
     /// and which side is cut away.
     pub fn render_clip_panel(&mut self, ui: &mut egui::Ui) {
         if self.imported_mesh.is_none() {
-            ui.label("No model to cut. Import a geometry file to place a clip plane.");
+            ui.label(ui_text::tr!("geometry_workspace.no_model_to_cut_import_a"));
             return;
         }
-        ui.checkbox(&mut self.clip_enabled, "Show clip plane")
-            .on_hover_text(
-                "Cut the model away on one side of a plane and outline where the plane meets it",
-            );
+        ui.checkbox(
+            &mut self.clip_enabled,
+            ui_text::tr!("geometry_workspace.show_clip_plane"),
+        )
+        .on_hover_text(ui_text::tr!("geometry_workspace.cut_the_model_away_on_one"));
         if !self.clip_enabled {
             return;
         }
         ui.horizontal(|ui| {
-            let label = ui.label("Plane normal");
+            let label = ui.label(ui_text::tr!("geometry_workspace.plane_normal"));
             egui::ComboBox::from_id_source("geo_clip_axis")
                 .selected_text(["X", "Y", "Z"][self.clip_axis.min(2)])
                 .show_ui(ui, |ui| {
@@ -3410,34 +3572,48 @@ impl GeometryWorkspace {
                             axis,
                             name,
                         )
-                        .on_hover_text(format!("Cut the view across the {name} axis"));
+                        .on_hover_text(ui_text::tr!(
+                            "geometry_workspace.cut_the_view_across_the_axis",
+                            name = name
+                        ));
                     }
                 })
                 .response
-                .on_hover_text("The axis the plane is perpendicular to")
+                .on_hover_text(ui_text::tr!(
+                    "geometry_workspace.the_axis_the_plane_is_perpendicular"
+                ))
                 .labelled_by(label.id);
         });
         ui.horizontal(|ui| {
-            let label = ui.label("Position");
+            let label = ui.label(ui_text::tr!("geometry_workspace.position"));
             ui.add(egui::Slider::new(&mut self.clip_fraction, 0.0..=1.0).show_value(false))
-                .on_hover_text("Slide the plane from the model's low end to its high end")
+                .on_hover_text(ui_text::tr!(
+                    "geometry_workspace.slide_the_plane_from_the_model"
+                ))
                 .labelled_by(label.id);
         });
-        ui.checkbox(&mut self.clip_flip, "Cut the other side")
-            .on_hover_text("Cut away the low side of the plane instead of the high side");
-        let unit = self.length_units().map_or("model units", units_symbol);
+        ui.checkbox(
+            &mut self.clip_flip,
+            ui_text::tr!("geometry_workspace.cut_the_other_side"),
+        )
+        .on_hover_text(ui_text::tr!("geometry_workspace.cut_away_the_low_side_of"));
+        let unit = self
+            .length_units()
+            .map_or(ui_text::tr!("geometry_workspace.model_units"), units_symbol);
         if let Some(offset) = self.clip_offset() {
             let axis = ["x", "y", "z"][self.clip_axis.min(2)];
-            ui.label(format!(
-                "Plane at {axis} = {} {unit}",
-                measure_number(f64::from(offset))
+            ui.label(ui_text::tr!(
+                "geometry_workspace.plane_at",
+                axis = axis,
+                offset = measure_number(f64::from(offset)),
+                unit = unit
             ));
         }
         let outlines = self.clip_section().len();
         ui.label(match outlines {
-            0 => "The plane does not meet the model.".to_string(),
-            1 => "Section outline: 1 loop".to_string(),
-            n => format!("Section outline: {n} loops"),
+            0 => ui_text::tr!("geometry_workspace.the_plane_does_not_meet_the").to_string(),
+            1 => ui_text::tr!("geometry_workspace.section_outline_1_loop").to_string(),
+            n => ui_text::tr!("geometry_workspace.section_outline_loops", n = n),
         });
     }
 
@@ -3448,15 +3624,17 @@ impl GeometryWorkspace {
         self.sync_pick_scene(ui.ctx());
         self.sync_clip_plane(ui);
         if self.pending_pick_scene.is_some() {
-            ui.label("Preparing the model for picking…");
+            ui.label(ui_text::tr!(
+                "geometry_workspace.preparing_the_model_for_picking"
+            ));
         }
-        ui.label("3D view");
+        ui.label(ui_text::tr!("geometry_workspace.n_3d_view"));
         self.view.pick_toolbar(ui, &crate::picking::PickMode::ALL);
         if let Some(target) = self.pick_armed {
-            ui.label(format!(
-                "Picking {}: {}",
-                target.describe(),
-                self.view.pick_mode().map_or("", |m| m.hint())
+            ui.label(ui_text::tr!(
+                "geometry_workspace.picking",
+                describe = target.describe(),
+                hint = self.view.pick_mode().map_or("", |m| m.hint())
             ));
         }
         let render_state = self.render_state.clone();
@@ -3498,14 +3676,14 @@ impl GeometryWorkspace {
         let before = self.face_select_mode;
         let mut mode = before;
         ui.horizontal_wrapped(|ui| {
-            ui.label("Face selection:");
+            ui.label(ui_text::tr!("geometry_workspace.face_selection"));
             for m in FaceSelectMode::ALL {
                 crate::widgets::selectable::wrap_row_before(ui, m.label());
                 crate::widgets::selectable::selectable_value(ui, &mut mode, m, m.label())
                     .on_hover_text(m.hint());
             }
             if mode == FaceSelectMode::FeatureAngle {
-                let label = ui.label("Feature angle (degrees)");
+                let label = ui.label(ui_text::tr!("geometry_workspace.feature_angle_degrees"));
                 ui.add(
                     egui::DragValue::new(&mut self.face_select_angle_deg)
                         .range(0.0..=180.0)
@@ -3554,8 +3732,7 @@ impl GeometryWorkspace {
                 if let Some(p) = PickTarget::point_of(selection) {
                     self.material_point = p.map(|c| c as f32);
                     self.pick_note = Some(
-                        "Material point set on the surface. Move it into the fluid region \
-                         before meshing."
+                        ui_text::tr!("geometry_workspace.material_point_set_on_the_surface")
                             .to_string(),
                     );
                 }
@@ -3568,8 +3745,10 @@ impl GeometryWorkspace {
                         rb.center[a] = ((min[a] + max[a]) / 2.0) as f32;
                         rb.half_extents[a] = (((max[a] - min[a]) / 2.0) as f32).max(1e-6);
                     }
-                    self.pick_note =
-                        Some(format!("Refinement box {} set from the box region.", i + 1));
+                    self.pick_note = Some(ui_text::tr!(
+                        "geometry_workspace.refinement_box_set_from_the_box",
+                        i = i + 1
+                    ));
                 }
             }
             Some(PickTarget::MeasurePoint(i)) => {
@@ -3584,7 +3763,10 @@ impl GeometryWorkspace {
             Some(t @ (PickTarget::TransformPivot | PickTarget::MirrorPlane)) => {
                 if let Some(p) = PickTarget::point_of(selection) {
                     self.transform_panel.apply_pick(t, p);
-                    self.pick_note = Some(format!("Set {} from the pick.", t.describe()));
+                    self.pick_note = Some(ui_text::tr!(
+                        "geometry_workspace.set_from_the_pick",
+                        describe = t.describe()
+                    ));
                 }
             }
             _ => {
@@ -3613,7 +3795,7 @@ impl GeometryWorkspace {
         crate::widgets::a11y::name_control(
             &response,
             egui::accesskit::Role::Canvas,
-            "Mesh preview",
+            ui_text::tr!("geometry_workspace.mesh_preview"),
         );
         let Some(bbox) = self.mesh_bounding_box() else {
             return;
@@ -3663,7 +3845,10 @@ impl GeometryWorkspace {
             }
         }
         response.context_menu(|ui| {
-            if ui.button("Name as patch…").clicked() {
+            if ui
+                .button(ui_text::tr!("geometry_workspace.name_as_patch"))
+                .clicked()
+            {
                 self.patch_naming_dialog_open = true;
                 ui.close_menu();
             }
@@ -4195,7 +4380,7 @@ endsolid cube
         assert!(screen
             .wrap_report_original_text()
             .unwrap()
-            .ends_with(WRAP_ORIGINAL_HINT));
+            .ends_with(WRAP_ORIGINAL_HINT.get()));
 
         let _ = std::fs::remove_file(&path);
     }
@@ -4219,7 +4404,7 @@ endsolid cube
         assert!(screen.patches.patches.is_empty(), "stale patches cleared");
         assert_eq!(
             screen.wrap_problem.as_deref(),
-            Some(GeometryWorkspace::WRAP_CLEARED_PATCHES)
+            Some(GeometryWorkspace::WRAP_CLEARED_PATCHES.get())
         );
         assert!(GeometryWorkspace::WRAP_CLEARED_PATCHES.contains("Name the patches again"));
 
@@ -4368,7 +4553,7 @@ endsolid cube
         assert!(screen.pending_repair.is_none());
         assert_eq!(
             screen.repair_note.as_deref(),
-            Some(GeometryWorkspace::REPAIR_CANCELLED)
+            Some(GeometryWorkspace::REPAIR_CANCELLED.get())
         );
         std::thread::sleep(std::time::Duration::from_millis(200));
         assert!(screen.poll_repair(), "nothing is pending any more");

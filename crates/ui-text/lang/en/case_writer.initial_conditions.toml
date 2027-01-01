@@ -1,0 +1,5 @@
+uniform_the_inflow_values_everywhere = "Uniform (the inflow values everywhere)"
+potential_flow_potentialfoam_before_the = "Potential flow (potentialFoam before the solver)"
+map_from_a_previous_solution_mapfields = "Map from a previous solution (mapFields)"
+mapping_the_fields_from_the_previous = "Mapping the fields from the previous solution"
+initialising_the_fields_potential_flow = "Initialising the fields (potential flow)"

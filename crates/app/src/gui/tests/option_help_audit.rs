@@ -196,7 +196,7 @@ fn test_uix_04_every_hard_option_shows_its_help_button() {
         &mut app,
         &mut clock,
         &mut shown,
-        crate::screens::post_processing::ADD_CUT_PLANE_LABEL,
+        crate::screens::post_processing::ADD_CUT_PLANE_LABEL.get(),
     );
     app.post_processing.plane_inputs.normal = crate::screens::post_processing::PlaneNormal::Custom;
     app.post_processing.show_contours = true;
@@ -261,11 +261,11 @@ fn test_uix_04_every_hard_option_shows_its_help_button() {
         crate::screens::pipe_flow::HEADING,
         crate::screens::advanced_templates::HEADING,
         crate::screens::design_tools::HEADING,
-        crate::screens::design_tools::LHS_HEADING,
-        crate::screens::design_tools::SURROGATE_HEADING,
-        crate::screens::design_tools::OPTIMIZE_HEADING,
-        crate::screens::design_tools::BRANCH_HEADING,
-        crate::screens::design_tools::COMPARE_HEADING,
+        crate::screens::design_tools::LHS_HEADING.get(),
+        crate::screens::design_tools::SURROGATE_HEADING.get(),
+        crate::screens::design_tools::OPTIMIZE_HEADING.get(),
+        crate::screens::design_tools::BRANCH_HEADING.get(),
+        crate::screens::design_tools::COMPARE_HEADING.get(),
     ] {
         click_label(&ctx, &mut app, &mut clock, &mut shown, heading);
     }

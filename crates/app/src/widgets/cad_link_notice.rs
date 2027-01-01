@@ -4,10 +4,12 @@
 
 use crate::cad_link::Check;
 
-pub const CHANGED_HEADING: &str = "The CAD file has changed";
-pub const MISSING_HEADING: &str = "The CAD file cannot be found";
-pub const UPDATE_LABEL: &str = "Update geometry";
-pub const KEEP_LABEL: &str = "Keep current geometry";
+pub const CHANGED_HEADING: ui_text::Text =
+    ui_text::text!("widgets.cad_link_notice.changed_heading");
+pub const MISSING_HEADING: ui_text::Text =
+    ui_text::text!("widgets.cad_link_notice.missing_heading");
+pub const UPDATE_LABEL: ui_text::Text = ui_text::text!("widgets.cad_link_notice.update_label");
+pub const KEEP_LABEL: ui_text::Text = ui_text::text!("widgets.cad_link_notice.keep_label");
 
 /// What the user chose.
 #[derive(Debug, PartialEq, Eq)]
@@ -20,13 +22,13 @@ pub enum Choice {
 pub fn text(check: &Check, file_name: &str) -> Option<String> {
     match check {
         Check::Unchanged => None,
-        Check::Changed => Some(format!(
-            "{file_name} was changed after it was imported. Update geometry reads it again; \
-             patches and refinement boxes you set are cleared, and Undo brings them back."
+        Check::Changed => Some(ui_text::tr!(
+            "widgets.cad_link_notice.was_changed_after_it_was_imported",
+            file_name = file_name
         )),
-        Check::Missing => Some(format!(
-            "{file_name} is not at the place it was imported from. Move it back there, or import \
-             it again from its new place."
+        Check::Missing => Some(ui_text::tr!(
+            "widgets.cad_link_notice.is_not_at_the_place_it",
+            file_name = file_name
         )),
     }
 }
@@ -66,7 +68,7 @@ mod tests {
     fn test_int_07_the_notice_names_the_file_and_the_next_action() {
         assert_eq!(text(&Check::Unchanged, "w.step"), None);
         let changed = text(&Check::Changed, "w.step").unwrap();
-        assert!(changed.contains("w.step") && changed.contains(UPDATE_LABEL));
+        assert!(changed.contains("w.step") && changed.contains(UPDATE_LABEL.get()));
         let missing = text(&Check::Missing, "w.step").unwrap();
         assert!(missing.contains("w.step") && missing.contains("import it again"));
     }

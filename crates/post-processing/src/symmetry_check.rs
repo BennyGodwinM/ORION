@@ -25,11 +25,10 @@ impl SymmetryPlane {
     pub fn new(point: [f64; 3], normal: [f64; 3]) -> Result<Self, String> {
         let len = (normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]).sqrt();
         if !len.is_finite() || len == 0.0 || point.iter().any(|c| !c.is_finite()) {
-            return Err(
-                "the symmetry plane needs a finite point and a normal with a length. Give a \
-                 normal such as y and a point such as 0,0,0"
-                    .to_string(),
-            );
+            return Err(ui_text::tr!(
+                "post_processing.symmetry_check.the_symmetry_plane_needs_a_finite"
+            )
+            .to_string());
         }
         Ok(Self {
             point,
@@ -115,15 +114,17 @@ pub fn check_loads(
     tolerance_percent: f64,
 ) -> Result<SymmetryCheck, String> {
     if !tolerance_percent.is_finite() || tolerance_percent < 0.0 {
-        return Err("the tolerance must be a percentage of 0 or more".to_string());
+        return Err(ui_text::tr!(
+            "post_processing.symmetry_check.the_tolerance_must_be_a_percentage"
+        )
+        .to_string());
     }
     let positive = half(loads, &plane, true);
     let negative = half(loads, &plane, false);
     if positive.faces == 0 || negative.faces == 0 {
-        return Err(format!(
-            "all {} wall faces lie on one side of the symmetry plane. Move the plane with \
-             --point so that it cuts through the body, or choose another --normal",
-            loads.faces.len()
+        return Err(ui_text::tr!(
+            "post_processing.symmetry_check.all_wall_faces_lie_on_one",
+            faces = loads.faces.len()
         ));
     }
     let (fp, fn_) = (positive.magnitude(), negative.magnitude());
@@ -160,56 +161,45 @@ impl SymmetryCheck {
     pub fn report(&self) -> String {
         let n = self.plane.normal;
         let v = |f: [f64; 3]| format!("({:.5e}, {:.5e}, {:.5e}) N", f[0], f[1], f[2]);
-        let mut out = format!(
-            "Symmetry check about the plane with normal ({:.3}, {:.3}, {:.3}) through ({:.4}, {:.4}, {:.4}):\n\
-             \x20 Positive side: {} faces, area {:.6e} m2, force {}\n\
-             \x20 Negative side: {} faces, area {:.6e} m2, force {}\n\
-             \x20 Force ratio (positive / negative): {:.6} (difference from 1: {:.4} percent)\n\
-             \x20 Mirrored force difference: {:.4} percent of the larger force\n\
-             \x20 Area ratio: {:.6}\n",
-            n[0],
-            n[1],
-            n[2],
-            self.plane.point[0],
-            self.plane.point[1],
-            self.plane.point[2],
-            self.positive.faces,
-            self.positive.area,
-            v(self.positive.force),
-            self.negative.faces,
-            self.negative.area,
-            v(self.negative.force),
-            self.force_ratio,
-            (self.force_ratio - 1.0).abs() * 100.0,
-            self.mirrored_difference_percent,
-            self.area_ratio
+        let mut out = ui_text::tr!(
+            "post_processing.symmetry_check.symmetry_check_about_the_plane_with",
+            n = format!("{:.3}", n[0]),
+            n2 = format!("{:.3}", n[1]),
+            n3 = format!("{:.3}", n[2]),
+            point = format!("{:.4}", self.plane.point[0]),
+            point2 = format!("{:.4}", self.plane.point[1]),
+            point3 = format!("{:.4}", self.plane.point[2]),
+            faces = self.positive.faces,
+            area = format!("{:.6e}", self.positive.area),
+            force = v(self.positive.force),
+            faces2 = self.negative.faces,
+            area2 = format!("{:.6e}", self.negative.area),
+            force2 = v(self.negative.force),
+            force_ratio = format!("{:.6}", self.force_ratio),
+            force_ratio2 = format!("{:.4}", (self.force_ratio - 1.0).abs() * 100.0),
+            mirrored_difference_percent = format!("{:.4}", self.mirrored_difference_percent),
+            area_ratio = format!("{:.6}", self.area_ratio)
         );
         if self.symmetric {
-            out.push_str(&format!(
-                "Symmetric: the force ratio and the mirrored force difference are within {} \
-                 percent.\n",
-                self.tolerance_percent
+            out.push_str(&ui_text::tr!(
+                "post_processing.symmetry_check.symmetric_the_force_ratio_and_the",
+                tolerance_percent = self.tolerance_percent
             ));
         } else {
-            out.push_str(&format!(
-                "ASYMMETRIC: the force ratio or the mirrored force difference is not within {} \
-                 percent. A symmetric setup gave an asymmetric result. Check that the mesh and \
-                 the boundary conditions are symmetric. Check that the flow is steady, as a wake \
-                 that sheds vortices is not. Check that the solver converged.\n",
-                self.tolerance_percent
+            out.push_str(&ui_text::tr!(
+                "post_processing.symmetry_check.asymmetric_the_force_ratio_or_the",
+                tolerance_percent = self.tolerance_percent
             ));
         }
         if (self.area_ratio - 1.0).abs() > 1e-3 {
-            out.push_str(
-                "The two sides have different wall areas, so the geometry or the mesh is not \
-                 symmetric about this plane.\n",
-            );
+            out.push_str(ui_text::tr!(
+                "post_processing.symmetry_check.the_two_sides_have_different_wall"
+            ));
         }
         if !self.viscous_included {
-            out.push_str(
-                "The forces are the pressure part only, as there is no wallShearStress field. \
-                 Run 'postProcess -func wallShearStress -latestTime' for the viscous part.\n",
-            );
+            out.push_str(ui_text::tr!(
+                "post_processing.symmetry_check.the_forces_are_the_pressure_part"
+            ));
         }
         out
     }
@@ -224,12 +214,16 @@ pub fn check_case(
     plane: SymmetryPlane,
     tolerance_percent: f64,
 ) -> Result<SymmetryCheck, String> {
-    let loaded = crate::case_loader::load_case(case_dir, &AtomicBool::new(false))
-        .map_err(|e| format!("the case results could not be loaded ({e:?}). Run the case first"))?;
+    let loaded = crate::case_loader::load_case(case_dir, &AtomicBool::new(false)).map_err(|e| {
+        ui_text::tr!(
+            "post_processing.symmetry_check.the_case_results_could_not_be",
+            e = format!("{:?}", e)
+        )
+    })?;
     let n = loaded.poly_mesh.cell_centers.len();
-    let p = loaded.fields.scalar_values("p", n).ok_or(
-        "the latest time has no pressure field p that matches the mesh. Run the case first",
-    )?;
+    let p = loaded.fields.scalar_values("p", n).ok_or(ui_text::tr!(
+        "post_processing.symmetry_check.the_latest_time_has_no_pressure"
+    ))?;
     let names: Vec<String> = if patches.is_empty() {
         loaded.poly_mesh.wall_faces.keys().cloned().collect()
     } else {

@@ -54,35 +54,29 @@ impl RotorZone {
     /// The first problem with the zone, with the fix, or `Ok`.
     pub fn validate(&self) -> Result<(), String> {
         if !is_word(&self.name) {
-            return Err(
-                "The rotor zone's name must start with a letter and use only letters, digits \
-                 and underscores, such as rotor."
-                    .into(),
-            );
+            return Err(ui_text::tr!("meshing.rotor_zone.the_rotor_zone_s_name_must").into());
         }
         if let Some(p) = self.non_rotating_patches.iter().find(|p| !is_word(p)) {
-            return Err(format!(
-                "The non-rotating patch name \"{p}\" must start with a letter and use only \
-                 letters, digits and underscores. Rename the patch or choose another."
+            return Err(ui_text::tr!(
+                "meshing.rotor_zone.the_non_rotating_patch_name_must",
+                p = p
             ));
         }
         let finite = |v: &[f64]| v.iter().all(|x| x.is_finite());
         if !finite(&self.origin) || !finite(&self.axis) {
-            return Err("The rotor zone's origin and axis must be numbers.".into());
+            return Err(ui_text::tr!("meshing.rotor_zone.the_rotor_zone_s_origin_and").into());
         }
         if self.axis.iter().all(|a| *a == 0.0) {
-            return Err(
-                "The rotor zone's axis is (0 0 0). Enter a direction such as (0 0 1).".into(),
-            );
+            return Err(ui_text::tr!("meshing.rotor_zone.the_rotor_zone_s_axis_is").into());
         }
         if !(self.radius.is_finite() && self.radius > 0.0) {
-            return Err("The rotor zone's radius must be a number greater than 0.".into());
+            return Err(ui_text::tr!("meshing.rotor_zone.the_rotor_zone_s_radius_must").into());
         }
         if !(self.extent.is_finite() && self.extent > 0.0) {
-            return Err("The rotor zone's extent must be a number greater than 0.".into());
+            return Err(ui_text::tr!("meshing.rotor_zone.the_rotor_zone_s_extent_must").into());
         }
         if !self.rotation.omega().is_finite() {
-            return Err("The rotation rate must be a number.".into());
+            return Err(ui_text::tr!("meshing.rotor_zone.the_rotation_rate_must_be_a").into());
         }
         Ok(())
     }
@@ -159,6 +153,7 @@ impl RotorZone {
 
     /// The cell set `topoSetDict` makes the zone from.
     pub fn set_name(&self) -> String {
+        // not-ui-text: OpenFOAM cell set name
         format!("{}Cells", self.name)
     }
 
@@ -219,10 +214,10 @@ impl RotorZone {
             std::fs::create_dir_all(path.parent().unwrap_or(case_dir))
                 .and_then(|()| std::fs::write(&path, text))
                 .map_err(|e| {
-                    format!(
-                        "{rel} could not be written ({}). Check that the project folder is \
-                         writable and try again.",
-                        e.kind()
+                    ui_text::tr!(
+                        "meshing.rotor_zone.could_not_be_written_check_that",
+                        rel = rel,
+                        kind = e.kind()
                     )
                 })
         };
@@ -281,7 +276,7 @@ pub fn zones_mrf_properties(zones: &[RotorZone]) -> String {
 /// valid, names unique, and no two cylinders sharing cells (a cell cannot turn at two speeds).
 pub fn validate_zones(zones: &[RotorZone]) -> Result<(), String> {
     if zones.is_empty() {
-        return Err("No rotor zone was given. Add at least one rotor.".into());
+        return Err(ui_text::tr!("meshing.rotor_zone.no_rotor_zone_was_given_add").into());
     }
     for z in zones {
         z.validate()?;
@@ -289,16 +284,16 @@ pub fn validate_zones(zones: &[RotorZone]) -> Result<(), String> {
     for (i, a) in zones.iter().enumerate() {
         for b in &zones[i + 1..] {
             if a.name == b.name {
-                return Err(format!(
-                    "Two rotor zones are both called \"{}\". Give each rotor its own name.",
-                    a.name
+                return Err(ui_text::tr!(
+                    "meshing.rotor_zone.two_rotor_zones_are_both_called",
+                    a = a.name
                 ));
             }
             if a.overlaps(b) {
-                return Err(format!(
-                    "The rotor zones \"{}\" and \"{}\" overlap, so some cells would turn at \
-                     two speeds. Move the rotors apart or make their zones smaller.",
-                    a.name, b.name
+                return Err(ui_text::tr!(
+                    "meshing.rotor_zone.the_rotor_zones_and_overlap_so",
+                    a = a.name,
+                    b = b.name
                 ));
             }
         }
@@ -314,10 +309,10 @@ pub fn write_zone_files(zones: &[RotorZone], case_dir: &Path) -> Result<(), Stri
         std::fs::create_dir_all(path.parent().unwrap_or(case_dir))
             .and_then(|()| std::fs::write(&path, text))
             .map_err(|e| {
-                format!(
-                    "{rel} could not be written ({}). Check that the project folder is writable \
-                     and try again.",
-                    e.kind()
+                ui_text::tr!(
+                    "meshing.rotor_zone.could_not_be_written_check_that",
+                    rel = rel,
+                    kind = e.kind()
                 )
             })
     };
@@ -326,6 +321,7 @@ pub fn write_zone_files(zones: &[RotorZone], case_dir: &Path) -> Result<(), Stri
 }
 
 const HEADER: &str =
+    // not-ui-text: OpenFOAM file banner
     "/*--------------------------------*- C++ -*----------------------------------*\\\n\
   | ORION: written by ORION; edit through the application.                      |\n\
   \\*---------------------------------------------------------------------------*/\n";
@@ -335,16 +331,15 @@ const HEADER: &str =
 pub fn cell_zone_size(case_dir: &Path, name: &str) -> Result<usize, String> {
     let path = case_dir.join("constant/polyMesh/cellZones");
     let text = std::fs::read_to_string(&path).map_err(|e| {
-        format!(
-            "constant/polyMesh/cellZones could not be read ({}). Run the mesh step with the \
-             rotor zone set, then try again.",
-            e.kind()
+        ui_text::tr!(
+            "meshing.rotor_zone.constant_polymesh_cellzones_could_not_be",
+            kind = e.kind()
         )
     })?;
     let missing = || {
-        format!(
-            "constant/polyMesh/cellZones has no zone named {name}. Check the rotor zone's name \
-             and run the mesh step again."
+        ui_text::tr!(
+            "meshing.rotor_zone.constant_polymesh_cellzones_has_no_zone",
+            name = name
         )
     };
     // The zone's block is its name followed by `{`, after a line break or the list's `(`
@@ -368,8 +363,7 @@ pub fn cell_zone_size(case_dir: &Path, name: &str) -> Result<usize, String> {
         .trim_start();
     let count: String = after.chars().take_while(|c| c.is_ascii_digit()).collect();
     count.parse().map_err(|_| {
-        "constant/polyMesh/cellZones is in a layout ORION cannot count. Re-run the mesh step."
-            .to_string()
+        ui_text::tr!("meshing.rotor_zone.constant_polymesh_cellzones_is_in_a").to_string()
     })
 }
 

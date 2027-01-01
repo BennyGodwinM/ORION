@@ -23,9 +23,9 @@ pub fn load(dir: &Path, name: &str) -> Option<OpenFoamInstallation> {
 
 /// The line Settings > OpenFOAM shows while a project is open.
 pub fn settings_note(project: &str) -> String {
-    format!(
-        "The installation you save here is kept with project '{project}'. Other projects keep \
-         their own."
+    ui_text::tr!(
+        "project_openfoam.the_installation_you_save_here_is",
+        project = project
     )
 }
 

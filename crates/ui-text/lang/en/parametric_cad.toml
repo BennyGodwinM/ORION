@@ -1,0 +1,8 @@
+not_found = "OpenSCAD was not found. Install it from openscad.org, or set the ORION_OPENSCAD environment variable to its program file, then try again."
+the_model_has_no_dimension_named = "The model has no dimension named '{name}'. Use one of: {value}."
+the_value_of_must_be_a = "The value of '{name}' must be a finite number. Change it."
+the_model_file_could_not_be = "The model file could not be read. Check that the file exists and can be opened."
+no_message = "no message"
+openscad_could_not_build_the_model = "OpenSCAD could not build the model ({value}). Fix the model file, then try again."
+the_model_builds_to_nothing_check = "The model builds to nothing. Check that it makes a 3D object."
+the_built_model_could_not_be = "The built model could not be read ({e}). Check that it makes a 3D object."

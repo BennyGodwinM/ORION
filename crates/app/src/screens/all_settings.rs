@@ -11,14 +11,14 @@ use crate::widgets::modal::{self, ModalFocus};
 use crate::widgets::tool_button::{self, Icon};
 use std::collections::BTreeMap;
 
-pub const ALL_SETTINGS_TITLE: &str = "Settings > All settings";
-pub const SEARCH_LABEL: &str = "Search settings";
-pub const SAVE_LABEL: &str = "Save";
-pub const CLOSE_LABEL: &str = "Close";
-pub const RESET_ALL_LABEL: &str = "Reset all";
-pub const RESET_LABEL: &str = "Reset";
-pub const RELOAD_LABEL: &str = "Reload from file";
-pub const NO_MATCH: &str = "No setting matches that search. Clear the search box to see all.";
+pub const ALL_SETTINGS_TITLE: ui_text::Text = ui_text::text!("all_settings.all_settings_title");
+pub const SEARCH_LABEL: ui_text::Text = ui_text::text!("all_settings.search_label");
+pub const SAVE_LABEL: ui_text::Text = ui_text::text!("all_settings.save_label");
+pub const CLOSE_LABEL: ui_text::Text = ui_text::text!("all_settings.close_label");
+pub const RESET_ALL_LABEL: ui_text::Text = ui_text::text!("all_settings.reset_all_label");
+pub const RESET_LABEL: ui_text::Text = ui_text::text!("all_settings.reset_label");
+pub const RELOAD_LABEL: ui_text::Text = ui_text::text!("all_settings.reload_label");
+pub const NO_MATCH: ui_text::Text = ui_text::text!("all_settings.no_match");
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AllSettingsAction {
@@ -123,7 +123,8 @@ impl AllSettingsScreen {
         match self.read_all() {
             Ok(values) => {
                 self.refused.clear();
-                self.notice = Some("Settings saved to settings.txt.".to_string());
+                self.notice =
+                    Some(ui_text::tr!("all_settings.settings_saved_to_settings_txt").to_string());
                 // Show the canonical spelling of what was typed.
                 self.show_values(&values, Vec::new());
                 Some(values)
@@ -149,6 +150,7 @@ impl AllSettingsScreen {
             .filter(|d| {
                 needle.is_empty()
                     || d.name.to_lowercase().contains(&needle)
+                    || ui_text::name_shown(d.name).to_lowercase().contains(&needle)
                     || d.group.to_lowercase().contains(&needle)
             })
             .collect()
@@ -165,7 +167,7 @@ impl AllSettingsScreen {
         let mut reset_one: Option<&'static str> = None;
         let visible = self.visible();
         modal::backdrop(ctx, "all_settings_backdrop");
-        modal::dialog_window(ALL_SETTINGS_TITLE).show(ctx, |ui| {
+        modal::dialog_window(ALL_SETTINGS_TITLE.get()).show(ctx, |ui| {
             ui.set_max_width(640.0);
             ui.heading(ALL_SETTINGS_TITLE);
             crate::widgets::settings_nav::show(
@@ -179,8 +181,9 @@ impl AllSettingsScreen {
             for problem in &self.file_problems {
                 ui.add(
                     egui::Label::new(
-                        egui::RichText::new(format!(
-                            "settings.txt, {problem} That line was ignored."
+                        egui::RichText::new(ui_text::tr!(
+                            "all_settings.settings_txt_that_line_was_ignored",
+                            problem = problem
                         ))
                         .color(ui.visuals().warn_fg_color),
                     )
@@ -189,7 +192,7 @@ impl AllSettingsScreen {
             }
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                tool_button::icon_mark(ui, Icon::Search, SEARCH_LABEL);
+                tool_button::icon_mark(ui, Icon::Search, SEARCH_LABEL.get());
                 let label = ui.label(SEARCH_LABEL);
                 let search = ui
                     .add(
@@ -197,7 +200,7 @@ impl AllSettingsScreen {
                             .id(Self::search_id())
                             .desired_width(240.0),
                     )
-                    .on_hover_text("Type to show only the matching settings")
+                    .on_hover_text(ui_text::tr!("all_settings.type_to_show_only_the_matching"))
                     .labelled_by(label.id);
                 order.push(search.id);
             });
@@ -211,7 +214,11 @@ impl AllSettingsScreen {
                 .show(ui, |ui| {
                     for d in &visible {
                         ui.horizontal(|ui| {
-                            let label = ui.label(format!("{}  ·  {}", d.name, d.group));
+                            let label = ui.label(format!(
+                                "{}  ·  {}",
+                                ui_text::name_shown(d.name),
+                                ui_text::name_shown(d.group)
+                            ));
                             let text = self.fields.entry(d.name).or_default();
                             let field = ui
                                 .add(
@@ -223,7 +230,9 @@ impl AllSettingsScreen {
                                                 .max(130.0),
                                         ),
                                 )
-                                .on_hover_text("Type the value of this setting")
+                                .on_hover_text(ui_text::tr!(
+                                    "all_settings.type_the_value_of_this_setting"
+                                ))
                                 .labelled_by(label.id);
                             order.push(field.id);
                             if self.focus_first_refused
@@ -233,18 +242,18 @@ impl AllSettingsScreen {
                                 self.focus_first_refused = false;
                                 self.needs_initial_focus = false;
                             }
-                            let reset = ui.button(RESET_LABEL).on_hover_text(format!(
-                                "{}: {}. The default is {}.",
-                                d.name,
-                                d.kind.hint(),
-                                d.default
+                            let reset = ui.button(RESET_LABEL).on_hover_text(ui_text::tr!(
+                                "all_settings.the_default_is",
+                                d = ui_text::name_shown(d.name),
+                                hint = d.kind.hint(),
+                                default = d.default
                             ));
                             order.push(reset.id);
                             if reset.clicked() {
                                 reset_one = Some(d.name);
                             }
                         });
-                        ui.weak(format!("Accepts: {}", d.kind.hint()));
+                        ui.weak(ui_text::tr!("all_settings.accepts", hint = d.kind.hint()));
                         let text = self.fields.get(d.name).cloned().unwrap_or_default();
                         if let Err(problem) = check(d, &text) {
                             ui.add(
@@ -258,17 +267,17 @@ impl AllSettingsScreen {
                 });
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                let s = tool_button::action_button(ui, Icon::Save, SAVE_LABEL)
-                    .on_hover_text("Keep these settings");
-                let c = ui
-                    .button(CLOSE_LABEL)
-                    .on_hover_text("Close without saving these settings (Escape)");
-                let r = ui
-                    .button(RESET_ALL_LABEL)
-                    .on_hover_text("Return every setting to its default");
+                let s = tool_button::action_button(ui, Icon::Save, SAVE_LABEL.get())
+                    .on_hover_text(ui_text::tr!("all_settings.keep_these_settings"));
+                let c = ui.button(CLOSE_LABEL).on_hover_text(ui_text::tr!(
+                    "all_settings.close_without_saving_these_settings"
+                ));
+                let r = ui.button(RESET_ALL_LABEL).on_hover_text(ui_text::tr!(
+                    "all_settings.return_every_setting_to_its_default"
+                ));
                 let f = ui
                     .button(RELOAD_LABEL)
-                    .on_hover_text("Read the settings from the file again");
+                    .on_hover_text(ui_text::tr!("all_settings.read_the_settings_from_the_file"));
                 order.extend([s.id, c.id, r.id, f.id]);
                 if self.needs_initial_focus {
                     // The safe control first: closing changes nothing.

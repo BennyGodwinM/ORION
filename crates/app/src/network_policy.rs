@@ -37,8 +37,11 @@ impl Mode {
 
     pub fn label(self) -> &'static str {
         match self {
+            // not-ui-text: settings.txt choice value
             Mode::Open => "Open",
+            // not-ui-text: settings.txt choice value
             Mode::ApprovedOnly => "Approved hosts only",
+            // not-ui-text: settings.txt choice value
             Mode::NoNetwork => "No network",
         }
     }
@@ -82,16 +85,21 @@ impl Policy {
         let name = host.rsplit('@').next().unwrap_or(host);
         match self.mode {
             Mode::Open => Ok(()),
-            Mode::NoNetwork => Err(
-                "Network access is set to No network, so this command was not run. Change Settings > All settings > Network access, then try again."
-                    .to_string(),
-            ),
+            Mode::NoNetwork => {
+                Err(ui_text::tr!("network_policy.network_access_is_set_to_no").to_string())
+            }
             Mode::ApprovedOnly => {
-                if self.approved_hosts.iter().any(|h| h.eq_ignore_ascii_case(name)) {
+                if self
+                    .approved_hosts
+                    .iter()
+                    .any(|h| h.eq_ignore_ascii_case(name))
+                {
                     Ok(())
                 } else {
-                    Err(format!(
-                        "The host {name} is not on the approved list, so this command was not run. Add it to {APPROVED_HOSTS_FILE} beside the settings, then try again."
+                    Err(ui_text::tr!(
+                        "network_policy.the_host_is_not_on_the",
+                        name = name,
+                        APPROVED_HOSTS_FILE = APPROVED_HOSTS_FILE
                     ))
                 }
             }

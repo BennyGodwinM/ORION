@@ -57,17 +57,30 @@ impl std::fmt::Display for GradientError {
             GradientError::CellOutOfRange { cell } => {
                 write!(
                     f,
-                    "cell {cell} has no centre or value in the loaded mesh/fields"
+                    "{}",
+                    ui_text::tr!(
+                        "post_processing.derived_fields.cell_has_no_centre_or_value",
+                        cell = cell
+                    )
                 )
             }
             GradientError::NeighbourOutOfRange { cell, neighbour } => write!(
                 f,
-                "cell {cell} lists neighbour {neighbour}, which is not in the loaded mesh/fields"
+                "{}",
+                ui_text::tr!(
+                    "post_processing.derived_fields.cell_lists_neighbour_which_is_not",
+                    cell = cell,
+                    neighbour = neighbour
+                )
             ),
             GradientError::NoNeighbourAlongAxis { cell, axis } => write!(
                 f,
-                "cell {cell} has no neighbour along {} although the mesh is resolved along it",
-                ["x", "y", "z"][*axis]
+                "{}",
+                ui_text::tr!(
+                    "post_processing.derived_fields.cell_has_no_neighbour_along_although",
+                    cell = cell,
+                    axis = ["x", "y", "z"][*axis]
+                )
             ),
         }
     }
@@ -281,13 +294,11 @@ pub enum YPlusMethod {
 }
 
 /// The next action shown with any "nu unavailable" message.
-pub const NU_UNAVAILABLE: &str = "unavailable: no valid kinematic viscosity (nu > 0) was found \
-     in constant/transportProperties or constant/physicalProperties. Add `nu [0 2 -1 0 0 0 0] \
-     <value>;` to constant/transportProperties (OpenFOAM v2406) or \
-     constant/physicalProperties (OpenFOAM 11), then click Reload Results.";
+pub const NU_UNAVAILABLE: ui_text::Text =
+    ui_text::text!("post_processing.derived_fields.nu_unavailable");
 
-const NO_U_CELL_VALUES: &str = "unavailable: the final time directory has no per-cell vector \
-     field U. Re-run the solver to completion, then click Reload Results.";
+const NO_U_CELL_VALUES: ui_text::Text =
+    ui_text::text!("post_processing.derived_fields.no_u_cell_values");
 
 /// The cell-based field `name` when it is stored for at least `n` cells (or uniform).
 fn per_cell<'a>(fields: &'a ResultFields, name: &str, n: usize) -> Option<&'a FieldData> {
@@ -328,17 +339,19 @@ pub fn compute_derived_fields(
             for (patch, faces) in &poly_mesh.wall_faces {
                 for (index_in_patch, wf) in faces.iter().enumerate() {
                     let u_cell = velocity_at(fields, wf.owner_cell).ok_or_else(|| {
-                        format!(
-                            "unavailable: wall face {index_in_patch} of patch '{patch}' names \
-                                 owner cell {}, which is not in the mesh. Re-mesh the case on the \
-                                 Mesh tab, then click Reload Results.",
-                            wf.owner_cell
+                        ui_text::tr!(
+                            "post_processing.derived_fields.unavailable_wall_face_of_patch_names",
+                            index_in_patch = index_in_patch,
+                            patch = patch,
+                            owner_cell = wf.owner_cell
                         )
                     })?;
                     let sample = wall_shear_and_y_plus(u_cell, wf, nu).map_err(|e| {
-                        format!(
-                            "unavailable at wall face {index_in_patch} of patch '{patch}': \
-                                 {e}. Re-mesh the case on the Mesh tab, then click Reload Results."
+                        ui_text::tr!(
+                            "post_processing.derived_fields.unavailable_at_wall_face_of_patch",
+                            index_in_patch = index_in_patch,
+                            patch = patch,
+                            e = e
                         )
                     })?;
                     samples.push(WallFaceSample {
@@ -356,7 +369,7 @@ pub fn compute_derived_fields(
     DerivedFields {
         wall,
         y_plus_method: YPlusMethod::Estimate(
-            "y+ is the laminar estimate from the wall-adjacent velocity".into(),
+            ui_text::tr!("post_processing.derived_fields.y_is_the_laminar_estimate_from").into(),
         ),
     }
 }
@@ -389,19 +402,18 @@ pub fn compute_cell_field(
         CellField::TotalPressure => {
             let unit = fields.unit("p");
             if unit != KINEMATIC_PRESSURE_UNIT {
-                return Err(format!(
-                    "unavailable: p is in {unit}, not kinematic pressure \
-                     ({KINEMATIC_PRESSURE_UNIT}); total pressure p + ½|U|² is defined here for \
-                     incompressible (kinematic) solvers only, and this case has no density \
-                     field to convert it. Open a case solved with an incompressible solver such \
-                     as simpleFoam."
+                return Err(ui_text::tr!(
+                    "post_processing.derived_fields.unavailable_p_is_in_not_kinematic",
+                    unit = unit,
+                    KINEMATIC_PRESSURE_UNIT = KINEMATIC_PRESSURE_UNIT
                 ));
             }
             let u = u()?;
             let p = fields.scalar_slice("p", n).ok_or_else(|| {
-                "unavailable: the final time directory has no per-cell scalar field p. Re-run \
-                 the solver to completion, then click Reload Results."
-                    .to_string()
+                ui_text::tr!(
+                    "post_processing.derived_fields.unavailable_the_final_time_directory_has"
+                )
+                .to_string()
             })?;
             Ok(p.iter()
                 .zip(u.iter())
@@ -447,11 +459,7 @@ pub fn compute_cell_field(
                     Ok(None) => return Err(CELL_FIELD_CANCELLED.to_string()),
                     Err(e) => {
                         // The first failing cell in cell order is the one reported.
-                        return Err(format!(
-                            "unavailable: the velocity gradient could not be formed ({e}). \
-                             Re-mesh the case on the Mesh tab, re-run it, then click Reload \
-                             Results."
-                        ));
+                        return Err(ui_text::tr!("post_processing.derived_fields.unavailable_the_velocity_gradient_could", e = e));
                     }
                 }
             }
@@ -498,12 +506,17 @@ pub fn parse_ideal_gas(text: &str) -> Result<IdealGas, String> {
     let cleaned = crate::poly_mesh::strip_comments(text);
     let w = entry_value(&cleaned, "molWeight")
         .filter(|w| *w > 0.0 && w.is_finite())
-        .ok_or("it has no positive molWeight")?;
+        .ok_or(ui_text::tr!(
+            "post_processing.derived_fields.it_has_no_positive_molweight"
+        ))?;
     let r = UNIVERSAL_GAS_CONSTANT / w;
+    // not-ui-text: OpenFOAM thermophysical keyword
     let gamma = match (entry_value(&cleaned, "Cp"), entry_value(&cleaned, "Cv")) {
         (Some(cp), _) if cp > r && cp.is_finite() => cp / (cp - r),
         (_, Some(cv)) if cv > 0.0 && cv.is_finite() => (cv + r) / cv,
-        _ => return Err("it has no Cp above R (or positive Cv)".into()),
+        _ => {
+            return Err(ui_text::tr!("post_processing.derived_fields.it_has_no_cp_above_r").into())
+        }
     };
     Ok(IdealGas { r, gamma })
 }
@@ -548,31 +561,32 @@ pub fn mach_numbers(
                 if *t > 0.0 && t.is_finite() {
                     Ok((u[0] * u[0] + u[1] * u[1] + u[2] * u[2]).sqrt() / gas.speed_of_sound(*t))
                 } else {
-                    Err(format!(
-                        "unavailable: T is {t} K in cell {cell}, not a positive temperature. \
-                         Re-run the solver to completion, then click Reload Results."
+                    Err(ui_text::tr!(
+                        "post_processing.derived_fields.unavailable_t_is_k_in_cell",
+                        t = t,
+                        cell = cell
                     ))
                 }
             })
             .collect(),
         (t, gas) => {
+            // not-ui-text: field name
             if let Some(ma) = fields.scalar_values("Ma", n) {
                 return Ok(ma);
             }
             Err(match (t, gas) {
-                (Some(_), Some(Err(e))) => format!(
-                    "unavailable: the gas could not be read ({e}). Give the mixture's \
-                     molWeight and Cp (or Cv) in constant/thermophysicalProperties, then click \
-                     Reload Results."
+                (Some(_), Some(Err(e))) => ui_text::tr!(
+                    "post_processing.derived_fields.unavailable_the_gas_could_not_be",
+                    e = e
                 ),
-                (Some(_), _) => "unavailable: the case has T but no \
-                     constant/thermophysicalProperties giving molWeight and Cp. Add them, then \
-                     click Reload Results."
-                    .to_string(),
-                (None, _) => "unavailable: this case has no temperature field T, so it has no \
-                     speed of sound (an incompressible solver). Mach number needs a \
-                     compressible solver such as rhoSimpleFoam."
-                    .to_string(),
+                (Some(_), _) => {
+                    ui_text::tr!("post_processing.derived_fields.unavailable_the_case_has_t_but")
+                        .to_string()
+                }
+                (None, _) => ui_text::tr!(
+                    "post_processing.derived_fields.unavailable_this_case_has_no_temperature"
+                )
+                .to_string(),
             })
         }
     }
@@ -673,13 +687,16 @@ pub fn wall_shear_and_y_plus(
     nu: f64,
 ) -> Result<WallShearSample, String> {
     if !(wall_face.distance > 0.0 && wall_face.distance.is_finite()) {
-        return Err(format!(
-            "the owner cell centre is {} m from the wall face (must be > 0)",
-            wall_face.distance
+        return Err(ui_text::tr!(
+            "post_processing.derived_fields.the_owner_cell_centre_is_m",
+            distance = wall_face.distance
         ));
     }
     if !(nu > 0.0 && nu.is_finite()) {
-        return Err(format!("nu = {nu} m²/s is not a positive viscosity"));
+        return Err(ui_text::tr!(
+            "post_processing.derived_fields.nu_m_s_is_not_a",
+            nu = nu
+        ));
     }
     let n = wall_face.normal;
     let un = u_cell[0] * n[0] + u_cell[1] * n[1] + u_cell[2] * n[2];

@@ -13,15 +13,15 @@ use study::parameters::format_number;
 use study::{Factor, ParameterSet, StudyCase, StudyMatrix};
 
 /// The section's heading.
+// not-ui-text: section name, matched with options.csv
 pub const HEADING: &str = "Study matrix";
 /// What the section shows while there is no matrix.
-pub const EMPTY_TEXT: &str =
-    "No study matrix yet. Choose a type and add a factor or a case below to plan a study.";
-pub const ADD_FACTOR_LABEL: &str = "Add factor";
-pub const ADD_CASE_LABEL: &str = "Add case";
-pub const EXPORT_LABEL: &str = "Export cases (CSV)…";
-pub const RUN_LABEL: &str = crate::study_run::RUN_LABEL;
-pub const CANCEL_LABEL: &str = "Cancel study copy";
+pub const EMPTY_TEXT: ui_text::Text = ui_text::text!("study_matrix.empty_text");
+pub const ADD_FACTOR_LABEL: ui_text::Text = ui_text::text!("study_matrix.add_factor_label");
+pub const ADD_CASE_LABEL: ui_text::Text = ui_text::text!("study_matrix.add_case_label");
+pub const EXPORT_LABEL: ui_text::Text = ui_text::text!("study_matrix.export_label");
+pub const RUN_LABEL: ui_text::Text = crate::study_run::RUN_LABEL;
+pub const CANCEL_LABEL: ui_text::Text = ui_text::text!("study_matrix.cancel_label");
 /// The preview table shows at most this many cases.
 pub const PREVIEW_CAP: usize = 200;
 
@@ -43,9 +43,9 @@ impl MatrixKind {
 
     pub fn label(self) -> &'static str {
         match self {
-            MatrixKind::FullFactorial => "Full factorial",
-            MatrixKind::OneAtATime => "One factor at a time",
-            MatrixKind::Explicit => "Explicit list of cases",
+            MatrixKind::FullFactorial => ui_text::tr!("study_matrix.full_factorial"),
+            MatrixKind::OneAtATime => ui_text::tr!("study_matrix.one_factor_at_a_time"),
+            MatrixKind::Explicit => ui_text::tr!("study_matrix.explicit_list_of_cases"),
         }
     }
 }
@@ -57,28 +57,37 @@ pub struct FactorRow {
     pub text: String,
 }
 
-const VALUES_HINT: &str = "Enter comma-separated numbers such as 0, 4, 8, or first:last:count \
-                           such as -2:10:7.";
+const VALUES_HINT: ui_text::Text = ui_text::text!("study_matrix.values_hint");
 
 /// The values of a factor from its text: `0, 4, 8` or `first:last:count` (evenly spaced, the
 /// ends exact, at least 2 values).
 pub fn parse_values(text: &str) -> Result<Vec<f64>, String> {
     let text = text.trim();
     if text.is_empty() {
-        return Err(format!("This factor has no values. {VALUES_HINT}"));
+        return Err(ui_text::tr!(
+            "study_matrix.this_factor_has_no_values",
+            VALUES_HINT = VALUES_HINT
+        ));
     }
     let number = |item: &str| {
         item.trim()
             .parse::<f64>()
             .ok()
             .filter(|v| v.is_finite())
-            .ok_or_else(|| format!("'{}' is not a number. {VALUES_HINT}", item.trim()))
+            .ok_or_else(|| {
+                ui_text::tr!(
+                    "study_matrix.is_not_a_number",
+                    item = item.trim(),
+                    VALUES_HINT = VALUES_HINT
+                )
+            })
     };
     if text.contains(':') {
         let parts: Vec<&str> = text.split(':').collect();
         if parts.len() != 3 {
-            return Err(format!(
-                "A range needs exactly first:last:count. {VALUES_HINT}"
+            return Err(ui_text::tr!(
+                "study_matrix.a_range_needs_exactly_first_last",
+                VALUES_HINT = VALUES_HINT
             ));
         }
         let (first, last) = (number(parts[0])?, number(parts[1])?);
@@ -88,10 +97,10 @@ pub fn parse_values(text: &str) -> Result<Vec<f64>, String> {
             .ok()
             .filter(|n| (2..=MAX_CASES).contains(n))
             .ok_or_else(|| {
-                format!(
-                    "'{}' is not a valid count. Use a whole number from 2 to {MAX_CASES} after \
-                     the second colon.",
-                    parts[2].trim()
+                ui_text::tr!(
+                    "study_matrix.is_not_a_valid_count_use",
+                    parts = parts[2].trim(),
+                    MAX_CASES = MAX_CASES
                 )
             })?;
         return Ok(Factor::evenly_spaced("x", first, last, count).values);
@@ -107,19 +116,14 @@ pub fn parse_case(text: &str) -> Result<BTreeMap<String, f64>, String> {
     }
     for part in text.split(',') {
         let Some((name, value)) = part.split_once('=') else {
-            return Err(format!(
-                "'{}' has no '='. Write each setting as name = value, for example alpha = 4, \
-                 flap = 20.",
-                part.trim()
+            return Err(ui_text::tr!(
+                "study_matrix.has_no_write_each_setting_as",
+                part = part.trim()
             ));
         };
         let name = name.trim();
         if name.is_empty() {
-            return Err(
-                "A setting has no parameter name. Write name = value, for example \
-                        alpha = 4."
-                    .to_string(),
-            );
+            return Err(ui_text::tr!("study_matrix.a_setting_has_no_parameter_name").to_string());
         }
         let value = value
             .trim()
@@ -127,15 +131,16 @@ pub fn parse_case(text: &str) -> Result<BTreeMap<String, f64>, String> {
             .ok()
             .filter(|v| v.is_finite())
             .ok_or_else(|| {
-                format!(
-                    "'{}' is not a number. Write the value of {name} as a number, for example \
-                     {name} = 4.",
-                    value.trim()
+                ui_text::tr!(
+                    "study_matrix.is_not_a_number_write_the",
+                    value = value.trim(),
+                    name = name
                 )
             })?;
         if out.insert(name.to_string(), value).is_some() {
-            return Err(format!(
-                "{name} is set twice in this case. Set each parameter once."
+            return Err(ui_text::tr!(
+                "study_matrix.is_set_twice_in_this_case",
+                name = name
             ));
         }
     }
@@ -153,9 +158,9 @@ fn case_text(case: &BTreeMap<String, f64>) -> String {
 /// "24 cases" / "1 case".
 pub fn cases_text(n: usize) -> String {
     if n == 1 {
-        "1 case".to_string()
+        ui_text::tr!("study_matrix.n_1_case").to_string()
     } else {
-        format!("{n} cases")
+        ui_text::tr!("study_matrix.cases", n = n)
     }
 }
 
@@ -304,7 +309,10 @@ impl StudyMatrixEditor {
                     .iter()
                     .map(|r| {
                         if r.parameter.is_empty() {
-                            return Err("Choose the parameter this factor varies.".to_string());
+                            return Err(ui_text::tr!(
+                                "study_matrix.choose_the_parameter_this_factor_varies"
+                            )
+                            .to_string());
                         }
                         parse_values(&r.text).map(|v| Factor::new(&r.parameter, &v))
                     })
@@ -395,11 +403,10 @@ impl StudyMatrixEditor {
     /// Writes the preview table to `path` as CSV; the outcome is kept for display.
     pub fn export_csv_to(&mut self, set: &ParameterSet, path: &Path) {
         let note = match self.preview(set).cloned() {
-            None => {
-                Err("There is no study matrix to export. Add a factor or a case first.".to_string())
-            }
-            Some(Err(e)) => Err(format!(
-                "The cases cannot be exported: {e} Fix the study matrix, then export again."
+            None => Err(ui_text::tr!("study_matrix.there_is_no_study_matrix_to").to_string()),
+            Some(Err(e)) => Err(ui_text::tr!(
+                "study_matrix.the_cases_cannot_be_exported_fix",
+                e = e
             )),
             Some(Ok(cases)) => {
                 let text = self.stamp.csv(&cases_csv(set, &cases));
@@ -408,12 +415,17 @@ impl StudyMatrixEditor {
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_default();
                 match project_store::atomic_write::atomic_write(path, text.as_bytes()) {
-                    Ok(()) => Ok(format!("Exported {} to {name}.", cases_text(cases.len()))),
+                    Ok(()) => Ok(ui_text::tr!(
+                        "study_matrix.exported_to",
+                        cases = cases_text(cases.len()),
+                        name = name
+                    )),
                     Err(e) => {
                         tracing::error!("study matrix: the cases file could not be written: {e}");
-                        Err(format!(
-                            "Could not write {name} ({e}). Choose a folder you can write to, \
-                             then export again."
+                        Err(ui_text::tr!(
+                            "study_matrix.could_not_write_choose_a_folder",
+                            name = name,
+                            e = e
                         ))
                     }
                 }
@@ -437,21 +449,23 @@ impl StudyMatrixEditor {
         let error = ui.visuals().error_fg_color;
         let mut new_kind = None;
         ui.horizontal(|ui| {
-            let l = ui.label("Matrix type");
+            let l = ui.label(ui_text::tr!("study_matrix.matrix_type"));
             egui::ComboBox::from_id_source("study_matrix_kind")
                 .selected_text(self.kind.label())
                 .show_ui(ui, |ui| {
                     let mut kind = self.kind;
                     for k in MatrixKind::ALL {
-                        crate::widgets::selectable::selectable_value(ui, &mut kind, k, k.label()).on_hover_text(crate::option_hints::matrix_kind(k));
+                        crate::widgets::selectable::selectable_value(ui, &mut kind, k, k.label())
+                            .on_hover_text(crate::option_hints::matrix_kind(k));
                     }
                     if kind != self.kind {
                         new_kind = Some(kind);
                     }
                 })
                 .response
-.on_hover_text("How the cases are chosen: every combination of factors (full factorial), or a list of cases")
+                .on_hover_text(ui_text::tr!("study_matrix.how_the_cases_are_chosen_every"))
                 .labelled_by(l.id);
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "study.matrix_kind");
         });
         if let Some(kind) = new_kind {
@@ -478,10 +492,10 @@ impl StudyMatrixEditor {
         for (i, row) in self.factor_rows.iter_mut().enumerate() {
             let n = i + 1;
             ui.horizontal_wrapped(|ui| {
-                let l = ui.label(format!("Factor {n} parameter"));
+                let l = ui.label(ui_text::tr!("study_matrix.factor_parameter", n = n));
                 egui::ComboBox::from_id_source(("study_matrix_factor_parameter", i))
                     .selected_text(if row.parameter.is_empty() {
-                        "Choose…"
+                        ui_text::tr!("study_matrix.choose")
                     } else {
                         row.parameter.as_str()
                     })
@@ -493,35 +507,43 @@ impl StudyMatrixEditor {
                                 p.name.clone(),
                                 p.name.clone(),
                             )
-                            .on_hover_text(format!("Vary the parameter {}", p.name));
+                            .on_hover_text(ui_text::tr!(
+                                "study_matrix.vary_the_parameter",
+                                p = p.name
+                            ));
                         }
                     })
                     .response
-                    .on_hover_text("The parameter this factor varies")
+                    .on_hover_text(ui_text::tr!(
+                        "study_matrix.the_parameter_this_factor_varies"
+                    ))
                     .labelled_by(l.id);
-                let l = ui.label(format!("Factor {n} values"));
+                let l = ui.label(ui_text::tr!("study_matrix.factor_values", n = n));
                 ui.add(
                     egui::TextEdit::singleline(&mut row.text)
                         .desired_width(200.0)
-                        .hint_text("0, 4, 8 or -2:10:7"),
+                        .hint_text(ui_text::tr!("study_matrix.n_0_4_8_or_2_10")),
                 )
-                .on_hover_text("The values this factor takes: a list (0, 4, 8) or start:stop:count")
+                .on_hover_text(ui_text::tr!("study_matrix.the_values_this_factor_takes_a"))
                 .labelled_by(l.id);
                 if ui
-                    .button("Remove")
-                    .on_hover_text(format!("Remove factor {n}"))
+                    .button(ui_text::tr!("study_matrix.remove"))
+                    .on_hover_text(ui_text::tr!("study_matrix.remove_factor", n = n))
                     .clicked()
                 {
                     remove = Some(i);
                 }
             });
             let problem = if row.parameter.is_empty() {
-                Some("Choose the parameter this factor varies.".to_string())
+                Some(
+                    ui_text::tr!("study_matrix.choose_the_parameter_this_factor_varies")
+                        .to_string(),
+                )
             } else {
                 parse_values(&row.text).err()
             };
             if let Some(p) = problem {
-                ui.colored_label(error, format!("Factor {n}: {p}"));
+                ui.colored_label(error, ui_text::tr!("study_matrix.factor", n = n, p = p));
             }
         }
         if let Some(i) = remove {
@@ -529,7 +551,9 @@ impl StudyMatrixEditor {
         }
         if ui
             .button(ADD_FACTOR_LABEL)
-            .on_hover_text("Add another parameter to vary; the cases are every combination")
+            .on_hover_text(ui_text::tr!(
+                "study_matrix.add_another_parameter_to_vary_the"
+            ))
             .clicked()
         {
             self.add_factor(set);
@@ -543,26 +567,27 @@ impl StudyMatrixEditor {
             ui.horizontal_wrapped(|ui| {
                 let point = self.case_labels.get(i).filter(|l| !l.is_empty());
                 let l = ui.label(match point {
-                    Some(point) => format!("Case {n} ({point}) settings"),
-                    None => format!("Case {n} settings"),
+                    Some(point) => ui_text::tr!("study_matrix.case_settings", n = n, point = point),
+                    None => ui_text::tr!("study_matrix.case_settings_2", n = n),
                 });
                 ui.add(
                     egui::TextEdit::singleline(text)
                         .desired_width(300.0)
+                        // not-ui-text: parameter syntax example
                         .hint_text("alpha = 4, flap = 20"),
                 )
-                .on_hover_text("This case's parameter values, as name = value pairs")
+                .on_hover_text(ui_text::tr!("study_matrix.this_case_s_parameter_values_as"))
                 .labelled_by(l.id);
                 if ui
-                    .button("Remove")
-                    .on_hover_text(format!("Remove case {n}"))
+                    .button(ui_text::tr!("study_matrix.remove"))
+                    .on_hover_text(ui_text::tr!("study_matrix.remove_case", n = n))
                     .clicked()
                 {
                     remove = Some(i);
                 }
             });
             if let Err(p) = parse_case(text) {
-                ui.colored_label(error, format!("Case {n}: {p}"));
+                ui.colored_label(error, ui_text::tr!("study_matrix.case", n = n, p = p));
             }
         }
         if let Some(i) = remove {
@@ -570,7 +595,7 @@ impl StudyMatrixEditor {
         }
         if ui
             .button(ADD_CASE_LABEL)
-            .on_hover_text("Add one more case with its own parameter values")
+            .on_hover_text(ui_text::tr!("study_matrix.add_one_more_case_with_its"))
             .clicked()
         {
             self.add_case();
@@ -593,7 +618,7 @@ impl StudyMatrixEditor {
                     ui.strong(cases_text(cases.len()));
                     export = ui
                         .button(EXPORT_LABEL)
-                        .on_hover_text("Save the case list as a CSV file")
+                        .on_hover_text(ui_text::tr!("study_matrix.save_the_case_list_as_a"))
                         .clicked();
                 });
                 egui::ScrollArea::both()
@@ -603,7 +628,11 @@ impl StudyMatrixEditor {
                         egui::Grid::new("study_matrix_preview_grid")
                             .striped(true)
                             .show(ui, |ui| {
-                                for h in ["Case", "Folder", "Settings"] {
+                                for h in [
+                                    ui_text::tr!("study_matrix.case_2"),
+                                    ui_text::tr!("study_matrix.folder"),
+                                    ui_text::tr!("study_matrix.settings"),
+                                ] {
                                     ui.strong(h);
                                 }
                                 for p in &set.parameters {
@@ -626,11 +655,14 @@ impl StudyMatrixEditor {
                             });
                     });
                 if cases.len() > PREVIEW_CAP {
-                    ui.label(format!("… and {} more", cases.len() - PREVIEW_CAP));
+                    ui.label(ui_text::tr!(
+                        "study_matrix.and_more",
+                        cases = cases.len() - PREVIEW_CAP
+                    ));
                 }
                 // PHY-29 / PHY-31: Run study makes a case folder per case and queues them.
                 let blocker = if progress.is_some() {
-                    Some("The study's cases are being copied. Wait for it to finish.".to_string())
+                    Some(ui_text::tr!("study_matrix.the_study_s_cases_are_being").to_string())
                 } else {
                     app_block
                         .clone()
@@ -638,7 +670,7 @@ impl StudyMatrixEditor {
                 };
                 ui.horizontal(|ui| {
                     let mut button =
-                        tool_button::with_icon(ui, Icon::Run, RUN_LABEL, None, |ui, text| {
+                        tool_button::with_icon(ui, Icon::Run, RUN_LABEL.get(), None, |ui, text| {
                             crate::widgets::skippable::add_enabled_skippable(
                                 ui,
                                 blocker.is_none(),
@@ -652,7 +684,11 @@ impl StudyMatrixEditor {
                 });
                 if progress.is_none() {
                     if let Some(reason) = &blocker {
-                        ui.label(format!("{RUN_LABEL} is not available: {reason}"));
+                        ui.label(ui_text::tr!(
+                            "study_matrix.is_not_available",
+                            RUN_LABEL = RUN_LABEL,
+                            reason = reason
+                        ));
                     }
                 }
                 if let Some((fraction, line)) = &progress {
@@ -661,7 +697,10 @@ impl StudyMatrixEditor {
                             .show_percentage()
                             .text(line.as_str()),
                     );
-                    cancel = ui.button(CANCEL_LABEL).on_hover_text("Escape").clicked()
+                    cancel = ui
+                        .button(CANCEL_LABEL)
+                        .on_hover_text(ui_text::tr!("study_matrix.escape"))
+                        .clicked()
                         || ui.input(|i| i.key_pressed(egui::Key::Escape));
                 }
             }

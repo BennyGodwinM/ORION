@@ -12,7 +12,7 @@ use crate::save_as::CopyItem;
 use std::path::{Path, PathBuf};
 use study::{ParameterKind, ParameterSet, StudyCase};
 
-pub const RUN_LABEL: &str = "Run study";
+pub const RUN_LABEL: ui_text::Text = ui_text::text!("study_run.run_label");
 /// In a study folder while its cases are being made; removed once every case is ready. A study
 /// folder that still has it was cut off (ORION stopped during the copy).
 pub const INCOMPLETE_MARKER: &str = ".orion-study-incomplete";
@@ -100,11 +100,8 @@ pub fn record_digest(record: &serde_json::Value) -> Option<String> {
 
 /// Why Run study cannot start because Case Setup has not written a case, or `None`.
 pub fn case_blocker(case_dir: &Path) -> Option<String> {
-    (!case_dir.join("system/controlDict").is_file() || !case_dir.join("0/U").is_file()).then(|| {
-        "There is no case written from Case Setup yet. Finish Case Setup and write the case, \
-         then run the study."
-            .to_string()
-    })
+    (!case_dir.join("system/controlDict").is_file() || !case_dir.join("0/U").is_file())
+        .then(|| ui_text::tr!("study_run.there_is_no_case_written_from").to_string())
 }
 
 /// Whether parameter `p` changes the case: alpha, beta and velocity always (the flow direction,
@@ -131,10 +128,9 @@ pub fn parameter_blocker(set: &ParameterSet, cases: &[StudyCase]) -> Option<Stri
         // ADV-22: the blades of a blade pitch are placed about the rotor axis.
         if let (ParameterKind::BladePitch, Some(h)) = (p.kind, &p.hinge) {
             if h.blades >= 2 && h.rotor_axis.iter().all(|c| *c == 0.0) {
-                return Some(format!(
-                    "Parameter '{}' has a rotor axis with no direction. Enter a rotor axis such \
-                     as 0 0 1 on its row in Parameters.",
-                    p.name
+                return Some(ui_text::tr!(
+                    "study_run.parameter_has_a_rotor_axis_with",
+                    p = p.name
                 ));
             }
         }
@@ -143,25 +139,19 @@ pub fn parameter_blocker(set: &ParameterSet, cases: &[StudyCase]) -> Option<Stri
             .any(|c| c.values.get(&p.name) != cases[0].values.get(&p.name));
         if varies && !is_bound(set, p) {
             if p.kind.group() == study::parameters::ParameterGroup::ControlSurface {
-                return Some(format!(
-                    "Parameter '{}' has no hinge yet, so it cannot turn a surface. Press Set \
-                     hinge on its row in Parameters and choose its surface and hinge line.",
-                    p.name
+                return Some(ui_text::tr!(
+                    "study_run.parameter_has_no_hinge_yet_so",
+                    p = p.name
                 ));
             }
-            return Some(format!(
-                "Parameter '{}' is not bound to a case setting yet, so it cannot change the \
-                 case. Remove it from the study matrix to run the study.",
-                p.name
+            return Some(ui_text::tr!(
+                "study_run.parameter_is_not_bound_to_a",
+                p = p.name
             ));
         }
     }
     if !set.parameters.iter().any(|p| is_bound(set, p)) {
-        return Some(
-            "No parameter is bound to a case setting yet. Add an alpha, beta, velocity or Mach \
-             parameter, or give a control surface deflection its hinge, to change the case."
-                .to_string(),
-        );
+        return Some(ui_text::tr!("study_run.no_parameter_is_bound_to_a").to_string());
     }
     None
 }
@@ -169,8 +159,14 @@ pub fn parameter_blocker(set: &ParameterSet, cases: &[StudyCase]) -> Option<Stri
 /// The flow settings of one case as a sweep combination (`alpha_deg`, `beta_deg`,
 /// `inlet_speed`), only for the settings a parameter is bound to. The error names the case.
 pub fn combination(set: &ParameterSet, case: &StudyCase) -> Result<toml::Table, String> {
-    let bound = study::bindings::bound_settings(set, &case.values)
-        .map_err(|e| format!("Case {} ({}): {e}", case.number, case.label()))?;
+    let bound = study::bindings::bound_settings(set, &case.values).map_err(|e| {
+        ui_text::tr!(
+            "study_run.case",
+            number = case.number,
+            label = case.label(),
+            e = e
+        )
+    })?;
     let has = |k: ParameterKind| set.parameters.iter().any(|p| p.kind == k);
     let mut table = toml::Table::new();
     let max = case_writer::wizard_state::MAX_FLOW_ANGLE_DEG;
@@ -182,22 +178,23 @@ pub fn combination(set: &ParameterSet, case: &StudyCase) -> Result<toml::Table, 
             continue;
         }
         if !(value.is_finite() && value.abs() < max) {
-            return Err(format!(
-                "Case {} ({}): {name} is {value}, outside -90 to 90 degrees. Change the study \
-                 values.",
-                case.number,
-                case.label()
+            return Err(ui_text::tr!(
+                "study_run.case_is_outside_90_to_90",
+                number = case.number,
+                label = case.label(),
+                name = name,
+                value = value
             ));
         }
         table.insert(name.to_string(), toml::Value::Float(value));
     }
     if let Some(speed) = bound.speed_mps {
         if !(speed.is_finite() && speed > 0.0) {
-            return Err(format!(
-                "Case {} ({}): the inflow speed is {speed} m/s. Change the study values to give \
-                 a speed above 0.",
-                case.number,
-                case.label()
+            return Err(ui_text::tr!(
+                "study_run.case_the_inflow_speed_is_m",
+                number = case.number,
+                label = case.label(),
+                speed = speed
             ));
         }
         table.insert("inlet_speed".to_string(), toml::Value::Float(speed));
@@ -510,9 +507,8 @@ pub fn finish_cases(planned: &[FinishCase], shared: Option<&Path>) -> Result<(),
     for (dir, combination, record, deflections) in planned {
         let mut record = record.clone();
         if let Some(shared) = shared.filter(|s| s.is_dir()) {
-            let linked = link_tree(shared, &dir.join("constant/polyMesh")).map_err(|e| {
-                format!("the study's shared mesh could not be given to a case ({e})")
-            })?;
+            let linked = link_tree(shared, &dir.join("constant/polyMesh"))
+                .map_err(|e| ui_text::tr!("study_run.the_study_s_shared_mesh_could", e = e))?;
             record["mesh"] = serde_json::json!({
                 "shared": format!("../{SHARED_MESH}"),
                 "hard_linked": linked,
@@ -525,9 +521,14 @@ pub fn finish_cases(planned: &[FinishCase], shared: Option<&Path>) -> Result<(),
             meshing::control_surface::deflect(dir, hinge, *degrees)?;
         }
         let text = serde_json::to_vec_pretty(&record)
-            .map_err(|e| format!("a case record could not be written ({e})"))?;
-        std::fs::write(dir.join(CASE_RECORD), text)
-            .map_err(|e| format!("{CASE_RECORD} could not be written ({e})"))?;
+            .map_err(|e| ui_text::tr!("study_run.a_case_record_could_not_be", e = e))?;
+        std::fs::write(dir.join(CASE_RECORD), text).map_err(|e| {
+            ui_text::tr!(
+                "study_run.could_not_be_written",
+                CASE_RECORD = CASE_RECORD,
+                e = e
+            )
+        })?;
     }
     Ok(())
 }

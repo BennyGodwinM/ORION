@@ -1,0 +1,4 @@
+error_unknown_gas_use_perfect_or = "Error: unknown gas '{other}'. Use perfect or variable-cp."
+error_unknown_flux_use_kurganov_or = "Error: unknown flux '{other}'. Use kurganov or tadmor."
+error = "Error: {e}"
+error_this_account_has_no_settings = "Error: this account has no settings folder, so there is no access log. Sign in to a normal user account."

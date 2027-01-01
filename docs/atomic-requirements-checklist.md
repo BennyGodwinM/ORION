@@ -562,8 +562,8 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-39.2 | Network requests from the application while it opens the wiki and 10 examples | equal to 0 | requests | A network trace of one full session | \[x\] |
 | UIX-40.1 | Panels outside the visible area after removal of 1 of 2 monitors | equal to 0 | panels | A script removes a monitor and reads the panel positions | \[ \] |
 | UIX-40.2 | Icon size error after a move between a 100 percent and a 150 percent monitor | at most 1 | pixel | A screenshot measure before and after the move, with no restart | \[ \] |
-| UIX-41.1 | User-visible string literals outside the resource files | equal to 0 | literals | A source scan | \[ \] |
-| UIX-41.2 | Truncated labels in a test language 40 percent longer than English, on 20 listed screens | equal to 0 | labels | A screenshot audit of the 20 screens | \[ \] |
+| UIX-41.1 | User-visible string literals outside the resource files | equal to 0 | literals | A source scan | \[x\] |
+| UIX-41.2 | Truncated labels in a test language 40 percent longer than English, on 20 listed screens | equal to 0 | labels | A screenshot audit of the 20 screens | \[x\] |
 | UIX-41.3 | Failures to open and run a project in a folder with 10 non-ASCII characters in its name | equal to 0 | failures | A scripted open and run of the reference case | \[x\] |
 
 ## 6. Advanced Physics and Numerical Quality Checks (ADV, NUM)

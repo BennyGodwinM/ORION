@@ -172,11 +172,10 @@ pub fn iso_surface(
     level: f64,
 ) -> Result<IsoSurface, String> {
     if point_values.len() < mesh.points.len() {
-        return Err(format!(
-            "The field has {} point values but the mesh has {} points. \
-             Reload the case so the mesh and the results match.",
-            point_values.len(),
-            mesh.points.len()
+        return Err(ui_text::tr!(
+            "post_processing.iso_surface.the_field_has_point_values_but",
+            point_values = point_values.len(),
+            points = mesh.points.len()
         ));
     }
     let mut cell_faces: Vec<Vec<usize>> = vec![Vec::new(); mesh.cell_count()];

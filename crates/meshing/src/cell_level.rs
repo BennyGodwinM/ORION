@@ -8,43 +8,55 @@ use std::path::Path;
 /// Parses a `volScalarField`'s `internalField` as whole-number levels: either
 /// `uniform <v>` (every cell, `n_cells` of them) or `nonuniform List<scalar> <n> ( … )`.
 pub fn parse_cell_level(text: &str, n_cells: usize) -> Result<Vec<u32>, String> {
-    let start = text
-        .find("internalField")
-        .ok_or("the field has no internalField")?;
+    let start = text.find("internalField").ok_or(ui_text::tr!(
+        "meshing.cell_level.the_field_has_no_internalfield"
+    ))?;
     let rest = text[start + "internalField".len()..].trim_start();
     let level = |s: &str| -> Result<u32, String> {
         let v: f64 = s
             .trim()
             .parse()
-            .map_err(|_| format!("'{s}' is not a number"))?;
+            .map_err(|_| ui_text::tr!("meshing.cell_level.is_not_a_number", s = s))?;
         if v.is_finite() && v >= 0.0 && v.fract() == 0.0 && v <= f64::from(u32::MAX) {
             Ok(v as u32)
         } else {
-            Err(format!("'{s}' is not a refinement level"))
+            Err(ui_text::tr!(
+                "meshing.cell_level.is_not_a_refinement_level",
+                s = s
+            ))
         }
     };
     if let Some(r) = rest.strip_prefix("uniform") {
-        let end = r.find(';').ok_or("the uniform value is not terminated")?;
+        let end = r.find(';').ok_or(ui_text::tr!(
+            "meshing.cell_level.the_uniform_value_is_not_terminated"
+        ))?;
         return Ok(vec![level(&r[..end])?; n_cells]);
     }
-    let r = rest
-        .strip_prefix("nonuniform")
-        .ok_or("internalField is neither uniform nor nonuniform")?;
-    let open = r.find('(').ok_or("the cell list has no '('")?;
+    let r = rest.strip_prefix("nonuniform").ok_or(ui_text::tr!(
+        "meshing.cell_level.internalfield_is_neither_uniform_nor"
+    ))?;
+    let open = r
+        .find('(')
+        .ok_or(ui_text::tr!("meshing.cell_level.the_cell_list_has_no"))?;
     let count: usize = r[..open]
         .split_whitespace()
         .last()
         .and_then(|s| s.parse().ok())
-        .ok_or("the cell list has no length")?;
-    let close = r[open..].find(')').ok_or("the cell list is not closed")? + open;
+        .ok_or(ui_text::tr!(
+            "meshing.cell_level.the_cell_list_has_no_length"
+        ))?;
+    let close = r[open..].find(')').ok_or(ui_text::tr!(
+        "meshing.cell_level.the_cell_list_is_not_closed"
+    ))? + open;
     let values = r[open + 1..close]
         .split_whitespace()
         .map(level)
         .collect::<Result<Vec<_>, _>>()?;
     if values.len() != count {
-        return Err(format!(
-            "the cell list says {count} cells but holds {}",
-            values.len()
+        return Err(ui_text::tr!(
+            "meshing.cell_level.the_cell_list_says_cells_but",
+            count = count,
+            values = values.len()
         ));
     }
     Ok(values)

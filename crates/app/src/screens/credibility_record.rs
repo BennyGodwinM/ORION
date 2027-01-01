@@ -24,21 +24,27 @@ pub enum CredibilityState {
     Populated,
 }
 
-pub const EMPTY_TEXT: &str = "No runs yet — run the solver to create a credibility record.";
+pub const EMPTY_TEXT: ui_text::Text = ui_text::text!("credibility_record.empty_text");
 /// MIL-02: the acceptability section's heading and form labels.
-pub const ACCEPTABILITY_HEADING: &str = "Intended use and acceptability criteria";
-pub const INTENDED_USE_LABEL: &str = "Intended use";
-pub const REFERENCE_LABEL: &str = "Reference value";
-pub const TOLERANCE_LABEL: &str = "Tolerance";
-pub const ADD_CRITERION_LABEL: &str = "Add criterion";
+pub const ACCEPTABILITY_HEADING: ui_text::Text =
+    ui_text::text!("credibility_record.acceptability_heading");
+pub const INTENDED_USE_LABEL: ui_text::Text =
+    ui_text::text!("credibility_record.intended_use_label");
+pub const REFERENCE_LABEL: ui_text::Text = ui_text::text!("credibility_record.reference_label");
+pub const TOLERANCE_LABEL: ui_text::Text = ui_text::text!("credibility_record.tolerance_label");
+pub const ADD_CRITERION_LABEL: ui_text::Text =
+    ui_text::text!("credibility_record.add_criterion_label");
 /// MIL-05: the label of the register's entry field.
-pub const ADD_ASSUMPTION_LABEL: &str = "Add assumption";
-pub const COMPLIANCE_HEADING: &str = "Compliance claim";
-pub const VV_EXPORT_LABEL: &str = "Export V&V report…";
-pub const FAA_EXPORT_LABEL: &str = "Export FAA report…";
-pub const EVIDENCE_EXPORT_LABEL: &str = "Export evidence package…";
-pub const AUTHOR_LABEL: &str = "Author (for the V&V report)";
-pub const ATTACHED_TOAST: &str = "Credibility record attached to the report.";
+pub const ADD_ASSUMPTION_LABEL: ui_text::Text =
+    ui_text::text!("credibility_record.add_assumption_label");
+pub const COMPLIANCE_HEADING: ui_text::Text =
+    ui_text::text!("credibility_record.compliance_heading");
+pub const VV_EXPORT_LABEL: ui_text::Text = ui_text::text!("credibility_record.vv_export_label");
+pub const FAA_EXPORT_LABEL: ui_text::Text = ui_text::text!("credibility_record.faa_export_label");
+pub const EVIDENCE_EXPORT_LABEL: ui_text::Text =
+    ui_text::text!("credibility_record.evidence_export_label");
+pub const AUTHOR_LABEL: ui_text::Text = ui_text::text!("credibility_record.author_label");
+pub const ATTACHED_TOAST: ui_text::Text = ui_text::text!("credibility_record.attached_toast");
 const TOAST_SECONDS: f64 = 4.0;
 
 #[derive(Default)]
@@ -164,10 +170,9 @@ impl CredibilityPanel {
             _ => {
                 self.state_override = None;
                 self.error = Some(ErrorBanner::new(
-                    "Could not load the credibility record: the run history or the credibility \
-                     file could not be read.",
-                    "Open the project folder to check the .runs.json and .credibility.json files.",
-                    "Retry",
+                    ui_text::tr!("credibility_record.could_not_load_the_credibility_record"),
+                    ui_text::tr!("credibility_record.open_the_project_folder_to_check"),
+                    ui_text::tr!("credibility_record.retry"),
                 ));
             }
         }
@@ -240,9 +245,12 @@ impl CredibilityPanel {
             }
             Err(e) => {
                 self.error = Some(ErrorBanner::new(
-                    format!("Could not build the credibility record: {e}."),
-                    "Choose the code verification and validation basis again.",
-                    "Clear bases",
+                    ui_text::tr!(
+                        "credibility_record.could_not_build_the_credibility_record",
+                        e = e
+                    ),
+                    ui_text::tr!("credibility_record.choose_the_code_verification_and"),
+                    ui_text::tr!("credibility_record.clear_bases"),
                 ));
             }
         }
@@ -345,9 +353,9 @@ impl CredibilityPanel {
                 Some(b) => self.store.compliance.insert(id, b),
                 None => self.store.compliance.remove(&id),
             };
-            self.compliance_error = Some(format!(
-                "Could not save the compliance claim ({e}). Check the project folder is \
-                 writable, then save again."
+            self.compliance_error = Some(ui_text::tr!(
+                "credibility_record.could_not_save_the_compliance_claim",
+                e = e
             ));
             return false;
         }
@@ -364,9 +372,9 @@ impl CredibilityPanel {
         if let Some(before) = self.store.compliance.remove(&id) {
             if let Err(e) = self.store.save(&self.project_dir, &self.project_name) {
                 self.store.compliance.insert(id, before);
-                self.compliance_error = Some(format!(
-                    "Could not remove the compliance claim ({e}). Check the project folder is \
-                     writable, then try again."
+                self.compliance_error = Some(ui_text::tr!(
+                    "credibility_record.could_not_remove_the_compliance_claim",
+                    e = e
                 ));
                 return;
             }
@@ -387,9 +395,9 @@ impl CredibilityPanel {
             Ok(()) => true,
             Err(e) => {
                 self.store.author = before;
-                self.vv_note = Some(Err(format!(
-                    "Could not save the author ({e}). Check the project folder is writable, \
-                     then try again."
+                self.vv_note = Some(Err(ui_text::tr!(
+                    "credibility_record.could_not_save_the_author_check",
+                    e = e
                 )));
                 false
             }
@@ -453,7 +461,12 @@ impl CredibilityPanel {
             std::fs::read(file)
                 .ok()
                 .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
-                .map(|v| vec![format!("Validation ranges of the study: {v}")])
+                .map(|v| {
+                    vec![ui_text::tr!(
+                        "credibility_record.validation_ranges_of_the_study",
+                        v = v
+                    )]
+                })
                 .unwrap_or_default()
         };
         let mut ranges = ranges;
@@ -472,17 +485,17 @@ impl CredibilityPanel {
             .unwrap_or_default();
         self.vv_note = Some(match self.faa_report_text(base_case, now) {
             None => Err(
-                "There is no credibility record to report. Run the solver, then open the \
-                         credibility record."
-                    .to_string(),
+                ui_text::tr!("credibility_record.there_is_no_credibility_record_to").to_string(),
             ),
             Some(text) => match project_store::atomic_write::atomic_write(path, text.as_bytes()) {
-                Ok(()) => Ok(format!(
-                    "Exported the validation and analysis report to {name}."
+                Ok(()) => Ok(ui_text::tr!(
+                    "credibility_record.exported_the_validation_and_analysis",
+                    name = name
                 )),
-                Err(e) => Err(format!(
-                    "Could not write {name} ({e}). Choose a folder you can write to, then \
-                     export again."
+                Err(e) => Err(ui_text::tr!(
+                    "credibility_record.could_not_write_choose_a_folder",
+                    name = name,
+                    e = e
                 )),
             },
         });
@@ -507,11 +520,10 @@ impl CredibilityPanel {
                 .and_then(|id| self.runs.records.iter().find(|r| r.id == id)),
             self.vv_report_text(base_case, now),
         ) else {
-            self.vv_note = Some(Err(
-                "There is no credibility record to package. Run the solver, then open the \
-                 credibility record."
-                    .to_string(),
-            ));
+            self.vv_note = Some(Err(ui_text::tr!(
+                "credibility_record.there_is_no_credibility_record_to_2"
+            )
+            .to_string()));
             return;
         };
         let compliance = self
@@ -551,15 +563,17 @@ impl CredibilityPanel {
             .unwrap_or_default();
         self.vv_note = Some(match self.vv_report_text(base_case, now) {
             None => Err(
-                "There is no credibility record to report. Run the solver, then open the \
-                         credibility record."
-                    .to_string(),
+                ui_text::tr!("credibility_record.there_is_no_credibility_record_to").to_string(),
             ),
             Some(text) => match project_store::atomic_write::atomic_write(path, text.as_bytes()) {
-                Ok(()) => Ok(format!("Exported the V&V report to {name}.")),
-                Err(e) => Err(format!(
-                    "Could not write {name} ({e}). Choose a folder you can write to, then \
-                         export again."
+                Ok(()) => Ok(ui_text::tr!(
+                    "credibility_record.exported_the_v_v_report_to",
+                    name = name
+                )),
+                Err(e) => Err(ui_text::tr!(
+                    "credibility_record.could_not_write_choose_a_folder",
+                    name = name,
+                    e = e
                 )),
             },
         });
@@ -587,9 +601,9 @@ impl CredibilityPanel {
             }
             Err(e) => {
                 self.store.acceptability = undo;
-                self.criterion_form.save_error = Some(format!(
-                    "Could not save the acceptability criteria ({e}). Check the project folder \
-                     is writable, then try again."
+                self.criterion_form.save_error = Some(ui_text::tr!(
+                    "credibility_record.could_not_save_the_acceptability_criteria",
+                    e = e
                 ));
                 false
             }
@@ -649,10 +663,12 @@ impl CredibilityPanel {
                 .add(
                     egui::TextEdit::singleline(&mut self.intended_use_text)
                         .desired_width(420.0)
-                        .hint_text("e.g. cruise drag of the baseline wing for trade studies"),
+                        .hint_text(ui_text::tr!("credibility_record.e_g_cruise_drag_of_the")),
                 )
                 .labelled_by(label.id)
-                .on_hover_text("The decision the results are meant to support");
+                .on_hover_text(ui_text::tr!(
+                    "credibility_record.the_decision_the_results_are_meant"
+                ));
             if field.lost_focus() {
                 let text = self.intended_use_text.clone();
                 self.set_intended_use(&text);
@@ -660,7 +676,9 @@ impl CredibilityPanel {
         });
         let results = self.store.acceptability.judge(self.measured.as_ref());
         if results.is_empty() {
-            ui.label("No acceptability criteria set. Add one below.");
+            ui.label(ui_text::tr!(
+                "credibility_record.no_acceptability_criteria_set_add_one"
+            ));
         }
         let error_color = ui.visuals().error_fg_color;
         let mut remove = None;
@@ -673,8 +691,10 @@ impl CredibilityPanel {
                 }
                 if ui
                     .push_id(("remove_criterion", i), |ui| {
-                        ui.small_button("Remove")
-                            .on_hover_text("Delete this acceptability criterion")
+                        ui.small_button(ui_text::tr!("credibility_record.remove"))
+                            .on_hover_text(ui_text::tr!(
+                                "credibility_record.delete_this_acceptability_criterion"
+                            ))
                     })
                     .inner
                     .clicked()
@@ -695,7 +715,7 @@ impl CredibilityPanel {
         };
         let mut first_bad = None;
         ui.horizontal_wrapped(|ui| {
-            let q_label = ui.label("Quantity");
+            let q_label = ui.label(ui_text::tr!("credibility_record.quantity"));
             egui::ComboBox::from_id_source("criterion_quantity")
                 .selected_text(self.criterion_form.quantity.label())
                 .show_ui(ui, |ui| {
@@ -710,7 +730,9 @@ impl CredibilityPanel {
                     }
                 })
                 .response
-                .on_hover_text("The result the criterion judges")
+                .on_hover_text(ui_text::tr!(
+                    "credibility_record.the_result_the_criterion_judges"
+                ))
                 .labelled_by(q_label.id);
             let r_label = ui.label(REFERENCE_LABEL);
             let reference = ui
@@ -719,7 +741,9 @@ impl CredibilityPanel {
                         .desired_width(80.0),
                 )
                 .labelled_by(r_label.id)
-                .on_hover_text("The value the result is compared with");
+                .on_hover_text(ui_text::tr!(
+                    "credibility_record.the_value_the_result_is_compared"
+                ));
             let t_label = ui.label(TOLERANCE_LABEL);
             let tolerance = ui
                 .add(
@@ -727,8 +751,10 @@ impl CredibilityPanel {
                         .desired_width(60.0),
                 )
                 .labelled_by(t_label.id)
-                .on_hover_text("How far the result may differ from the reference");
-            let u_label = ui.label("Tolerance unit");
+                .on_hover_text(ui_text::tr!(
+                    "credibility_record.how_far_the_result_may_differ"
+                ));
+            let u_label = ui.label(ui_text::tr!("credibility_record.tolerance_unit"));
             egui::ComboBox::from_id_source("criterion_unit")
                 .selected_text(self.criterion_form.unit.label())
                 .show_ui(ui, |ui| {
@@ -743,11 +769,13 @@ impl CredibilityPanel {
                     }
                 })
                 .response
-                .on_hover_text("Read the tolerance as a percentage or an absolute value")
+                .on_hover_text(ui_text::tr!(
+                    "credibility_record.read_the_tolerance_as_a_percentage"
+                ))
                 .labelled_by(u_label.id);
-            let add = ui
-                .button(ADD_CRITERION_LABEL)
-                .on_hover_text("Record this criterion for the intended use");
+            let add = ui.button(ADD_CRITERION_LABEL).on_hover_text(ui_text::tr!(
+                "credibility_record.record_this_criterion_for_the_intended"
+            ));
             if add.clicked() && !self.add_criterion() {
                 first_bad = self.criterion_form.errors.first().map(|(f, _)| match f {
                     CriterionField::Reference => reference.id,
@@ -794,21 +822,23 @@ impl CredibilityPanel {
     pub fn add_assumption(&mut self, text: &str) -> bool {
         let text = text.trim();
         if text.is_empty() {
-            self.assumption_error =
-                Some("Type the assumption or limitation first, then click Add.".to_string());
+            self.assumption_error = Some(
+                ui_text::tr!("credibility_record.type_the_assumption_or_limitation_first")
+                    .to_string(),
+            );
             return false;
         }
         if self.assumptions().iter().any(|a| a.text == text) {
             self.assumption_error =
-                Some("That entry is already in the register. Type a different one.".to_string());
+                Some(ui_text::tr!("credibility_record.that_entry_is_already_in_the").to_string());
             return false;
         }
         self.store.user_assumptions.push(text.to_string());
         if let Err(e) = self.store.save(&self.project_dir, &self.project_name) {
             self.store.user_assumptions.pop();
-            self.assumption_error = Some(format!(
-                "Could not save the entry ({e}). Check the project folder is writable, then \
-                 click Add again."
+            self.assumption_error = Some(ui_text::tr!(
+                "credibility_record.could_not_save_the_entry_check",
+                e = e
             ));
             return false;
         }
@@ -829,9 +859,9 @@ impl CredibilityPanel {
         let removed = self.store.user_assumptions.remove(index);
         if let Err(e) = self.store.save(&self.project_dir, &self.project_name) {
             self.store.user_assumptions.insert(index, removed);
-            self.assumption_error = Some(format!(
-                "Could not remove the entry ({e}). Check the project folder is writable, then \
-                 try again."
+            self.assumption_error = Some(ui_text::tr!(
+                "credibility_record.could_not_remove_the_entry_check",
+                e = e
             ));
             return;
         }
@@ -847,7 +877,9 @@ impl CredibilityPanel {
         ui.label(egui::RichText::new(assumptions::REGISTER_HEADING).strong());
         let entries = self.assumptions();
         if entries.is_empty() {
-            ui.label("None recorded: finish Case Setup, or add an entry below.");
+            ui.label(ui_text::tr!(
+                "credibility_record.none_recorded_finish_case_setup_or"
+            ));
         }
         let mut remove = None;
         let mut user_index = 0;
@@ -858,8 +890,10 @@ impl CredibilityPanel {
                     let index = user_index;
                     if ui
                         .push_id(("remove_assumption", i), |ui| {
-                            ui.small_button("Remove")
-                                .on_hover_text("Delete this assumption from the register")
+                            ui.small_button(ui_text::tr!("credibility_record.remove"))
+                                .on_hover_text(ui_text::tr!(
+                                    "credibility_record.delete_this_assumption_from_the_register"
+                                ))
                         })
                         .inner
                         .clicked()
@@ -880,11 +914,15 @@ impl CredibilityPanel {
             let field = ui
                 .add(egui::TextEdit::singleline(&mut self.new_assumption).desired_width(320.0))
                 .labelled_by(label.id)
-                .on_hover_text("An assumption the results depend on, in your own words");
+                .on_hover_text(ui_text::tr!(
+                    "credibility_record.an_assumption_the_results_depend_on"
+                ));
             let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             let add = ui
-                .button("Add")
-                .on_hover_text("Add the text to the assumptions register");
+                .button(ui_text::tr!("credibility_record.add"))
+                .on_hover_text(ui_text::tr!(
+                    "credibility_record.add_the_text_to_the_assumptions"
+                ));
             if add.clicked() || enter {
                 let text = self.new_assumption.clone();
                 if !self.add_assumption(&text) {
@@ -905,9 +943,12 @@ impl CredibilityPanel {
         self.store.runs.insert(id, bases);
         if let Err(e) = self.store.save(&self.project_dir, &self.project_name) {
             self.error = Some(ErrorBanner::new(
-                format!("Could not save the credibility record basis: {e}."),
-                "Check the project folder is writable and try again.",
-                "Dismiss",
+                ui_text::tr!(
+                    "credibility_record.could_not_save_the_credibility_record",
+                    e = e
+                ),
+                ui_text::tr!("credibility_record.check_the_project_folder_is_writable"),
+                ui_text::tr!("credibility_record.dismiss"),
             ));
             return;
         }
@@ -930,15 +971,15 @@ impl CredibilityPanel {
         let now = ui.input(|i| i.time);
         ui.horizontal(|ui| {
             let label = if self.visible {
-                "Hide Credibility Record"
+                ui_text::tr!("credibility_record.hide_credibility_record")
             } else {
-                "View Credibility Record"
+                ui_text::tr!("credibility_record.view_credibility_record")
             };
             if ui
                 .button(label)
-                .on_hover_text(
-                    "Show or hide the credibility record: the evidence behind the results",
-                )
+                .on_hover_text(ui_text::tr!(
+                    "credibility_record.show_or_hide_the_credibility_record"
+                ))
                 .clicked()
             {
                 self.visible = !self.visible;
@@ -951,10 +992,14 @@ impl CredibilityPanel {
             if crate::widgets::skippable::add_enabled_skippable(
                 ui,
                 can_attach,
-                egui::Button::new("Attach to Report"),
+                egui::Button::new(ui_text::tr!("credibility_record.attach_to_report")),
             )
-            .on_hover_text("Add this record to the Post-Processing report")
-            .on_disabled_hover_text("View a credibility record first, then attach it")
+            .on_hover_text(ui_text::tr!(
+                "credibility_record.add_this_record_to_the_post"
+            ))
+            .on_disabled_hover_text(ui_text::tr!(
+                "credibility_record.view_a_credibility_record_first_then"
+            ))
             .clicked()
             {
                 self.attach_to_report(now);
@@ -973,10 +1018,14 @@ impl CredibilityPanel {
             return;
         }
 
-        ui.label(egui::RichText::new("Credibility Record").strong());
+        ui.label(
+            egui::RichText::new(ui_text::tr!("credibility_record.credibility_record")).strong(),
+        );
         match self.state() {
             CredibilityState::Loading => {
-                ui.label("Loading credibility record…");
+                ui.label(ui_text::tr!(
+                    "credibility_record.loading_credibility_record"
+                ));
             }
             CredibilityState::Empty => {
                 ui.label(EMPTY_TEXT);
@@ -998,7 +1047,7 @@ impl CredibilityPanel {
     }
 
     fn render_populated(&mut self, ui: &mut egui::Ui, studies: &StudyStore, base_case: &Path) {
-        let run_label = ui.label("Run");
+        let run_label = ui.label(ui_text::tr!("credibility_record.run"));
         let mut selected = self.selected_run.clone();
         egui::ComboBox::from_id_source("credibility_run")
             .selected_text(selected.clone().unwrap_or_default())
@@ -1010,11 +1059,15 @@ impl CredibilityPanel {
                         Some(run.id.clone()),
                         &run.id,
                     )
-                    .on_hover_text("Show the credibility record of this run");
+                    .on_hover_text(ui_text::tr!(
+                        "credibility_record.show_the_credibility_record_of_this"
+                    ));
                 }
             })
             .response
-            .on_hover_text("The run this record describes")
+            .on_hover_text(ui_text::tr!(
+                "credibility_record.the_run_this_record_describes"
+            ))
             .labelled_by(run_label.id);
         if selected != self.selected_run {
             self.selected_run = selected;
@@ -1025,13 +1078,13 @@ impl CredibilityPanel {
         let before = bases.clone();
         basis_picker(
             ui,
-            "Code verification basis",
+            ui_text::tr!("credibility_record.code_verification_basis"),
             "credibility_code",
             &mut bases.code_verification,
         );
         basis_picker(
             ui,
-            "Validation basis",
+            ui_text::tr!("credibility_record.validation_basis"),
             "credibility_validation",
             &mut bases.validation,
         );
@@ -1053,8 +1106,8 @@ impl CredibilityPanel {
         egui::Grid::new("credibility_record_table")
             .striped(true)
             .show(ui, |ui| {
-                ui.label("Item");
-                ui.label("Status");
+                ui.label(ui_text::tr!("credibility_record.item"));
+                ui.label(ui_text::tr!("credibility_record.status"));
                 ui.end_row();
                 for item in &record.items {
                     ui.label(item.kind.label());
@@ -1082,28 +1135,28 @@ impl CredibilityPanel {
         let mut first_bad: Option<egui::Response> = None;
         for (label, hint, field, tip) in [
             (
-                "14 CFR section and paragraph",
-                "e.g. 14 CFR 25.301(b)",
+                ui_text::tr!("credibility_record.n_14_cfr_section_and_paragraph"),
+                ui_text::tr!("credibility_record.e_g_14_cfr_25_301"),
                 0usize,
-                "The regulation this run's result supports",
+                ui_text::tr!("credibility_record.the_regulation_this_run_s_result"),
             ),
             (
-                "Means of compliance",
+                ui_text::tr!("credibility_record.means_of_compliance"),
                 "analysis",
                 1,
-                "How compliance is shown, such as analysis or test",
+                ui_text::tr!("credibility_record.how_compliance_is_shown_such_as"),
             ),
             (
-                "Plan or checklist item",
-                "e.g. CP-4.2 Wing loads",
+                ui_text::tr!("credibility_record.plan_or_checklist_item"),
+                ui_text::tr!("credibility_record.e_g_cp_4_2_wing"),
                 2,
-                "The plan entry this claim answers",
+                ui_text::tr!("credibility_record.the_plan_entry_this_claim_answers"),
             ),
             (
-                "Statement",
-                "what the result shows",
+                ui_text::tr!("credibility_record.statement"),
+                ui_text::tr!("credibility_record.what_the_result_shows"),
                 3,
-                "What the result shows about the requirement",
+                ui_text::tr!("credibility_record.what_the_result_shows_about_the"),
             ),
         ] {
             ui.horizontal(|ui| {
@@ -1129,16 +1182,20 @@ impl CredibilityPanel {
         }
         ui.horizontal(|ui| {
             let link = ui
-                .button("Link to claim")
-                .on_hover_text("Attach this compliance claim to the selected run");
+                .button(ui_text::tr!("credibility_record.link_to_claim"))
+                .on_hover_text(ui_text::tr!(
+                    "credibility_record.attach_this_compliance_claim_to_the"
+                ));
             if link.clicked() && !self.save_compliance() {
                 if let Some(r) = first_bad.take() {
                     r.request_focus();
                 }
             }
             if ui
-                .button("Remove claim")
-                .on_hover_text("Detach the compliance claim from the selected run")
+                .button(ui_text::tr!("credibility_record.remove_claim"))
+                .on_hover_text(ui_text::tr!(
+                    "credibility_record.detach_the_compliance_claim_from_the"
+                ))
                 .clicked()
             {
                 self.clear_compliance();
@@ -1153,35 +1210,43 @@ impl CredibilityPanel {
                 .as_deref()
                 .is_none_or(|id| !self.store.compliance.contains_key(id))
         {
-            ui.label("This run has no compliance claim linked.");
+            ui.label(ui_text::tr!(
+                "credibility_record.this_run_has_no_compliance_claim"
+            ));
         }
         ui.horizontal(|ui| {
             let l = ui.label(AUTHOR_LABEL);
             let field = ui
                 .add(egui::TextEdit::singleline(&mut self.author_text).desired_width(240.0))
                 .labelled_by(l.id)
-                .on_hover_text("Your name as it appears in the V&V report");
+                .on_hover_text(ui_text::tr!(
+                    "credibility_record.your_name_as_it_appears_in"
+                ));
             if field.lost_focus() {
                 let text = self.author_text.clone();
                 self.set_author(&text);
             }
             if ui
                 .button(VV_EXPORT_LABEL)
-                .on_hover_text("Save a verification and validation report of this run")
+                .on_hover_text(ui_text::tr!(
+                    "credibility_record.save_a_verification_and_validation_report"
+                ))
                 .clicked()
             {
                 self.vv_export_request = true;
             }
             if ui
                 .button(FAA_EXPORT_LABEL)
-                .on_hover_text("Save a report of this run for an FAA submission")
+                .on_hover_text(ui_text::tr!("credibility_record.save_a_report_of_this_run"))
                 .clicked()
             {
                 self.faa_export_request = true;
             }
             if ui
                 .button(EVIDENCE_EXPORT_LABEL)
-                .on_hover_text("Save this run's evidence files as one package")
+                .on_hover_text(ui_text::tr!(
+                    "credibility_record.save_this_run_s_evidence_files"
+                ))
                 .clicked()
             {
                 self.evidence_export_request = true;
@@ -1206,13 +1271,18 @@ fn basis_picker(ui: &mut egui::Ui, label: &str, id: &str, value: &mut Option<Str
         let current = value
             .as_deref()
             .and_then(numerical_trust::reference_library::find)
-            .map(|r| r.name)
-            .unwrap_or("None");
+            .map(|r| r.name.get())
+            .unwrap_or(ui_text::tr!("credibility_record.none"));
         egui::ComboBox::from_id_source(id)
             .selected_text(current)
             .show_ui(ui, |ui| {
-                crate::widgets::selectable::selectable_value(ui, value, None, "None")
-                    .on_hover_text("Use no library reference");
+                crate::widgets::selectable::selectable_value(
+                    ui,
+                    value,
+                    None,
+                    ui_text::tr!("credibility_record.none"),
+                )
+                .on_hover_text(ui_text::tr!("credibility_record.use_no_library_reference"));
                 for r in LIBRARY {
                     crate::widgets::selectable::selectable_value(
                         ui,
@@ -1220,13 +1290,16 @@ fn basis_picker(ui: &mut egui::Ui, label: &str, id: &str, value: &mut Option<Str
                         Some(r.id.to_string()),
                         r.name,
                     )
-                    .on_hover_text(format!("Compare with the reference {}", r.name));
+                    .on_hover_text(ui_text::tr!(
+                        "credibility_record.compare_with_the_reference",
+                        r = r.name
+                    ));
                 }
             })
             .response
-            .on_hover_text(format!(
-                "Choose the reference for the {}",
-                label.to_lowercase()
+            .on_hover_text(ui_text::tr!(
+                "credibility_record.choose_the_reference_for_the",
+                label = label.to_lowercase()
             ))
             .labelled_by(l.id);
     });
@@ -1628,7 +1701,7 @@ pub(crate) mod tests {
             .faa_report_text(&base, "2026-12-17T10:00:00Z")
             .unwrap();
         for part in numerical_trust::faa_report::PARTS {
-            assert!(report.contains(part), "{part}\n{report}");
+            assert!(report.contains(part.get()), "{part}\n{report}");
         }
         assert!(
             report.contains("- Regulation: 14 CFR 25.301(b)"),
@@ -1636,7 +1709,7 @@ pub(crate) mod tests {
         );
         // No validation basis was chosen: stated, not left out.
         assert!(
-            report.contains(numerical_trust::faa_report::NO_VALIDATION),
+            report.contains(numerical_trust::faa_report::NO_VALIDATION.get()),
             "{report}"
         );
         // The CD line carries the combined uncertainty with both parts named.
@@ -1700,7 +1773,7 @@ pub(crate) mod tests {
             .contains(&added.to_string()));
         let text = render_text(&mut panel, &studies, &base);
         assert!(text.contains(added), "{text}");
-        assert!(text.contains(ADD_ASSUMPTION_LABEL), "{text}");
+        assert!(text.contains(ADD_ASSUMPTION_LABEL.get()), "{text}");
 
         // Saved with the project's credibility file: a fresh panel has it.
         let mut again = CredibilityPanel::default();
@@ -1828,7 +1901,7 @@ pub(crate) mod tests {
         panel.open(&root, "proj", &StudyStore::default(), &root);
         panel.visible = true;
         assert_eq!(panel.state(), CredibilityState::Empty);
-        assert!(render_text(&mut panel, &StudyStore::default(), &root).contains(EMPTY_TEXT));
+        assert!(render_text(&mut panel, &StudyStore::default(), &root).contains(EMPTY_TEXT.get()));
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1886,7 +1959,7 @@ pub(crate) mod tests {
         s06.credibility.attach_to_report(0.0);
         assert_eq!(
             s06.credibility.toast.as_ref().map(|(t, _)| t.as_str()),
-            Some(ATTACHED_TOAST)
+            Some(ATTACHED_TOAST.get())
         );
 
         // What the app does with the request each frame.

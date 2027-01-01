@@ -1,0 +1,8 @@
+system_fvsolution_could_not_be_read = "system/fvSolution could not be read for the warm start ({kind}). Check the case folder, then run the case again."
+system_fvsolution_could_not_be_written = "system/fvSolution could not be written for the warm start ({kind}). Check the case folder is writable, then run the case again."
+cold_start_the_case_is_not = "Cold start: the case is not in a study."
+cold_start_the_case_s_parameter = "Cold start: the case's parameter values are unknown."
+cold_start_the_study_s_cases = "Cold start: the study's cases do not share one mesh (a control surface changes the geometry), so a solution cannot be mapped between them."
+the_study_folder_could_not_be = "The study folder could not be read for the warm start ({kind}). Run the case again."
+cold_start_no_case_of_the = "Cold start: no case of the study has completed yet."
+warm_start_from = "Warm start from {folder}."

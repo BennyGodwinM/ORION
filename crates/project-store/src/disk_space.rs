@@ -33,7 +33,10 @@ pub fn level(free_bytes: u64) -> DiskLevel {
 
 /// `bytes` as gigabytes with one decimal, e.g. `4.2 GB`.
 pub fn format_gb(bytes: u64) -> String {
-    format!("{:.1} GB", bytes as f64 / GB as f64)
+    ui_text::tr!(
+        "project_store.disk_space.gb",
+        bytes = format!("{:.1}", bytes as f64 / GB as f64)
+    )
 }
 
 /// Bytes free to the current user on the volume holding `path`. `path` need not exist yet: its

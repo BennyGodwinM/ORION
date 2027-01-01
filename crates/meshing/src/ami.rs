@@ -28,6 +28,7 @@ pub const DEFAULT_INTERFACE_LEVEL: u32 = 2;
 pub const MAX_INTERFACE_LEVEL: u32 = 6;
 
 const HEADER: &str =
+    // not-ui-text: OpenFOAM file banner
     "/*--------------------------------*- C++ -*----------------------------------*\\\n\
   | ORION: written by ORION; edit through the application.                      |\n\
   \\*---------------------------------------------------------------------------*/\n";
@@ -71,10 +72,10 @@ impl AmiZone {
             .validate()
             .map_err(|e| e.replace("rotor", "rotating"))?;
         if self.interface_level == 0 || self.interface_level > MAX_INTERFACE_LEVEL {
-            return Err(format!(
-                "The interface level of rotating zone {} must be from 1 to {MAX_INTERFACE_LEVEL}. \
-                 Enter a level in that range.",
-                self.zone.name
+            return Err(ui_text::tr!(
+                "meshing.ami.the_interface_level_of_rotating_zone",
+                zone = self.zone.name,
+                MAX_INTERFACE_LEVEL = MAX_INTERFACE_LEVEL
             ));
         }
         Ok(())
@@ -111,16 +112,16 @@ pub fn validate_all(zones: &[AmiZone]) -> Result<(), String> {
     for (i, a) in zones.iter().enumerate() {
         for b in &zones[i + 1..] {
             if a.zone.name == b.zone.name {
-                return Err(format!(
-                    "Two rotating zones are named {}. Give each zone its own name.",
-                    a.zone.name
+                return Err(ui_text::tr!(
+                    "meshing.ami.two_rotating_zones_are_named_give",
+                    zone = a.zone.name
                 ));
             }
             if overlap(&a.zone, &b.zone) {
-                return Err(format!(
-                    "Rotating zones {} and {} overlap. Move them apart or make them smaller, \
-                     so that each zone is surrounded by stationary cells.",
-                    a.zone.name, b.zone.name
+                return Err(ui_text::tr!(
+                    "meshing.ami.rotating_zones_and_overlap_move_them",
+                    zone = a.zone.name,
+                    zone2 = b.zone.name
                 ));
             }
         }
@@ -236,10 +237,10 @@ pub fn write_files(zones: &[AmiZone], case_dir: &Path) -> Result<(), String> {
         std::fs::create_dir_all(path.parent().unwrap_or(case_dir))
             .and_then(|()| std::fs::write(&path, text))
             .map_err(|e| {
-                format!(
-                    "{rel} could not be written ({}). Check that the project folder is \
-                     writable and try again.",
-                    e.kind()
+                ui_text::tr!(
+                    "meshing.ami.could_not_be_written_check_that",
+                    rel = rel,
+                    kind = e.kind()
                 )
             })
     };
@@ -309,18 +310,17 @@ impl WeightCheck {
     /// One line for the run report.
     pub fn summary(&self) -> String {
         if self.samples == 0 {
-            return "No AMI weights in the log. Run the solver with the rotating zones on, then check again."
-                .to_string();
+            return ui_text::tr!("meshing.ami.no_ami_weights_in_the_log").to_string();
         }
-        format!(
-            "AMI weights over {} interface updates: lowest {:.5}, highest {:.5} ({}).",
-            self.samples,
-            self.lowest,
-            self.highest,
-            if self.passes() {
-                "within 1 ± 0.01".to_string()
+        ui_text::tr!(
+            "meshing.ami.ami_weights_over_interface_updates_lowest",
+            samples = self.samples,
+            lowest = format!("{:.5}", self.lowest),
+            highest = format!("{:.5}", self.highest),
+            outside = if self.passes() {
+                ui_text::tr!("meshing.ami.within_1_0_01").to_string()
             } else {
-                format!("{} outside 1 ± 0.01", self.outside)
+                ui_text::tr!("meshing.ami.outside_1_0_01", outside = self.outside)
             }
         )
     }

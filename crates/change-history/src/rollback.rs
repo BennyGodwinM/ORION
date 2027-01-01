@@ -24,8 +24,11 @@ impl Suppressibility {
     /// `"Can be suppressed"`, or `"Cannot be suppressed: <reason>"` — never a blank reason.
     pub fn text(&self) -> String {
         match self {
-            Self::Can => "Can be suppressed".to_string(),
-            Self::Cannot(reason) => format!("Cannot be suppressed: {reason}"),
+            Self::Can => ui_text::tr!("change_history.rollback.can_be_suppressed").to_string(),
+            Self::Cannot(reason) => ui_text::tr!(
+                "change_history.rollback.cannot_be_suppressed",
+                reason = reason
+            ),
         }
     }
 }
@@ -243,41 +246,51 @@ impl ChangeLog {
     pub fn suppressibility(&self, id: u64, running: Option<&str>) -> Suppressibility {
         use Suppressibility::{Can, Cannot};
         let Some(entry) = self.entry(id) else {
-            return Cannot(format!("there is no change #{id}"));
+            return Cannot(ui_text::tr!(
+                "change_history.rollback.there_is_no_change",
+                id = id
+            ));
         };
         if entry.is_meta() || entry.kind == RECOVERY_NOTE_KIND {
-            return Cannot("it records an action on the history, not an edit to the case".into());
+            return Cannot(
+                ui_text::tr!("change_history.rollback.it_records_an_action_on_the").into(),
+            );
         }
         if self.is_rolled_back(id) {
-            return Cannot(format!(
-                "it was rolled back (change #{}) and is kept for audit only",
-                self.rolled_back_by(id).unwrap_or(0)
+            return Cannot(ui_text::tr!(
+                "change_history.rollback.it_was_rolled_back_change_and",
+                id = self.rolled_back_by(id).unwrap_or(0)
             ));
         }
         if self.is_suppressed(id) {
-            return Cannot("it is already suppressed; restore it instead".into());
+            return Cannot(
+                ui_text::tr!("change_history.rollback.it_is_already_suppressed_restore_it").into(),
+            );
         }
         let is_case_setup_edit = entry.is_suppressible();
         let is_project_edit = entry.kind == PROJECT_EDIT_KIND;
         if !is_case_setup_edit && !(is_project_edit && entry.category.is_some()) {
-            return Cannot("it records a decision, not a value that can be rebuilt".into());
+            return Cannot(
+                ui_text::tr!("change_history.rollback.it_records_a_decision_not_a").into(),
+            );
         }
         if is_project_edit && entry.snapshot.is_none() {
             return Cannot(
-                "it was recorded before the project kept a snapshot of the case after each \
-                 change, so the case cannot be rebuilt without it"
-                    .into(),
+                ui_text::tr!("change_history.rollback.it_was_recorded_before_the_project").into(),
             );
         }
         if let Some(job) = running {
-            return Cannot(format!("{job} is running; stop it, then try again"));
+            return Cannot(ui_text::tr!(
+                "change_history.rollback.is_running_stop_it_then_try",
+                job = job
+            ));
         }
         let dependents = self.dependents_closure(id);
         if !dependents.is_empty() {
-            return Cannot(format!(
-                "{} depend{} on it",
-                ordinals_text(&dependents),
-                if dependents.len() == 1 { "s" } else { "" }
+            return Cannot(ui_text::tr!(
+                "change_history.rollback.depend_on_it",
+                dependents = ordinals_text(&dependents),
+                else_value = if dependents.len() == 1 { "s" } else { "" }
             ));
         }
         Can
@@ -287,28 +300,31 @@ impl ChangeLog {
     /// cannot otherwise.
     pub fn can_roll_back_to(&self, id: u64, running: Option<&str>) -> Result<(), String> {
         let Some(entry) = self.entry(id) else {
-            return Err(format!("there is no change #{id}"));
+            return Err(ui_text::tr!(
+                "change_history.rollback.there_is_no_change",
+                id = id
+            ));
         };
         if let Some(job) = running {
-            return Err(format!("{job} is running; stop it, then try again"));
+            return Err(ui_text::tr!(
+                "change_history.rollback.is_running_stop_it_then_try",
+                job = job
+            ));
         }
         if entry.snapshot.is_none() {
-            return Err(
-                "no snapshot of the case was kept after this change, so the case cannot be \
-                 returned to it"
-                    .into(),
-            );
+            return Err(ui_text::tr!("change_history.rollback.no_snapshot_of_the_case_was").into());
         }
         if self.latest_snapshot().is_none() {
-            return Err("no snapshot of the case as it is now exists to go back to".into());
+            return Err(ui_text::tr!("change_history.rollback.no_snapshot_of_the_case_as").into());
         }
         if let Some(by) = self.rolled_back_by(id) {
-            return Err(format!(
-                "it was rolled back by change #{by}; undo that roll-back first"
+            return Err(ui_text::tr!(
+                "change_history.rollback.it_was_rolled_back_by_change",
+                by = by
             ));
         }
         if id == self.entries.len() as u64 {
-            return Err("the case is already in the state after this change".into());
+            return Err(ui_text::tr!("change_history.rollback.the_case_is_already_in_the").into());
         }
         Ok(())
     }
@@ -332,7 +348,10 @@ impl ChangeLog {
         self.push_entry(ChangeEntry {
             timestamp: now_rfc3339(),
             kind: "rollback".to_string(),
-            description: format!("Rolled back to change #{target}"),
+            description: ui_text::tr!(
+                "change_history.rollback.rolled_back_to_change",
+                target = target
+            ),
             rolls_back_to: Some(target),
             snapshot,
             before_snapshot,
@@ -378,21 +397,19 @@ impl ChangeLog {
     pub fn undo_rollback(&mut self, rollback_id: u64) -> Result<u64, String> {
         if self.undoable_rollback() != Some(rollback_id) {
             return Err(
-                "this roll-back cannot be undone: a later edit would be lost, or it was already \
-                 undone"
-                    .into(),
+                ui_text::tr!("change_history.rollback.this_roll_back_cannot_be_undone").into(),
             );
         }
         let rollback = self
             .entry(rollback_id)
             .cloned()
-            .ok_or("no such roll-back")?;
+            .ok_or(ui_text::tr!("change_history.rollback.no_such_roll_back"))?;
         self.push_entry(ChangeEntry {
             timestamp: now_rfc3339(),
             kind: "rollback_undo".to_string(),
-            description: format!(
-                "Undid the roll-back to change #{}",
-                rollback.rolls_back_to.unwrap_or(0)
+            description: ui_text::tr!(
+                "change_history.rollback.undid_the_roll_back_to_change",
+                rolls_back_to = rollback.rolls_back_to.unwrap_or(0)
             ),
             undoes_rollback: Some(rollback_id),
             // Its own snapshot, written by the caller from the roll-back's `before_snapshot`.
@@ -412,14 +429,15 @@ fn later_ids(log: &ChangeLog, id: u64) -> impl Iterator<Item = u64> {
 pub fn ordinals_text(ids: &[u64]) -> String {
     match ids {
         [] => String::new(),
-        [one] => format!("change #{one}"),
-        [first @ .., last] => format!(
-            "changes {} and #{last}",
-            first
+        [one] => ui_text::tr!("change_history.rollback.change", one = one),
+        [first @ .., last] => ui_text::tr!(
+            "change_history.rollback.changes_and",
+            value = first
                 .iter()
                 .map(|i| format!("#{i}"))
                 .collect::<Vec<_>>()
-                .join(", ")
+                .join(", "),
+            last = last
         ),
     }
 }

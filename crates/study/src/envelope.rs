@@ -89,7 +89,9 @@ pub fn corner_points(e: &Envelope) -> Vec<(String, f64, f64)> {
         ("F".to_string(), e.v_c_mps, e.n_min),
     ];
     for g in &e.gust {
+        // not-ui-text: point name saved with the study cases
         points.push((format!("Gust {}+", g.name), g.eas_mps, 1.0 + g.delta_n));
+        // not-ui-text: point name saved with the study cases
         points.push((format!("Gust {}-", g.name), g.eas_mps, 1.0 - g.delta_n));
     }
     points
@@ -100,9 +102,9 @@ fn check(e: &Envelope) -> Result<(), String> {
         if v.is_finite() && v > 0.0 {
             Ok(())
         } else {
-            Err(format!(
-                "{name} must be a speed above 0 m/s. Enter the design speed as an equivalent \
-                 airspeed in m/s."
+            Err(ui_text::tr!(
+                "study.envelope.must_be_a_speed_above_0",
+                name = name
             ))
         }
     };
@@ -110,61 +112,49 @@ fn check(e: &Envelope) -> Result<(), String> {
     positive("V_C", e.v_c_mps)?;
     positive("V_D", e.v_d_mps)?;
     if e.v_a_mps > e.v_d_mps || e.v_c_mps > e.v_d_mps {
-        return Err(
-            "V_D is the highest design speed. Enter a V_D at least as high as V_A and V_C."
-                .to_string(),
-        );
+        return Err(ui_text::tr!("study.envelope.v_d_is_the_highest_design").to_string());
     }
     if !(e.n_max.is_finite() && e.n_max > 1.0) {
-        return Err(
-            "The positive limit load factor must be above 1. Enter it, for example 2.5."
-                .to_string(),
-        );
+        return Err(ui_text::tr!("study.envelope.the_positive_limit_load_factor_must").to_string());
     }
     if !(e.n_min.is_finite() && e.n_min < 0.0) {
-        return Err(
-            "The negative limit load factor must be below 0. Enter it, for example -1.".to_string(),
-        );
+        return Err(ui_text::tr!("study.envelope.the_negative_limit_load_factor_must").to_string());
     }
     for g in &e.gust {
         if g.name.trim().is_empty() {
-            return Err("A gust point has no name. Name it for its speed, for example C.".into());
+            return Err(ui_text::tr!("study.envelope.a_gust_point_has_no_name").into());
         }
-        positive(&format!("Gust {} speed", g.name), g.eas_mps)?;
+        positive(
+            &ui_text::tr!("study.envelope.gust_speed", g = g.name),
+            g.eas_mps,
+        )?;
         if !(g.delta_n.is_finite() && g.delta_n > 0.0) {
-            return Err(format!(
-                "Gust {} needs a load-factor increment above 0. Enter delta n, for example 0.8.",
-                g.name
+            return Err(ui_text::tr!(
+                "study.envelope.gust_needs_a_load_factor_increment",
+                g = g.name
             ));
         }
     }
     if let Some(l) = &e.lift {
         if !(l.wing_loading_pa.is_finite() && l.wing_loading_pa > 0.0) {
-            return Err(
-                "The wing loading must be above 0 Pa. Enter weight over reference area \
-                        in N/m2."
-                    .to_string(),
-            );
+            return Err(ui_text::tr!("study.envelope.the_wing_loading_must_be_above").to_string());
         }
         if !(l.cl_alpha_per_deg.is_finite() && l.cl_alpha_per_deg > 0.0) {
-            return Err(
-                "The lift-curve slope must be above 0 per degree. Enter it, for example \
-                        0.1."
-                    .to_string(),
-            );
+            return Err(ui_text::tr!("study.envelope.the_lift_curve_slope_must_be").to_string());
         }
         if !l.alpha_zero_lift_deg.is_finite() {
-            return Err("The zero-lift angle is not a number. Enter it in degrees.".to_string());
+            return Err(ui_text::tr!("study.envelope.the_zero_lift_angle_is_not").to_string());
         }
     }
     if e.altitudes_m.is_empty() {
-        return Err("The envelope has no altitude. Enter at least one altitude in metres.".into());
+        return Err(ui_text::tr!("study.envelope.the_envelope_has_no_altitude_enter").into());
     }
     for (i, h) in e.altitudes_m.iter().enumerate() {
         standard_atmosphere(*h)?;
         if e.altitudes_m[..i].contains(h) {
-            return Err(format!(
-                "The altitude {h} m is listed twice. List each altitude once."
+            return Err(ui_text::tr!(
+                "study.envelope.the_altitude_m_is_listed_twice",
+                h = h
             ));
         }
     }
@@ -177,8 +167,9 @@ pub fn cases(e: &Envelope) -> Result<Vec<EnvelopeCase>, String> {
     check(e)?;
     let points = corner_points(e);
     if points.len() * e.altitudes_m.len() > MAX_CASES {
-        return Err(format!(
-            "The envelope would make more than {MAX_CASES} cases. Use fewer altitudes."
+        return Err(ui_text::tr!(
+            "study.envelope.the_envelope_would_make_more_than",
+            MAX_CASES = MAX_CASES
         ));
     }
     let rho0 = standard_atmosphere(0.0)?.density_kg_m3;
@@ -197,6 +188,7 @@ pub fn cases(e: &Envelope) -> Result<Vec<EnvelopeCase>, String> {
             out.push(EnvelopeCase {
                 point: point.clone(),
                 label: format!(
+                    // not-ui-text: case label saved with the study
                     "{point} at {} m, n = {}",
                     crate::parameters::format_number(h),
                     crate::parameters::format_number(*n)
@@ -226,6 +218,7 @@ pub fn csv(cases: &[EnvelopeCase]) -> String {
         }
     };
     let mut out = String::from(
+        // not-ui-text: CSV header
         "label,point,altitude_m,eas_mps,tas_mps,mach,q_pa,load_factor,cl_required,alpha_deg\n",
     );
     let opt = |v: Option<f64>| v.map_or(String::new(), |v| format!("{v:.5}"));

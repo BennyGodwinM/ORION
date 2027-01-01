@@ -16,7 +16,10 @@ pub fn differences(saved: &Value, recovered: &Value) -> Vec<String> {
     if out.len() > MAX_LINES {
         let more = out.len() - MAX_LINES;
         out.truncate(MAX_LINES);
-        out.push(format!("…and {more} more changed settings."));
+        out.push(ui_text::tr!(
+            "recover_compare.and_more_changed_settings",
+            more = more
+        ));
     }
     out
 }
@@ -50,7 +53,7 @@ fn walk(path: &str, a: &Value, b: &Value, out: &mut Vec<String>) {
 
 fn label(path: &str) -> String {
     if path.is_empty() {
-        "Project".to_string()
+        ui_text::tr!("recover_compare.project").to_string()
     } else {
         path.replace('_', " ")
     }
@@ -59,8 +62,8 @@ fn label(path: &str) -> String {
 fn show(v: &Value) -> String {
     match v {
         Value::Null => "(none)".to_string(),
-        Value::Array(items) => format!("list of {}", items.len()),
-        Value::Object(map) => format!("{} settings", map.len()),
+        Value::Array(items) => ui_text::tr!("recover_compare.list_of", items = items.len()),
+        Value::Object(map) => ui_text::tr!("recover_compare.settings", value = map.len()),
         Value::String(s) if s.chars().count() > 60 => {
             let cut: String = s.chars().take(60).collect();
             format!("\"{cut}…\"")

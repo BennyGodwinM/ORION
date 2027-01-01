@@ -49,9 +49,10 @@ pub fn image_problem(image: &str) -> Option<String> {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || "._-:/@".contains(c));
     (!ok).then(|| {
-        format!(
-            "'{image}' is not an image name. Use letters, digits and . _ - : / @, for example \
-             {DEFAULT_IMAGE}."
+        ui_text::tr!(
+            "run_control.container.is_not_an_image_name_use",
+            image = image,
+            DEFAULT_IMAGE = DEFAULT_IMAGE
         )
     })
 }
@@ -76,20 +77,17 @@ fn has_mesh(case: &Path) -> bool {
 /// The solver a case names: `application` in `system/controlDict`, checked to be a plain word.
 pub fn application(case: &Path) -> Result<String, String> {
     let text = std::fs::read_to_string(case.join("system/controlDict")).map_err(|_| {
-        "The case has no system/controlDict. Choose an OpenFOAM case folder, or write one with \
-         Case Setup."
-            .to_string()
+        ui_text::tr!("run_control.container.the_case_has_no_system_controldict").to_string()
     })?;
     let app = entry(&text, "application").ok_or_else(|| {
-        "system/controlDict names no application. Add a line such as 'application simpleFoam;'."
-            .to_string()
+        ui_text::tr!("run_control.container.system_controldict_names_no_application").to_string()
     })?;
     if plain_word(&app) {
         Ok(app)
     } else {
-        Err(format!(
-            "The application '{app}' in system/controlDict is not a plain solver name. Use \
-             letters, digits and underscores only."
+        Err(ui_text::tr!(
+            "run_control.container.the_application_in_system_controldict_is",
+            app = app
         ))
     }
 }
@@ -105,11 +103,7 @@ pub fn plan(case: &Path) -> Result<Vec<Step>, String> {
     };
     if !has_mesh(case) {
         if !case.join("system/blockMeshDict").is_file() {
-            return Err(
-                "The case has no mesh and no system/blockMeshDict. Mesh it first, or add a \
-                 blockMeshDict."
-                    .to_string(),
-            );
+            return Err(ui_text::tr!("run_control.container.the_case_has_no_mesh_and").to_string());
         }
         steps.push(step("blockMesh", &["blockMesh"]));
     }
@@ -151,15 +145,15 @@ fn owner(_case: &Path) -> Option<(u32, u32)> {
 /// What a failed start of the engine means for the user.
 fn start_problem(engine: &str, error: &std::io::Error) -> String {
     if error.kind() == std::io::ErrorKind::NotFound {
-        format!(
-            "The container engine '{engine}' was not found. Install Docker Desktop or Podman and \
-             start it, or name the engine with --engine."
+        ui_text::tr!(
+            "run_control.container.the_container_engine_was_not_found",
+            engine = engine
         )
     } else {
-        format!(
-            "The container engine '{engine}' could not be started ({}). Check that it is \
-             installed and running.",
-            error.kind()
+        ui_text::tr!(
+            "run_control.container.the_container_engine_could_not_be",
+            engine = engine,
+            kind = error.kind()
         )
     }
 }
@@ -176,19 +170,18 @@ pub fn run(
         return Err(problem);
     }
     if engine.is_empty() || engine.starts_with('-') {
-        return Err("The engine name is not usable. Use docker or podman.".to_string());
+        return Err(
+            ui_text::tr!("run_control.container.the_engine_name_is_not_usable").to_string(),
+        );
     }
     let steps = plan(case)?;
-    let absolute = std::path::absolute(case)
-        .map_err(|_| "The case folder cannot be found. Check the path.".to_string())?;
+    let absolute = std::path::absolute(case).map_err(|_| {
+        ui_text::tr!("run_control.container.the_case_folder_cannot_be_found").to_string()
+    })?;
     let mount = absolute.to_string_lossy().into_owned(); // path-ok: the mount argument, not a message
     let drive_free = mount.get(2..).unwrap_or(&mount);
     if drive_free.contains(':') || mount.contains(',') {
-        return Err(
-            "The case folder's path holds a colon or a comma, which the container engine cannot \
-             mount. Move the case to a folder without them."
-                .to_string(),
-        );
+        return Err(ui_text::tr!("run_control.container.the_case_folder_s_path_holds").to_string());
     }
     let user = owner(&absolute);
     let mut done = Vec::new();
@@ -196,17 +189,17 @@ pub fn run(
         progress(&step);
         let log_file = absolute.join(format!("log.{}", step.name));
         let log = std::fs::File::create(&log_file).map_err(|e| {
-            format!(
-                "The log of {} could not be written ({}).",
-                step.name,
-                e.kind()
+            ui_text::tr!(
+                "run_control.container.the_log_of_could_not_be",
+                step = step.name,
+                kind = e.kind()
             )
         })?;
         let log_err = log.try_clone().map_err(|e| {
-            format!(
-                "The log of {} could not be written ({}).",
-                step.name,
-                e.kind()
+            ui_text::tr!(
+                "run_control.container.the_log_of_could_not_be",
+                step = step.name,
+                kind = e.kind()
             )
         })?;
         let started = std::time::Instant::now();
@@ -227,25 +220,27 @@ pub fn run(
                 .trim()
                 .to_string();
             let missing = [
+                // not-ui-text: matched against container engine output
                 "Unable to find image",
+                // not-ui-text: matched against container engine output
                 "No such image",
+                // not-ui-text: matched against container engine output
                 "pull access denied",
             ];
             let why = if missing.iter().any(|m| log_text.contains(m)) {
-                format!(
-                    "The image {image} is not on this machine. Build it with 'docker build -t \
-                     {image} docker/openfoam-v2406'."
+                ui_text::tr!(
+                    "run_control.container.the_image_is_not_on_this",
+                    image = image
                 )
             } else {
-                format!(
-                    "{} failed in the container (exit {}). Read log.{} in the case folder{}.",
-                    step.name,
-                    status.code().map_or("none".to_string(), |c| c.to_string()),
-                    step.name,
-                    if tail.is_empty() {
+                ui_text::tr!(
+                    "run_control.container.failed_in_the_container_exit_read",
+                    step = step.name,
+                    c = status.code().map_or("none".to_string(), |c| c.to_string()),
+                    tail = if tail.is_empty() {
                         String::new()
                     } else {
-                        format!("; its last line is: {tail}")
+                        ui_text::tr!("run_control.container.its_last_line_is", tail = tail)
                     }
                 )
             };

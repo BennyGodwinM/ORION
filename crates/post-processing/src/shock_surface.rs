@@ -358,12 +358,12 @@ pub fn detect_shock_surface(
     mesh.check()?;
     let n = mesh.cell_count();
     if p.len() != n || u.len() != n || sound_speed.len() != n || n == 0 {
-        return Err(format!(
-            "The mesh has {n} cells but the fields have {}, {} and {} values. Reload the results \
-             so the mesh and the fields match.",
-            p.len(),
-            u.len(),
-            sound_speed.len()
+        return Err(ui_text::tr!(
+            "post_processing.shock_surface.the_mesh_has_cells_but_the",
+            n = n,
+            p = p.len(),
+            u = u.len(),
+            sound_speed = sound_speed.len()
         ));
     }
     let g = geometry(mesh);
@@ -371,7 +371,9 @@ pub fn detect_shock_surface(
     let mag: Vec<f64> = grad.iter().map(|v| norm(*v)).collect();
     let top = mag.iter().copied().fold(0.0, f64::max);
     if top <= 0.0 {
-        return Err("The pressure is uniform, so there is no shock. Look at a later time.".into());
+        return Err(
+            ui_text::tr!("post_processing.shock_surface.the_pressure_is_uniform_so_there").into(),
+        );
     }
     let strong = options.strength_fraction.clamp(0.01, 0.9) * top;
     let die_away = 0.05 * top;
@@ -431,10 +433,7 @@ pub fn detect_shock_surface(
     let area: f64 = triangles.iter().map(|t| t.area_m2).sum();
     if triangles.is_empty() || area <= 0.0 {
         return Err(
-            "No shock was found: nowhere does the flow cross a strong pressure gradient at the \
-             speed of sound. The case may have no shock yet; look at a later time, or lower the \
-             shock threshold."
-                .into(),
+            ui_text::tr!("post_processing.shock_surface.no_shock_was_found_nowhere_does").into(),
         );
     }
     let weighted = |f: &dyn Fn(&ShockTriangle) -> f64| {

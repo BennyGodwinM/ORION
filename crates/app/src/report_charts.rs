@@ -14,9 +14,9 @@ pub fn report_charts(case_dir: &Path, record: Option<&RunRecord>) -> Vec<Chart> 
     let residuals = run_control::report_sections::residual_series(case_dir, record);
     if !residuals.is_empty() {
         charts.push(Chart {
-            title: "Initial residuals by iteration".into(),
-            x_label: "Iteration".into(),
-            y_label: "Initial residual".into(),
+            title: ui_text::tr!("report_charts.initial_residuals_by_iteration").into(),
+            x_label: ui_text::tr!("report_charts.iteration").into(),
+            y_label: ui_text::tr!("report_charts.initial_residual").into(),
             log_y: true,
             series: residuals
                 .into_iter()
@@ -57,8 +57,13 @@ fn surface_average_charts(case_dir: &Path) -> Vec<Chart> {
             }
             let label = column.label();
             charts.push(Chart {
-                title: format!("{} of {label} over {}", column.operation, history.region),
-                x_label: "Time or iteration".into(),
+                title: ui_text::tr!(
+                    "report_charts.of_over",
+                    operation = column.operation,
+                    label = label,
+                    region = history.region
+                ),
+                x_label: ui_text::tr!("report_charts.time_or_iteration").into(),
                 y_label: label.clone(),
                 log_y: false,
                 series: vec![ChartSeries {
@@ -98,22 +103,29 @@ pub fn force_charts_from(samples: &[ForceCoeffSample]) -> Vec<Chart> {
     };
     let chart = |title: &str, y_label: &str, series: Vec<ChartSeries>| Chart {
         title: title.into(),
-        x_label: "Time or iteration".into(),
+        x_label: ui_text::tr!("report_charts.time_or_iteration").into(),
         y_label: y_label.into(),
         log_y: false,
         series,
     };
+    // not-ui-text: coefficient symbols
     let lift = series("Cl", |s| s.cl);
+    // not-ui-text: coefficient symbols
     let moment = series("Cm", |s| s.cm);
+    // not-ui-text: coefficient symbols
     let drag = series("Cd", |s| s.cd);
     let mut charts = Vec::new();
     if !lift.points.is_empty() {
         charts.push(chart(
-            "Lift and moment coefficients",
-            "Coefficient",
+            ui_text::tr!("report_charts.lift_and_moment_coefficients"),
+            ui_text::tr!("report_charts.coefficient"),
             vec![lift, moment],
         ));
-        charts.push(chart("Drag coefficient", "Cd", vec![drag]));
+        charts.push(chart(
+            ui_text::tr!("report_charts.drag_coefficient"),
+            ui_text::tr!("report_charts.cd"),
+            vec![drag],
+        ));
     }
     charts
 }
@@ -130,7 +142,13 @@ fn probe_chart(case_dir: &Path) -> Option<Chart> {
             let values = history.signal(i, None)?;
             let at = history.probes[i].location;
             Some(ChartSeries {
-                name: format!("Probe {i} ({} {} {})", at[0], at[1], at[2]),
+                name: ui_text::tr!(
+                    "report_charts.probe",
+                    i = i,
+                    at = at[0],
+                    at2 = at[1],
+                    at3 = at[2]
+                ),
                 // A probe outside the mesh is written as a huge number: not drawn.
                 points: history
                     .times
@@ -143,8 +161,8 @@ fn probe_chart(case_dir: &Path) -> Option<Chart> {
         })
         .collect();
     Some(Chart {
-        title: "Probe pressure".into(),
-        x_label: "Time or iteration".into(),
+        title: ui_text::tr!("report_charts.probe_pressure").into(),
+        x_label: ui_text::tr!("report_charts.time_or_iteration").into(),
         y_label: "p".into(),
         log_y: false,
         series,

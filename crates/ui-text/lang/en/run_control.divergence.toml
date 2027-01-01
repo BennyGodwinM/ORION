@@ -1,0 +1,2 @@
+the_residual_is_not_a_number = "the {field} residual is not a number at iteration {iteration}"
+the_initial_residual_reached_at_iteration = "the {field} initial residual reached {value} at iteration {iteration}, above the guard's limit of {residual_limit}"

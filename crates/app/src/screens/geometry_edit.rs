@@ -24,9 +24,9 @@ impl ToolShape {
 
     pub fn label(self) -> &'static str {
         match self {
-            ToolShape::Block => "Block",
-            ToolShape::Cylinder => "Cylinder",
-            ToolShape::Prism => "Prism",
+            ToolShape::Block => ui_text::tr!("geometry_edit.block"),
+            ToolShape::Cylinder => ui_text::tr!("geometry_edit.cylinder"),
+            ToolShape::Prism => ui_text::tr!("geometry_edit.prism"),
         }
     }
 }
@@ -42,9 +42,9 @@ pub enum EditAction {
 impl EditAction {
     fn done_text(self) -> &'static str {
         match self {
-            EditAction::Subtract => "Cut the tool body away from the model.",
-            EditAction::Union => "Joined the tool body to the model.",
-            EditAction::Offset(_) => "Moved the surface by the offset distance.",
+            EditAction::Subtract => ui_text::tr!("geometry_edit.cut_the_tool_body_away_from"),
+            EditAction::Union => ui_text::tr!("geometry_edit.joined_the_tool_body_to_the"),
+            EditAction::Offset(_) => ui_text::tr!("geometry_edit.moved_the_surface_by_the_offset"),
         }
     }
 }
@@ -102,7 +102,7 @@ impl EditPanel {
             ToolShape::Prism => {
                 if self.sides < 3 {
                     return Err(EditError::BadParameter(
-                        "a prism needs at least 3 sides. Enter 3 or more".to_string(),
+                        ui_text::tr!("geometry_edit.a_prism_needs_at_least_3").to_string(),
                     ));
                 }
                 // The profile's two axes are the other two, in cyclic order.
@@ -161,7 +161,7 @@ impl GeometryWorkspace {
         self.edit_panel.note = None;
         let Some(mesh) = self.imported_mesh.clone() else {
             self.edit_panel.problem =
-                Some("There is no model to edit. Import a geometry file first.".to_string());
+                Some(ui_text::tr!("geometry_edit.there_is_no_model_to_edit").to_string());
             return;
         };
         let tool = match action {
@@ -169,7 +169,10 @@ impl GeometryWorkspace {
             _ => match self.edit_panel.tool_body() {
                 Ok(tool) => Some(tool),
                 Err(e) => {
-                    self.edit_panel.problem = Some(format!("Cannot build the tool body: {e}."));
+                    self.edit_panel.problem = Some(ui_text::tr!(
+                        "geometry_edit.cannot_build_the_tool_body",
+                        e = e
+                    ));
                     return;
                 }
             },
@@ -201,9 +204,10 @@ impl GeometryWorkspace {
         let outcome = match rx.try_recv() {
             Ok(outcome) => outcome,
             Err(mpsc::TryRecvError::Empty) => return false,
-            Err(mpsc::TryRecvError::Disconnected) => {
-                Err("the edit stopped unexpectedly. Try again".to_string())
-            }
+            Err(mpsc::TryRecvError::Disconnected) => Err(ui_text::tr!(
+                "geometry_edit.the_edit_stopped_unexpectedly_try_again"
+            )
+            .to_string()),
         };
         self.edit_panel.pending = None;
         self.finish_edit(outcome, action);
@@ -213,9 +217,12 @@ impl GeometryWorkspace {
     /// Waits for the running edit and applies it (headless use and tests).
     pub fn wait_for_edit(&mut self) {
         if let Some((rx, action)) = self.edit_panel.pending.take() {
-            let outcome = rx
-                .recv()
-                .unwrap_or_else(|_| Err("the edit stopped unexpectedly. Try again".to_string()));
+            let outcome = rx.recv().unwrap_or_else(|_| {
+                Err(
+                    ui_text::tr!("geometry_edit.the_edit_stopped_unexpectedly_try_again")
+                        .to_string(),
+                )
+            });
             self.finish_edit(outcome, action);
         }
     }
@@ -223,14 +230,15 @@ impl GeometryWorkspace {
     /// Stops waiting for the running edit; the model stays as it was.
     pub fn cancel_edit(&mut self) {
         if self.edit_panel.pending.take().is_some() {
-            self.edit_panel.note = Some("Edit cancelled. The model is unchanged.".to_string());
+            self.edit_panel.note = Some(
+                ui_text::tr!("geometry_edit.edit_cancelled_the_model_is_unchanged").to_string(),
+            );
         }
     }
 
     /// Shown when an edit replaced a surface that carried named patches.
-    pub const EDIT_CLEARED_PATCHES: &'static str =
-        "The edit replaced the surface, so its patch names were cleared. Name the patches again \
-         before meshing. Edit > Undo restores the old surface and its patches.";
+    pub const EDIT_CLEARED_PATCHES: ui_text::Text =
+        ui_text::text!("geometry_edit.edit_cleared_patches");
 
     fn finish_edit(&mut self, outcome: EditOutcome, action: EditAction) {
         match outcome {
@@ -256,7 +264,10 @@ impl GeometryWorkspace {
             }
             Err(why) => {
                 tracing::warn!("geometry: edit refused: {why}");
-                self.edit_panel.problem = Some(format!("Cannot edit the model: {why}."));
+                self.edit_panel.problem = Some(ui_text::tr!(
+                    "geometry_edit.cannot_edit_the_model",
+                    why = why
+                ));
             }
         }
     }
@@ -264,35 +275,36 @@ impl GeometryWorkspace {
     /// GEO-15: the Edit geometry section.
     pub fn render_edit_panel(&mut self, ui: &mut egui::Ui) {
         if self.imported_mesh.is_none() {
-            ui.label("No model to edit. Import a geometry file to offset it or cut a tool body.");
+            ui.label(ui_text::tr!("geometry_edit.no_model_to_edit_import_a"));
             return;
         }
         self.init_edit_panel();
         if !self.poll_edit() {
             ui.ctx().request_repaint();
-            ui.label("Editing the geometry…");
+            ui.label(ui_text::tr!("geometry_edit.editing_the_geometry"));
             if ui
-                .button("Cancel")
-                .on_hover_text("Stop the edit and keep the model as it is")
+                .button(ui_text::tr!("geometry_edit.cancel"))
+                .on_hover_text(ui_text::tr!("geometry_edit.stop_the_edit_and_keep_the"))
                 .clicked()
             {
                 self.cancel_edit();
             }
             return;
         }
-        let unit = self
-            .length_units()
-            .map_or("model units", super::geometry_workspace::units_symbol);
+        let unit = self.length_units().map_or(
+            ui_text::tr!("geometry_edit.model_units"),
+            super::geometry_workspace::units_symbol,
+        );
 
-        ui.label("Offset the surface");
+        ui.label(ui_text::tr!("geometry_edit.offset_the_surface"));
         ui.horizontal_wrapped(|ui| {
-            let label = ui.label(format!("Distance ({unit})"));
+            let label = ui.label(ui_text::tr!("geometry_edit.distance", unit = unit));
             ui.add(egui::DragValue::new(&mut self.edit_panel.offset).speed(0.01))
-                .on_hover_text("How far every face moves along its normal: positive grows the body, negative shrinks it")
+                .on_hover_text(ui_text::tr!("geometry_edit.how_far_every_face_moves_along"))
                 .labelled_by(label.id);
             if ui
-                .button("Offset")
-                .on_hover_text("Move the whole surface by this distance")
+                .button(ui_text::tr!("geometry_edit.offset"))
+                .on_hover_text(ui_text::tr!("geometry_edit.move_the_whole_surface_by_this"))
                 .clicked()
             {
                 let d = self.edit_panel.offset;
@@ -301,9 +313,9 @@ impl GeometryWorkspace {
         });
 
         ui.separator();
-        ui.label("Tool body");
+        ui.label(ui_text::tr!("geometry_edit.tool_body"));
         ui.horizontal_wrapped(|ui| {
-            let label = ui.label("Shape");
+            let label = ui.label(ui_text::tr!("geometry_edit.shape"));
             egui::ComboBox::from_id_source("geo_edit_shape")
                 .selected_text(self.edit_panel.shape.label())
                 .show_ui(ui, |ui| {
@@ -318,44 +330,46 @@ impl GeometryWorkspace {
                     }
                 })
                 .response
-                .on_hover_text("The shape of the body to add or cut away")
+                .on_hover_text(ui_text::tr!("geometry_edit.the_shape_of_the_body_to"))
                 .labelled_by(label.id);
         });
         let panel = &mut self.edit_panel;
         ui.horizontal_wrapped(|ui| {
-            let label = ui.label(format!("Centre x, y, z ({unit})"));
+            let label = ui.label(ui_text::tr!("geometry_edit.centre_x_y_z", unit = unit));
             for value in &mut panel.centre {
                 ui.add(egui::DragValue::new(value).speed(0.05))
-                    .on_hover_text("Where the middle of the tool body sits")
+                    .on_hover_text(ui_text::tr!("geometry_edit.where_the_middle_of_the_tool"))
                     .labelled_by(label.id);
             }
         });
         match panel.shape {
             ToolShape::Block => {
                 ui.horizontal_wrapped(|ui| {
-                    let label = ui.label(format!("Size x, y, z ({unit})"));
+                    let label = ui.label(ui_text::tr!("geometry_edit.size_x_y_z", unit = unit));
                     for value in &mut panel.size {
                         ui.add(egui::DragValue::new(value).speed(0.05))
-                            .on_hover_text("The block's length along each axis")
+                            .on_hover_text(ui_text::tr!(
+                                "geometry_edit.the_block_s_length_along_each"
+                            ))
                             .labelled_by(label.id);
                     }
                 });
             }
             ToolShape::Cylinder | ToolShape::Prism => {
                 ui.horizontal_wrapped(|ui| {
-                    let label = ui.label(format!("Diameter ({unit})"));
+                    let label = ui.label(ui_text::tr!("geometry_edit.diameter", unit = unit));
                     ui.add(egui::DragValue::new(&mut panel.diameter).speed(0.05))
-                        .on_hover_text("The width of the round or many-sided cross-section")
+                        .on_hover_text(ui_text::tr!("geometry_edit.the_width_of_the_round_or"))
                         .labelled_by(label.id);
                 });
                 ui.horizontal_wrapped(|ui| {
-                    let label = ui.label(format!("Length ({unit})"));
+                    let label = ui.label(ui_text::tr!("geometry_edit.length", unit = unit));
                     ui.add(egui::DragValue::new(&mut panel.length).speed(0.05))
-                        .on_hover_text("How far the body runs along its axis")
+                        .on_hover_text(ui_text::tr!("geometry_edit.how_far_the_body_runs_along"))
                         .labelled_by(label.id);
                 });
                 ui.horizontal_wrapped(|ui| {
-                    let label = ui.label("Axis");
+                    let label = ui.label(ui_text::tr!("geometry_edit.axis"));
                     egui::ComboBox::from_id_source("geo_edit_axis")
                         .selected_text(["X", "Y", "Z"][panel.axis.min(2)])
                         .show_ui(ui, |ui| {
@@ -366,18 +380,23 @@ impl GeometryWorkspace {
                                     axis,
                                     name,
                                 )
-                                .on_hover_text(format!("Run the body along the {name} axis"));
+                                .on_hover_text(ui_text::tr!(
+                                    "geometry_edit.run_the_body_along_the_axis",
+                                    name = name
+                                ));
                             }
                         })
                         .response
-                        .on_hover_text("The direction the body runs in")
+                        .on_hover_text(ui_text::tr!("geometry_edit.the_direction_the_body_runs_in"))
                         .labelled_by(label.id);
                 });
                 if panel.shape == ToolShape::Prism {
                     ui.horizontal_wrapped(|ui| {
-                        let label = ui.label("Sides");
+                        let label = ui.label(ui_text::tr!("geometry_edit.sides"));
                         ui.add(egui::DragValue::new(&mut panel.sides).range(3..=64))
-                            .on_hover_text("How many flat sides the prism has")
+                            .on_hover_text(ui_text::tr!(
+                                "geometry_edit.how_many_flat_sides_the_prism"
+                            ))
                             .labelled_by(label.id);
                     });
                 }
@@ -385,15 +404,15 @@ impl GeometryWorkspace {
         }
         ui.horizontal_wrapped(|ui| {
             if ui
-                .button("Subtract tool body")
-                .on_hover_text("Cut the tool body away from the model, leaving a hole or a notch")
+                .button(ui_text::tr!("geometry_edit.subtract_tool_body"))
+                .on_hover_text(ui_text::tr!("geometry_edit.cut_the_tool_body_away_from_2"))
                 .clicked()
             {
                 self.begin_edit(EditAction::Subtract);
             }
             if ui
-                .button("Union tool body")
-                .on_hover_text("Join the tool body to the model as one solid")
+                .button(ui_text::tr!("geometry_edit.union_tool_body"))
+                .on_hover_text(ui_text::tr!("geometry_edit.join_the_tool_body_to_the"))
                 .clicked()
             {
                 self.begin_edit(EditAction::Union);

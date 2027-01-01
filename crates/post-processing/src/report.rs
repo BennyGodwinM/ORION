@@ -28,14 +28,18 @@ pub struct ReportContent {
 
 /// The wireframe's Report Preview opening line.
 pub fn case_line(case_name: &str, solver: &str, cell_count: usize) -> String {
-    format!(
-        "Case: {case_name}, {solver}, {} cells.",
-        format_thousands(cell_count)
+    ui_text::tr!(
+        "post_processing.report.case_cells",
+        case_name = case_name,
+        solver = solver,
+        cell_count = format_thousands(cell_count)
     )
 }
 
 pub fn generate_report_text(content: &ReportContent) -> String {
-    let mut text = String::from("ORION post-processing report\n");
+    let mut text = String::from(ui_text::tr!(
+        "post_processing.report.orion_post_processing_report"
+    ));
     text.push_str(&case_line(
         &content.case_name,
         &content.solver,
@@ -43,21 +47,31 @@ pub fn generate_report_text(content: &ReportContent) -> String {
     ));
     text.push('\n');
     text.push_str(&format!("{}\n", content.run_line));
-    text.push_str(&format!("Final time directory: {}\n", content.final_time));
+    text.push_str(&ui_text::tr!(
+        "post_processing.report.final_time_directory",
+        final_time = content.final_time
+    ));
     if content.converged {
-        text.push_str("Residuals converged.\n");
+        text.push_str(ui_text::tr!("post_processing.report.residuals_converged"));
     }
     match &content.cut_plane {
-        Some(plane) => text.push_str(&format!("Cut plane: {plane}\n")),
-        None => text.push_str("Cut plane: none added.\n"),
+        Some(plane) => text.push_str(&ui_text::tr!(
+            "post_processing.report.cut_plane",
+            plane = plane
+        )),
+        None => text.push_str(ui_text::tr!("post_processing.report.cut_plane_none_added")),
     }
-    text.push_str("Field summary (cell values; unweighted mean over cells):\n");
+    text.push_str(ui_text::tr!(
+        "post_processing.report.field_summary_cell_values_unweighted_mean"
+    ));
     for line in &content.field_summary {
         text.push_str(&format!("  {line}\n"));
     }
     match &content.point_readout {
         Some(line) => text.push_str(&format!("{line}\n")),
-        None => text.push_str("Point readout: no point picked on the cut plane.\n"),
+        None => text.push_str(ui_text::tr!(
+            "post_processing.report.point_readout_no_point_picked_on"
+        )),
     }
     text
 }

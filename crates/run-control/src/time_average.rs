@@ -22,20 +22,17 @@ pub struct TimeAverage {
 /// The average of `values` at `times` (ascending) from `start` to the last time.
 pub fn time_average(times: &[f64], values: &[f64], start: f64) -> Result<TimeAverage, String> {
     if times.len() != values.len() || times.len() < 2 {
-        return Err("the signal needs at least two samples. Run the case longer".into());
+        return Err(ui_text::tr!("run_control.time_average.the_signal_needs_at_least_two").into());
     }
     if times.windows(2).any(|w| w[1] <= w[0]) || values.iter().any(|v| !v.is_finite()) {
-        return Err(
-            "the signal's times do not increase or a value is not a number. Check the output \
-             files, then try again"
-                .into(),
-        );
+        return Err(ui_text::tr!("run_control.time_average.the_signal_s_times_do_not").into());
     }
     let end = times[times.len() - 1];
     if !start.is_finite() || start >= end {
-        return Err(format!(
-            "the averaging start {start} s is not before the last time {end} s. Choose an \
-             earlier start"
+        return Err(ui_text::tr!(
+            "run_control.time_average.the_averaging_start_s_is_not",
+            start = start,
+            end = end
         ));
     }
     // The piecewise-linear signal from `start` on.

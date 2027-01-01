@@ -1,0 +1,8 @@
+the_interface_level_of_rotating_zone = "The interface level of rotating zone {zone} must be from 1 to {MAX_INTERFACE_LEVEL}. Enter a level in that range."
+two_rotating_zones_are_named_give = "Two rotating zones are named {zone}. Give each zone its own name."
+rotating_zones_and_overlap_move_them = "Rotating zones {zone} and {zone2} overlap. Move them apart or make them smaller, so that each zone is surrounded by stationary cells."
+could_not_be_written_check_that = "{rel} could not be written ({kind}). Check that the project folder is writable and try again."
+no_ami_weights_in_the_log = "No AMI weights in the log. Run the solver with the rotating zones on, then check again."
+within_1_0_01 = "within 1 ± 0.01"
+outside_1_0_01 = "{outside} outside 1 ± 0.01"
+ami_weights_over_interface_updates_lowest = "AMI weights over {samples} interface updates: lowest {lowest}, highest {highest} ({outside})."

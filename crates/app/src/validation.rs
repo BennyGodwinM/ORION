@@ -16,6 +16,7 @@ pub const LIBRARY_TOML: &str = include_str!("../../../docs/verification/validati
 
 /// The header of the comparison table `orion validate` prints (tab-separated).
 pub const TABLE_HEADER: &str =
+    // not-ui-text: TSV header on stdout
     "case\tmeasured\tpublished\tdifference\ttolerance\tresult\tquantity\tcitation";
 
 /// How a tolerance is measured.
@@ -55,7 +56,7 @@ struct Library {
 pub fn parse_library(text: &str) -> Result<Vec<LibraryCase>, String> {
     toml::from_str::<Library>(text)
         .map(|l| l.case)
-        .map_err(|e| format!("the validation library could not be read ({e})"))
+        .map_err(|e| ui_text::tr!("validation.the_validation_library_could_not_be", e = e))
 }
 
 /// The library built into ORION.
@@ -89,7 +90,7 @@ pub fn compare(case: &LibraryCase, measured: f64) -> Comparison {
 pub fn table_row(case: &LibraryCase, comparison: &Comparison) -> String {
     let unit = match case.tolerance_unit {
         ToleranceUnit::Percent => "%",
-        ToleranceUnit::Degree => " deg",
+        ToleranceUnit::Degree => ui_text::tr!("validation.deg"),
     };
     format!(
         "{}\t{:.6}\t{}\t{:+.2}{unit}\t{}{unit}\t{}\t{}\t{}",
@@ -117,7 +118,13 @@ fn run_program(
     argv.push(wsl2_bridge::windows_to_wsl_path(case).map_err(|e| e.to_string())?);
     backend
         .start(&installation.distribution, program, &argv)
-        .map_err(|e| format!("{program} could not start ({})", e.describe()))?;
+        .map_err(|e| {
+            ui_text::tr!(
+                "validation.could_not_start",
+                program = program,
+                describe = e.describe()
+            )
+        })?;
     let mut log = Vec::new();
     let exit = loop {
         log.extend(backend.poll_output());
@@ -130,8 +137,9 @@ fn run_program(
     let _ = std::fs::write(case.join(format!("log.{program}.post")), log.join("\n"));
     match exit {
         Ok(0) => Ok(()),
-        _ => Err(format!(
-            "{program} failed after the run. Open log.{program}.post in the case folder"
+        _ => Err(ui_text::tr!(
+            "validation.failed_after_the_run_open_log",
+            program = program
         )),
     }
 }
@@ -144,39 +152,49 @@ pub fn run_case(
     make_backend: &dyn Fn() -> Box<dyn Backend + Send>,
 ) -> Result<f64, String> {
     if std::fs::read_dir(dir).is_ok_and(|mut entries| entries.next().is_some()) {
-        return Err(format!(
-            "the folder for case {} is not empty. Choose another folder with --into",
-            case.id
+        return Err(ui_text::tr!(
+            "validation.the_folder_for_case_is_not",
+            id = case.id
         ));
     }
-    std::fs::create_dir_all(dir).map_err(|e| {
-        format!("the case folder could not be made ({e}). Choose a writable folder with --into")
-    })?;
+    std::fs::create_dir_all(dir)
+        .map_err(|e| ui_text::tr!("validation.the_case_folder_could_not_be", e = e))?;
     cases::write_case(&case.kind, dir)?;
     let cancelled = AtomicBool::new(false);
 
-    eprintln!("{}: meshing", case.id);
+    eprintln!("{}", ui_text::tr!("validation.meshing", id = case.id));
     let mut mesher = make_backend();
     let mesh =
         meshing::runner::run_block_mesh_sequence(&mut *mesher, installation, dir, &cancelled);
     let _ = std::fs::write(dir.join("mesh.log"), &mesh.log_text);
     if let Some(stage) = mesh.stage_failed {
-        return Err(format!(
-            "meshing failed at {}. Open mesh.log in the case folder",
-            stage.program()
+        return Err(ui_text::tr!(
+            "validation.meshing_failed_at_open_mesh_log",
+            program = stage.program()
         ));
     }
 
-    eprintln!("{}: solving with {}", case.id, case.solver);
-    let mut session = RunSession::start(installation, dir, make_backend(), 1)
-        .map_err(|e| format!("the solver could not start ({})", e.describe()))?;
+    eprintln!(
+        "{}",
+        ui_text::tr!(
+            "validation.solving_with",
+            id = case.id,
+            solver = case.solver
+        )
+    );
+    let mut session = RunSession::start(installation, dir, make_backend(), 1).map_err(|e| {
+        ui_text::tr!(
+            "validation.the_solver_could_not_start",
+            describe = e.describe()
+        )
+    })?;
     while session.status == RunStatus::Running {
         session.poll();
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
     let _ = std::fs::write(dir.join("run.log"), session.log_text());
     if !matches!(session.status, RunStatus::Converged | RunStatus::Finished) {
-        return Err("the solver run failed. Open run.log in the case folder".to_string());
+        return Err(ui_text::tr!("validation.the_solver_run_failed_open_run").to_string());
     }
 
     if let Some((program, args)) = cases::post_process(&case.kind) {
@@ -210,7 +228,11 @@ pub fn select(library: &[LibraryCase], selection: &Selection) -> Result<Vec<Libr
             .map(|c| vec![c.clone()])
             .ok_or_else(|| {
                 let ids: Vec<&str> = library.iter().map(|c| c.id.as_str()).collect();
-                format!("unknown case '{id}'. Use one of {}", ids.join(", "))
+                ui_text::tr!(
+                    "validation.unknown_case_use_one_of",
+                    id = id,
+                    ids = ids.join(", ")
+                )
             }),
     }
 }
@@ -234,17 +256,24 @@ pub fn run_library(
             Err(why) => {
                 failed += 1;
                 println!(
+                    // not-ui-text: TSV result row on stdout
                     "{}\t-\t{}\t-\t{}\tERROR\t{}\t{}",
                     case.id, case.published, case.tolerance, case.quantity, case.citation
                 );
-                eprintln!("Error: {}: {why}.", case.id);
+                eprintln!(
+                    "{}",
+                    ui_text::tr!("validation.error", id = case.id, why = why)
+                );
             }
         }
     }
     eprintln!(
-        "validate: {} of {} cases within tolerance",
-        chosen.len() - failed,
-        chosen.len()
+        "{}",
+        ui_text::tr!(
+            "validation.validate_of_cases_within_tolerance",
+            failed = chosen.len() - failed,
+            chosen = chosen.len()
+        )
     );
     failed
 }

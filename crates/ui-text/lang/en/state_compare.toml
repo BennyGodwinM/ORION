@@ -1,0 +1,8 @@
+not_set = "(not set)"
+only_in_the_second_run = "Only in the second run"
+only_in_the_first_run = "Only in the first run"
+differs = "Differs"
+could_not_be_read_from_the = "{path} could not be read from the project's store ({e})"
+only_the_first_of_changed_lines = "Only the first {MAX_LINE_ROWS} of {rows} changed lines are shown."
+the_file_is_too_long_to = "The file is too long to compare line by line."
+the_file_is_not_text_so = "The file is not text, so its lines are not compared."

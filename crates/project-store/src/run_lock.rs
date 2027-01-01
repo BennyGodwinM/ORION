@@ -16,7 +16,11 @@ pub struct RunLockedError;
 
 impl std::fmt::Display for RunLockedError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "this run is locked")
+        write!(
+            f,
+            "{}",
+            ui_text::tr!("project_store.run_lock.this_run_is_locked")
+        )
     }
 }
 

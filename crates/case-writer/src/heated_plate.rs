@@ -85,16 +85,15 @@ impl HeatedPlateSpec {
         .all(pos)
         {
             out.push(
-                "Thicknesses, conductivities, density, Cp and the cold temperature must be \
-                 positive. Enter SI values, for example 0.01 m and 1 W/(m K)."
+                ui_text::tr!("case_writer.heated_plate.thicknesses_conductivities_density_cp_and")
                     .into(),
             );
         }
         if !self.heat_flux_w_m2.is_finite() {
-            out.push("The heat flux must be a number in W/m^2, for example 1000.".into());
+            out.push(ui_text::tr!("case_writer.heated_plate.the_heat_flux_must_be_a").into());
         }
         if self.solid_cells < 4 || self.fluid_cells < 4 || self.iterations == 0 {
-            out.push("Use at least 4 cells across each layer and at least 1 iteration.".into());
+            out.push(ui_text::tr!("case_writer.heated_plate.use_at_least_4_cells_across").into());
         }
         out
     }
@@ -135,12 +134,14 @@ pub fn write_heated_plate(dir: &Path, spec: &HeatedPlateSpec) -> Result<(), Vec<
          \x20   top {{ type fixedValue; value uniform {tc}; }}\n\
          \x20   fluid_to_solid {{ type compressible::turbulentTemperatureCoupledBaffleMixed; Tnbr T; kappaMethod fluidThermo; value uniform {t0}; }}\n"
     ));
+    // not-ui-text-block: OpenFOAM field file
     let fluid_walls = |wall: &str| {
         format!(
             "    bottom {{ {wall} }}\n    top {{ {wall} }}\n    fluid_to_solid {{ {wall} }}\n{empty}"
         )
     };
     let p = 1e5;
+    // not-ui-text-block: OpenFOAM case files
     let files: Vec<(&str, &str, String)> = vec![
         (
             "system/blockMeshDict",
@@ -268,8 +269,10 @@ pub fn write_heated_plate(dir: &Path, spec: &HeatedPlateSpec) -> Result<(), Vec<
                 )
             })
             .map_err(|e| {
-                vec![format!(
-                    "Could not write {rel} ({e}). Choose a folder you can write to."
+                vec![ui_text::tr!(
+                    "case_writer.heated_plate.could_not_write_choose_a_folder",
+                    rel = rel,
+                    e = e
                 )]
             })?;
     }
@@ -281,30 +284,41 @@ pub fn write_heated_plate(dir: &Path, spec: &HeatedPlateSpec) -> Result<(), Vec<
 pub fn plate_temperatures(dir: &Path, time: &str) -> Result<(f64, f64), String> {
     let path = dir.join(time).join("solid").join("T");
     let text = std::fs::read_to_string(&path).map_err(|e| {
-        format!(
-            "Could not read {time}/solid/T ({e}). Run chtMultiRegionSimpleFoam in the case first."
+        ui_text::tr!(
+            "case_writer.heated_plate.could_not_read_solid_t_run",
+            time = time,
+            e = e
         )
     })?;
     let patch_value = |name: &str| -> Result<f64, String> {
-        let b = text.find("boundaryField").ok_or("T has no boundaryField")?;
+        let b = text.find("boundaryField").ok_or(ui_text::tr!(
+            "case_writer.heated_plate.t_has_no_boundaryfield"
+        ))?;
         let start = text[b..]
             .find(&format!("{name}\n"))
             .map(|i| b + i)
-            .ok_or(format!("T has no {name} patch"))?;
+            .ok_or(ui_text::tr!(
+                "case_writer.heated_plate.t_has_no_patch",
+                name = name
+            ))?;
         let block = &text[start..];
         let end = block.find('}').unwrap_or(block.len());
         let line = block[..end]
             .lines()
             .map(str::trim)
             .find(|l| l.starts_with("value "))
-            .ok_or(format!("{name} has no value"))?;
+            .ok_or(ui_text::tr!(
+                "case_writer.heated_plate.has_no_value",
+                name = name
+            ))?;
         let rest = line["value".len()..].trim_start();
         let rest = rest.strip_prefix("uniform").unwrap_or(rest).trim_start();
         rest.split(|c: char| c.is_whitespace() || c == ';')
             .find(|s| !s.is_empty())
             .and_then(|s| s.parse().ok())
-            .ok_or(format!(
-                "{name} value is not a single number. Keep the plate one cell wide."
+            .ok_or(ui_text::tr!(
+                "case_writer.heated_plate.value_is_not_a_single_number",
+                name = name
             ))
     };
     Ok((patch_value("solid_to_fluid")?, patch_value("bottom")?))

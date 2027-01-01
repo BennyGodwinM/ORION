@@ -1,0 +1,5 @@
+the_case_has_no_open_patch = "The case has no open patch '{outlet}'."
+the_case_has_no_open_patch_2 = "The case has no open patch '{inlet}'."
+line_of_the_reference_curve_is = "Line {i} of the reference curve is not two numbers (flow, pressure rise). Fix the line and try again."
+the_reference_curve_needs_at_least = "The reference curve needs at least 2 rows of flow and pressure rise."
+no_computed_point_lies_inside_the = "No computed point lies inside the reference curve's flow range. Run flow rates the reference covers."

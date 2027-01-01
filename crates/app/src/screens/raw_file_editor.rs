@@ -73,8 +73,9 @@ impl RawFileEditor {
             Ok(()) => {
                 self.error = None;
                 self.loaded = self.text.clone();
-                self.saved_note = Some(format!(
-                    "Saved. Solve writes your edit of {path} in place of the generated file."
+                self.saved_note = Some(ui_text::tr!(
+                    "raw_file_editor.saved_solve_writes_your_edit_of",
+                    path = path
                 ));
                 RawEditAction::Save {
                     path,
@@ -82,8 +83,9 @@ impl RawFileEditor {
                 }
             }
             Err(e) => {
-                self.error = Some(format!(
-                    "Not saved: {e} Fix that line, then click Save edit again."
+                self.error = Some(ui_text::tr!(
+                    "raw_file_editor.not_saved_fix_that_line_then",
+                    e = e
                 ));
                 self.saved_note = None;
                 RawEditAction::None
@@ -100,16 +102,16 @@ impl RawFileEditor {
         unit: Option<LengthUnit>,
     ) -> RawEditAction {
         let mut action = RawEditAction::None;
-        let header = egui::CollapsingHeader::new("Generated files (preview and edit)") // group-ok: open state is set by the screen
+        let title = ui_text::tr!("raw_file_editor.generated_files_preview_and_edit");
+        let header = egui::CollapsingHeader::new(title) // group-ok: open state is set by the screen
             .open(Some(self.open))
             .show(ui, |ui| {
                 let generated = match case_writer::dict_writer::generated_files(wizard, unit) {
                     Ok(files) => files,
                     Err(_) => {
-                        ui.label(
-                            "The files can be previewed once every step is valid. Go Back and \
-                             fix the fields listed below.",
-                        );
+                        ui.label(ui_text::tr!(
+                            "raw_file_editor.the_files_can_be_previewed_once"
+                        ));
                         return;
                     }
                 };
@@ -124,13 +126,15 @@ impl RawFileEditor {
                     for (path, _) in &generated {
                         let edited = wizard.raw_overrides.contains_key(*path);
                         let label = if edited {
-                            format!("{path} (edited)")
+                            ui_text::tr!("raw_file_editor.edited", path = path)
                         } else {
                             path.to_string()
                         };
                         let selected = self.selected.as_deref() == Some(*path);
                         if crate::widgets::selectable::selectable_label(ui, selected, label)
-                            .on_hover_text("Open this file in the editor")
+                            .on_hover_text(ui_text::tr!(
+                                "raw_file_editor.open_this_file_in_the_editor"
+                            ))
                             .clicked()
                             && !selected
                         {
@@ -141,7 +145,7 @@ impl RawFileEditor {
                 let Some(path) = self.selected.clone() else {
                     return;
                 };
-                let label = ui.label(format!("Raw text of {path}"));
+                let label = ui.label(ui_text::tr!("raw_file_editor.raw_text_of", path = path));
                 let response = egui::ScrollArea::vertical()
                     .max_height(320.0)
                     .id_source("raw_file_editor_scroll")
@@ -166,10 +170,16 @@ impl RawFileEditor {
                     ui.label(note);
                 }
                 if self.text != self.loaded {
-                    ui.label("Unsaved changes.");
+                    ui.label(ui_text::tr!("raw_file_editor.unsaved_changes"));
                 }
                 ui.horizontal(|ui| {
-                    if tool_button::action_button(ui, Icon::Save, "Save edit").clicked() {
+                    if tool_button::action_button(
+                        ui,
+                        Icon::Save,
+                        ui_text::tr!("raw_file_editor.save_edit"),
+                    )
+                    .clicked()
+                    {
                         action = self.try_save();
                         if self.error.is_some() {
                             response.request_focus();
@@ -179,7 +189,7 @@ impl RawFileEditor {
                     if crate::widgets::skippable::add_enabled_skippable(
                         ui,
                         edited || self.text != self.loaded,
-                        egui::Button::new("Revert to generated"),
+                        egui::Button::new(ui_text::tr!("raw_file_editor.revert_to_generated")),
                     )
                     .clicked()
                     {

@@ -36,9 +36,11 @@ pub enum ParameterGroup {
 impl ParameterGroup {
     pub fn label(self) -> &'static str {
         match self {
-            ParameterGroup::FlowCondition => "Flow condition",
-            ParameterGroup::Angle => "Angle",
-            ParameterGroup::ControlSurface => "Control surface deflection",
+            ParameterGroup::FlowCondition => ui_text::tr!("study.parameters.flow_condition"),
+            ParameterGroup::Angle => ui_text::tr!("study.parameters.angle"),
+            ParameterGroup::ControlSurface => {
+                ui_text::tr!("study.parameters.control_surface_deflection")
+            }
         }
     }
 }
@@ -61,18 +63,18 @@ impl ParameterKind {
 
     pub fn label(self) -> &'static str {
         match self {
-            ParameterKind::Velocity => "Velocity",
-            ParameterKind::Mach => "Mach number",
-            ParameterKind::Altitude => "Altitude",
-            ParameterKind::Alpha => "Angle of attack (alpha)",
-            ParameterKind::Beta => "Sideslip (beta)",
-            ParameterKind::Gamma => "Roll (gamma)",
-            ParameterKind::Aileron => "Aileron deflection",
-            ParameterKind::Flap => "Flap deflection",
-            ParameterKind::Elevator => "Elevator deflection",
-            ParameterKind::Rudder => "Rudder deflection",
-            ParameterKind::Gear => "Gear deflection",
-            ParameterKind::BladePitch => "Blade pitch (collective)",
+            ParameterKind::Velocity => ui_text::tr!("study.parameters.velocity"),
+            ParameterKind::Mach => ui_text::tr!("study.parameters.mach_number"),
+            ParameterKind::Altitude => ui_text::tr!("study.parameters.altitude"),
+            ParameterKind::Alpha => ui_text::tr!("study.parameters.angle_of_attack_alpha"),
+            ParameterKind::Beta => ui_text::tr!("study.parameters.sideslip_beta"),
+            ParameterKind::Gamma => ui_text::tr!("study.parameters.roll_gamma"),
+            ParameterKind::Aileron => ui_text::tr!("study.parameters.aileron_deflection"),
+            ParameterKind::Flap => ui_text::tr!("study.parameters.flap_deflection"),
+            ParameterKind::Elevator => ui_text::tr!("study.parameters.elevator_deflection"),
+            ParameterKind::Rudder => ui_text::tr!("study.parameters.rudder_deflection"),
+            ParameterKind::Gear => ui_text::tr!("study.parameters.gear_deflection"),
+            ParameterKind::BladePitch => ui_text::tr!("study.parameters.blade_pitch_collective"),
         }
     }
 
@@ -250,25 +252,28 @@ impl Parameter {
             "" => String::new(),
             u => format!(" {u}"),
         };
-        format!(
-            "{} to {}{unit}",
-            format_number(self.min),
-            format_number(self.max)
+        ui_text::tr!(
+            "study.parameters.to",
+            format_number = format_number(self.min),
+            format_number2 = format_number(self.max),
+            unit = unit
         )
     }
 
     /// Why `value` is not valid for this parameter (with the fix), or `None`.
     pub fn value_problem(&self, value: f64) -> Option<String> {
         if !value.is_finite() {
-            return Some(format!("{} must be a number.", self.name));
+            return Some(ui_text::tr!(
+                "study.parameters.must_be_a_number",
+                value = self.name
+            ));
         }
         (value < self.min || value > self.max).then(|| {
-            format!(
-                "{} = {} is outside its range of {}. Enter a value in the range or widen the \
-                 range.",
-                self.name,
-                self.kind.with_unit(value),
-                self.range_text()
+            ui_text::tr!(
+                "study.parameters.is_outside_its_range_of_enter",
+                value = self.name,
+                value2 = self.kind.with_unit(value),
+                range_text = self.range_text()
             )
         })
     }
@@ -283,20 +288,21 @@ pub fn name_problem(name: &str) -> Option<String> {
         .next()
         .is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
     if name.is_empty() {
-        return Some("Enter a name for the parameter.".to_string());
+        return Some(ui_text::tr!("study.parameters.enter_a_name_for_the_parameter").to_string());
     }
     if !first_ok || !chars.all(|c| c.is_ascii_alphanumeric() || c == '_') {
-        return Some(format!(
-            "'{name}' is not a usable parameter name. Start with a letter and use only letters, \
-             digits and '_' (expressions read it by name)."
+        return Some(ui_text::tr!(
+            "study.parameters.is_not_a_usable_parameter_name",
+            name = name
         ));
     }
     if name.len() > 40 {
-        return Some("A parameter name can be at most 40 characters.".to_string());
+        return Some(ui_text::tr!("study.parameters.a_parameter_name_can_be_at").to_string());
     }
     if is_reserved(name) {
-        return Some(format!(
-            "'{name}' is the name of a function in expressions. Choose another name."
+        return Some(ui_text::tr!(
+            "study.parameters.is_the_name_of_a_function",
+            name = name
         ));
     }
     None
@@ -334,9 +340,9 @@ impl ParameterSet {
             .iter()
             .any(|p| p.name.eq_ignore_ascii_case(&parameter.name))
         {
-            return Err(format!(
-                "A parameter named '{}' already exists. Choose another name.",
-                parameter.name
+            return Err(ui_text::tr!(
+                "study.parameters.a_parameter_named_already_exists_choose",
+                parameter = parameter.name
             ));
         }
         check_one(&parameter)?;
@@ -363,16 +369,19 @@ impl ParameterSet {
             .map(|p| p.name.as_str())
             .collect();
         if !readers.is_empty() {
-            return Err(format!(
-                "'{name}' is used in the expression of {}. Change that expression first.",
-                readers.join(", ")
+            return Err(ui_text::tr!(
+                "study.parameters.is_used_in_the_expression_of",
+                name = name,
+                readers = readers.join(", ")
             ));
         }
         let index = self
             .parameters
             .iter()
             .position(|p| p.name == name)
-            .ok_or_else(|| format!("There is no parameter named '{name}'."))?;
+            .ok_or_else(|| {
+                ui_text::tr!("study.parameters.there_is_no_parameter_named", name = name)
+            })?;
         Ok(self.parameters.remove(index))
     }
 
@@ -392,20 +401,28 @@ impl ParameterSet {
     ) -> Result<BTreeMap<String, f64>, String> {
         for name in overrides.keys() {
             let Some(p) = self.get(name) else {
-                return Err(format!("There is no parameter named '{name}'."));
+                return Err(ui_text::tr!(
+                    "study.parameters.there_is_no_parameter_named",
+                    name = name
+                ));
             };
             if p.expression.is_some() {
-                return Err(format!(
-                    "{name} is set by its expression, so a study cannot vary it. Vary the \
-                     parameters it reads instead."
+                return Err(ui_text::tr!(
+                    "study.parameters.is_set_by_its_expression_so",
+                    name = name
                 ));
             }
         }
         let mut parsed: BTreeMap<&str, Expr> = BTreeMap::new();
         for p in &self.parameters {
             if let Some(text) = &p.expression {
-                let expr = Expr::parse(text)
-                    .map_err(|e| format!("The expression of {} is not valid: {e}.", p.name))?;
+                let expr = Expr::parse(text).map_err(|e| {
+                    ui_text::tr!(
+                        "study.parameters.the_expression_of_is_not_valid",
+                        p = p.name,
+                        e = e
+                    )
+                })?;
                 parsed.insert(p.name.as_str(), expr);
             }
         }
@@ -425,16 +442,15 @@ impl ParameterSet {
             if let Some(start) = path.iter().position(|n| n == name) {
                 let mut cycle: Vec<&str> = path[start..].iter().map(String::as_str).collect();
                 cycle.push(name);
-                return Err(format!(
-                    "The expressions refer to each other in a circle ({}). Replace one of them \
-                     with a value.",
-                    cycle.join(" -> ")
+                return Err(ui_text::tr!(
+                    "study.parameters.the_expressions_refer_to_each_other",
+                    cycle = cycle.join(" -> ")
                 ));
             }
             let Some(p) = set.get(name) else {
-                return Err(format!(
-                    "An expression uses '{name}', but there is no parameter of that name. \
-                     Check the spelling or add the parameter."
+                return Err(ui_text::tr!(
+                    "study.parameters.an_expression_uses_but_there_is",
+                    name = name
                 ));
             };
             let value = match parsed.get(name) {
@@ -448,7 +464,11 @@ impl ParameterSet {
                     }
                     path.pop();
                     expr.eval(&|n| inputs.get(n).copied()).map_err(|e| {
-                        format!("The expression of {name} cannot be worked out: {e}.")
+                        ui_text::tr!(
+                            "study.parameters.the_expression_of_cannot_be_worked",
+                            name = name,
+                            e = e
+                        )
                     })?
                 }
             };
@@ -477,39 +497,44 @@ impl ParameterSet {
 pub fn check_one(p: &Parameter) -> Result<(), String> {
     let (lo, hi) = p.kind.limits();
     if !(p.min.is_finite() && p.max.is_finite()) || p.min >= p.max {
-        return Err(format!(
-            "The range of {} must have its lowest value below its highest.",
-            p.name
+        return Err(ui_text::tr!(
+            "study.parameters.the_range_of_must_have_its",
+            p = p.name
         ));
     }
     if p.min < lo || p.max > hi {
-        return Err(format!(
-            "The range of {} goes past what a {} can be ({} to {}). Narrow the range.",
-            p.name,
-            p.kind.label().to_lowercase(),
-            p.kind.with_unit(lo),
-            p.kind.with_unit(hi)
+        return Err(ui_text::tr!(
+            "study.parameters.the_range_of_goes_past_what",
+            p = p.name,
+            label = p.kind.label().to_lowercase(),
+            lo = p.kind.with_unit(lo),
+            hi = p.kind.with_unit(hi)
         ));
     }
     if let Some(h) = &p.hinge {
         let len = h.axis.iter().map(|c| c * c).sum::<f64>().sqrt();
         if !(len.is_finite() && len > 1e-12) || h.point_m.iter().any(|c| !c.is_finite()) {
-            return Err(format!(
-                "The hinge axis of {} has no direction. Enter a direction such as 0 1 0.",
-                p.name
+            return Err(ui_text::tr!(
+                "study.parameters.the_hinge_axis_of_has_no",
+                p = p.name
             ));
         }
         if h.patch.trim().is_empty() {
-            return Err(format!(
-                "The hinge of {} has no surface. Choose the patch the control surface is.",
-                p.name
+            return Err(ui_text::tr!(
+                "study.parameters.the_hinge_of_has_no_surface",
+                p = p.name
             ));
         }
     }
     match &p.expression {
         Some(text) => {
-            Expr::parse(text)
-                .map_err(|e| format!("The expression of {} is not valid: {e}.", p.name))?;
+            Expr::parse(text).map_err(|e| {
+                ui_text::tr!(
+                    "study.parameters.the_expression_of_is_not_valid",
+                    p = p.name,
+                    e = e
+                )
+            })?;
         }
         None => {
             if let Some(problem) = p.value_problem(p.value) {

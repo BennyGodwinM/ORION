@@ -35,7 +35,11 @@ impl PhysicalTimeScale {
         let ok = |v: f64| v.is_finite() && v > 0.0;
         (ok(length_m) && ok(speed_mps)).then(|| Self {
             seconds: length_m / speed_mps,
-            source: format!("lRef {length_m} m / magUInf {speed_mps} m/s"),
+            source: ui_text::tr!(
+                "run_control.time_step_report.lref_m_maguinf_m_s",
+                length_m = length_m,
+                speed_mps = speed_mps
+            ),
         })
     }
 
@@ -179,18 +183,15 @@ impl TimeStepReport {
     pub fn warnings(&self) -> Vec<String> {
         let mut out = Vec::new();
         if self.max_courant > self.courant_limit {
-            out.push(format!(
-                "Warning: the maximum Courant number {} (at time {}) is above the limit {}. \
-                 Reduce the time step, or set adjustTimeStep with maxCo {} in Case Setup, and \
-                 run again.",
-                self.max_courant,
-                if self.max_courant_time.is_empty() {
+            out.push(ui_text::tr!(
+                "run_control.time_step_report.warning_the_maximum_courant_number_at",
+                max_courant = self.max_courant,
+                max_courant_time = if self.max_courant_time.is_empty() {
                     "unknown"
                 } else {
                     &self.max_courant_time
                 },
-                self.courant_limit,
-                self.courant_limit
+                courant_limit = self.courant_limit
             ));
         }
         if self.time_step_too_large() == Some(true) {
@@ -199,13 +200,13 @@ impl TimeStepReport {
                 .time_scale
                 .as_ref()
                 .expect("checked by time_step_too_large");
-            out.push(format!(
-                "Warning: the time step {largest} s is larger than 1/{} of the smallest physical \
-                 time scale {:.4e} s ({}). Set the time step to {:.3e} s or less and run again.",
-                STEPS_PER_TIME_SCALE,
-                scale.seconds,
-                scale.source,
-                scale.seconds / STEPS_PER_TIME_SCALE
+            out.push(ui_text::tr!(
+                "run_control.time_step_report.warning_the_time_step_s_is",
+                largest = largest,
+                value = STEPS_PER_TIME_SCALE,
+                seconds = format!("{:.4e}", scale.seconds),
+                source = scale.source,
+                seconds2 = format!("{:.3e}", scale.seconds / STEPS_PER_TIME_SCALE)
             ));
         }
         out
@@ -213,39 +214,53 @@ impl TimeStepReport {
 
     /// The report's text, first line the heading.
     pub fn lines(&self) -> Vec<String> {
-        let mut lines = vec![format!("Time-step check ({} time steps)", self.steps)];
-        lines.push(format!(
-            "  Courant number: maximum {} at time {}, mean {:.6}",
-            self.max_courant,
-            if self.max_courant_time.is_empty() {
+        let mut lines = vec![ui_text::tr!(
+            "run_control.time_step_report.time_step_check_time_steps",
+            steps = self.steps
+        )];
+        lines.push(ui_text::tr!(
+            "run_control.time_step_report.courant_number_maximum_at_time_mean",
+            max_courant = self.max_courant,
+            max_courant_time = if self.max_courant_time.is_empty() {
                 "unknown"
             } else {
                 &self.max_courant_time
             },
-            self.mean_courant
+            mean_courant = format!("{:.6}", self.mean_courant)
         ));
         match self.delta_t_range {
-            Some((lo, hi)) if lo == hi => lines.push(format!("  time step: {lo} s")),
-            Some((lo, hi)) => lines.push(format!("  time step: {lo} s to {hi} s")),
-            None => lines.push("  time step: not printed by the solver".to_string()),
+            Some((lo, hi)) if lo == hi => lines.push(ui_text::tr!(
+                "run_control.time_step_report.time_step_s",
+                lo = lo
+            )),
+            Some((lo, hi)) => lines.push(ui_text::tr!(
+                "run_control.time_step_report.time_step_s_to_s",
+                lo = lo,
+                hi = hi
+            )),
+            None => lines.push(
+                ui_text::tr!("run_control.time_step_report.time_step_not_printed_by_the")
+                    .to_string(),
+            ),
         }
         match (&self.time_scale, self.delta_t_range) {
-            (Some(scale), Some((_, hi))) => lines.push(format!(
-                "  smallest physical time scale: {:.4e} s ({}), {:.1} time steps per scale \
-                 (at least {} needed)",
-                scale.seconds,
-                scale.source,
-                scale.seconds / hi,
-                STEPS_PER_TIME_SCALE
+            (Some(scale), Some((_, hi))) => lines.push(ui_text::tr!(
+                "run_control.time_step_report.smallest_physical_time_scale_s_time",
+                seconds = format!("{:.4e}", scale.seconds),
+                source = scale.source,
+                hi = format!("{:.1}", scale.seconds / hi),
+                value = STEPS_PER_TIME_SCALE
             )),
-            (Some(scale), None) => lines.push(format!(
-                "  smallest physical time scale: {:.4e} s ({})",
-                scale.seconds, scale.source
+            (Some(scale), None) => lines.push(ui_text::tr!(
+                "run_control.time_step_report.smallest_physical_time_scale_s",
+                seconds = format!("{:.4e}", scale.seconds),
+                source = scale.source
             )),
             (None, _) => lines.push(
-                "  smallest physical time scale: unknown. Turn on force coefficients in Case \
-                 Setup (reference length and speed) to have the time step checked against it."
-                    .to_string(),
+                ui_text::tr!(
+                    "run_control.time_step_report.smallest_physical_time_scale_unknown_turn"
+                )
+                .to_string(),
             ),
         }
         for w in self.warnings() {

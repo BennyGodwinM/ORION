@@ -1,0 +1,1 @@
+patch_name_is_not_a_valid = "patch name '{patch}' is not a valid OpenFOAM word"

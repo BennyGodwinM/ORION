@@ -65,13 +65,17 @@ impl CoeffColumns {
             .strip_prefix('#')?
             .split_whitespace()
             .collect();
+        // not-ui-text: matched against the coefficient file header
         if names.first() != Some(&"Time") {
             return None;
         }
         let at = |name: &str| names.iter().position(|n| *n == name);
         Some(Self {
+            // not-ui-text: matched against the coefficient file header
             cd: at("Cd")?,
+            // not-ui-text: matched against the coefficient file header
             cl: at("Cl")?,
+            // not-ui-text: matched against the coefficient file header
             cm: at("CmPitch").or_else(|| at("Cm"))?,
         })
     }
@@ -372,8 +376,11 @@ pub enum MonitoredQuantity {
 impl MonitoredQuantity {
     pub fn label(&self) -> &'static str {
         match self {
+            // not-ui-text: coefficient symbol used as a series name
             MonitoredQuantity::Cl => "Cl",
+            // not-ui-text: coefficient symbol used as a series name
             MonitoredQuantity::Cd => "Cd",
+            // not-ui-text: coefficient symbol used as a series name
             MonitoredQuantity::Cm => "Cm",
         }
     }

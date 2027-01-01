@@ -27,23 +27,22 @@ use meshing::resolution_defaults::{default_base_cell_size, default_surface_level
 use std::path::PathBuf;
 
 /// The line naming the near-surface refinement added for the surface levels.
-pub const NEAR_SURFACE_LABEL: &str =
-    "Near-surface refinement (added automatically so the surface levels are reached)";
+pub const NEAR_SURFACE_LABEL: ui_text::Text = ui_text::text!("mesh_resolution.near_surface_label");
 
 /// The zones list's empty state.
-pub const ZONES_EMPTY_TEXT: &str =
-    "No refinement zones. Click Add Zone to refine a box, sphere, cylinder, or closed surface.";
+pub const ZONES_EMPTY_TEXT: ui_text::Text = ui_text::text!("mesh_resolution.zones_empty_text");
 
 /// TOR-02-uCWaKpo: the label next to a value that is still the geometry-derived default.
 /// MSH-30: the blade preset button's caption.
-pub const BLADE_PRESET_LABEL: &str = "Apply blade preset";
+pub const BLADE_PRESET_LABEL: ui_text::Text = ui_text::text!("mesh_resolution.blade_preset_label");
 /// MSH-30: said when no patch is named like a blade.
-pub const BLADE_PRESET_NONE: &str = "No surface is named like a blade (blade, rotor, propeller, fan, impeller or turbine in its name), so nothing changed. Name the blade patches on the Geometry Workspace, then apply the preset again.";
+pub const BLADE_PRESET_NONE: ui_text::Text = ui_text::text!("mesh_resolution.blade_preset_none");
 /// MSH-08: the switch that draws the base grid in the view.
-pub const BASE_GRID_SWITCH_LABEL: &str = "Preview the base grid in the view";
+pub const BASE_GRID_SWITCH_LABEL: ui_text::Text =
+    ui_text::text!("mesh_resolution.base_grid_switch_label");
 /// MSH-08: the name of the base grid's outline group.
-pub const BASE_GRID_OUTLINE: &str = "Base grid";
-pub const DERIVED_LABEL: &str = "Derived from the geometry (default)";
+pub const BASE_GRID_OUTLINE: ui_text::Text = ui_text::text!("mesh_resolution.base_grid_outline");
+pub const DERIVED_LABEL: ui_text::Text = ui_text::text!("mesh_resolution.derived_label");
 
 /// Which input a problem is shown next to (and which takes focus).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -100,26 +99,49 @@ impl ZoneKind {
 
     pub fn label(self) -> &'static str {
         match self {
-            ZoneKind::Box => "Box",
-            ZoneKind::Sphere => "Sphere",
-            ZoneKind::Cylinder => "Cylinder",
-            ZoneKind::ClosedSurface => "Closed surface",
+            ZoneKind::Box => ui_text::tr!("mesh_resolution.box"),
+            ZoneKind::Sphere => ui_text::tr!("mesh_resolution.sphere"),
+            ZoneKind::Cylinder => ui_text::tr!("mesh_resolution.cylinder"),
+            ZoneKind::ClosedSurface => ui_text::tr!("mesh_resolution.closed_surface"),
         }
     }
 
     /// The labels of the zone's coordinate fields, in order.
-    fn coordinate_labels(self) -> &'static [&'static str] {
+    fn coordinate_labels(self) -> &'static [ui_text::Text] {
         match self {
-            ZoneKind::Box => &["Min X", "Min Y", "Min Z", "Max X", "Max Y", "Max Z"],
-            ZoneKind::Sphere => &["Centre X", "Centre Y", "Centre Z"],
-            ZoneKind::Cylinder => &[
-                "Axis start X",
-                "Axis start Y",
-                "Axis start Z",
-                "Axis end X",
-                "Axis end Y",
-                "Axis end Z",
-            ],
+            ZoneKind::Box => {
+                const {
+                    &[
+                        ui_text::text!("mesh_resolution.min_x"),
+                        ui_text::text!("mesh_resolution.min_y"),
+                        ui_text::text!("mesh_resolution.min_z"),
+                        ui_text::text!("mesh_resolution.max_x"),
+                        ui_text::text!("mesh_resolution.max_y"),
+                        ui_text::text!("mesh_resolution.max_z"),
+                    ]
+                }
+            }
+            ZoneKind::Sphere => {
+                const {
+                    &[
+                        ui_text::text!("mesh_resolution.centre_x"),
+                        ui_text::text!("mesh_resolution.centre_y"),
+                        ui_text::text!("mesh_resolution.centre_z"),
+                    ]
+                }
+            }
+            ZoneKind::Cylinder => {
+                const {
+                    &[
+                        ui_text::text!("mesh_resolution.axis_start_x"),
+                        ui_text::text!("mesh_resolution.axis_start_y"),
+                        ui_text::text!("mesh_resolution.axis_start_z"),
+                        ui_text::text!("mesh_resolution.axis_end_x"),
+                        ui_text::text!("mesh_resolution.axis_end_y"),
+                        ui_text::text!("mesh_resolution.axis_end_z"),
+                    ]
+                }
+            }
             ZoneKind::ClosedSurface => &[],
         }
     }
@@ -257,10 +279,10 @@ impl MeshSizeEstimate {
 
     /// "Estimated mesh: about 1,250,000 cells (before layers), about 2.5 GB of memory to mesh".
     pub fn text(&self) -> String {
-        format!(
-            "Estimated mesh: about {} cells before layers, about {:.1} GB of memory to mesh",
-            thousands(self.cells.round() as u64),
-            self.memory_gb.max(0.1)
+        ui_text::tr!(
+            "mesh_resolution.estimated_mesh_about_cells_before_layers",
+            u64 = thousands(self.cells.round() as u64),
+            memory_gb = format!("{:.1}", self.memory_gb.max(0.1))
         )
     }
 }
@@ -638,7 +660,9 @@ impl ResolutionPanel {
             return;
         }
         ui.checkbox(&mut self.show_base_grid, BASE_GRID_SWITCH_LABEL)
-            .on_hover_text("Draw the blockMesh background grid in the 3D view before meshing");
+            .on_hover_text(ui_text::tr!(
+                "mesh_resolution.draw_the_blockmesh_background_grid_in"
+            ));
         let Some((min, max, grid)) = self.base_grid() else {
             return;
         };
@@ -649,17 +673,16 @@ impl ResolutionPanel {
         let base = grid.setting;
         for row in &self.rows {
             if let Ok(level) = row.max.trim().parse::<u32>() {
-                ui.label(format!(
-                    "Surface {}: cells of {:.4} {unit} at level {level}",
-                    row.patch,
-                    meshing::preview::surface_cell_size(base, level)
+                ui.label(ui_text::tr!(
+                    "mesh_resolution.surface_cells_of_at_level",
+                    patch = row.patch,
+                    level = format!("{:.4}", meshing::preview::surface_cell_size(base, level)),
+                    unit = unit,
+                    level2 = level
                 ));
             }
         }
-        ui.weak(
-            "The grid lines are drawn on the three faces of the domain at its lowest corner; \
-             a finer grid draws every few lines. The geometry shown is the surface mesh.",
-        );
+        ui.weak(ui_text::tr!("mesh_resolution.the_grid_lines_are_drawn_on"));
     }
 
     /// MSH-18: the cell count and peak meshing memory expected before meshing, from the same
@@ -728,7 +751,7 @@ impl ResolutionPanel {
                 for k in 1..=count.min(meshing::refinement_shells::MAX_SHELLS) {
                     let distance = inner * ratio.powi(k as i32 - 1);
                     out.push((
-                        format!("Shell {k}"),
+                        ui_text::tr!("mesh_resolution.shell", k = k),
                         zo::shell_outline(ctx.body_min, ctx.body_max, distance),
                     ));
                 }
@@ -812,7 +835,7 @@ impl ResolutionPanel {
             let l = level(&b.level).ok_or_else(|| {
                 (
                     ResolutionField::BoxLevel(i),
-                    level_problem(&format!("Geometry box {}", i + 1)),
+                    level_problem(&ui_text::tr!("mesh_resolution.geometry_box", i = i + 1)),
                 )
             })?;
             geometry_box_levels.push((!b.is_default).then_some(l));
@@ -831,9 +854,9 @@ impl ResolutionPanel {
             let coords = coords.ok_or_else(|| {
                 (
                     ResolutionField::ZoneCoordinates(i),
-                    format!(
-                        "Coordinates of zone '{name}' must be numbers. Enter each coordinate as \
-                         a number."
+                    ui_text::tr!(
+                        "mesh_resolution.coordinates_of_zone_must_be_numbers",
+                        name = name
                     ),
                 )
             })?;
@@ -849,10 +872,7 @@ impl ResolutionPanel {
                     .ok_or_else(|| {
                         (
                             ResolutionField::ZoneRadius(i),
-                            format!(
-                                "Radius of zone '{name}' must be a number. Enter a positive \
-                                 radius."
-                            ),
+                            ui_text::tr!("mesh_resolution.radius_of_zone_must_be_a", name = name),
                         )
                     })?,
                 _ => 0.0,
@@ -876,9 +896,9 @@ impl ResolutionPanel {
                     source: draft.source.clone().ok_or_else(|| {
                         (
                             ResolutionField::Zone(i),
-                            format!(
-                                "Zone '{name}' has no surface file. Click Browse… to choose a \
-                                 closed STL surface."
+                            ui_text::tr!(
+                                "mesh_resolution.zone_has_no_surface_file_click",
+                                name = name
                             ),
                         )
                     })?,
@@ -982,47 +1002,52 @@ impl ResolutionPanel {
     pub fn history_description(settings: &MeshSettings, unit: &str) -> String {
         let tag = |derived: bool| {
             if derived {
-                "geometry-derived default"
+                ui_text::tr!("mesh_resolution.geometry_derived_default")
             } else {
-                "user value"
+                ui_text::tr!("mesh_resolution.user_value")
             }
         };
-        let mut parts = vec![format!(
-            "base cell size {} {unit} ({})",
-            settings
+        let mut parts = vec![ui_text::tr!(
+            "mesh_resolution.base_cell_size",
+            format_length = settings
                 .base_cell_size
                 .map(format_length)
                 .unwrap_or_default(),
-            tag(settings.base_cell_size_derived)
+            unit = unit,
+            base_cell_size_derived = tag(settings.base_cell_size_derived)
         )];
         for l in &settings.surface_levels {
-            parts.push(format!(
-                "'{}' Min level {} and Max level {} ({})",
-                display_patch(&l.patch),
-                l.min,
-                l.max,
-                tag(l.derived)
+            parts.push(ui_text::tr!(
+                "mesh_resolution.min_level_and_max_level",
+                patch = display_patch(&l.patch),
+                l = l.min,
+                l2 = l.max,
+                derived = tag(l.derived)
             ));
         }
         let shell = meshing::case_writer::near_surface_refinement(settings);
         if !shell.is_empty() {
-            parts.push(format!(
-                "near-surface refinement added automatically: {}",
-                shell_text(&shell, unit)
+            parts.push(ui_text::tr!(
+                "mesh_resolution.near_surface_refinement_added",
+                unit = shell_text(&shell, unit)
             ));
         }
         // Epic hjPfSiw (TOR-02-WZVw1wj): the shells the run used, or that they were off.
         parts.push(match settings.shells {
-            Some(s) => format!(
-                "Refinement shells: shell inner distance {} {unit}, growth ratio {}, {} shell{}",
-                format_length(s.inner_distance),
-                format_length(s.growth_ratio),
-                s.count,
-                if s.count == 1 { "" } else { "s" }
+            Some(s) => ui_text::tr!(
+                "mesh_resolution.refinement_shells_shell_inner_distance",
+                inner_distance = format_length(s.inner_distance),
+                unit = unit,
+                growth_ratio = format_length(s.growth_ratio),
+                s = s.count,
+                else_value = if s.count == 1 { "" } else { "s" }
             ),
-            None => "Refinement shells: off".to_string(),
+            None => ui_text::tr!("mesh_resolution.refinement_shells_off").to_string(),
         });
-        format!("Mesh run resolution: {}", parts.join("; "))
+        ui_text::tr!(
+            "mesh_resolution.mesh_run_resolution",
+            parts = parts.join("; ")
+        )
     }
 
     /// TOR-02-ejYjM26: the chord — the geometry's X extent, the definition the domain box
@@ -1074,17 +1099,19 @@ impl ResolutionPanel {
             .map(|(i, (distance, level))| {
                 let in_chords = chord.map(|c| {
                     let chords = (distance / c * 1000.0).round() / 1000.0;
-                    format!(
-                        " ({} chord{})",
-                        format_length(chords),
-                        if chords > 1.0 { "s" } else { "" }
+                    ui_text::tr!(
+                        "mesh_resolution.chord",
+                        chords = format_length(chords),
+                        else_value = if chords > 1.0 { "s" } else { "" }
                     )
                 });
-                format!(
-                    "Shell {}: within {} {unit}{}, level {level}",
-                    i + 1,
-                    format_length(*distance),
-                    in_chords.unwrap_or_default()
+                ui_text::tr!(
+                    "mesh_resolution.shell_within_level",
+                    i = i + 1,
+                    distance = format_length(*distance),
+                    unit = unit,
+                    in_chords = in_chords.unwrap_or_default(),
+                    level = level
                 )
             })
             .collect()
@@ -1158,9 +1185,12 @@ impl ResolutionPanel {
                     .desired_width(width),
             )
             .on_hover_text(if caption == "Level" {
-                "The refinement level here: each level halves the cell size".to_string()
+                ui_text::tr!("mesh_resolution.the_refinement_level_here_each_level").to_string()
             } else {
-                format!("{caption}: a number; a problem with it shows beside the field")
+                ui_text::tr!(
+                    "mesh_resolution.a_number_a_problem_with_it",
+                    caption = caption
+                )
             })
             .labelled_by(label.id);
         if focus == Some(field) {
@@ -1197,13 +1227,14 @@ impl ResolutionPanel {
         self.preset_note = Some(if blades + tips == 0 {
             BLADE_PRESET_NONE.to_string()
         } else {
-            format!(
-                "Blade preset set {blades} blade surface(s) to levels {} to {} and {tips} \
-                 tip(s) to levels {} to {}.",
-                meshing::blade_preset::BLADE_LEVELS.0,
-                meshing::blade_preset::BLADE_LEVELS.1,
-                meshing::blade_preset::TIP_LEVELS.0,
-                meshing::blade_preset::TIP_LEVELS.1,
+            ui_text::tr!(
+                "mesh_resolution.blade_preset_set_blade_surface_s",
+                blades = blades,
+                blade_preset = meshing::blade_preset::BLADE_LEVELS.0,
+                blade_preset2 = meshing::blade_preset::BLADE_LEVELS.1,
+                tips = tips,
+                blade_preset3 = meshing::blade_preset::TIP_LEVELS.0,
+                blade_preset4 = meshing::blade_preset::TIP_LEVELS.1
             )
         });
         blades + tips
@@ -1217,7 +1248,7 @@ impl ResolutionPanel {
         ui.horizontal_wrapped(|ui| {
             if Self::text_field(
                 ui,
-                &format!("Base cell size ({unit})"),
+                &ui_text::tr!("mesh_resolution.base_cell_size_2", unit = unit),
                 &mut self.base,
                 ResolutionField::Base,
                 focus,
@@ -1225,6 +1256,7 @@ impl ResolutionPanel {
             ) {
                 self.base_derived = false;
             }
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "mesh.base_cell_size");
             if self.base_derived {
                 ui.weak(DERIVED_LABEL);
@@ -1232,9 +1264,12 @@ impl ResolutionPanel {
         });
         self.show_error(ui, ResolutionField::Base);
         if let Some([x, y, z]) = self.achieved_cell_size() {
-            ui.label(format!(
-                "Achieved background cell size: {x:.1} {unit} along X, {y:.1} {unit} along Y, \
-                 {z:.1} {unit} along Z"
+            ui.label(ui_text::tr!(
+                "mesh_resolution.achieved_background_cell_size_along_x",
+                x = format!("{:.1}", x),
+                unit = unit,
+                y = format!("{:.1}", y),
+                z = format!("{:.1}", z)
             ));
         }
 
@@ -1249,22 +1284,29 @@ impl ResolutionPanel {
         // TOR-02-lPT1Yub: per-surface levels.
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            ui.label("Surface refinement");
+            ui.label(ui_text::tr!("mesh_resolution.surface_refinement"));
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "mesh.surface_levels");
         });
         if self.rows.is_empty() {
-            ui.weak("Import a geometry on the Geometry Workspace to set surface levels.");
+            ui.weak(ui_text::tr!(
+                "mesh_resolution.import_a_geometry_on_the_geometry"
+            ));
         }
         if !self.rows.is_empty() {
             // The explanation sits under the button, so it wraps at any text size (UIX-16).
             if ui
                 .button(BLADE_PRESET_LABEL)
-                .on_hover_text("Set finer surface levels on the surfaces that look like blades")
+                .on_hover_text(ui_text::tr!(
+                    "mesh_resolution.set_finer_surface_levels_on_the"
+                ))
                 .clicked()
             {
                 self.apply_blade_preset();
             }
-            ui.weak("Rotor blades and their tips (surfaces named blade, rotor, propeller, fan, impeller or turbine; \"tip\" gets finer levels).");
+            ui.weak(ui_text::tr!(
+                "mesh_resolution.rotor_blades_and_their_tips_surfaces"
+            ));
             if let Some(note) = &self.preset_note {
                 ui.label(note);
             }
@@ -1276,7 +1318,7 @@ impl ResolutionPanel {
                 ui.label(&name);
                 edited |= Self::text_field(
                     ui,
-                    &format!("Min level ({name})"),
+                    &ui_text::tr!("mesh_resolution.min_level", name = name),
                     &mut self.rows[i].min,
                     ResolutionField::Min(i),
                     focus,
@@ -1284,7 +1326,7 @@ impl ResolutionPanel {
                 );
                 edited |= Self::text_field(
                     ui,
-                    &format!("Max level ({name})"),
+                    &ui_text::tr!("mesh_resolution.max_level", name = name),
                     &mut self.rows[i].max,
                     ResolutionField::Max(i),
                     focus,
@@ -1309,6 +1351,7 @@ impl ResolutionPanel {
                     "{NEAR_SURFACE_LABEL}: {}",
                     shell_text(&shell, unit)
                 ));
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "mesh.near_surface");
             });
         }
@@ -1317,35 +1360,41 @@ impl ResolutionPanel {
         // surface, off by default, merged with the automatic block above.
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            ui.label("Refinement shells");
+            ui.label(ui_text::tr!("mesh_resolution.refinement_shells"));
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "mesh.shells");
         });
         if ui
-            .checkbox(&mut self.shells_on, "Use refinement shells")
-            .on_hover_text("Refine the cells near each surface in steps, out to a set distance")
+            .checkbox(
+                &mut self.shells_on,
+                ui_text::tr!("mesh_resolution.use_refinement_shells"),
+            )
+            .on_hover_text(ui_text::tr!(
+                "mesh_resolution.refine_the_cells_near_each_surface"
+            ))
             .changed()
         {
             self.error = None;
         }
         if !self.shells_on {
-            ui.label("Refinement shells: off");
+            ui.label(ui_text::tr!("mesh_resolution.refinement_shells_off"));
         }
         if let Some(chord) = self.chord() {
-            ui.label(format!(
-                "Chord: {} {unit} (the geometry's X extent)",
-                format_length(chord)
+            ui.label(ui_text::tr!(
+                "mesh_resolution.chord_the_geometry_s_x_extent",
+                chord = format_length(chord),
+                unit = unit
             ));
         }
         if self.shells_on {
-            ui.weak(format!(
-                "Shells apply to the geometry as a whole. Shell k reaches the inner distance times \
-                 the growth ratio to the power k−1. Each shell is one level lower than the one \
-                 inside it, from the surface's Max level (at most {MAX_SHELLS} shells)."
+            ui.weak(ui_text::tr!(
+                "mesh_resolution.shells_apply_to_the_geometry_as",
+                MAX_SHELLS = MAX_SHELLS
             ));
             ui.horizontal_wrapped(|ui| {
                 Self::text_field(
                     ui,
-                    &format!("Shell inner distance ({unit})"),
+                    &ui_text::tr!("mesh_resolution.shell_inner_distance", unit = unit),
                     &mut self.shell_inner,
                     ResolutionField::ShellInner,
                     focus,
@@ -1356,7 +1405,7 @@ impl ResolutionPanel {
             ui.horizontal_wrapped(|ui| {
                 Self::text_field(
                     ui,
-                    "Growth ratio",
+                    ui_text::tr!("mesh_resolution.growth_ratio"),
                     &mut self.shell_ratio,
                     ResolutionField::ShellRatio,
                     focus,
@@ -1367,7 +1416,7 @@ impl ResolutionPanel {
             ui.horizontal_wrapped(|ui| {
                 Self::text_field(
                     ui,
-                    "Shell count",
+                    ui_text::tr!("mesh_resolution.shell_count"),
                     &mut self.shell_count,
                     ResolutionField::ShellCount,
                     focus,
@@ -1383,7 +1432,8 @@ impl ResolutionPanel {
         // TOR-02-MJCfHfs / TOR-02-5mrbAla: refinement zones.
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            ui.label("Refinement zones");
+            ui.label(ui_text::tr!("mesh_resolution.refinement_zones"));
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "mesh.zones");
         });
         if self.boxes.is_empty() && self.zones.is_empty() {
@@ -1396,16 +1446,22 @@ impl ResolutionPanel {
             .unwrap_or_default();
         for i in 0..self.boxes.len() {
             ui.horizontal(|ui| {
-                ui.label(format!("Geometry box {} (Box)", i + 1));
+                ui.label(ui_text::tr!("mesh_resolution.geometry_box_box", i = i + 1));
                 if let Some((min, max)) = box_bounds.get(i) {
-                    ui.weak(format!(
-                        "from ({}, {}, {}) to ({}, {}, {}) {unit}",
-                        min[0], min[1], min[2], max[0], max[1], max[2]
+                    ui.weak(ui_text::tr!(
+                        "mesh_resolution.from_to",
+                        value = min[0],
+                        value2 = min[1],
+                        value3 = min[2],
+                        value4 = max[0],
+                        value5 = max[1],
+                        value6 = max[2],
+                        unit = unit
                     ));
                 }
                 if Self::text_field(
                     ui,
-                    "Level",
+                    ui_text::tr!("mesh_resolution.level"),
                     &mut self.boxes[i].level,
                     ResolutionField::BoxLevel(i),
                     focus,
@@ -1414,7 +1470,10 @@ impl ResolutionPanel {
                     self.boxes[i].is_default = false;
                 }
                 if self.boxes[i].is_default {
-                    ui.weak(format!("Default: {DEFAULT_BOX_ZONE_LEVEL}"));
+                    ui.weak(ui_text::tr!(
+                        "mesh_resolution.default",
+                        DEFAULT_BOX_ZONE_LEVEL = DEFAULT_BOX_ZONE_LEVEL
+                    ));
                 }
             });
             self.show_error(ui, ResolutionField::BoxLevel(i));
@@ -1457,7 +1516,7 @@ impl ResolutionPanel {
                 if kind.has_radius() {
                     Self::text_field(
                         ui,
-                        &format!("Radius ({unit})"),
+                        &ui_text::tr!("mesh_resolution.radius", unit = unit),
                         &mut self.zones[i].radius,
                         ResolutionField::ZoneRadius(i),
                         focus,
@@ -1470,11 +1529,13 @@ impl ResolutionPanel {
                         .as_ref()
                         .and_then(|p| p.file_name())
                         .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_else(|| "No file chosen".to_string());
+                        .unwrap_or_else(|| {
+                            ui_text::tr!("mesh_resolution.no_file_chosen").to_string()
+                        });
                     ui.label(shown);
                     if ui
-                        .add(egui::Button::new("Browse…"))
-                        .on_hover_text("Choose a closed STL surface")
+                        .add(egui::Button::new(ui_text::tr!("mesh_resolution.browse")))
+                        .on_hover_text(ui_text::tr!("mesh_resolution.choose_a_closed_stl_surface"))
                         .clicked()
                     {
                         action.browse_zone = Some(i);
@@ -1482,15 +1543,17 @@ impl ResolutionPanel {
                 }
                 Self::text_field(
                     ui,
-                    "Level",
+                    ui_text::tr!("mesh_resolution.level"),
                     &mut self.zones[i].level,
                     ResolutionField::ZoneLevel(i),
                     focus,
                     32.0,
                 );
                 if ui
-                    .button("Remove")
-                    .on_hover_text("Remove this refinement zone (asks first)")
+                    .button(ui_text::tr!("mesh_resolution.remove"))
+                    .on_hover_text(ui_text::tr!(
+                        "mesh_resolution.remove_this_refinement_zone_asks_first"
+                    ))
                     .clicked()
                 {
                     self.pending_remove = Some(i);
@@ -1501,8 +1564,13 @@ impl ResolutionPanel {
             // confirmed first; Cancel is the default and Escape cancels.
             if self.pending_remove == Some(i) {
                 ui.horizontal(|ui| {
-                    ui.label(format!("Remove {name}? Its settings will be discarded."));
-                    let cancel = ui.button("Cancel").on_hover_text("Keep the zone (Escape)");
+                    ui.label(ui_text::tr!(
+                        "mesh_resolution.remove_its_settings_will_be_discarded",
+                        name = name
+                    ));
+                    let cancel = ui
+                        .button(ui_text::tr!("mesh_resolution.cancel"))
+                        .on_hover_text(ui_text::tr!("mesh_resolution.keep_the_zone_escape"));
                     if self.remove_needs_focus {
                         cancel.request_focus();
                         self.remove_needs_focus = false;
@@ -1511,8 +1579,10 @@ impl ResolutionPanel {
                     if cancel.clicked() || escape {
                         self.pending_remove = None;
                     } else if ui
-                        .button("Remove zone")
-                        .on_hover_text("Discard this zone and its settings")
+                        .button(ui_text::tr!("mesh_resolution.remove_zone"))
+                        .on_hover_text(ui_text::tr!(
+                            "mesh_resolution.discard_this_zone_and_its_settings"
+                        ))
                         .clicked()
                     {
                         remove = Some(i);
@@ -1533,11 +1603,14 @@ impl ResolutionPanel {
             self.zones.remove(i);
             self.error = None;
         }
-        let add_zone = ui.menu_button("Add Zone", |ui| {
+        let add_zone = ui.menu_button(ui_text::tr!("mesh_resolution.add_zone"), |ui| {
             for kind in ZoneKind::ALL {
                 if ui
                     .button(kind.label())
-                    .on_hover_text(format!("Add a {} refinement zone", kind.label()))
+                    .on_hover_text(ui_text::tr!(
+                        "mesh_resolution.add_a_refinement_zone",
+                        label = kind.label()
+                    ))
                     .clicked()
                 {
                     self.add_zone(kind);
@@ -1547,7 +1620,7 @@ impl ResolutionPanel {
         });
         add_zone
             .response
-            .on_hover_text("Add a refinement zone: a box, sphere, cylinder or closed surface");
+            .on_hover_text(ui_text::tr!("mesh_resolution.add_a_refinement_zone_a_box"));
         action
     }
 }
@@ -1557,7 +1630,14 @@ impl ResolutionPanel {
 pub fn shell_text(shell: &[(f64, u32)], unit: &str) -> String {
     shell
         .iter()
-        .map(|(d, k)| format!("level {k} within {} {unit}", format_length(*d)))
+        .map(|(d, k)| {
+            ui_text::tr!(
+                "mesh_resolution.level_within",
+                k = k,
+                d = format_length(*d),
+                unit = unit
+            )
+        })
         .collect::<Vec<_>>()
         .join(", ")
 }
@@ -1565,7 +1645,7 @@ pub fn shell_text(shell: &[(f64, u32)], unit: &str) -> String {
 /// How a surface region is named on screen: faces no patch names are "(unnamed faces)".
 pub fn display_patch(patch: &str) -> &str {
     if patch == UNNAMED_REGION {
-        "(unnamed faces)"
+        ui_text::tr!("mesh_resolution.unnamed_faces")
     } else {
         patch
     }
@@ -1720,7 +1800,7 @@ pub(crate) mod tests {
 
         let mut none = synced();
         assert_eq!(none.apply_blade_preset(), 0);
-        assert_eq!(none.preset_note.as_deref(), Some(BLADE_PRESET_NONE));
+        assert_eq!(none.preset_note.as_deref(), Some(BLADE_PRESET_NONE.get()));
     }
 
     /// TOR-02-92ZLqEt: a 250 mm base shows the achieved 250.0 / 248.1 / 249.4 mm sizes.

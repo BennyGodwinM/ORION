@@ -1,0 +1,6 @@
+the_solved_fields_differ_in_size = "The solved fields differ in size or are empty. Run the solver and the post-processing again."
+the_plane_s_axis_and_the = "The plane's axis and the cut axis must be two different ones of x, y and z."
+the_plane_s_cut_range_is = "The plane's cut range is empty. Give a lower bound below the upper."
+the_case_has_no_cells = "The case has no cells."
+the_case_has_a_single_layer = "The case has a single layer of cells."
+the_plane_has_no_cells_with = "The plane has no cells with flow through it. Move the plane or widen its cut range."

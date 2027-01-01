@@ -168,11 +168,9 @@ pub fn check_case_lengths_are_si(case_dir: &Path, unit: LengthUnit) -> Result<()
         // ORION did not write) has no record of its length unit: say what is missing, not
         // just "could not read".
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            return Err(format!(
-                "this mesh has no system/blockMeshDict, so it cannot be confirmed to be in metres. \
-                 A {} project needs metres to place it over the geometry. It is an imported mesh, \
-                 or ORION did not write it",
-                unit.label()
+            return Err(ui_text::tr!(
+                "meshing.case_writer.this_mesh_has_no_system_blockmeshdict",
+                label = unit.label()
             ));
         }
         Err(e) => return Err(crate::foam_files::read_error(&path, &e)),
@@ -183,11 +181,7 @@ pub fn check_case_lengths_are_si(case_dir: &Path, unit: LengthUnit) -> Result<()
     {
         Ok(())
     } else {
-        Err(
-            "this mesh was written before ORION converted lengths to metres, so it is not \
-             in the same units as the geometry"
-                .to_string(),
-        )
+        Err(ui_text::tr!("meshing.case_writer.this_mesh_was_written_before_orion").to_string())
     }
 }
 
@@ -392,8 +386,7 @@ impl SnappyStages {
     pub fn validate(&self) -> Result<(), String> {
         if !self.castellated && (self.snap || self.add_layers) {
             return Err(
-                "snapping and layer addition need the castellated stage: turn on \
-                 \"Castellated mesh\", or turn off snapping and layer addition"
+                ui_text::tr!("meshing.case_writer.snapping_and_layer_addition_need_the")
                     .to_string(),
             );
         }
@@ -460,44 +453,46 @@ impl LayerSettings {
     /// Every value finite and in range, or the problem named with its fix.
     pub fn validate(&self) -> Result<(), String> {
         if !(1..=MAX_SURFACE_LAYERS).contains(&self.n_surface_layers) {
-            return Err(format!(
-                "the number of boundary layers ({}) must be between 1 and {MAX_SURFACE_LAYERS}",
-                self.n_surface_layers
+            return Err(ui_text::tr!(
+                "meshing.case_writer.the_number_of_boundary_layers_must",
+                n_surface_layers = self.n_surface_layers,
+                MAX_SURFACE_LAYERS = MAX_SURFACE_LAYERS
             ));
         }
         if !(self.expansion_ratio.is_finite()
             && (1.0..=MAX_EXPANSION_RATIO).contains(&self.expansion_ratio))
         {
-            return Err(format!(
-                "the layer expansion ratio ({}) must be between 1 and {MAX_EXPANSION_RATIO}",
-                self.expansion_ratio
+            return Err(ui_text::tr!(
+                "meshing.case_writer.the_layer_expansion_ratio_must_be",
+                expansion_ratio = self.expansion_ratio,
+                MAX_EXPANSION_RATIO = MAX_EXPANSION_RATIO
             ));
         }
         if !(self.final_layer_thickness.is_finite()
             && self.final_layer_thickness > 0.0
             && self.final_layer_thickness <= 1.0)
         {
-            return Err(format!(
-                "the final layer thickness ({}) must be greater than 0 and at most 1 (relative \
-                 to the cell size)",
-                self.final_layer_thickness
+            return Err(ui_text::tr!(
+                "meshing.case_writer.the_final_layer_thickness_must_be",
+                final_layer_thickness = self.final_layer_thickness
             ));
         }
         if !(self.min_thickness.is_finite()
             && self.min_thickness > 0.0
             && self.min_thickness <= self.final_layer_thickness)
         {
-            return Err(format!(
-                "the minimum layer thickness ({}) must be greater than 0 and at most the final \
-                 layer thickness ({})",
-                self.min_thickness, self.final_layer_thickness
+            return Err(ui_text::tr!(
+                "meshing.case_writer.the_minimum_layer_thickness_must_be",
+                min_thickness = self.min_thickness,
+                final_layer_thickness = self.final_layer_thickness
             ));
         }
         if let Some(t) = self.first_layer_thickness_m {
             if !(t.is_finite() && t > 0.0 && t <= MAX_FIRST_LAYER_THICKNESS_M) {
-                return Err(format!(
-                    "the first layer thickness ({t} m) must be greater than 0 and at most \
-                     {MAX_FIRST_LAYER_THICKNESS_M} m"
+                return Err(ui_text::tr!(
+                    "meshing.case_writer.the_first_layer_thickness_m_must",
+                    t = t,
+                    MAX_FIRST_LAYER_THICKNESS_M = MAX_FIRST_LAYER_THICKNESS_M
                 ));
             }
         }
@@ -520,27 +515,32 @@ pub fn check_feature_angle(degrees: f64) -> Result<(), String> {
     if degrees > 0.0 && degrees < 180.0 {
         return Ok(());
     }
-    Err(format!(
-        "the feature edge angle ({degrees}°) must be between 0 and 180 degrees. Set it on the \
-         Mesh Workspace."
+    Err(ui_text::tr!(
+        "meshing.case_writer.the_feature_edge_angle_must_be",
+        degrees = degrees
     ))
 }
 
 /// TOR-02-YcWdTQp: the base-cell-size message (shown next to the "Base cell size" field).
-pub const BASE_CELL_SIZE_PROBLEM: &str =
-    "Base cell size must be greater than 0. Enter a positive size.";
+pub const BASE_CELL_SIZE_PROBLEM: ui_text::Text =
+    ui_text::text!("meshing.case_writer.base_cell_size_problem");
 
 /// TOR-02-YcWdTQp: the message for a level outside 0–`MAX_SURFACE_LEVEL`.
 pub fn level_range_problem(patch: &str) -> String {
-    format!(
-        "Refinement level for '{patch}' must be from 0 to {MAX_SURFACE_LEVEL}. Enter a level from \
-         0 to {MAX_SURFACE_LEVEL}."
+    ui_text::tr!(
+        "meshing.case_writer.refinement_level_for_must_be_from",
+        patch = patch,
+        MAX_SURFACE_LEVEL = MAX_SURFACE_LEVEL
     )
 }
 
 /// TOR-02-YcWdTQp: the message for a Min level above the Max level.
 pub fn min_above_max_problem(patch: &str, max: u32) -> String {
-    format!("Min level for '{patch}' is above its Max level. Set a Min level of at most {max}.")
+    ui_text::tr!(
+        "meshing.case_writer.min_level_for_is_above_its",
+        patch = patch,
+        max = max
+    )
 }
 
 impl MeshSettings {
@@ -549,29 +549,23 @@ impl MeshSettings {
         if let Some(adaptive) = &self.adaptive {
             adaptive.validate()?;
             if !self.ami_zones.is_empty() {
-                return Err(
-                    "Adaptive refinement and rotating AMI zones are both on. Turn one of them \
-                     off: each needs its own dynamic mesh dictionary."
-                        .into(),
-                );
+                return Err(ui_text::tr!(
+                    "meshing.case_writer.adaptive_refinement_and_rotating_ami"
+                )
+                .into());
             }
         }
         if self.ami_zones.is_empty() {
             return Ok(());
         }
         if self.rotor_zone.is_some() {
-            return Err(
-                "A steady rotating zone (MRF) and rotating AMI zones are both on. Turn one of \
-                 them off: a case runs either steady with MRF or transient with AMI."
-                    .into(),
-            );
+            return Err(ui_text::tr!("meshing.case_writer.a_steady_rotating_zone_mrf_and").into());
         }
         if self.polyhedral {
-            return Err(
-                "Polyhedral conversion is on with rotating AMI zones, and it would break the \
-                 interface. Turn polyhedral conversion off, then mesh again."
-                    .into(),
-            );
+            return Err(ui_text::tr!(
+                "meshing.case_writer.polyhedral_conversion_is_on_with_rotating"
+            )
+            .into());
         }
         crate::ami::validate_all(&self.ami_zones)
     }
@@ -598,11 +592,7 @@ impl MeshSettings {
     /// `RefinementZone::validate`, which needs it.)
     pub fn validate(&self) -> Result<(), String> {
         if self.base_cell_size.is_none() {
-            return Err(
-                "the mesh has no base cell size. Enter a base cell size on the Mesh \
-                        Workspace."
-                    .to_string(),
-            );
+            return Err(ui_text::tr!("meshing.case_writer.the_mesh_has_no_base_cell").to_string());
         }
         self.validate_stored()
     }
@@ -618,8 +608,10 @@ impl MeshSettings {
         }
         if let (Some(min), Some(max)) = (self.legacy_level_min, self.legacy_level_max) {
             if max > MAX_SURFACE_LEVEL || min > max {
-                return Err(format!(
-                    "the saved surface refinement level range ({min} {max}) is invalid"
+                return Err(ui_text::tr!(
+                    "meshing.case_writer.the_saved_surface_refinement_level_range",
+                    min = min,
+                    max = max
                 ));
             }
         }
@@ -640,9 +632,9 @@ impl MeshSettings {
         }
         for (i, level) in self.geometry_box_levels.iter().enumerate() {
             if level.is_some_and(|l| l > MAX_SURFACE_LEVEL) {
-                return Err(crate::refinement_zone::level_problem(&format!(
-                    "Geometry box {}",
-                    i + 1
+                return Err(crate::refinement_zone::level_problem(&ui_text::tr!(
+                    "meshing.case_writer.geometry_box",
+                    i = i + 1
                 )));
             }
         }
@@ -798,18 +790,19 @@ pub fn background_cells(
     for a in 0..3 {
         let length = max[a] - min[a];
         if !(length.is_finite() && length > 0.0) {
-            return Err(format!(
-                "the domain has no length along {} — set the upstream and downstream distances \
-                 above 0 on the Geometry Workspace",
-                ["X", "Y", "Z"][a]
+            return Err(ui_text::tr!(
+                "meshing.case_writer.the_domain_has_no_length_along",
+                a = ["X", "Y", "Z"][a]
             ));
         }
         let n = (length / base).ceil().max(1.0);
         if n > MAX_BACKGROUND_CELLS_PER_AXIS as f64 {
-            return Err(format!(
-                "a base cell size of {base} needs {n} background cells along {}, more than the \
-                 {MAX_BACKGROUND_CELLS_PER_AXIS} allowed. Enter a larger base cell size.",
-                ["X", "Y", "Z"][a]
+            return Err(ui_text::tr!(
+                "meshing.case_writer.a_base_cell_size_of_needs",
+                base = base,
+                n = n,
+                a = ["X", "Y", "Z"][a],
+                MAX_BACKGROUND_CELLS_PER_AXIS = MAX_BACKGROUND_CELLS_PER_AXIS
             ));
         }
         counts[a] = n as u32;
@@ -878,10 +871,9 @@ pub fn patch_outside_domain(
 
 /// TOR-02-nR3Jm1M: the message shown when the domain does not enclose `patch`.
 pub fn patch_outside_domain_problem(patch: &str) -> String {
-    format!(
-        "Cannot mesh: patch '{patch}' lies on or outside the domain boundary, so the mesh would \
-         not contain it. Set the upstream and downstream distances above 0 on the Geometry \
-         Workspace so the domain encloses '{patch}'."
+    ui_text::tr!(
+        "meshing.case_writer.cannot_mesh_patch_lies_on_or",
+        patch = patch
     )
 }
 
@@ -935,15 +927,20 @@ fn write_patch_stl(
     }
     let mut out = std::io::BufWriter::new(std::fs::File::create(path)?);
     for (name, faces) in &solids {
+        // not-ui-text: STL file syntax
         writeln!(out, "solid {name}")?;
         for &face in faces {
+            // not-ui-text: STL file syntax
             writeln!(out, "facet normal 0 0 0\n  outer loop")?;
             for i in mesh.triangles[face] {
                 let [x, y, z] = mesh.vertices[i as usize].map(|c| unit.to_written_metres(c as f64));
+                // not-ui-text: STL file syntax
                 writeln!(out, "    vertex {x} {y} {z}")?;
             }
+            // not-ui-text: STL file syntax
             writeln!(out, "  endloop\nendfacet")?;
         }
+        // not-ui-text: STL file syntax
         writeln!(out, "endsolid {name}")?;
     }
     out.flush()
@@ -971,7 +968,7 @@ pub fn write_case(
     if material_point.iter().any(|c| !c.is_finite()) {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
-            "the material point has a coordinate that is not a finite number",
+            ui_text::tr!("meshing.case_writer.the_material_point_has_a_coordinate"),
         ));
     }
     // Issue #83 review: no silent fallback for a domain or S-01 box that cannot be meshed.
@@ -981,14 +978,20 @@ pub fn write_case(
     {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
-            format!("{problem} (Domain & Refinement, Geometry Workspace)"),
+            ui_text::tr!(
+                "meshing.case_writer.domain_refinement_geometry_workspace",
+                problem = problem
+            ),
         ));
     }
     for (i, b) in refinement_boxes.iter().enumerate() {
         if let Some(problem) = b.problem(i + 1) {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
-                format!("{problem} (Domain & Refinement, Geometry Workspace)"),
+                ui_text::tr!(
+                    "meshing.case_writer.domain_refinement_geometry_workspace",
+                    problem = problem
+                ),
             ));
         }
     }
@@ -1008,7 +1011,10 @@ pub fn write_case(
     if patches.patches.iter().any(|p| p.name == UNNAMED_REGION) {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
-            format!("patch name '{UNNAMED_REGION}' is reserved for faces no patch names"),
+            ui_text::tr!(
+                "meshing.case_writer.patch_name_is_reserved_for_faces",
+                UNNAMED_REGION = UNNAMED_REGION
+            ),
         ));
     }
     // The blockMesh background's six outer patches are `DOMAIN_FACES`; a surface patch with one
@@ -1017,10 +1023,9 @@ pub fn write_case(
     if let Some(p) = patches.patches.iter().find(|p| is_domain_patch(&p.name)) {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
-            format!(
-                "patch name '{}' is reserved for the outer boundary of the meshing domain. \
-                 Rename the patch on the Geometry Workspace.",
-                p.name
+            ui_text::tr!(
+                "meshing.case_writer.patch_name_is_reserved_for_the",
+                p = p.name
             ),
         ));
     }
@@ -1028,10 +1033,9 @@ pub fn write_case(
         if !is_valid_openfoam_word(&patch.name) {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
-                format!(
-                    "patch name '{}' is not a valid OpenFOAM word (letters, digits, underscore; \
-                     must not start with a digit)",
-                    patch.name
+                ui_text::tr!(
+                    "meshing.case_writer.patch_name_is_not_a_valid",
+                    patch = patch.name
                 ),
             ));
         }
@@ -1047,9 +1051,9 @@ pub fn write_case(
     let mut region_levels = Vec::with_capacity(regions.len());
     for region in &regions {
         let levels = settings.levels_for(region).ok_or_else(|| {
-            invalid(format!(
-                "the mesh settings have no refinement levels for surface '{region}'. Set its Min \
-                 and Max level on the Mesh Workspace."
+            invalid(ui_text::tr!(
+                "meshing.case_writer.the_mesh_settings_have_no_refinement",
+                region = region
             ))
         })?;
         region_levels.push(levels.clone());
@@ -1366,10 +1370,12 @@ pub fn cylinder_block_mesh_dict_text(
     }
     // Vertex ids: x0 inner 0-3, x0 outer 4-7, x1 inner 8-11, x1 outer 12-15.
     let mut blocks =
+        // not-ui-text: OpenFOAM dictionary text
         format!("    hex (0 1 2 3 8 9 10 11) ({core} {core} {nx}) simpleGrading (1 1 1)\n");
     for k in 0..4usize {
         let k1 = (k + 1) % 4;
         blocks.push_str(&format!(
+            // not-ui-text: OpenFOAM dictionary text
             "    hex ({} {} {} {} {} {} {} {}) ({core} {core} {nx}) simpleGrading (1 1 1)\n",
             4 + k,
             4 + k1,
@@ -1388,6 +1394,7 @@ pub fn cylinder_block_mesh_dict_text(
         let k1 = (k + 1) % 4;
         for (layer, x) in [(4, x0), (12, x1)] {
             edges.push_str(&format!(
+                // not-ui-text: OpenFOAM dictionary text
                 "    arc {} {} ({} {} {})\n",
                 layer + k,
                 layer + k1,
@@ -1638,10 +1645,14 @@ pub fn rescale_block_mesh_cells_except(
 ) -> std::io::Result<String> {
     let invalid = |msg: &str| std::io::Error::new(std::io::ErrorKind::InvalidData, msg.to_string());
     if keep_axis.is_some_and(|k| k > 2) {
-        return Err(invalid("the axis to keep must be 0, 1 or 2"));
+        return Err(invalid(ui_text::tr!(
+            "meshing.case_writer.the_axis_to_keep_must_be"
+        )));
     }
     if !(factor.is_finite() && factor > 0.0) {
-        return Err(invalid("refinement factor must be a positive number"));
+        return Err(invalid(ui_text::tr!(
+            "meshing.case_writer.refinement_factor_must_be_a_positive"
+        )));
     }
     let mut out = String::with_capacity(dict_text.len());
     let mut rest = dict_text;
@@ -1651,29 +1662,43 @@ pub fn rescale_block_mesh_cells_except(
         out.push_str(&rest[..after_kw]);
         let tail = &rest[after_kw..];
         // Vertex list `( … )`, then the cell-count list `( nx ny nz )`.
-        let v_open = tail
-            .find('(')
-            .ok_or_else(|| invalid("hex block has no vertex list"))?;
+        let v_open = tail.find('(').ok_or_else(|| {
+            invalid(ui_text::tr!(
+                "meshing.case_writer.hex_block_has_no_vertex_list"
+            ))
+        })?;
         let v_close = v_open
-            + tail[v_open..]
-                .find(')')
-                .ok_or_else(|| invalid("hex block vertex list is not closed"))?;
+            + tail[v_open..].find(')').ok_or_else(|| {
+                invalid(ui_text::tr!(
+                    "meshing.case_writer.hex_block_vertex_list_is_not"
+                ))
+            })?;
         let c_open = v_close
             + 1
-            + tail[v_close + 1..]
-                .find('(')
-                .ok_or_else(|| invalid("hex block has no cell counts"))?;
+            + tail[v_close + 1..].find('(').ok_or_else(|| {
+                invalid(ui_text::tr!(
+                    "meshing.case_writer.hex_block_has_no_cell_counts"
+                ))
+            })?;
         let c_close = c_open
-            + tail[c_open..]
-                .find(')')
-                .ok_or_else(|| invalid("hex block cell counts are not closed"))?;
+            + tail[c_open..].find(')').ok_or_else(|| {
+                invalid(ui_text::tr!(
+                    "meshing.case_writer.hex_block_cell_counts_are_not"
+                ))
+            })?;
         let counts: Vec<u64> = tail[c_open + 1..c_close]
             .split_whitespace()
             .map(|s| s.parse::<u64>())
             .collect::<Result<_, _>>()
-            .map_err(|_| invalid("hex block cell counts are not whole numbers"))?;
+            .map_err(|_| {
+                invalid(ui_text::tr!(
+                    "meshing.case_writer.hex_block_cell_counts_are_not_2"
+                ))
+            })?;
         if counts.len() != 3 {
-            return Err(invalid("hex block must have exactly three cell counts"));
+            return Err(invalid(ui_text::tr!(
+                "meshing.case_writer.hex_block_must_have_exactly_three"
+            )));
         }
         let scaled: Vec<String> = counts
             .iter()
@@ -1692,7 +1717,9 @@ pub fn rescale_block_mesh_cells_except(
         blocks += 1;
     }
     if blocks == 0 {
-        return Err(invalid("blockMeshDict has no hex block to refine"));
+        return Err(invalid(ui_text::tr!(
+            "meshing.case_writer.blockmeshdict_has_no_hex_block_to"
+        )));
     }
     out.push_str(rest);
     Ok(out)
@@ -1708,36 +1735,52 @@ pub fn block_mesh_cell_count(dict_text: &str) -> std::io::Result<u64> {
     let mut blocks = 0;
     while let Some(pos) = find_hex_keyword(rest) {
         let tail = &rest[pos + "hex".len()..];
-        let v_open = tail
-            .find('(')
-            .ok_or_else(|| invalid("hex block has no vertex list"))?;
+        let v_open = tail.find('(').ok_or_else(|| {
+            invalid(ui_text::tr!(
+                "meshing.case_writer.hex_block_has_no_vertex_list"
+            ))
+        })?;
         let v_close = v_open
-            + tail[v_open..]
-                .find(')')
-                .ok_or_else(|| invalid("hex block vertex list is not closed"))?;
+            + tail[v_open..].find(')').ok_or_else(|| {
+                invalid(ui_text::tr!(
+                    "meshing.case_writer.hex_block_vertex_list_is_not"
+                ))
+            })?;
         let c_open = v_close
             + 1
-            + tail[v_close + 1..]
-                .find('(')
-                .ok_or_else(|| invalid("hex block has no cell counts"))?;
+            + tail[v_close + 1..].find('(').ok_or_else(|| {
+                invalid(ui_text::tr!(
+                    "meshing.case_writer.hex_block_has_no_cell_counts"
+                ))
+            })?;
         let c_close = c_open
-            + tail[c_open..]
-                .find(')')
-                .ok_or_else(|| invalid("hex block cell counts are not closed"))?;
+            + tail[c_open..].find(')').ok_or_else(|| {
+                invalid(ui_text::tr!(
+                    "meshing.case_writer.hex_block_cell_counts_are_not"
+                ))
+            })?;
         let counts: Vec<u64> = tail[c_open + 1..c_close]
             .split_whitespace()
             .map(|s| s.parse::<u64>())
             .collect::<Result<_, _>>()
-            .map_err(|_| invalid("hex block cell counts are not whole numbers"))?;
+            .map_err(|_| {
+                invalid(ui_text::tr!(
+                    "meshing.case_writer.hex_block_cell_counts_are_not_2"
+                ))
+            })?;
         if counts.len() != 3 {
-            return Err(invalid("hex block must have exactly three cell counts"));
+            return Err(invalid(ui_text::tr!(
+                "meshing.case_writer.hex_block_must_have_exactly_three"
+            )));
         }
         total = total.saturating_add(counts.iter().product());
         rest = &tail[c_close + 1..];
         blocks += 1;
     }
     if blocks == 0 {
-        return Err(invalid("blockMeshDict has no hex block to refine"));
+        return Err(invalid(ui_text::tr!(
+            "meshing.case_writer.blockmeshdict_has_no_hex_block_to"
+        )));
     }
     Ok(total)
 }

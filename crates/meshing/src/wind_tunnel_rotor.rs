@@ -144,10 +144,12 @@ impl TunnelRotorSpec {
     pub fn problems(&self) -> Vec<String> {
         let mut out = Vec::new();
         if !(0.01..=0.1).contains(&self.cell_m) {
-            out.push("The cell size must be between 0.01 and 0.1 m. Enter 0.036.".into());
+            out.push(
+                ui_text::tr!("meshing.wind_tunnel_rotor.the_cell_size_must_be_between").into(),
+            );
         }
         if self.iterations < 100 {
-            out.push("Run at least 100 iterations.".into());
+            out.push(ui_text::tr!("meshing.wind_tunnel_rotor.run_at_least_100_iterations").into());
         }
         out
     }
@@ -233,6 +235,7 @@ pub fn write_case(dir: &Path, spec: &TunnelRotorSpec) -> Result<(), Vec<String>>
                     v(i, j + 1, k + 1),
                 ];
                 blocks.push_str(&format!(
+                    // not-ui-text: OpenFOAM dictionary text
                     "    hex ({} {} {} {} {} {} {} {}) ({} {} {}) simpleGrading ({:.6} {:.6} {:.6})\n",
                     p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], nxs[i], nys[j], nzs[k], gx[i],
                     gy[j], gz[k]
@@ -426,8 +429,7 @@ pub fn wake_report(dir: &Path, time: &str, spec: &TunnelRotorSpec) -> Result<Wak
     let u = internal_vectors(&read_field(dir, time, "U")?)?;
     if centres.len() != u.len() || centres.is_empty() {
         return Err(
-            "The solved fields differ in size. Run the solver and the post-processing again."
-                .into(),
+            ui_text::tr!("meshing.wind_tunnel_rotor.the_solved_fields_differ_in_size").into(),
         );
     }
     let x_target = WAKE_DISTANCE_DIAMETERS * ROTOR_DIAMETER_M;
@@ -437,8 +439,9 @@ pub fn wake_report(dir: &Path, time: &str, spec: &TunnelRotorSpec) -> Result<Wak
         .min_by(|a, b| (a - x_target).abs().total_cmp(&(b - x_target).abs()))
         .unwrap_or(0.0);
     if (nearest - x_target).abs() > spec.cell_m {
-        return Err(format!(
-            "The domain ends before the plane {WAKE_DISTANCE_DIAMETERS} diameters behind the rotor. Make it longer."
+        return Err(ui_text::tr!(
+            "meshing.wind_tunnel_rotor.the_domain_ends_before_the_plane",
+            WAKE_DISTANCE_DIAMETERS = WAKE_DISTANCE_DIAMETERS
         ));
     }
     let plane: Vec<(f64, f64)> = (0..centres.len())
@@ -453,7 +456,7 @@ pub fn wake_report(dir: &Path, time: &str, spec: &TunnelRotorSpec) -> Result<Wak
     let r = spec.radius_m();
     let inside: Vec<f64> = plane.iter().filter(|p| p.0 < r).map(|p| p.1).collect();
     if inside.is_empty() {
-        return Err("No cell of the plane lies inside the rotor radius. Check the mesh.".into());
+        return Err(ui_text::tr!("meshing.wind_tunnel_rotor.no_cell_of_the_plane_lies").into());
     }
     let band = |lo: f64, hi: f64| -> f64 {
         let v: Vec<f64> = plane

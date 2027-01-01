@@ -49,25 +49,22 @@ impl FileErrorKind {
     pub fn action(self) -> &'static str {
         match self {
             FileErrorKind::Unreadable => {
-                "Check that the file exists and the case folder can be read, then retry"
+                ui_text::tr!("post_processing.foam_files.check_that_the_file_exists_and")
             }
             FileErrorKind::Compressed => {
-                "Expand the compressed files (Run & Monitor, Disk use), or set writeCompression off \
-                 in system/controlDict and run the case again, then retry"
+                ui_text::tr!("post_processing.foam_files.expand_the_compressed_files_run_monitor")
             }
             FileErrorKind::Damaged => {
-                "The file is damaged or is not an OpenFOAM file. Run the case again (or mesh it \
-                 again) to write it, then retry"
+                ui_text::tr!("post_processing.foam_files.the_file_is_damaged_or_is")
             }
             FileErrorKind::Incomplete => {
-                "OpenFOAM may still be writing it. Wait for the run to finish, then retry"
+                ui_text::tr!("post_processing.foam_files.openfoam_may_still_be_writing_it")
             }
             FileErrorKind::Mismatched => {
-                "The result fields do not match the mesh. Run the case again on the current mesh, \
-                 or check that constant/polyMesh is the mesh the case was run on, then retry"
+                ui_text::tr!("post_processing.foam_files.the_result_fields_do_not_match")
             }
             FileErrorKind::Unsupported => {
-                "Set writeFormat ascii in system/controlDict and run the case again, then retry"
+                ui_text::tr!("post_processing.foam_files.set_writeformat_ascii_in_system")
             }
         }
     }
@@ -335,7 +332,10 @@ pub(crate) fn parse_header(bytes: &[u8]) -> Result<Header, FileProblem> {
         Some(other) => {
             return Err(FileProblem::new(
                 FileErrorKind::Unsupported,
-                format!("it has the unknown format '{other}'"),
+                ui_text::tr!(
+                    "post_processing.foam_files.it_has_the_unknown_format",
+                    other = other
+                ),
             ))
         }
     };
@@ -352,7 +352,11 @@ fn bits_to_bytes(bits: &str, what: &str) -> Result<usize, FileProblem> {
         "64" => Ok(8),
         other => Err(FileProblem::new(
             FileErrorKind::Unsupported,
-            format!("it stores its {what} as {other} bits, which ORION does not read"),
+            ui_text::tr!(
+                "post_processing.foam_files.it_stores_its_as_bits_which",
+                what = what,
+                other = other
+            ),
         )),
     }
 }
@@ -405,7 +409,11 @@ impl Cursor<'_> {
             };
             Err(FileProblem::new(
                 kind,
-                format!("the list has no '{}' {what}", byte as char),
+                ui_text::tr!(
+                    "post_processing.foam_files.the_list_has_no",
+                    char = byte as char,
+                    what = what
+                ),
             ))
         }
     }
@@ -423,7 +431,7 @@ impl Cursor<'_> {
             .ok_or_else(|| {
                 FileProblem::new(
                     FileErrorKind::Damaged,
-                    "the list does not start with an entry count",
+                    ui_text::tr!("post_processing.foam_files.the_list_does_not_start_with"),
                 )
             })?;
         self.pos += digits;
@@ -435,7 +443,10 @@ impl Cursor<'_> {
             .ok_or_else(|| {
                 FileProblem::new(
                     FileErrorKind::Incomplete,
-                    format!("the list declares {count} entries but the file ends sooner"),
+                    ui_text::tr!(
+                        "post_processing.foam_files.the_list_declares_entries_but_the",
+                        count = count
+                    ),
                 )
             })?;
         let data = &self.bytes[self.pos..self.pos + size];
@@ -455,7 +466,7 @@ pub(crate) fn compressed_sibling(path: &Path) -> Option<FileError> {
     (!path.exists() && gz.is_file()).then(|| {
         FileProblem::new(
             FileErrorKind::Compressed,
-            "it exists only as a compressed .gz file, which ORION does not read",
+            ui_text::tr!("post_processing.foam_files.it_exists_only_as_a_compressed"),
         )
         .for_file(path)
     })
@@ -467,7 +478,7 @@ pub(crate) fn read_bytes(path: &Path) -> Result<Vec<u8>, FileError> {
         compressed_sibling(path).unwrap_or_else(|| {
             FileProblem::new(
                 FileErrorKind::Unreadable,
-                format!("it could not be read ({e})"),
+                ui_text::tr!("post_processing.foam_files.it_could_not_be_read", e = e),
             )
             .for_file(path)
         })
@@ -487,7 +498,7 @@ pub(crate) fn read_head(path: &Path) -> Result<(Vec<u8>, u64), FileError> {
         compressed_sibling(path).unwrap_or_else(|| {
             FileProblem::new(
                 FileErrorKind::Unreadable,
-                format!("it could not be read ({e})"),
+                ui_text::tr!("post_processing.foam_files.it_could_not_be_read", e = e),
             )
             .for_file(path)
         })
@@ -518,7 +529,7 @@ impl ListStream {
         let unreadable = |e: std::io::Error| {
             FileProblem::new(
                 FileErrorKind::Unreadable,
-                format!("it could not be read ({e})"),
+                ui_text::tr!("post_processing.foam_files.it_could_not_be_read", e = e),
             )
         };
         let mut file = std::fs::File::open(path).map_err(unreadable)?;
@@ -540,7 +551,7 @@ impl ListStream {
             .map_err(|e| {
                 FileProblem::new(
                     FileErrorKind::Unreadable,
-                    format!("it could not be read ({e})"),
+                    ui_text::tr!("post_processing.foam_files.it_could_not_be_read", e = e),
                 )
             })
     }
@@ -601,7 +612,11 @@ impl ListStream {
                 } else {
                     FileErrorKind::Damaged
                 },
-                format!("the list has no '{}' {what}", byte as char),
+                ui_text::tr!(
+                    "post_processing.foam_files.the_list_has_no",
+                    char = byte as char,
+                    what = what
+                ),
             )),
         }
     }
@@ -621,7 +636,7 @@ impl ListStream {
         let count: usize = digits.parse().map_err(|_| {
             FileProblem::new(
                 FileErrorKind::Damaged,
-                "the list does not start with an entry count",
+                ui_text::tr!("post_processing.foam_files.the_list_does_not_start_with"),
             )
         })?;
         self.expect(b'(', "after its count")?;
@@ -631,7 +646,10 @@ impl ListStream {
             .ok_or_else(|| {
                 FileProblem::new(
                     FileErrorKind::Incomplete,
-                    format!("the list declares {count} entries but the file ends sooner"),
+                    ui_text::tr!(
+                        "post_processing.foam_files.the_list_declares_entries_but_the",
+                        count = count
+                    ),
                 )
             })?;
         Ok(count)
@@ -659,7 +677,10 @@ impl ListStream {
                     } else {
                         FileErrorKind::Unreadable
                     },
-                    format!("the list declares {count} entries but the file ends sooner"),
+                    ui_text::tr!(
+                        "post_processing.foam_files.the_list_declares_entries_but_the",
+                        count = count
+                    ),
                 )
             })?;
             self.pos += piece.len() as u64;
@@ -703,7 +724,10 @@ fn decode_label(bytes: &[u8], big_endian: bool) -> Result<usize, FileProblem> {
     usize::try_from(value).map_err(|_| {
         FileProblem::new(
             FileErrorKind::Damaged,
-            format!("the list holds the negative index {value}"),
+            ui_text::tr!(
+                "post_processing.foam_files.the_list_holds_the_negative_index",
+                value = value
+            ),
         )
     })
 }
@@ -721,7 +745,7 @@ pub(crate) fn text_of(bytes: &[u8]) -> Result<&str, FileProblem> {
     std::str::from_utf8(bytes).map_err(|_| {
         FileProblem::new(
             FileErrorKind::Damaged,
-            "it is not readable text, though its header says ascii",
+            ui_text::tr!("post_processing.foam_files.it_is_not_readable_text_though"),
         )
     })
 }
@@ -766,30 +790,38 @@ pub fn parse_label_list(text: &str) -> Result<Vec<usize>, FileProblem> {
         None => cleaned.as_str(),
     };
     let body = body.trim_start();
-    let count_end = body
-        .find(|c: char| !c.is_ascii_digit())
-        .ok_or_else(|| damaged("the list has no '(' after its count".to_string()))?;
-    let count: usize = body[..count_end]
-        .parse()
-        .map_err(|_| damaged("the list does not start with an entry count".to_string()))?;
+    let count_end = body.find(|c: char| !c.is_ascii_digit()).ok_or_else(|| {
+        damaged(ui_text::tr!("post_processing.foam_files.the_list_has_no_after_its").to_string())
+    })?;
+    let count: usize = body[..count_end].parse().map_err(|_| {
+        damaged(ui_text::tr!("post_processing.foam_files.the_list_does_not_start_with").to_string())
+    })?;
     let after_count = body[count_end..].trim_start();
-    let inner = after_count
-        .strip_prefix('(')
-        .ok_or_else(|| damaged("the list has no '(' after its count".to_string()))?;
+    let inner = after_count.strip_prefix('(').ok_or_else(|| {
+        damaged(ui_text::tr!("post_processing.foam_files.the_list_has_no_after_its").to_string())
+    })?;
     let close = inner.find(')').ok_or_else(|| {
-        FileProblem::new(FileErrorKind::Incomplete, "the list is not closed with ')'")
+        FileProblem::new(
+            FileErrorKind::Incomplete,
+            ui_text::tr!("post_processing.foam_files.the_list_is_not_closed_with"),
+        )
     })?;
     let values: Vec<usize> = inner[..close]
         .split_whitespace()
         .map(|t| {
-            t.parse::<usize>()
-                .map_err(|_| damaged(format!("'{t}' is not a cell/face index")))
+            t.parse::<usize>().map_err(|_| {
+                damaged(ui_text::tr!(
+                    "post_processing.foam_files.is_not_a_cell_face_index",
+                    t = t
+                ))
+            })
         })
         .collect::<Result<_, _>>()?;
     if values.len() != count {
-        return Err(damaged(format!(
-            "the list declares {count} entries but holds {}",
-            values.len()
+        return Err(damaged(ui_text::tr!(
+            "post_processing.foam_files.the_list_declares_entries_but_holds",
+            count = count,
+            values = values.len()
         )));
     }
     Ok(values)
@@ -845,7 +877,7 @@ pub fn read_boundary_field_text(path: &Path) -> Result<String, FileError> {
     let tail = read_from(path, at).map_err(|e| {
         FileProblem::new(
             FileErrorKind::Unreadable,
-            format!("it could not be read ({e})"),
+            ui_text::tr!("post_processing.foam_files.it_could_not_be_read", e = e),
         )
         .for_file(path)
     })?;
@@ -961,7 +993,7 @@ pub(crate) fn field_text(bytes: &[u8]) -> Result<String, FileProblem> {
     String::from_utf8(out).map_err(|_| {
         FileProblem::new(
             FileErrorKind::Damaged,
-            "its text between the binary lists is not valid text",
+            ui_text::tr!("post_processing.foam_files.its_text_between_the_binary_lists"),
         )
     })
 }
@@ -1057,7 +1089,7 @@ pub fn read_labels_u32(path: &Path) -> Result<Vec<u32>, FileError> {
 fn too_big() -> FileProblem {
     FileProblem::new(
         FileErrorKind::Unsupported,
-        "it holds an index past 4,294,967,295, which ORION does not read",
+        ui_text::tr!("post_processing.foam_files.it_holds_an_index_past_4"),
     )
 }
 
@@ -1139,7 +1171,7 @@ fn read_points_inner(path: &Path) -> Result<Vec<[f64; 3]>, FileProblem> {
             None => crate::poly_mesh::parse_points(text_of(&bytes)?).map_err(|_| {
                 FileProblem::new(
                     FileErrorKind::Incomplete,
-                    "its points list is incomplete or unreadable",
+                    ui_text::tr!("post_processing.foam_files.its_points_list_is_incomplete_or"),
                 )
             }),
         },
@@ -1209,7 +1241,7 @@ fn read_faces_compact_inner(path: &Path) -> Result<crate::compact_mesh::CompactF
                 let faces = crate::poly_mesh::parse_faces(text_of(&bytes)?).map_err(|_| {
                     FileProblem::new(
                         FileErrorKind::Incomplete,
-                        "its faces list is incomplete or unreadable",
+                        ui_text::tr!("post_processing.foam_files.its_faces_list_is_incomplete_or"),
                     )
                 })?;
                 CompactFaces::from_vecs(&faces).ok_or_else(too_big)
@@ -1299,7 +1331,7 @@ fn stream_faces_inner(
     {
         return Err(FileProblem::new(
             FileErrorKind::Damaged,
-            "its face offsets do not match its point list or are out of order",
+            ui_text::tr!("post_processing.foam_files.its_face_offsets_do_not_match"),
         ));
     }
     let faces = offsets.len() - 1;
@@ -1350,9 +1382,9 @@ fn stream_faces_inner(
 fn not_compact_list(class: &str) -> FileProblem {
     FileProblem::new(
         FileErrorKind::Unsupported,
-        format!(
-            "it is a binary '{class}' file; ORION reads binary faces only as a \
-             faceCompactList"
+        ui_text::tr!(
+            "post_processing.foam_files.it_is_a_binary_file_orion",
+            class = class
         ),
     )
 }
@@ -1365,11 +1397,14 @@ fn compact_faces_from_parts(
     if offsets.first() != Some(&0) || offsets.last().map(|o| *o as usize) != Some(labels.len()) {
         return Err(FileProblem::new(
             FileErrorKind::Damaged,
-            "its face offsets do not match its point list",
+            ui_text::tr!("post_processing.foam_files.its_face_offsets_do_not_match_2"),
         ));
     }
     crate::compact_mesh::CompactFaces::from_offsets_and_labels(offsets, labels).ok_or_else(|| {
-        FileProblem::new(FileErrorKind::Damaged, "its face offsets are out of order")
+        FileProblem::new(
+            FileErrorKind::Damaged,
+            ui_text::tr!("post_processing.foam_files.its_face_offsets_are_out_of"),
+        )
     })
 }
 

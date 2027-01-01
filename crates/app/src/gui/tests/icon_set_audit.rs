@@ -277,3 +277,53 @@ fn test_uix_31_every_screen_draws_standard_icons_in_theme_colours() {
     assert!(problems.is_empty(), "{problems:#?}");
     assert!(unseen.is_empty(), "no walked button offers {unseen:?}");
 }
+
+/// UIX-41: a menu item, palette row or banner button keeps its icon in another language.
+#[test]
+fn test_uix_41_labels_keep_their_icon_in_another_language() {
+    let longer = ui_text::longer_language();
+    let mut checked = 0;
+    for ((_, english), shown) in ui_text::ENGLISH.iter().zip(longer) {
+        let icon = crate::widgets::tool_button::action_icon(english);
+        if icon.is_some() {
+            checked += 1;
+            ui_text::with_language(longer, || {
+                assert_eq!(
+                    crate::widgets::tool_button::action_icon(shown),
+                    icon,
+                    "{english}"
+                );
+            });
+        }
+    }
+    assert!(checked > 20, "only {checked} action labels");
+}
+
+/// UIX-41: dock panels, options panels and sections, commands and settings keep English keys, and
+/// each has a `names.*` entry so another language can name it.
+#[test]
+fn test_uix_41_panel_and_section_names_are_in_the_language_files() {
+    let mut names: Vec<&str> = vec!["3D Viewport", "Model Tree", "Properties", "Log"];
+    for row in crate::option_panel::all() {
+        names.extend([row.panel.as_str(), row.section.as_str()]);
+    }
+    for command in crate::keymap::entries() {
+        names.extend([command.name, command.group]);
+    }
+    for setting in crate::app_settings::DEFS {
+        names.extend([setting.name, setting.group]);
+    }
+    let mut missing = std::collections::BTreeSet::new();
+    for name in names {
+        let found = ui_text::ENGLISH
+            .iter()
+            .any(|(key, english)| key.starts_with("names.") && *english == name);
+        if !found {
+            missing.insert(name);
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "crates/ui-text/lang/en/names.toml lacks {missing:#?}"
+    );
+}

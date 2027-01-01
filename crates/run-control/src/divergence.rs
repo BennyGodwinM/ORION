@@ -33,16 +33,19 @@ impl DivergenceGuard {
     pub fn check(&self, sample: &ResidualSample) -> Option<String> {
         for (field, value) in &sample.fields {
             if !value.is_finite() {
-                return Some(format!(
-                    "the {field} residual is not a number at iteration {}",
-                    sample.iteration
+                return Some(ui_text::tr!(
+                    "run_control.divergence.the_residual_is_not_a_number",
+                    field = field,
+                    iteration = sample.iteration
                 ));
             }
             if *value > self.residual_limit {
-                return Some(format!(
-                    "the {field} initial residual reached {value:.3e} at iteration {}, above the \
-                     guard's limit of {}",
-                    sample.iteration, self.residual_limit
+                return Some(ui_text::tr!(
+                    "run_control.divergence.the_initial_residual_reached_at_iteration",
+                    field = field,
+                    value = format!("{:.3e}", value),
+                    iteration = sample.iteration,
+                    residual_limit = self.residual_limit
                 ));
             }
         }

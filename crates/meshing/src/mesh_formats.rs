@@ -44,7 +44,11 @@ impl MeshSummary {
     pub fn difference(&self, other: &Self) -> Option<String> {
         let mut out = Vec::new();
         if self.cells != other.cells {
-            out.push(format!("cells {} against {}", self.cells, other.cells));
+            out.push(ui_text::tr!(
+                "meshing.mesh_formats.cells_against",
+                cells = self.cells,
+                cells2 = other.cells
+            ));
         }
         let named = |s: &Self| -> BTreeMap<String, usize> {
             s.patches
@@ -56,13 +60,24 @@ impl MeshSummary {
         let (a, b) = (named(self), named(other));
         for (name, n) in &a {
             match b.get(name) {
-                None => out.push(format!("patch {name} is missing")),
-                Some(m) if m != n => out.push(format!("patch {name} has {n} faces against {m}")),
+                None => out.push(ui_text::tr!(
+                    "meshing.mesh_formats.patch_is_missing",
+                    name = name
+                )),
+                Some(m) if m != n => out.push(ui_text::tr!(
+                    "meshing.mesh_formats.patch_has_faces_against",
+                    name = name,
+                    n = n,
+                    m = m
+                )),
                 _ => {}
             }
         }
         for name in b.keys().filter(|k| !a.contains_key(*k)) {
-            out.push(format!("patch {name} is new"));
+            out.push(ui_text::tr!(
+                "meshing.mesh_formats.patch_is_new",
+                name = name
+            ));
         }
         (!out.is_empty()).then(|| out.join("; "))
     }
@@ -95,11 +110,11 @@ fn gmsh_order(outward: &[Vec<usize>]) -> Result<(Shape, Vec<usize>), String> {
         (5, 2, 3) => (Shape::Prism, 3),
         (5, 4, 1) => (Shape::Pyramid, 4),
         _ => {
-            return Err(format!(
-                "a cell has {} faces ({tris} triangles, {quads} quadrilaterals), which is not a \
-                 tetrahedron, hexahedron, prism or pyramid. Gmsh has no such cell: make the mesh \
-                 with hex-dominant cells, or export it as Fluent or VTK",
-                outward.len()
+            return Err(ui_text::tr!(
+                "meshing.mesh_formats.a_cell_has_faces_triangles_quadrilaterals",
+                outward = outward.len(),
+                tris = tris,
+                quads = quads
             ))
         }
     };
@@ -117,7 +132,9 @@ fn gmsh_order(outward: &[Vec<usize>]) -> Result<(Shape, Vec<usize>), String> {
                 .flatten()
                 .copied()
                 .find(|v| !contains(&base, *v))
-                .ok_or("a cell has no apex vertex")?;
+                .ok_or(ui_text::tr!(
+                    "meshing.mesh_formats.a_cell_has_no_apex_vertex"
+                ))?;
             nodes.push(apex);
         }
         _ => {
@@ -133,7 +150,9 @@ fn gmsh_order(outward: &[Vec<usize>]) -> Result<(Shape, Vec<usize>), String> {
                             .into_iter()
                             .find(|v| !contains(&base, *v))
                     })
-                    .ok_or("a cell's side edge could not be found")?;
+                    .ok_or(ui_text::tr!(
+                        "meshing.mesh_formats.a_cell_s_side_edge_could"
+                    ))?;
                 nodes.push(above);
             }
         }
@@ -166,7 +185,8 @@ pub fn gmsh_text(case_dir: &Path) -> Result<String, String> {
                 }
             })
             .collect();
-        let (shape, nodes) = gmsh_order(&outward).map_err(|e| format!("cell {c}: {e}"))?;
+        let (shape, nodes) = gmsh_order(&outward)
+            .map_err(|e| ui_text::tr!("meshing.mesh_formats.cell", c = c, e = e))?;
         elements.push((shape, 0, nodes));
     }
     let volume_tag = patches.len() + 1;
@@ -175,18 +195,17 @@ pub fn gmsh_text(case_dir: &Path) -> Result<String, String> {
     }
     for (i, patch) in patches.iter().enumerate() {
         for f in patch.start_face..patch.start_face + patch.n_faces {
-            let face = topology
-                .faces
-                .get(f)
-                .ok_or("a boundary face is outside the mesh. Make the mesh again")?;
+            let face = topology.faces.get(f).ok_or(ui_text::tr!(
+                "meshing.mesh_formats.a_boundary_face_is_outside_the"
+            ))?;
             let shape = match face.len() {
                 3 => Shape::Tri,
                 4 => Shape::Quad,
                 n => {
-                    return Err(format!(
-                        "patch {} has a face with {n} vertices, which Gmsh has no element for. \
-                         Export the mesh as Fluent or VTK instead",
-                        patch.name
+                    return Err(ui_text::tr!(
+                        "meshing.mesh_formats.patch_has_a_face_with_vertices",
+                        patch = patch.name,
+                        n = n
                     ))
                 }
             };
@@ -199,6 +218,7 @@ pub fn gmsh_text(case_dir: &Path) -> Result<String, String> {
         out.push_str(&format!("2 {} \"{}\"\n", i + 1, p.name));
     }
     out.push_str(&format!(
+        // not-ui-text: Gmsh file syntax
         "3 {volume_tag} \"internalMesh\"\n$EndPhysicalNames\n"
     ));
     out.push_str(&format!("$Nodes\n{}\n", topology.points.len()));

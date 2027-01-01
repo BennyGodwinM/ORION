@@ -111,6 +111,7 @@ fn usable(points: &[[f64; 2]], log_y: bool) -> Vec<[f64; 2]> {
 
 fn text_at(out: &mut String, size: f32, x: f32, y: f32, text: &str) {
     out.push_str(&format!(
+        // not-ui-text: PDF syntax
         "BT /F1 {size} Tf {x:.2} {y:.2} Td ({}) Tj ET\n",
         escape(text)
     ));
@@ -132,6 +133,7 @@ pub fn chart_operators(chart: &Chart, left: f32, top: f32) -> String {
     let all: Vec<[f64; 2]> = series.iter().flat_map(|(_, p)| p.iter().copied()).collect();
     out.push_str("0.6 G 0.5 w\n");
     out.push_str(&format!(
+        // not-ui-text: PDF syntax
         "{x0:.2} {y_bottom:.2} {PLOT_WIDTH} {PLOT_HEIGHT} re S\n"
     ));
     if all.is_empty() {
@@ -140,7 +142,7 @@ pub fn chart_operators(chart: &Chart, left: f32, top: f32) -> String {
             8.0,
             x0 + 10.0,
             y_top - PLOT_HEIGHT / 2.0,
-            "No data for this chart.",
+            ui_text::tr!("post_processing.pdf_chart.no_data_for_this_chart"),
         );
         return out;
     }
@@ -211,6 +213,7 @@ pub fn chart_operators(chart: &Chart, left: f32, top: f32) -> String {
     );
     // The y label runs up the left edge.
     out.push_str(&format!(
+        // not-ui-text: PDF syntax
         "BT /F1 8 Tf 0 1 -1 0 {:.2} {:.2} Tm ({}) Tj ET\n",
         left + 8.0,
         y_bottom + PLOT_HEIGHT / 2.0 - chart.y_label.len() as f32 * 2.4,
@@ -218,11 +221,13 @@ pub fn chart_operators(chart: &Chart, left: f32, top: f32) -> String {
     ));
     // Series, clipped to the plot box.
     out.push_str(&format!(
+        // not-ui-text: PDF syntax
         "q {x0:.2} {y_bottom:.2} {PLOT_WIDTH} {PLOT_HEIGHT} re W n 0.9 w\n"
     ));
     for (i, (_, points)) in series.iter().enumerate() {
         let [r, g, b] = COLOURS[i % COLOURS.len()];
         out.push_str(&format!(
+            // not-ui-text: PDF syntax
             "{r} {g} {b} RG {} d\n",
             DASHES[(i / COLOURS.len() + i % 2) % DASHES.len()]
         ));
@@ -250,6 +255,7 @@ pub fn chart_operators(chart: &Chart, left: f32, top: f32) -> String {
         let y = legend_top - row as f32 * 10.0;
         let [r, g, b] = COLOURS[i % COLOURS.len()];
         out.push_str(&format!(
+            // not-ui-text: PDF syntax
             "{r} {g} {b} RG {} d 0.9 w {x:.2} {:.2} m {:.2} {:.2} l S [] 0 d\n",
             DASHES[(i / COLOURS.len() + i % 2) % DASHES.len()],
             y + 2.5,
@@ -266,7 +272,10 @@ pub fn chart_operators(chart: &Chart, left: f32, top: f32) -> String {
             8.0,
             x0,
             legend_top - LEGEND_ROWS as f32 * 10.0,
-            &format!("(+{extra} more series not shown)"),
+            &ui_text::tr!(
+                "post_processing.pdf_chart.more_series_not_shown",
+                extra = extra
+            ),
         );
     }
     out

@@ -32,7 +32,11 @@ pub struct NumericalUncertainty {
 }
 
 /// The parts, in the order the report names them.
-const PARTS: [&str; 3] = ["mesh", "iteration", "time step"];
+const PARTS: [ui_text::Text; 3] = [
+    ui_text::text!("numerical_trust.uncertainty.mesh"),
+    ui_text::text!("numerical_trust.uncertainty.iteration"),
+    ui_text::text!("numerical_trust.uncertainty.time_step"),
+];
 
 impl NumericalUncertainty {
     /// The mesh part from a relative fine-mesh GCI (a fraction, 0.018 = 1.8 %): `|value| * gci`.
@@ -74,7 +78,7 @@ impl NumericalUncertainty {
             .zip(self.parts())
             .map(|(name, u)| match u {
                 Some(u) => format!("{name} {}", number(u)),
-                None => format!("{name} not estimated"),
+                None => ui_text::tr!("numerical_trust.uncertainty.not_estimated", name = name),
             })
             .collect();
         match self.combined() {
@@ -85,16 +89,16 @@ impl NumericalUncertainty {
                     .flatten()
                     .map(|u| format!("{}^2", number(u)))
                     .collect();
-                format!(
-                    "{}; u_num = sqrt({}) = {}",
-                    named.join(", "),
-                    squares.join(" + "),
-                    number(c)
+                ui_text::tr!(
+                    "numerical_trust.uncertainty.u_num_sqrt",
+                    named = named.join(", "),
+                    squares = squares.join(" + "),
+                    c = number(c)
                 )
             }
-            None => format!(
-                "{}; no part was estimated, so unquantified",
-                named.join(", ")
+            None => ui_text::tr!(
+                "numerical_trust.uncertainty.no_part_was_estimated_so_unquantified",
+                named = named.join(", ")
             ),
         }
     }

@@ -45,12 +45,12 @@ impl ImportedChemistry {
 
     /// One line for the screen: what was imported.
     pub fn summary(&self) -> String {
-        format!(
-            "Imported chemistry: {} species, {} reaction{}, fuel {}",
-            self.species.len(),
-            self.reaction_count,
-            if self.reaction_count == 1 { "" } else { "s" },
-            self.fuel
+        ui_text::tr!(
+            "case_writer.chemistry_import.imported_chemistry_species_reaction_fuel",
+            species = self.species.len(),
+            reaction_count = self.reaction_count,
+            else_value = if self.reaction_count == 1 { "" } else { "s" },
+            fuel = self.fuel
         )
     }
 }
@@ -181,25 +181,29 @@ fn keyword_at_top(text: &str, word: &str) -> Option<usize> {
 pub fn reactions_species(reactions_text: &str) -> Result<Vec<String>, ChemistryError> {
     let text = strip_header_and_comments(reactions_text);
     let Some(at) = keyword_at_top(&text, "species") else {
-        return err(
-            "the reactions file has no `species ( ... );` list. Choose the reactions file \
-             that OpenFOAM's chemkinToFoam wrote, or add the list.",
-        );
+        return err(ui_text::tr!(
+            "case_writer.chemistry_import.the_reactions_file_has_no_species"
+        ));
     };
     let Some((inside, _)) = group(&text, at, '(', ')') else {
-        return err("the species list in the reactions file is not closed with ')'. Add the missing ')' and import again.");
+        return err(ui_text::tr!(
+            "case_writer.chemistry_import.the_species_list_in_the_reactions"
+        ));
     };
     let species: Vec<String> = inside.split_whitespace().map(str::to_string).collect();
     if species.is_empty() {
-        return err("the species list in the reactions file is empty. List the species the mechanism uses and import again.");
+        return err(ui_text::tr!(
+            "case_writer.chemistry_import.the_species_list_in_the_reactions_2"
+        ));
     }
     // Each species becomes a file name in the case's start-time folder.
     if let Some(bad) = species
         .iter()
         .find(|s| s.starts_with('.') || s.contains(['/', '\\', '"', ';', ':']))
     {
-        return err(format!(
-            "the species name `{bad}` is not a valid file name. Rename it in the reactions and thermo files and import again."
+        return err(ui_text::tr!(
+            "case_writer.chemistry_import.the_species_name_is_not_a",
+            bad = bad
         ));
     }
     Ok(species)
@@ -209,15 +213,14 @@ pub fn reactions_species(reactions_text: &str) -> Result<Vec<String>, ChemistryE
 pub fn reactions_count(reactions_text: &str) -> Result<usize, ChemistryError> {
     let text = strip_header_and_comments(reactions_text);
     let Some(at) = keyword_at_top(&text, "reactions") else {
-        return err(
-            "the reactions file has no `reactions { ... }` entry. Choose the reactions file \
-             that OpenFOAM's chemkinToFoam wrote, or add the entry.",
-        );
+        return err(ui_text::tr!(
+            "case_writer.chemistry_import.the_reactions_file_has_no_reactions"
+        ));
     };
     let Some((inside, _)) = group(&text, at, '{', '}') else {
-        return err(
-            "the reactions entry is not closed with '}'. Add the missing '}' and import again.",
-        );
+        return err(ui_text::tr!(
+            "case_writer.chemistry_import.the_reactions_entry_is_not_closed"
+        ));
     };
     let mut count = 0;
     let mut depth = 0i32;
@@ -234,9 +237,9 @@ pub fn reactions_count(reactions_text: &str) -> Result<usize, ChemistryError> {
         }
     }
     if count == 0 {
-        return err(
-            "the reactions entry holds no reaction. Add at least one reaction and import again.",
-        );
+        return err(ui_text::tr!(
+            "case_writer.chemistry_import.the_reactions_entry_holds_no_reaction"
+        ));
     }
     Ok(count)
 }
@@ -255,15 +258,17 @@ fn thermo_species(thermo_text: &str) -> Result<Vec<String>, ChemistryError> {
             .unwrap_or("")
             .to_string();
         let Some((inside, end)) = group(&text, open, '{', '}') else {
-            return err(format!(
-                "the thermo entry of `{name}` is not closed with '}}'. Add the missing '}}' and import again."
+            return err(ui_text::tr!(
+                "case_writer.chemistry_import.the_thermo_entry_of_is_not",
+                name = name
             ));
         };
         for needed in ["molWeight", "highCpCoeffs", "lowCpCoeffs"] {
             if !inside.contains(needed) {
-                return err(format!(
-                    "the thermo entry of `{name}` has no `{needed}`. Add it (OpenFOAM's \
-                     chemkinToFoam writes it from the CHEMKIN thermo file) and import again."
+                return err(ui_text::tr!(
+                    "case_writer.chemistry_import.the_thermo_entry_of_has_no",
+                    name = name,
+                    needed = needed
                 ));
             }
         }
@@ -271,7 +276,9 @@ fn thermo_species(thermo_text: &str) -> Result<Vec<String>, ChemistryError> {
         at = end;
     }
     if names.is_empty() {
-        return err("the thermo file holds no species. Choose the thermo.compressibleGas file with the JANAF coefficients of every species.");
+        return err(ui_text::tr!(
+            "case_writer.chemistry_import.the_thermo_file_holds_no_species"
+        ));
     }
     Ok(names)
 }
@@ -288,22 +295,25 @@ pub fn import_chemistry(
     let thermo = thermo_species(thermo_text)?;
     for s in &species {
         if species.iter().filter(|o| *o == s).count() > 1 {
-            return err(format!(
-                "the species `{s}` is listed twice in the reactions file. Remove the duplicate and import again."
+            return err(ui_text::tr!(
+                "case_writer.chemistry_import.the_species_is_listed_twice_in",
+                s = s
             ));
         }
         if !thermo.contains(s) {
-            return err(format!(
-                "the species `{s}` has no entry in the thermo file. Add its JANAF coefficients \
-                 to the thermo file, or remove it from the reactions file, and import again."
+            return err(ui_text::tr!(
+                "case_writer.chemistry_import.the_species_has_no_entry_in",
+                s = s
             ));
         }
     }
     for needed in [OXIDISER, INERT] {
         if !species.iter().any(|s| s == needed) {
-            return err(format!(
-                "the mechanism has no `{needed}`. The inflow is fuel mixed with air, so the \
-                 species list must include {OXIDISER} and {INERT}."
+            return err(ui_text::tr!(
+                "case_writer.chemistry_import.the_mechanism_has_no_the_inflow",
+                needed = needed,
+                OXIDISER = OXIDISER,
+                INERT = INERT
             ));
         }
     }
@@ -320,7 +330,9 @@ pub fn import_chemistry(
         .map(|f| f.to_string())
         .or_else(|| chemistry.fuel_candidates().first().map(|s| s.to_string()));
     let Some(fuel) = fuel else {
-        return err("the mechanism has no fuel species besides O2 and N2. Add the fuel to the species list and import again.");
+        return err(ui_text::tr!(
+            "case_writer.chemistry_import.the_mechanism_has_no_fuel_species"
+        ));
     };
     chemistry.fuel = fuel;
     Ok(chemistry)

@@ -6,12 +6,11 @@ use crate::widgets::group::GroupExt;
 use project_store::versions::Version;
 use std::path::Path;
 
-pub const VERSIONS_HEADING: &str = "Earlier versions";
-pub const RESTORE_LABEL: &str = "Restore";
-pub const REFRESH_LABEL: &str = "Refresh";
-pub const LOADING_TEXT: &str = "Loading the kept versions…";
-pub const EMPTY_TEXT: &str = "No earlier versions yet. Autosave keeps the last 10 versions and \
-                              Save keeps the last 5.";
+pub const VERSIONS_HEADING: ui_text::Text = ui_text::text!("project_versions.versions_heading");
+pub const RESTORE_LABEL: ui_text::Text = ui_text::text!("project_versions.restore_label");
+pub const REFRESH_LABEL: ui_text::Text = ui_text::text!("project_versions.refresh_label");
+pub const LOADING_TEXT: ui_text::Text = ui_text::text!("project_versions.loading_text");
+pub const EMPTY_TEXT: ui_text::Text = ui_text::text!("project_versions.empty_text");
 
 /// What the section shows: the listing (`None` until first read), and the outcome of the last
 /// restore.
@@ -33,9 +32,10 @@ impl VersionsPanel {
     /// Reads the project's kept versions again.
     pub fn refresh(&mut self, dir: &Path, name: &str) {
         self.listed = Some(project_store::versions::list(dir, name).map_err(|e| {
-            format!(
-                "Could not list the kept versions ({e}). Check that the project folder can be \
-                 read, then click {REFRESH_LABEL}."
+            ui_text::tr!(
+                "project_versions.could_not_list_the_kept_versions",
+                e = e,
+                REFRESH_LABEL = REFRESH_LABEL
             )
         }));
     }
@@ -55,7 +55,9 @@ impl VersionsPanel {
                 }
                 if ui
                     .button(REFRESH_LABEL)
-                    .on_hover_text("Read the list of saved versions again")
+                    .on_hover_text(ui_text::tr!(
+                        "project_versions.read_the_list_of_saved_versions"
+                    ))
                     .clicked()
                 {
                     self.refresh(dir, name);
@@ -79,10 +81,12 @@ impl VersionsPanel {
                                         ("restore_version", version.saved_at_unix_ns),
                                         |ui| {
                                             if ui
-.button(RESTORE_LABEL)
-.on_hover_text("Bring back the project as it was in this version")
-.clicked()
-{
+                                                .button(RESTORE_LABEL)
+                                                .on_hover_text(ui_text::tr!(
+                                                    "project_versions.bring_back_the_project_as_it"
+                                                ))
+                                                .clicked()
+                                            {
                                                 restore = Some(version.clone());
                                             }
                                         },

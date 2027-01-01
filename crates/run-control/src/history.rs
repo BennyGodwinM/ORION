@@ -90,9 +90,17 @@ impl RunSummary {
             return String::new();
         };
         if s >= 3600 {
-            format!("{} h {:02} min", s / 3600, (s % 3600) / 60)
+            ui_text::tr!(
+                "run_control.history.h_min",
+                s = s / 3600,
+                s2 = format!("{:02}", (s % 3600) / 60)
+            )
         } else if s >= 60 {
-            format!("{} min {:02} s", s / 60, s % 60)
+            ui_text::tr!(
+                "run_control.history.min_s",
+                s = s / 60,
+                s2 = format!("{:02}", s % 60)
+            )
         } else {
             format!("{s} s")
         }
@@ -260,11 +268,11 @@ impl RunStatusRecord {
     /// The human text the Run History table shows for this status.
     pub fn label(&self) -> &'static str {
         match self {
-            RunStatusRecord::Running => "Running",
-            RunStatusRecord::Converged => "Converged",
-            RunStatusRecord::Finished => "Finished (not converged)",
-            RunStatusRecord::Failed => "Failed",
-            RunStatusRecord::Stopped => "Stopped",
+            RunStatusRecord::Running => ui_text::tr!("run_control.history.running"),
+            RunStatusRecord::Converged => ui_text::tr!("run_control.history.converged"),
+            RunStatusRecord::Finished => ui_text::tr!("run_control.history.finished_not_converged"),
+            RunStatusRecord::Failed => ui_text::tr!("run_control.history.failed"),
+            RunStatusRecord::Stopped => ui_text::tr!("run_control.history.stopped"),
         }
     }
 }

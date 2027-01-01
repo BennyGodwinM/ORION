@@ -32,9 +32,9 @@ pub enum ValueState {
 impl ValueState {
     pub fn label(self) -> &'static str {
         match self {
-            ValueState::Converged => "Converged",
-            ValueState::NotConverged => "Not converged",
-            ValueState::Diverging => "Diverging",
+            ValueState::Converged => ui_text::tr!("run_control.value_state.converged"),
+            ValueState::NotConverged => ui_text::tr!("run_control.value_state.not_converged"),
+            ValueState::Diverging => ui_text::tr!("run_control.value_state.diverging"),
         }
     }
 }

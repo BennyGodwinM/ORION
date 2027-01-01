@@ -20,6 +20,7 @@
 use crate::atmosphere::{sutherland_viscosity, R_AIR};
 
 /// The mark every ice shape made from a droplet calculation carries (FAA-11).
+// not-ui-text-block: written into the STL and JSON of an ice shape.
 pub const ANALYTICAL_ICE_MARK: &str =
     "Analytical ice shape: needs validation before it is used for compliance.";
 
@@ -37,6 +38,7 @@ pub enum IcingEnvelope {
 }
 
 impl IcingEnvelope {
+    // not-ui-text-block: envelope name, saved in icing-condition.json
     pub fn label(&self) -> &'static str {
         match self {
             IcingEnvelope::AppendixCContinuousMaximum => {
@@ -71,37 +73,39 @@ impl IcingCondition {
         let mut out = Vec::new();
         let mut positive = |name: &str, v: f64, unit: &str| {
             if !v.is_finite() || v <= 0.0 {
-                out.push(format!(
-                    "{name} must be a number above 0 {unit}. Enter a value."
+                out.push(ui_text::tr!(
+                    "case_writer.icing.must_be_a_number_above_0",
+                    name = name,
+                    unit = unit
                 ));
             }
         };
         positive(
-            "Liquid water content",
+            ui_text::tr!("case_writer.icing.liquid_water_content"),
             self.liquid_water_content_g_m3,
             "g/m3",
         );
         positive(
-            "Median volume diameter",
+            ui_text::tr!("case_writer.icing.median_volume_diameter"),
             self.median_volume_diameter_um,
             "um",
         );
-        positive("Exposure time", self.exposure_s, "s");
+        positive(
+            ui_text::tr!("case_writer.icing.exposure_time"),
+            self.exposure_s,
+            "s",
+        );
         if !self.temperature_c.is_finite()
             || self.temperature_c <= -100.0
             || self.temperature_c > 60.0
         {
             out.push(
-                "Temperature must be between -100 and 60 degrees Celsius. Enter a value in degrees \
-                 Celsius."
-                    .to_string(),
+                ui_text::tr!("case_writer.icing.temperature_must_be_between_100_and").to_string(),
             );
         }
         if self.median_volume_diameter_um > 5000.0 {
             out.push(
-                "Median volume diameter above 5000 um is not a droplet. Enter the size in \
-                 micrometres."
-                    .to_string(),
+                ui_text::tr!("case_writer.icing.median_volume_diameter_above_5000_um").to_string(),
             );
         }
         out
@@ -110,17 +114,26 @@ impl IcingCondition {
     /// The 5 fields as text lines for a record.
     pub fn record_lines(&self) -> [String; 5] {
         [
-            format!("Icing envelope: {}", self.envelope.label()),
-            format!(
-                "Liquid water content: {} g/m3",
-                self.liquid_water_content_g_m3
+            ui_text::tr!(
+                "case_writer.icing.icing_envelope",
+                label = self.envelope.label()
             ),
-            format!(
-                "Median volume diameter: {} um",
-                self.median_volume_diameter_um
+            ui_text::tr!(
+                "case_writer.icing.liquid_water_content_g_m3",
+                liquid_water_content_g_m3 = self.liquid_water_content_g_m3
             ),
-            format!("Temperature: {} degC", self.temperature_c),
-            format!("Exposure time: {} s", self.exposure_s),
+            ui_text::tr!(
+                "case_writer.icing.median_volume_diameter_um",
+                median_volume_diameter_um = self.median_volume_diameter_um
+            ),
+            ui_text::tr!(
+                "case_writer.icing.temperature_degc",
+                temperature_c = self.temperature_c
+            ),
+            ui_text::tr!(
+                "case_writer.icing.exposure_time_s",
+                exposure_s = self.exposure_s
+            ),
         ]
     }
 }
@@ -238,23 +251,17 @@ impl ReleaseWindow {
         let mut out = Vec::new();
         if self.u_count == 0 {
             out.push(
-                "The release window needs at least 1 droplet along its first side. Set the count."
-                    .to_string(),
+                ui_text::tr!("case_writer.icing.the_release_window_needs_at_least").to_string(),
             );
         }
         if norm(self.u_extent) <= 0.0 || !norm(self.u_extent).is_finite() {
-            out.push(
-                "The first side of the release window has no length. Set its extent.".to_string(),
-            );
+            out.push(ui_text::tr!("case_writer.icing.the_first_side_of_the_release").to_string());
         }
         if self.v_count > 1 && self.area_m2() <= 0.0 {
-            out.push("The two sides of the release window are parallel. Set a second side that points another way.".to_string());
+            out.push(ui_text::tr!("case_writer.icing.the_two_sides_of_the_release").to_string());
         }
         if self.v_count <= 1 && (!self.depth_m.is_finite() || self.depth_m <= 0.0) {
-            out.push(
-                "A 2D release window needs the case depth in metres above 0. Set the depth."
-                    .to_string(),
-            );
+            out.push(ui_text::tr!("case_writer.icing.a_2d_release_window_needs_the").to_string());
         }
         out
     }
@@ -308,26 +315,23 @@ impl DropletCase {
     pub fn problems(&self) -> Vec<String> {
         let mut out = self.condition.problems();
         if !self.speed_m_s.is_finite() || self.speed_m_s <= 0.0 {
-            out.push("The free-stream speed must be above 0 m/s. Enter the speed.".to_string());
+            out.push(ui_text::tr!("case_writer.icing.the_free_stream_speed_must_be").to_string());
         }
         if norm(self.flow_direction) <= 0.0 {
             out.push(
-                "The flow direction has no length. Enter a direction like (1 0 0).".to_string(),
+                ui_text::tr!("case_writer.icing.the_flow_direction_has_no_length").to_string(),
             );
         }
         if !self.pressure_pa.is_finite() || self.pressure_pa <= 0.0 {
-            out.push("The pressure must be above 0 Pa. Enter the static pressure.".to_string());
+            out.push(ui_text::tr!("case_writer.icing.the_pressure_must_be_above_0").to_string());
         }
         if !self.droplet_density_kg_m3.is_finite() || self.droplet_density_kg_m3 <= 0.0 {
             out.push(
-                "The droplet density must be above 0 kg/m3 (water is 1000). Enter it.".to_string(),
+                ui_text::tr!("case_writer.icing.the_droplet_density_must_be_above").to_string(),
             );
         }
         if self.delta_t_s <= 0.0 || self.end_time_s <= self.delta_t_s {
-            out.push(
-                "The tracking end time must be above the time step. Set both in seconds."
-                    .to_string(),
-            );
+            out.push(ui_text::tr!("case_writer.icing.the_tracking_end_time_must_be").to_string());
         }
         out.extend(self.window.problems());
         for patch in &self.ice_patches {
@@ -336,9 +340,9 @@ impl DropletCase {
                     .chars()
                     .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
             {
-                out.push(format!(
-                    "The ice-shape patch '{patch}' is not a patch name. Use the wall patch's \
-                     name from the mesh (letters, digits, - and _)."
+                out.push(ui_text::tr!(
+                    "case_writer.icing.the_ice_shape_patch_is_not",
+                    patch = patch
                 ));
             }
         }
@@ -350,12 +354,10 @@ impl DropletCase {
                 * (self.condition.median_volume_diameter_um * 1e-6).powi(3)
                 / 6.0;
             if self.released_mass_kg() / parcels < droplet_mass {
-                out.push(format!(
-                    "Each parcel would hold less water ({:.3e} kg) than one droplet ({:.3e} kg), \
-                     and the solver would drop the parcels without a message. Raise the exposure \
-                     time, the liquid water content or the window, or lower the parcel count.",
-                    self.released_mass_kg() / parcels,
-                    droplet_mass
+                out.push(ui_text::tr!(
+                    "case_writer.icing.each_parcel_would_hold_less_water",
+                    parcels = format!("{:.3e}", self.released_mass_kg() / parcels),
+                    droplet_mass = format!("{:.3e}", droplet_mass)
                 ));
             }
         }
@@ -476,20 +478,22 @@ pub fn write_cloud_files(
         return Err(problems);
     }
     let constant = case_dir.join("constant");
-    let write =
-        |path: std::path::PathBuf, text: String| {
-            std::fs::write(&path, text).map_err(|e| {
-                vec![format!(
-                "Could not write '{}' ({}). Check that the case folder exists and can be written.",
-                path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
-                e.kind()
+    let write = |path: std::path::PathBuf, text: String| {
+        std::fs::write(&path, text).map_err(|e| {
+            vec![ui_text::tr!(
+                "case_writer.icing.could_not_write_check_that_the",
+                n = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_default(),
+                kind = e.kind()
             )]
-            })
-        };
+        })
+    };
     std::fs::create_dir_all(&constant).map_err(|e| {
-        vec![format!(
-            "Could not create the constant folder ({}). Check the case folder.",
-            e.kind()
+        vec![ui_text::tr!(
+            "case_writer.icing.could_not_create_the_constant_folder",
+            kind = e.kind()
         )]
     })?;
     write(
@@ -564,9 +568,10 @@ fn prepare_flow_copy(case_dir: &std::path::Path, case: &DropletCase) -> Result<(
         return Ok(());
     }
     let fail = |what: &str, e: std::io::Error| {
-        vec![format!(
-            "Could not update {what} ({}). Check that the case folder can be written.",
-            e.kind()
+        vec![ui_text::tr!(
+            "case_writer.icing.could_not_update_check_that_the",
+            what = what,
+            kind = e.kind()
         )]
     };
     let (start_name, start) = latest_time(case_dir).unwrap_or(("0".to_string(), 0.0));
@@ -590,6 +595,7 @@ fn prepare_flow_copy(case_dir: &std::path::Path, case: &DropletCase) -> Result<(
     if let Ok(text) = std::fs::read_to_string(&schemes) {
         if let Some(at) = text.find("ddtSchemes") {
             let (before, after) = text.split_at(at);
+            // not-ui-text: OpenFOAM scheme name
             let edited = after.replacen("steadyState", "Euler", 1);
             std::fs::write(&schemes, format!("{before}{edited}"))
                 .map_err(|e| fail("system/fvSchemes", e))?;
@@ -600,7 +606,8 @@ fn prepare_flow_copy(case_dir: &std::path::Path, case: &DropletCase) -> Result<(
     let target = case_dir.join(&latest).join("T");
     let source = case_dir.join("0/T");
     if !target.exists() && source.exists() {
-        std::fs::copy(&source, &target).map_err(|e| fail("the T field", e))?;
+        std::fs::copy(&source, &target)
+            .map_err(|e| fail(ui_text::tr!("case_writer.icing.the_t_field"), e))?;
     }
     Ok(())
 }

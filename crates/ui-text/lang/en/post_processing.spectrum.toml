@@ -1,0 +1,4 @@
+the_times_and_values_differ_in = "the times and values differ in length"
+the_signal_has_samples_a_spectrum = "the signal has {times} samples; a spectrum needs at least {MIN_SAMPLES}. Run the case longer, then try again"
+the_signal_s_times_do_not = "the signal's times do not increase or a value is not a number. Check the probes output, then try again"
+the_spectrum_is_empty = "the spectrum is empty"

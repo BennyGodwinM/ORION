@@ -1,0 +1,7 @@
+the_rotor_axis_has_no_direction = "The rotor axis has no direction. Enter a rotor axis such as 0 0 1 in the blade pitch parameter's settings."
+the_hinge_axis_of_has_no = "The hinge axis of '{patch}' has no direction or the angle {degrees} is not a number. Enter a hinge axis such as 0 1 0 in the parameter's settings."
+the_case_s_surface_file_could = "The case's surface file could not be read ({e}). Write the case again from Case Setup."
+the_surface_has_no_patch_named = "The surface has no patch named '{patch}', so it cannot be deflected. Choose one of the geometry's patches as the control surface."
+the_case_s_feature_edge_file = "The case's feature-edge file could not be read ({e}). Write the case again from Case Setup."
+the_deflected_surface_could_not_be = "The deflected surface could not be written ({e}). Check the free disk space."
+the_case_s_old_mesh_could = "The case's old mesh could not be removed ({e}). Close any program using the case."

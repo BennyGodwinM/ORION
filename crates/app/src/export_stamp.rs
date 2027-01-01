@@ -25,7 +25,9 @@ pub struct ExportStamp {
 pub const PNG_IDENTITY_KEY: &str = "ORION-identity";
 pub const PNG_MARKING_KEY: &str = "ORION-marking";
 /// CGNS `Descriptor_t` node names (INT-10).
+// not-ui-text: CGNS node names
 pub const CGNS_MARKING_NODE: &str = "Marking";
+// not-ui-text: CGNS node names
 pub const CGNS_IDENTITY_NODE: &str = "Identity";
 pub const CGNS_IDENTITY_JSON_NODE: &str = "IdentityJson";
 

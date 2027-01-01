@@ -1,0 +1,7 @@
+radius_ka_surface_velocity_pressure = "Radius, ka, surface velocity, pressure, temperature and periods must be positive. Enter SI values such as 0.1 m, ka 1, 0.1 m/s."
+the_surface_velocity_is_above_mach = "The surface velocity is above Mach 0.01, so the wave is no longer linear and the analytic result does not hold. Enter 0.1 m/s."
+the_fine_zone_must_end_beyond = "The fine zone must end beyond 1.5 radii, the outer boundary beyond it and the observer at least 2 radii out. Enter 8, 40 and 100."
+use_at_least_4_cells_round = "Use at least 4 cells round each face, 10 in the fine zone and 4 beyond. Enter 8, 60 and 40."
+use_at_least_20_time_steps = "Use at least 20 time steps a period. Enter 100."
+less_than_one_period_is_left = "Less than one period is left after the first {SKIP_PERIODS} start-up periods. Run              at least {value} periods."
+the_pressure_history_could_not_be = "The pressure history could not be fitted. Run the solver again."

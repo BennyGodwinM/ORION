@@ -122,8 +122,7 @@ pub fn write_case(
     if !control_dict_path.is_file() {
         errors.push(FieldError {
             location: ErrorLocation::CaseDirectory,
-            message: "The case has no system/controlDict. Generate the mesh on the Mesh \
-                      Workspace first, then click Solve again."
+            message: ui_text::tr!("case_writer.dict_writer.the_case_has_no_system_controldict")
                 .to_string(),
         });
     }
@@ -916,9 +915,10 @@ pub fn force_coeffs_config(
 fn io_error(relative: &str, e: std::io::Error) -> Vec<FieldError> {
     vec![FieldError {
         location: ErrorLocation::CaseDirectory,
-        message: format!(
-            "Could not write {relative}: {e}. Check that the project folder exists and is \
-             writable, then click Retry."
+        message: ui_text::tr!(
+            "case_writer.dict_writer.could_not_write_check_that_the",
+            relative = relative,
+            e = e
         ),
     }]
 }
@@ -1003,15 +1003,18 @@ fn foam_file_header(class: &str, object: &str) -> String {
 fn bounded(div_scheme: &str) -> String {
     let scheme = div_scheme.trim();
     let scheme = scheme.strip_prefix("bounded ").unwrap_or(scheme).trim();
+    // not-ui-text: OpenFOAM scheme text
     format!("bounded {scheme}")
 }
 
 /// PHY-03: the momentum convection scheme of an LES case whose chosen scheme is first-order
 /// upwind: central differencing, which does not damp the resolved eddies.
+// not-ui-text: OpenFOAM scheme text
 pub const LES_CONVECTION_SCHEME: &str = "Gauss linear";
 
 /// PHY-04: the same for a DES case: `LUST` (a blend of linear and linear-upwind), which keeps the
 /// boundary layer's RANS region stable where pure central differencing would oscillate.
+// not-ui-text: OpenFOAM scheme text
 pub const DES_CONVECTION_SCHEME: &str = "Gauss LUST grad(U)";
 
 fn fv_schemes_text(state: &WizardState) -> String {
@@ -1053,6 +1056,7 @@ fn fv_schemes_text(state: &WizardState) -> String {
     let scalar_div = if family.is_scale_resolving()
         && (div == LES_CONVECTION_SCHEME || div == DES_CONVECTION_SCHEME)
     {
+        // not-ui-text: OpenFOAM scheme text
         "Gauss limitedLinear 1".to_string()
     } else {
         div.clone()
@@ -1067,8 +1071,10 @@ fn fv_schemes_text(state: &WizardState) -> String {
     // OpenFOAM's own compressible tutorials.
     let (energy_div, viscous) = if family.is_compressible() {
         let upwind = if family.is_transient() {
+            // not-ui-text: OpenFOAM scheme text
             "Gauss upwind"
         } else {
+            // not-ui-text: OpenFOAM scheme text
             "bounded Gauss upwind"
         };
         (
@@ -1504,6 +1510,7 @@ fn density_based_fv_solution_text(state: &WizardState) -> String {
 fn sn_grad_scheme(laplacian: &str) -> String {
     let words: Vec<&str> = laplacian.split_whitespace().collect();
     match words.as_slice() {
+        // not-ui-text: OpenFOAM scheme text
         ["Gauss", "linear", rest @ ..] if !rest.is_empty() => rest.join(" "),
         _ => "corrected".to_string(),
     }
@@ -1699,6 +1706,7 @@ fn family_fv_solution_text(
         );
         // `icoFoam` reads its pressure-velocity loop as `PISO`.
         let piso = if family.is_laminar() {
+            // not-ui-text: OpenFOAM dictionary
             format!("PISO\n{pimple}\n")
         } else {
             String::new()
@@ -2045,6 +2053,7 @@ fn thermophysical_properties_text(
     let mu = inputs.kinematic_viscosity_m2ps * thermo.density();
     // ADV-03: the same gas model and text as every other compressible writer.
     let gas = GasModel::perfect_gas(
+        // not-ui-text: gas model name, written with the case
         "air (constant properties)",
         AIR_MOLAR_MASS,
         AIR_CP,
@@ -2169,9 +2178,11 @@ impl DecompositionMethod {
     /// The name shown in the run settings.
     pub fn label(self) -> &'static str {
         match self {
-            DecompositionMethod::Scotch => "Scotch (automatic)",
-            DecompositionMethod::Simple => "Simple (grid)",
-            DecompositionMethod::Hierarchical => "Hierarchical (grid, x then y then z)",
+            DecompositionMethod::Scotch => ui_text::tr!("case_writer.dict_writer.scotch_automatic"),
+            DecompositionMethod::Simple => ui_text::tr!("case_writer.dict_writer.simple_grid"),
+            DecompositionMethod::Hierarchical => {
+                ui_text::tr!("case_writer.dict_writer.hierarchical_grid_x_then_y_then")
+            }
         }
     }
 
@@ -2308,7 +2319,10 @@ pub fn append_force_coeffs_function_object(
         if !crate::functions_block::is_valid_openfoam_word(patch) {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
-                format!("patch name '{patch}' is not a valid OpenFOAM word"),
+                ui_text::tr!(
+                    "case_writer.dict_writer.patch_name_is_not_a_valid",
+                    patch = patch
+                ),
             ));
         }
     }

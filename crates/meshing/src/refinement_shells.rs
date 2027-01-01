@@ -63,25 +63,27 @@ impl ShellProblem {
     }
 }
 
-const INNER_EMPTY: &str = "Shell inner distance is empty. Enter a distance greater than 0.";
-const INNER_RANGE: &str = "Shell inner distance must be greater than 0. Enter a positive distance.";
-const RATIO_EMPTY: &str = "Growth ratio is empty. Enter a ratio above 1.";
-const RATIO_RANGE: &str = "Growth ratio must be greater than 1. Enter a ratio above 1.";
-const COUNT_EMPTY: &str = "Shell count is empty. Enter a count from 1 to 5.";
-const COUNT_RANGE: &str = "Shell count must be from 1 to 5. Enter a count from 1 to 5.";
+const INNER_EMPTY: ui_text::Text = ui_text::text!("meshing.refinement_shells.inner_empty");
+const INNER_RANGE: ui_text::Text = ui_text::text!("meshing.refinement_shells.inner_range");
+const RATIO_EMPTY: ui_text::Text = ui_text::text!("meshing.refinement_shells.ratio_empty");
+const RATIO_RANGE: ui_text::Text = ui_text::text!("meshing.refinement_shells.ratio_range");
+const COUNT_EMPTY: ui_text::Text = ui_text::text!("meshing.refinement_shells.count_empty");
+const COUNT_RANGE: ui_text::Text = ui_text::text!("meshing.refinement_shells.count_range");
 
 /// TOR-02-K2a4FJF: the shell count that needs a higher Max level than the surface has.
 pub fn level_problem(count: u32, patch: &str, max_level: u32) -> String {
     if max_level == 0 {
-        format!(
-            "Shell count {count} needs '{patch}' at a Max level of at least {count}, because \
-             each shell is one level lower. Raise the Max level for '{patch}'."
+        ui_text::tr!(
+            "meshing.refinement_shells.shell_count_needs_at_a_max",
+            count = count,
+            patch = patch
         )
     } else {
-        format!(
-            "Shell count {count} needs '{patch}' at a Max level of at least {count}, because \
-             each shell is one level lower. Lower the shell count to {max_level} or raise the \
-             Max level for '{patch}'."
+        ui_text::tr!(
+            "meshing.refinement_shells.shell_count_needs_at_a_max_2",
+            count = count,
+            patch = patch,
+            max_level = max_level
         )
     }
 }
@@ -107,11 +109,11 @@ impl ShellSettings {
                 .filter(|v| v.is_finite())
                 .ok_or_else(|| ShellProblem::new(field, range))
         };
-        let inner_distance = number(inner, ShellField::InnerDistance, INNER_EMPTY, INNER_RANGE)?;
+        let inner_distance = number(inner, ShellField::InnerDistance, &INNER_EMPTY, &INNER_RANGE)?;
         if inner_distance <= 0.0 {
             return Err(ShellProblem::new(ShellField::InnerDistance, INNER_RANGE));
         }
-        let growth_ratio = number(ratio, ShellField::GrowthRatio, RATIO_EMPTY, RATIO_RANGE)?;
+        let growth_ratio = number(ratio, ShellField::GrowthRatio, &RATIO_EMPTY, &RATIO_RANGE)?;
         if growth_ratio <= 1.0 {
             return Err(ShellProblem::new(ShellField::GrowthRatio, RATIO_RANGE));
         }
@@ -181,7 +183,7 @@ impl ShellSettings {
 /// The patch as the user reads it (the unnamed-faces region has no name of its own).
 fn patch_display(patch: &str) -> &str {
     if patch == crate::case_writer::UNNAMED_REGION {
-        "(unnamed faces)"
+        ui_text::tr!("meshing.refinement_shells.unnamed_faces")
     } else {
         patch
     }
@@ -302,11 +304,10 @@ pub fn estimate_cells(
 /// estimate is within it. Names the estimate, the limit and the fix.
 pub fn cell_limit_problem(estimate: f64) -> Option<String> {
     (estimate > MAX_GLOBAL_CELLS as f64).then(|| {
-        format!(
-            "Cannot mesh: the refinement shells would make about {} cells, above this case's \
-             limit of {MAX_GLOBAL_CELLS} cells. Use fewer or thinner shells, or a coarser base \
-             cell size.",
-            estimate.round() as u64
+        ui_text::tr!(
+            "meshing.refinement_shells.cannot_mesh_the_refinement_shells_would",
+            u64 = estimate.round() as u64,
+            MAX_GLOBAL_CELLS = MAX_GLOBAL_CELLS
         )
     })
 }

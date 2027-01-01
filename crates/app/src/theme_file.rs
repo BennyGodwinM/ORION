@@ -34,7 +34,11 @@ pub struct Problem {
 
 impl std::fmt::Display for Problem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Line {}: {}", self.line, self.message)
+        write!(
+            f,
+            "{}",
+            ui_text::tr!("theme_file.line", line = self.line, message = self.message)
+        )
     }
 }
 
@@ -358,9 +362,7 @@ pub fn parse(bytes: &[u8]) -> Result<ThemeFile, Vec<Problem>> {
                 + 1;
             problems.push(Problem {
                 line,
-                message: "the file is not UTF-8 text. Save it as plain UTF-8 text, then import \
-                          it again."
-                    .into(),
+                message: ui_text::tr!("theme_file.the_file_is_not_utf_8").into(),
             });
             String::from_utf8_lossy(bytes).into_owned()
         }
@@ -380,44 +382,42 @@ pub fn parse(bytes: &[u8]) -> Result<ThemeFile, Vec<Problem>> {
             })
         };
         let Some((name, value)) = line.split_once('=') else {
-            bad(format!(
-                "'{}' is not a colour line. Write 'token = #RRGGBB', or start the line with # \
-                 to make it a comment.",
-                shorten(line)
+            bad(ui_text::tr!(
+                "theme_file.is_not_a_colour_line_write",
+                line = shorten(line)
             ));
             continue;
         };
         let (name, value) = (name.trim(), value.trim());
         let known = defaults().contains_key(name);
         if name.is_empty() {
-            bad("the token name is missing. Write 'token = #RRGGBB'.".into());
+            bad(ui_text::tr!("theme_file.the_token_name_is_missing_write").into());
             continue;
         }
         if !known {
             bad(match suggestion(name) {
-                Some(s) => format!(
-                    "'{}' is not a token. Did you mean '{s}'? The token list is in Settings > \
-                     Theme.",
-                    shorten(name)
+                Some(s) => ui_text::tr!(
+                    "theme_file.is_not_a_token_did_you",
+                    shorten = shorten(name),
+                    s = s
                 ),
-                None => format!(
-                    "'{}' is not a token. Use a name from the token list in Settings > Theme.",
-                    shorten(name)
-                ),
+                None => ui_text::tr!("theme_file.is_not_a_token_use_a", shorten = shorten(name)),
             });
             continue;
         }
         let Some(colour) = parse_hex(value) else {
-            bad(format!(
-                "'{}' is not a colour for {name}. Write it as # and six hexadecimal digits, for \
-                 example #1F5FD6.",
-                shorten(value)
+            bad(ui_text::tr!(
+                "theme_file.is_not_a_colour_for_write",
+                value = shorten(value),
+                name = name
             ));
             continue;
         };
         if let Some(first) = seen.get(name) {
-            bad(format!(
-                "{name} is already set on line {first}. Delete one of the two lines."
+            bad(ui_text::tr!(
+                "theme_file.is_already_set_on_line_delete",
+                name = name,
+                first = first
             ));
             continue;
         }
@@ -467,10 +467,7 @@ impl ThemeFile {
 
     /// The theme as a file that sets every token (a comment line says what it is).
     pub fn to_text(&self) -> String {
-        let mut s = String::from(
-            "# ORION theme file. One 'token = #RRGGBB' line per colour; a line starting with #\n\
-             # is a comment; a token left out keeps its built-in colour.\n",
-        );
+        let mut s = String::from(ui_text::tr!("theme_file.orion_theme_file_one_token_rrggbb"));
         for name in token_names() {
             if let Some(c) = self.effective(name) {
                 s.push_str(&format!("{name} = {}\n", hex(c)));

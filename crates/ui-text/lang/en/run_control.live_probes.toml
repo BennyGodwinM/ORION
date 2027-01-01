@@ -1,0 +1,6 @@
+is_not_a_probe_point_type = "'{text}' is not a probe point. Type the x, y and z coordinates in metres, such as 0.1 0 0.02"
+is_not_a_number_type_the = "'{n}' is not a number. Type the probe point as three numbers in metres"
+the_case_s_system_controldict_could = "the case's system/controlDict could not be read ({e}). Check the case folder."
+the_probe_change_could_not_be = "the probe change could not be written ({e}). Check the disk is not full."
+that_point_is_already_a_probe = "that point is already a probe. Type a different point"
+that_probe_is_no_longer_in = "that probe is no longer in the case. Reopen the probes list"

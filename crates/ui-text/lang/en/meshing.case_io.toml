@@ -1,0 +1,5 @@
+could_not_create_the_folder_for = "Could not create the folder for {rel} ({kind}). Choose a folder you can write to."
+could_not_write_choose_a_folder = "Could not write {rel} ({kind}). Choose a folder you can write to."
+could_not_read_the_case_folder = "Could not read the case folder ({kind}). Check the path."
+the_case_has_no_solved_time = "The case has no solved time folder. Run the solver first."
+the_case_has_no_run_the = "The case has no {time}/{name}. Run the solver and the post-processing step again."

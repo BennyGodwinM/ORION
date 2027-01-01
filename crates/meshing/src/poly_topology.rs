@@ -121,17 +121,23 @@ impl PolyTopology {
 
     fn validate(&self) -> Result<(), String> {
         if self.owner.len() != self.faces.len() {
-            return Err(format!(
-                "constant/polyMesh/owner has {} entries for {} faces",
-                self.owner.len(),
-                self.faces.len()
+            return Err(ui_text::tr!(
+                "meshing.poly_topology.constant_polymesh_owner_has_entries_for",
+                owner = self.owner.len(),
+                faces = self.faces.len()
             ));
         }
         if self.neighbour.len() > self.faces.len() {
-            return Err("constant/polyMesh/neighbour has more entries than faces".to_string());
+            return Err(
+                ui_text::tr!("meshing.poly_topology.constant_polymesh_neighbour_has_more")
+                    .to_string(),
+            );
         }
         if self.faces.iter().flatten().any(|&p| p >= self.points.len()) {
-            return Err("constant/polyMesh/faces names a point that does not exist".to_string());
+            return Err(ui_text::tr!(
+                "meshing.poly_topology.constant_polymesh_faces_names_a_point"
+            )
+            .to_string());
         }
         // A cell owns at least one face, so a cell index at or above the face count is corrupt;
         // rejecting it keeps `n_cells` from overflowing or sizing buffers from hostile input.
@@ -142,7 +148,7 @@ impl PolyTopology {
             .any(|&cell| cell >= self.faces.len())
         {
             return Err(
-                "constant/polyMesh/owner or neighbour names a cell index larger than the mesh"
+                ui_text::tr!("meshing.poly_topology.constant_polymesh_owner_or_neighbour")
                     .to_string(),
             );
         }
@@ -174,10 +180,9 @@ impl PolyTopology {
     pub fn cells_of_faces(&self, faces: &[usize]) -> Result<Vec<usize>, String> {
         let mut cells = BTreeSet::new();
         for &f in faces {
-            let owner = *self
-                .owner
-                .get(f)
-                .ok_or_else(|| format!("face {f} does not exist in this mesh"))?;
+            let owner = *self.owner.get(f).ok_or_else(|| {
+                ui_text::tr!("meshing.poly_topology.face_does_not_exist_in_this", f = f)
+            })?;
             cells.insert(owner);
             if let Some(&n) = self.neighbour.get(f) {
                 cells.insert(n);
@@ -340,7 +345,10 @@ impl PolyTopology {
         // A cell that no face names does not exist; no second pass to count the cells.
         let own = self.faces_of_each(&[cell]).remove(0);
         if own.is_empty() {
-            return Err(format!("cell {cell} does not exist in this mesh"));
+            return Err(ui_text::tr!(
+                "meshing.poly_topology.cell_does_not_exist_in_this",
+                cell = cell
+            ));
         }
         let neighbours: Vec<usize> = own
             .iter()
@@ -427,8 +435,11 @@ pub fn failed_cells_for_check(
         SetKind::Cell => {
             let n_cells = topology.n_cells();
             if let Some(bad) = ids.iter().find(|&&c| c >= n_cells) {
-                return Err(format!(
-                    "constant/polyMesh/sets/{set_name} names cell {bad}, but the mesh has {n_cells} cells"
+                return Err(ui_text::tr!(
+                    "meshing.poly_topology.constant_polymesh_sets_names_cell_but",
+                    set_name = set_name,
+                    bad = bad,
+                    n_cells = n_cells
                 ));
             }
             let mut cells: Vec<usize> = ids;
@@ -515,16 +526,23 @@ pub fn cells_of_named_set(
         .join("polyMesh")
         .join("sets")
         .join(name);
-    let kind = set_kind_of_file(&path)
-        .ok_or_else(|| format!("constant/polyMesh/sets/{name} is not a cellSet or faceSet"))?;
+    let kind = set_kind_of_file(&path).ok_or_else(|| {
+        ui_text::tr!(
+            "meshing.poly_topology.constant_polymesh_sets_is_not_a",
+            name = name
+        )
+    })?;
     let ids = foam_files::read_set(&path).map_err(|e| e.to_string())?;
     match kind {
         SetKind::Face => topology.cells_of_faces(&ids),
         SetKind::Cell => {
             let n_cells = topology.n_cells();
             if let Some(bad) = ids.iter().find(|&&c| c >= n_cells) {
-                return Err(format!(
-                    "constant/polyMesh/sets/{name} names cell {bad}, but the mesh has {n_cells} cells"
+                return Err(ui_text::tr!(
+                    "meshing.poly_topology.constant_polymesh_sets_names_cell_but_2",
+                    name = name,
+                    bad = bad,
+                    n_cells = n_cells
                 ));
             }
             let mut cells = ids;

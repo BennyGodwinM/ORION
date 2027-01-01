@@ -1,0 +1,3 @@
+open_label = "Open in wiki"
+missing = "The help wiki is not installed. Run the ORION installer again to add it."
+open_the_matching_page_of_the = "Open the matching page of the help wiki in the browser (works offline)"

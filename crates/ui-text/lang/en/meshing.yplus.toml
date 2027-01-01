@@ -1,0 +1,2 @@
+cf_formula_statement = "Uses the flat-plate skin-friction estimate Cf = 0.026 Re^(-1/7)."
+y_plus_convention_statement = "The target is y-plus at the outer face of the first layer. OpenFOAM's yPlus is read at the cell centre and shows half of it."

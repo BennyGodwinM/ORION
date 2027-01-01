@@ -120,29 +120,31 @@ impl DiskSpec {
         .all(pos)
         {
             out.push(
-                "Radius, speed, viscosity and domain lengths must be positive. Enter SI values."
+                ui_text::tr!("meshing.actuator_disk.radius_speed_viscosity_and_domain_lengths")
                     .into(),
             );
         }
         if !(self.thrust_coefficient > 0.0 && self.thrust_coefficient < 1.0) {
             out.push(
-                "The thrust coefficient must be above 0 and below 1: the one-dimensional disk theory has no solution at 1 or more. Enter 0.75 for the reference case."
-                    .into(),
+                ui_text::tr!("meshing.actuator_disk.the_thrust_coefficient_must_be_above").into(),
             );
         }
         if !(self.wedge_deg > 0.5 && self.wedge_deg <= 10.0) {
-            out.push("The wedge angle must be between 0.5 and 10 degrees. Enter 5.".into());
+            out.push(ui_text::tr!("meshing.actuator_disk.the_wedge_angle_must_be_between").into());
         }
         if let Some(ti) = self.turbulence_intensity {
             if !(ti > 0.0 && ti <= 0.5) {
-                out.push("The turbulence intensity must be above 0 and at most 0.5 (50 percent). Enter 0.0023 for 0.23 percent.".into());
+                out.push(
+                    ui_text::tr!("meshing.actuator_disk.the_turbulence_intensity_must_be_above")
+                        .into(),
+                );
             }
         }
         if self.downstream_cells < 20 {
-            out.push("Use at least 20 cells along the downstream block.".into());
+            out.push(ui_text::tr!("meshing.actuator_disk.use_at_least_20_cells_along").into());
         }
         if self.radial_cells < 8 || self.iterations < 100 {
-            out.push("Use at least 8 radial cells in the disk and 100 iterations.".into());
+            out.push(ui_text::tr!("meshing.actuator_disk.use_at_least_8_radial_cells").into());
         }
         let side_ok = if self.outer_is_wall {
             self.outer_radii > 1.2
@@ -150,7 +152,7 @@ impl DiskSpec {
             self.outer_radii >= 4.0
         };
         if self.upstream_radii < 4.0 || !side_ok || self.downstream_radii < 6.0 {
-            out.push("Make the domain at least 4 radii upstream and to the side and 6 radii downstream, so the boundaries stay out of the disk's flow.".into());
+            out.push(ui_text::tr!("meshing.actuator_disk.make_the_domain_at_least_4").into());
         }
         out
     }
@@ -244,8 +246,10 @@ pub fn write_disk(dir: &Path, spec: &DiskSpec) -> Result<(), Vec<String>> {
             } else {
                 (nr_out, OUTER_EXPANSION)
             };
+            // not-ui-text: OpenFOAM dictionary text
             let zone = if bx == 1 && br == 0 { "disk " } else { "" };
             blocks.push_str(&format!(
+                // not-ui-text: OpenFOAM dictionary text
                 "    hex ({} {} {} {} {} {} {} {}) {zone}({} {ny} 1) simpleGrading ({} {gy} 1)\n",
                 id(bx, br, false),
                 id(bx + 1, br, false),
@@ -498,10 +502,7 @@ pub fn case_report(dir: &Path, time: &str, spec: &DiskSpec) -> Result<DiskResult
         .iter()
         .any(|n| *n != centres.len())
     {
-        return Err(
-            "The solved fields differ in size. Run the solver and the post-processing again."
-                .into(),
-        );
+        return Err(ui_text::tr!("meshing.actuator_disk.the_solved_fields_differ_in_size").into());
     }
     let edges = spec.x_cell_edges();
     let width = |x: f64| -> f64 {
@@ -537,7 +538,7 @@ pub fn case_report(dir: &Path, time: &str, spec: &DiskSpec) -> Result<DiskResult
         }
     }
     if sum_v <= 0.0 {
-        return Err("The case has no cells in the disk. Run blockMesh again.".into());
+        return Err(ui_text::tr!("meshing.actuator_disk.the_case_has_no_cells_in").into());
     }
     Ok(DiskResult {
         thrust_by_plane,

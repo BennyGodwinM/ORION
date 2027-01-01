@@ -58,8 +58,5 @@ pub struct HistoryContext {
 /// How to stop a running job, for the refusal message: the sentence the screen and the
 /// application both show.
 pub fn stop_instruction(job: &str) -> String {
-    format!(
-        "{job} is running. Stop it on Run & Monitoring — or wait for it to finish — then \
-         try again."
-    )
+    ui_text::tr!("history_requests.is_running_stop_it_on_run", job = job)
 }

@@ -207,10 +207,10 @@ pub fn non_standard_atmosphere(
     };
     let max_m = table.last().map_or(MAX_ALTITUDE_M, |r| r.0 * 1000.0);
     if !altitude_m.is_finite() || !(0.0..=max_m).contains(&altitude_m) {
-        return Err(format!(
-            "Altitude must be between 0 m and {max_m} m (the {} table's range). Enter an \
-             altitude in that range.",
-            model.label()
+        return Err(ui_text::tr!(
+            "case_writer.atmosphere_310.altitude_must_be_between_0_m",
+            max_m = max_m,
+            label = model.label()
         ));
     }
     let t = temperature_k(table, offset, altitude_m);

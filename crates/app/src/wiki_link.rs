@@ -5,11 +5,10 @@
 use std::path::{Path, PathBuf};
 
 /// The text of the button.
-pub const OPEN_LABEL: &str = "Open in wiki";
+pub const OPEN_LABEL: ui_text::Text = ui_text::text!("wiki_link.open_label");
 
 /// What the button says when the wiki is not beside the program.
-pub const MISSING: &str =
-    "The help wiki is not installed. Run the ORION installer again to add it.";
+pub const MISSING: ui_text::Text = ui_text::text!("wiki_link.missing");
 
 fn override_id() -> egui::Id {
     egui::Id::new("wiki_help_folder")
@@ -63,7 +62,7 @@ pub fn button(ui: &mut egui::Ui, page: &str) {
     let missing = egui::Id::new(("wiki_missing", page));
     if ui
         .button(OPEN_LABEL)
-        .on_hover_text("Open the matching page of the help wiki in the browser (works offline)")
+        .on_hover_text(ui_text::tr!("wiki_link.open_the_matching_page_of_the"))
         .clicked()
     {
         let folder = folder(ui.ctx());
@@ -159,7 +158,7 @@ mod tests {
                 crate::option_help::button(ui, &option.id);
             };
             click(&ctx, &crate::option_help::button_name(option), &draw);
-            let url = click(&ctx, OPEN_LABEL, &draw);
+            let url = click(&ctx, OPEN_LABEL.get(), &draw);
             let page = format!("options/{}.html", option.id);
             let text = std::fs::read_to_string(wiki.path().join(&page)).unwrap_or_default();
             let heading = format!("<h1>{}</h1>", option.label.replace('&', "&amp;"));
@@ -194,10 +193,13 @@ mod tests {
         ctx.enable_accesskit();
         set_folder(&ctx, empty.path().to_path_buf());
         let draw = |ui: &mut egui::Ui| button(ui, "index.html");
-        assert_eq!(click(&ctx, OPEN_LABEL, &draw), None);
+        assert_eq!(click(&ctx, OPEN_LABEL.get(), &draw), None);
         let output = frame(&ctx, vec![], &draw);
         let update = output.platform_output.accesskit_update.expect("accesskit");
-        assert!(update.nodes.iter().any(|(_, n)| n.name() == Some(MISSING)));
+        assert!(update
+            .nodes
+            .iter()
+            .any(|(_, n)| n.name() == Some(MISSING.get())));
     }
 
     #[test]

@@ -1,0 +1,8 @@
+line = "Line {line}: {message}"
+this_comment_is_never_closed_add = "this /* comment is never closed. Add */ where it ends."
+this_where_it_ends = "this #{ code block is never closed. Add #} where it ends."
+this_quoted_text_is_never_closed = "this quoted text is never closed. Add the closing \"."
+this_entry_has_no_at_its = "this entry has no ';' at its end. Add ';' after the value."
+this_closes_nothing_remove_it_or = "this '{c}' closes nothing. Remove it or add the matching opening bracket."
+this_does_not_match_the_opened = "this '{c}' does not match the '{open}' opened on line {line}. Close it with '{open2}'."
+this_is_never_closed_add_where = "this '{open}' is never closed. Add '{open2}' where it ends."

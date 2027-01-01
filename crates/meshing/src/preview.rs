@@ -70,25 +70,34 @@ impl BaseGrid {
     /// The text the Mesh Workspace shows under the base cell size.
     pub fn text(&self, unit: &str, min: [f64; 3], max: [f64; 3]) -> String {
         let [nx, ny, nz] = self.counts;
-        let mut text = format!(
-            "Base grid {nx} x {ny} x {nz} = {} cells, {:.4} x {:.4} x {:.4} {unit} per cell",
-            self.cells(),
-            self.cell_size[0],
-            self.cell_size[1],
-            self.cell_size[2],
+        let mut text = ui_text::tr!(
+            "meshing.preview.base_grid_x_x_cells_x",
+            nx = nx,
+            ny = ny,
+            nz = nz,
+            cells = self.cells(),
+            cell_size = format!("{:.4}", self.cell_size[0]),
+            cell_size2 = format!("{:.4}", self.cell_size[1]),
+            cell_size3 = format!("{:.4}", self.cell_size[2]),
+            unit = unit
         );
         if self.matches_setting() {
-            text.push_str(&format!(
-                ". The cell size is within {MATCH_PERCENT} % of the setting."
+            text.push_str(&ui_text::tr!(
+                "meshing.preview.the_cell_size_is_within_of",
+                MATCH_PERCENT = MATCH_PERCENT
             ));
         } else {
             let dev = self.worst_deviation_percent();
-            text.push_str(&format!(
-                ". The cell size is {dev:.1} % below the setting, because the domain is not a \
-                 whole number of cells long."
+            text.push_str(&ui_text::tr!(
+                "meshing.preview.the_cell_size_is_below_the",
+                dev = format!("{:.1}", dev)
             ));
             if let Some(s) = self.suggested_setting(min, max) {
-                text.push_str(&format!(" Enter {s} {unit} to fit the longest gap."));
+                text.push_str(&ui_text::tr!(
+                    "meshing.preview.enter_to_fit_the_longest_gap",
+                    s = s,
+                    unit = unit
+                ));
             }
         }
         text

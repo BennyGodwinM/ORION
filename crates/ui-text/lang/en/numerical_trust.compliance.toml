@@ -1,0 +1,8 @@
+enter_the_14_cfr_section_and = "Enter the 14 CFR section and paragraph, for example 14 CFR 25.301(b)."
+enter_the_certification_plan_or = "Enter the certification plan or compliance checklist item this result supports."
+enter_a_short_statement_of_what = "Enter a short statement of what the result shows."
+compliance_claim = "Compliance claim:"
+regulation = "- Regulation: {section}"
+means_of_compliance = "- Means of compliance: {means}"
+plan_item = "- Plan item: {plan_item}"
+statement = "- Statement: {statement}"

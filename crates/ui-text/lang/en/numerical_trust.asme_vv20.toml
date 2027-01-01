@@ -1,0 +1,2 @@
+the_comparison_error_is_within_the = "The comparison error {error} is within the validation uncertainty {validation_uncertainty}: the comparison cannot resolve a model error."
+the_comparison_error_is_larger_than = "The comparison error {error} is larger than the validation uncertainty {validation_uncertainty}: the model error is between {validation_uncertainty2} and {validation_uncertainty3} in size."

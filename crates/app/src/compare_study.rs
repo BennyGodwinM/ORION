@@ -52,8 +52,8 @@ impl CompareKind {
 
     pub fn title(self) -> &'static str {
         match self {
-            Self::Schemes => "Discretization scheme comparison",
-            Self::Turbulence => "Turbulence model sensitivity",
+            Self::Schemes => ui_text::tr!("compare_study.discretization_scheme_comparison"),
+            Self::Turbulence => ui_text::tr!("compare_study.turbulence_model_sensitivity"),
         }
     }
 
@@ -61,9 +61,18 @@ impl CompareKind {
     pub fn options(self) -> Vec<CompareOption> {
         match self {
             Self::Schemes => [
-                (SchemePreset::Robust, "first-order upwind"),
-                (SchemePreset::Balanced, "second-order linearUpwind"),
-                (SchemePreset::Accurate, "limited limitedLinear"),
+                (
+                    SchemePreset::Robust,
+                    ui_text::tr!("compare_study.first_order_upwind"),
+                ),
+                (
+                    SchemePreset::Balanced,
+                    ui_text::tr!("compare_study.second_order_linearupwind"),
+                ),
+                (
+                    SchemePreset::Accurate,
+                    ui_text::tr!("compare_study.limited_limitedlinear"),
+                ),
             ]
             .into_iter()
             .map(|(preset, label)| CompareOption {
@@ -136,26 +145,29 @@ pub fn prepare(
     study_dir: &Path,
 ) -> Result<Vec<MadeCase>, String> {
     if !base_case.join("system/controlDict").is_file() {
-        return Err(
-            "the case has no system/controlDict; open a case written by Case Setup".to_string(),
-        );
+        return Err(ui_text::tr!("compare_study.the_case_has_no_system_controldict").to_string());
     }
     if !base_case.join("constant/polyMesh").is_dir() {
-        return Err("the case has no mesh in constant/polyMesh; mesh it first".to_string());
+        return Err(ui_text::tr!("compare_study.the_case_has_no_mesh_in").to_string());
     }
     let cancelled = std::sync::atomic::AtomicBool::new(false);
     let mut made = Vec::new();
     for (i, option) in kind.options().into_iter().enumerate() {
         let folder = format!("case-{:03}", i + 1);
         let dir = study_dir.join(&folder);
-        numerical_trust::study::copy_case(base_case, &dir, true, &cancelled)
-            .map_err(|e| format!("could not copy the case for {folder}: {e}"))?;
+        numerical_trust::study::copy_case(base_case, &dir, true, &cancelled).map_err(|e| {
+            ui_text::tr!(
+                "compare_study.could_not_copy_the_case_for",
+                folder = folder,
+                e = e
+            )
+        })?;
         let state = option.apply(setup);
         case_writer::dict_writer::write_case(&dir, &state, unit).map_err(|errors| {
-            format!(
-                "Case Setup does not write for {}: {}; fix it in Case Setup",
-                option.label,
-                errors
+            ui_text::tr!(
+                "compare_study.case_setup_does_not_write_for",
+                label = option.label,
+                value = errors
                     .iter()
                     .map(|e| e.message.clone())
                     .collect::<Vec<_>>()
@@ -170,8 +182,15 @@ pub fn prepare(
             SETTING_KEY: kind.setting(),
             OPTION_KEY: option.label,
         });
-        std::fs::write(dir.join(crate::study_run::CASE_RECORD), record.to_string())
-            .map_err(|e| format!("could not write the record of {folder}: {e}"))?;
+        std::fs::write(dir.join(crate::study_run::CASE_RECORD), record.to_string()).map_err(
+            |e| {
+                ui_text::tr!(
+                    "compare_study.could_not_write_the_record_of",
+                    folder = folder,
+                    e = e
+                )
+            },
+        )?;
         made.push(MadeCase {
             dir,
             folder,
@@ -276,6 +295,7 @@ pub fn table_csv(results: &StudyResults, kind: CompareKind) -> String {
             out.push(',');
             match &case.outcome {
                 Ok(c) => out.push_str(c.text(n).unwrap_or(UNQUANTIFIED)),
+                // not-ui-text: CSV cell
                 Err(_) => out.push_str("no results"),
             }
         }
@@ -307,8 +327,15 @@ pub fn charts(results: &StudyResults, kind: CompareKind) -> Vec<Chart> {
     shown_coefficients(results)
         .iter()
         .map(|name| Chart {
-            title: format!("{name} by {}", kind.setting().replace('_', " ")),
-            x_label: format!("{} (option number)", kind.setting().replace('_', " ")),
+            title: ui_text::tr!(
+                "compare_study.by",
+                name = name,
+                replace = kind.setting().replace('_', " ")
+            ),
+            x_label: ui_text::tr!(
+                "compare_study.option_number",
+                replace = kind.setting().replace('_', " ")
+            ),
             y_label: name.clone(),
             log_y: false,
             series: results
@@ -339,19 +366,29 @@ pub fn write_outputs(
 ) -> Result<(StudyResults, String), String> {
     let results = crate::study_results::read_study(study_dir)?;
     if let Some(bad) = results.cases.iter().find(|c| c.outcome.is_err()) {
-        return Err(format!(
-            "{} has no coefficients ({}); fix that case and run the comparison again",
-            bad.folder,
-            bad.outcome.as_ref().err().cloned().unwrap_or_default()
+        return Err(ui_text::tr!(
+            "compare_study.has_no_coefficients_fix_that_case",
+            folder = bad.folder,
+            err = bad.outcome.as_ref().err().cloned().unwrap_or_default()
         ));
     }
     let table = table_csv(&results, kind);
-    std::fs::write(study_dir.join(TABLE_FILE), &table)
-        .map_err(|e| format!("could not write {TABLE_FILE}: {e}; check the folder is writable"))?;
+    std::fs::write(study_dir.join(TABLE_FILE), &table).map_err(|e| {
+        ui_text::tr!(
+            "compare_study.could_not_write_check_the_folder",
+            TABLE_FILE = TABLE_FILE,
+            e = e
+        )
+    })?;
     let text = format!("{}\n\n{}", kind.title(), table.replace(',', "  "));
     let pdf = post_processing::pdf::report_pdf(kind.title(), &text, &charts(&results, kind));
-    std::fs::write(study_dir.join(PLOT_FILE), pdf)
-        .map_err(|e| format!("could not write {PLOT_FILE}: {e}; check the folder is writable"))?;
+    std::fs::write(study_dir.join(PLOT_FILE), pdf).map_err(|e| {
+        ui_text::tr!(
+            "compare_study.could_not_write_check_the_folder_2",
+            PLOT_FILE = PLOT_FILE,
+            e = e
+        )
+    })?;
     Ok((results, table))
 }
 
@@ -387,16 +424,17 @@ pub fn run(
         parallel,
     );
     if !started {
-        return Err("the run queue is busy; wait for it to finish, then run again".into());
+        return Err(ui_text::tr!("compare_study.the_run_queue_is_busy_wait").into());
     }
     if !queue.wait_idle(timeout) {
-        return Err("the runs did not finish in time; run the comparison again".into());
+        return Err(ui_text::tr!("compare_study.the_runs_did_not_finish_in").into());
     }
     for e in queue.entries() {
         if !matches!(e.state, QueueState::Converged | QueueState::Finished) {
-            return Err(format!(
-                "{} did not finish ({:?}); open its run.log to see why",
-                e.name, e.state
+            return Err(ui_text::tr!(
+                "compare_study.did_not_finish_open_its_run",
+                e = e.name,
+                state = format!("{:?}", e.state)
             ));
         }
     }

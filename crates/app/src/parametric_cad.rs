@@ -83,8 +83,7 @@ pub fn openscad_program() -> PathBuf {
     PathBuf::from("openscad")
 }
 
-const NOT_FOUND: &str = "OpenSCAD was not found. Install it from openscad.org, or set the \
-ORION_OPENSCAD environment variable to its program file, then try again.";
+const NOT_FOUND: ui_text::Text = ui_text::text!("parametric_cad.not_found");
 
 /// The `openscad` arguments for a build: every chosen value as `-D name=value`. A name the model
 /// does not have, or a value that is not a finite number, is refused.
@@ -97,9 +96,10 @@ pub fn build_args(
     let mut args: Vec<std::ffi::OsString> = Vec::new();
     for (name, value) in values {
         if !known.iter().any(|d| &d.name == name) {
-            return Err(format!(
-                "The model has no dimension named '{name}'. Use one of: {}.",
-                known
+            return Err(ui_text::tr!(
+                "parametric_cad.the_model_has_no_dimension_named",
+                name = name,
+                value = known
                     .iter()
                     .map(|d| d.name.as_str())
                     .collect::<Vec<_>>()
@@ -107,8 +107,9 @@ pub fn build_args(
             ));
         }
         if !value.is_finite() {
-            return Err(format!(
-                "The value of '{name}' must be a finite number. Change it."
+            return Err(ui_text::tr!(
+                "parametric_cad.the_value_of_must_be_a",
+                name = name
             ));
         }
         args.push("-D".into());
@@ -126,10 +127,8 @@ pub fn build(
     out: &Path,
     values: &BTreeMap<String, f64>,
 ) -> Result<Vec<Dimension>, String> {
-    let text = std::fs::read_to_string(model).map_err(|_| {
-        "The model file could not be read. Check that the file exists and can be opened."
-            .to_string()
-    })?;
+    let text = std::fs::read_to_string(model)
+        .map_err(|_| ui_text::tr!("parametric_cad.the_model_file_could_not_be").to_string())?;
     let known = dimensions(&text);
     let args = build_args(model, out, &known, values)?;
     let result = std::process::Command::new(openscad_program())
@@ -142,10 +141,10 @@ pub fn build(
             .lines()
             .find(|l| l.contains("ERROR") || l.contains("error"))
             .or_else(|| log.lines().next())
-            .unwrap_or("no message");
-        return Err(format!(
-            "OpenSCAD could not build the model ({}). Fix the model file, then try again.",
-            first.trim()
+            .unwrap_or(ui_text::tr!("parametric_cad.no_message"));
+        return Err(ui_text::tr!(
+            "parametric_cad.openscad_could_not_build_the_model",
+            value = first.trim()
         ));
     }
     Ok(known)
@@ -166,9 +165,10 @@ pub fn build_mesh(
     let _ = std::fs::remove_file(&out);
     match parsed {
         Ok(mesh) if !mesh.triangles.is_empty() => Ok((mesh, dims)),
-        Ok(_) => Err("The model builds to nothing. Check that it makes a 3D object.".to_string()),
-        Err(e) => Err(format!(
-            "The built model could not be read ({e}). Check that it makes a 3D object."
+        Ok(_) => Err(ui_text::tr!("parametric_cad.the_model_builds_to_nothing_check").to_string()),
+        Err(e) => Err(ui_text::tr!(
+            "parametric_cad.the_built_model_could_not_be",
+            e = e
         )),
     }
 }

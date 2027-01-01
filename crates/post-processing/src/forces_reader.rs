@@ -289,6 +289,7 @@ pub fn read_patch_forces(case_dir: &Path, patch: &str) -> Result<PatchForces, Po
 
 fn total_row(rows: &[PatchForces]) -> PatchForces {
     let mut total = PatchForces {
+        // not-ui-text: summary row name matched by exports and the table
         patch: "Total".to_string(),
         force: ForceMomentComponents::default(),
         moment: ForceMomentComponents::default(),
@@ -310,10 +311,10 @@ pub fn read_all_patch_forces(
     let mut rows = Vec::new();
     for patch in wall_patches {
         let forces = read_patch_forces(case_dir, patch).map_err(|_| {
-            format!(
-                "No forces output found for patch '{patch}': expected \
-                 postProcessing/{patch}_forces/<time>/forces.dat (OpenFOAM 11) or \
-                 force.dat + moment.dat (OpenFOAM v2406). {REWRITE_AND_RERUN}"
+            ui_text::tr!(
+                "post_processing.forces_reader.no_forces_output_found_for_patch",
+                patch = patch,
+                REWRITE_AND_RERUN = REWRITE_AND_RERUN
             )
         })?;
         rows.push(forces);
@@ -324,8 +325,8 @@ pub fn read_all_patch_forces(
 }
 
 /// The next action for any missing or inconsistent forces set-up.
-pub const REWRITE_AND_RERUN: &str = "Re-write the case in Case Setup (click Solve on its Review \
-     step), re-run it on Run & Monitor, then click Reload Results.";
+pub const REWRITE_AND_RERUN: ui_text::Text =
+    ui_text::text!("post_processing.forces_reader.rewrite_and_rerun");
 
 /// The body between the braces of the top-level-or-nested dictionary entry named `name`
 /// (e.g. `wing_forces { … }` inside `functions { … }`), comments already stripped.
@@ -482,8 +483,9 @@ impl ForceAxes {
             if m > 0.0 && m.is_finite() {
                 Ok([v[0] / m, v[1] / m, v[2] / m])
             } else {
-                Err(format!(
-                    "The {name} direction is zero. Enter a direction with a non-zero component."
+                Err(ui_text::tr!(
+                    "post_processing.forces_reader.the_direction_is_zero_enter_a",
+                    name = name
                 ))
             }
         };
@@ -492,11 +494,10 @@ impl ForceAxes {
         let pitch = cross(lift, drag);
         let m = dot(pitch, pitch).sqrt();
         if m < 1e-9 {
-            return Err(
-                "The drag and lift directions are parallel. Enter a lift direction at right \
-                 angles to the drag direction."
-                    .into(),
-            );
+            return Err(ui_text::tr!(
+                "post_processing.forces_reader.the_drag_and_lift_directions_are"
+            )
+            .into());
         }
         Ok(ForceAxes {
             drag,
@@ -610,8 +611,12 @@ pub fn read_forces_settings(
     case_dir: &Path,
     wall_patches: &[String],
 ) -> Result<ForcesSettings, String> {
-    let raw = read_control_dict(case_dir)
-        .map_err(|_| format!("system/controlDict could not be read. {REWRITE_AND_RERUN}"))?;
+    let raw = read_control_dict(case_dir).map_err(|_| {
+        ui_text::tr!(
+            "post_processing.forces_reader.system_controldict_could_not_be_read",
+            REWRITE_AND_RERUN = REWRITE_AND_RERUN
+        )
+    })?;
     let text = crate::poly_mesh::strip_comments(&raw);
     let mut settings: Option<(String, ForcesSettings)> = None;
     for patch in wall_patches {
@@ -620,17 +625,19 @@ pub fn read_forces_settings(
             body.contains(DENSITY_MARKER) || body.contains(LEGACY_DENSITY_MARKER)
         });
         let body = dict_block(&text, &name).ok_or_else(|| {
-            format!(
-                "system/controlDict has no {name} function object, so the centre the moments \
-                 were taken about is unknown. {REWRITE_AND_RERUN}"
+            ui_text::tr!(
+                "post_processing.forces_reader.system_controldict_has_no_function_object",
+                name = name,
+                REWRITE_AND_RERUN = REWRITE_AND_RERUN
             )
         })?;
         let moment_centre = entry_value(body, "CofR")
             .and_then(parse_vector)
             .ok_or_else(|| {
-                format!(
-                    "The {name} function object in system/controlDict has no readable \
-                     `CofR (x y z);` moment centre. {REWRITE_AND_RERUN}"
+                ui_text::tr!(
+                    "post_processing.forces_reader.the_function_object_in_system_controldict",
+                    name = name,
+                    REWRITE_AND_RERUN = REWRITE_AND_RERUN
                 )
             })?;
         let rho_inf = match entry_value(body, "rho") {
@@ -639,10 +646,7 @@ pub fn read_forces_settings(
                     .and_then(|v| v.parse::<f64>().ok())
                     .filter(|v| *v > 0.0 && v.is_finite())
                     .ok_or_else(|| {
-                        format!(
-                            "The {name} function object in system/controlDict sets `rho \
-                             rhoInf;` but has no positive `rhoInf` value. {REWRITE_AND_RERUN}"
-                        )
+                        ui_text::tr!("post_processing.forces_reader.the_function_object_in_system_controldict_2", name = name, REWRITE_AND_RERUN = REWRITE_AND_RERUN)
                     })?,
             ),
             _ => None,
@@ -655,17 +659,18 @@ pub fn read_forces_settings(
         match &settings {
             None => settings = Some((name, this)),
             Some((first, s)) if *s != this => {
-                return Err(format!(
-                    "The {first} and {name} function objects in system/controlDict use \
-                     different moment centres or densities, so their rows cannot be summed \
-                     into one Total. {REWRITE_AND_RERUN}"
+                return Err(ui_text::tr!(
+                    "post_processing.forces_reader.the_and_function_objects_in_system",
+                    first = first,
+                    name = name,
+                    REWRITE_AND_RERUN = REWRITE_AND_RERUN
                 ));
             }
             Some(_) => {}
         }
     }
     settings.map(|(_, s)| s).ok_or_else(|| {
-        "The case has no wall patches, so there are no forces to break down.".to_string()
+        ui_text::tr!("post_processing.forces_reader.the_case_has_no_wall_patches").to_string()
     })
 }
 
@@ -699,17 +704,16 @@ impl ForceUnits {
     /// The table's units note.
     pub fn note(&self) -> String {
         match self {
-            ForceUnits::PerUnitDensity => "Kinematic values (per unit density): the forces \
-                 function object uses rhoInf = 1 with the case's kinematic pressure, so force \
-                 is in m⁴/s² and moment in m⁵/s². Multiply by the fluid density in kg/m³ for N \
-                 and N·m."
-                .to_string(),
-            ForceUnits::ScaledByRhoInf(rho) => format!(
-                "Force in N and moment in N·m: the case's kinematic pressure is scaled by \
-                 rhoInf = {rho} kg/m³ in the forces function object."
+            ForceUnits::PerUnitDensity => {
+                ui_text::tr!("post_processing.forces_reader.kinematic_values_per_unit_density_the")
+                    .to_string()
+            }
+            ForceUnits::ScaledByRhoInf(rho) => ui_text::tr!(
+                "post_processing.forces_reader.force_in_n_and_moment_in",
+                rho = rho
             ),
             ForceUnits::Newtons => {
-                "Force in N and moment in N·m (the case's pressure is in Pa).".to_string()
+                ui_text::tr!("post_processing.forces_reader.force_in_n_and_moment_in_2").to_string()
             }
         }
     }
@@ -788,20 +792,19 @@ pub fn read_force_breakdown(
                 Some(1.0) => ForceUnits::PerUnitDensity,
                 Some(rho) => ForceUnits::ScaledByRhoInf(rho),
                 None => {
-                    return Err(format!(
-                        "The case's pressure is kinematic ({p_unit}) but its forces function \
-                         objects do not set `rho rhoInf;` with a density, so the force units \
-                         are unknown. {REWRITE_AND_RERUN}"
+                    return Err(ui_text::tr!(
+                        "post_processing.forces_reader.the_case_s_pressure_is_kinematic",
+                        p_unit = p_unit,
+                        REWRITE_AND_RERUN = REWRITE_AND_RERUN
                     ))
                 }
             }
         } else if p_unit == "Pa" {
             ForceUnits::Newtons
         } else {
-            return Err(format!(
-                "The case's pressure field p is in {p_unit}, so the units of its forces output \
-                 are unknown. Give 0/p and the final time's p a `dimensions` entry, then click \
-                 Reload Results."
+            return Err(ui_text::tr!(
+                "post_processing.forces_reader.the_case_s_pressure_field_p",
+                p_unit = p_unit
             ));
         };
         Ok(ForceBreakdown {
@@ -1283,7 +1286,7 @@ mod tests {
             read_forces_settings(&case_dir, &["wing".to_string(), "fuselage".to_string()])
                 .unwrap_err();
         assert!(message.contains("fuselage_forces"), "{message}");
-        assert!(message.contains(REWRITE_AND_RERUN), "{message}");
+        assert!(message.contains(REWRITE_AND_RERUN.get()), "{message}");
 
         write_control_dict(
             &case_dir,

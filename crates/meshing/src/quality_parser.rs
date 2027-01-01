@@ -39,7 +39,8 @@ pub const SKEWNESS_LIMIT: f64 = 4.0;
 /// limit and an internal face to `SKEWNESS_LIMIT`.
 pub const BOUNDARY_SKEWNESS_LIMIT: f64 = 20.0;
 /// The Limit column text of a skewness row that passed under the two limits.
-pub const SKEWNESS_SPLIT_LIMIT_TEXT: &str = "max 4 internal, 20 boundary";
+pub const SKEWNESS_SPLIT_LIMIT_TEXT: ui_text::Text =
+    ui_text::text!("meshing.quality_parser.skewness_split_limit_text");
 /// `primitiveMesh::aspectThreshold_` (primitiveMeshCheck.C): cells above 1000 are written to
 /// the `highAspectRatioCells` set.
 pub const ASPECT_RATIO_LIMIT: f64 = 1000.0;
@@ -50,18 +51,25 @@ pub const VOLUME_RATIO_MIN: f64 = 0.01;
 /// the `zeroVolumeCells` set.
 pub const MIN_CELL_VOLUME_EXCLUSIVE: f64 = 0.0;
 
+// not-ui-text: check name saved in the project and matched by name
 pub const NON_ORTHOGONALITY: &str = "Non-orthogonality";
+// not-ui-text: check name saved in the project and matched by name
 pub const SKEWNESS: &str = "Skewness";
+// not-ui-text: check name saved in the project and matched by name
 pub const ASPECT_RATIO: &str = "Aspect ratio";
+// not-ui-text: check name saved in the project and matched by name
 pub const VOLUME_RATIO: &str = "Volume ratio";
+// not-ui-text: check name saved in the project and matched by name
 pub const MIN_VOLUME: &str = "Min volume";
 /// MSH-32: incorrectly oriented faces (`primitiveMesh::checkFacePyramids`) — a plain
 /// `checkMesh` error, written to the `wrongOrientedFaces` set. Shown as its own gating row
 /// (it used to be folded into "Other checkMesh checks").
+// not-ui-text: check name saved in the project and matched by name
 pub const FACE_PYRAMIDS: &str = "Face pyramids";
 /// The row added when `checkMesh` itself reports failed checks but none of the named rows
 /// above failed — so a checkMesh failure this table has no dedicated row for is never shown as
 /// a fully passing mesh.
+// not-ui-text: check name saved in the project and matched by name
 pub const OTHER_CHECKMESH_FAILURES: &str = "Other checkMesh checks";
 
 /// Issue #81: the `-allGeometry`-only checks that `checkMesh` counts in "Failed N mesh checks"
@@ -81,16 +89,24 @@ pub const OTHER_CHECKMESH_FAILURES: &str = "Other checkMesh checks";
 /// (`polyMeshTetDecomposition::checkFaceTets`, "faces with low quality or negative volume
 /// decomposition tets").
 pub const ALL_GEOMETRY_ADVISORY_FAILURES: [&str; 4] = [
+    // not-ui-text: matched against checkMesh output
     "Error in face tets:",
+    // not-ui-text: matched against checkMesh output
     "Cells with small determinant (<",
+    // not-ui-text: matched against checkMesh output
     "Concave cells (using face planes) found",
+    // not-ui-text: matched against checkMesh output
     "Faces with small interpolation weight (<",
 ];
 
 /// Advisory row names (issue #81 review), shown after the gating rows in this order.
+// not-ui-text: check name saved in the project and matched by name
 pub const FACE_TETS: &str = "Face tets";
+// not-ui-text: check name saved in the project and matched by name
 pub const CELL_DETERMINANT: &str = "Cell determinant";
+// not-ui-text: check name saved in the project and matched by name
 pub const CONCAVE_CELLS: &str = "Concave cells";
+// not-ui-text: check name saved in the project and matched by name
 pub const INTERPOLATION_WEIGHT: &str = "Interpolation weight";
 /// `primitiveMesh::checkCellDeterminant`'s `warnDet` (printed as "(< 0.001)").
 pub const CELL_DETERMINANT_MIN: f64 = 0.001;
@@ -99,9 +115,11 @@ pub const INTERPOLATION_WEIGHT_MIN: f64 = 0.05;
 
 /// The text the Mesh Check table shows in an advisory row's Status column when its value is
 /// outside its threshold.
-pub const ADVISORY_OUTSIDE_LIMIT: &str = "Advisory, not a failure";
+pub const ADVISORY_OUTSIDE_LIMIT: ui_text::Text =
+    ui_text::text!("meshing.quality_parser.advisory_outside_limit");
 /// The Status text of an advisory row within its threshold.
-pub const ADVISORY_WITHIN_LIMIT: &str = "Pass (advisory)";
+pub const ADVISORY_WITHIN_LIMIT: ui_text::Text =
+    ui_text::text!("meshing.quality_parser.advisory_within_limit");
 
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct QualityCheck {
@@ -142,16 +160,17 @@ impl QualityCheck {
     /// The Mesh Check table's Status text for this row.
     pub fn status_text(&self) -> &'static str {
         match (self.advisory, self.passed) {
-            (Some(true), _) => ADVISORY_OUTSIDE_LIMIT,
-            (Some(false), _) => ADVISORY_WITHIN_LIMIT,
-            (None, true) => "Pass",
-            (None, false) => "Fail",
+            (Some(true), _) => ADVISORY_OUTSIDE_LIMIT.get(),
+            (Some(false), _) => ADVISORY_WITHIN_LIMIT.get(),
+            (None, true) => ui_text::tr!("meshing.quality_parser.pass"),
+            (None, false) => ui_text::tr!("meshing.quality_parser.fail"),
         }
     }
 }
 
 /// TOR-02-EioUsOx: the row added for patches named on the Geometry Workspace that the mesh
 /// does not contain.
+// not-ui-text: check name saved in the project and matched by name
 pub const NAMED_PATCHES: &str = "Named patches";
 
 /// Which `constant/polyMesh/sets/` set `checkMesh` writes a check's offending entities to.
@@ -189,16 +208,28 @@ impl std::fmt::Display for QualityParseError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             QualityParseError::MissingCheck(name) => {
-                write!(f, "checkMesh did not report the {name} check")
+                write!(
+                    f,
+                    "{}",
+                    ui_text::tr!(
+                        "meshing.quality_parser.checkmesh_did_not_report_the_check",
+                        name = name
+                    )
+                )
             }
             QualityParseError::UnreadableValue { check, line } => write!(
                 f,
-                "the {check} value in checkMesh line '{}' is not a number",
-                line.trim()
+                "{}",
+                ui_text::tr!(
+                    "meshing.quality_parser.the_value_in_checkmesh_line_is",
+                    check = check,
+                    line = line.trim()
+                )
             ),
             QualityParseError::MissingSummary => write!(
                 f,
-                "checkMesh output ended before its 'Mesh OK.' / 'Failed N mesh checks.' summary"
+                "{}",
+                ui_text::tr!("meshing.quality_parser.checkmesh_output_ended_before_its_mesh")
             ),
         }
     }
@@ -221,8 +252,8 @@ impl Limit {
 
     fn text(&self) -> String {
         match *self {
-            Limit::Max(l) => format!("max {l}"),
-            Limit::Min(l) => format!("min {l}"),
+            Limit::Max(l) => ui_text::tr!("meshing.quality_parser.max", l = l),
+            Limit::Min(l) => ui_text::tr!("meshing.quality_parser.min", l = l),
             Limit::GreaterThan(l) => format!("> {l}"),
         }
     }
@@ -255,32 +286,39 @@ pub fn parse_checkmesh_output(text: &str) -> Result<Vec<QualityCheck>, QualityPa
     let patterns: [(&'static str, &str, Limit); 7] = [
         (
             NON_ORTHOGONALITY,
+            // not-ui-text: matched against checkMesh output
             "Mesh non-orthogonality Max:",
             Limit::Max(NON_ORTHOGONALITY_LIMIT_DEG),
         ),
+        // not-ui-text: matched against checkMesh output
         (SKEWNESS, "Max skewness =", Limit::Max(SKEWNESS_LIMIT)),
         (
             ASPECT_RATIO,
+            // not-ui-text: matched against checkMesh output
             "Max aspect ratio =",
             Limit::Max(ASPECT_RATIO_LIMIT),
         ),
         (
             ASPECT_RATIO,
+            // not-ui-text: matched against checkMesh output
             "Max aspect ratio:",
             Limit::Max(ASPECT_RATIO_LIMIT),
         ),
         (
             MIN_VOLUME,
+            // not-ui-text: matched against checkMesh output
             "Min volume =",
             Limit::GreaterThan(MIN_CELL_VOLUME_EXCLUSIVE),
         ),
         (
             MIN_VOLUME,
+            // not-ui-text: matched against checkMesh output
             "Minimum negative volume:",
             Limit::GreaterThan(MIN_CELL_VOLUME_EXCLUSIVE),
         ),
         (
             VOLUME_RATIO,
+            // not-ui-text: matched against checkMesh output
             "Face volume ratio : minimum:",
             Limit::Min(VOLUME_RATIO_MIN),
         ),
@@ -297,25 +335,31 @@ pub fn parse_checkmesh_output(text: &str) -> Result<Vec<QualityCheck>, QualityPa
     let advisory_patterns: [(&'static str, Option<&str>, &str, Limit); 4] = [
         (
             FACE_TETS,
+            // not-ui-text: matched against checkMesh output
             Some("Face tets OK."),
+            // not-ui-text: matched against checkMesh output
             "Error in face tets:",
             Limit::Max(0.0),
         ),
         (
             CELL_DETERMINANT,
             None,
+            // not-ui-text: matched against checkMesh output
             "Cell determinant (wellposedness) : minimum:",
             Limit::Min(CELL_DETERMINANT_MIN),
         ),
         (
             CONCAVE_CELLS,
+            // not-ui-text: matched against checkMesh output
             Some("Concave cell check OK."),
+            // not-ui-text: matched against checkMesh output
             "Concave cells (using face planes) found, number of cells:",
             Limit::Max(0.0),
         ),
         (
             INTERPOLATION_WEIGHT,
             None,
+            // not-ui-text: matched against checkMesh output
             "Face interpolation weight : minimum:",
             Limit::Min(INTERPOLATION_WEIGHT_MIN),
         ),
@@ -378,6 +422,7 @@ pub fn parse_checkmesh_output(text: &str) -> Result<Vec<QualityCheck>, QualityPa
         let pyramids = if trimmed == "Face pyramids OK." {
             Some(Ok((0.0, "0")))
         } else {
+            // not-ui-text: matched against checkMesh output
             value_after(trimmed, "Error in face pyramids:")
         };
         if let Some(parsed) = pyramids {
@@ -448,8 +493,8 @@ pub fn parse_checkmesh_output(text: &str) -> Result<Vec<QualityCheck>, QualityPa
         found.push(QualityCheck {
             name: OTHER_CHECKMESH_FAILURES.to_string(),
             value: failed_count as f64,
-            value_text: format!("{failed_count} failed"),
-            limit: "0 failed".to_string(),
+            value_text: ui_text::tr!("meshing.quality_parser.failed", failed_count = failed_count),
+            limit: ui_text::tr!("meshing.quality_parser.n_0_failed").to_string(),
             passed: false,
             failed_cells: Vec::new(),
             failed_cells_problem: None,

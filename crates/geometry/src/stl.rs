@@ -19,9 +19,13 @@ pub enum StlError {
 impl std::fmt::Display for StlError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            StlError::Io(e) => write!(f, "I/O error: {e}"),
-            StlError::Malformed(e) => write!(f, "malformed STL: {e}"),
-            StlError::Cancelled => write!(f, "import was cancelled"),
+            StlError::Io(e) => write!(f, "{}", ui_text::tr!("geometry.stl.i_o_error", e = e)),
+            StlError::Malformed(e) => {
+                write!(f, "{}", ui_text::tr!("geometry.stl.malformed_stl", e = e))
+            }
+            StlError::Cancelled => {
+                write!(f, "{}", ui_text::tr!("geometry.stl.import_was_cancelled"))
+            }
         }
     }
 }
@@ -100,16 +104,18 @@ fn parse_binary(bytes: &[u8], cancelled: &AtomicBool) -> Result<TriangleMesh, St
     // an arbitrarily large allocation. Each triangle is exactly 50 bytes, so the remaining bytes
     // place a hard ceiling on how many triangles can possibly follow.
     let expected_data_len = (triangle_count as usize).checked_mul(50).ok_or_else(|| {
-        StlError::Malformed("triangle count too large for this file's size".to_string())
+        StlError::Malformed(
+            ui_text::tr!("geometry.stl.triangle_count_too_large_for_this").to_string(),
+        )
     })?;
     if expected_data_len > bytes.len().saturating_sub(84) {
         return Err(StlError::Malformed(
-            "triangle count does not fit in the file's remaining bytes".to_string(),
+            ui_text::tr!("geometry.stl.triangle_count_does_not_fit_in").to_string(),
         ));
     }
     if triangle_count == 0 {
         return Err(StlError::Malformed(
-            "no triangles found in binary STL".to_string(),
+            ui_text::tr!("geometry.stl.no_triangles_found_in_binary_stl").to_string(),
         ));
     }
 
@@ -169,13 +175,18 @@ fn parse_ascii(bytes: &[u8], cancelled: &AtomicBool) -> Result<TriangleMesh, Stl
             let coords: Vec<f32> = rest
                 .split_whitespace()
                 .map(|s| {
-                    s.parse::<f32>()
-                        .map_err(|_| StlError::Malformed(format!("bad vertex coordinate: {s}")))
+                    s.parse::<f32>().map_err(|_| {
+                        StlError::Malformed(ui_text::tr!(
+                            "geometry.stl.bad_vertex_coordinate",
+                            s = s
+                        ))
+                    })
                 })
                 .collect::<Result<_, _>>()?;
             if coords.len() != 3 {
-                return Err(StlError::Malformed(format!(
-                    "vertex line did not have 3 coordinates: {trimmed}"
+                return Err(StlError::Malformed(ui_text::tr!(
+                    "geometry.stl.vertex_line_did_not_have_3",
+                    trimmed = trimmed
                 )));
             }
             let idx = weld_vertex(
@@ -186,9 +197,9 @@ fn parse_ascii(bytes: &[u8], cancelled: &AtomicBool) -> Result<TriangleMesh, Stl
             current.push(idx);
         } else if trimmed.starts_with("endfacet") {
             if current.len() != 3 {
-                return Err(StlError::Malformed(format!(
-                    "facet had {} vertices, expected 3",
-                    current.len()
+                return Err(StlError::Malformed(ui_text::tr!(
+                    "geometry.stl.facet_had_vertices_expected_3",
+                    current = current.len()
                 )));
             }
             triangles.push([current[0], current[1], current[2]]);
@@ -199,15 +210,15 @@ fn parse_ascii(bytes: &[u8], cancelled: &AtomicBool) -> Result<TriangleMesh, Stl
     // A file cut off mid-facet (e.g. a partial copy) would otherwise import "successfully" with
     // its last triangle silently missing.
     if !current.is_empty() {
-        return Err(StlError::Malformed(format!(
-            "file ends inside a facet ({} of 3 vertices read, no endfacet)",
-            current.len()
+        return Err(StlError::Malformed(ui_text::tr!(
+            "geometry.stl.file_ends_inside_a_facet_of",
+            current = current.len()
         )));
     }
 
     if triangles.is_empty() {
         return Err(StlError::Malformed(
-            "no triangles found in ASCII STL".to_string(),
+            ui_text::tr!("geometry.stl.no_triangles_found_in_ascii_stl").to_string(),
         ));
     }
 
@@ -232,9 +243,11 @@ fn weld_vertex(
     v: [f32; 3],
 ) -> Result<u32, StlError> {
     if v.iter().any(|c| !c.is_finite()) {
-        return Err(StlError::Malformed(format!(
-            "vertex coordinate is not a finite number: {} {} {}",
-            v[0], v[1], v[2]
+        return Err(StlError::Malformed(ui_text::tr!(
+            "geometry.stl.vertex_coordinate_is_not_a_finite",
+            v = v[0],
+            v2 = v[1],
+            v3 = v[2]
         )));
     }
     let v = v.map(|c| if c == 0.0 { 0.0 } else { c });
@@ -260,22 +273,32 @@ pub fn is_supported_extension(path: &Path) -> bool {
 /// Writes `mesh` out as an ASCII STL — the inverse of `parse`. Needed so a mesh that only ever
 /// existed in memory (the imported geometry) can be handed to `snappyHexMesh` as a
 /// `constant/triSurface/*.stl` file.
+// not-ui-text-block: STL file
 pub fn write(mesh: &TriangleMesh, path: &Path) -> Result<(), StlError> {
     use std::io::Write;
     let mut out = std::fs::File::create(path).map_err(|e| StlError::Io(e.to_string()))?;
-    writeln!(out, "solid geometry").map_err(|e| StlError::Io(e.to_string()))?;
+    writeln!(out, "{}", ui_text::tr!("geometry.stl.solid_geometry"))
+        .map_err(|e| StlError::Io(e.to_string()))?;
     for tri in &mesh.triangles {
         let [a, b, c] = tri.map(|i| mesh.vertices[i as usize]);
-        writeln!(out, "facet normal 0 0 0").map_err(|e| StlError::Io(e.to_string()))?;
-        writeln!(out, "  outer loop").map_err(|e| StlError::Io(e.to_string()))?;
+        writeln!(out, "{}", ui_text::tr!("geometry.stl.facet_normal_0_0_0"))
+            .map_err(|e| StlError::Io(e.to_string()))?;
+        writeln!(out, "{}", ui_text::tr!("geometry.stl.outer_loop"))
+            .map_err(|e| StlError::Io(e.to_string()))?;
         for v in [a, b, c] {
-            writeln!(out, "    vertex {} {} {}", v[0], v[1], v[2])
-                .map_err(|e| StlError::Io(e.to_string()))?;
+            writeln!(
+                out,
+                "{}",
+                ui_text::tr!("geometry.stl.vertex", v = v[0], v2 = v[1], v3 = v[2])
+            )
+            .map_err(|e| StlError::Io(e.to_string()))?;
         }
-        writeln!(out, "  endloop").map_err(|e| StlError::Io(e.to_string()))?;
+        writeln!(out, "{}", ui_text::tr!("geometry.stl.endloop"))
+            .map_err(|e| StlError::Io(e.to_string()))?;
         writeln!(out, "endfacet").map_err(|e| StlError::Io(e.to_string()))?;
     }
-    writeln!(out, "endsolid geometry").map_err(|e| StlError::Io(e.to_string()))?;
+    writeln!(out, "{}", ui_text::tr!("geometry.stl.endsolid_geometry"))
+        .map_err(|e| StlError::Io(e.to_string()))?;
     Ok(())
 }
 

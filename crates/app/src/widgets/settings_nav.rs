@@ -29,20 +29,30 @@ impl SettingsPage {
     pub fn label(self) -> &'static str {
         match self {
             SettingsPage::OpenFoam => "OpenFOAM",
-            SettingsPage::General => "General",
-            SettingsPage::Shortcuts => "Shortcuts",
-            SettingsPage::AllSettings => "All settings",
-            SettingsPage::Theme => "Theme",
+            SettingsPage::General => ui_text::tr!("widgets.settings_nav.general"),
+            SettingsPage::Shortcuts => ui_text::tr!("widgets.settings_nav.shortcuts"),
+            SettingsPage::AllSettings => ui_text::tr!("widgets.settings_nav.all_settings"),
+            SettingsPage::Theme => ui_text::tr!("widgets.settings_nav.theme"),
         }
     }
 
     fn hint(self) -> &'static str {
         match self {
-            SettingsPage::OpenFoam => "Open Settings > OpenFOAM: choose the OpenFOAM installation",
-            SettingsPage::General => "Open Settings > General: units, autosave and sounds",
-            SettingsPage::Shortcuts => "Open Settings > Shortcuts: view and change the keys",
-            SettingsPage::AllSettings => "Open Settings > All settings: edit settings.txt",
-            SettingsPage::Theme => "Open Settings > Theme: edit the colours in theme.txt",
+            SettingsPage::OpenFoam => {
+                ui_text::tr!("widgets.settings_nav.open_settings_openfoam_choose_the")
+            }
+            SettingsPage::General => {
+                ui_text::tr!("widgets.settings_nav.open_settings_general_units_autosave_and")
+            }
+            SettingsPage::Shortcuts => {
+                ui_text::tr!("widgets.settings_nav.open_settings_shortcuts_view_and_change")
+            }
+            SettingsPage::AllSettings => {
+                ui_text::tr!("widgets.settings_nav.open_settings_all_settings_edit_settings")
+            }
+            SettingsPage::Theme => {
+                ui_text::tr!("widgets.settings_nav.open_settings_theme_edit_the_colours")
+            }
         }
     }
 }

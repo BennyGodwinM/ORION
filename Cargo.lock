@@ -919,6 +919,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+ "ui-text",
 ]
 
 [[package]]
@@ -983,6 +984,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "ui-text",
 ]
 
 [[package]]
@@ -2155,6 +2157,7 @@ dependencies = [
  "byteorder",
  "serde",
  "serde_json",
+ "ui-text",
 ]
 
 [[package]]
@@ -3137,6 +3140,7 @@ dependencies = [
  "project-store",
  "serde",
  "stub-backend",
+ "ui-text",
  "wsl2-bridge",
 ]
 
@@ -3424,6 +3428,7 @@ dependencies = [
  "toml 0.8.2",
  "tracing",
  "tracing-subscriber",
+ "ui-text",
  "wsl2-bridge",
 ]
 
@@ -3920,6 +3925,7 @@ version = "0.1.0"
 dependencies = [
  "regex",
  "sha2",
+ "ui-text",
 ]
 
 [[package]]
@@ -4059,6 +4065,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tracing",
+ "ui-text",
  "windows-sys 0.61.2",
 ]
 
@@ -4256,6 +4263,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
+ "ui-text",
 ]
 
 [[package]]
@@ -4303,6 +4311,7 @@ dependencies = [
  "study",
  "toml 0.8.2",
  "tracing",
+ "ui-text",
  "wsl2-bridge",
 ]
 
@@ -4700,6 +4709,7 @@ name = "spec-check"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "ui-text",
 ]
 
 [[package]]
@@ -4743,6 +4753,7 @@ dependencies = [
  "occt-sys",
  "serde",
  "serde_json",
+ "ui-text",
 ]
 
 [[package]]
@@ -4772,6 +4783,7 @@ dependencies = [
  "geometry",
  "serde",
  "serde_json",
+ "ui-text",
 ]
 
 [[package]]
@@ -6240,6 +6252,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "ui-text",
 ]
 
 [[package]]

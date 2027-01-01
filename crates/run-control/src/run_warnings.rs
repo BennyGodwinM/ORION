@@ -34,9 +34,11 @@ pub enum WarningKind {
 impl WarningKind {
     pub fn label(self) -> &'static str {
         match self {
-            WarningKind::ResidualGrowth => "Residual growth",
-            WarningKind::HighCourant => "High Courant number",
-            WarningKind::NegativeValues => "Negative values",
+            WarningKind::ResidualGrowth => ui_text::tr!("run_control.run_warnings.residual_growth"),
+            WarningKind::HighCourant => {
+                ui_text::tr!("run_control.run_warnings.high_courant_number")
+            }
+            WarningKind::NegativeValues => ui_text::tr!("run_control.run_warnings.negative_values"),
         }
     }
 }
@@ -109,11 +111,11 @@ impl WarningTracker {
                 self.time = time.trim().to_string();
             } else if let Some((_mean, max)) = case_writer::compressible::courant_from_line(line) {
                 if max > self.courant_limit {
-                    let message = format!(
-                        "The Courant number reached {max} at time {}, above {}. Reduce \
-                                 the time step (or set adjustTimeStep with a maxCo) before the \
-                                 run becomes unstable.",
-                        self.time, self.courant_limit
+                    let message = ui_text::tr!(
+                        "run_control.run_warnings.the_courant_number_reached_at_time",
+                        max = max,
+                        time = self.time,
+                        courant_limit = self.courant_limit
                     );
                     self.raise(WarningKind::HighCourant, "", message);
                 }
@@ -125,11 +127,11 @@ impl WarningTracker {
                         .and_then(|v| v.parse::<f64>().ok());
                     if let Some(min) = min.filter(|m| *m < 0.0) {
                         let field = field.trim();
-                        let message = format!(
-                            "{field} went negative (minimum {min}) at time {} and the solver \
-                             clipped it. Use a more diffusive scheme for {field}, refine the \
-                             mesh where it is worst, or lower the relaxation factor.",
-                            self.time
+                        let message = ui_text::tr!(
+                            "run_control.run_warnings.went_negative_minimum_at_time_and",
+                            field = field,
+                            min = min,
+                            time = self.time
                         );
                         self.raise(WarningKind::NegativeValues, field, message);
                     }
@@ -156,11 +158,13 @@ impl WarningTracker {
             }
             let (start, last, rises) = *entry;
             if rises >= GROWTH_ITERATIONS && last >= GROWTH_FACTOR * start && last > GROWTH_FLOOR {
-                let message = format!(
-                    "The {field} initial residual has risen for {rises} iterations in a row, \
-                     from {start:.3e} to {last:.3e} at iteration {}. The run may be diverging: \
-                     lower the relaxation factors or check the mesh quality.",
-                    sample.iteration
+                let message = ui_text::tr!(
+                    "run_control.run_warnings.the_initial_residual_has_risen_for",
+                    field = field,
+                    rises = rises,
+                    start = format!("{:.3e}", start),
+                    last = format!("{:.3e}", last),
+                    iteration = sample.iteration
                 );
                 self.raise(WarningKind::ResidualGrowth, field, message);
             }

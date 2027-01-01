@@ -217,9 +217,7 @@ impl RampSpec {
         let mut out = Vec::new();
         let pos = |v: f64| v > 0.0 && v.is_finite();
         if !(self.mach.is_finite() && self.mach > 1.2) {
-            out.push(
-                "The Mach number must be above 1.2. Enter a supersonic value such as 3.".into(),
-            );
+            out.push(ui_text::tr!("meshing.ramp_inlet.the_mach_number_must_be_above").into());
             return out;
         }
         if ![
@@ -237,34 +235,34 @@ impl RampSpec {
         .into_iter()
         .all(pos)
         {
-            out.push("Lengths, pressure, temperature and run settings must be positive. Enter SI values.".into());
+            out.push(
+                ui_text::tr!("meshing.ramp_inlet.lengths_pressure_temperature_and_run").into(),
+            );
             return out;
         }
         if self.delta1_deg <= 0.0 || self.delta2_deg <= 0.0 {
-            out.push("Both ramp turns must be above 0 degrees. Enter 10 and 14.".into());
+            out.push(ui_text::tr!("meshing.ramp_inlet.both_ramp_turns_must_be_above").into());
             return out;
         }
         match self.theory() {
-            None => out.push(
-                "A ramp turn is beyond the detachment angle for its Mach number: the shock would stand off the ramp. Lower the turns or raise the Mach number."
-                    .into(),
-            ),
-            Some(t) if t.mach3 <= 1.0 => out.push(
-                "The flow is subsonic behind the second shock. Lower the turns or raise the Mach number."
-                    .into(),
-            ),
+            None => out.push(ui_text::tr!("meshing.ramp_inlet.a_ramp_turn_is_beyond_the").into()),
+            Some(t) if t.mach3 <= 1.0 => {
+                out.push(ui_text::tr!("meshing.ramp_inlet.the_flow_is_subsonic_behind_the").into())
+            }
             Some(_) => {
                 if self.face().is_none() {
-                    out.push("The two shocks meet before the second ramp ends, so the inlet face has mixed flow. Shorten the second ramp.".into());
+                    out.push(
+                        ui_text::tr!("meshing.ramp_inlet.the_two_shocks_meet_before_the").into(),
+                    );
                 }
                 let (_, rise) = self.rises_m();
                 if rise + 0.5 * self.height_m >= self.height_m {
-                    out.push("The domain is too low for the ramps. Raise the height.".into());
+                    out.push(ui_text::tr!("meshing.ramp_inlet.the_domain_is_too_low_for").into());
                 }
             }
         }
         if self.cell_m * 60.0 > self.ramp2_m {
-            out.push("The cells are too large for the second ramp (fewer than 60 per its length). Lower the cell size.".into());
+            out.push(ui_text::tr!("meshing.ramp_inlet.the_cells_are_too_large_for").into());
         }
         out
     }
@@ -329,6 +327,7 @@ pub fn write_ramp_inlet(dir: &Path, spec: &RampSpec) -> Result<(), Vec<String>> 
     let mut blocks = String::new();
     for (i, nx) in nums.iter().enumerate() {
         blocks.push_str(&format!(
+            // not-ui-text: OpenFOAM dictionary text
             "    hex ({} {} {} {} {} {} {} {}) ({nx} {ny} 1) simpleGrading (1 1 1)\n",
             i,
             i + 1,
@@ -487,12 +486,12 @@ impl RampResult {
 
 /// Analyses a solved case at its inlet face.
 pub fn case_report(dir: &Path, time: &str, spec: &RampSpec) -> Result<RampResult, String> {
-    let theory = spec
-        .theory()
-        .ok_or("The case's ramp turns have no oblique shock solution. Check the case's inputs.")?;
-    let face = spec
-        .face()
-        .ok_or("The case's shocks meet before the second ramp's end. Check the case's inputs.")?;
+    let theory = spec.theory().ok_or(ui_text::tr!(
+        "meshing.ramp_inlet.the_case_s_ramp_turns_have"
+    ))?;
+    let face = spec.face().ok_or(ui_text::tr!(
+        "meshing.ramp_inlet.the_case_s_shocks_meet_before"
+    ))?;
     let cells = read_cells(dir, time)?;
     let measured = analyse_plane(
         &cells.as_data(),

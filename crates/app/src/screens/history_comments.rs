@@ -8,14 +8,14 @@ use change_history::{
 };
 use std::path::Path;
 
-pub const COMMENTS_HEADING: &str = "Comments and bookmarks";
-pub const CHANGE_LABEL: &str = "Change";
-pub const COMMENT_LABEL: &str = "Comment";
-pub const ADD_COMMENT_BUTTON: &str = "Add comment";
-pub const BOOKMARK_LABEL: &str = "Bookmark name";
-pub const ADD_BOOKMARK_BUTTON: &str = "Add bookmark";
-pub const NO_CHANGES: &str =
-    "No change has been recorded yet. Make a change, then add a comment or a bookmark to it.";
+pub const COMMENTS_HEADING: ui_text::Text = ui_text::text!("history_comments.comments_heading");
+pub const CHANGE_LABEL: ui_text::Text = ui_text::text!("history_comments.change_label");
+pub const COMMENT_LABEL: ui_text::Text = ui_text::text!("history_comments.comment_label");
+pub const ADD_COMMENT_BUTTON: ui_text::Text = ui_text::text!("history_comments.add_comment_button");
+pub const BOOKMARK_LABEL: ui_text::Text = ui_text::text!("history_comments.bookmark_label");
+pub const ADD_BOOKMARK_BUTTON: ui_text::Text =
+    ui_text::text!("history_comments.add_bookmark_button");
+pub const NO_CHANGES: ui_text::Text = ui_text::text!("history_comments.no_changes");
 /// The most changes listed in the section's table (the latest ones).
 const MAX_SHOWN: usize = 100;
 
@@ -46,9 +46,9 @@ impl CommentsPanel {
                 self.log = Some(Ok(log));
             }
             Err(e) => {
-                self.log = Some(Err(format!(
-                    "The change history could not be read ({e}). Open the History tab and press \
-                     Retry."
+                self.log = Some(Err(ui_text::tr!(
+                    "history_comments.the_change_history_could_not_be",
+                    e = e
                 )))
             }
         }
@@ -82,7 +82,7 @@ impl CommentsPanel {
                 return false;
             }
             None => {
-                ui.label("Loading the change history…");
+                ui.label(ui_text::tr!("history_comments.loading_the_change_history"));
                 return false;
             }
         };
@@ -115,12 +115,16 @@ impl CommentsPanel {
                             id,
                             describe(id),
                         )
-                        .on_hover_text("Comment on or bookmark this change");
+                        .on_hover_text(ui_text::tr!(
+                            "history_comments.comment_on_or_bookmark_this_change"
+                        ));
                     }
                 })
                 .response
                 .labelled_by(label.id)
-                .on_hover_text("Choose the change to comment on or bookmark");
+                .on_hover_text(ui_text::tr!(
+                    "history_comments.choose_the_change_to_comment_on"
+                ));
         });
         let mut comment_text = std::mem::take(&mut self.comment);
         ui.horizontal(|ui| {
@@ -132,14 +136,18 @@ impl CommentsPanel {
                     .char_limit(MAX_COMMENT_CHARS),
             )
             .labelled_by(label.id)
-            .on_hover_text("Type a comment on the chosen change");
+            .on_hover_text(ui_text::tr!(
+                "history_comments.type_a_comment_on_the_chosen"
+            ));
         });
         if let Some(e) = &self.comment_error {
             ui.colored_label(ui.visuals().error_fg_color, e);
         }
         let add_comment = ui
             .button(ADD_COMMENT_BUTTON)
-            .on_hover_text("Save the comment on the chosen change")
+            .on_hover_text(ui_text::tr!(
+                "history_comments.save_the_comment_on_the_chosen"
+            ))
             .clicked();
         let mut bookmark_text = std::mem::take(&mut self.bookmark);
         ui.horizontal(|ui| {
@@ -150,14 +158,14 @@ impl CommentsPanel {
                     .char_limit(MAX_BOOKMARK_CHARS),
             )
             .labelled_by(label.id)
-            .on_hover_text("Type a name for a bookmark at this change");
+            .on_hover_text(ui_text::tr!("history_comments.type_a_name_for_a_bookmark"));
         });
         if let Some(e) = &self.bookmark_error {
             ui.colored_label(ui.visuals().error_fg_color, e);
         }
         let add_bookmark = ui
             .button(ADD_BOOKMARK_BUTTON)
-            .on_hover_text("Name this point so it is easy to find")
+            .on_hover_text(ui_text::tr!("history_comments.name_this_point_so_it_is"))
             .clicked();
         if let Some(s) = &self.status {
             ui.label(s);
@@ -202,15 +210,15 @@ impl CommentsPanel {
         match append_entry(dir, name, &entry) {
             Ok(()) => {
                 self.status = Some(if comment {
-                    format!(
-                        "Comment added to change #{}. It is kept in the project's history.",
-                        self.target
+                    ui_text::tr!(
+                        "history_comments.comment_added_to_change_it_is",
+                        target = self.target
                     )
                 } else {
-                    format!(
-                        "Bookmark \"{}\" added at change #{}. It is kept in the project's history.",
-                        self.bookmark.trim(),
-                        self.target
+                    ui_text::tr!(
+                        "history_comments.bookmark_added_at_change_it_is",
+                        bookmark = self.bookmark.trim(),
+                        target = self.target
                     )
                 });
                 if comment {
@@ -222,10 +230,7 @@ impl CommentsPanel {
                 true
             }
             Err(e) => {
-                let message = format!(
-                    "Could not save it: the history file could not be written ({e}). Check the \
-                     project folder is writable, then press the button again."
-                );
+                let message = ui_text::tr!("history_comments.could_not_save_it_the_history", e = e);
                 if comment {
                     self.comment_error = Some(message);
                 } else {
@@ -251,8 +256,10 @@ fn short(text: &str) -> String {
 fn show_table(ui: &mut egui::Ui, log: &ChangeLog, changes: &[u64], bookmarks: &[Bookmark]) {
     let hidden = changes.len().saturating_sub(MAX_SHOWN);
     if hidden > 0 {
-        ui.label(format!(
-            "The latest {MAX_SHOWN} changes are listed; {hidden} older changes are in the history table above."
+        ui.label(ui_text::tr!(
+            "history_comments.the_latest_changes_are_listed_older",
+            MAX_SHOWN = MAX_SHOWN,
+            hidden = hidden
         ));
     }
     egui::Grid::new("comments_table")
@@ -260,9 +267,9 @@ fn show_table(ui: &mut egui::Ui, log: &ChangeLog, changes: &[u64], bookmarks: &[
         .max_col_width(300.0)
         .num_columns(3)
         .show(ui, |ui| {
-            ui.strong("Change");
-            ui.strong("Comments");
-            ui.strong("Bookmarks");
+            ui.strong(ui_text::tr!("history_comments.change_label"));
+            ui.strong(ui_text::tr!("history_comments.comments"));
+            ui.strong(ui_text::tr!("history_comments.bookmarks"));
             ui.end_row();
             for &id in changes.iter().skip(hidden) {
                 let e = log.entry(id);
@@ -415,6 +422,6 @@ pub(crate) mod tests {
         let shown = frame(|ui| {
             panel.body(ui, &dir, "wing");
         });
-        assert!(shown.contains(NO_CHANGES), "{shown}");
+        assert!(shown.contains(NO_CHANGES.get()), "{shown}");
     }
 }

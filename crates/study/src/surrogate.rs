@@ -64,12 +64,7 @@ fn invert(mut m: Vec<Vec<f64>>) -> Result<Vec<Vec<f64>>, String> {
             .max_by(|&a, &b| m[a][col].abs().total_cmp(&m[b][col].abs()))
             .unwrap_or(col);
         if m[pivot][col].abs() < 1e-12 {
-            return Err(
-                "The cases do not pin down a surrogate: some are at the same point, or the \
-                 parameters move together. Remove a duplicate case or vary the parameters \
-                 independently."
-                    .into(),
-            );
+            return Err(ui_text::tr!("study.surrogate.the_cases_do_not_pin_down").into());
         }
         m.swap(col, pivot);
         inv.swap(col, pivot);
@@ -105,23 +100,25 @@ impl Surrogate {
         let d = parameters.len();
         let n = points.len();
         if d == 0 {
-            return Err("The surrogate needs at least one parameter.".into());
+            return Err(ui_text::tr!("study.surrogate.the_surrogate_needs_at_least_one").into());
         }
         if n != values.len() || points.iter().any(|p| p.len() != d) {
-            return Err("Every case needs one value per parameter and one result.".into());
+            return Err(ui_text::tr!("study.surrogate.every_case_needs_one_value_per").into());
         }
         if n < d + 2 {
-            return Err(format!(
-                "A surrogate over {d} parameter{} needs at least {} cases and has {n}. Run more \
-                 cases in the study.",
-                if d == 1 { "" } else { "s" },
-                d + 2
+            return Err(ui_text::tr!(
+                "study.surrogate.a_surrogate_over_parameter_needs_at",
+                d = d,
+                else_value = if d == 1 { "" } else { "s" },
+                d2 = d + 2,
+                n = n
             ));
         }
         if n > MAX_POINTS {
-            return Err(format!(
-                "A surrogate is built from at most {MAX_POINTS} cases and this has {n}. Use a \
-                 smaller study."
+            return Err(ui_text::tr!(
+                "study.surrogate.a_surrogate_is_built_from_at",
+                MAX_POINTS = MAX_POINTS,
+                n = n
             ));
         }
         if points
@@ -130,9 +127,7 @@ impl Surrogate {
             .chain(values)
             .any(|x| !x.is_finite())
         {
-            return Err(
-                "A case has a value that is not a number. Remove the case or re-run it.".into(),
-            );
+            return Err(ui_text::tr!("study.surrogate.a_case_has_a_value_that").into());
         }
         let ranges: Vec<(f64, f64)> = (0..d)
             .map(|j| {
@@ -145,10 +140,9 @@ impl Surrogate {
             })
             .collect();
         if let Some(j) = ranges.iter().position(|(lo, hi)| hi <= lo) {
-            return Err(format!(
-                "{} has the same value in every case. Vary it in the study or leave it out of \
-                 the surrogate.",
-                parameters[j]
+            return Err(ui_text::tr!(
+                "study.surrogate.has_the_same_value_in_every",
+                j = parameters[j]
             ));
         }
         let scaled: Vec<Vec<f64>> = points
@@ -193,9 +187,9 @@ impl Surrogate {
     /// surrogate extrapolates; `inside` says whether `x` is within it.
     pub fn predict(&self, x: &[f64]) -> Result<f64, String> {
         if x.len() != self.parameters.len() {
-            return Err(format!(
-                "Give one value for each of {}.",
-                self.parameters.join(", ")
+            return Err(ui_text::tr!(
+                "study.surrogate.give_one_value_for_each_of",
+                parameters = self.parameters.join(", ")
             ));
         }
         let s: Vec<f64> = x
@@ -260,6 +254,7 @@ impl Surrogate {
     /// each, as CSV.
     pub fn table_csv(&self) -> String {
         let mut out = self.parameters.join(",");
+        // not-ui-text: CSV header
         out.push_str(",result,leave_one_out_error\n");
         for ((p, v), r) in self
             .points

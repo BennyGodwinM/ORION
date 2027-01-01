@@ -1,0 +1,4 @@
+wall_functions = "wall functions"
+resolved_wall_low_re = "resolved wall (low-Re)"
+spalding_s_law = "Spalding's law"
+no_wall_treatment_to_check_the = "No wall treatment to check: the case has no nut field (a laminar case, or one whose turbulence model writes none)."

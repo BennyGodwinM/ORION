@@ -31,10 +31,10 @@ pub struct Estimate {
 impl Estimate {
     /// "About 4 min 20 s left (± 8 %)".
     pub fn text(&self) -> String {
-        format!(
-            "About {} left (± {:.0} %)",
-            duration_text(self.remaining_s),
-            self.accuracy_percent
+        ui_text::tr!(
+            "run_control.eta.about_left",
+            remaining_s = duration_text(self.remaining_s),
+            accuracy_percent = format!("{:.0}", self.accuracy_percent)
         )
     }
 }
@@ -45,9 +45,17 @@ pub fn duration_text(seconds: f64) -> String {
     if s < 60 {
         format!("{s} s")
     } else if s < 3600 {
-        format!("{} min {:02} s", s / 60, s % 60)
+        ui_text::tr!(
+            "run_control.eta.min_s",
+            s = s / 60,
+            s2 = format!("{:02}", s % 60)
+        )
     } else {
-        format!("{} h {:02} min", s / 3600, (s % 3600) / 60)
+        ui_text::tr!(
+            "run_control.eta.h_min",
+            s = s / 3600,
+            s2 = format!("{:02}", (s % 3600) / 60)
+        )
     }
 }
 

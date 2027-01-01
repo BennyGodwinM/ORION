@@ -33,7 +33,10 @@ pub fn setup_lines(case_dir: &Path) -> Vec<String> {
                 }
             }
         }
-        Err(_) => lines.push("  system/controlDict could not be read.".to_string()),
+        Err(_) => lines.push(
+            ui_text::tr!("run_control.report_sections.system_controldict_could_not_be_read")
+                .to_string(),
+        ),
     }
     let turbulence = [
         "constant/momentumTransport",
@@ -45,11 +48,18 @@ pub fn setup_lines(case_dir: &Path) -> Vec<String> {
         Some(text) => {
             for key in ["simulationType", "model", "RASModel", "LESModel"] {
                 if let Some(value) = entry(&text, key) {
-                    lines.push(format!("  turbulence {key}: {value}"));
+                    lines.push(ui_text::tr!(
+                        "run_control.report_sections.turbulence",
+                        key = key,
+                        value = value
+                    ));
                 }
             }
         }
-        None => lines.push("  turbulence model: no momentumTransport file in the case.".into()),
+        None => lines.push(
+            ui_text::tr!("run_control.report_sections.turbulence_model_no_momentumtransport")
+                .into(),
+        ),
     }
     lines
 }
@@ -58,7 +68,9 @@ pub fn setup_lines(case_dir: &Path) -> Vec<String> {
 pub fn mesh_lines(case_dir: &Path) -> Vec<String> {
     use std::io::Read;
     let Ok(file) = std::fs::File::open(case_dir.join("constant/polyMesh/owner")) else {
-        return vec!["  No mesh in the case (constant/polyMesh/owner is missing).".to_string()];
+        return vec![
+            ui_text::tr!("run_control.report_sections.no_mesh_in_the_case_constant").to_string(),
+        ];
     };
     let mut head = Vec::new();
     let _ = file.take(8192).read_to_end(&mut head);
@@ -68,7 +80,10 @@ pub fn mesh_lines(case_dir: &Path) -> Vec<String> {
         ("nCells:", "cells"),
         ("nPoints:", "points"),
         ("nFaces:", "faces"),
-        ("nInternalFaces:", "internal faces"),
+        (
+            "nInternalFaces:",
+            ui_text::tr!("run_control.report_sections.internal_faces"),
+        ),
     ] {
         if let Some(rest) = text.split(key).nth(1) {
             let digits: String = rest
@@ -82,7 +97,9 @@ pub fn mesh_lines(case_dir: &Path) -> Vec<String> {
         }
     }
     if lines.is_empty() {
-        lines.push("  The mesh files carry no size note.".to_string());
+        lines.push(
+            ui_text::tr!("run_control.report_sections.the_mesh_files_carry_no_size").to_string(),
+        );
     }
     lines
 }
@@ -137,24 +154,41 @@ pub fn residual_series(
 pub fn convergence_lines(case_dir: &Path, record: Option<&RunRecord>) -> Vec<String> {
     const SAMPLES: usize = 8;
     let Some(record) = record else {
-        return vec!["  No run of this case is in the Run History.".to_string()];
+        return vec![
+            ui_text::tr!("run_control.report_sections.no_run_of_this_case_is").to_string(),
+        ];
     };
-    let mut lines = vec![format!("  status: {}", record.status.label())];
+    let mut lines = vec![ui_text::tr!(
+        "run_control.report_sections.status",
+        label = record.status.label()
+    )];
     if let Some(iteration) = record.final_iteration {
-        lines.push(format!("  final iteration: {iteration}"));
+        lines.push(ui_text::tr!(
+            "run_control.report_sections.final_iteration",
+            iteration = iteration
+        ));
     }
     let summary = &record.summary;
     if !summary.final_residuals.is_empty() {
-        lines.push(format!("  final residuals: {}", summary.residuals_text()));
+        lines.push(ui_text::tr!(
+            "run_control.report_sections.final_residuals",
+            residuals_text = summary.residuals_text()
+        ));
     }
     let log = run_log_text(case_dir, record);
     match log {
         Some(text) => {
             let samples = log_samples(&text);
             if samples.is_empty() {
-                lines.push("  The solver log has no iterations.".to_string());
+                lines.push(
+                    ui_text::tr!("run_control.report_sections.the_solver_log_has_no_iterations")
+                        .to_string(),
+                );
             } else {
-                lines.push("  initial residuals by iteration:".to_string());
+                lines.push(
+                    ui_text::tr!("run_control.report_sections.initial_residuals_by_iteration")
+                        .to_string(),
+                );
                 let step = samples.len().div_ceil(SAMPLES).max(1);
                 let mut picked: Vec<usize> = (0..samples.len()).step_by(step).collect();
                 if picked.last() != Some(&(samples.len() - 1)) {
@@ -181,7 +215,9 @@ pub fn convergence_lines(case_dir: &Path, record: Option<&RunRecord>) -> Vec<Str
                 }
             }
         }
-        None => lines.push("  The solver log of this run is not available.".to_string()),
+        None => lines.push(
+            ui_text::tr!("run_control.report_sections.the_solver_log_of_this_run").to_string(),
+        ),
     }
     lines
 }
@@ -193,22 +229,27 @@ pub fn history_state_lines(record: Option<&RunRecord>, change_entries: usize) ->
     match record.and_then(|r| r.inputs.as_ref()) {
         Some(inputs) => {
             match inputs.history_entry {
-                Some(entry) => lines.push(format!(
-                    "  The run started at change-history entry {entry} of {change_entries}."
+                Some(entry) => lines.push(ui_text::tr!(
+                    "run_control.report_sections.the_run_started_at_change_history",
+                    entry = entry,
+                    change_entries = change_entries
                 )),
                 None => lines.push(
-                    "  The run started before any change was recorded in the history.".to_string(),
+                    ui_text::tr!("run_control.report_sections.the_run_started_before_any_change")
+                        .to_string(),
                 ),
             }
-            lines.push(format!(
-                "  Inputs: {} files, SHA-256 {}",
-                inputs.files, inputs.inputs_sha256
+            lines.push(ui_text::tr!(
+                "run_control.report_sections.inputs_files_sha_256",
+                files = inputs.files,
+                inputs_sha256 = inputs.inputs_sha256
             ));
-            lines.push("  The input case can be made again from the Run History.".to_string());
+            lines.push(
+                ui_text::tr!("run_control.report_sections.the_input_case_can_be_made").to_string(),
+            );
         }
         None => lines.push(
-            "  History state: not recorded for this run (it ran outside ORION's Run History, or \
-             before the inputs were stored)."
+            ui_text::tr!("run_control.report_sections.history_state_not_recorded_for_this")
                 .to_string(),
         ),
     }
@@ -219,11 +260,20 @@ pub fn history_state_lines(record: Option<&RunRecord>, change_entries: usize) ->
 pub fn sections_text(case_dir: &Path, record: Option<&RunRecord>, change_entries: usize) -> String {
     let mut text = String::new();
     for (heading, lines) in [
-        ("Setup", setup_lines(case_dir)),
-        ("Mesh statistics", mesh_lines(case_dir)),
-        ("Convergence history", convergence_lines(case_dir, record)),
         (
-            "History state of the run",
+            ui_text::tr!("run_control.report_sections.setup"),
+            setup_lines(case_dir),
+        ),
+        (
+            ui_text::tr!("run_control.report_sections.mesh_statistics"),
+            mesh_lines(case_dir),
+        ),
+        (
+            ui_text::tr!("run_control.report_sections.convergence_history"),
+            convergence_lines(case_dir, record),
+        ),
+        (
+            ui_text::tr!("run_control.report_sections.history_state_of_the_run"),
             history_state_lines(record, change_entries),
         ),
     ] {

@@ -76,25 +76,39 @@ impl SolverFamily {
 
     pub fn label(&self) -> &'static str {
         match self {
-            SolverFamily::SteadyIncompressibleRans => "Steady incompressible RANS (simpleFoam)",
-            SolverFamily::TransientIncompressibleRans => {
-                "Transient incompressible RANS (pimpleFoam)"
+            SolverFamily::SteadyIncompressibleRans => {
+                ui_text::tr!("case_writer.wizard_state.steady_incompressible_rans_simplefoam")
             }
-            SolverFamily::SteadyCompressibleRans => "Steady compressible RANS (rhoSimpleFoam)",
+            SolverFamily::TransientIncompressibleRans => {
+                ui_text::tr!("case_writer.wizard_state.transient_incompressible_rans_pimplefoam")
+            }
+            SolverFamily::SteadyCompressibleRans => {
+                ui_text::tr!("case_writer.wizard_state.steady_compressible_rans_rhosimplefoam")
+            }
             SolverFamily::TransientCompressibleRans => {
-                "Transient compressible RANS (rhoPimpleFoam)"
+                ui_text::tr!("case_writer.wizard_state.transient_compressible_rans_rhopimplefoam")
             }
             SolverFamily::TransientIncompressibleLaminar => {
-                "Transient incompressible laminar (icoFoam)"
+                ui_text::tr!("case_writer.wizard_state.transient_incompressible_laminar_icofoam")
             }
             SolverFamily::TransientDensityBasedLaminar => {
-                "Transient hypersonic laminar (rhoCentralFoam)"
+                ui_text::tr!("case_writer.wizard_state.transient_hypersonic_laminar")
             }
-            SolverFamily::TransientBuoyantRans => "Transient buoyant RANS (buoyantPimpleFoam)",
-            SolverFamily::TransientVofLaminar => "Transient free-surface laminar (interFoam)",
-            SolverFamily::TransientReactingLaminar => "Transient reacting laminar (reactingFoam)",
-            SolverFamily::TransientIncompressibleLes => "Transient incompressible LES (pimpleFoam)",
-            SolverFamily::TransientIncompressibleDes => "Transient incompressible DES (pimpleFoam)",
+            SolverFamily::TransientBuoyantRans => {
+                ui_text::tr!("case_writer.wizard_state.transient_buoyant_rans_buoyantpimplefoam")
+            }
+            SolverFamily::TransientVofLaminar => {
+                ui_text::tr!("case_writer.wizard_state.transient_free_surface_laminar_interfoam")
+            }
+            SolverFamily::TransientReactingLaminar => {
+                ui_text::tr!("case_writer.wizard_state.transient_reacting_laminar_reactingfoam")
+            }
+            SolverFamily::TransientIncompressibleLes => {
+                ui_text::tr!("case_writer.wizard_state.transient_incompressible_les_pimplefoam")
+            }
+            SolverFamily::TransientIncompressibleDes => {
+                ui_text::tr!("case_writer.wizard_state.transient_incompressible_des_pimplefoam")
+            }
         }
     }
 
@@ -354,6 +368,7 @@ impl PatchRole {
         PatchRole::Freestream,
     ];
 
+    // not-ui-text-block: patch role, saved in history and parsed back
     pub fn label(&self) -> &'static str {
         match self {
             PatchRole::Inlet => "Inlet",
@@ -474,8 +489,8 @@ impl BoundaryField {
 
     pub fn label(self) -> &'static str {
         match self {
-            BoundaryField::Velocity => "Velocity (U)",
-            BoundaryField::Pressure => "Pressure (p)",
+            BoundaryField::Velocity => ui_text::tr!("case_writer.wizard_state.velocity_u"),
+            BoundaryField::Pressure => ui_text::tr!("case_writer.wizard_state.pressure_p"),
         }
     }
 
@@ -604,12 +619,17 @@ impl WallTreatment {
 
     pub fn label(self) -> &'static str {
         match self {
-            WallTreatment::WallFunctions => "Wall functions (first cell y+ 30 or more)",
-            WallTreatment::ResolveWall => "Resolve the wall (first cell y+ about 1)",
+            WallTreatment::WallFunctions => {
+                ui_text::tr!("case_writer.wizard_state.wall_functions_first_cell_y_30")
+            }
+            WallTreatment::ResolveWall => {
+                ui_text::tr!("case_writer.wizard_state.resolve_the_wall_first_cell_y")
+            }
         }
     }
 
     /// The change-history value.
+    // not-ui-text-block: saved change-history value
     pub fn history_value(self) -> &'static str {
         match self {
             WallTreatment::WallFunctions => "Wall functions",
@@ -623,6 +643,7 @@ impl WallTreatment {
 }
 
 /// PHY-05: the change-history name of the wall-treatment choice.
+// not-ui-text-block: saved change-history name or value
 pub const WALL_TREATMENT_FIELD: &str = "Wall treatment";
 
 /// A small, documented, fixed set of simpleFoam-appropriate schemes — not a scheme-
@@ -636,6 +657,7 @@ pub struct SchemeDefaults {
     pub laplacian_scheme: String,
 }
 
+// not-ui-text-block: OpenFOAM scheme names
 impl Default for SchemeDefaults {
     fn default() -> Self {
         Self {
@@ -672,9 +694,9 @@ impl SchemePreset {
 
     pub fn label(&self) -> &'static str {
         match self {
-            SchemePreset::Robust => "Robust",
-            SchemePreset::Balanced => "Balanced",
-            SchemePreset::Accurate => "Accurate",
+            SchemePreset::Robust => ui_text::tr!("case_writer.wizard_state.robust"),
+            SchemePreset::Balanced => ui_text::tr!("case_writer.wizard_state.balanced"),
+            SchemePreset::Accurate => ui_text::tr!("case_writer.wizard_state.accurate"),
         }
     }
 
@@ -682,19 +704,20 @@ impl SchemePreset {
     pub fn description(&self) -> &'static str {
         match self {
             SchemePreset::Robust => {
-                "First-order upwind convection. Converges on poor meshes; most numerical diffusion."
+                ui_text::tr!("case_writer.wizard_state.first_order_upwind_convection_converges")
             }
             SchemePreset::Balanced => {
-                "Second-order convection with limited gradients. A good default on a decent mesh."
+                ui_text::tr!("case_writer.wizard_state.second_order_convection_with_limited")
             }
             SchemePreset::Accurate => {
-                "Second-order TVD convection, unlimited gradients. Least diffusion; needs a good mesh."
+                ui_text::tr!("case_writer.wizard_state.second_order_tvd_convection_unlimited")
             }
         }
     }
 
     /// `(divergence, gradient, laplacian)` scheme text for `family`. PHY-10: the same three
     /// presets serve every family; a steady family's convection is written `bounded`.
+    // not-ui-text-block: OpenFOAM scheme names
     pub fn schemes(&self, family: SolverFamily) -> (&'static str, &'static str, &'static str) {
         let _ = family;
         match self {
@@ -921,14 +944,17 @@ pub fn raw_edit_field(path: &str) -> String {
 }
 
 /// The start of every raw-edit history field name.
+// not-ui-text-block: saved change-history name or value
 pub const RAW_EDIT_FIELD_PREFIX: &str = "Raw edit (";
 
 /// The value a raw-edit history entry records: not the file itself, which can be long.
+// not-ui-text-block: saved change-history value, compared
 pub fn raw_edit_summary(text: &str) -> String {
     format!("edited by hand ({} lines)", text.lines().count())
 }
 
 /// What a raw-edit history entry records once the edit is reverted.
+// not-ui-text-block: saved change-history name or value
 pub const RAW_EDIT_REVERTED: &str = "generated";
 
 pub fn default_text(value: f64) -> String {
@@ -1127,6 +1153,7 @@ pub struct FunctionObjectChoices {
 
 /// PHY-21: the change-history names of the function-object choices, with how each is read
 /// and set.
+// not-ui-text-block: change-history field names, saved and matched
 pub const FUNCTION_OBJECT_FIELDS: [&str; 6] = [
     "Function object: probes",
     "Function object: residuals",
@@ -1180,6 +1207,7 @@ impl TimeScheme {
         TimeScheme::CrankNicolson,
     ];
 
+    // not-ui-text-block: time scheme, saved in history and parsed back
     pub fn label(self) -> &'static str {
         match self {
             TimeScheme::Euler => "Euler (first order)",
@@ -1189,6 +1217,7 @@ impl TimeScheme {
     }
 
     /// The `ddtSchemes default` entry.
+    // not-ui-text-block: OpenFOAM keyword
     pub fn foam(self) -> &'static str {
         match self {
             TimeScheme::Euler => "Euler",
@@ -1327,10 +1356,8 @@ pub struct SeparatedFlowWarning {
 
 /// ADV-13: the low-Mach guidance shown with the warning. OpenFOAM's pressure-based compressible
 /// solvers need no preconditioning at low Mach; its density-based one has none.
-pub const LOW_MACH_GUIDANCE: &str = "rhoSimpleFoam and rhoPimpleFoam are pressure-based, so they \
-     stay accurate at low Mach without preconditioning. rhoCentralFoam is density-based and has no \
-     low-Mach preconditioning in OpenFOAM: below Mach 0.3 its error and run time grow. Use it only \
-     for transonic and faster flow.";
+pub const LOW_MACH_GUIDANCE: ui_text::Text =
+    ui_text::text!("case_writer.wizard_state.low_mach_guidance");
 
 /// PHY-10 declared defaults: the ISA sea-level freestream (288.15 K, 101325 Pa).
 pub const ISA_SEA_LEVEL_TEMPERATURE_TEXT: &str = "288.15";
@@ -1475,21 +1502,28 @@ fn parse_angle(text: &str, id: FieldId, name: &str) -> Result<f64, FieldError> {
     if trimmed.is_empty() {
         return Err(FieldError::field(
             id,
-            format!("{name} is required. Enter a value in degrees, e.g. 0."),
+            ui_text::tr!(
+                "case_writer.wizard_state.is_required_enter_a_value_in",
+                name = name
+            ),
         ));
     }
     match trimmed.parse::<f64>() {
         Ok(v) if v.is_finite() && v.abs() < MAX_FLOW_ANGLE_DEG => Ok(v),
         Ok(v) if v.is_finite() => Err(FieldError::field(
             id,
-            format!(
-                "{name} must be between -{MAX_FLOW_ANGLE_DEG} and {MAX_FLOW_ANGLE_DEG} degrees. \
-                 Enter a smaller angle, e.g. 5."
+            ui_text::tr!(
+                "case_writer.wizard_state.must_be_between_and_degrees_enter",
+                name = name,
+                MAX_FLOW_ANGLE_DEG = MAX_FLOW_ANGLE_DEG
             ),
         )),
         _ => Err(FieldError::field(
             id,
-            format!("{name} must be a number. Enter a number in degrees, e.g. 5."),
+            ui_text::tr!(
+                "case_writer.wizard_state.must_be_a_number_enter_a",
+                name = name
+            ),
         )),
     }
 }
@@ -1501,16 +1535,17 @@ fn parse_iterations(text: &str) -> Result<u64, FieldError> {
     if trimmed.is_empty() {
         return Err(FieldError::field(
             id,
-            "Number of iterations is required. Enter a whole number, e.g. 1000.".to_string(),
+            ui_text::tr!("case_writer.wizard_state.number_of_iterations_is_required_enter")
+                .to_string(),
         ));
     }
     match trimmed.parse::<u64>() {
         Ok(n) if (1..=MAX_ITERATIONS).contains(&n) => Ok(n),
         _ => Err(FieldError::field(
             id,
-            format!(
-                "Number of iterations must be a whole number from 1 to {MAX_ITERATIONS}. \
-                 Enter a value such as 1000."
+            ui_text::tr!(
+                "case_writer.wizard_state.number_of_iterations_must_be_a",
+                MAX_ITERATIONS = MAX_ITERATIONS
             ),
         )),
     }
@@ -1531,20 +1566,32 @@ fn parse_fraction(
         _ if trimmed.is_empty() => {
             return Err(FieldError::field(
                 id,
-                format!("{name} is required. Enter a value such as {example}."),
+                ui_text::tr!(
+                    "case_writer.wizard_state.is_required_enter_a_value_such",
+                    name = name,
+                    example = example
+                ),
             ))
         }
         Ok(v) if v.is_finite() && v > 0.0 => v,
         Ok(v) if v.is_finite() => {
             return Err(FieldError::field(
                 id,
-                format!("{name} must be greater than 0. Enter a value such as {example}."),
+                ui_text::tr!(
+                    "case_writer.wizard_state.must_be_greater_than_0_enter",
+                    name = name,
+                    example = example
+                ),
             ))
         }
         _ => {
             return Err(FieldError::field(
                 id,
-                format!("{name} must be a number. Enter a value such as {example}."),
+                ui_text::tr!(
+                    "case_writer.wizard_state.must_be_a_number_enter_a_2",
+                    name = name,
+                    example = example
+                ),
             ))
         }
     };
@@ -1555,13 +1602,19 @@ fn parse_fraction(
     };
     if too_big {
         let bound = if max_inclusive {
-            "at most"
+            ui_text::tr!("case_writer.wizard_state.at_most")
         } else {
-            "less than"
+            ui_text::tr!("case_writer.wizard_state.less_than")
         };
         return Err(FieldError::field(
             id,
-            format!("{name} must be {bound} {max}. Enter a value such as {example}."),
+            ui_text::tr!(
+                "case_writer.wizard_state.must_be_enter_a_value_such",
+                name = name,
+                bound = bound,
+                max = max,
+                example = example
+            ),
         ));
     }
     Ok(value)
@@ -1579,7 +1632,11 @@ fn parse_positive(
     if trimmed.is_empty() {
         return Err(FieldError::field(
             id,
-            format!("{name} is required. Enter a value in {unit}."),
+            ui_text::tr!(
+                "case_writer.wizard_state.is_required_enter_a_value_in_2",
+                name = name,
+                unit = unit
+            ),
         ));
     }
     let value = match trimmed.parse::<f64>() {
@@ -1587,15 +1644,23 @@ fn parse_positive(
         _ => {
             return Err(FieldError::field(
                 id,
-                format!("{name} must be a number. Enter a number in {unit}, e.g. {example}."),
+                ui_text::tr!(
+                    "case_writer.wizard_state.must_be_a_number_enter_a_3",
+                    name = name,
+                    unit = unit,
+                    example = example
+                ),
             ))
         }
     };
     if value <= 0.0 {
         return Err(FieldError::field(
             id,
-            format!(
-                "{name} must be greater than 0. Enter a positive value in {unit}, e.g. {example}."
+            ui_text::tr!(
+                "case_writer.wizard_state.must_be_greater_than_0_enter_2",
+                name = name,
+                unit = unit,
+                example = example
             ),
         ));
     }
@@ -1603,7 +1668,13 @@ fn parse_positive(
         if value > max {
             return Err(FieldError::field(
                 id,
-                format!("{name} must be at most {max} {unit}. Enter a value between 0 and {max}, e.g. {example}."),
+                ui_text::tr!(
+                    "case_writer.wizard_state.must_be_at_most_enter_a",
+                    name = name,
+                    max = max,
+                    unit = unit,
+                    example = example
+                ),
             ));
         }
     }
@@ -1617,14 +1688,22 @@ fn parse_signed(text: &str, id: FieldId, name: &str, unit: &str) -> Result<f64, 
     if trimmed.is_empty() {
         return Err(FieldError::field(
             id,
-            format!("{name} is required. Enter a value in {unit}."),
+            ui_text::tr!(
+                "case_writer.wizard_state.is_required_enter_a_value_in_2",
+                name = name,
+                unit = unit
+            ),
         ));
     }
     match trimmed.parse::<f64>() {
         Ok(v) if v.is_finite() => Ok(v),
         _ => Err(FieldError::field(
             id,
-            format!("{name} must be a number. Enter a value in {unit}, e.g. 0."),
+            ui_text::tr!(
+                "case_writer.wizard_state.must_be_a_number_enter_a_4",
+                name = name,
+                unit = unit
+            ),
         )),
     }
 }
@@ -1641,11 +1720,10 @@ fn parse_reference_pressure(text: &str, system: UnitSystem) -> Result<f64, Field
         Ok(v) if v.is_finite() => Ok(system.to_si(q, v)),
         _ => Err(FieldError::field(
             FieldId::ReferencePressure,
-            format!(
-                "Reference pressure must be a number. Enter a value in {}, e.g. 0 or {}, or \
-                 leave it blank for 0.",
-                system.unit(q),
-                example_in(system, q, 101_325.0)
+            ui_text::tr!(
+                "case_writer.wizard_state.reference_pressure_must_be_a_number",
+                q = system.unit(q),
+                q2 = example_in(system, q, 101_325.0)
             ),
         )),
     }
@@ -1667,10 +1745,7 @@ fn parse_probe_locations(
     let Some(unit) = unit else {
         return Err(FieldError::field(
             id,
-            "The project has no length unit, so the probe points cannot be converted to \
-             metres. Create a project with \"New Project\" on the Geometry Workspace to \
-             choose its unit."
-                .to_string(),
+            ui_text::tr!("case_writer.wizard_state.the_project_has_no_length_unit").to_string(),
         ));
     };
     let u = unit.label();
@@ -1682,9 +1757,10 @@ fn parse_probe_locations(
     if parts.is_empty() {
         return Err(FieldError::field(
             id,
-            format!(
-                "Probe locations are required while Probes is selected. Enter one or more \
-                 points in {u}, e.g. {example}, or clear Probes."
+            ui_text::tr!(
+                "case_writer.wizard_state.probe_locations_are_required_while_probes",
+                u = u,
+                example = example
             ),
         ));
     }
@@ -1696,9 +1772,11 @@ fn parse_probe_locations(
                 .ok_or_else(|| {
                     FieldError::field(
                         id,
-                        format!(
-                            "Probe location '{part}' is not three numbers. Enter each point as \
-                             (x, y, z) in {u}, separated by ';', e.g. {example}."
+                        ui_text::tr!(
+                            "case_writer.wizard_state.probe_location_is_not_three_numbers",
+                            part = part,
+                            u = u,
+                            example = example
                         ),
                     )
                 })
@@ -1715,20 +1793,27 @@ fn parse_density(text: &str, system: UnitSystem) -> Result<f64, FieldError> {
     if trimmed.is_empty() {
         return Err(FieldError::field(
             id,
-            format!("Freestream density is required. Enter a value in {unit}."),
+            ui_text::tr!(
+                "case_writer.wizard_state.freestream_density_is_required_enter_a",
+                unit = unit
+            ),
         ));
     }
     match trimmed.parse::<f64>() {
         Ok(v) if v.is_finite() && v > 0.0 => Ok(system.to_si(q, v)),
         Ok(v) if v.is_finite() => Err(FieldError::field(
             id,
-            format!("Freestream density must be greater than 0. Enter a value in {unit}."),
+            ui_text::tr!(
+                "case_writer.wizard_state.freestream_density_must_be_greater_than",
+                unit = unit
+            ),
         )),
         _ => Err(FieldError::field(
             id,
-            format!(
-                "Freestream density must be a number. Enter a value in {unit}, e.g. {}.",
-                example_in(system, q, 1.225)
+            ui_text::tr!(
+                "case_writer.wizard_state.freestream_density_must_be_a_number",
+                unit = unit,
+                q = example_in(system, q, 1.225)
             ),
         )),
     }
@@ -1746,13 +1831,21 @@ fn parse_direction(
     if text.trim().is_empty() {
         return Err(FieldError::field(
             id,
-            format!("{name} is required. Enter three numbers (x, y, z), e.g. {example}."),
+            ui_text::tr!(
+                "case_writer.wizard_state.is_required_enter_three_numbers_x",
+                name = name,
+                example = example
+            ),
         ));
     }
     let v = parse_vector(text).ok_or_else(|| {
         FieldError::field(
             id,
-            format!("{name} must be three numbers (x, y, z). Enter it like {example}."),
+            ui_text::tr!(
+                "case_writer.wizard_state.must_be_three_numbers_x_y",
+                name = name,
+                example = example
+            ),
         )
     })?;
     let length = norm(v);
@@ -1761,7 +1854,11 @@ fn parse_direction(
     if !length.is_finite() {
         return Err(FieldError::field(
             id,
-            format!("{name} is too large to scale to unit length. Enter smaller numbers, e.g. {example}."),
+            ui_text::tr!(
+                "case_writer.wizard_state.is_too_large_to_scale_to",
+                name = name,
+                example = example
+            ),
         ));
     }
     if length < MIN_DIRECTION_LENGTH {
@@ -1777,16 +1874,21 @@ fn scheme_error(text: &str, id: FieldId, name: &str, example: &str) -> Option<Fi
     if trimmed.is_empty() {
         return Some(FieldError::field(
             id,
-            format!("{name} is required. Enter a scheme such as '{example}'."),
+            ui_text::tr!(
+                "case_writer.wizard_state.is_required_enter_a_scheme_such",
+                name = name,
+                example = example
+            ),
         ));
     }
     let allowed = |c: char| c.is_ascii_alphanumeric() || " ._-(),".contains(c);
     if !trimmed.chars().all(allowed) {
         return Some(FieldError::field(
             id,
-            format!(
-                "{name} contains characters OpenFOAM cannot read. Use letters, digits, spaces, \
-                 and . _ - ( ) , only, e.g. '{example}'."
+            ui_text::tr!(
+                "case_writer.wizard_state.contains_characters_openfoam_cannot_read",
+                name = name,
+                example = example
             ),
         ));
     }
@@ -1956,10 +2058,9 @@ impl WizardState {
             if !is_valid_openfoam_word(&p.patch_name) {
                 errors.push(FieldError {
                     location,
-                    message: format!(
-                        "Patch '{}' is not a valid OpenFOAM name. Rename it on the Geometry \
-                         Workspace using letters, digits, and underscores.",
-                        p.patch_name
+                    message: ui_text::tr!(
+                        "case_writer.wizard_state.patch_is_not_a_valid_openfoam",
+                        patch_name = p.patch_name
                     ),
                 });
                 continue;
@@ -1970,18 +2071,17 @@ impl WizardState {
             match (p.role, p.mesh_patch_type.as_deref()) {
                 (None, _) => errors.push(FieldError {
                     location,
-                    message: format!(
-                        "Patch '{}' is missing a required field: Role. Choose Inlet, Outlet, \
-                         Wall, or Freestream.",
-                        p.patch_name
+                    message: ui_text::tr!(
+                        "case_writer.wizard_state.patch_is_missing_a_required_field",
+                        patch_name = p.patch_name
                     ),
                 }),
                 (Some(PatchRole::Wall), Some(t)) if t != "wall" => errors.push(FieldError {
                     location,
-                    message: format!(
-                        "Patch '{}' is a '{t}' patch in the mesh, so it cannot use the Wall role \
-                         (wall functions need a wall patch). Choose Inlet, Outlet, or Freestream.",
-                        p.patch_name
+                    message: ui_text::tr!(
+                        "case_writer.wizard_state.patch_is_a_patch_in_the",
+                        patch_name = p.patch_name,
+                        t = t
                     ),
                 }),
                 _ => {}
@@ -1992,10 +2092,9 @@ impl WizardState {
             {
                 errors.push(FieldError {
                     location: ErrorLocation::Patch(p.patch_name.clone()),
-                    message: format!(
-                        "Patch '{}' uses movingGround, which is for Wall patches only. Set its \
-                         role to Wall or choose another velocity type.",
-                        p.patch_name
+                    message: ui_text::tr!(
+                        "case_writer.wizard_state.patch_uses_movingground_which_is_for",
+                        patch_name = p.patch_name
                     ),
                 });
             }
@@ -2008,14 +2107,12 @@ impl WizardState {
                     if !field.valid_conditions(family).contains(&chosen) {
                         errors.push(FieldError {
                             location: ErrorLocation::Patch(p.patch_name.clone()),
-                            message: format!(
-                                "Patch '{}' uses {} for {}, which is not a {} condition. \
-                                 Choose one of the {} types listed for it.",
-                                p.patch_name,
-                                chosen.keyword(),
-                                field.label(),
-                                field.file(),
-                                field.file()
+                            message: ui_text::tr!(
+                                "case_writer.wizard_state.patch_uses_for_which_is_not",
+                                patch_name = p.patch_name,
+                                keyword = chosen.keyword(),
+                                label = field.label(),
+                                file = field.file()
                             ),
                         });
                     }
@@ -2052,15 +2149,15 @@ impl WizardState {
         let fuel = parse_positive(
             &self.fuel_mass_fraction_text,
             FieldId::FuelMassFraction,
-            "Fuel mass fraction",
-            "(no unit)",
+            ui_text::tr!("case_writer.wizard_state.fuel_mass_fraction"),
+            ui_text::tr!("case_writer.wizard_state.no_unit"),
             DEFAULT_FUEL_MASS_FRACTION_TEXT,
             Some(MAX_FUEL_MASS_FRACTION),
         );
         let ignition = parse_positive(
             &self.ignition_temperature_text,
             FieldId::IgnitionTemperature,
-            "Ignition temperature",
+            ui_text::tr!("case_writer.wizard_state.ignition_temperature"),
             "K",
             DEFAULT_IGNITION_TEMPERATURE_TEXT,
             Some(MAX_IGNITION_TEMPERATURE),
@@ -2085,9 +2182,9 @@ impl WizardState {
             Some(g) if g.iter().any(|c| *c != 0.0) => Ok(g),
             _ => Err(FieldError::field(
                 FieldId::Gravity,
-                format!(
-                    "Gravity must be three numbers x y z in m/s^2, not all zero. Enter a vector \
-                     such as '{DEFAULT_GRAVITY_TEXT}' (standard gravity pulling toward -y)."
+                ui_text::tr!(
+                    "case_writer.wizard_state.gravity_must_be_three_numbers_x",
+                    DEFAULT_GRAVITY_TEXT = DEFAULT_GRAVITY_TEXT
                 ),
             )),
         };
@@ -2097,7 +2194,7 @@ impl WizardState {
             parse_positive(
                 &self.wall_temperature_text,
                 FieldId::WallTemperature,
-                "Wall temperature",
+                ui_text::tr!("case_writer.wizard_state.wall_temperature"),
                 "K",
                 "310",
                 None,
@@ -2133,7 +2230,7 @@ impl WizardState {
             WallThermalKind::Isothermal => parse_positive(
                 &self.wall_temperature_text,
                 FieldId::WallTemperature,
-                "Wall temperature",
+                ui_text::tr!("case_writer.wizard_state.wall_temperature"),
                 "K",
                 "300",
                 None,
@@ -2144,15 +2241,15 @@ impl WizardState {
                 let emissivity = parse_positive(
                     &self.wall_emissivity_text,
                     FieldId::WallEmissivity,
-                    "Wall emissivity",
-                    "(no unit)",
+                    ui_text::tr!("case_writer.wizard_state.wall_emissivity"),
+                    ui_text::tr!("case_writer.wizard_state.no_unit"),
                     "0.8",
                     Some(1.0),
                 );
                 let surroundings = parse_positive(
                     &self.surroundings_temperature_text,
                     FieldId::SurroundingsTemperature,
-                    "Surroundings temperature",
+                    ui_text::tr!("case_writer.wizard_state.surroundings_temperature"),
                     "K",
                     "250",
                     None,
@@ -2186,9 +2283,7 @@ impl WizardState {
         (moving && alpha != 0.0).then(|| {
             FieldError::field(
                 FieldId::AngleOfAttack,
-                "A moving ground needs an angle of attack of 0, or the freestream would pass \
-                 through the ground. Set it to 0 and rotate the body in the geometry instead."
-                    .to_string(),
+                ui_text::tr!("case_writer.wizard_state.a_moving_ground_needs_an_angle").to_string(),
             )
         })
     }
@@ -2232,12 +2327,12 @@ impl WizardState {
         }
         Some(SeparatedFlowWarning {
             offer,
-            message: format!(
-                "Angle of attack {alpha} deg is {STALL_WARNING_ANGLE_DEG} deg or more: the flow \
-                 is likely separated (stall), so the steady solver {} may not converge. Use the \
-                 time-accurate {} and average the lift over time.",
-                family.v2406_application(),
-                offer.v2406_application()
+            message: ui_text::tr!(
+                "case_writer.wizard_state.angle_of_attack_deg_is_deg",
+                alpha = alpha,
+                STALL_WARNING_ANGLE_DEG = STALL_WARNING_ANGLE_DEG,
+                v2406_application = family.v2406_application(),
+                v2406_application2 = offer.v2406_application()
             ),
         })
     }
@@ -2269,12 +2364,11 @@ impl WizardState {
         Some(LowMachWarning {
             mach,
             offer,
-            message: format!(
-                "The freestream is at Mach {mach:.3}, below 0.3, so the density changes by under \
-                 5 percent. {} solves the same flow faster. Keep {} only for heat transfer or \
-                 large temperature changes.",
-                offer.v2406_application(),
-                family.v2406_application()
+            message: ui_text::tr!(
+                "case_writer.wizard_state.the_freestream_is_at_mach_below",
+                mach = format!("{:.3}", mach),
+                v2406_application = offer.v2406_application(),
+                v2406_application2 = family.v2406_application()
             ),
         })
     }
@@ -2305,7 +2399,7 @@ impl WizardState {
         let end = parse_positive(
             &c.end_time_text,
             FieldId::EndTime,
-            "End time",
+            ui_text::tr!("case_writer.wizard_state.end_time"),
             "s",
             "1",
             None,
@@ -2313,7 +2407,7 @@ impl WizardState {
         let dt = parse_positive(
             &c.time_step_text,
             FieldId::TimeStep,
-            "Time step",
+            ui_text::tr!("case_writer.wizard_state.time_step"),
             "s",
             "1e-4",
             None,
@@ -2329,8 +2423,8 @@ impl WizardState {
             parse_positive(
                 &c.max_courant_text,
                 FieldId::MaxCourant,
-                "Maximum Courant number",
-                "(no unit)",
+                ui_text::tr!("case_writer.wizard_state.maximum_courant_number"),
+                ui_text::tr!("case_writer.wizard_state.no_unit"),
                 example,
                 Some(max),
             )
@@ -2340,7 +2434,7 @@ impl WizardState {
         let write = parse_positive(
             &c.write_interval_text,
             FieldId::WriteInterval,
-            "Write interval",
+            ui_text::tr!("case_writer.wizard_state.write_interval"),
             "s",
             "0.01",
             None,
@@ -2351,19 +2445,21 @@ impl WizardState {
                 if dt > end {
                     errors.push(FieldError::field(
                         FieldId::TimeStep,
-                        format!(
-                            "Time step ({dt} s) is longer than the end time ({end} s). Enter a \
-                             time step shorter than the end time, e.g. {}.",
-                            default_text(end / 1000.0)
+                        ui_text::tr!(
+                            "case_writer.wizard_state.time_step_s_is_longer_than",
+                            dt = dt,
+                            end = end,
+                            end2 = default_text(end / 1000.0)
                         ),
                     ));
                 }
                 if write > end {
                     errors.push(FieldError::field(
                         FieldId::WriteInterval,
-                        format!(
-                            "Write interval ({write} s) is longer than the end time ({end} s), so \
-                             no result would be written. Enter at most {end} s."
+                        ui_text::tr!(
+                            "case_writer.wizard_state.write_interval_s_is_longer_than",
+                            write = write,
+                            end = end
                         ),
                     ));
                 }
@@ -2397,7 +2493,7 @@ impl WizardState {
         let t = parse_positive(
             &self.freestream_temperature_text,
             FieldId::FreestreamTemperature,
-            "Freestream temperature",
+            ui_text::tr!("case_writer.wizard_state.freestream_temperature"),
             "K",
             ISA_SEA_LEVEL_TEMPERATURE_TEXT,
             None,
@@ -2405,7 +2501,7 @@ impl WizardState {
         let p = parse_positive(
             &self.freestream_pressure_text,
             FieldId::FreestreamPressure,
-            "Freestream pressure",
+            ui_text::tr!("case_writer.wizard_state.freestream_pressure"),
             sys.unit(Quantity::Pressure),
             &example_in(sys, Quantity::Pressure, 101_325.0),
             None,
@@ -2466,8 +2562,7 @@ impl WizardState {
             && self.schemes.turbulence_model == TurbulenceModel::KEpsilon)
             .then(|| FieldError {
                 location: ErrorLocation::WallTreatment,
-                message: "k-epsilon cannot resolve the wall: it is valid only away from it. \
-                          Choose wall functions, or the kOmegaSST or SpalartAllmaras model."
+                message: ui_text::tr!("case_writer.wizard_state.k_epsilon_cannot_resolve_the_wall")
                     .to_string(),
             })
     }
@@ -2516,9 +2611,10 @@ impl WizardState {
             if walls.is_empty() {
                 errors.push(FieldError {
                     location: ErrorLocation::FunctionObjects,
-                    message: "Surface sampling needs a Wall patch to sample on. Give a patch \
-                              the Wall role on the Patch Roles step, or clear Surface sampling."
-                        .to_string(),
+                    message: ui_text::tr!(
+                        "case_writer.wizard_state.surface_sampling_needs_a_wall_patch"
+                    )
+                    .to_string(),
                 });
             }
             Some(walls)
@@ -2538,10 +2634,10 @@ impl WizardState {
             if flow.is_empty() {
                 errors.push(FieldError {
                     location: ErrorLocation::FunctionObjects,
-                    message: "Surface averages need an Inlet or Outlet patch to average on. Give \
-                              a patch the Inlet or Outlet role on the Patch Roles step, or clear \
-                              Surface averages."
-                        .to_string(),
+                    message: ui_text::tr!(
+                        "case_writer.wizard_state.surface_averages_need_an_inlet_or"
+                    )
+                    .to_string(),
                 });
             }
             Some(flow)
@@ -2573,13 +2669,13 @@ impl WizardState {
             parse_angle(
                 &self.controls.angle_of_attack_text,
                 FieldId::AngleOfAttack,
-                "Angle of attack",
+                ui_text::tr!("case_writer.wizard_state.angle_of_attack"),
             )
             .err(),
             parse_angle(
                 &self.controls.sideslip_text,
                 FieldId::Sideslip,
-                "Sideslip angle",
+                ui_text::tr!("case_writer.wizard_state.sideslip_angle"),
             )
             .err(),
         ]
@@ -2599,41 +2695,45 @@ impl WizardState {
         let alpha = parse_angle(
             &c.angle_of_attack_text,
             FieldId::AngleOfAttack,
-            "Angle of attack",
+            ui_text::tr!("case_writer.wizard_state.angle_of_attack"),
         );
-        let beta = parse_angle(&c.sideslip_text, FieldId::Sideslip, "Sideslip angle");
+        let beta = parse_angle(
+            &c.sideslip_text,
+            FieldId::Sideslip,
+            ui_text::tr!("case_writer.wizard_state.sideslip_angle"),
+        );
         let iterations = parse_iterations(&c.iterations_text);
         let residual = |text: &str, id, name| parse_fraction(text, id, name, "1e-5", 1.0, false);
         let relaxation = |text: &str, id, name| parse_fraction(text, id, name, "0.7", 1.0, true);
         let rp = residual(
             &c.residual_p_text,
             FieldId::ResidualTargetP,
-            "Residual target for p",
+            ui_text::tr!("case_writer.wizard_state.residual_target_for_p"),
         );
         let ru = residual(
             &c.residual_u_text,
             FieldId::ResidualTargetU,
-            "Residual target for U",
+            ui_text::tr!("case_writer.wizard_state.residual_target_for_u"),
         );
         let rt = residual(
             &c.residual_turbulence_text,
             FieldId::ResidualTargetTurbulence,
-            "Residual target for the turbulence fields",
+            ui_text::tr!("case_writer.wizard_state.residual_target_for_the_turbulence_fields"),
         );
         let xp = relaxation(
             &c.relaxation_p_text,
             FieldId::RelaxationP,
-            "Relaxation factor for p",
+            ui_text::tr!("case_writer.wizard_state.relaxation_factor_for_p"),
         );
         let xu = relaxation(
             &c.relaxation_u_text,
             FieldId::RelaxationU,
-            "Relaxation factor for U",
+            ui_text::tr!("case_writer.wizard_state.relaxation_factor_for_u"),
         );
         let xt = relaxation(
             &c.relaxation_turbulence_text,
             FieldId::RelaxationTurbulence,
-            "Relaxation factor for the turbulence fields",
+            ui_text::tr!("case_writer.wizard_state.relaxation_factor_for_the_turbulence"),
         );
         match (alpha, beta, iterations, rp, ru, rt, xp, xu, xt) {
             (Ok(a), Ok(b), Ok(n), Ok(rp), Ok(ru), Ok(rt), Ok(xp), Ok(xu), Ok(xt)) => {
@@ -2694,18 +2794,16 @@ impl WizardState {
         if !self.has_wall_patch() {
             errors.push(FieldError {
                 location: ErrorLocation::ForceMonitoring,
-                message: "Force and moment monitoring needs a Wall patch to integrate over. \
-                          Give a patch the Wall role on the Patch Roles step, or switch \
-                          monitoring off."
-                    .to_string(),
+                message: ui_text::tr!(
+                    "case_writer.wizard_state.force_and_moment_monitoring_needs_a"
+                )
+                .to_string(),
             });
         }
         let Some(unit) = unit else {
             errors.push(FieldError {
                 location: ErrorLocation::ForceMonitoring,
-                message: "The project has no length unit, so the moment centre and reference \
-                          lengths cannot be converted to metres. Create a project with \"New \
-                          Project\" on the Geometry Workspace to choose its unit."
+                message: ui_text::tr!("case_writer.wizard_state.the_project_has_no_length_unit_2")
                     .to_string(),
             });
             return Err(errors);
@@ -2724,7 +2822,7 @@ impl WizardState {
             match parse_signed(
                 &self.moment_centre_text[i],
                 ids[i],
-                &format!("Moment centre {}", axes[i]),
+                &ui_text::tr!("case_writer.wizard_state.moment_centre", i = axes[i]),
                 u,
             ) {
                 Ok(v) => centre[i] = unit.to_metres(v),
@@ -2738,7 +2836,7 @@ impl WizardState {
         let length = parse_positive(
             &self.reference_length_text,
             FieldId::ReferenceLength,
-            "Reference length",
+            ui_text::tr!("case_writer.wizard_state.reference_length"),
             u,
             "1",
             None,
@@ -2746,7 +2844,7 @@ impl WizardState {
         let area = parse_positive(
             &self.reference_area_text,
             FieldId::ReferenceArea,
-            "Reference area",
+            ui_text::tr!("case_writer.wizard_state.reference_area"),
             &format!("{u}^2"),
             "1",
             None,
@@ -2758,9 +2856,9 @@ impl WizardState {
             parse_direction(
                 &self.drag_direction_text,
                 FieldId::DragDirection,
-                "Drag direction",
+                ui_text::tr!("case_writer.wizard_state.drag_direction"),
                 "(1, 0, 0)",
-                "Drag direction cannot be zero. Enter the direction of the freestream flow.",
+                ui_text::tr!("case_writer.wizard_state.drag_direction_cannot_be_zero_enter"),
             )
         };
         let lift = if self.force_axes_follow_inflow() {
@@ -2769,17 +2867,16 @@ impl WizardState {
             parse_direction(
                 &self.lift_direction_text,
                 FieldId::LiftDirection,
-                "Lift direction",
+                ui_text::tr!("case_writer.wizard_state.lift_direction"),
                 "(0, 0, 1)",
-                "Lift direction cannot be zero. Enter a direction at 90 degrees to the drag direction.",
+                ui_text::tr!("case_writer.wizard_state.lift_direction_cannot_be_zero_enter"),
             )
         };
         // TOR-03-96e74mF: only a pair of valid, non-zero directions can be judged perpendicular.
         let lift = match (&drag, lift) {
             (Ok(d), Ok(l)) if dot(*d, l).abs() > PERPENDICULAR_TOLERANCE => Err(FieldError::field(
                 FieldId::LiftDirection,
-                "Lift direction must be perpendicular to the drag direction. Enter a direction \
-                 at 90 degrees to it."
+                ui_text::tr!("case_writer.wizard_state.lift_direction_must_be_perpendicular_to")
                     .to_string(),
             )),
             (_, l) => l,
@@ -2828,12 +2925,12 @@ impl WizardState {
             angle(
                 &self.controls.angle_of_attack_text,
                 FieldId::AngleOfAttack,
-                "Angle of attack",
+                ui_text::tr!("case_writer.wizard_state.angle_of_attack"),
             ),
             angle(
                 &self.controls.sideslip_text,
                 FieldId::Sideslip,
-                "Sideslip angle",
+                ui_text::tr!("case_writer.wizard_state.sideslip_angle"),
             ),
         )
     }
@@ -2844,19 +2941,22 @@ impl WizardState {
             scheme_error(
                 &self.schemes.div_scheme,
                 FieldId::DivScheme,
-                "Divergence scheme",
+                ui_text::tr!("case_writer.wizard_state.divergence_scheme"),
+                // not-ui-text: OpenFOAM scheme name
                 "Gauss upwind",
             ),
             scheme_error(
                 &self.schemes.grad_scheme,
                 FieldId::GradScheme,
-                "Gradient scheme",
+                ui_text::tr!("case_writer.wizard_state.gradient_scheme"),
+                // not-ui-text: OpenFOAM scheme name
                 "Gauss linear",
             ),
             scheme_error(
                 &self.schemes.laplacian_scheme,
                 FieldId::LaplacianScheme,
-                "Laplacian scheme",
+                ui_text::tr!("case_writer.wizard_state.laplacian_scheme"),
+                // not-ui-text: OpenFOAM scheme name
                 "Gauss linear corrected",
             ),
         ]
@@ -2888,23 +2988,29 @@ impl WizardState {
         );
         let error = |message: String| vec![FieldError::field(FieldId::AveragingStart, message)];
         if text.is_empty() {
-            return error(format!(
-                "Averaging start time is required. Enter the simulated time (s) after which                  the flow has settled and averaging should begin, e.g. {example}."
+            return error(ui_text::tr!(
+                "case_writer.wizard_state.averaging_start_time_is_required_enter",
+                example = example
             ));
         }
         let Some(start) = text.parse::<f64>().ok().filter(|v| v.is_finite()) else {
-            return error(format!(
-                "Averaging start time must be a number. Enter the time in s, e.g. {example}."
+            return error(ui_text::tr!(
+                "case_writer.wizard_state.averaging_start_time_must_be_a",
+                example = example
             ));
         };
         if start < 0.0 {
-            return error(format!(
-                "Averaging start time must not be negative. Enter a time of 0 s or more, e.g.                  {example}."
+            return error(ui_text::tr!(
+                "case_writer.wizard_state.averaging_start_time_must_not_be",
+                example = example
             ));
         }
         match self.controls.end_time_text.trim().parse::<f64>() {
-            Ok(end) if end.is_finite() && start >= end => error(format!(
-                "Averaging start time ({start} s) is not before the end time ({end} s), so                  nothing would be averaged. Enter a time before the end time, e.g. {example}."
+            Ok(end) if end.is_finite() && start >= end => error(ui_text::tr!(
+                "case_writer.wizard_state.averaging_start_time_s_is_not",
+                start = start,
+                end = end,
+                example = example
             )),
             _ => Vec::new(),
         }
@@ -2921,10 +3027,10 @@ impl WizardState {
         if self.schemes.turbulence_model == TurbulenceModel::KEpsilon {
             errors.push(FieldError {
                 location: ErrorLocation::TurbulenceModel,
-                message: "Detached-eddy simulation is built on the SpalartAllmaras or the \
-                          kOmegaSST model; kEpsilon has no DES form. Choose SpalartAllmaras or \
-                          kOmegaSST as the turbulence model."
-                    .to_string(),
+                message: ui_text::tr!(
+                    "case_writer.wizard_state.detached_eddy_simulation_is_built_on"
+                )
+                .to_string(),
             });
         }
         errors.extend(self.des_length_inputs().err().unwrap_or_default());
@@ -2953,13 +3059,13 @@ impl WizardState {
         let cell = one(
             &self.des.separated_cell_size_text,
             FieldId::SeparatedCellSize,
-            "Separated-region cell size",
+            ui_text::tr!("case_writer.wizard_state.separated_region_cell_size"),
             0.001,
         );
         let thickness = one(
             &self.des.shear_layer_thickness_text,
             FieldId::ShearLayerThickness,
-            "Shear-layer thickness",
+            ui_text::tr!("case_writer.wizard_state.shear_layer_thickness"),
             0.02,
         );
         match (cell, thickness) {
@@ -2999,9 +3105,7 @@ impl WizardState {
         {
             return Some(FieldError {
                 location: ErrorLocation::InitialConditions,
-                message: "A potential-flow start is for incompressible cases only: it would \
-                          overwrite the compressible pressure field. Choose a uniform start or \
-                          map from a previous case."
+                message: ui_text::tr!("case_writer.wizard_state.a_potential_flow_start_is_for")
                     .to_string(),
             });
         }
@@ -3009,9 +3113,7 @@ impl WizardState {
             && self.map_source.is_none())
         .then(|| FieldError {
             location: ErrorLocation::InitialConditions,
-            message: "There is no previous case to map from. Press Choose previous case and \
-                      pick a case folder of the same domain that has been run, or choose \
-                      another start."
+            message: ui_text::tr!("case_writer.wizard_state.there_is_no_previous_case_to")
                 .to_string(),
         })
     }
@@ -3023,7 +3125,7 @@ impl WizardState {
         let velocity = parse_positive(
             &self.inlet_velocity_text,
             FieldId::InletVelocity,
-            "Inlet velocity",
+            ui_text::tr!("case_writer.wizard_state.inlet_velocity"),
             sys.unit(Quantity::Velocity),
             &example_in(sys, Quantity::Velocity, 10.0),
             None,
@@ -3037,7 +3139,7 @@ impl WizardState {
             parse_positive(
                 &self.turbulence_intensity_text,
                 FieldId::TurbulenceIntensity,
-                "Turbulence intensity",
+                ui_text::tr!("case_writer.wizard_state.turbulence_intensity"),
                 "%",
                 "5",
                 Some(100.0),
@@ -3049,7 +3151,7 @@ impl WizardState {
             parse_positive(
                 &self.turbulence_length_scale_text,
                 FieldId::TurbulenceLengthScale,
-                "Turbulence length scale",
+                ui_text::tr!("case_writer.wizard_state.turbulence_length_scale"),
                 sys.unit(Quantity::Length),
                 &example_in(sys, Quantity::Length, 0.01),
                 None,
@@ -3067,7 +3169,7 @@ impl WizardState {
             parse_positive(
                 &self.kinematic_viscosity_text,
                 FieldId::KinematicViscosity,
-                "Kinematic viscosity",
+                ui_text::tr!("case_writer.wizard_state.kinematic_viscosity"),
                 sys.unit(Quantity::KinematicViscosity),
                 &example_in(sys, Quantity::KinematicViscosity, 1.5e-5),
                 None,
@@ -3105,6 +3207,7 @@ impl WizardState {
 /// by. The first `PHYSICAL_HISTORY_FIELDS` are the fluid/inflow values; the force and moment
 /// references follow (Epic KkBQccl: lengths in the project's unit, hence no unit in the name);
 /// the schemes are last (from `SCHEME_HISTORY_FIELDS_START`).
+// not-ui-text-block: change-history field names, saved and matched
 pub const HISTORY_FIELDS: [(FieldId, &str); 26] = [
     (FieldId::InletVelocity, "Inlet velocity (m/s)"),
     (FieldId::TurbulenceIntensity, "Turbulence intensity (%)"),
@@ -3152,6 +3255,7 @@ pub const SOLVER_CONTROL_HISTORY_FIELDS_START: usize = 16;
 
 /// PHY-10: the change-history names of a transient family's time controls, recorded only
 /// while the family is transient.
+// not-ui-text-block: change-history field names, saved and matched
 pub const TRANSIENT_HISTORY_FIELDS: [(FieldId, &str); 4] = [
     (FieldId::EndTime, "End time (s)"),
     (FieldId::TimeStep, "Time step (s)"),
@@ -3161,6 +3265,7 @@ pub const TRANSIENT_HISTORY_FIELDS: [(FieldId, &str); 4] = [
 
 /// PHY-10: the change-history names of a compressible family's freestream state, recorded
 /// only while the family is compressible.
+// not-ui-text-block: change-history field names, saved and matched
 pub const THERMO_HISTORY_FIELDS: [(FieldId, &str); 2] = [
     (FieldId::FreestreamTemperature, "Freestream temperature (K)"),
     (FieldId::FreestreamPressure, "Freestream pressure"),
@@ -3168,6 +3273,7 @@ pub const THERMO_HISTORY_FIELDS: [(FieldId, &str); 2] = [
 
 /// PHY-10: the change-history names of a buoyant family's gravity and wall temperature,
 /// recorded only while the family is buoyant.
+// not-ui-text-block: change-history field names, saved and matched
 pub const BUOYANT_HISTORY_FIELDS: [(FieldId, &str); 2] = [
     (FieldId::Gravity, "Gravity (m/s^2)"),
     (FieldId::WallTemperature, "Wall temperature (K)"),
@@ -3175,7 +3281,9 @@ pub const BUOYANT_HISTORY_FIELDS: [(FieldId, &str); 2] = [
 
 /// ADV-05: the change-history name of the wall thermal condition, and of its inputs; recorded
 /// only for a family that offers the choice.
+// not-ui-text-block: saved change-history name or value
 pub const WALL_THERMAL_FIELD: &str = "Wall thermal condition";
+// not-ui-text-block: change-history field names, saved and matched
 pub const WALL_THERMAL_HISTORY_FIELDS: [(FieldId, &str); 3] = [
     (FieldId::WallTemperature, "Wall temperature (K)"),
     (FieldId::WallEmissivity, "Wall emissivity"),
@@ -3194,6 +3302,7 @@ pub const VOF_AIR_RHO: f64 = 1.0;
 pub const VOF_SURFACE_TENSION: f64 = 0.07;
 
 /// PHY-10: the change-history names of a reacting family's mixture inputs.
+// not-ui-text-block: change-history field names, saved and matched
 pub const REACTING_HISTORY_FIELDS: [(FieldId, &str); 2] = [
     (FieldId::FuelMassFraction, "Fuel mass fraction"),
     (FieldId::IgnitionTemperature, "Ignition temperature (K)"),
@@ -3236,46 +3345,61 @@ pub const DES_HISTORY_FIELDS: [(FieldId, &str); 2] = [
 ];
 
 /// PHY-10: the change-history name of the adjustable time step choice.
+// not-ui-text-block: saved change-history name or value
 pub const ADJUST_TIME_STEP_FIELD: &str = "Adjust time step to the Courant limit";
 
 /// PHY-06: the change-history name of the time scheme choice.
+// not-ui-text-block: saved change-history name or value
 pub const TIME_SCHEME_FIELD: &str = "Time scheme";
 
 /// PHY-07: the change-history name of the SIMPLEC choice.
+// not-ui-text-block: saved change-history name or value
 pub const SIMPLEC_FIELD: &str = "SIMPLEC";
 
 /// TOR-03-U7VCOFp: the change-history name of the "Monitor forces and moments" choice.
+// not-ui-text-block: saved change-history name or value
 pub const FORCE_MONITORING_FIELD: &str = "Monitor forces and moments";
 /// PHY-26: the change-history name of the "Force axes follow the inflow (alpha, beta)" choice.
+// not-ui-text-block: saved change-history name or value
 pub const FORCE_AXES_FOLLOW_FIELD: &str = "Force axes follow the inflow (alpha, beta)";
+// not-ui-text-block: saved change-history value
 const FORCE_MONITORING_ON: &str = "On";
+// not-ui-text-block: saved change-history value
 const FORCE_MONITORING_OFF: &str = "Off";
 
 /// History names recorded before Epic KkBQccl, when the reference values were metres. Replaying
 /// one sets the metre text and clears `reference_lengths_in_project_unit`, so
 /// `migrate_legacy_reference_units` converts it to the project's unit.
+// not-ui-text-block: change-history field names, saved and matched
 const LEGACY_REFERENCE_FIELDS: [(FieldId, &str); 2] = [
     (FieldId::ReferenceLength, "Reference length (m)"),
     (FieldId::ReferenceArea, "Reference area (m^2)"),
 ];
 
 /// The change-history name of the turbulence-model selection.
+// not-ui-text-block: saved change-history name or value
 pub const TURBULENCE_MODEL_FIELD: &str = "Turbulence model";
 
 /// How an unassigned patch role is written in the change history.
+// not-ui-text-block: saved change-history name or value
 pub const UNASSIGNED_ROLE: &str = "Unassigned";
 
 /// The change-history name of one patch's role field.
 pub fn patch_role_field(patch_name: &str) -> String {
-    format!("Patch role ({patch_name})")
+    ui_text::tr!(
+        "case_writer.wizard_state.patch_role",
+        patch_name = patch_name
+    )
 }
 
 /// PHY-14: how an unchosen (role default) condition type is written in the change history.
+// not-ui-text-block: saved change-history name or value
 pub const DEFAULT_CONDITION: &str = "Default";
 
 /// PHY-14: the change-history name of one patch's condition type for `field`
 /// ("U condition (outlet)").
 pub fn patch_condition_field(field: BoundaryField, patch_name: &str) -> String {
+    // not-ui-text: change-history field name
     format!("{} condition ({patch_name})", field.file())
 }
 
@@ -3394,6 +3518,7 @@ impl WizardState {
     /// viscosity (it uses its own fluid).
     pub fn applicable_history_values(&self) -> Vec<(String, String)> {
         let family = self.family();
+        // not-ui-text-block: compared with history field names
         let turbulence = [
             "Turbulence intensity (%)",
             "Turbulence length scale (m)",
@@ -3402,6 +3527,7 @@ impl WizardState {
             TURBULENCE_MODEL_FIELD,
             WALL_TREATMENT_FIELD,
         ];
+        // not-ui-text-block: compared with history field names
         let steady_only = [
             "Number of iterations",
             "Residual target p",
@@ -3663,30 +3789,48 @@ impl WizardState {
             return Ok(true);
         }
         if field == crate::les::DES_VARIANT_FIELD {
-            self.des.variant = crate::les::DesVariant::from_label(value)
-                .ok_or_else(|| format!("'{value}' is not a DES variant this wizard offers"))?;
+            self.des.variant = crate::les::DesVariant::from_label(value).ok_or_else(|| {
+                ui_text::tr!(
+                    "case_writer.wizard_state.is_not_a_des_variant_this",
+                    value = value
+                )
+            })?;
             return Ok(true);
         }
         if field == crate::les::SGS_MODEL_FIELD {
-            self.les.sgs_model = crate::les::SgsModel::from_name(value)
-                .ok_or_else(|| format!("'{value}' is not an SGS model this wizard offers"))?;
+            self.les.sgs_model = crate::les::SgsModel::from_name(value).ok_or_else(|| {
+                ui_text::tr!(
+                    "case_writer.wizard_state.is_not_an_sgs_model_this",
+                    value = value
+                )
+            })?;
             return Ok(true);
         }
         if field == crate::les::LES_DELTA_FIELD {
             self.les.delta = crate::les::LesDelta::from_name(value).ok_or_else(|| {
-                format!("'{value}' is not an LES filter width this wizard offers")
+                ui_text::tr!(
+                    "case_writer.wizard_state.is_not_an_les_filter_width",
+                    value = value
+                )
             })?;
             return Ok(true);
         }
         if field == crate::les::INFLOW_GENERATION_FIELD {
             self.les.inflow = crate::les::InflowGeneration::from_label(value).ok_or_else(|| {
-                format!("'{value}' is not an inflow turbulence choice this wizard offers")
+                ui_text::tr!(
+                    "case_writer.wizard_state.is_not_an_inflow_turbulence_choice",
+                    value = value
+                )
             })?;
             return Ok(true);
         }
         if field == TIME_SCHEME_FIELD {
-            self.controls.time_scheme = TimeScheme::from_history_value(value)
-                .ok_or_else(|| format!("'{value}' is not a time scheme this wizard offers"))?;
+            self.controls.time_scheme = TimeScheme::from_history_value(value).ok_or_else(|| {
+                ui_text::tr!(
+                    "case_writer.wizard_state.is_not_a_time_scheme_this",
+                    value = value
+                )
+            })?;
             return Ok(true);
         }
         if field == ADJUST_TIME_STEP_FIELD {
@@ -3694,8 +3838,9 @@ impl WizardState {
                 FORCE_MONITORING_ON => true,
                 FORCE_MONITORING_OFF => false,
                 _ => {
-                    return Err(format!(
-                        "'{value}' is not an adjustable time step choice (expected On or Off)"
+                    return Err(ui_text::tr!(
+                        "case_writer.wizard_state.is_not_an_adjustable_time_step",
+                        value = value
                     ))
                 }
             };
@@ -3714,8 +3859,9 @@ impl WizardState {
                 FORCE_MONITORING_ON => true,
                 FORCE_MONITORING_OFF => false,
                 _ => {
-                    return Err(format!(
-                        "'{value}' is not a force-monitoring choice (expected On or Off)"
+                    return Err(ui_text::tr!(
+                        "case_writer.wizard_state.is_not_a_force_monitoring_choice",
+                        value = value
                     ))
                 }
             };
@@ -3726,8 +3872,9 @@ impl WizardState {
                 FORCE_MONITORING_ON => false,
                 FORCE_MONITORING_OFF => true,
                 _ => {
-                    return Err(format!(
-                        "'{value}' is not a force-axes choice (expected On or Off)"
+                    return Err(ui_text::tr!(
+                        "case_writer.wizard_state.is_not_a_force_axes_choice",
+                        value = value
                     ))
                 }
             };
@@ -3738,8 +3885,9 @@ impl WizardState {
                 FORCE_MONITORING_ON => true,
                 FORCE_MONITORING_OFF => false,
                 _ => {
-                    return Err(format!(
-                        "'{value}' is not a function-object choice (expected On or Off)"
+                    return Err(ui_text::tr!(
+                        "case_writer.wizard_state.is_not_a_function_object_choice",
+                        value = value
                     ))
                 }
             };
@@ -3750,8 +3898,9 @@ impl WizardState {
                 FORCE_MONITORING_ON => true,
                 FORCE_MONITORING_OFF => false,
                 _ => {
-                    return Err(format!(
-                        "'{value}' is not a SIMPLEC choice (expected On or Off)"
+                    return Err(ui_text::tr!(
+                        "case_writer.wizard_state.is_not_a_simplec_choice_expected",
+                        value = value
                     ))
                 }
             };
@@ -3761,7 +3910,12 @@ impl WizardState {
             self.linear_solvers = crate::linear_solvers::LinearSolverPreset::from_history_value(
                 value,
             )
-            .ok_or_else(|| format!("'{value}' is not a linear solver preset this wizard offers"))?;
+            .ok_or_else(|| {
+                ui_text::tr!(
+                    "case_writer.wizard_state.is_not_a_linear_solver_preset",
+                    value = value
+                )
+            })?;
             return Ok(true);
         }
         if field == crate::initial_conditions::MAP_SOURCE_FIELD {
@@ -3769,34 +3923,50 @@ impl WizardState {
             return if self.map_source_name().as_deref() == Some(value) {
                 Ok(true)
             } else {
-                Err(format!(
-                    "the previous case '{value}' cannot be chosen again from the history; \
-                     choose it under Initial conditions"
+                Err(ui_text::tr!(
+                    "case_writer.wizard_state.the_previous_case_cannot_be_chosen",
+                    value = value
                 ))
             };
         }
         if field == crate::initial_conditions::INITIAL_CONDITIONS_FIELD {
             self.initial_condition =
                 crate::initial_conditions::InitialCondition::from_history_value(value).ok_or_else(
-                    || format!("'{value}' is not an initial condition this wizard offers"),
+                    || {
+                        ui_text::tr!(
+                            "case_writer.wizard_state.is_not_an_initial_condition_this",
+                            value = value
+                        )
+                    },
                 )?;
             return Ok(true);
         }
         if field == WALL_TREATMENT_FIELD {
-            self.wall_treatment = WallTreatment::from_history_value(value)
-                .ok_or_else(|| format!("'{value}' is not a wall treatment this wizard offers"))?;
+            self.wall_treatment = WallTreatment::from_history_value(value).ok_or_else(|| {
+                ui_text::tr!(
+                    "case_writer.wizard_state.is_not_a_wall_treatment_this",
+                    value = value
+                )
+            })?;
             return Ok(true);
         }
         if field == WALL_THERMAL_FIELD {
             self.wall_thermal = crate::wall_thermal::WallThermalKind::from_label(value)
                 .ok_or_else(|| {
-                    format!("'{value}' is not a wall thermal condition this wizard offers")
+                    ui_text::tr!(
+                        "case_writer.wizard_state.is_not_a_wall_thermal_condition",
+                        value = value
+                    )
                 })?;
             return Ok(true);
         }
         if field == TURBULENCE_MODEL_FIELD {
-            self.schemes.turbulence_model = TurbulenceModel::from_name(value)
-                .ok_or_else(|| format!("'{value}' is not a turbulence model this wizard offers"))?;
+            self.schemes.turbulence_model = TurbulenceModel::from_name(value).ok_or_else(|| {
+                ui_text::tr!(
+                    "case_writer.wizard_state.is_not_a_turbulence_model_this",
+                    value = value
+                )
+            })?;
             return Ok(true);
         }
         if let Some(patch) = field
@@ -3806,20 +3976,28 @@ impl WizardState {
             let role = if value == UNASSIGNED_ROLE {
                 None
             } else {
-                Some(
-                    PatchRole::from_label(value)
-                        .ok_or_else(|| format!("'{value}' is not a patch role"))?,
-                )
+                Some(PatchRole::from_label(value).ok_or_else(|| {
+                    ui_text::tr!(
+                        "case_writer.wizard_state.is_not_a_patch_role",
+                        value = value
+                    )
+                })?)
             };
             let assignment = self
                 .patch_roles
                 .iter_mut()
                 .find(|p| p.patch_name == patch)
-                .ok_or_else(|| format!("the mesh has no patch '{patch}'"))?;
+                .ok_or_else(|| {
+                    ui_text::tr!(
+                        "case_writer.wizard_state.the_mesh_has_no_patch",
+                        patch = patch
+                    )
+                })?;
             assignment.role = role;
             return Ok(true);
         }
         for condition_field in BoundaryField::ALL {
+            // not-ui-text: change-history field name
             let prefix = format!("{} condition (", condition_field.file());
             if let Some(patch) = field
                 .strip_prefix(&prefix)
@@ -3829,14 +4007,22 @@ impl WizardState {
                     None
                 } else {
                     Some(FieldCondition::from_keyword(value).ok_or_else(|| {
-                        format!("'{value}' is not a boundary condition type this wizard offers")
+                        ui_text::tr!(
+                            "case_writer.wizard_state.is_not_a_boundary_condition_type",
+                            value = value
+                        )
                     })?)
                 };
                 let assignment = self
                     .patch_roles
                     .iter_mut()
                     .find(|p| p.patch_name == patch)
-                    .ok_or_else(|| format!("the mesh has no patch '{patch}'"))?;
+                    .ok_or_else(|| {
+                        ui_text::tr!(
+                            "case_writer.wizard_state.the_mesh_has_no_patch",
+                            patch = patch
+                        )
+                    })?;
                 *assignment.chosen_condition_mut(condition_field) = condition;
                 return Ok(true);
             }

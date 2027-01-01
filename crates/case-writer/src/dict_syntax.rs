@@ -14,7 +14,15 @@ pub struct DictSyntaxError {
 
 impl std::fmt::Display for DictSyntaxError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Line {}: {}", self.line, self.message)
+        write!(
+            f,
+            "{}",
+            ui_text::tr!(
+                "case_writer.dict_syntax.line",
+                line = self.line,
+                message = self.message
+            )
+        )
     }
 }
 
@@ -63,7 +71,9 @@ fn tokens(text: &str) -> Result<Vec<(Tok, usize)>, DictSyntaxError> {
                         None => {
                             return Err(err(
                                 start,
-                                "this /* comment is never closed. Add */ where it ends.",
+                                ui_text::tr!(
+                                    "case_writer.dict_syntax.this_comment_is_never_closed_add"
+                                ),
                             ))
                         }
                         Some('*') if chars.get(i + 1) == Some(&'/') => {
@@ -85,7 +95,7 @@ fn tokens(text: &str) -> Result<Vec<(Tok, usize)>, DictSyntaxError> {
                         None => {
                             return Err(err(
                                 start,
-                                "this #{ code block is never closed. Add #} where it ends.",
+                                ui_text::tr!("case_writer.dict_syntax.this_where_it_ends"),
                             ))
                         }
                         Some('#') if chars.get(i + 1) == Some(&'}') => {
@@ -107,7 +117,9 @@ fn tokens(text: &str) -> Result<Vec<(Tok, usize)>, DictSyntaxError> {
                         None => {
                             return Err(err(
                                 start,
-                                "this quoted text is never closed. Add the closing \".",
+                                ui_text::tr!(
+                                    "case_writer.dict_syntax.this_quoted_text_is_never_closed"
+                                ),
                             ))
                         }
                         Some('\\') => i += 1,
@@ -198,7 +210,7 @@ pub fn check(text: &str) -> Result<(), DictSyntaxError> {
     }];
     let missing_semi = |line: usize| DictSyntaxError {
         line,
-        message: "this entry has no ';' at its end. Add ';' after the value.".to_string(),
+        message: ui_text::tr!("case_writer.dict_syntax.this_entry_has_no_at_its").to_string(),
     };
     for &(tok, line) in &toks {
         let top = stack.last_mut().expect("never empty");
@@ -258,8 +270,9 @@ pub fn check(text: &str) -> Result<(), DictSyntaxError> {
                 if stack.len() == 1 {
                     return Err(DictSyntaxError {
                         line,
-                        message: format!(
-                            "this '{c}' closes nothing. Remove it or add the matching opening bracket."
+                        message: ui_text::tr!(
+                            "case_writer.dict_syntax.this_closes_nothing_remove_it_or",
+                            c = c
                         ),
                     });
                 }
@@ -267,11 +280,12 @@ pub fn check(text: &str) -> Result<(), DictSyntaxError> {
                 if closer(level.open) != c {
                     return Err(DictSyntaxError {
                         line,
-                        message: format!(
-                            "this '{c}' does not match the '{}' opened on line {}. Close it with '{}'.",
-                            level.open,
-                            level.line,
-                            closer(level.open)
+                        message: ui_text::tr!(
+                            "case_writer.dict_syntax.this_does_not_match_the_opened",
+                            c = c,
+                            open = level.open,
+                            line = level.line,
+                            open2 = closer(level.open)
                         ),
                     });
                 }
@@ -293,10 +307,10 @@ pub fn check(text: &str) -> Result<(), DictSyntaxError> {
     if stack.len() > 1 {
         return Err(DictSyntaxError {
             line: top.line,
-            message: format!(
-                "this '{}' is never closed. Add '{}' where it ends.",
-                top.open,
-                closer(top.open)
+            message: ui_text::tr!(
+                "case_writer.dict_syntax.this_is_never_closed_add_where",
+                open = top.open,
+                open2 = closer(top.open)
             ),
         });
     }

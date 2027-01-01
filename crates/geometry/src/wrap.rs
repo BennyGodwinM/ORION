@@ -71,15 +71,31 @@ impl std::fmt::Display for WrapError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             WrapError::NonPositiveResolution => {
-                write!(f, "the wrap resolution must be greater than 0")
+                write!(
+                    f,
+                    "{}",
+                    ui_text::tr!("geometry.wrap.the_wrap_resolution_must_be_greater")
+                )
             }
-            WrapError::Cancelled => write!(f, "the wrap was cancelled"),
+            WrapError::Cancelled => write!(
+                f,
+                "{}",
+                ui_text::tr!("geometry.wrap.the_wrap_was_cancelled")
+            ),
             WrapError::TooFine { candidate_voxels } => write!(
                 f,
-                "this resolution needs about {candidate_voxels} voxels, more than the \
-                 {MAX_CANDIDATE_VOXELS} limit"
+                "{}",
+                ui_text::tr!(
+                    "geometry.wrap.this_resolution_needs_about_voxels_more",
+                    candidate_voxels = candidate_voxels,
+                    MAX_CANDIDATE_VOXELS = MAX_CANDIDATE_VOXELS
+                )
             ),
-            WrapError::EmptyMesh => write!(f, "the geometry has no triangles"),
+            WrapError::EmptyMesh => write!(
+                f,
+                "{}",
+                ui_text::tr!("geometry.wrap.the_geometry_has_no_triangles")
+            ),
         }
     }
 }

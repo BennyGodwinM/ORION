@@ -12,12 +12,13 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 /// The exact text a missing item shows (TOR-07-96GojK7).
-pub const NOT_DONE: &str = "Not Done";
+pub const NOT_DONE: ui_text::Text = ui_text::text!("numerical_trust.credibility.not_done");
 
 /// TOR-06-7j3FtMm: the flag a record carries, in its card and in its report lines, when the mesh
 /// the results were built on is out of date (a rollback or suppression changed what it was built
 /// from). The line reads `<FLAG>: <what changed and the next action>`.
-pub const OUT_OF_DATE_MESH_FLAG: &str = "Built on an out-of-date mesh";
+pub const OUT_OF_DATE_MESH_FLAG: ui_text::Text =
+    ui_text::text!("numerical_trust.credibility.out_of_date_mesh_flag");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ItemKind {
@@ -47,13 +48,23 @@ impl ItemKind {
     /// The S-06 wireframe's row labels.
     pub fn label(self) -> &'static str {
         match self {
-            ItemKind::MeshChecks => "Mesh checks",
-            ItemKind::Uncertainty => "Uncertainty",
-            ItemKind::ValidationComparison => "Validation comparison",
-            ItemKind::MeshConvergence => "Mesh convergence (GCI)",
-            ItemKind::IterativeConvergence => "Iterative convergence",
-            ItemKind::CodeVerificationBasis => "Code verification basis",
-            ItemKind::ValidationBasis => "Validation basis",
+            ItemKind::MeshChecks => ui_text::tr!("numerical_trust.credibility.mesh_checks"),
+            ItemKind::Uncertainty => ui_text::tr!("numerical_trust.credibility.uncertainty"),
+            ItemKind::ValidationComparison => {
+                ui_text::tr!("numerical_trust.credibility.validation_comparison")
+            }
+            ItemKind::MeshConvergence => {
+                ui_text::tr!("numerical_trust.credibility.mesh_convergence_gci")
+            }
+            ItemKind::IterativeConvergence => {
+                ui_text::tr!("numerical_trust.credibility.iterative_convergence")
+            }
+            ItemKind::CodeVerificationBasis => {
+                ui_text::tr!("numerical_trust.credibility.code_verification_basis")
+            }
+            ItemKind::ValidationBasis => {
+                ui_text::tr!("numerical_trust.credibility.validation_basis")
+            }
         }
     }
 }
@@ -76,7 +87,7 @@ impl ItemStatus {
     pub fn text(&self) -> &str {
         match self {
             ItemStatus::Done(detail) | ItemStatus::NotDoneBecause(detail) => detail,
-            ItemStatus::NotDone => NOT_DONE,
+            ItemStatus::NotDone => NOT_DONE.get(),
         }
     }
 
@@ -134,7 +145,10 @@ impl CredibilityRecord {
     /// TOR-06-7j3FtMm: a record built on an out-of-date mesh has the flag line right after the
     /// heading.
     pub fn report_lines(&self) -> Vec<String> {
-        let mut lines = vec![format!("Credibility record — run {}", self.run_id)];
+        let mut lines = vec![ui_text::tr!(
+            "numerical_trust.credibility.credibility_record_run",
+            run_id = self.run_id
+        )];
         if let Some(detail) = &self.out_of_date_mesh {
             lines.push(flag_line(detail));
         }
@@ -230,9 +244,11 @@ impl std::fmt::Display for UnknownReference {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "the credibility record cites reference case '{}', which is not in the validation \
-             library",
-            self.0
+            "{}",
+            ui_text::tr!(
+                "numerical_trust.credibility.the_credibility_record_cites_reference",
+                value = self.0
+            )
         )
     }
 }
@@ -240,9 +256,12 @@ impl std::fmt::Display for UnknownReference {
 /// TOR-07-vX3k9qZ / NUM-19: a cited reference shows its name, its data source, its stated
 /// tolerance and the basis of that tolerance.
 pub fn reference_text(r: &ReferenceCase) -> String {
-    format!(
-        "Library: {} — data source: {}; tolerance: {}; basis of the tolerance: {}",
-        r.name, r.data_source, r.tolerance, r.tolerance_basis
+    ui_text::tr!(
+        "numerical_trust.credibility.library_data_source_tolerance_basis_of",
+        r = r.name,
+        data_source = r.data_source,
+        tolerance = r.tolerance,
+        tolerance_basis = r.tolerance_basis
     )
 }
 
@@ -256,15 +275,17 @@ fn basis_status(id: &Option<String>) -> Result<ItemStatus, UnknownReference> {
 }
 
 fn other_run_status(other: &str) -> ItemStatus {
-    ItemStatus::not_done_because(&format!(
-        "the latest convergence study of this case covers run {other}, not this run"
+    ItemStatus::not_done_because(&ui_text::tr!(
+        "numerical_trust.credibility.the_latest_convergence_study_of_this",
+        other = other
     ))
 }
 
 /// Issue #40: the mesh-convergence item's text when no study counts for the run.
-pub const NO_STUDY_REASON: &str = "no completed convergence study for this case";
-pub const LEGACY_STUDY_REASON: &str = "the latest convergence study was saved by an earlier \
-     ORION version that did not record its run; start a new study";
+pub const NO_STUDY_REASON: ui_text::Text =
+    ui_text::text!("numerical_trust.credibility.no_study_reason");
+pub const LEGACY_STUDY_REASON: ui_text::Text =
+    ui_text::text!("numerical_trust.credibility.legacy_study_reason");
 
 /// NUM-15: the evidence the application holds for a run beyond the run history and the study
 /// store: the three items below are `Done` only when the text is given.
@@ -286,7 +307,9 @@ pub fn mesh_checks_status(checks: Option<&[meshing::quality_parser::QualityCheck
         None => Vec::new(),
     };
     if gating.is_empty() {
-        return ItemStatus::not_done_because("no checkMesh result for this mesh; run the mesh");
+        return ItemStatus::not_done_because(ui_text::tr!(
+            "numerical_trust.credibility.no_checkmesh_result_for_this_mesh"
+        ));
     }
     let passed = gating.iter().filter(|c| c.passed).count();
     let failed: Vec<&str> = gating
@@ -295,12 +318,17 @@ pub fn mesh_checks_status(checks: Option<&[meshing::quality_parser::QualityCheck
         .map(|c| c.name.as_str())
         .collect();
     if failed.is_empty() {
-        ItemStatus::Done(format!("Done — {passed} of {} checks passed", gating.len()))
+        ItemStatus::Done(ui_text::tr!(
+            "numerical_trust.credibility.done_of_checks_passed",
+            passed = passed,
+            gating = gating.len()
+        ))
     } else {
-        ItemStatus::Done(format!(
-            "Done — {passed} of {} checks passed; failed: {}",
-            gating.len(),
-            failed.join(", ")
+        ItemStatus::Done(ui_text::tr!(
+            "numerical_trust.credibility.done_of_checks_passed_failed",
+            passed = passed,
+            gating = gating.len(),
+            failed = failed.join(", ")
         ))
     }
 }
@@ -313,27 +341,28 @@ pub fn uncertainty_status(lines: &[String]) -> ItemStatus {
         .filter(|l| l.contains("numerical uncertainty") && !l.contains("unquantified"))
         .collect();
     if quantified.is_empty() {
-        return ItemStatus::not_done_because(
-            "no coefficient of this run has a numerical uncertainty; run a mesh convergence \
-             study or write force coefficients",
-        );
+        return ItemStatus::not_done_because(ui_text::tr!(
+            "numerical_trust.credibility.no_coefficient_of_this_run_has"
+        ));
     }
-    ItemStatus::Done(format!(
-        "Done — {} of {} coefficients quantified",
-        quantified.len(),
-        lines.len()
+    ItemStatus::Done(ui_text::tr!(
+        "numerical_trust.credibility.done_of_coefficients_quantified",
+        quantified = quantified.len(),
+        value = lines.len()
     ))
 }
 
 /// NUM-15: the validation-comparison item: Done when a measured-data set was compared.
 pub fn comparison_status(measured: Option<&(String, usize)>) -> ItemStatus {
     match measured {
-        Some((file, rows)) => ItemStatus::Done(format!(
-            "Done — compared with measured data {file} ({rows} rows)"
+        Some((file, rows)) => ItemStatus::Done(ui_text::tr!(
+            "numerical_trust.credibility.done_compared_with_measured_data_rows",
+            file = file,
+            rows = rows
         )),
-        None => ItemStatus::not_done_because(
-            "no measured data was loaded for a comparison; load a CSV in Study Results",
-        ),
+        None => ItemStatus::not_done_because(ui_text::tr!(
+            "numerical_trust.credibility.no_measured_data_was_loaded_for"
+        )),
     }
 }
 
@@ -363,25 +392,29 @@ pub fn build_record_with(
     let mesh = match mesh {
         MeshStudy::Covers(s) if s.is_complete() && s.run_id.as_deref() == Some(&run.id) => {
             let first = &s.results[0];
-            ItemStatus::Done(format!(
-                "Done — {:.1}% ({}), verdict {} (tolerance {}%)",
-                first.gci.gci_fine21 * 100.0,
-                first.quantity.label(),
-                if first.verdict.pass { "Pass" } else { "Fail" },
-                s.tolerance_percent
+            ItemStatus::Done(ui_text::tr!(
+                "numerical_trust.credibility.done_verdict_tolerance",
+                gci_fine21 = format!("{:.1}", first.gci.gci_fine21 * 100.0),
+                label = first.quantity.label(),
+                tr = if first.verdict.pass {
+                    ui_text::tr!("numerical_trust.credibility.pass")
+                } else {
+                    ui_text::tr!("numerical_trust.credibility.fail")
+                },
+                tolerance_percent = s.tolerance_percent
             ))
         }
         MeshStudy::Covers(s) => match &s.run_id {
             Some(other) if s.is_complete() => other_run_status(other),
-            Some(_) => ItemStatus::not_done_because(NO_STUDY_REASON),
-            None => ItemStatus::not_done_because(LEGACY_STUDY_REASON),
+            Some(_) => ItemStatus::not_done_because(NO_STUDY_REASON.get()),
+            None => ItemStatus::not_done_because(LEGACY_STUDY_REASON.get()),
         },
-        MeshStudy::NoStudy => ItemStatus::not_done_because(NO_STUDY_REASON),
+        MeshStudy::NoStudy => ItemStatus::not_done_because(NO_STUDY_REASON.get()),
         MeshStudy::OtherRun(other) => other_run_status(other),
-        MeshStudy::Unbound => ItemStatus::not_done_because(LEGACY_STUDY_REASON),
+        MeshStudy::Unbound => ItemStatus::not_done_because(LEGACY_STUDY_REASON.get()),
     };
     let iterative = if run.status == RunStatusRecord::Converged {
-        ItemStatus::Done("Done".to_string())
+        ItemStatus::Done(ui_text::tr!("numerical_trust.credibility.done").to_string())
     } else {
         ItemStatus::NotDone
     };
@@ -574,7 +607,7 @@ pub(crate) mod tests {
         assert!(record
             .items
             .iter()
-            .all(|i| !i.status.is_done() && i.status.text().starts_with(NOT_DONE)));
+            .all(|i| !i.status.is_done() && i.status.text().starts_with(NOT_DONE.get())));
     }
 
     /// TOR-07-vX3k9qZ: Given a record whose code-verification basis cites a library reference
@@ -645,7 +678,7 @@ pub(crate) mod tests {
         assert!(!record
             .report_lines()
             .iter()
-            .any(|l| l.contains(OUT_OF_DATE_MESH_FLAG)));
+            .any(|l| l.contains(OUT_OF_DATE_MESH_FLAG.get())));
 
         let detail = "change #4 (Domain upstream) was suppressed";
         let flagged = record
@@ -662,7 +695,7 @@ pub(crate) mod tests {
         assert_eq!(
             attached
                 .iter()
-                .filter(|l| l.starts_with(OUT_OF_DATE_MESH_FLAG))
+                .filter(|l| l.starts_with(OUT_OF_DATE_MESH_FLAG.get()))
                 .count(),
             1
         );
@@ -683,7 +716,7 @@ pub(crate) mod tests {
             ItemKind::ValidationComparison,
         ] {
             assert!(
-                empty.item(kind).status.text().starts_with(NOT_DONE),
+                empty.item(kind).status.text().starts_with(NOT_DONE.get()),
                 "{kind:?}"
             );
         }

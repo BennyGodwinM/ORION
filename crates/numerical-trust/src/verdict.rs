@@ -29,7 +29,8 @@ impl std::fmt::Display for InvalidTolerance {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "the GCI tolerance must be a number greater than 0 and at most 100"
+            "{}",
+            ui_text::tr!("numerical_trust.verdict.the_gci_tolerance_must_be_a")
         )
     }
 }

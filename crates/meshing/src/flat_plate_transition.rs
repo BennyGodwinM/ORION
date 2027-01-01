@@ -100,29 +100,44 @@ impl PlateSpec {
         .into_iter()
         .all(pos)
         {
-            out.push("Speed, viscosity, lengths, cell sizes and viscosity ratio must be positive. Enter SI values.".into());
+            out.push(
+                ui_text::tr!(
+                    "meshing.flat_plate_transition.speed_viscosity_lengths_cell_sizes_and"
+                )
+                .into(),
+            );
         }
         if !(self.tu_percent >= 0.3 && self.tu_percent <= 10.0) {
             out.push(
-                "The freestream turbulence level must be between 0.3 and 10 percent. Enter 3.3 for the T3A case."
-                    .into(),
+                ui_text::tr!(
+                    "meshing.flat_plate_transition.the_freestream_turbulence_level_must_be"
+                )
+                .into(),
             );
         }
         if self.ny < 20 || self.max_iterations < 100 {
-            out.push("Use at least 20 cells across the height and 100 iterations.".into());
+            out.push(
+                ui_text::tr!("meshing.flat_plate_transition.use_at_least_20_cells_across").into(),
+            );
         }
         if pos(self.first_cell_m) && pos(self.u_inf_m_s) && pos(self.nu_m2_s) {
             // Turbulent skin friction about 0.005 over the plate: u_tau = U sqrt(cf / 2).
             let y_plus = self.first_cell_m * self.u_inf_m_s * (0.0025f64).sqrt() / self.nu_m2_s;
             if y_plus > 1.0 {
-                out.push(format!(
-                    "The first cell is at y+ {y_plus:.1}. A transition model needs y+ below 1: use a first cell height below {:.1e} m.",
-                    self.nu_m2_s / (self.u_inf_m_s * (0.0025f64).sqrt())
+                out.push(ui_text::tr!(
+                    "meshing.flat_plate_transition.the_first_cell_is_at_y",
+                    y_plus = format!("{:.1}", y_plus),
+                    sqrt = format!(
+                        "{:.1e}",
+                        self.nu_m2_s / (self.u_inf_m_s * (0.0025f64).sqrt())
+                    )
                 ));
             }
         }
         if pos(self.height_m) && pos(self.length_m) && self.height_m < 0.1 * self.length_m {
-            out.push("The height must be at least a tenth of the plate length so the top boundary stays out of the boundary layer.".into());
+            out.push(
+                ui_text::tr!("meshing.flat_plate_transition.the_height_must_be_at_least").into(),
+            );
         }
         out
     }
@@ -381,10 +396,9 @@ pub fn correlation_crossing(
 
 /// Analyses stations along the plate.
 pub fn analyse(stations: Vec<Station>) -> Result<TransitionResult, String> {
-    let i = skin_friction_minimum(&stations, 0.05).ok_or(
-        "The skin friction has no minimum followed by a rise: the boundary layer stayed laminar \
-         on this plate. Lengthen the plate or raise the turbulence level.",
-    )?;
+    let i = skin_friction_minimum(&stations, 0.05).ok_or(ui_text::tr!(
+        "meshing.flat_plate_transition.the_skin_friction_has_no_minimum"
+    ))?;
     let s = stations[i];
     Ok(TransitionResult {
         x_transition_m: s.x_m,
@@ -408,12 +422,13 @@ pub fn case_report(dir: &Path, time: &str, spec: &PlateSpec) -> Result<Transitio
     let (na, nb, ny) = (na as usize, nb as usize, spec.ny as usize);
     if centres.len() != (na + nb) * ny || u.len() != centres.len() || k.len() != centres.len() {
         return Err(
-            "The solved case does not match the plate settings. Run orion flat-plate with the same options, then blockMesh and the solver."
-                .into(),
+            ui_text::tr!("meshing.flat_plate_transition.the_solved_case_does_not_match").into(),
         );
     }
     if tau.len() != nb || faces.len() != nb {
-        return Err("The plate patch has the wrong number of faces. Run blockMesh again.".into());
+        return Err(
+            ui_text::tr!("meshing.flat_plate_transition.the_plate_patch_has_the_wrong").into(),
+        );
     }
     let ue_y = (0.15 * spec.height_m).min(0.06);
     let base = na * ny;

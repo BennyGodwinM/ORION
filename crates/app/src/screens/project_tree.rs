@@ -168,7 +168,7 @@ fn show(
             show(ui, child, chosen, depth + 1, &key, collapsed);
         }
     });
-    fold.on_hover_text("Show or hide the items under this one");
+    fold.on_hover_text(ui_text::tr!("project_tree.show_or_hide_the_items_under"));
     let open =
         egui::collapsing_header::CollapsingState::load(ui.ctx(), id).is_none_or(|s| s.is_open());
     if open {

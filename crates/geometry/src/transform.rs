@@ -67,11 +67,18 @@ impl std::fmt::Display for TransformError {
         match self {
             TransformError::ZeroScale(axis) => write!(
                 f,
-                "The {} scale factor is 0, which would flatten the geometry. Enter a factor other than 0.",
-                axis.label()
+                "{}",
+                ui_text::tr!(
+                    "geometry.transform.the_scale_factor_is_0_which",
+                    label = axis.label()
+                )
             ),
             TransformError::NotFinite => {
-                write!(f, "A value is not a finite number. Enter ordinary numbers.")
+                write!(
+                    f,
+                    "{}",
+                    ui_text::tr!("geometry.transform.a_value_is_not_a_finite")
+                )
             }
         }
     }
@@ -281,24 +288,38 @@ impl GeometryTransform {
         match *self {
             GeometryTransform::Scale { factors, center } => {
                 if factors[0] == factors[1] && factors[1] == factors[2] {
-                    format!("Scale ×{} about {}", n(factors[0]), p(center))
+                    ui_text::tr!(
+                        "geometry.transform.scale_about",
+                        factors = n(factors[0]),
+                        center = p(center)
+                    )
                 } else {
-                    format!("Scale {} about {}", p(factors), p(center))
+                    ui_text::tr!(
+                        "geometry.transform.scale_about_2",
+                        factors = p(factors),
+                        center = p(center)
+                    )
                 }
             }
-            GeometryTransform::Translate { offset } => format!("Move by {}", p(offset)),
+            GeometryTransform::Translate { offset } => {
+                ui_text::tr!("geometry.transform.move_by", offset = p(offset))
+            }
             GeometryTransform::Rotate {
                 axis,
                 degrees,
                 center,
-            } => format!(
-                "Rotate {}° about {} through {}",
-                n(degrees),
-                axis.label(),
-                p(center)
+            } => ui_text::tr!(
+                "geometry.transform.rotate_about_through",
+                degrees = n(degrees),
+                label = axis.label(),
+                center = p(center)
             ),
             GeometryTransform::Mirror { axis, offset } => {
-                format!("Mirror in the plane {} = {}", axis.label(), n(offset))
+                ui_text::tr!(
+                    "geometry.transform.mirror_in_the_plane",
+                    label = axis.label(),
+                    offset = n(offset)
+                )
             }
         }
     }

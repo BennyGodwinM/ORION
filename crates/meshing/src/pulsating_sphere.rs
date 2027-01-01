@@ -84,6 +84,7 @@ impl PulsatingSpec {
     pub fn gas(&self) -> GasModel {
         let r = 8314.462618 / MOL_WEIGHT;
         GasModel::perfect_gas(
+            // not-ui-text: gas model name saved with the case
             "inviscid perfect gas (pulsating sphere)",
             MOL_WEIGHT,
             GAMMA * r / (GAMMA - 1.0),
@@ -149,33 +150,25 @@ impl PulsatingSpec {
         ];
         if !positive.iter().all(|v| v.is_finite() && *v > 0.0) {
             out.push(
-                "Radius, ka, surface velocity, pressure, temperature and periods must be positive. \
-                 Enter SI values such as 0.1 m, ka 1, 0.1 m/s."
-                    .into(),
+                ui_text::tr!("meshing.pulsating_sphere.radius_ka_surface_velocity_pressure").into(),
             );
         }
         if self.velocity_amplitude_m_s / self.speed_of_sound().max(1e-9) > 0.01 {
             out.push(
-                "The surface velocity is above Mach 0.01, so the wave is no longer linear and the \
-                 analytic result does not hold. Enter 0.1 m/s."
-                    .into(),
+                ui_text::tr!("meshing.pulsating_sphere.the_surface_velocity_is_above_mach").into(),
             );
         }
         if !(self.near_radii > 1.5
             && self.domain_radii > self.near_radii
             && self.observer_radii >= 2.0)
         {
-            out.push(
-                "The fine zone must end beyond 1.5 radii, the outer boundary beyond it and the \
-                 observer at least 2 radii out. Enter 8, 40 and 100."
-                    .into(),
-            );
+            out.push(ui_text::tr!("meshing.pulsating_sphere.the_fine_zone_must_end_beyond").into());
         }
         if self.angular_cells < 4 || self.near_cells < 10 || self.far_cells < 4 {
-            out.push("Use at least 4 cells round each face, 10 in the fine zone and 4 beyond. Enter 8, 60 and 40.".into());
+            out.push(ui_text::tr!("meshing.pulsating_sphere.use_at_least_4_cells_round").into());
         }
         if self.steps_per_period < 20 {
-            out.push("Use at least 20 time steps a period. Enter 100.".into());
+            out.push(ui_text::tr!("meshing.pulsating_sphere.use_at_least_20_time_steps").into());
         }
         out
     }
@@ -354,14 +347,16 @@ pub fn sphere_report(dir: &Path, spec: &PulsatingSpec) -> Result<PulsatingResult
     let start = SKIP_PERIODS * spec.period_s() + r_obs / c;
     let window: Vec<(f64, f64)> = series.into_iter().filter(|q| q.0 >= start).collect();
     if window.len() < spec.steps_per_period as usize {
-        return Err(format!(
-            "Less than one period is left after the first {SKIP_PERIODS} start-up periods. Run              at least {} periods.",
-            SKIP_PERIODS + 2.0
+        return Err(ui_text::tr!(
+            "meshing.pulsating_sphere.less_than_one_period_is_left",
+            SKIP_PERIODS = SKIP_PERIODS,
+            value = SKIP_PERIODS + 2.0
         ));
     }
     let omega = 2.0 * PI * spec.frequency_hz();
-    let (amp, phase, _) = sine_fit(&window, omega)
-        .ok_or("The pressure history could not be fitted. Run the solver again.")?;
+    let (amp, phase, _) = sine_fit(&window, omega).ok_or(ui_text::tr!(
+        "meshing.pulsating_sphere.the_pressure_history_could_not_be"
+    ))?;
     let k = omega / c;
     let want_phase = (1.0 / spec.ka).atan() - k * (r_obs - spec.radius_m);
     let phase_error_rad = (phase - want_phase + PI).rem_euclid(2.0 * PI) - PI;

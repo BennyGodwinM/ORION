@@ -152,25 +152,30 @@ pub fn convergence_report(
         })
         .unwrap_or_default();
     if residuals.is_empty() {
-        notes.push("No residuals were read from the solver log.".to_string());
+        notes.push(
+            ui_text::tr!("run_control.convergence_report.no_residuals_were_read_from_the")
+                .to_string(),
+        );
     }
     for r in residuals.iter().filter(|r| !r.passes) {
-        notes.push(format!(
-            "{} residual {:.3e} is above its target {:.1e}.",
-            r.field, r.final_value, r.target
+        notes.push(ui_text::tr!(
+            "run_control.convergence_report.residual_is_above_its_target",
+            field = r.field,
+            final_value = format!("{:.3e}", r.final_value),
+            target = format!("{:.1e}", r.target)
         ));
     }
     let mut checks = Vec::new();
     let window = ((coefficients.len() as f64 * LAST_FRACTION).ceil() as usize).max(MIN_WINDOW);
     if coefficients.len() < window {
         notes.push(
-            "No force-coefficient history: the verdict checks residuals only. Turn on force \
-             coefficients in Case Setup to check them too."
+            ui_text::tr!("run_control.convergence_report.no_force_coefficient_history_the_verdict")
                 .to_string(),
         );
     } else {
         let tail = &coefficients[coefficients.len() - window..];
         let series: [(&'static str, CoefficientOf); 3] =
+            // not-ui-text: coefficient symbol
             [("CL", |s| s.cl), ("CD", |s| s.cd), ("Cm", |s| s.cm)];
         for (name, get) in series {
             let values: Vec<f64> = tail.iter().map(get).collect();
@@ -181,10 +186,12 @@ pub fn convergence_report(
             let variation_percent = (max - min) / scale * 100.0;
             let passes = variation_percent <= tolerance_percent;
             if !passes {
-                notes.push(format!(
-                    "{name} still varies by {variation_percent:.3} % over the last {} \
-                     iterations (tolerance {tolerance_percent} %). Run more iterations.",
-                    window
+                notes.push(ui_text::tr!(
+                    "run_control.convergence_report.still_varies_by_over_the_last",
+                    name = name,
+                    variation_percent = format!("{:.3}", variation_percent),
+                    window = window,
+                    tolerance_percent = tolerance_percent
                 ));
             }
             checks.push(CoefficientCheck {
@@ -214,39 +221,56 @@ pub fn convergence_report(
 impl ConvergenceReport {
     /// The report as text lines, verdict first.
     pub fn lines(&self) -> Vec<String> {
-        let mut out = vec![format!(
-            "Convergence verdict: {}",
-            if self.passes { "PASS" } else { "FAIL" }
+        let mut out = vec![ui_text::tr!(
+            "run_control.convergence_report.convergence_verdict",
+            else_value = if self.passes { "PASS" } else { "FAIL" }
         )];
         for r in &self.residuals {
-            out.push(format!(
-                "  {} final residual {:.3e} (target {:.1e}) {}",
-                r.field,
-                r.final_value,
-                r.target,
-                if r.passes { "ok" } else { "above target" }
+            out.push(ui_text::tr!(
+                "run_control.convergence_report.final_residual_target",
+                field = r.field,
+                final_value = format!("{:.3e}", r.final_value),
+                target = format!("{:.1e}", r.target),
+                tr = if r.passes {
+                    "ok"
+                } else {
+                    ui_text::tr!("run_control.convergence_report.above_target")
+                }
             ));
         }
         for c in &self.coefficients {
             let error = match c.iterative_error {
                 IterativeError::Converging { error, .. } => {
-                    format!("est. iterative error {error:.2e}")
+                    ui_text::tr!(
+                        "run_control.convergence_report.est_iterative_error",
+                        error = format!("{:.2e}", error)
+                    )
                 }
                 IterativeError::NotConverging { error } => {
-                    format!("not converging, error at least {error:.2e}")
+                    ui_text::tr!(
+                        "run_control.convergence_report.not_converging_error_at_least",
+                        error = format!("{:.2e}", error)
+                    )
                 }
-                IterativeError::TooShort => "too short to estimate the error".to_string(),
+                IterativeError::TooShort => {
+                    ui_text::tr!("run_control.convergence_report.too_short_to_estimate_the_error")
+                        .to_string()
+                }
             };
-            out.push(format!(
-                "  {} {:.6} -> {:.6} over iterations {}-{}: varies {:.3} % ({}), {}",
-                c.name,
-                c.first_value,
-                c.last_value,
-                c.first_iteration,
-                c.last_iteration,
-                c.variation_percent,
-                if c.passes { "ok" } else { "above tolerance" },
-                error
+            out.push(ui_text::tr!(
+                "run_control.convergence_report.over_iterations_varies",
+                c = c.name,
+                first_value = format!("{:.6}", c.first_value),
+                last_value = format!("{:.6}", c.last_value),
+                first_iteration = c.first_iteration,
+                last_iteration = c.last_iteration,
+                variation_percent = format!("{:.3}", c.variation_percent),
+                tr = if c.passes {
+                    "ok"
+                } else {
+                    ui_text::tr!("run_control.convergence_report.above_tolerance")
+                },
+                error = error
             ));
         }
         for n in &self.notes {

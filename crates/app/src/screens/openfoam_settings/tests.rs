@@ -129,12 +129,12 @@ fn test_tor_04_psbkrkn_lists_distribution_and_both_installations() {
     let mut s = screen_with(&probe, OpenFoamChoice::default());
     let ctx = egui::Context::default();
     s.open_screen(None);
-    let loading = (0..5).any(|_| shows(&frame(&ctx, &mut s, vec![]).0, LOADING_TEXT));
+    let loading = (0..5).any(|_| shows(&frame(&ctx, &mut s, vec![]).0, LOADING_TEXT.get()));
     assert!(loading, "the loading state shows while detection runs");
     assert!(s.is_busy());
     let (out, _) = settle(&ctx, &mut s);
     let painted = text_list(&out);
-    assert!(shows(&out, SETTINGS_TITLE), "{painted:?}");
+    assert!(shows(&out, SETTINGS_TITLE.get()), "{painted:?}");
     let ubuntu = texts(&out)
         .into_iter()
         .find(|(t, _)| t == "Ubuntu")
@@ -168,7 +168,7 @@ fn test_tor_04_yaonfmq_refresh_finds_a_new_installation() {
     assert!(!shows(&out, &row("OpenFOAM 11", "/opt/openfoam11")));
 
     probe.install("Ubuntu", "/opt/openfoam11", "11");
-    click(&ctx, &mut s, &out, REFRESH_LABEL);
+    click(&ctx, &mut s, &out, REFRESH_LABEL.get());
     let (out, _) = settle(&ctx, &mut s);
     assert!(
         shows(&out, &row("OpenFOAM 11", "/opt/openfoam11")),
@@ -196,7 +196,7 @@ fn test_tor_04_vu65wfm_browse_adds_a_non_standard_installation() {
         &out,
         &row("OpenFOAM 11", "/home/cfd/OpenFOAM/OpenFOAM-11")
     ));
-    click(&ctx, &mut s, &out, BROWSE_LABEL);
+    click(&ctx, &mut s, &out, BROWSE_LABEL.get());
     let (out, _) = settle(&ctx, &mut s);
     let added = texts(&out)
         .into_iter()
@@ -229,9 +229,9 @@ fn test_tor_04_n2pnxrl_browse_refuses_a_folder_without_bashrc() {
     s.open_screen(None);
     let (out, _) = settle(&ctx, &mut s);
     let before = s.listed_installations();
-    click(&ctx, &mut s, &out, BROWSE_LABEL);
+    click(&ctx, &mut s, &out, BROWSE_LABEL.get());
     let (out, _) = settle(&ctx, &mut s);
-    assert!(shows(&out, NO_BASHRC_TEXT), "{:?}", text_list(&out));
+    assert!(shows(&out, NO_BASHRC_TEXT.get()), "{:?}", text_list(&out));
     assert_eq!(
         NO_BASHRC_TEXT,
         "That folder is not an OpenFOAM installation: it has no etc/bashrc. Choose the folder \
@@ -252,9 +252,9 @@ fn test_tor_04_adowizv_browse_refuses_a_windows_folder() {
     s.open_screen(None);
     let (out, _) = settle(&ctx, &mut s);
     let before = s.listed_installations();
-    click(&ctx, &mut s, &out, BROWSE_LABEL);
+    click(&ctx, &mut s, &out, BROWSE_LABEL.get());
     let (out, _) = settle(&ctx, &mut s);
-    assert!(shows(&out, NOT_IN_WSL_TEXT), "{:?}", text_list(&out));
+    assert!(shows(&out, NOT_IN_WSL_TEXT.get()), "{:?}", text_list(&out));
     assert_eq!(
         NOT_IN_WSL_TEXT,
         r"That folder is not inside a WSL2 distribution. Choose a folder under \\wsl.localhost\<distribution>\."
@@ -278,7 +278,7 @@ fn test_tor_04_jhw5k1v_browse_keeps_the_exact_linux_path() {
     let ctx = egui::Context::default();
     s.open_screen(None);
     let (out, _) = settle(&ctx, &mut s);
-    click(&ctx, &mut s, &out, BROWSE_LABEL);
+    click(&ctx, &mut s, &out, BROWSE_LABEL.get());
     settle(&ctx, &mut s);
     assert_eq!(s.pending.as_ref().unwrap().path, hostile);
     assert!(s.save());
@@ -302,7 +302,7 @@ fn test_tor_04_aicorc3_no_distribution() {
         "No WSL2 distribution was found. Install a WSL2 distribution such as Ubuntu and \
          OpenFOAM in it, then choose Refresh."
     ));
-    assert!(shows(&out, REFRESH_LABEL));
+    assert!(shows(&out, REFRESH_LABEL.get()));
 }
 
 /// TOR-04-egM57yq: a distribution with no OpenFOAM — named, with the fix, and "Refresh".
@@ -322,7 +322,7 @@ fn test_tor_04_egm57yq_distribution_without_openfoam() {
         "{:?}",
         text_list(&out)
     );
-    assert!(shows(&out, REFRESH_LABEL));
+    assert!(shows(&out, REFRESH_LABEL.get()));
 }
 
 /// TOR-04-wjEjkTu: 11 was chosen and has been removed while v2406 remains — S-07 names it
@@ -363,7 +363,7 @@ fn test_tor_04_wjejktu_missing_chosen_is_named_and_not_replaced() {
         ));
         assert_eq!(s.choice.chosen, Some(eleven.clone()), "{pass}");
         if pass == "start" {
-            click(&ctx, &mut s, &out, REFRESH_LABEL);
+            click(&ctx, &mut s, &out, REFRESH_LABEL.get());
         }
     }
 }
@@ -571,9 +571,9 @@ fn test_tor_04_vu65wfm_browsed_and_saved_installation_is_usable() {
     let ctx = egui::Context::default();
     s.open_screen(None);
     let (out, _) = settle(&ctx, &mut s);
-    click(&ctx, &mut s, &out, BROWSE_LABEL);
+    click(&ctx, &mut s, &out, BROWSE_LABEL.get());
     let (out, _) = settle(&ctx, &mut s);
-    click(&ctx, &mut s, &out, SAVE_LABEL);
+    click(&ctx, &mut s, &out, SAVE_LABEL.get());
     let (out, _) = settle(&ctx, &mut s);
     assert_eq!(s.choice.chosen, Some(browsed.clone()));
     assert_eq!(s.choice.added, vec![browsed.clone()]);
@@ -621,13 +621,13 @@ fn test_tor_04_vu65wfm_browse_works_when_listing_distributions_fails() {
     s.open_screen(None);
     let (out, _) = settle(&ctx, &mut s);
     assert!(matches!(s.detection, DetectionState::Done(Err(_))));
-    click(&ctx, &mut s, &out, BROWSE_LABEL);
+    click(&ctx, &mut s, &out, BROWSE_LABEL.get());
     let (out, _) = settle(&ctx, &mut s);
     assert!(shows(
         &out,
         &row("OpenFOAM 11", "/home/cfd/OpenFOAM/OpenFOAM-11")
     ));
-    click(&ctx, &mut s, &out, SAVE_LABEL);
+    click(&ctx, &mut s, &out, SAVE_LABEL.get());
     settle(&ctx, &mut s);
     assert_eq!(s.choice.chosen, Some(browsed.clone()));
     assert_eq!(s.chosen_missing(), None);

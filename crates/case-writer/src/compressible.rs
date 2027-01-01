@@ -86,6 +86,7 @@ impl FluxScheme {
     pub const ALL: [FluxScheme; 2] = [FluxScheme::Kurganov, FluxScheme::Tadmor];
 
     /// The keyword OpenFOAM reads.
+    // not-ui-text-block: OpenFOAM keyword
     pub fn keyword(self) -> &'static str {
         match self {
             FluxScheme::Kurganov => "Kurganov",
@@ -95,8 +96,12 @@ impl FluxScheme {
 
     pub fn label(self) -> &'static str {
         match self {
-            FluxScheme::Kurganov => "Kurganov-Tadmor-Noelle (Kurganov, less dissipative)",
-            FluxScheme::Tadmor => "Kurganov-Tadmor (Tadmor, more robust)",
+            FluxScheme::Kurganov => {
+                ui_text::tr!("case_writer.compressible.kurganov_tadmor_noelle_kurganov_less")
+            }
+            FluxScheme::Tadmor => {
+                ui_text::tr!("case_writer.compressible.kurganov_tadmor_tadmor_more_robust")
+            }
         }
     }
 }
@@ -113,6 +118,7 @@ impl Limiter {
     pub const ALL: [Limiter; 3] = [Limiter::VanLeer, Limiter::VanAlbada, Limiter::Minmod];
 
     /// The scalar limiter's keyword (`reconstruct(rho)`, `reconstruct(T)`).
+    // not-ui-text-block: OpenFOAM keyword
     pub fn scalar_keyword(self) -> &'static str {
         match self {
             Limiter::VanLeer => "vanLeer",
@@ -132,9 +138,9 @@ impl Limiter {
 
     pub fn label(self) -> &'static str {
         match self {
-            Limiter::VanLeer => "van Leer",
-            Limiter::VanAlbada => "van Albada",
-            Limiter::Minmod => "Minmod (most dissipative)",
+            Limiter::VanLeer => ui_text::tr!("case_writer.compressible.van_leer"),
+            Limiter::VanAlbada => ui_text::tr!("case_writer.compressible.van_albada"),
+            Limiter::Minmod => ui_text::tr!("case_writer.compressible.minmod_most_dissipative"),
         }
     }
 }
@@ -152,6 +158,7 @@ pub enum TimeScheme {
 impl TimeScheme {
     pub const ALL: [TimeScheme; 2] = [TimeScheme::Euler, TimeScheme::Backward];
 
+    // not-ui-text-block: OpenFOAM keyword
     pub fn keyword(self) -> &'static str {
         match self {
             TimeScheme::Euler => "Euler",
@@ -161,8 +168,8 @@ impl TimeScheme {
 
     pub fn label(self) -> &'static str {
         match self {
-            TimeScheme::Euler => "Euler (first order, bounded)",
-            TimeScheme::Backward => "backward (second order)",
+            TimeScheme::Euler => ui_text::tr!("case_writer.compressible.euler_first_order_bounded"),
+            TimeScheme::Backward => ui_text::tr!("case_writer.compressible.backward_second_order"),
         }
     }
 }
@@ -306,30 +313,44 @@ impl ForwardStepSpec {
         let mut out = Vec::new();
         let positive = |value: f64, what: &str, out: &mut Vec<String>| {
             if !(value.is_finite() && value > 0.0) {
-                out.push(format!(
-                    "{what} must be a number above 0. Enter a positive value."
+                out.push(ui_text::tr!(
+                    "case_writer.compressible.must_be_a_number_above_0",
+                    what = what
                 ));
             }
         };
-        positive(self.step_height_m, "The step height", &mut out);
+        positive(
+            self.step_height_m,
+            ui_text::tr!("case_writer.compressible.the_step_height"),
+            &mut out,
+        );
         if !(4..=200).contains(&self.cells_per_step_height) {
-            out.push(
-                "Cells per step height must be from 4 to 200. Enter a whole number in that range."
-                    .into(),
-            );
+            out.push(ui_text::tr!("case_writer.compressible.cells_per_step_height_must_be").into());
         }
-        positive(self.mach, "The Mach number", &mut out);
-        positive(self.pressure_pa, "The freestream pressure", &mut out);
-        positive(self.temperature_k, "The freestream temperature", &mut out);
+        positive(
+            self.mach,
+            ui_text::tr!("case_writer.compressible.the_mach_number"),
+            &mut out,
+        );
+        positive(
+            self.pressure_pa,
+            ui_text::tr!("case_writer.compressible.the_freestream_pressure"),
+            &mut out,
+        );
+        positive(
+            self.temperature_k,
+            ui_text::tr!("case_writer.compressible.the_freestream_temperature"),
+            &mut out,
+        );
         if let Err(problem) = self.gas.thermophysical_body(Energy::SensibleInternalEnergy) {
             if matches!(self.gas.transport, TransportLaw::Polynomial { .. })
                 && self.gas.validate().is_ok()
             {
                 out.push(
-                    "rhoCentralFoam solves for internal energy, and OpenFOAM builds polynomial \
-                     viscosity only with enthalpy. Choose Sutherland's law (the fitted air \
-                     preset is within 0.5 percent of the reference from 300 K to 1000 K)."
-                        .into(),
+                    ui_text::tr!(
+                        "case_writer.compressible.rhocentralfoam_solves_for_internal_energy"
+                    )
+                    .into(),
                 );
             } else {
                 out.push(problem);
@@ -337,32 +358,39 @@ impl ForwardStepSpec {
         }
         out.extend(self.outlet.problems());
         if matches!(self.outlet, OutletKind::Supersonic) && self.mach > 0.0 && self.mach < 1.0 {
-            out.push(format!(
-                "A supersonic outlet extrapolates everything, but the freestream is at Mach {}. \
-                 Choose the non-reflecting outlet for a subsonic flow.",
-                self.mach
+            out.push(ui_text::tr!(
+                "case_writer.compressible.a_supersonic_outlet_extrapolates",
+                mach = self.mach
             ));
         }
         let t = self.time;
-        positive(t.end_time_s, "The end time", &mut out);
-        positive(t.write_interval_s, "The write interval", &mut out);
+        positive(
+            t.end_time_s,
+            ui_text::tr!("case_writer.compressible.the_end_time"),
+            &mut out,
+        );
+        positive(
+            t.write_interval_s,
+            ui_text::tr!("case_writer.compressible.the_write_interval"),
+            &mut out,
+        );
         if t.end_time_s > 0.0 && t.write_interval_s > t.end_time_s {
             out.push(
-                "The write interval is longer than the end time, so no result would be written. \
-                 Enter a write interval up to the end time."
-                    .into(),
+                ui_text::tr!("case_writer.compressible.the_write_interval_is_longer_than").into(),
             );
         }
         if t.adjustable {
             if !(t.max_courant.is_finite() && t.max_courant > 0.0 && t.max_courant <= 1.0) {
                 out.push(
-                    "The Courant limit must be above 0 and at most 1 (rhoCentralFoam is stable to \
-                     about 0.5). Enter a limit such as 0.2."
-                        .into(),
+                    ui_text::tr!("case_writer.compressible.the_courant_limit_must_be_above").into(),
                 );
             }
         } else {
-            positive(t.delta_t_s, "The time step", &mut out);
+            positive(
+                t.delta_t_s,
+                ui_text::tr!("case_writer.compressible.the_time_step"),
+                &mut out,
+            );
         }
         out
     }
@@ -413,16 +441,18 @@ fn foam_file(dir: &Path, rel: &str, class: &str, body: &str) -> Result<(), Strin
         .unwrap_or_default();
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| {
-            format!(
-                "Could not create the folder for {rel} ({}). Check that the case folder can be written.",
-                e.kind()
+            ui_text::tr!(
+                "case_writer.compressible.could_not_create_the_folder_for",
+                rel = rel,
+                kind = e.kind()
             )
         })?;
     }
     std::fs::write(&path, format!("{}{body}", header(class, &object))).map_err(|e| {
-        format!(
-            "Could not write {rel} ({}). Check that the case folder can be written.",
-            e.kind()
+        ui_text::tr!(
+            "case_writer.compressible.could_not_write_check_that_the",
+            rel = rel,
+            kind = e.kind()
         )
     })
 }

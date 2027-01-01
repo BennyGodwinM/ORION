@@ -86,54 +86,60 @@ impl BlockMesh {
     pub fn validate(&self) -> Result<(), String> {
         let n = self.vertices.len();
         if self.blocks.is_empty() {
-            return Err("The mesh has no blocks. Add at least one block.".into());
+            return Err(ui_text::tr!("meshing.block_mesh.the_mesh_has_no_blocks_add").into());
         }
         for (i, b) in self.blocks.iter().enumerate() {
             if let Some(v) = b.vertices.iter().find(|v| **v >= n) {
-                return Err(format!(
-                    "Block {i} names vertex {v}, but there are only {n} vertices. Use a vertex \
-                     index below {n}."
+                return Err(ui_text::tr!(
+                    "meshing.block_mesh.block_names_vertex_but_there_are",
+                    i = i,
+                    v = v,
+                    n = n
                 ));
             }
             if b.cells.contains(&0) {
-                return Err(format!(
-                    "Block {i} has 0 cells in a direction. Give every direction at least 1 cell."
+                return Err(ui_text::tr!(
+                    "meshing.block_mesh.block_has_0_cells_in_a",
+                    i = i
                 ));
             }
             if b.grading.iter().any(|g| !(g.is_finite() && *g > 0.0)) {
-                return Err(format!(
-                    "Block {i} has an expansion ratio that is not a positive number. Use a \
-                     ratio above 0 (1 for uniform cells)."
+                return Err(ui_text::tr!(
+                    "meshing.block_mesh.block_has_an_expansion_ratio_that",
+                    i = i
                 ));
             }
         }
         for (i, a) in self.poly_lines.iter().enumerate() {
             if a.start >= n || a.end >= n {
-                return Err(format!(
-                    "Curve {i} names a vertex that does not exist. Use vertex indices below {n}."
+                return Err(ui_text::tr!(
+                    "meshing.block_mesh.curve_names_a_vertex_that_does",
+                    i = i,
+                    n = n
                 ));
             }
         }
         for (i, a) in self.arcs.iter().enumerate() {
             if a.start >= n || a.end >= n {
-                return Err(format!(
-                    "Arc {i} names a vertex that does not exist. Use vertex indices below {n}."
+                return Err(ui_text::tr!(
+                    "meshing.block_mesh.arc_names_a_vertex_that_does",
+                    i = i,
+                    n = n
                 ));
             }
         }
         for p in &self.patches {
             if !crate::case_writer::is_valid_openfoam_word(&p.name) {
-                return Err(format!(
-                    "The patch name '{}' is not a valid OpenFOAM name. Use letters, digits \
-                     and underscores.",
-                    p.name
+                return Err(ui_text::tr!(
+                    "meshing.block_mesh.the_patch_name_is_not_a",
+                    p = p.name
                 ));
             }
             if p.faces.iter().flatten().any(|v| *v >= n) {
-                return Err(format!(
-                    "Patch '{}' names a vertex that does not exist. Use vertex indices below \
-                     {n}.",
-                    p.name
+                return Err(ui_text::tr!(
+                    "meshing.block_mesh.patch_names_a_vertex_that_does",
+                    p = p.name,
+                    n = n
                 ));
             }
         }
@@ -155,12 +161,14 @@ impl BlockMesh {
             let [nx, ny, nz] = b.cells;
             let g = b.grading.map(num).join(" ");
             s.push_str(&format!(
+                // not-ui-text: OpenFOAM dictionary text
                 "    hex ({v}) ({nx} {ny} {nz}) simpleGrading ({g})\n"
             ));
         }
         s.push_str(");\n\nedges\n(\n");
         for a in &self.arcs {
             s.push_str(&format!(
+                // not-ui-text: OpenFOAM dictionary text
                 "    arc {} {} {}\n",
                 a.start,
                 a.end,
@@ -170,6 +178,7 @@ impl BlockMesh {
         for e in &self.poly_lines {
             let pts: Vec<String> = e.points.iter().map(|p| point(*p)).collect();
             s.push_str(&format!(
+                // not-ui-text: OpenFOAM dictionary text
                 "    polyLine {} {}\n    (\n        {}\n    )\n",
                 e.start,
                 e.end,
@@ -229,20 +238,16 @@ pub const BACK_PATCH: &str = "back";
 /// (MSH-01: the fully structured multi-block mesh type.)
 pub fn o_grid_cylinder(g: &OGrid) -> Result<BlockMesh, String> {
     if !(g.radius > 0.0 && g.radius.is_finite()) {
-        return Err("The cylinder radius must be a positive number of metres.".into());
+        return Err(ui_text::tr!("meshing.block_mesh.the_cylinder_radius_must_be_a").into());
     }
     if !(g.outer_radius > g.radius && g.outer_radius.is_finite()) {
-        return Err(
-            "The outer radius must be larger than the cylinder radius. Enter a larger outer \
-             radius."
-                .into(),
-        );
+        return Err(ui_text::tr!("meshing.block_mesh.the_outer_radius_must_be_larger").into());
     }
     if !(g.span > 0.0 && g.span.is_finite()) {
-        return Err("The span must be a positive number of metres.".into());
+        return Err(ui_text::tr!("meshing.block_mesh.the_span_must_be_a_positive").into());
     }
     if g.sectors < 3 {
-        return Err("An O-grid needs at least 3 blocks around the cylinder. Use 3 or more.".into());
+        return Err(ui_text::tr!("meshing.block_mesh.an_o_grid_needs_at_least").into());
     }
     let s = g.sectors;
     let angle = |k: f64| 2.0 * std::f64::consts::PI * k / s as f64;
@@ -358,21 +363,16 @@ pub fn naca_half_thickness(t: f64, x: f64) -> f64 {
 /// circle about mid-chord.
 pub fn o_grid_airfoil(a: &AirfoilOGrid) -> Result<BlockMesh, String> {
     if !(a.chord > 0.0 && a.chord.is_finite()) {
-        return Err("The chord must be a positive number of metres.".into());
+        return Err(ui_text::tr!("meshing.block_mesh.the_chord_must_be_a_positive").into());
     }
     if !(a.thickness > 0.0 && a.thickness < 0.4) {
-        return Err(
-            "The thickness must be between 0 and 0.4 of the chord. Enter 0.12 for NACA 0012."
-                .into(),
-        );
+        return Err(ui_text::tr!("meshing.block_mesh.the_thickness_must_be_between_0").into());
     }
     if !(a.outer_radius >= 2.0 * a.chord && a.outer_radius.is_finite()) {
-        return Err(
-            "The outer radius must be at least 2 chords. Enter a larger outer radius.".into(),
-        );
+        return Err(ui_text::tr!("meshing.block_mesh.the_outer_radius_must_be_at").into());
     }
     if !(a.span > 0.0 && a.span.is_finite()) {
-        return Err("The span must be a positive number of metres.".into());
+        return Err(ui_text::tr!("meshing.block_mesh.the_span_must_be_a_positive").into());
     }
     let c = a.chord;
     let y = |x: f64| c * naca_half_thickness(a.thickness, x / c);
@@ -504,17 +504,13 @@ pub const PIPE_AXIS_PATCH: &str = "axis";
 /// leaves no faces there). `front` and `back` are `wedge` patches; the wall edges are arcs.
 pub fn wedge_pipe(w: &WedgePipe) -> Result<BlockMesh, String> {
     if !(w.radius > 0.0 && w.radius.is_finite()) {
-        return Err("The pipe radius must be a positive number of metres.".into());
+        return Err(ui_text::tr!("meshing.block_mesh.the_pipe_radius_must_be_a").into());
     }
     if !(w.length > 0.0 && w.length.is_finite()) {
-        return Err("The pipe length must be a positive number of metres.".into());
+        return Err(ui_text::tr!("meshing.block_mesh.the_pipe_length_must_be_a").into());
     }
     if !(w.angle_deg > 0.0 && w.angle_deg < 5.0) {
-        return Err(
-            "The wedge angle must be more than 0 and less than 5 degrees. Enter an angle such \
-             as 2."
-                .into(),
-        );
+        return Err(ui_text::tr!("meshing.block_mesh.the_wedge_angle_must_be_more").into());
     }
     let half = (w.angle_deg / 2.0).to_radians();
     let (c, s) = (w.radius * half.cos(), w.radius * half.sin());

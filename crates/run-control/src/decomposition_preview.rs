@@ -77,19 +77,21 @@ impl DecompositionStats {
 
     /// The preview as report lines: the totals, then one line per processor.
     pub fn report_lines(&self) -> Vec<String> {
-        let mut lines = vec![format!(
-            "{} processors, {} cells, load imbalance {:.2} % (busiest processor above the \
-             average of {:.1} cells), {} faces at processor boundaries",
-            self.processors.len(),
-            self.total_cells(),
-            self.imbalance_percent(),
-            self.mean_cells(),
-            self.shared_faces()
+        let mut lines = vec![ui_text::tr!(
+            "run_control.decomposition_preview.processors_cells_load_imbalance_busiest",
+            processors = self.processors.len(),
+            total_cells = self.total_cells(),
+            imbalance_percent = format!("{:.2}", self.imbalance_percent()),
+            mean_cells = format!("{:.1}", self.mean_cells()),
+            shared_faces = self.shared_faces()
         )];
         for (i, p) in self.processors.iter().enumerate() {
-            lines.push(format!(
-                "processor {i}: {} cells, {} processor faces, {} neighbours",
-                p.cells, p.processor_faces, p.neighbours
+            lines.push(ui_text::tr!(
+                "run_control.decomposition_preview.processor_cells_processor_faces",
+                i = i,
+                cells = p.cells,
+                processor_faces = p.processor_faces,
+                neighbours = p.neighbours
             ));
         }
         lines
@@ -189,7 +191,12 @@ pub fn processor_patch_faces(text: &str) -> Vec<u64> {
 /// and the next action.
 pub fn read_processor_dirs(case_dir: &Path) -> Result<DecompositionStats, String> {
     let mut numbered: Vec<(usize, PathBuf)> = std::fs::read_dir(case_dir)
-        .map_err(|e| format!("the case folder could not be read ({e}); check that it exists"))?
+        .map_err(|e| {
+            ui_text::tr!(
+                "run_control.decomposition_preview.the_case_folder_could_not_be",
+                e = e
+            )
+        })?
         .flatten()
         .filter_map(|e| {
             let name = e.file_name().to_string_lossy().into_owned();
@@ -198,27 +205,41 @@ pub fn read_processor_dirs(case_dir: &Path) -> Result<DecompositionStats, String
         })
         .collect();
     if numbered.is_empty() {
-        return Err(
-            "the case has no processor folders; click Preview decomposition to make one"
-                .to_string(),
-        );
+        return Err(ui_text::tr!(
+            "run_control.decomposition_preview.the_case_has_no_processor_folders"
+        )
+        .to_string());
     }
     numbered.sort();
     let mut processors = Vec::new();
     for (expected, (n, dir)) in numbered.iter().enumerate() {
         if *n != expected {
-            return Err(format!(
-                "processor{expected} is missing from the case; decompose the case again"
+            return Err(ui_text::tr!(
+                "run_control.decomposition_preview.processor_is_missing_from_the_case",
+                expected = expected
             ));
         }
         let mesh = dir.join("constant/polyMesh");
-        let owner = read_header(&mesh.join("owner"))
-            .map_err(|e| format!("processor{n}: the owner file could not be read ({e})"))?;
-        let cells = cells_from_owner_header(&owner).ok_or_else(|| {
-            format!("processor{n}: the owner file names no cell count; decompose the case again")
+        let owner = read_header(&mesh.join("owner")).map_err(|e| {
+            ui_text::tr!(
+                "run_control.decomposition_preview.processor_the_owner_file_could_not",
+                n = n,
+                e = e
+            )
         })?;
-        let boundary = std::fs::read_to_string(mesh.join("boundary"))
-            .map_err(|e| format!("processor{n}: the boundary file could not be read ({e})"))?;
+        let cells = cells_from_owner_header(&owner).ok_or_else(|| {
+            ui_text::tr!(
+                "run_control.decomposition_preview.processor_the_owner_file_names_no",
+                n = n
+            )
+        })?;
+        let boundary = std::fs::read_to_string(mesh.join("boundary")).map_err(|e| {
+            ui_text::tr!(
+                "run_control.decomposition_preview.processor_the_boundary_file_could_not",
+                n = n,
+                e = e
+            )
+        })?;
         let patches = processor_patch_faces(&boundary);
         processors.push(ProcessorStats {
             cells,
@@ -247,7 +268,9 @@ pub fn cells_from_cell_decomposition(text: &str, processors: usize) -> Result<Ve
     let count_at = lines
         .by_ref()
         .position(|l| l.trim().parse::<usize>().is_ok())
-        .ok_or("the cell decomposition has no cell count")?;
+        .ok_or(ui_text::tr!(
+            "run_control.decomposition_preview.the_cell_decomposition_has_no_cell"
+        ))?;
     let _ = count_at;
     let mut cells = vec![0u64; processors];
     let mut seen = 0usize;
@@ -259,18 +282,26 @@ pub fn cells_from_cell_decomposition(text: &str, processors: usize) -> Result<Ve
         if line.starts_with(')') {
             break;
         }
-        let label: usize = line
-            .parse()
-            .map_err(|_| format!("the cell decomposition has a bad label '{line}'"))?;
+        let label: usize = line.parse().map_err(|_| {
+            ui_text::tr!(
+                "run_control.decomposition_preview.the_cell_decomposition_has_a_bad",
+                line = line
+            )
+        })?;
         *cells.get_mut(label).ok_or_else(|| {
-            format!(
-                "the cell decomposition names processor {label}, past the {processors} asked for"
+            ui_text::tr!(
+                "run_control.decomposition_preview.the_cell_decomposition_names_processor",
+                label = label,
+                processors = processors
             )
         })? += 1;
         seen += 1;
     }
     if seen == 0 {
-        return Err("the cell decomposition lists no cells".to_string());
+        return Err(ui_text::tr!(
+            "run_control.decomposition_preview.the_cell_decomposition_lists_no_cells"
+        )
+        .to_string());
     }
     Ok(cells)
 }
@@ -302,12 +333,15 @@ pub fn preview(
     cancel: &AtomicBool,
 ) -> Result<DecompositionPreview, String> {
     if cores < 2 {
-        return Err("a decomposition needs 2 or more cores; raise the core count".to_string());
+        return Err(ui_text::tr!(
+            "run_control.decomposition_preview.a_decomposition_needs_2_or_more"
+        )
+        .to_string());
     }
     let mesh = case_dir.join("constant/polyMesh");
     if !mesh.join("boundary").is_file() {
         return Err(
-            "the case has no mesh to decompose; run the mesh first (Mesh > Generate)".to_string(),
+            ui_text::tr!("run_control.decomposition_preview.the_case_has_no_mesh_to").to_string(),
         );
     }
     let scratch = scratch_parent.join(format!(
@@ -341,25 +375,51 @@ fn preview_in(
     cancel: &AtomicBool,
 ) -> Result<DecompositionPreview, String> {
     let io = |what: &str, e: std::io::Error| {
-        format!("{what} ({e}); check the project folder is writable and has free space")
+        ui_text::tr!(
+            "run_control.decomposition_preview.check_the_project_folder_is_writable",
+            what = what,
+            e = e
+        )
     };
     copy_dir(
         &case_dir.join("constant/polyMesh"),
         &scratch.join("constant/polyMesh"),
     )
-    .map_err(|e| io("the mesh could not be copied for the preview", e))?;
+    .map_err(|e| {
+        io(
+            ui_text::tr!("run_control.decomposition_preview.the_mesh_could_not_be_copied"),
+            e,
+        )
+    })?;
     let system = scratch.join("system");
-    std::fs::create_dir_all(&system).map_err(|e| io("the preview folder could not be made", e))?;
+    std::fs::create_dir_all(&system).map_err(|e| {
+        io(
+            ui_text::tr!("run_control.decomposition_preview.the_preview_folder_could_not_be"),
+            e,
+        )
+    })?;
     // decomposePar reads a controlDict and the decomposition dictionary, nothing else.
     for name in ["controlDict", "fvSchemes", "fvSolution"] {
         let from = case_dir.join("system").join(name);
         if from.is_file() {
-            std::fs::copy(&from, system.join(name))
-                .map_err(|e| io("the case settings could not be copied", e))?;
+            std::fs::copy(&from, system.join(name)).map_err(|e| {
+                io(
+                    ui_text::tr!(
+                        "run_control.decomposition_preview.the_case_settings_could_not_be"
+                    ),
+                    e,
+                )
+            })?;
         }
     }
-    write_decompose_par_dict_with(scratch, cores, method)
-        .map_err(|e| io("the decomposition settings could not be written", e))?;
+    write_decompose_par_dict_with(scratch, cores, method).map_err(|e| {
+        io(
+            ui_text::tr!(
+                "run_control.decomposition_preview.the_decomposition_settings_could_not_be"
+            ),
+            e,
+        )
+    })?;
     let scratch_arg = wsl2_bridge::windows_to_wsl_path(scratch).map_err(|e| e.to_string())?;
     backend
         .start(
@@ -373,9 +433,9 @@ fn preview_in(
             ],
         )
         .map_err(|e| {
-            format!(
-                "decomposePar could not start ({}); check the OpenFOAM installation in Settings",
-                e.describe()
+            ui_text::tr!(
+                "run_control.decomposition_preview.decomposepar_could_not_start_check_the",
+                describe = e.describe()
             )
         })?;
     let deadline = Instant::now() + PREVIEW_TIMEOUT;
@@ -390,28 +450,34 @@ fn preview_in(
             }
         }
         if let Some(code) = backend.try_wait() {
-            let code = code
-                .map_err(|e| format!("decomposePar could not be waited for ({})", e.describe()))?;
+            let code = code.map_err(|e| {
+                ui_text::tr!(
+                    "run_control.decomposition_preview.decomposepar_could_not_be_waited_for",
+                    describe = e.describe()
+                )
+            })?;
             if code != 0 {
-                return Err(format!(
-                    "decomposePar failed with exit code {code}: {}; check the mesh with Mesh > \
-                     Check, or choose another decomposition method",
-                    tail.last().cloned().unwrap_or_default()
+                return Err(ui_text::tr!(
+                    "run_control.decomposition_preview.decomposepar_failed_with_exit_code_check",
+                    code = code,
+                    tail = tail.last().cloned().unwrap_or_default()
                 ));
             }
             break;
         }
         if cancel.load(Ordering::Relaxed) {
             let _ = backend.cancel();
-            return Err("the preview was cancelled".to_string());
+            return Err(ui_text::tr!(
+                "run_control.decomposition_preview.the_preview_was_cancelled"
+            )
+            .to_string());
         }
         if Instant::now() > deadline {
             let _ = backend.cancel();
-            return Err(
-                "decomposePar took more than 10 minutes and was stopped; choose a simpler \
-                 method or fewer cores"
-                    .to_string(),
-            );
+            return Err(ui_text::tr!(
+                "run_control.decomposition_preview.decomposepar_took_more_than_10_minutes"
+            )
+            .to_string());
         }
         std::thread::sleep(Duration::from_millis(50));
     }

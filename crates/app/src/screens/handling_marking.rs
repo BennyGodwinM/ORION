@@ -6,15 +6,16 @@ use crate::widgets::group::GroupExt;
 use crate::widgets::tool_button::{self, Icon};
 use project_store::marking::{Distribution, HandlingMarking, MarkingField};
 
-pub const MARKING_HEADING: &str = "Handling marking";
-pub const DISTRIBUTION_LABEL: &str = "Distribution statement";
-pub const REASON_LABEL: &str = "Reason";
-pub const DATE_LABEL: &str = "Date of determination";
-pub const OFFICE_LABEL: &str = "Controlling office";
-pub const EXPORT_CONTROL_LABEL: &str = "Export-controlled (DoDD 5230.25 warning)";
-pub const CUI_LABEL: &str = "Controlled unclassified information (CUI banner)";
-pub const SAVE_MARKING_LABEL: &str = "Save marking";
-pub const NO_STATEMENT: &str = "None";
+pub const MARKING_HEADING: ui_text::Text = ui_text::text!("handling_marking.marking_heading");
+pub const DISTRIBUTION_LABEL: ui_text::Text = ui_text::text!("handling_marking.distribution_label");
+pub const REASON_LABEL: ui_text::Text = ui_text::text!("handling_marking.reason_label");
+pub const DATE_LABEL: ui_text::Text = ui_text::text!("handling_marking.date_label");
+pub const OFFICE_LABEL: ui_text::Text = ui_text::text!("handling_marking.office_label");
+pub const EXPORT_CONTROL_LABEL: ui_text::Text =
+    ui_text::text!("handling_marking.export_control_label");
+pub const CUI_LABEL: ui_text::Text = ui_text::text!("handling_marking.cui_label");
+pub const SAVE_MARKING_LABEL: ui_text::Text = ui_text::text!("handling_marking.save_marking_label");
+pub const NO_STATEMENT: ui_text::Text = ui_text::text!("handling_marking.no_statement");
 
 /// The marking editor: the saved marking (what the window shows and exports carry) and the
 /// draft being edited.
@@ -56,9 +57,9 @@ impl MarkingEditor {
     /// Records a save that succeeded.
     pub fn saved_as(&mut self, marking: HandlingMarking) {
         self.status = Some(if marking.is_empty() {
-            "Marking removed: exports carry no marking.".to_string()
+            ui_text::tr!("handling_marking.marking_removed_exports_carry_no_marking").to_string()
         } else {
-            "Marking saved: it is shown above every tab and put on every export.".to_string()
+            ui_text::tr!("handling_marking.marking_saved_it_is_shown_above").to_string()
         });
         self.saved = marking;
     }
@@ -75,7 +76,7 @@ impl MarkingEditor {
     pub fn render(&mut self, ui: &mut egui::Ui) -> Option<HandlingMarking> {
         let heading = match self.saved.banner() {
             Some(banner) => format!("{MARKING_HEADING} — {banner}"),
-            None => format!("{MARKING_HEADING} — none"),
+            None => ui_text::tr!("handling_marking.none", MARKING_HEADING = MARKING_HEADING),
         };
         let mut save = None;
         egui::CollapsingHeader::new(heading)
@@ -93,7 +94,7 @@ impl MarkingEditor {
                 .draft
                 .distribution
                 .map_or(NO_STATEMENT.to_string(), |d| {
-                    format!("Statement {}", d.letter())
+                    ui_text::tr!("handling_marking.statement", letter = d.letter())
                 });
             egui::ComboBox::from_id_source("marking_distribution")
                 .selected_text(selected)
@@ -104,23 +105,27 @@ impl MarkingEditor {
                         None,
                         NO_STATEMENT,
                     )
-                    .on_hover_text("Put no distribution statement on this project");
+                    .on_hover_text(ui_text::tr!(
+                        "handling_marking.put_no_distribution_statement_on_this"
+                    ));
                     for d in Distribution::ALL {
                         crate::widgets::selectable::selectable_value(
                             ui,
                             &mut self.draft.distribution,
                             Some(d),
-                            format!("Statement {}", d.letter()),
+                            ui_text::tr!("handling_marking.statement", letter = d.letter()),
                         )
-                        .on_hover_text(format!(
-                            "Mark the project with distribution statement {}",
-                            d.letter()
+                        .on_hover_text(ui_text::tr!(
+                            "handling_marking.mark_the_project_with_distribution",
+                            letter = d.letter()
                         ));
                     }
                 })
                 .response
                 .labelled_by(label.id)
-                .on_hover_text("Choose the distribution statement for this project");
+                .on_hover_text(ui_text::tr!(
+                    "handling_marking.choose_the_distribution_statement_for"
+                ));
         });
         let needs_reason = self.draft.distribution.is_some_and(|d| d.needs_reason());
         let needs_office = self.draft.distribution.is_some_and(|d| d.needs_office());
@@ -129,21 +134,21 @@ impl MarkingEditor {
         let fields: [(MarkingField, &str, bool, &str); 3] = [
             (
                 MarkingField::Reason,
-                REASON_LABEL,
+                REASON_LABEL.get(),
                 needs_reason,
-                "e.g. Critical Technology",
+                ui_text::tr!("handling_marking.e_g_critical_technology"),
             ),
             (
                 MarkingField::Date,
-                DATE_LABEL,
+                DATE_LABEL.get(),
                 needs_office,
-                "e.g. 13 Dec 2026",
+                ui_text::tr!("handling_marking.e_g_13_dec_2026"),
             ),
             (
                 MarkingField::Office,
-                OFFICE_LABEL,
+                OFFICE_LABEL.get(),
                 needs_office,
-                "e.g. AFRL/RQ",
+                ui_text::tr!("handling_marking.e_g_afrl_rq"),
             ),
         ];
         for (field, label_text, shown, hint) in fields {
@@ -178,30 +183,44 @@ impl MarkingEditor {
         }
         self.focus_first_invalid = false;
         ui.checkbox(&mut self.draft.export_control, EXPORT_CONTROL_LABEL)
-            .on_hover_text("Mark the project as holding export-controlled data");
+            .on_hover_text(ui_text::tr!(
+                "handling_marking.mark_the_project_as_holding_export"
+            ));
         ui.checkbox(&mut self.draft.cui, CUI_LABEL)
-            .on_hover_text("Mark the project as holding controlled unclassified information");
+            .on_hover_text(ui_text::tr!(
+                "handling_marking.mark_the_project_as_holding_controlled"
+            ));
         if let Some(text) = self.draft.distribution_text() {
             ui.label(egui::RichText::new(text).small());
         }
         let mut save = None;
         ui.horizontal(|ui| {
             let changed = self.draft != self.saved;
-            if tool_button::with_icon(ui, Icon::Save, SAVE_MARKING_LABEL, None, |ui, text| {
-                crate::widgets::skippable::add_enabled_skippable(
-                    ui,
-                    changed,
-                    egui::Button::new(text),
-                )
-            })
-            .on_hover_text("Save the marking with the project")
-            .on_disabled_hover_text("Change the marking first, then save it")
+            if tool_button::with_icon(
+                ui,
+                Icon::Save,
+                SAVE_MARKING_LABEL.get(),
+                None,
+                |ui, text| {
+                    crate::widgets::skippable::add_enabled_skippable(
+                        ui,
+                        changed,
+                        egui::Button::new(text),
+                    )
+                },
+            )
+            .on_hover_text(ui_text::tr!(
+                "handling_marking.save_the_marking_with_the_project"
+            ))
+            .on_disabled_hover_text(ui_text::tr!(
+                "handling_marking.change_the_marking_first_then_save"
+            ))
             .clicked()
             {
                 save = self.validate_draft();
             }
             if changed {
-                ui.label("Unsaved marking changes.");
+                ui.label(ui_text::tr!("handling_marking.unsaved_marking_changes"));
             }
         });
         if let Some(status) = &self.status {

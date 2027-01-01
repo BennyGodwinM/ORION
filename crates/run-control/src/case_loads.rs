@@ -77,18 +77,22 @@ pub struct CaseLoads {
     pub source_files: Vec<SourceFile>,
 }
 
-const FIX: &str = "Turn on force coefficients and force monitoring in Case Setup, write the case \
-                   and run it to completion";
+const FIX: ui_text::Text = ui_text::text!("run_control.case_loads.fix");
 
 /// Reads the case's latest results and cuts them into loads and sections.
 pub fn case_loads(case_dir: &Path, options: &LoadOptions) -> Result<CaseLoads, String> {
     let loaded = post_processing::case_loader::load_case(case_dir, &AtomicBool::new(false))
-        .map_err(|e| format!("the case results could not be loaded ({e:?}). Run the case first"))?;
+        .map_err(|e| {
+            ui_text::tr!(
+                "run_control.case_loads.the_case_results_could_not_be",
+                e = format!("{:?}", e)
+            )
+        })?;
     let refs = read_references(case_dir).map_err(|e| format!("{e}. {FIX}"))?;
     let n = loaded.poly_mesh.cell_centers.len();
-    let p = loaded.fields.scalar_values("p", n).ok_or(
-        "the latest time has no pressure field p that matches the mesh. Run the case first",
-    )?;
+    let p = loaded.fields.scalar_values("p", n).ok_or(ui_text::tr!(
+        "run_control.case_loads.the_latest_time_has_no_pressure"
+    ))?;
     let patches: Vec<String> = if options.patches.is_empty() {
         loaded.poly_mesh.wall_faces.keys().cloned().collect()
     } else {
@@ -96,26 +100,24 @@ pub fn case_loads(case_dir: &Path, options: &LoadOptions) -> Result<CaseLoads, S
     };
     // Density and pRef: the forces objects' own settings.
     let dict = std::fs::read_to_string(case_dir.join("system").join("controlDict"))
-        .map_err(|_| "system/controlDict could not be read; is this a case folder ORION set up?")?;
+        .map_err(|_| ui_text::tr!("run_control.case_loads.system_controldict_could_not_be_read"))?;
     let p_unit = loaded.fields.unit("p").to_string();
     let kinematic = p_unit == post_processing::derived_fields::KINEMATIC_PRESSURE_UNIT;
     let scale = if kinematic {
         let rho = refs.rho_inf;
         if !(rho.is_finite() && rho > 0.0) {
-            return Err(
-                "the forceCoeffs object has no positive rhoInf, so a kinematic pressure \
-                        cannot be turned into newtons. Enter the density in Case Setup, write \
-                        the case again and re-run it"
-                    .into(),
-            );
+            return Err(ui_text::tr!(
+                "run_control.case_loads.the_forcecoeffs_object_has_no_positive"
+            )
+            .into());
         }
         rho
     } else if p_unit == "Pa" {
         1.0
     } else {
-        return Err(format!(
-            "the pressure field p is in {p_unit}, so the load units are unknown. Give p a \
-             `dimensions` entry and run the case again"
+        return Err(ui_text::tr!(
+            "run_control.case_loads.the_pressure_field_p_is_in",
+            p_unit = p_unit
         ));
     };
     let p_ref = patches
@@ -161,6 +163,7 @@ pub fn case_loads(case_dir: &Path, options: &LoadOptions) -> Result<CaseLoads, S
     if loads.viscous_included {
         source_files.push(SourceFile::read(
             case_dir,
+            // not-ui-text: provenance name written into exports
             "wall shear stress",
             &time_dir.join("wallShearStress"),
         )?);
@@ -211,6 +214,7 @@ fn v3(v: [f64; 3]) -> String {
 
 impl CaseLoads {
     /// The load-case label and flight condition lines shared by both CSV headers.
+    // not-ui-text-block: CSV header comments of the exported loads
     fn common_comments(&self) -> Vec<String> {
         let r = &self.references;
         let mut c = vec![
@@ -258,6 +262,7 @@ impl CaseLoads {
     }
 
     /// The face CSV (`face,patch,x,y,z,ax,ay,az,p,fx,fy,fz`).
+    // not-ui-text-block: CSV header comments of the exported loads
     pub fn face_csv(&self) -> String {
         let mut c = self.common_comments();
         c.push(
@@ -271,6 +276,7 @@ impl CaseLoads {
     }
 
     /// The sectional CSV; its comments carry the totals the strips add up to.
+    // not-ui-text-block: CSV header comments of the exported loads
     pub fn section_csv(&self) -> String {
         let mut c = self.common_comments();
         let axis = ["x", "y", "z"][self.sections.params_axis];

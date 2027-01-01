@@ -1,0 +1,7 @@
+the_file_could_not_be_read = "the file could not be read ({e}); check that it exists and is not open elsewhere"
+import_was_cancelled = "import was cancelled"
+a_vertex_coordinate_is_not_a = "a vertex coordinate is not a finite number ({p} {p2} {p3}); fix or remove that vertex and import again"
+a_vertex_coordinate_is_too_large = "a vertex coordinate is too large to hold; check the file's units and import again"
+a_face_has_fewer_than_three = "a face has fewer than three vertices; remove it and import again"
+a_face_refers_to_vertex_but = "a face refers to vertex {r} but the file defines only {welded} vertices; re-export the file from its source"
+the_file_has_no_faces_export = "the {format} file has no faces; export a surface (not only points or lines) and import again"

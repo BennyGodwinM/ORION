@@ -32,10 +32,16 @@ pub enum Kind {
 impl Kind {
     pub fn label(self) -> &'static str {
         match self {
-            Kind::NegativeTemperature => "Negative temperature",
-            Kind::NegativeDensity => "Negative density",
-            Kind::MachAboveLimit => "Mach number above the limit",
-            Kind::NegativeTurbulence => "Negative turbulence quantity",
+            Kind::NegativeTemperature => {
+                ui_text::tr!("post_processing.nonphysical.negative_temperature")
+            }
+            Kind::NegativeDensity => ui_text::tr!("post_processing.nonphysical.negative_density"),
+            Kind::MachAboveLimit => {
+                ui_text::tr!("post_processing.nonphysical.mach_number_above_the_limit")
+            }
+            Kind::NegativeTurbulence => {
+                ui_text::tr!("post_processing.nonphysical.negative_turbulence_quantity")
+            }
         }
     }
 }
@@ -58,19 +64,21 @@ impl Finding {
     pub fn sentence(&self) -> String {
         let n = self.cells.len();
         let cells = if n == 1 {
-            "1 cell".to_string()
+            ui_text::tr!("post_processing.nonphysical.n_1_cell").to_string()
         } else {
-            format!("{n} cells")
+            ui_text::tr!("post_processing.nonphysical.cells", n = n)
         };
         let extreme = match self.kind {
             Kind::MachAboveLimit => "highest",
             _ => "lowest",
         };
-        format!(
-            "{} in {}: {cells}, {extreme} {}.",
-            self.kind.label(),
-            self.field,
-            format_value(self.worst)
+        ui_text::tr!(
+            "post_processing.nonphysical.in",
+            label = self.kind.label(),
+            field = self.field,
+            cells = cells,
+            extreme = extreme,
+            worst = format_value(self.worst)
         )
     }
 }
@@ -116,32 +124,39 @@ impl Report {
     /// was checked (and what was not).
     pub fn lines(&self) -> Vec<String> {
         let mut lines = vec![if self.is_clean() {
-            "Non-physical value check: none found.".to_string()
+            ui_text::tr!("post_processing.nonphysical.non_physical_value_check_none_found")
+                .to_string()
         } else {
-            format!(
-                "Non-physical value check: {} found.",
-                if self.findings.len() == 1 {
-                    "1 problem".to_string()
+            ui_text::tr!(
+                "post_processing.nonphysical.non_physical_value_check_found",
+                findings = if self.findings.len() == 1 {
+                    ui_text::tr!("post_processing.nonphysical.n_1_problem").to_string()
                 } else {
-                    format!("{} problems", self.findings.len())
+                    ui_text::tr!(
+                        "post_processing.nonphysical.problems",
+                        findings = self.findings.len()
+                    )
                 }
             )
         }];
         lines.extend(self.findings.iter().map(Finding::sentence));
         if self.checked.is_empty() {
             lines.push(
-                "Checked: no temperature, density, Mach or turbulence field in these results."
+                ui_text::tr!("post_processing.nonphysical.checked_no_temperature_density_mach_or")
                     .to_string(),
             );
         } else {
-            lines.push(format!(
-                "Checked: {} (Mach limit {}).",
-                self.checked.join(", "),
-                format_value(self.mach_limit)
+            lines.push(ui_text::tr!(
+                "post_processing.nonphysical.checked_mach_limit",
+                checked = self.checked.join(", "),
+                mach_limit = format_value(self.mach_limit)
             ));
         }
         if let Some(why) = &self.mach_unchecked {
-            lines.push(format!("Mach number not checked: {why}."));
+            lines.push(ui_text::tr!(
+                "post_processing.nonphysical.mach_number_not_checked",
+                why = why
+            ));
         }
         lines
     }
@@ -201,13 +216,15 @@ pub fn check(fields: &ResultFields, cell_count: usize, mach_limit: f64) -> Repor
     }
 
     let mut mach_unchecked = None;
+    // not-ui-text: field name
     let mach: Option<(String, Vec<f64>)> = if let Some(ma) = fields.scalar_values("Ma", cell_count)
     {
+        // not-ui-text: field name
         Some(("Ma".to_string(), ma))
     } else {
         match (&temperature, fields.vector_values("U", cell_count)) {
             (Some(t), Some(u)) => Some((
-                "Ma (from U and T)".to_string(),
+                ui_text::tr!("post_processing.nonphysical.ma_from_u_and_t").to_string(),
                 t.iter()
                     .zip(&u)
                     .map(|(&t, u)| {
@@ -223,8 +240,7 @@ pub fn check(fields: &ResultFields, cell_count: usize, mach_limit: f64) -> Repor
             )),
             _ => {
                 mach_unchecked = Some(
-                    "the results have no Ma field and no temperature field T (an \
-                     incompressible case)"
+                    ui_text::tr!("post_processing.nonphysical.the_results_have_no_ma_field")
                         .to_string(),
                 );
                 None

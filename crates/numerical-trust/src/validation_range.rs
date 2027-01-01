@@ -30,9 +30,9 @@ impl Condition {
     /// The name a verdict uses.
     pub fn label(self) -> &'static str {
         match self {
-            Condition::Mach => "Mach number",
-            Condition::Reynolds => "Reynolds number",
-            Condition::Alpha => "angle of attack",
+            Condition::Mach => ui_text::tr!("numerical_trust.validation_range.mach_number"),
+            Condition::Reynolds => ui_text::tr!("numerical_trust.validation_range.reynolds_number"),
+            Condition::Alpha => ui_text::tr!("numerical_trust.validation_range.angle_of_attack"),
             Condition::Beta => "sideslip",
         }
     }
@@ -79,12 +79,18 @@ impl ValidationRange {
         let parts: Vec<String> = Condition::ALL
             .iter()
             .filter_map(|c| {
-                self.bound(*c)
-                    .map(|(lo, hi)| format!("{} {} to {}", c.label(), num(lo), num(hi)))
+                self.bound(*c).map(|(lo, hi)| {
+                    ui_text::tr!(
+                        "numerical_trust.validation_range.to",
+                        label = c.label(),
+                        lo = num(lo),
+                        hi = num(hi)
+                    )
+                })
             })
             .collect();
         if parts.is_empty() {
-            "no condition recorded".to_string()
+            ui_text::tr!("numerical_trust.validation_range.no_condition_recorded").to_string()
         } else {
             parts.join(", ")
         }
@@ -139,16 +145,22 @@ impl Verdict {
     /// The mark a table shows: `within`, `extrapolated: Mach number`, `not validated`.
     pub fn mark(&self) -> String {
         match self {
-            Verdict::Within { .. } => "within the validated range".to_string(),
-            Verdict::Extrapolated { outside, .. } => format!(
-                "extrapolated: {} outside",
-                outside
+            Verdict::Within { .. } => {
+                ui_text::tr!("numerical_trust.validation_range.within_the_validated_range")
+                    .to_string()
+            }
+            Verdict::Extrapolated { outside, .. } => ui_text::tr!(
+                "numerical_trust.validation_range.extrapolated_outside",
+                value = outside
                     .iter()
                     .map(|c| c.label())
                     .collect::<Vec<_>>()
                     .join(", ")
             ),
-            Verdict::NotValidated => "not validated: no range for this configuration".to_string(),
+            Verdict::NotValidated => {
+                ui_text::tr!("numerical_trust.validation_range.not_validated_no_range_for_this")
+                    .to_string()
+            }
         }
     }
 
@@ -262,9 +274,10 @@ pub fn parse_bound(label: &str, text: &str) -> Result<Option<(f64, f64)>, String
         .filter(|p| !p.is_empty())
         .collect();
     let bad = || {
-        format!(
-            "The {label} range '{text}' is not two numbers. Write the lowest and highest value, \
-             for example 0.2, 0.6."
+        ui_text::tr!(
+            "numerical_trust.validation_range.the_range_is_not_two_numbers",
+            label = label,
+            text = text
         )
     };
     let [lo, hi] = numbers[..] else {
@@ -276,9 +289,10 @@ pub fn parse_bound(label: &str, text: &str) -> Result<Option<(f64, f64)>, String
     );
     match (lo, hi) {
         (Some(lo), Some(hi)) if lo <= hi => Ok(Some((lo, hi))),
-        (Some(_), Some(_)) => Err(format!(
-            "The {label} range '{text}' has its highest value first. Write the lowest value \
-             first."
+        (Some(_), Some(_)) => Err(ui_text::tr!(
+            "numerical_trust.validation_range.the_range_has_its_highest_value",
+            label = label,
+            text = text
         )),
         _ => Err(bad()),
     }

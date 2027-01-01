@@ -94,13 +94,14 @@ pub fn effective_sample_size(values: &[f64]) -> f64 {
 /// The statistics of `values`, or why there are none.
 pub fn stat_convergence(values: &[f64]) -> Result<StatConvergence, String> {
     if values.len() < MIN_SAMPLES {
-        return Err(format!(
-            "at least {MIN_SAMPLES} samples are needed, there are {}",
-            values.len()
+        return Err(ui_text::tr!(
+            "run_control.stat_convergence.at_least_samples_are_needed_there",
+            MIN_SAMPLES = MIN_SAMPLES,
+            values = values.len()
         ));
     }
     if values.iter().any(|v| !v.is_finite()) {
-        return Err("a sample is not a number".into());
+        return Err(ui_text::tr!("run_control.stat_convergence.a_sample_is_not_a_number").into());
     }
     let n = values.len();
     let mean = values.iter().sum::<f64>() / n as f64;

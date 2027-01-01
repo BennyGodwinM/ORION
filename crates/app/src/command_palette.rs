@@ -93,6 +93,7 @@ const fn c(
     }
 }
 
+// not-ui-text-block: command names are saved in shortcuts.txt; groups and shortcuts are matched
 /// Every command, in the order an empty search lists them.
 pub const COMMANDS: &[PaletteCommand] = &[
     c(
@@ -308,7 +309,12 @@ pub fn search(query: &str) -> Vec<&'static PaletteCommand> {
     let mut hits: Vec<(u8, usize, &PaletteCommand)> = COMMANDS
         .iter()
         .enumerate()
-        .filter_map(|(i, cmd)| match_rank(cmd.name, query).map(|rank| (rank, i, cmd)))
+        .filter_map(|(i, cmd)| {
+            // The name as shown is searched too, so another language finds its own words.
+            match_rank(cmd.name, query)
+                .or_else(|| match_rank(ui_text::name_shown(cmd.name), query))
+                .map(|rank| (rank, i, cmd))
+        })
         .collect();
     hits.sort_by_key(|(rank, i, _)| (*rank, *i));
     hits.into_iter().map(|(_, _, cmd)| cmd).collect()
@@ -386,23 +392,20 @@ impl PaletteState {
         if enter {
             chosen = results.get(self.selected).map(|cmd| cmd.id);
         }
-        egui::Window::new("Command palette")
+        egui::Window::new(ui_text::tr!("command_palette.command_palette"))
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_TOP, [0.0, 60.0])
             .show(ctx, |ui| {
-                ui.heading("Command palette");
-                let label = ui.label("Command");
+                ui.heading(ui_text::tr!("command_palette.command_palette"));
+                let label = ui.label(ui_text::tr!("command_palette.command"));
                 let edit = ui
                     .add(
                         egui::TextEdit::singleline(&mut self.query)
                             .desired_width(320.0)
-                            .hint_text("Type a command name"),
+                            .hint_text(ui_text::tr!("command_palette.type_a_command_name")),
                     )
-                    .on_hover_text(
-                        "Type part of a command's name to filter the list; Up and Down choose, \
-                         Enter runs it, Escape closes",
-                    )
+                    .on_hover_text(ui_text::tr!("command_palette.type_part_of_a_command_s"))
                     .labelled_by(label.id);
                 if self.needs_focus {
                     edit.request_focus();
@@ -413,16 +416,20 @@ impl PaletteState {
                     self.note = None;
                 }
                 if results.is_empty() {
-                    ui.label(format!("No command is named like '{}'.", self.query.trim()));
+                    ui.label(ui_text::tr!(
+                        "command_palette.no_command_is_named_like",
+                        query = self.query.trim()
+                    ));
                 }
                 for (i, cmd) in results.iter().take(MAX_RESULTS).enumerate() {
                     let reason = unavailable(cmd.id);
-                    let mut text = format!("{}  ·  {}", cmd.name, cmd.group);
+                    let name = ui_text::name_shown(cmd.name);
+                    let mut text = format!("{name}  ·  {}", ui_text::name_shown(cmd.group));
                     if let Some(shortcut) = shortcut_of(cmd.id) {
                         text.push_str(&format!("  ·  {shortcut}"));
                     }
                     if reason.is_some() {
-                        text.push_str("  ·  not available now");
+                        text.push_str(ui_text::tr!("command_palette.not_available_now"));
                     }
                     let selected = i == self.selected;
                     let row = |ui: &mut egui::Ui, text: egui::WidgetText| {
@@ -440,8 +447,12 @@ impl PaletteState {
                         None => row(ui, text.into()),
                     }
                     .on_hover_text(match reason {
-                        Some(why) => format!("{}: not available now. {why}", cmd.name),
-                        None => format!("Run {} (Enter)", cmd.name),
+                        Some(why) => ui_text::tr!(
+                            "command_palette.not_available_now_2",
+                            cmd = name,
+                            why = why
+                        ),
+                        None => ui_text::tr!("command_palette.run_enter", cmd = name),
                     });
                     if response.clicked() {
                         self.selected = i;

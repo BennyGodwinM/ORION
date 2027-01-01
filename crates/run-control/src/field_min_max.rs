@@ -44,6 +44,7 @@ impl Layout {
             .strip_prefix('#')?
             .split_whitespace()
             .collect();
+        // not-ui-text: matched against the fieldMinMax file header
         if names.first() != Some(&"Time") {
             return None;
         }

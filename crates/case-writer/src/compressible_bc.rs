@@ -55,9 +55,15 @@ pub enum OutletKind {
 impl OutletKind {
     pub fn label(&self) -> &'static str {
         match self {
-            OutletKind::Supersonic => "supersonic (extrapolated)",
-            OutletKind::FixedPressure { .. } => "fixed static pressure",
-            OutletKind::NonReflecting { .. } => "non-reflecting (waveTransmissive)",
+            OutletKind::Supersonic => {
+                ui_text::tr!("case_writer.compressible_bc.supersonic_extrapolated")
+            }
+            OutletKind::FixedPressure { .. } => {
+                ui_text::tr!("case_writer.compressible_bc.fixed_static_pressure")
+            }
+            OutletKind::NonReflecting { .. } => {
+                ui_text::tr!("case_writer.compressible_bc.non_reflecting_wavetransmissive")
+            }
         }
     }
 
@@ -68,9 +74,9 @@ impl OutletKind {
             OutletKind::Supersonic => {}
             OutletKind::FixedPressure { pressure_pa } => {
                 if !(pressure_pa > 0.0 && pressure_pa.is_finite()) {
-                    out.push(format!(
-                        "Outlet pressure {pressure_pa} Pa is not positive. Enter the absolute \
-                         static pressure, for example 101325."
+                    out.push(ui_text::tr!(
+                        "case_writer.compressible_bc.outlet_pressure_pa_is_not_positive",
+                        pressure_pa = pressure_pa
                     ));
                 }
             }
@@ -82,26 +88,27 @@ impl OutletKind {
                 ..
             } => {
                 if !(far_field_temperature_k > 0.0 && far_field_temperature_k.is_finite()) {
-                    out.push(format!(
-                        "Far-field temperature {far_field_temperature_k} K is not positive. \
-                         Enter the absolute temperature far downstream, for example 288.15."
+                    out.push(ui_text::tr!(
+                        "case_writer.compressible_bc.far_field_temperature_k_is_not",
+                        far_field_temperature_k = far_field_temperature_k
                     ));
                 }
                 if !(far_field_pressure_pa > 0.0 && far_field_pressure_pa.is_finite()) {
-                    out.push(format!(
-                        "Far-field pressure {far_field_pressure_pa} Pa is not positive. Enter \
-                         the absolute pressure far downstream, for example 101325."
+                    out.push(ui_text::tr!(
+                        "case_writer.compressible_bc.far_field_pressure_pa_is_not",
+                        far_field_pressure_pa = far_field_pressure_pa
                     ));
                 }
                 if !(relaxation_length_m >= 0.0 && relaxation_length_m.is_finite()) {
-                    out.push(format!(
-                        "Relaxation length {relaxation_length_m} m is negative. Enter 0 or more; \
-                         the domain length is a good start."
+                    out.push(ui_text::tr!(
+                        "case_writer.compressible_bc.relaxation_length_m_is_negative_enter",
+                        relaxation_length_m = relaxation_length_m
                     ));
                 }
                 if !(gamma > 1.0 && gamma.is_finite()) {
-                    out.push(format!(
-                        "Ratio of specific heats {gamma} is not above 1. Enter 1.4 for air."
+                    out.push(ui_text::tr!(
+                        "case_writer.compressible_bc.ratio_of_specific_heats_is_not",
+                        gamma = gamma
                     ));
                 }
             }
@@ -153,8 +160,12 @@ impl OutletKind {
 impl InletKind {
     pub fn label(&self) -> &'static str {
         match self {
-            InletKind::Supersonic { .. } => "supersonic (all fixed)",
-            InletKind::SubsonicTotal { .. } => "subsonic (total pressure and temperature)",
+            InletKind::Supersonic { .. } => {
+                ui_text::tr!("case_writer.compressible_bc.supersonic_all_fixed")
+            }
+            InletKind::SubsonicTotal { .. } => {
+                ui_text::tr!("case_writer.compressible_bc.subsonic_total_pressure_and_temperature")
+            }
         }
     }
 

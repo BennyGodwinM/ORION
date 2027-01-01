@@ -25,7 +25,7 @@ thread_local! {
 static WAKE: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
 
 /// The reason Windows shows next to ORION while it writes (its shutdown screen).
-pub const BLOCK_REASON: &str = "ORION is saving a recovery copy of your project.";
+pub const BLOCK_REASON: ui_text::Text = ui_text::text!("session_end.block_reason");
 
 /// Sets what wakes the UI when the session is ending (an idle window draws no frames).
 pub fn set_wake(wake: Box<dyn Fn() + Send + Sync>) {

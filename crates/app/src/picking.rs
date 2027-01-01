@@ -35,25 +35,25 @@ impl PickMode {
     /// The mode's name on its toolbar button.
     pub fn label(self) -> &'static str {
         match self {
-            PickMode::Point => "Point",
-            PickMode::Edge => "Edge",
-            PickMode::Face => "Face",
-            PickMode::Cell => "Cell",
-            PickMode::Part => "Part",
-            PickMode::BoxRegion => "Box region",
+            PickMode::Point => ui_text::tr!("picking.point"),
+            PickMode::Edge => ui_text::tr!("picking.edge"),
+            PickMode::Face => ui_text::tr!("picking.face"),
+            PickMode::Cell => ui_text::tr!("picking.cell"),
+            PickMode::Part => ui_text::tr!("picking.part"),
+            PickMode::BoxRegion => ui_text::tr!("picking.box_region"),
         }
     }
 
     /// What the user does next, shown under the view while the mode is on.
     pub fn hint(self) -> &'static str {
         match self {
-            PickMode::Point => "Click the surface to pick a point.",
-            PickMode::Edge => "Click near an edge to pick it.",
-            PickMode::Face => "Click a face to pick it.",
-            PickMode::Cell => "Click the mesh to pick the cell under the pointer.",
-            PickMode::Part => "Click a part to pick all of it.",
+            PickMode::Point => ui_text::tr!("picking.click_the_surface_to_pick_a"),
+            PickMode::Edge => ui_text::tr!("picking.click_near_an_edge_to_pick"),
+            PickMode::Face => ui_text::tr!("picking.click_a_face_to_pick_it"),
+            PickMode::Cell => ui_text::tr!("picking.click_the_mesh_to_pick_the"),
+            PickMode::Part => ui_text::tr!("picking.click_a_part_to_pick_all"),
             PickMode::BoxRegion => {
-                "Drag a rectangle to pick everything inside it. Right-drag turns the view."
+                ui_text::tr!("picking.drag_a_rectangle_to_pick_everything")
             }
         }
     }
@@ -281,7 +281,7 @@ impl PickScene {
             let index = *component_part.entry(root).or_insert_with(|| {
                 surface_number += 1;
                 parts.push(Part {
-                    name: format!("Surface {surface_number}"),
+                    name: ui_text::tr!("picking.surface", surface_number = surface_number),
                     triangles: Vec::new(),
                 });
                 parts.len() - 1
@@ -351,11 +351,11 @@ impl PickScene {
             return self.pick_cell(origin, direction);
         }
         if mode == PickMode::BoxRegion {
-            return Err("Drag a rectangle to pick a box region.".to_string());
+            return Err(ui_text::tr!("picking.drag_a_rectangle_to_pick_a").to_string());
         }
         let (t, hit) = self
             .ray_hit(origin, direction)
-            .ok_or_else(|| "The click missed the model. Click on a surface.".to_string())?;
+            .ok_or_else(|| ui_text::tr!("picking.the_click_missed_the_model_click").to_string())?;
         let tri = self.mesh.triangles[t];
         let tri_points = self.triangle(t);
         Ok(match mode {
@@ -365,7 +365,7 @@ impl PickScene {
                 triangles: Vec::new(),
                 lines: Vec::new(),
                 points: vec![to32(hit)],
-                description: format!("Point ({})", format_point(hit)),
+                description: ui_text::tr!("picking.point_2", hit = format_point(hit)),
                 hit: Some(hit),
                 cell_face: None,
             },
@@ -394,7 +394,11 @@ impl PickScene {
                     triangles: Vec::new(),
                     lines: vec![[to32(a), to32(b)]],
                     points: Vec::new(),
-                    description: format!("Edge ({}) to ({})", format_point(a), format_point(b)),
+                    description: ui_text::tr!(
+                        "picking.edge_to",
+                        a = format_point(a),
+                        b = format_point(b)
+                    ),
                     hit: Some(hit),
                     cell_face: None,
                 }
@@ -405,14 +409,14 @@ impl PickScene {
                 triangles: vec![tri_points.map(to32)],
                 lines: Vec::new(),
                 points: Vec::new(),
-                description: format!("Face {t}"),
+                description: ui_text::tr!("picking.face_2", t = t),
                 hit: Some(hit),
                 cell_face: None,
             },
             PickMode::Part => {
-                let part = self
-                    .part_of(t as u32)
-                    .ok_or_else(|| "That face belongs to no part.".to_string())?;
+                let part = self.part_of(t as u32).ok_or_else(|| {
+                    ui_text::tr!("picking.that_face_belongs_to_no_part").to_string()
+                })?;
                 let p = &self.parts[part];
                 Selection {
                     mode,
@@ -420,7 +424,11 @@ impl PickScene {
                     triangles: mesh_triangles(&self.mesh, p.triangles.iter().copied()),
                     lines: Vec::new(),
                     points: Vec::new(),
-                    description: format!("Part {} ({} faces)", p.name, p.triangles.len()),
+                    description: ui_text::tr!(
+                        "picking.part_faces",
+                        p = p.name,
+                        triangles = p.triangles.len()
+                    ),
                     hit: Some(hit),
                     cell_face: None,
                 }
@@ -430,9 +438,10 @@ impl PickScene {
     }
 
     fn pick_cell(&self, origin: [f32; 3], direction: [f32; 3]) -> Result<Selection, String> {
-        let cells = self.cells.as_ref().ok_or_else(|| {
-            "There are no mesh cells to pick yet. Generate the mesh first.".to_string()
-        })?;
+        let cells = self
+            .cells
+            .as_ref()
+            .ok_or_else(|| ui_text::tr!("picking.there_are_no_mesh_cells_to").to_string())?;
         let (o, d) = (to64(origin), to64(direction));
         let mut best: Option<(usize, f64)> = None;
         for (k, tri) in cells.triangles.iter().enumerate() {
@@ -442,8 +451,8 @@ impl PickScene {
                 }
             }
         }
-        let (k, dist) =
-            best.ok_or_else(|| "The click missed the mesh. Click on the mesh.".to_string())?;
+        let (k, dist) = best
+            .ok_or_else(|| ui_text::tr!("picking.the_click_missed_the_mesh_click").to_string())?;
         let cell = cells.triangle_cell[k];
         let hit = [0, 1, 2].map(|a| o[a] + d[a] * dist);
         Ok(Selection {
@@ -452,7 +461,7 @@ impl PickScene {
             triangles: cells.highlight(&[cell]),
             lines: Vec::new(),
             points: Vec::new(),
-            description: format!("Cell {cell}"),
+            description: ui_text::tr!("picking.cell_2", cell = cell),
             hit: Some(hit),
             cell_face: Some(cells.triangle_face[k]),
         })
@@ -487,7 +496,7 @@ impl PickScene {
                 .collect()
         });
         if triangles.is_empty() && cells.is_empty() {
-            return Err("The rectangle holds nothing. Drag it over the model.".to_string());
+            return Err(ui_text::tr!("picking.the_rectangle_holds_nothing_drag_it").to_string());
         }
         let mut min = [f64::INFINITY; 3];
         let mut max = [f64::NEG_INFINITY; 3];
@@ -519,12 +528,12 @@ impl PickScene {
             }
         };
         let description = if cells.is_empty() {
-            format!("Box region: {} faces", triangles.len())
+            ui_text::tr!("picking.box_region_faces", triangles = triangles.len())
         } else {
-            format!(
-                "Box region: {} cells, {} faces",
-                cells.len(),
-                triangles.len()
+            ui_text::tr!(
+                "picking.box_region_cells_faces",
+                cells = cells.len(),
+                triangles = triangles.len()
             )
         };
         Ok(Selection {
@@ -590,17 +599,19 @@ impl PickTarget {
     /// The input's name in the button's tooltip and in the "picking" note.
     pub fn describe(self) -> String {
         match self {
-            PickTarget::MaterialPoint => "the material point".to_string(),
-            PickTarget::RefinementBox(i) => format!("refinement box {}", i + 1),
-            PickTarget::TransformPivot => "the pivot point".to_string(),
-            PickTarget::MirrorPlane => "the mirror plane".to_string(),
+            PickTarget::MaterialPoint => ui_text::tr!("picking.the_material_point").to_string(),
+            PickTarget::RefinementBox(i) => ui_text::tr!("picking.refinement_box", i = i + 1),
+            PickTarget::TransformPivot => ui_text::tr!("picking.the_pivot_point").to_string(),
+            PickTarget::MirrorPlane => ui_text::tr!("picking.the_mirror_plane").to_string(),
             PickTarget::GeometryFaces => "faces".to_string(),
             PickTarget::ZoneCoordinates { zone, slot } => {
-                format!("zone {} point {}", zone + 1, slot + 1)
+                ui_text::tr!("picking.zone_point", zone = zone + 1, slot = slot + 1)
             }
-            PickTarget::ZoneBox(zone) => format!("zone {} corners", zone + 1),
-            PickTarget::CellSet => "a cell of the set".to_string(),
-            PickTarget::MeasurePoint(i) => format!("measure point {}", measure_point_name(i)),
+            PickTarget::ZoneBox(zone) => ui_text::tr!("picking.zone_corners", zone = zone + 1),
+            PickTarget::CellSet => ui_text::tr!("picking.a_cell_of_the_set").to_string(),
+            PickTarget::MeasurePoint(i) => {
+                ui_text::tr!("picking.measure_point", i = measure_point_name(i))
+            }
         }
     }
 
@@ -624,29 +635,51 @@ pub fn measure_point_name(i: u8) -> char {
 /// arms (or, when armed, disarms) the input. True when clicked.
 pub fn pick_button(ui: &mut egui::Ui, target: PickTarget, armed: Option<PickTarget>) -> bool {
     let is_armed = armed == Some(target);
-    let text = if is_armed { "Picking…" } else { "Pick" };
+    let text = if is_armed {
+        ui_text::tr!("picking.picking")
+    } else {
+        ui_text::tr!("picking.pick")
+    };
     ui.button(text)
-        .on_hover_text(format!(
-            "Pick {} in the 3D view ({}). Esc cancels.",
-            target.describe(),
-            target.modes()[0].label().to_lowercase()
+        .on_hover_text(ui_text::tr!(
+            "picking.pick_in_the_3d_view_esc",
+            describe = target.describe(),
+            label = target.modes()[0].label().to_lowercase()
         ))
         .clicked()
 }
 
 /// UIX-36.3: every input that takes an entity, by screen — each has a "Pick" button
 /// (`pick_button`) wired to the 3D view of its screen.
-pub const ENTITY_INPUTS: [(&str, &str); 7] = [
-    ("Geometry", "Material point"),
-    ("Geometry", "Refinement box centre and half-size"),
-    ("Geometry", "Transform pivot (Scale, Rotate)"),
-    ("Geometry", "Mirror plane position"),
-    ("Geometry", "Faces to name as a patch"),
+pub const ENTITY_INPUTS: [(ui_text::Text, ui_text::Text); 7] = [
     (
-        "Mesh",
-        "Refinement zone coordinates (box, sphere, cylinder)",
+        ui_text::text!("picking.geometry"),
+        ui_text::text!("picking.material_point"),
     ),
-    ("Mesh", "Cell set shown in the view"),
+    (
+        ui_text::text!("picking.geometry"),
+        ui_text::text!("picking.refinement_box_centre_and_half_size"),
+    ),
+    (
+        ui_text::text!("picking.geometry"),
+        ui_text::text!("picking.transform_pivot_scale_rotate"),
+    ),
+    (
+        ui_text::text!("picking.geometry"),
+        ui_text::text!("picking.mirror_plane_position"),
+    ),
+    (
+        ui_text::text!("picking.geometry"),
+        ui_text::text!("picking.faces_to_name_as_a_patch"),
+    ),
+    (
+        ui_text::text!("picking.mesh"),
+        ui_text::text!("picking.refinement_zone_coordinates_box_sphere"),
+    ),
+    (
+        ui_text::text!("picking.mesh"),
+        ui_text::text!("picking.cell_set_shown_in_the_view"),
+    ),
 ];
 
 /// Two faces meeting at more than this angle make their shared edge a feature edge.

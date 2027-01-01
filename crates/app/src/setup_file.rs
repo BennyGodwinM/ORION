@@ -12,8 +12,7 @@ use case_writer::wizard_state::WizardState;
 pub const FORMAT_VERSION: u32 = 1;
 
 /// The comment at the top of every exported file.
-pub const HEADER: &str = "# ORION case setup. Plain TOML, one setting per line: compare two \
-setups with any text tool.\n";
+pub const HEADER: ui_text::Text = ui_text::text!("setup_file.header");
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct SetupFile {
@@ -27,30 +26,35 @@ pub fn to_text(setup: &WizardState) -> Result<String, String> {
         orion_case_setup: FORMAT_VERSION,
         setup: setup.clone(),
     })
-    .map_err(|e| format!("the setup could not be written as text ({e})"))?;
+    .map_err(|e| ui_text::tr!("setup_file.the_setup_could_not_be_written", e = e))?;
     Ok(format!("{HEADER}{body}"))
 }
 
 /// Reads a setup. The error says what is wrong (the caller names the file and the action).
 pub fn from_text(text: &str) -> Result<WizardState, String> {
-    let value: toml::Table = text
-        .parse()
-        .map_err(|e: toml::de::Error| format!("it is not valid TOML ({})", e.message()))?;
+    let value: toml::Table = text.parse().map_err(|e: toml::de::Error| {
+        ui_text::tr!("setup_file.it_is_not_valid_toml", message = e.message())
+    })?;
     match value
         .get("orion_case_setup")
         .and_then(toml::Value::as_integer)
     {
         Some(v) if v == i64::from(FORMAT_VERSION) => {}
         Some(v) => {
-            return Err(format!(
-                "it is case setup format {v}, and this ORION reads format {FORMAT_VERSION}. \
-                 Export it again from this version of ORION"
+            return Err(ui_text::tr!(
+                "setup_file.it_is_case_setup_format_and",
+                v = v,
+                FORMAT_VERSION = FORMAT_VERSION
             ))
         }
-        None => return Err("it is not an ORION case setup (no orion_case_setup line)".into()),
+        None => return Err(ui_text::tr!("setup_file.it_is_not_an_orion_case").into()),
     }
-    let file: SetupFile = toml::from_str(text)
-        .map_err(|e| format!("a setting cannot be read ({})", e.message().trim()))?;
+    let file: SetupFile = toml::from_str(text).map_err(|e| {
+        ui_text::tr!(
+            "setup_file.a_setting_cannot_be_read",
+            message = e.message().trim()
+        )
+    })?;
     Ok(file.setup)
 }
 
@@ -120,7 +124,7 @@ mod tests {
     fn round_trips_exactly() {
         let s = setup();
         let text = to_text(&s).unwrap();
-        assert!(text.starts_with(HEADER));
+        assert!(text.starts_with(HEADER.get()));
         assert!(text.contains("orion_case_setup = 1\n"), "{text}");
         assert_eq!(from_text(&text).unwrap(), s);
     }

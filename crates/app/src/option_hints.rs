@@ -38,7 +38,7 @@ use study::ParameterKind;
 
 /// One function per option type: `name(Type) { variant => "text", ... }`.
 macro_rules! hints {
-    ($($name:ident($ty:ty) { $($variant:pat => $text:literal,)+ })+) => {
+    ($($name:ident($ty:ty) { $($variant:pat => $text:expr,)+ })+) => {
         $(pub(crate) fn $name(value: $ty) -> &'static str {
             match value { $($variant => $text,)+ }
         })+
@@ -47,272 +47,272 @@ macro_rules! hints {
 
 hints! {
     pulse_outlet(PulseOutlet) {
-        PulseOutlet::NonReflecting => "Lets pressure waves leave through the outlet",
-        PulseOutlet::FixedPressure => "Holds the outlet pressure, so waves reflect back",
-        PulseOutlet::Supersonic => "Copies the flow out, for a supersonic outlet",
+        PulseOutlet::NonReflecting => ui_text::tr!("option_hints.lets_pressure_waves_leave_through_the"),
+        PulseOutlet::FixedPressure => ui_text::tr!("option_hints.holds_the_outlet_pressure_so_waves"),
+        PulseOutlet::Supersonic => ui_text::tr!("option_hints.copies_the_flow_out_for_a"),
     }
     gas(GasChoice) {
-        GasChoice::Polynomial => "Air properties from a polynomial fit over temperature",
-        GasChoice::SutherlandFitted => "Sutherland viscosity fitted to air up to 1000 K",
-        GasChoice::Sutherland => "Sutherland viscosity with the constants OpenFOAM uses",
-        GasChoice::Constant => "Air properties that do not change with temperature",
+        GasChoice::Polynomial => ui_text::tr!("option_hints.air_properties_from_a_polynomial_fit"),
+        GasChoice::SutherlandFitted => ui_text::tr!("option_hints.sutherland_viscosity_fitted_to_air_up"),
+        GasChoice::Sutherland => ui_text::tr!("option_hints.sutherland_viscosity_with_the_constants"),
+        GasChoice::Constant => ui_text::tr!("option_hints.air_properties_that_do_not_change"),
     }
     template(Template) {
-        Template::Abl => "Write a case with a wind profile over flat ground",
-        Template::Porous => "Write a case with a porous zone or screen",
-        Template::HeatedPlate => "Write a case that solves heat in a plate and the air",
-        Template::Pulse => "Write a case that sends a pressure pulse out of an outlet",
-        Template::Venturi => "Write a case of a venturi where the liquid cavitates",
-        Template::Gas => "Write the property file for hot air",
+        Template::Abl => ui_text::tr!("option_hints.write_a_case_with_a_wind"),
+        Template::Porous => ui_text::tr!("option_hints.write_a_case_with_a_porous"),
+        Template::HeatedPlate => ui_text::tr!("option_hints.write_a_case_that_solves_heat"),
+        Template::Pulse => ui_text::tr!("option_hints.write_a_case_that_sends_a"),
+        Template::Venturi => ui_text::tr!("option_hints.write_a_case_of_a_venturi"),
+        Template::Gas => ui_text::tr!("option_hints.write_the_property_file_for_hot"),
     }
     patch_role(PatchRole) {
-        PatchRole::Inlet => "Flow enters the domain through this patch",
-        PatchRole::Outlet => "Flow leaves the domain through this patch",
-        PatchRole::Wall => "A solid surface the flow cannot cross",
-        PatchRole::Freestream => "A far boundary that carries the free stream",
+        PatchRole::Inlet => ui_text::tr!("option_hints.flow_enters_the_domain_through_this"),
+        PatchRole::Outlet => ui_text::tr!("option_hints.flow_leaves_the_domain_through_this"),
+        PatchRole::Wall => ui_text::tr!("option_hints.a_solid_surface_the_flow_cannot"),
+        PatchRole::Freestream => ui_text::tr!("option_hints.a_far_boundary_that_carries_the"),
     }
     field_condition(FieldCondition) {
-        FieldCondition::FixedValue => "Holds the field at a value you give",
-        FieldCondition::ZeroGradient => "Copies the field from the cells next to the patch",
-        FieldCondition::NoSlip => "The fluid sticks to the surface",
-        FieldCondition::Slip => "The fluid slides along the surface without friction",
-        FieldCondition::PressureInletOutletVelocity => "Sets the velocity from the pressure, in or out",
-        FieldCondition::FreestreamVelocity => "Takes the free-stream velocity where flow comes in",
-        FieldCondition::FreestreamPressure => "Takes the free-stream pressure where flow goes out",
-        FieldCondition::TotalPressure => "Holds the total pressure of the incoming flow",
-        FieldCondition::MovingGround => "A wall that moves with the free stream",
+        FieldCondition::FixedValue => ui_text::tr!("option_hints.holds_the_field_at_a_value"),
+        FieldCondition::ZeroGradient => ui_text::tr!("option_hints.copies_the_field_from_the_cells"),
+        FieldCondition::NoSlip => ui_text::tr!("option_hints.the_fluid_sticks_to_the_surface"),
+        FieldCondition::Slip => ui_text::tr!("option_hints.the_fluid_slides_along_the_surface"),
+        FieldCondition::PressureInletOutletVelocity => ui_text::tr!("option_hints.sets_the_velocity_from_the_pressure"),
+        FieldCondition::FreestreamVelocity => ui_text::tr!("option_hints.takes_the_free_stream_velocity_where"),
+        FieldCondition::FreestreamPressure => ui_text::tr!("option_hints.takes_the_free_stream_pressure_where"),
+        FieldCondition::TotalPressure => ui_text::tr!("option_hints.holds_the_total_pressure_of_the"),
+        FieldCondition::MovingGround => ui_text::tr!("option_hints.a_wall_that_moves_with_the"),
     }
     turbulence_model(TurbulenceModel) {
-        TurbulenceModel::KEpsilon => "Two-equation model for attached flow away from walls",
-        TurbulenceModel::KOmegaSst => "Two-equation model for flow with separation near walls",
-        TurbulenceModel::SpalartAllmaras => "One-equation model made for external aerodynamics",
+        TurbulenceModel::KEpsilon => ui_text::tr!("option_hints.two_equation_model_for_attached_flow"),
+        TurbulenceModel::KOmegaSst => ui_text::tr!("option_hints.two_equation_model_for_flow_with"),
+        TurbulenceModel::SpalartAllmaras => ui_text::tr!("option_hints.one_equation_model_made_for_external"),
     }
     wall_treatment(WallTreatment) {
-        WallTreatment::WallFunctions => "Model the layer at the wall, with a coarse first cell",
-        WallTreatment::ResolveWall => "Resolve the layer at the wall, with a fine first cell",
+        WallTreatment::WallFunctions => ui_text::tr!("option_hints.model_the_layer_at_the_wall"),
+        WallTreatment::ResolveWall => ui_text::tr!("option_hints.resolve_the_layer_at_the_wall"),
     }
     atmosphere(AtmosphereModel) {
-        AtmosphereModel::Standard => "Use the 1976 US standard atmosphere",
-        AtmosphereModel::Hot => "Use the hot day of MIL-HDBK-310",
-        AtmosphereModel::Cold => "Use the cold day of MIL-HDBK-310",
-        AtmosphereModel::Tropical => "Use the AFGL tropical atmosphere",
-        AtmosphereModel::Polar => "Use the AFGL subarctic winter atmosphere",
+        AtmosphereModel::Standard => ui_text::tr!("option_hints.use_the_1976_us_standard_atmosphere"),
+        AtmosphereModel::Hot => ui_text::tr!("option_hints.use_the_hot_day_of_mil"),
+        AtmosphereModel::Cold => ui_text::tr!("option_hints.use_the_cold_day_of_mil"),
+        AtmosphereModel::Tropical => ui_text::tr!("option_hints.use_the_afgl_tropical_atmosphere"),
+        AtmosphereModel::Polar => ui_text::tr!("option_hints.use_the_afgl_subarctic_winter_atmosphere"),
     }
     speed_input(SpeedInput) {
-        SpeedInput::Velocity => "Type the flight speed as a true airspeed",
-        SpeedInput::Mach => "Type the flight speed as a Mach number",
-        SpeedInput::Reynolds => "Type a Reynolds number and get the speed from it",
+        SpeedInput::Velocity => ui_text::tr!("option_hints.type_the_flight_speed_as_a"),
+        SpeedInput::Mach => ui_text::tr!("option_hints.type_the_flight_speed_as_a_2"),
+        SpeedInput::Reynolds => ui_text::tr!("option_hints.type_a_reynolds_number_and_get"),
     }
     scheme_preset(SchemePreset) {
-        SchemePreset::Robust => "First-order schemes that converge more easily",
-        SchemePreset::Balanced => "Second-order schemes with limiting",
-        SchemePreset::Accurate => "Least limited schemes, which need a good mesh",
+        SchemePreset::Robust => ui_text::tr!("option_hints.first_order_schemes_that_converge_more"),
+        SchemePreset::Balanced => ui_text::tr!("option_hints.second_order_schemes_with_limiting"),
+        SchemePreset::Accurate => ui_text::tr!("option_hints.least_limited_schemes_which_need_a"),
     }
     time_scheme(TimeScheme) {
-        TimeScheme::Euler => "Step in time with first-order accuracy",
-        TimeScheme::Backward => "Step in time with second-order accuracy",
-        TimeScheme::CrankNicolson => "Second order, blended for stability",
+        TimeScheme::Euler => ui_text::tr!("option_hints.step_in_time_with_first_order"),
+        TimeScheme::Backward => ui_text::tr!("option_hints.step_in_time_with_second_order"),
+        TimeScheme::CrankNicolson => ui_text::tr!("option_hints.second_order_blended_for_stability"),
     }
     linear_solvers(LinearSolverPreset) {
-        LinearSolverPreset::Standard => "Multigrid for pressure and smoothers for the rest",
-        LinearSolverPreset::Krylov => "Conjugate-gradient solvers, which help on difficult meshes",
-        LinearSolverPreset::Tight => "Solve each equation further at each step",
+        LinearSolverPreset::Standard => ui_text::tr!("option_hints.multigrid_for_pressure_and_smoothers_for"),
+        LinearSolverPreset::Krylov => ui_text::tr!("option_hints.conjugate_gradient_solvers_which_help_on"),
+        LinearSolverPreset::Tight => ui_text::tr!("option_hints.solve_each_equation_further_at_each"),
     }
     initial_condition(InitialCondition) {
-        InitialCondition::Uniform => "Start every cell from the inflow values",
-        InitialCondition::PotentialFlow => "Start from a potential flow solution",
-        InitialCondition::MapFromPrevious => "Start from the fields of a solved case",
+        InitialCondition::Uniform => ui_text::tr!("option_hints.start_every_cell_from_the_inflow"),
+        InitialCondition::PotentialFlow => ui_text::tr!("option_hints.start_from_a_potential_flow_solution"),
+        InitialCondition::MapFromPrevious => ui_text::tr!("option_hints.start_from_the_fields_of_a"),
     }
     wall_thermal(WallThermalKind) {
-        WallThermalKind::Adiabatic => "No heat crosses the walls",
-        WallThermalKind::Isothermal => "The walls are held at a temperature you give",
-        WallThermalKind::RadiativeEquilibrium => "Walls radiate away the heat they receive",
+        WallThermalKind::Adiabatic => ui_text::tr!("option_hints.no_heat_crosses_the_walls"),
+        WallThermalKind::Isothermal => ui_text::tr!("option_hints.the_walls_are_held_at_a"),
+        WallThermalKind::RadiativeEquilibrium => ui_text::tr!("option_hints.walls_radiate_away_the_heat_they"),
     }
     sgs_model(SgsModel) {
-        SgsModel::Smagorinsky => "The simplest sub-grid model, with one constant",
-        SgsModel::Wale => "A sub-grid model that behaves well near walls",
-        SgsModel::KEqn => "Solves one equation for the sub-grid energy",
-        SgsModel::DynamicKEqn => "The one-equation model with constants found from the flow",
+        SgsModel::Smagorinsky => ui_text::tr!("option_hints.the_simplest_sub_grid_model_with"),
+        SgsModel::Wale => ui_text::tr!("option_hints.a_sub_grid_model_that_behaves"),
+        SgsModel::KEqn => ui_text::tr!("option_hints.solves_one_equation_for_the_sub"),
+        SgsModel::DynamicKEqn => ui_text::tr!("option_hints.the_one_equation_model_with_constants"),
     }
     les_delta(LesDelta) {
-        LesDelta::CubeRootVol => "Take the filter width from the cell volume",
-        LesDelta::VanDriest => "Also shrink the filter width near walls",
+        LesDelta::CubeRootVol => ui_text::tr!("option_hints.take_the_filter_width_from_the"),
+        LesDelta::VanDriest => ui_text::tr!("option_hints.also_shrink_the_filter_width_near"),
     }
     inflow(InflowGeneration) {
-        InflowGeneration::None => "The inlet holds the mean flow only",
-        InflowGeneration::RandomFluctuations => "The inlet adds random fluctuations to the mean flow",
+        InflowGeneration::None => ui_text::tr!("option_hints.the_inlet_holds_the_mean_flow"),
+        InflowGeneration::RandomFluctuations => ui_text::tr!("option_hints.the_inlet_adds_random_fluctuations_to"),
     }
     des_variant(DesVariant) {
-        DesVariant::Des => "The original detached-eddy model",
-        DesVariant::Ddes => "Delays the switch, so the boundary layer stays RANS",
-        DesVariant::Iddes => "The improved delayed variant, for wall-modelled LES too",
+        DesVariant::Des => ui_text::tr!("option_hints.the_original_detached_eddy_model"),
+        DesVariant::Ddes => ui_text::tr!("option_hints.delays_the_switch_so_the_boundary"),
+        DesVariant::Iddes => ui_text::tr!("option_hints.the_improved_delayed_variant_for_wall"),
     }
     physics_type(PhysicsType) {
-        PhysicsType::Incompressible => "Flow with a constant density",
-        PhysicsType::Compressible => "Flow whose density changes with pressure",
-        PhysicsType::Hypersonic => "Very fast flow with strong shocks",
-        PhysicsType::Multiphase => "Liquid and gas with a free surface between them",
-        PhysicsType::HeatTransfer => "Flow where buoyancy from heating matters",
-        PhysicsType::Combustion => "Flow where fuel burns",
-        PhysicsType::Particles => "Particles or droplets carried by the flow",
+        PhysicsType::Incompressible => ui_text::tr!("option_hints.flow_with_a_constant_density"),
+        PhysicsType::Compressible => ui_text::tr!("option_hints.flow_whose_density_changes_with_pressure"),
+        PhysicsType::Hypersonic => ui_text::tr!("option_hints.very_fast_flow_with_strong_shocks"),
+        PhysicsType::Multiphase => ui_text::tr!("option_hints.liquid_and_gas_with_a_free"),
+        PhysicsType::HeatTransfer => ui_text::tr!("option_hints.flow_where_buoyancy_from_heating_matters"),
+        PhysicsType::Combustion => ui_text::tr!("option_hints.flow_where_fuel_burns"),
+        PhysicsType::Particles => ui_text::tr!("option_hints.particles_or_droplets_carried_by_the"),
     }
     time_treatment(TimeTreatment) {
-        TimeTreatment::Steady => "Iterate to one settled solution",
-        TimeTreatment::Transient => "Step through time and follow changes",
+        TimeTreatment::Steady => ui_text::tr!("option_hints.iterate_to_one_settled_solution"),
+        TimeTreatment::Transient => ui_text::tr!("option_hints.step_through_time_and_follow_changes"),
     }
     turbulence_approach(TurbulenceApproach) {
-        TurbulenceApproach::Laminar => "No turbulence model",
-        TurbulenceApproach::Rans => "Model all turbulence and solve the mean flow",
-        TurbulenceApproach::Les => "Resolve large eddies and model small ones",
-        TurbulenceApproach::Des => "RANS near walls and LES away from them",
+        TurbulenceApproach::Laminar => ui_text::tr!("option_hints.no_turbulence_model"),
+        TurbulenceApproach::Rans => ui_text::tr!("option_hints.model_all_turbulence_and_solve_the"),
+        TurbulenceApproach::Les => ui_text::tr!("option_hints.resolve_large_eddies_and_model_small"),
+        TurbulenceApproach::Des => ui_text::tr!("option_hints.rans_near_walls_and_les_away"),
     }
     rate_unit(RateUnit) {
-        RateUnit::Rpm => "Type the rotation rate in revolutions per minute",
-        RateUnit::RadPerSecond => "Type the rotation rate in radians per second",
+        RateUnit::Rpm => ui_text::tr!("option_hints.type_the_rotation_rate_in_revolutions"),
+        RateUnit::RadPerSecond => ui_text::tr!("option_hints.type_the_rotation_rate_in_radians"),
     }
     colour_range(ColourRangeMode) {
-        ColourRangeMode::Automatic => "Fit the colours to all the times shown",
-        ColourRangeMode::Fixed => "Keep the colour limits you type",
-        ColourRangeMode::Latest => "Fit the colours to the latest data",
+        ColourRangeMode::Automatic => ui_text::tr!("option_hints.fit_the_colours_to_all_the"),
+        ColourRangeMode::Fixed => ui_text::tr!("option_hints.keep_the_colour_limits_you_type"),
+        ColourRangeMode::Latest => ui_text::tr!("option_hints.fit_the_colours_to_the_latest"),
     }
     colour_map(ColourMap) {
-        ColourMap::Viridis => "Draw values with colours that colour-blind readers can tell apart",
-        ColourMap::Rainbow => "Draw values from blue through green to red",
-        ColourMap::CoolToWarm => "Draw values from blue to red through a pale middle",
-        ColourMap::Grey => "Draw values in shades of grey",
-        ColourMap::Heat => "Draw values from dark through red to yellow",
+        ColourMap::Viridis => ui_text::tr!("option_hints.draw_values_with_colours_that_colour"),
+        ColourMap::Rainbow => ui_text::tr!("option_hints.draw_values_from_blue_through_green"),
+        ColourMap::CoolToWarm => ui_text::tr!("option_hints.draw_values_from_blue_to_red"),
+        ColourMap::Grey => ui_text::tr!("option_hints.draw_values_in_shades_of_grey"),
+        ColourMap::Heat => ui_text::tr!("option_hints.draw_values_from_dark_through_red"),
     }
     plane_normal(PlaneNormal) {
-        PlaneNormal::X => "Cut across the X axis",
-        PlaneNormal::Y => "Cut across the Y axis",
-        PlaneNormal::Z => "Cut across the Z axis",
-        PlaneNormal::Custom => "Type the direction the cut faces",
+        PlaneNormal::X => ui_text::tr!("option_hints.cut_across_the_x_axis"),
+        PlaneNormal::Y => ui_text::tr!("option_hints.cut_across_the_y_axis"),
+        PlaneNormal::Z => ui_text::tr!("option_hints.cut_across_the_z_axis"),
+        PlaneNormal::Custom => ui_text::tr!("option_hints.type_the_direction_the_cut_faces"),
     }
     pipe_shape(Shape) {
-        Shape::Straight => "Work out a straight pipe",
-        Shape::Bend => "Work out a pipe with a 90 degree bend",
+        Shape::Straight => ui_text::tr!("option_hints.work_out_a_straight_pipe"),
+        Shape::Bend => ui_text::tr!("option_hints.work_out_a_pipe_with_a"),
     }
     pipe_fluid(FluidChoice) {
-        FluidChoice::Water => "Use the properties of water at 20 degrees Celsius",
-        FluidChoice::Air => "Use the properties of air at sea level",
-        FluidChoice::Custom => "Type the density and viscosity yourself",
-        FluidChoice::PowerLaw => "Use a fluid whose viscosity changes with shear rate",
+        FluidChoice::Water => ui_text::tr!("option_hints.use_the_properties_of_water_at"),
+        FluidChoice::Air => ui_text::tr!("option_hints.use_the_properties_of_air_at"),
+        FluidChoice::Custom => ui_text::tr!("option_hints.type_the_density_and_viscosity_yourself"),
+        FluidChoice::PowerLaw => ui_text::tr!("option_hints.use_a_fluid_whose_viscosity_changes"),
     }
     derived_field(DerivedField) {
-        DerivedField::Mach => "Work out the Mach number",
-        DerivedField::TotalPressure => "Work out the static plus dynamic pressure",
-        DerivedField::Vorticity => "Work out how fast the fluid spins locally",
-        DerivedField::QCriterion => "Work out Q, which shows vortex cores",
-        DerivedField::WallShearStress => "Work out the friction on the walls",
-        DerivedField::YPlus => "Work out the first cell height in wall units",
+        DerivedField::Mach => ui_text::tr!("option_hints.work_out_the_mach_number"),
+        DerivedField::TotalPressure => ui_text::tr!("option_hints.work_out_the_static_plus_dynamic"),
+        DerivedField::Vorticity => ui_text::tr!("option_hints.work_out_how_fast_the_fluid"),
+        DerivedField::QCriterion => ui_text::tr!("option_hints.work_out_q_which_shows_vortex"),
+        DerivedField::WallShearStress => ui_text::tr!("option_hints.work_out_the_friction_on_the"),
+        DerivedField::YPlus => ui_text::tr!("option_hints.work_out_the_first_cell_height"),
     }
     decomposition(DecompositionMethod) {
-        DecompositionMethod::Scotch => "Split the mesh automatically for parallel cores",
-        DecompositionMethod::Simple => "Split the mesh into a grid of parts",
-        DecompositionMethod::Hierarchical => "Split along x, then y, then z",
+        DecompositionMethod::Scotch => ui_text::tr!("option_hints.split_the_mesh_automatically_for_parallel"),
+        DecompositionMethod::Simple => ui_text::tr!("option_hints.split_the_mesh_into_a_grid"),
+        DecompositionMethod::Hierarchical => ui_text::tr!("option_hints.split_along_x_then_y_then"),
     }
     residual_kind(ResidualKind) {
-        ResidualKind::Initial => "Plot the residual before each solve",
-        ResidualKind::Final => "Plot the residual after each solve",
+        ResidualKind::Initial => ui_text::tr!("option_hints.plot_the_residual_before_each_solve"),
+        ResidualKind::Final => ui_text::tr!("option_hints.plot_the_residual_after_each_solve"),
     }
     matrix_kind(MatrixKind) {
-        MatrixKind::FullFactorial => "Run every combination of the factor values",
-        MatrixKind::OneAtATime => "Change one factor at a time from the base case",
-        MatrixKind::Explicit => "Run only the cases you list",
+        MatrixKind::FullFactorial => ui_text::tr!("option_hints.run_every_combination_of_the_factor"),
+        MatrixKind::OneAtATime => ui_text::tr!("option_hints.change_one_factor_at_a_time"),
+        MatrixKind::Explicit => ui_text::tr!("option_hints.run_only_the_cases_you_list"),
     }
     tool_shape(ToolShape) {
-        ToolShape::Block => "Use a rectangular block as the tool body",
-        ToolShape::Cylinder => "Use a cylinder as the tool body",
-        ToolShape::Prism => "Use a flat-sided prism as the tool body",
+        ToolShape::Block => ui_text::tr!("option_hints.use_a_rectangular_block_as_the"),
+        ToolShape::Cylinder => ui_text::tr!("option_hints.use_a_cylinder_as_the_tool"),
+        ToolShape::Prism => ui_text::tr!("option_hints.use_a_flat_sided_prism_as"),
     }
     compare_kind(CompareKind) {
-        CompareKind::Schemes => "Compare discretization schemes on the same mesh",
-        CompareKind::Turbulence => "Compare turbulence models on the same mesh",
+        CompareKind::Schemes => ui_text::tr!("option_hints.compare_discretization_schemes_on_the"),
+        CompareKind::Turbulence => ui_text::tr!("option_hints.compare_turbulence_models_on_the_same"),
     }
     icing_envelope(IcingEnvelope) {
-        IcingEnvelope::AppendixCContinuousMaximum => "Icing in layer clouds, the continuous maximum envelope",
-        IcingEnvelope::AppendixCIntermittentMaximum => "Icing in heap clouds, the intermittent maximum envelope",
-        IcingEnvelope::AppendixO => "Icing from large supercooled droplets",
-        IcingEnvelope::OutsideEnvelopes => "A condition that no certification envelope covers",
+        IcingEnvelope::AppendixCContinuousMaximum => ui_text::tr!("option_hints.icing_in_layer_clouds_the_continuous"),
+        IcingEnvelope::AppendixCIntermittentMaximum => ui_text::tr!("option_hints.icing_in_heap_clouds_the_intermittent"),
+        IcingEnvelope::AppendixO => ui_text::tr!("option_hints.icing_from_large_supercooled_droplets"),
+        IcingEnvelope::OutsideEnvelopes => ui_text::tr!("option_hints.a_condition_that_no_certification"),
     }
     volume_detail(VolumeDetail) {
-        VolumeDetail::Draft => "Draw the volume coarsely and quickly",
-        VolumeDetail::Standard => "Draw the volume at normal detail",
-        VolumeDetail::Fine => "Draw the volume finely, which takes longer",
+        VolumeDetail::Draft => ui_text::tr!("option_hints.draw_the_volume_coarsely_and_quickly"),
+        VolumeDetail::Standard => ui_text::tr!("option_hints.draw_the_volume_at_normal_detail"),
+        VolumeDetail::Fine => ui_text::tr!("option_hints.draw_the_volume_finely_which_takes"),
     }
     units(Units) {
-        Units::Millimeters => "Read and show lengths in millimetres",
-        Units::Centimeters => "Read and show lengths in centimetres",
-        Units::Meters => "Read and show lengths in metres",
-        Units::Inches => "Read and show lengths in inches",
-        Units::Feet => "Read and show lengths in feet",
+        Units::Millimeters => ui_text::tr!("option_hints.read_and_show_lengths_in_millimetres"),
+        Units::Centimeters => ui_text::tr!("option_hints.read_and_show_lengths_in_centimetres"),
+        Units::Meters => ui_text::tr!("option_hints.read_and_show_lengths_in_metres"),
+        Units::Inches => ui_text::tr!("option_hints.read_and_show_lengths_in_inches"),
+        Units::Feet => ui_text::tr!("option_hints.read_and_show_lengths_in_feet"),
     }
     opacity(OpacityMode) {
-        OpacityMode::HighOpaque => "Show high values solid and low values faint",
-        OpacityMode::LowOpaque => "Show low values solid and high values faint",
-        OpacityMode::MiddleOpaque => "Show middle values solid and the ends faint",
+        OpacityMode::HighOpaque => ui_text::tr!("option_hints.show_high_values_solid_and_low"),
+        OpacityMode::LowOpaque => ui_text::tr!("option_hints.show_low_values_solid_and_high"),
+        OpacityMode::MiddleOpaque => ui_text::tr!("option_hints.show_middle_values_solid_and_the"),
     }
     parameter_kind(ParameterKind) {
-        ParameterKind::Velocity => "Vary the inflow speed",
-        ParameterKind::Mach => "Vary the Mach number",
-        ParameterKind::Altitude => "Vary the flight altitude",
-        ParameterKind::Alpha => "Vary the angle of attack",
-        ParameterKind::Beta => "Vary the sideslip angle",
-        ParameterKind::Gamma => "Vary the roll angle",
-        ParameterKind::Aileron => "Vary the aileron deflection",
-        ParameterKind::Flap => "Vary the flap deflection",
-        ParameterKind::Elevator => "Vary the elevator deflection",
-        ParameterKind::Rudder => "Vary the rudder deflection",
-        ParameterKind::Gear => "Vary the landing gear deflection",
-        ParameterKind::BladePitch => "Vary the collective blade pitch",
+        ParameterKind::Velocity => ui_text::tr!("option_hints.vary_the_inflow_speed"),
+        ParameterKind::Mach => ui_text::tr!("option_hints.vary_the_mach_number"),
+        ParameterKind::Altitude => ui_text::tr!("option_hints.vary_the_flight_altitude"),
+        ParameterKind::Alpha => ui_text::tr!("option_hints.vary_the_angle_of_attack"),
+        ParameterKind::Beta => ui_text::tr!("option_hints.vary_the_sideslip_angle"),
+        ParameterKind::Gamma => ui_text::tr!("option_hints.vary_the_roll_angle"),
+        ParameterKind::Aileron => ui_text::tr!("option_hints.vary_the_aileron_deflection"),
+        ParameterKind::Flap => ui_text::tr!("option_hints.vary_the_flap_deflection"),
+        ParameterKind::Elevator => ui_text::tr!("option_hints.vary_the_elevator_deflection"),
+        ParameterKind::Rudder => ui_text::tr!("option_hints.vary_the_rudder_deflection"),
+        ParameterKind::Gear => ui_text::tr!("option_hints.vary_the_landing_gear_deflection"),
+        ParameterKind::BladePitch => ui_text::tr!("option_hints.vary_the_collective_blade_pitch"),
     }
     patch_kind(PatchKind) {
-        PatchKind::Wall => "A solid surface the flow cannot cross",
-        PatchKind::Inlet => "Flow enters the domain through this patch",
-        PatchKind::Outlet => "Flow leaves the domain through this patch",
-        PatchKind::Symmetry => "The flow mirrors itself across this patch",
+        PatchKind::Wall => ui_text::tr!("option_hints.a_solid_surface_the_flow_cannot"),
+        PatchKind::Inlet => ui_text::tr!("option_hints.flow_enters_the_domain_through_this"),
+        PatchKind::Outlet => ui_text::tr!("option_hints.flow_leaves_the_domain_through_this"),
+        PatchKind::Symmetry => ui_text::tr!("option_hints.the_flow_mirrors_itself_across_this"),
     }
     domain_shape(DomainShape) {
-        DomainShape::Box => "Put a box-shaped domain round the model",
-        DomainShape::Cylinder => "Put a cylinder-shaped domain round the model",
-        DomainShape::HalfSpace => "Model one half and mirror it on a plane",
+        DomainShape::Box => ui_text::tr!("option_hints.put_a_box_shaped_domain_round"),
+        DomainShape::Cylinder => ui_text::tr!("option_hints.put_a_cylinder_shaped_domain_round"),
+        DomainShape::HalfSpace => ui_text::tr!("option_hints.model_one_half_and_mirror_it"),
     }
     priority(Priority) {
-        Priority::Low => "Start this case after the others",
-        Priority::Normal => "Start this case in its turn",
-        Priority::High => "Start this case before the others",
+        Priority::Low => ui_text::tr!("option_hints.start_this_case_after_the_others"),
+        Priority::Normal => ui_text::tr!("option_hints.start_this_case_in_its_turn"),
+        Priority::High => ui_text::tr!("option_hints.start_this_case_before_the_others"),
     }
     refinement_ratio(RefinementRatio) {
-        RefinementRatio::Sqrt2 => "Refine each mesh by a factor of 1.41",
-        RefinementRatio::Two => "Refine each mesh by a factor of 2",
+        RefinementRatio::Sqrt2 => ui_text::tr!("option_hints.refine_each_mesh_by_a_factor"),
+        RefinementRatio::Two => ui_text::tr!("option_hints.refine_each_mesh_by_a_factor_2"),
     }
     axis_system(AxisSystem) {
-        AxisSystem::Body => "Give forces in axes fixed to the body",
-        AxisSystem::Stability => "Give forces in axes turned by the angle of attack",
-        AxisSystem::Wind => "Give forces in axes aligned with the oncoming flow",
+        AxisSystem::Body => ui_text::tr!("option_hints.give_forces_in_axes_fixed_to"),
+        AxisSystem::Stability => ui_text::tr!("option_hints.give_forces_in_axes_turned_by"),
+        AxisSystem::Wind => ui_text::tr!("option_hints.give_forces_in_axes_aligned_with"),
     }
     criterion_quantity(Quantity) {
-        Quantity::Cl => "Judge the lift coefficient",
-        Quantity::Cd => "Judge the drag coefficient",
-        Quantity::Cm => "Judge the moment coefficient",
+        Quantity::Cl => ui_text::tr!("option_hints.judge_the_lift_coefficient"),
+        Quantity::Cd => ui_text::tr!("option_hints.judge_the_drag_coefficient"),
+        Quantity::Cm => ui_text::tr!("option_hints.judge_the_moment_coefficient"),
     }
     tolerance_unit(ToleranceUnit) {
-        ToleranceUnit::PercentOfReference => "Give the tolerance as a percent of the reference",
-        ToleranceUnit::Absolute => "Give the tolerance as a plain difference",
+        ToleranceUnit::PercentOfReference => ui_text::tr!("option_hints.give_the_tolerance_as_a_percent"),
+        ToleranceUnit::Absolute => ui_text::tr!("option_hints.give_the_tolerance_as_a_plain"),
     }
     monitored(MonitoredQuantity) {
-        MonitoredQuantity::Cl => "Stop when the lift coefficient stops changing",
-        MonitoredQuantity::Cd => "Stop when the drag coefficient stops changing",
-        MonitoredQuantity::Cm => "Stop when the moment coefficient stops changing",
+        MonitoredQuantity::Cl => ui_text::tr!("option_hints.stop_when_the_lift_coefficient_stops"),
+        MonitoredQuantity::Cd => ui_text::tr!("option_hints.stop_when_the_drag_coefficient_stops"),
+        MonitoredQuantity::Cm => ui_text::tr!("option_hints.stop_when_the_moment_coefficient_stops"),
     }
     search_kind(Kind) {
-        Kind::Project => "Search notes on the project only",
-        Kind::Case => "Search notes on cases only",
-        Kind::Run => "Search notes on runs only",
+        Kind::Project => ui_text::tr!("option_hints.search_notes_on_the_project_only"),
+        Kind::Case => ui_text::tr!("option_hints.search_notes_on_cases_only"),
+        Kind::Run => ui_text::tr!("option_hints.search_notes_on_runs_only"),
     }
     case_template(CaseTemplate) {
-        CaseTemplate::ExternalAerodynamics => "Start with a case of flow round an airfoil",
-        CaseTemplate::InternalFlow => "Start with a case of flow through a pipe",
-        CaseTemplate::IcingPreparation => "Start with a case round a cylinder, to prepare for icing",
+        CaseTemplate::ExternalAerodynamics => ui_text::tr!("option_hints.start_with_a_case_of_flow"),
+        CaseTemplate::InternalFlow => ui_text::tr!("option_hints.start_with_a_case_of_flow_2"),
+        CaseTemplate::IcingPreparation => ui_text::tr!("option_hints.start_with_a_case_round_a"),
     }
 }

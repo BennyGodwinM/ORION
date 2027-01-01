@@ -191,8 +191,8 @@ fn test_bas_08_frame_time_stays_under_50_ms_during_import_meshing_and_solving() 
             .with_output_per_poll(batches)
             .with_keeps_running();
         queue_stub_backends(&mut app, vec![backend]);
-        let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
-        press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+        let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
+        press_and_release(&ctx, &mut app, &output, RUN_BUTTON.get());
         let mut worst = Duration::ZERO;
         let mut frames = 0;
         let deadline = std::time::Instant::now() + Duration::from_secs(120);

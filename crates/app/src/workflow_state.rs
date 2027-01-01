@@ -18,10 +18,10 @@ impl StepState {
     /// The text shown beside the tab.
     pub fn label(self) -> &'static str {
         match self {
-            StepState::NotStarted => "not started",
-            StepState::InProgress => "in progress",
+            StepState::NotStarted => ui_text::tr!("workflow_state.not_started"),
+            StepState::InProgress => ui_text::tr!("workflow_state.in_progress"),
             StepState::Complete => "complete",
-            StepState::HasErrors => "has errors",
+            StepState::HasErrors => ui_text::tr!("workflow_state.has_errors"),
         }
     }
 }
@@ -115,46 +115,46 @@ pub struct NextInputs {
 /// locked without hovering over it.
 pub fn next_step(i: &NextInputs) -> String {
     let text: &str = if !i.project_open {
-        "create or open a project (File > New Project, Ctrl+N)."
+        ui_text::tr!("workflow_state.create_or_open_a_project_file")
     } else if !i.mesh_made && !i.geometry_imported {
-        "import a surface file (STL or STEP) on the Geometry tab."
+        ui_text::tr!("workflow_state.import_a_surface_file_stl_or")
     } else if !i.mesh_made && i.geometry_open_edges {
-        "repair the open edges of the surface on the Geometry tab before meshing."
+        ui_text::tr!("workflow_state.repair_the_open_edges_of_the")
     } else if !i.mesh_made && i.patches_named == 0 {
-        "name the boundary patches on the Geometry tab: select faces, then Name as patch."
+        ui_text::tr!("workflow_state.name_the_boundary_patches_on_the")
     } else if i.mesh_running {
-        "wait for the mesh to finish on the Mesh tab."
+        ui_text::tr!("workflow_state.wait_for_the_mesh_to_finish")
     } else if i.mesh_failed {
-        "the mesh run failed. Read the message on the Mesh tab, change the settings and mesh again."
+        ui_text::tr!("workflow_state.the_mesh_run_failed_read_the")
     } else if !i.mesh_made {
-        "press Mesh on the Mesh tab. Case Setup stays locked until the mesh passes its checks."
+        ui_text::tr!("workflow_state.press_mesh_on_the_mesh_tab")
     } else if !i.setup_unlocked {
-        "the mesh failed a check. Fix it on the Mesh tab and mesh again, or override the check there with a reason. Case Setup stays locked until then."
+        ui_text::tr!("workflow_state.the_mesh_failed_a_check_fix")
     } else if !i.setup_started {
-        "choose the solver family on the Case Setup tab."
+        ui_text::tr!("workflow_state.choose_the_solver_family_on_the")
     } else if !i.setup_solved {
-        "finish the four Case Setup steps and press Solve. Run & Monitor stays locked until then."
+        ui_text::tr!("workflow_state.finish_the_four_case_setup_steps")
     } else {
         match i.run {
-            None => "press Run (F5) on the Run & Monitor tab.",
+            None => ui_text::tr!("workflow_state.press_run_f5_on_the_run"),
             Some(RunStatus::Running) => {
-                "wait for the solver on the Run & Monitor tab, or press Stop to end it."
+                ui_text::tr!("workflow_state.wait_for_the_solver_on_the")
             }
             Some(RunStatus::Failed) => {
-                "the run failed. Read the message on the Run & Monitor tab, fix the cause and press Run again."
+                ui_text::tr!("workflow_state.the_run_failed_read_the_message")
             }
             Some(RunStatus::Stopped) => {
-                "press Run on the Run & Monitor tab to continue the stopped run."
+                ui_text::tr!("workflow_state.press_run_on_the_run_monitor")
             }
             Some(RunStatus::Converged | RunStatus::Finished) if !i.results_shown => {
-                "look at the result on the Post-Processing tab."
+                ui_text::tr!("workflow_state.look_at_the_result_on_the")
             }
             Some(RunStatus::Converged | RunStatus::Finished) => {
-                "save the project (Ctrl+S). A PDF report of the result is on the Post-Processing tab."
+                ui_text::tr!("workflow_state.save_the_project_ctrl_s_a")
             }
         }
     };
-    format!("Next: {text}")
+    ui_text::tr!("workflow_state.next", text = text)
 }
 
 #[cfg(test)]

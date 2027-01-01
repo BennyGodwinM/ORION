@@ -1,0 +1,5 @@
+the_vtk_file_could_not_be = "the VTK file could not be read: {e}"
+the_vtk_file_is_not_an = "the VTK file is not an unstructured grid (.vtu)"
+a_piece_of_the_vtk_file = "a piece of the VTK file has no NumberOfCells"
+the_vtk_file_s_numberofcells_is = "the VTK file's NumberOfCells '{value}' is not a number"
+the_vtk_file_has_no_pieces = "the VTK file has no pieces"

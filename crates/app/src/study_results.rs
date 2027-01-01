@@ -96,6 +96,7 @@ impl StudyResults {
             for (name, _, value) in &c.values {
                 let label = match name.as_str() {
                     "Cd" | "Cl" | "Cm" => name.as_str(),
+                    // not-ui-text: coefficient column name
                     "CmPitch" => "Cm",
                     _ => continue,
                 };
@@ -171,6 +172,7 @@ pub fn last_row(text: &str) -> Option<(Vec<String>, Vec<String>)> {
         }
         if let Some(rest) = trimmed.strip_prefix('#') {
             let header: Vec<String> = rest.split_whitespace().map(str::to_string).collect();
+            // not-ui-text: coefficient file header word
             if header.first().map(String::as_str) == Some("Time") {
                 names = Some(header);
                 last = None;
@@ -188,24 +190,23 @@ pub fn last_row(text: &str) -> Option<(Vec<String>, Vec<String>)> {
 
 /// The coefficients of one case folder, or why there are none.
 pub fn read_case_coefficients(case_dir: &Path) -> Result<Coefficients, String> {
-    let file = run_control::force_coeffs::find_force_coeffs_file(case_dir).ok_or_else(|| {
-        "Not run yet: there is no force-coefficient output. Run the case from Run & Monitoring, \
-         then press Refresh."
-            .to_string()
-    })?;
+    let file = run_control::force_coeffs::find_force_coeffs_file(case_dir)
+        .ok_or_else(|| ui_text::tr!("study_results.not_run_yet_there_is_no").to_string())?;
     let file_name = file
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
     let text = std::fs::read_to_string(&file).map_err(|e| {
-        format!(
-            "{file_name} could not be read ({e}). Close any program using it, then press Refresh."
+        ui_text::tr!(
+            "study_results.could_not_be_read_close_any",
+            file_name = file_name,
+            e = e
         )
     })?;
     let (names, row) = last_row(&text).ok_or_else(|| {
-        format!(
-            "{file_name} has no complete data row yet. Let the case run longer, then press \
-             Refresh."
+        ui_text::tr!(
+            "study_results.has_no_complete_data_row_yet",
+            file_name = file_name
         )
     })?;
     let mut cols = names.into_iter().zip(row);
@@ -231,11 +232,8 @@ fn is_case_folder(name: &str) -> bool {
 /// Reads every case of the study in `study_dir`, in folder order. The error names the problem
 /// and the next action, and no path.
 pub fn read_study(study_dir: &Path) -> Result<StudyResults, String> {
-    let entries = std::fs::read_dir(study_dir).map_err(|e| {
-        format!(
-            "The study folder could not be read ({e}). Check that it exists, then press Refresh."
-        )
-    })?;
+    let entries = std::fs::read_dir(study_dir)
+        .map_err(|e| ui_text::tr!("study_results.the_study_folder_could_not_be", e = e))?;
     let mut folders: Vec<String> = entries
         .filter_map(Result::ok)
         .filter(|e| e.path().is_dir())
@@ -268,10 +266,9 @@ pub fn read_study(study_dir: &Path) -> Result<StudyResults, String> {
         let outcome = if record_ok {
             read_case_coefficients(&dir)
         } else {
-            Err(format!(
-                "{} is missing or damaged, so this case's values are unknown. Run the study \
-                 again to remake it.",
-                crate::study_run::CASE_RECORD
+            Err(ui_text::tr!(
+                "study_results.is_missing_or_damaged_so_this",
+                study_run = crate::study_run::CASE_RECORD
             ))
         };
         if let Ok(c) = &outcome {
@@ -380,10 +377,12 @@ pub(crate) fn csv_field(text: &str) -> String {
 }
 
 /// MIL-12: the suffix of the column that follows each coefficient's own column group.
+// not-ui-text: CSV column suffix
 pub const UNCERTAINTY_SUFFIX: &str = " uncertainty";
 
 /// MIL-12: the suffix of the column that holds a coefficient's comparison error with measured
 /// data (NUM-12), `CFD - measured` at the case's value of the compared parameter.
+// not-ui-text: CSV column suffix
 pub const COMPARISON_SUFFIX: &str = " comparison error";
 
 /// MIL-12: the measured data a table export compares with, and the study parameter it is
@@ -524,7 +523,7 @@ pub fn series(results: &StudyResults, x: &str, y: &str) -> Vec<Series> {
             continue;
         };
         let name = if others.is_empty() {
-            "all cases".to_string()
+            ui_text::tr!("study_results.all_cases").to_string()
         } else {
             others
                 .iter()

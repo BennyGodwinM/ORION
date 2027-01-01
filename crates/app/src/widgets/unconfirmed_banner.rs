@@ -7,16 +7,17 @@
 use std::path::Path;
 
 /// The one action: the user confirms the process is gone.
-pub const PROCESS_GONE_BUTTON: &str = "Solver is gone";
+pub const PROCESS_GONE_BUTTON: ui_text::Text =
+    ui_text::text!("widgets.unconfirmed_banner.process_gone_button");
 
 /// The warning shown with the button.
-pub const UNCONFIRMED_WARNING: &str = "A solver or mesher that was stopped in this case could not \
-     be confirmed ended, so running, resuming and meshing are off. End it with 'wsl --shutdown' in a \
-     terminal first: clicking 'Solver is gone' while it is still alive can corrupt the case.";
+pub const UNCONFIRMED_WARNING: ui_text::Text =
+    ui_text::text!("widgets.unconfirmed_banner.unconfirmed_warning");
 
 /// Issue #101 review: the warning when the case folder could not be marked, so nothing on disk
 /// refuses a new run; held in memory with the same acknowledgement.
-pub const UNMARKED_WARNING: &str = "A solver that was stopped in this case could not be confirmed \n     ended, and the case folder could not be marked, so nothing stops a new run in it. End the \n     solver with 'wsl --shutdown' in a terminal first: clicking 'Solver is gone' while it is \n     still alive can corrupt the case.";
+pub const UNMARKED_WARNING: ui_text::Text =
+    ui_text::text!("widgets.unconfirmed_banner.unmarked_warning");
 
 /// The in-memory variant of `show` for a failed mark; `true` on the frame it was acknowledged.
 pub fn show_unmarked(ui: &mut egui::Ui) -> bool {
@@ -39,10 +40,10 @@ pub fn show(ui: &mut egui::Ui, case_dir: &Path) -> bool {
         Err(e) => {
             ui.colored_label(
                 ui.visuals().error_fg_color,
-                format!(
-                    "The mark could not be removed ({e}). Delete the file {} in the case \
-                     folder yourself, then try again.",
-                    wsl2_bridge::UNCONFIRMED_MARKER
+                ui_text::tr!(
+                    "widgets.unconfirmed_banner.the_mark_could_not_be_removed",
+                    e = e,
+                    wsl2_bridge = wsl2_bridge::UNCONFIRMED_MARKER
                 ),
             );
             false

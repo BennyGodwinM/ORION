@@ -74,21 +74,22 @@ pub struct PackageReport {
 
 impl PackageReport {
     pub fn summary(&self, folder: &str) -> String {
-        format!(
-            "Exported the evidence package to '{folder}': {} files and a manifest with their \
-             SHA-256 hashes.",
-            self.files
+        ui_text::tr!(
+            "evidence_package.exported_the_evidence_package_to_files",
+            folder = folder,
+            files = self.files
         )
     }
 }
 
 fn io_error(what: &str, e: &std::io::Error) -> ExportError {
     ExportError::new(
-        format!(
-            "Could not write the evidence package: {what} failed ({}).",
-            e.kind()
+        ui_text::tr!(
+            "evidence_package.could_not_write_the_evidence_package",
+            what = what,
+            kind = e.kind()
         ),
-        "Check the folder is writable and has free space, then export again.",
+        ui_text::tr!("evidence_package.check_the_folder_is_writable_and"),
     )
 }
 
@@ -135,6 +136,7 @@ fn list_files(root: &Path) -> std::io::Result<Vec<String>> {
     Ok(out)
 }
 
+// not-ui-text-block: format names written into manifest.json
 /// FAA-08: the open, documented format of a file (`rel` is its `/`-separated path in the package,
 /// `bytes` its content), or `None` when the file is in no format a text editor, ParaView or the
 /// OpenFOAM tools can read.
@@ -234,11 +236,14 @@ fn describe_files(root: &Path) -> std::io::Result<String> {
             continue;
         }
         let bytes = std::fs::read(root.join(&rel))?;
+        // not-ui-text: format name written into the package
         let format = open_format(&rel, &bytes).unwrap_or("UNKNOWN FORMAT");
         out.push_str(&format!("- {rel}: {format}\n"));
     }
-    out.push_str(&format!(
-        "- {README}: plain text (UTF-8)\n- {MANIFEST}: JSON (RFC 8259)\n"
+    out.push_str(&ui_text::tr!(
+        "evidence_package.plain_text_utf_8_json_rfc",
+        README = README,
+        MANIFEST = MANIFEST
     ));
     Ok(out)
 }
@@ -266,13 +271,18 @@ impl FormatScan {
 pub fn scan_open_formats(package: &Path) -> Result<FormatScan, ExportError> {
     let unreadable = |what: &str| {
         ExportError::new(
-            format!("Could not scan the evidence package: {what} could not be read."),
-            "Choose the folder an evidence package was exported to.",
+            ui_text::tr!(
+                "evidence_package.could_not_scan_the_evidence_package",
+                what = what
+            ),
+            ui_text::tr!("evidence_package.choose_the_folder_an_evidence_package"),
         )
     };
     let readme = std::fs::read_to_string(package.join(README)).map_err(|_| unreadable(README))?;
     let mut scan = FormatScan::default();
-    for rel in list_files(package).map_err(|_| unreadable("the package folder"))? {
+    for rel in list_files(package)
+        .map_err(|_| unreadable(ui_text::tr!("evidence_package.the_package_folder")))?
+    {
         let bytes = std::fs::read(package.join(&rel)).map_err(|_| unreadable(&rel))?;
         match open_format(&rel, &bytes) {
             Some(format) => scan.open.push((rel.clone(), format)),
@@ -292,24 +302,28 @@ pub fn export_package(
 ) -> Result<PackageReport, ExportError> {
     if dest.exists() && std::fs::read_dir(dest).map_or(true, |mut d| d.next().is_some()) {
         return Err(ExportError::new(
-            "Could not export the evidence package: the chosen folder is not empty.",
-            "Choose an empty folder or a new folder name.",
+            ui_text::tr!("evidence_package.could_not_export_the_evidence_package"),
+            ui_text::tr!("evidence_package.choose_an_empty_folder_or_a"),
         ));
     }
     if dest.starts_with(inputs.case_dir) {
         return Err(ExportError::new(
-            "Could not export the evidence package into the case's own folder.",
-            "Choose a folder outside the case.",
+            ui_text::tr!("evidence_package.could_not_export_the_evidence_package_2"),
+            ui_text::tr!("evidence_package.choose_a_folder_outside_the_case"),
         ));
     }
     let case_inputs_sha256 = post_processing::provenance::case_inputs_sha256(inputs.case_dir)
         .map_err(|e| {
             ExportError::new(
-                format!("Could not export the evidence package: {e}."),
-                "Generate the mesh and set up the case first.",
+                ui_text::tr!(
+                    "evidence_package.could_not_export_the_evidence_package_3",
+                    e = e
+                ),
+                ui_text::tr!("evidence_package.generate_the_mesh_and_set_up"),
             )
         })?;
-    std::fs::create_dir_all(dest).map_err(|e| io_error("the package folder", &e))?;
+    std::fs::create_dir_all(dest)
+        .map_err(|e| io_error(ui_text::tr!("evidence_package.the_package_folder"), &e))?;
     let wsl = wsl2_bridge::windows_to_wsl_path(inputs.case_dir).ok();
     crate::case_export::export_case(
         inputs.case_dir,
@@ -366,46 +380,35 @@ pub fn export_package(
         inputs.faa_report,
     )?;
     // FAA-08: every other file is listed with its format, so the package describes each file.
-    let described =
-        describe_files(dest).map_err(|e| io_error("describing the package files", &e))?;
+    let described = describe_files(dest).map_err(|e| {
+        io_error(
+            ui_text::tr!("evidence_package.describing_the_package_files"),
+            &e,
+        )
+    })?;
     write_text(
         dest,
         README,
         &inputs.marking.mark_text(
-            &(String::from("ORION evidence package. Read manifest.json for the SHA-256 of every file.\n\
-             case/ holds the case: copy it to a Linux or WSL folder with OpenFOAM loaded and run \
-             ./Allrun. Or import the package with `orion import-evidence <package> <folder>`, \
-             which checks every hash first.\n\n\
-             Files and their formats (all open, documented formats):\n\
-             - manifest.json: JSON, the run, the ORION version, and the path, size and SHA-256 of \
-             every other file.\n\
-             - case/system/*, case/constant/*, case/0/*: OpenFOAM dictionaries and fields, plain \
-             text (the OpenFOAM user guide documents them).\n\
-             - case/constant/polyMesh/*: the OpenFOAM mesh (points, faces, owner, neighbour, \
-             boundary), plain text unless its header says binary (the OpenFOAM mesh format, \
-             readable by ParaView and `foamToVTK`).\n\
-             - case/constant/triSurface/*: geometry surfaces (STL, plain text or binary STL).\n\
-             - case/case.foam: an empty marker file; open it in ParaView to read the mesh and fields.\n\
-             - results/force-coefficients/*: the run's force coefficients, a plain-text table whose \
-             `#` header lines name each column.\n\
-             - case/Allrun: a POSIX shell script.\n\
-             - logs/*: plain-text solver logs.\n\
-             - change-history/*.history.jsonl: JSON Lines, one change per line.\n\
-             - credibility/credibility-record.txt: plain text. credibility/vv-report.md and \
-             credibility/validation-and-analysis-report.md: Markdown.\n\n\
-             Every file of this package, with its format:\n")
-                + &described),
+            &(String::from(ui_text::tr!(
+                "evidence_package.orion_evidence_package_read_manifest_json"
+            )) + &described),
             "",
         ),
     )?;
 
     let mut files = Vec::new();
-    for rel in list_files(dest).map_err(|e| io_error("listing the package", &e))? {
+    for rel in list_files(dest)
+        .map_err(|e| io_error(ui_text::tr!("evidence_package.listing_the_package"), &e))?
+    {
         let path = dest.join(&rel);
         let sha256 = post_processing::provenance::file_sha256(&path).map_err(|e| {
             ExportError::new(
-                format!("Could not export the evidence package: {e}."),
-                "Check the folder is readable, then export again.",
+                ui_text::tr!(
+                    "evidence_package.could_not_export_the_evidence_package_3",
+                    e = e
+                ),
+                ui_text::tr!("evidence_package.check_the_folder_is_readable_then"),
             )
         })?;
         let bytes = std::fs::metadata(&path)
@@ -444,31 +447,32 @@ pub struct Verified {
 pub fn verify_package(package: &Path) -> Result<Verified, ExportError> {
     let text = std::fs::read_to_string(package.join(MANIFEST)).map_err(|_| {
         ExportError::new(
-            "This folder is not an evidence package: it has no manifest.json.",
-            "Choose the folder an evidence package was exported to.",
+            ui_text::tr!("evidence_package.this_folder_is_not_an_evidence"),
+            ui_text::tr!("evidence_package.choose_the_folder_an_evidence_package"),
         )
     })?;
     let manifest: Manifest = serde_json::from_str(&text).map_err(|e| {
         ExportError::new(
-            format!("The package's manifest.json cannot be read ({e})."),
-            "Export the evidence package again from the project.",
+            ui_text::tr!("evidence_package.the_package_s_manifest_json_cannot", e = e),
+            ui_text::tr!("evidence_package.export_the_evidence_package_again_from"),
         )
     })?;
     if manifest.schema != SCHEMA {
         return Err(ExportError::new(
-            format!(
-                "manifest.json is of schema '{}', not '{SCHEMA}'.",
-                manifest.schema
+            ui_text::tr!(
+                "evidence_package.manifest_json_is_of_schema_not",
+                schema = manifest.schema,
+                SCHEMA = SCHEMA
             ),
-            "Choose an evidence package exported by ORION.",
+            ui_text::tr!("evidence_package.choose_an_evidence_package_exported_by"),
         ));
     }
     let mut bad = Vec::new();
     for f in &manifest.files {
         match post_processing::provenance::file_sha256(&package.join(&f.path)) {
             Ok(h) if h == f.sha256 => {}
-            Ok(_) => bad.push(format!("{} (changed)", f.path)),
-            Err(_) => bad.push(format!("{} (missing)", f.path)),
+            Ok(_) => bad.push(ui_text::tr!("evidence_package.changed", path = f.path)),
+            Err(_) => bad.push(ui_text::tr!("evidence_package.missing", path = f.path)),
         }
     }
     let listed: std::collections::BTreeSet<&str> =
@@ -476,17 +480,20 @@ pub fn verify_package(package: &Path) -> Result<Verified, ExportError> {
     if let Ok(on_disk) = list_files(package) {
         for rel in on_disk {
             if rel != MANIFEST && !listed.contains(rel.as_str()) {
-                bad.push(format!("{rel} (not in the manifest)"));
+                bad.push(ui_text::tr!(
+                    "evidence_package.not_in_the_manifest",
+                    rel = rel
+                ));
             }
         }
     }
     if !bad.is_empty() {
         return Err(ExportError::new(
-            format!(
-                "The evidence package does not match its manifest: {}.",
-                bad.join(", ")
+            ui_text::tr!(
+                "evidence_package.the_evidence_package_does_not_match",
+                bad = bad.join(", ")
             ),
-            "Do not use this package. Copy it again from its source, or export a new one.",
+            ui_text::tr!("evidence_package.do_not_use_this_package_copy"),
         ));
     }
     Ok(Verified { manifest })
@@ -502,10 +509,12 @@ pub struct ImportReport {
 
 impl ImportReport {
     pub fn summary(&self, folder: &str) -> String {
-        format!(
-            "Imported the evidence package of run {}: all {} files match their SHA-256 hashes; \
-             the case ({} files) is in '{folder}'. Run it again with ./Allrun from a WSL terminal.",
-            self.run_id, self.files_verified, self.case_files
+        ui_text::tr!(
+            "evidence_package.imported_the_evidence_package_of_run",
+            run_id = self.run_id,
+            files_verified = self.files_verified,
+            case_files = self.case_files,
+            folder = folder
         )
     }
 }
@@ -516,8 +525,8 @@ pub fn import_package(package: &Path, dest: &Path) -> Result<ImportReport, Expor
     let verified = verify_package(package)?;
     if dest.exists() && std::fs::read_dir(dest).map_or(true, |mut d| d.next().is_some()) {
         return Err(ExportError::new(
-            "Could not import the evidence package: the chosen folder is not empty.",
-            "Choose an empty folder or a new folder name.",
+            ui_text::tr!("evidence_package.could_not_import_the_evidence_package"),
+            ui_text::tr!("evidence_package.choose_an_empty_folder_or_a"),
         ));
     }
     let mut case_files = 0;

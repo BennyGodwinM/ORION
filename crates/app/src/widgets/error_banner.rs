@@ -32,9 +32,12 @@ impl ErrorBanner {
     /// stub backend's forced-failure mode (see `wsl2_bridge::Backend::Error::Unreachable`).
     pub fn wsl2_unreachable(distribution: &str) -> Self {
         Self::new(
-            format!("WSL2 distribution '{distribution}' was not found."),
-            "Open Settings > OpenFOAM to choose a distribution.",
-            "Open Settings > OpenFOAM",
+            ui_text::tr!(
+                "widgets.error_banner.wsl2_distribution_was_not_found",
+                distribution = distribution
+            ),
+            ui_text::tr!("widgets.error_banner.open_settings_openfoam_to_choose_a"),
+            ui_text::tr!("widgets.error_banner.open_settings_openfoam"),
         )
     }
 
@@ -42,9 +45,9 @@ impl ErrorBanner {
     /// stops unexpectedly because its WSL2 distribution became unreachable.
     pub fn solver_stopped_unexpectedly() -> Self {
         Self::new(
-            "The solver process stopped unexpectedly: WSL2 distribution became unreachable.",
-            "Open Settings > OpenFOAM to check the distribution.",
-            "Retry",
+            ui_text::tr!("widgets.error_banner.the_solver_process_stopped_unexpectedly"),
+            ui_text::tr!("widgets.error_banner.open_settings_openfoam_to_check_the"),
+            ui_text::tr!("widgets.error_banner.retry"),
         )
     }
 
@@ -53,10 +56,13 @@ impl ErrorBanner {
     /// at the run's own solver log for the reason.
     pub fn solver_crashed(program: &str, code: i32) -> Self {
         Self::new(
-            format!("The solver process stopped unexpectedly: {program} exited with code {code}."),
-            "Click this run's row in Run History to open its solver log and see why, then click \
-             Retry.",
-            "Retry",
+            ui_text::tr!(
+                "widgets.error_banner.the_solver_process_stopped_unexpectedly_2",
+                program = program,
+                code = code
+            ),
+            ui_text::tr!("widgets.error_banner.click_this_run_s_row_in"),
+            ui_text::tr!("widgets.error_banner.retry"),
         )
     }
 
@@ -68,13 +74,14 @@ impl ErrorBanner {
         cause: &run_control::failure_cause::FailureCause,
     ) -> Self {
         Self::new(
-            format!(
-                "The solver process stopped unexpectedly: {program} exited with code {code} \
-                 because {}.",
-                cause.cause()
+            ui_text::tr!(
+                "widgets.error_banner.the_solver_process_stopped_unexpectedly_3",
+                program = program,
+                code = code,
+                cause = cause.cause()
             ),
             cause.fix(),
-            "Retry",
+            ui_text::tr!("widgets.error_banner.retry"),
         )
     }
 
@@ -82,25 +89,26 @@ impl ErrorBanner {
     /// that, not as a solver crash whose log would explain nothing.
     pub fn openfoam_not_installed(distribution: &str, bashrc: &str) -> Self {
         Self::new(
-            format!(
-                "Could not start the solver: the chosen OpenFOAM installation is missing from \
-                 WSL2 distribution '{distribution}' (no {bashrc})."
+            ui_text::tr!(
+                "widgets.error_banner.could_not_start_the_solver_the",
+                distribution = distribution,
+                bashrc = bashrc
             ),
-            "Open Settings > OpenFOAM to choose another installation, then click Retry.",
-            "Retry",
+            ui_text::tr!("widgets.error_banner.open_settings_openfoam_to_choose_another"),
+            ui_text::tr!("widgets.error_banner.retry"),
         )
     }
 
     /// The OpenFOAM environment loaded but `program` is not part of it: an incomplete install.
     pub fn openfoam_program_missing(distribution: &str, program: &str) -> Self {
         Self::new(
-            format!(
-                "Could not start the solver: {program} was not found in the OpenFOAM \
-                 installation in WSL2 distribution '{distribution}'."
+            ui_text::tr!(
+                "widgets.error_banner.could_not_start_the_solver_was",
+                program = program,
+                distribution = distribution
             ),
-            "Reinstall that OpenFOAM installation in full, or open Settings > OpenFOAM to \
-             choose another, then click Retry.",
-            "Retry",
+            ui_text::tr!("widgets.error_banner.reinstall_that_openfoam_installation_in"),
+            ui_text::tr!("widgets.error_banner.retry"),
         )
     }
 
@@ -121,7 +129,7 @@ impl ErrorBanner {
     /// TOR-04-WPrADCJ: whether this error names Settings > OpenFOAM — every such banner offers
     /// the "Open Settings" action.
     pub fn names_openfoam_settings(&self) -> bool {
-        self.display_text().contains(SETTINGS_SCREEN_NAME)
+        self.display_text().contains(SETTINGS_SCREEN_NAME.get())
     }
 
     /// Whether the banner's own action is "Open Settings" — callers then skip their own action
@@ -152,8 +160,10 @@ impl ErrorBanner {
                 request_open_settings(ui.ctx(), action.id);
             }
         } else if self.names_openfoam_settings() {
-            let open = tool_button::action_button(ui, Icon::Settings, OPEN_SETTINGS_LABEL)
-                .on_hover_text("Open Settings > OpenFOAM to choose the OpenFOAM installation");
+            let open = tool_button::action_button(ui, Icon::Settings, OPEN_SETTINGS_LABEL.get())
+                .on_hover_text(ui_text::tr!(
+                    "widgets.error_banner.open_settings_openfoam_to_choose_the"
+                ));
             if open.clicked() {
                 request_open_settings(ui.ctx(), open.id);
             }
@@ -163,9 +173,11 @@ impl ErrorBanner {
 }
 
 /// The screen every OpenFOAM-installation error points at.
-pub const SETTINGS_SCREEN_NAME: &str = "Settings > OpenFOAM";
+pub const SETTINGS_SCREEN_NAME: ui_text::Text =
+    ui_text::text!("widgets.error_banner.settings_screen_name");
 /// TOR-04-WPrADCJ: the action that opens it.
-pub const OPEN_SETTINGS_LABEL: &str = "Open Settings";
+pub const OPEN_SETTINGS_LABEL: ui_text::Text =
+    ui_text::text!("widgets.error_banner.open_settings_label");
 
 fn open_settings_request_id() -> egui::Id {
     egui::Id::new("orion_open_openfoam_settings_request")

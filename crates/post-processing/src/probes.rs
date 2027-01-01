@@ -94,8 +94,9 @@ pub fn parse_probes_with(
     };
     append(&mut history, text, current)?;
     if history.times.is_empty() {
-        return Err(format!(
-            "the probes file for {field} has no data rows. Run the case longer, then try again"
+        return Err(ui_text::tr!(
+            "post_processing.probes.the_probes_file_for_has_no",
+            field = field
         ));
     }
     Ok(history)
@@ -167,9 +168,9 @@ fn append(
         }
         if history.probes.is_empty() {
             if locations.is_empty() {
-                return Err(format!(
-                    "the probes file for {field} names no probe locations; is it a probes \
-                     output?"
+                return Err(ui_text::tr!(
+                    "post_processing.probes.the_probes_file_for_names_no",
+                    field = field
                 ));
             }
             history.probes = locations
@@ -277,9 +278,9 @@ pub fn read_probe_set_with(
 ) -> Result<ProbeHistory, String> {
     let files = start_files(set, field);
     if files.is_empty() {
-        return Err(format!(
-            "no probes output for {field} was found. Turn on probes in Case Setup and run the \
-             case"
+        return Err(ui_text::tr!(
+            "post_processing.probes.no_probes_output_for_was_found",
+            field = field
         ));
     }
     let mut history = ProbeHistory {
@@ -288,13 +289,19 @@ pub fn read_probe_set_with(
         probes: Vec::new(),
     };
     for file in files {
-        let text = std::fs::read_to_string(&file)
-            .map_err(|e| format!("a probes file for {field} could not be read ({e}). Try again"))?;
+        let text = std::fs::read_to_string(&file).map_err(|e| {
+            ui_text::tr!(
+                "post_processing.probes.a_probes_file_for_could_not",
+                field = field,
+                e = e
+            )
+        })?;
         append(&mut history, &text, current)?;
     }
     if history.times.is_empty() {
-        return Err(format!(
-            "the probes output for {field} has no data rows. Run the case longer, then try again"
+        return Err(ui_text::tr!(
+            "post_processing.probes.the_probes_output_for_has_no",
+            field = field
         ));
     }
     Ok(history)

@@ -1,0 +1,4 @@
+base_grid_x_x_cells_x = "Base grid {nx} x {ny} x {nz} = {cells} cells, {cell_size} x {cell_size2} x {cell_size3} {unit} per cell"
+the_cell_size_is_within_of = ". The cell size is within {MATCH_PERCENT} % of the setting."
+the_cell_size_is_below_the = ". The cell size is {dev} % below the setting, because the domain is not a whole number of cells long."
+enter_to_fit_the_longest_gap = " Enter {s} {unit} to fit the longest gap."

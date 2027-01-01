@@ -29,7 +29,7 @@ In the language files:
 
 - everything on a window: titles, labels, buttons, tooltips, status lines, messages and errors;
 - errors and messages from the library crates that reach a window or the terminal;
-- command-line help and messages;
+- command-line help (`cli_args.toml`, `cli_help.toml`) and messages;
 - the text of reports ORION writes for a person to read.
 
 Stays in the code:
@@ -38,12 +38,29 @@ Stays in the code:
   CSV, scripts, markup);
 - names that are data: OpenFOAM keywords, field, solver and patch names, file names, keys of
   saved files, and text matched against any of these;
-- names saved in project files and matched later (history field names, quality check names,
-  setting names), so a project opens the same in any language. They are shown in English;
+- names saved in project files and matched later (history field names, quality check names), so
+  a project opens the same in any language. They are shown in English;
 - the diagnostics log (`tracing`), panics and assertion messages, which only a developer reads;
 - developer tools that are not the application (`spec-check`, `readme-status`, `stub-backend`,
   `example-pack`, `wiki`). The help wiki and the example cases are documentation with their own
   sources.
+
+## Names that are also keys
+
+Dock panels, option panels and their sections, commands and settings have English names that
+saved layouts, `options.csv`, `shortcuts.txt` and `settings.txt` use as keys. The code keeps the English literal, and `names.toml` holds what the
+window shows (`ui_text::name_shown`). A test fails when one of them has no entry.
+
+Setting values (`on`, `mm`, `Cd`) are typed and saved as written, so they stay as they are.
+
+A menu item or banner button picks its icon from the English words of its label
+(`ui_text::english_of`), so it keeps the icon in any language.
+
+## Not yet translatable
+
+The help pages and option help (`crates/app/help_topics.txt`, `option_help.txt`, `options.csv`)
+are resource files, but they are compiled in: a language folder does not replace them yet.
+Names saved in project files (listed above) also show in English in every language.
 
 ## The scan (UIX-41.1)
 

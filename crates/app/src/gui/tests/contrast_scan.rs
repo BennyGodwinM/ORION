@@ -392,7 +392,7 @@ fn scan_populated(mode: Mode) -> Vec<String> {
                 .with_keeps_running()
         };
         queue_stub_backends(&mut app, vec![backend]);
-        frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+        frames_until_visible(&ctx, &mut app, &[RUN_BUTTON.get()]);
         frame(
             &ctx,
             &mut app,

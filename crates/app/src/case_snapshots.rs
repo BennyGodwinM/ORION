@@ -85,7 +85,7 @@ pub fn decode_mesh(bytes: &[u8]) -> io::Result<TriangleMesh> {
     let header = bytes
         .get(..24)
         .filter(|h| &h[..8] == MESH_MAGIC)
-        .ok_or_else(|| bad("a stored geometry file is not a surface"))?;
+        .ok_or_else(|| bad(ui_text::tr!("case_snapshots.a_stored_geometry_file_is_not")))?;
     let n_vertices = u64::from_le_bytes(header[8..16].try_into().unwrap()) as usize;
     let n_triangles = u64::from_le_bytes(header[16..24].try_into().unwrap()) as usize;
     let expected = n_vertices
@@ -93,7 +93,9 @@ pub fn decode_mesh(bytes: &[u8]) -> io::Result<TriangleMesh> {
         .and_then(|v| n_triangles.checked_mul(12).and_then(|t| v.checked_add(t)))
         .and_then(|b| b.checked_add(24));
     if expected != Some(bytes.len()) {
-        return Err(bad("a stored geometry file has the wrong size"));
+        return Err(bad(ui_text::tr!(
+            "case_snapshots.a_stored_geometry_file_has_the"
+        )));
     }
     let floats = |range: &[u8]| -> Vec<f32> {
         let (chunks, _) = range.as_chunks::<4>();
@@ -188,12 +190,16 @@ pub fn set_path(root: &mut Value, path: &str, value: Value) -> Result<(), String
                 map.entry((*segment).to_string()).or_insert(Value::Null)
             }
             Value::Array(list) => {
-                let index: usize = segment
-                    .parse()
-                    .map_err(|_| format!("'{segment}' is not a list position in '{path}'"))?;
-                let slot = list
-                    .get_mut(index)
-                    .ok_or_else(|| format!("'{path}' is beyond the end of its list"))?;
+                let index: usize = segment.parse().map_err(|_| {
+                    ui_text::tr!(
+                        "case_snapshots.is_not_a_list_position_in",
+                        segment = segment,
+                        path = path
+                    )
+                })?;
+                let slot = list.get_mut(index).ok_or_else(|| {
+                    ui_text::tr!("case_snapshots.is_beyond_the_end_of_its", path = path)
+                })?;
                 if last {
                     *slot = value;
                     return Ok(());
@@ -207,7 +213,12 @@ pub fn set_path(root: &mut Value, path: &str, value: Value) -> Result<(), String
                     .entry((*segment).to_string())
                     .or_insert(Value::Null)
             }
-            _ => return Err(format!("'{path}' does not name a part of the case")),
+            _ => {
+                return Err(ui_text::tr!(
+                    "case_snapshots.does_not_name_a_part_of",
+                    path = path
+                ))
+            }
         };
         here = next;
     }
@@ -338,10 +349,11 @@ impl Snapshotter {
         }
         if let Some(warming) = self.warming.take() {
             if Arc::ptr_eq(&warming.mesh, mesh) {
-                let hash = warming
-                    .done
-                    .recv()
-                    .map_err(|_| bad("storing the geometry was cut short"))??;
+                let hash = warming.done.recv().map_err(|_| {
+                    bad(ui_text::tr!(
+                        "case_snapshots.storing_the_geometry_was_cut_short"
+                    ))
+                })??;
                 self.mesh_cache = Some((mesh.clone(), hash.clone()));
                 return Ok(hash);
             }
@@ -378,7 +390,9 @@ impl Snapshotter {
                 Some(Err(std::sync::mpsc::TryRecvError::Empty)) => Ok(false),
                 _ => {
                     self.warming = None;
-                    Err(bad("storing the geometry was cut short"))
+                    Err(bad(ui_text::tr!(
+                        "case_snapshots.storing_the_geometry_was_cut_short"
+                    )))
                 }
             };
         }
@@ -455,12 +469,17 @@ impl Snapshotter {
     /// open, so a damaged snapshot is refused, not applied.
     pub fn apply_inputs(&self, inputs: &Value, base: &ProjectState) -> io::Result<ProjectState> {
         fn part<T: serde::de::DeserializeOwned>(v: &Value, what: &str) -> io::Result<T> {
-            serde_json::from_value(v.clone())
-                .map_err(|e| bad(format!("a snapshot's {what} could not be read ({e})")))
+            serde_json::from_value(v.clone()).map_err(|e| {
+                bad(ui_text::tr!(
+                    "case_snapshots.a_snapshot_s_could_not_be",
+                    what = what,
+                    e = e
+                ))
+            })
         }
         let g = inputs
             .get("geometry")
-            .ok_or_else(|| bad("a snapshot holds no geometry"))?;
+            .ok_or_else(|| bad(ui_text::tr!("case_snapshots.a_snapshot_holds_no_geometry")))?;
         let field = |name: &str| g.get(name).cloned().unwrap_or(Value::Null);
         let mut state = base.clone();
         state.geometry.imported_mesh = match field("imported_mesh") {
@@ -469,7 +488,11 @@ impl Snapshotter {
                 let hash = reference
                     .get("blob")
                     .and_then(Value::as_str)
-                    .ok_or_else(|| bad("a snapshot names no geometry file"))?;
+                    .ok_or_else(|| {
+                        bad(ui_text::tr!(
+                            "case_snapshots.a_snapshot_names_no_geometry_file"
+                        ))
+                    })?;
                 // The surface the case holds already is the one the snapshot names: it is kept
                 // (shared, not read from the store and decoded again) — rolling back a change
                 // that is not a geometry change never touches the stored file.
@@ -489,39 +512,66 @@ impl Snapshotter {
                 })
             }
         };
-        state.geometry.imported_file_name = part(&field("imported_file_name"), "file name")?;
-        state.geometry.watertight_loop_count =
-            part(&field("watertight_loop_count"), "open-edge count")?;
-        state.geometry.repair_report = part(&field("repair_report"), "repair report")?;
-        state.geometry.wrap_report = part(&field("wrap_report"), "wrap report")?;
+        state.geometry.imported_file_name = part(
+            &field("imported_file_name"),
+            ui_text::tr!("case_snapshots.file_name"),
+        )?;
+        state.geometry.watertight_loop_count = part(
+            &field("watertight_loop_count"),
+            ui_text::tr!("case_snapshots.open_edge_count"),
+        )?;
+        state.geometry.repair_report = part(
+            &field("repair_report"),
+            ui_text::tr!("case_snapshots.repair_report"),
+        )?;
+        state.geometry.wrap_report = part(
+            &field("wrap_report"),
+            ui_text::tr!("case_snapshots.wrap_report"),
+        )?;
         state.geometry.patches = part(&field("patches"), "patches")?;
         state.geometry.domain = part(&field("domain"), "domain")?;
-        state.geometry.refinement_boxes = part(&field("refinement_boxes"), "refinement boxes")?;
-        state.geometry.material_point = part(&field("material_point"), "material point")?;
+        state.geometry.refinement_boxes = part(
+            &field("refinement_boxes"),
+            ui_text::tr!("case_snapshots.refinement_boxes"),
+        )?;
+        state.geometry.material_point = part(
+            &field("material_point"),
+            ui_text::tr!("case_snapshots.material_point"),
+        )?;
         state.mesh.mesh_settings = part(
             inputs.get("mesh_settings").unwrap_or(&Value::Null),
-            "mesh settings",
+            ui_text::tr!("case_snapshots.mesh_settings"),
         )?;
-        let case = inputs
-            .get("case_setup")
-            .ok_or_else(|| bad("a snapshot holds no Case Setup"))?;
+        let case = inputs.get("case_setup").ok_or_else(|| {
+            bad(ui_text::tr!(
+                "case_snapshots.a_snapshot_holds_no_case_setup"
+            ))
+        })?;
         state.case_setup.wizard = part(
             case.get("wizard").unwrap_or(&Value::Null),
-            "Case Setup values",
+            ui_text::tr!("case_snapshots.case_setup_values"),
         )?;
-        state.case_setup.chord_m =
-            part(case.get("chord_m").unwrap_or(&Value::Null), "chord length")?;
+        state.case_setup.chord_m = part(
+            case.get("chord_m").unwrap_or(&Value::Null),
+            ui_text::tr!("case_snapshots.chord_length"),
+        )?;
         // PHY-35: a snapshot made before the study parameters were kept leaves them as they are.
         if let Some(study) = inputs.get("study") {
             state.parameters = part(
                 study.get("parameters").unwrap_or(&Value::Null),
-                "study parameters",
+                ui_text::tr!("case_snapshots.study_parameters"),
             )?;
-            state.study_matrix = part(study.get("matrix").unwrap_or(&Value::Null), "study matrix")?;
+            state.study_matrix = part(
+                study.get("matrix").unwrap_or(&Value::Null),
+                ui_text::tr!("case_snapshots.study_matrix"),
+            )?;
         }
-        state
-            .validate()
-            .map_err(|e| bad(format!("a snapshot does not hold a valid case ({e})")))?;
+        state.validate().map_err(|e| {
+            bad(ui_text::tr!(
+                "case_snapshots.a_snapshot_does_not_hold_a",
+                e = e
+            ))
+        })?;
         Ok(state)
     }
 
@@ -548,19 +598,26 @@ impl Snapshotter {
     pub fn state_of(&self, n: u64) -> io::Result<Value> {
         let entry = self.store.read_entry(n)?;
         if entry.get("format").and_then(Value::as_u64) != Some(u64::from(FORMAT)) {
-            return Err(bad("a snapshot was written by another version"));
+            return Err(bad(ui_text::tr!(
+                "case_snapshots.a_snapshot_was_written_by_another"
+            )));
         }
         entry
             .get("state")
             .cloned()
-            .ok_or_else(|| bad("a snapshot holds no case"))
+            .ok_or_else(|| bad(ui_text::tr!("case_snapshots.a_snapshot_holds_no_case")))
     }
 
     pub fn load(&self, n: u64) -> io::Result<SnapshotFile> {
         let state = self.state_of(n)?;
         let ops = match self.store.read_delta(n) {
             Ok(delta) => serde_json::from_value(delta.get("ops").cloned().unwrap_or(json!([])))
-                .map_err(|e| bad(format!("a snapshot's writes could not be read ({e})")))?,
+                .map_err(|e| {
+                    bad(ui_text::tr!(
+                        "case_snapshots.a_snapshot_s_writes_could_not",
+                        e = e
+                    ))
+                })?,
             Err(e) if e.kind() == io::ErrorKind::NotFound => Vec::new(),
             Err(e) => return Err(e),
         };
@@ -689,16 +746,17 @@ impl Snapshotter {
     ) -> Result<ProjectState, String> {
         let entry = log
             .entry(id)
-            .ok_or_else(|| format!("there is no change #{id}"))?;
+            .ok_or_else(|| ui_text::tr!("case_snapshots.there_is_no_change", id = id))?;
         let number = entry
             .snapshot
             .as_deref()
             .and_then(snapshot_number)
-            .ok_or("no snapshot of the case was kept after this change")?;
+            .ok_or(ui_text::tr!("case_snapshots.no_snapshot_of_the_case_was"))?;
         let file = self.load(number).map_err(|e| e.to_string())?;
         if file.ops.is_empty() {
-            return Err(format!(
-                "change #{id} wrote nothing of its own: it was made in one step with a neighbouring change"
+            return Err(ui_text::tr!(
+                "case_snapshots.change_wrote_nothing_of_its_own",
+                id = id
             ));
         }
         let mut inputs = self.inputs(live).map_err(|e| e.to_string())?;

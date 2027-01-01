@@ -1,0 +1,7 @@
+the_folder_is_not_an_openfoam = "The folder is not an OpenFOAM case (it has no system or constant folder). Give the case folder."
+compress_case_no_compressed_time_folder = "compress-case: no compressed time-folder files. Nothing to expand."
+compress_case_compressed_file_s_on = "compress-case: {files} compressed file(s), {bytes} on disk, would be expanded. Nothing was changed. Add --apply to expand them."
+compress_case_expanded_file_s = "compress-case: expanded {files} file(s): {bytes_before} -> {bytes_after}"
+compress_case_nothing_to_compress_the = "compress-case: nothing to compress (the first and the latest time stay as they are, and small or already compressed files are skipped)."
+compress_case_file_s_in_time = "compress-case: {files} file(s) in {times} time folder(s) ({times2}), {plain_bytes} now, would be compressed. Nothing was changed. Add --apply to compress them."
+compress_case_compressed_file_s_saved = "compress-case: compressed {files} file(s): {bytes_before} -> {bytes_after} (saved {bytes_after2})"

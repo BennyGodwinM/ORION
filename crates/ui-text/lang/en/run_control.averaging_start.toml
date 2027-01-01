@@ -1,0 +1,5 @@
+only_samples_were_written_at_least = "only {n} samples were written; at least {MIN_SAMPLES} are needed to judge the start-up transient"
+the_samples_do_not_span_any = "the samples do not span any time"
+the_run_is_too_short_for = "the run is too short for its oscillation period to judge the start-up transient; run longer"
+the_second_half_of_the_run = "the second half of the run has too few samples to judge by"
+the_signal_is_still_drifting_in = "the signal is still drifting in the second half of the run; run longer before averaging"

@@ -46,49 +46,48 @@ pub struct InSituPlan {
 /// `Ok` when the plan can be written, else the problem and the fix.
 pub fn check(plan: &InSituPlan) -> Result<(), String> {
     if plan.slices.is_empty() {
-        return Err("No slice is chosen. Add at least one slice with a point and a normal.".into());
+        return Err(ui_text::tr!("case_writer.in_situ.no_slice_is_chosen_add_at").into());
     }
     if plan.fields.is_empty() {
-        return Err(
-            "No field is chosen. Name at least one field to sample (for example p, U).".into(),
-        );
+        return Err(ui_text::tr!("case_writer.in_situ.no_field_is_chosen_name_at").into());
     }
     if plan.every_steps == 0 {
-        return Err("The slice interval must be at least 1 step. Raise it.".into());
+        return Err(ui_text::tr!("case_writer.in_situ.the_slice_interval_must_be_at").into());
     }
     if plan.full_field_every == Some(0) {
-        return Err("The full-field interval must be at least 1 step. Raise it, or leave it out to write the full fields once, at the end.".into());
+        return Err(ui_text::tr!("case_writer.in_situ.the_full_field_interval_must_be").into());
     }
     for f in &plan.fields {
         if !is_valid_openfoam_word(f) {
-            return Err(format!(
-                "'{f}' is not a field name. Use letters, digits and underscores, like p or U."
+            return Err(ui_text::tr!(
+                "case_writer.in_situ.is_not_a_field_name_use",
+                f = f
             ));
         }
     }
     for (i, s) in plan.slices.iter().enumerate() {
         if !is_valid_openfoam_word(&s.name) {
-            return Err(format!(
-                "'{}' is not a slice name. Use letters, digits and underscores.",
-                s.name
+            return Err(ui_text::tr!(
+                "case_writer.in_situ.is_not_a_slice_name_use",
+                s = s.name
             ));
         }
         if plan.slices[..i].iter().any(|o| o.name == s.name) {
-            return Err(format!(
-                "The slice {} is listed twice. Give each slice its own name.",
-                s.name
+            return Err(ui_text::tr!(
+                "case_writer.in_situ.the_slice_is_listed_twice_give",
+                s = s.name
             ));
         }
         if s.point.iter().chain(&s.normal).any(|v| !v.is_finite()) {
-            return Err(format!(
-                "The slice {} has a value that is not a number. Correct it.",
-                s.name
+            return Err(ui_text::tr!(
+                "case_writer.in_situ.the_slice_has_a_value_that",
+                s = s.name
             ));
         }
         if s.normal.iter().all(|v| *v == 0.0) {
-            return Err(format!(
-                "The slice {} has a normal of 0 0 0. Give a direction, for example 0 0 1.",
-                s.name
+            return Err(ui_text::tr!(
+                "case_writer.in_situ.the_slice_has_a_normal_of",
+                s = s.name
             ));
         }
     }
@@ -125,6 +124,7 @@ fn entry_text(plan: &InSituPlan, saved: &[(String, Option<String>)]) -> String {
         "        fields          ({});\n",
         plan.fields.join(" ")
     ));
+    // not-ui-text: OpenFOAM dictionary.
     s.push_str("        surfaces\n        (\n");
     for sl in &plan.slices {
         s.push_str(&format!(
@@ -158,8 +158,9 @@ pub fn apply(control_dict: &str, plan: &InSituPlan) -> Result<String, String> {
         saved_settings(&text)
     } else {
         if functions_entry_names(&text).iter().any(|n| n == ENTRY) {
-            return Err(format!(
-                "controlDict already has an entry named {ENTRY} that ORION did not write. Rename or remove it, then try again."
+            return Err(ui_text::tr!(
+                "case_writer.in_situ.controldict_already_has_an_entry_named",
+                ENTRY = ENTRY
             ));
         }
         ["writeControl", "writeInterval", "purgeWrite"]
@@ -187,8 +188,7 @@ pub fn apply(control_dict: &str, plan: &InSituPlan) -> Result<String, String> {
         ),
         _ => {
             return Err(
-                "controlDict has no endTime and deltaT, so the end of the run cannot be found. Set them in Case Setup, or give --full-every."
-                    .into(),
+                ui_text::tr!("case_writer.in_situ.controldict_has_no_endtime_and_deltat").into(),
             )
         }
     };

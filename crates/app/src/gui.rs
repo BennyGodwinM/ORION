@@ -45,42 +45,42 @@ use std::time::Instant;
 
 /// Desktop conventions: File > Open Project… and its standard Windows shortcut.
 /// BAS-05/UIX-28: File > New Project… (Ctrl+N), the first File item.
-const NEW_PROJECT_MENU_TEXT: &str = "New Project…";
-const OPEN_PROJECT_MENU_TEXT: &str = "Open Project…";
+const NEW_PROJECT_MENU_TEXT: ui_text::Text = ui_text::text!("gui.new_project_menu_text");
+const OPEN_PROJECT_MENU_TEXT: ui_text::Text = ui_text::text!("gui.open_project_menu_text");
 const OPEN_PROJECT_ACCELERATOR: (Modifiers, Code) = (Modifiers::CONTROL, Code::KeyO);
 
 /// BAS-01 / BAS-02: File > Save (Ctrl+S) and File > Save As… (Ctrl+Shift+S), the standard
 /// Windows commands. Edits stay unsaved until Save.
-const SAVE_MENU_TEXT: &str = "Save";
+const SAVE_MENU_TEXT: ui_text::Text = ui_text::text!("gui.save_menu_text");
 const SAVE_ACCELERATOR: (Modifiers, Code) = (Modifiers::CONTROL, Code::KeyS);
-const SAVE_AS_MENU_TEXT: &str = "Save As…";
+const SAVE_AS_MENU_TEXT: ui_text::Text = ui_text::text!("gui.save_as_menu_text");
 /// The Geometry workspace's buttons for the same two commands (named for the project, so they
 /// are not confused with a dialog's own Save).
-const SAVE_PROJECT_BUTTON: &str = "Save Project";
-const SAVE_PROJECT_AS_BUTTON: &str = "Save Project As…";
+const SAVE_PROJECT_BUTTON: ui_text::Text = ui_text::text!("gui.save_project_button");
+const SAVE_PROJECT_AS_BUTTON: ui_text::Text = ui_text::text!("gui.save_project_as_button");
 const SAVE_AS_ACCELERATOR: (Modifiers, Code) =
     (Modifiers::CONTROL.union(Modifiers::SHIFT), Code::KeyS);
 
 /// Desktop conventions / TOR-05-7Bqk6Wh: File > Export Report… (Ctrl+E) — the same action as
 /// Post-Processing's "Export Report…" button.
-const EXPORT_REPORT_MENU_TEXT: &str = "Export Report…";
+const EXPORT_REPORT_MENU_TEXT: ui_text::Text = ui_text::text!("gui.export_report_menu_text");
 const EXPORT_REPORT_ACCELERATOR: (Modifiers, Code) = (Modifiers::CONTROL, Code::KeyE);
 
 /// Desktop conventions: Run > Run (F5) and Run > Stop (Shift+F5) — the standard Windows
 /// start/stop-debugging keys, for starting and stopping the solver.
-const RUN_MENU_TEXT: &str = "Run";
-const STOP_MENU_TEXT: &str = "Stop";
+const RUN_MENU_TEXT: ui_text::Text = ui_text::text!("gui.run_menu_text");
+const STOP_MENU_TEXT: ui_text::Text = ui_text::text!("gui.stop_menu_text");
 const RUN_ACCELERATOR: (Option<Modifiers>, Code) = (None, Code::F5);
 const STOP_ACCELERATOR: (Option<Modifiers>, Code) = (Some(Modifiers::SHIFT), Code::F5);
 
 /// TOR-01-pjmjYL8: File > Quit.
-const QUIT_MENU_TEXT: &str = "Quit";
+const QUIT_MENU_TEXT: ui_text::Text = ui_text::text!("gui.quit_menu_text");
 
 /// TOR-04-tELvvgt: File > Settings… — no accelerator (Windows has no standard one for
 /// Settings).
-const SETTINGS_MENU_TEXT: &str = "Settings…";
+const SETTINGS_MENU_TEXT: ui_text::Text = ui_text::text!("gui.settings_menu_text");
 /// PRJ-07: File > Export Case… writes a clean, portable copy of the project's case.
-const EXPORT_CASE_MENU_TEXT: &str = "Export Case…";
+const EXPORT_CASE_MENU_TEXT: ui_text::Text = ui_text::text!("gui.export_case_menu_text");
 
 /// The native menu bar plus the ids of its custom (non-predefined) items, whose clicks
 /// `MenuRouter` routes.
@@ -108,9 +108,9 @@ struct NativeMenu {
 }
 
 /// Issue #53: View > Reset Layout — puts every dock panel back where it starts.
-const RESET_LAYOUT_MENU_TEXT: &str = "Reset Layout";
+const RESET_LAYOUT_MENU_TEXT: ui_text::Text = ui_text::text!("gui.reset_layout_menu_text");
 /// UIX-26: View > Layouts… opens the built-in and named layouts.
-const LAYOUTS_MENU_TEXT: &str = "Layouts…";
+const LAYOUTS_MENU_TEXT: ui_text::Text = ui_text::text!("gui.layouts_menu_text");
 
 impl NativeMenu {
     /// UIX-27: shows the shortcuts now in force beside the menu items that have one (the
@@ -255,7 +255,7 @@ fn post_close_message(hwnd: isize) {
 fn build_native_menu_unlocked() -> NativeMenu {
     let menu = Menu::new();
 
-    let file_menu = Submenu::new("File", true);
+    let file_menu = Submenu::new(ui_text::tr!("gui.file"), true);
     let new_project_item = MenuItem::new(
         NEW_PROJECT_MENU_TEXT,
         true,
@@ -301,23 +301,27 @@ fn build_native_menu_unlocked() -> NativeMenu {
     let settings_item = MenuItem::new(SETTINGS_MENU_TEXT, true, None::<Accelerator>);
     let _ = file_menu.append(&settings_item);
     let _ = file_menu.append(&PredefinedMenuItem::separator());
-    let _ = file_menu.append(&PredefinedMenuItem::close_window(Some("Close")));
+    let _ = file_menu.append(&PredefinedMenuItem::close_window(Some(ui_text::tr!(
+        "gui.close"
+    ))));
     // Issue #50: not `PredefinedMenuItem::quit` — on Windows that only posts WM_QUIT, which
     // winit's event loop ignores, so the app kept running. A plain item, routed by
     // `handle_menu_event` to the same clean-exit path as File > Close.
     let quit_item = MenuItem::new(QUIT_MENU_TEXT, true, None::<Accelerator>);
     let _ = file_menu.append(&quit_item);
 
-    let edit_menu = Submenu::new("Edit", true);
-    let _ = edit_menu.append(&PredefinedMenuItem::undo(Some("Undo")));
-    let _ = edit_menu.append(&PredefinedMenuItem::redo(Some("Redo")));
+    let edit_menu = Submenu::new(ui_text::tr!("gui.edit"), true);
+    let _ = edit_menu.append(&PredefinedMenuItem::undo(Some(ui_text::tr!("gui.undo"))));
+    let _ = edit_menu.append(&PredefinedMenuItem::redo(Some(ui_text::tr!("gui.redo"))));
     let _ = edit_menu.append(&PredefinedMenuItem::separator());
-    let _ = edit_menu.append(&PredefinedMenuItem::cut(Some("Cut")));
-    let _ = edit_menu.append(&PredefinedMenuItem::copy(Some("Copy")));
-    let _ = edit_menu.append(&PredefinedMenuItem::paste(Some("Paste")));
-    let _ = edit_menu.append(&PredefinedMenuItem::select_all(Some("Select All")));
+    let _ = edit_menu.append(&PredefinedMenuItem::cut(Some(ui_text::tr!("gui.cut"))));
+    let _ = edit_menu.append(&PredefinedMenuItem::copy(Some(ui_text::tr!("gui.copy"))));
+    let _ = edit_menu.append(&PredefinedMenuItem::paste(Some(ui_text::tr!("gui.paste"))));
+    let _ = edit_menu.append(&PredefinedMenuItem::select_all(Some(ui_text::tr!(
+        "gui.select_all"
+    ))));
 
-    let view_menu = Submenu::new("View", true);
+    let view_menu = Submenu::new(ui_text::tr!("gui.view"), true);
     let reset_layout_item = MenuItem::new(RESET_LAYOUT_MENU_TEXT, true, None::<Accelerator>);
     let _ = view_menu.append(&reset_layout_item);
     let layouts_item = MenuItem::new(LAYOUTS_MENU_TEXT, true, None::<Accelerator>);
@@ -325,7 +329,7 @@ fn build_native_menu_unlocked() -> NativeMenu {
     let compact_item = MenuItem::new(COMPACT_TOOLBAR_MENU_TEXT, true, None::<Accelerator>);
     let _ = view_menu.append(&compact_item);
 
-    let run_menu = Submenu::new("Run", true);
+    let run_menu = Submenu::new(ui_text::tr!("gui.run_menu_text"), true);
     let run_item = MenuItem::new(
         RUN_MENU_TEXT,
         true,
@@ -339,13 +343,19 @@ fn build_native_menu_unlocked() -> NativeMenu {
     let _ = run_menu.append(&run_item);
     let _ = run_menu.append(&stop_item);
 
-    let window_menu = Submenu::new("Window", true);
-    let _ = window_menu.append(&PredefinedMenuItem::minimize(Some("Minimize")));
+    let window_menu = Submenu::new(ui_text::tr!("gui.window"), true);
+    let _ = window_menu.append(&PredefinedMenuItem::minimize(Some(ui_text::tr!(
+        "gui.minimize"
+    ))));
 
-    let help_menu = Submenu::new("Help", true);
-    let help_item = MenuItem::new("ORION Help", true, Some(Accelerator::new(None, Code::F1)));
+    let help_menu = Submenu::new(ui_text::tr!("gui.help"), true);
+    let help_item = MenuItem::new(
+        ui_text::tr!("gui.orion_help"),
+        true,
+        Some(Accelerator::new(None, Code::F1)),
+    );
     let _ = help_menu.append(&help_item);
-    let about_item = MenuItem::new("About ORION", true, None::<Accelerator>);
+    let about_item = MenuItem::new(ui_text::tr!("gui.about_orion"), true, None::<Accelerator>);
     let _ = help_menu.append(&about_item);
 
     let _ = menu.append(&file_menu);
@@ -470,20 +480,20 @@ const WORKFLOW_KEYS: [egui::Key; 6] = [
 ];
 
 /// UIX-32: View > Compact Toolbar switches the workflow bar to icons only.
-const COMPACT_TOOLBAR_MENU_TEXT: &str = "Compact Toolbar";
+const COMPACT_TOOLBAR_MENU_TEXT: ui_text::Text = ui_text::text!("gui.compact_toolbar_menu_text");
 
 /// The heading of the optional tools at the bottom of Case Setup.
-const ADDON_TOOLS_HEADING: &str = "Studies and add-on tools (optional)";
+const ADDON_TOOLS_HEADING: ui_text::Text = ui_text::text!("gui.addon_tools_heading");
 /// What is inside it, so nobody has to open it to find out.
-const ADDON_TOOLS_NOTE: &str = "Not needed for a single case. Vary parameters across many cases (Study), track droplets, set up pipe flow, or write an advanced physics template.";
+const ADDON_TOOLS_NOTE: ui_text::Text = ui_text::text!("gui.addon_tools_note");
 
-const WORKFLOW_TABS: [&str; 6] = [
-    "Geometry",
-    "Mesh",
-    "Case Setup",
-    "Run & Monitor",
-    "Post-Processing",
-    "History & Trust",
+const WORKFLOW_TABS: [ui_text::Text; 6] = [
+    ui_text::text!("gui.geometry"),
+    ui_text::text!("gui.mesh"),
+    ui_text::text!("gui.case_setup"),
+    ui_text::text!("gui.run_monitor"),
+    ui_text::text!("gui.post_processing"),
+    ui_text::text!("gui.history_trust"),
 ];
 
 /// Persisted across relaunches in the app's own crash-safe state file (`state_file`,
@@ -545,6 +555,7 @@ struct PersistedState {
     tour_done: bool,
 }
 
+// not-ui-text-block: dock tab names saved in the layout
 /// The panels of the Geometry Workspace's dock (each exactly once in a usable layout).
 const DOCK_PANELS: [&str; 4] = ["3D Viewport", "Model Tree", "Properties", "Log"];
 
@@ -703,10 +714,9 @@ fn migrate_legacy_project(dir: &Path, name: &str) -> Result<(), ErrorBanner> {
         Err(e) => {
             tracing::error!("the project file could not be backed up: {e}");
             return Err(ErrorBanner::new(
-                format!("Could not open project '{name}': its backup before updating failed."),
-                "Free disk space or make the project folder writable, then open it again. \
-                 Nothing was changed.",
-                "Dismiss",
+                ui_text::tr!("gui.could_not_open_project_its_backup", name = name),
+                ui_text::tr!("gui.free_disk_space_or_make_the"),
+                ui_text::tr!("gui.dismiss"),
             ));
         }
     }
@@ -1135,6 +1145,7 @@ pub enum ExecutionBackend {
     Stub,
 }
 
+// not-ui-text-block: solver log lines of the test backend
 /// ARC-06: the test backend's solver — a short steady run whose residuals fall below the
 /// convergence criterion, then a clean exit.
 fn stub_solver_backend() -> stub_backend::StubBackend {
@@ -1179,7 +1190,7 @@ fn open_in_notepad(path: &Path) -> std::io::Result<()> {
         let _ = path;
         Err(std::io::Error::new(
             std::io::ErrorKind::Unsupported,
-            "opening a log needs Windows",
+            ui_text::tr!("gui.opening_a_log_needs_windows"),
         ))
     }
 }
@@ -1196,7 +1207,7 @@ thread_local! {
 fn save_as_dialog(default_name: &str) -> Option<PathBuf> {
     let (filter_name, extensions) = project_open_filter();
     rfd::FileDialog::new()
-        .set_title("Save Project As")
+        .set_title(ui_text::tr!("gui.save_project_as"))
         .add_filter(filter_name, extensions)
         .set_file_name(default_name)
         .save_file()
@@ -1208,10 +1219,10 @@ type CaseImportResult = std::sync::mpsc::Receiver<Result<crate::case_import::Imp
 /// PRJ-06: the native folder pickers of File > Import OpenFOAM Case….
 fn import_case_dialog() -> Option<(PathBuf, PathBuf)> {
     let case = rfd::FileDialog::new()
-        .set_title("Choose the OpenFOAM case folder to import")
+        .set_title(ui_text::tr!("gui.choose_the_openfoam_case_folder_to"))
         .pick_folder()?;
     let into = rfd::FileDialog::new()
-        .set_title("Choose the folder for the new project")
+        .set_title(ui_text::tr!("gui.choose_the_folder_for_the_new"))
         .pick_folder()?;
     Some((case, into))
 }
@@ -1220,7 +1231,7 @@ fn import_case_dialog() -> Option<(PathBuf, PathBuf)> {
 /// folder named `default_name` inside the chosen one.
 fn export_case_dialog(default_name: &str) -> Option<PathBuf> {
     rfd::FileDialog::new()
-        .set_title("Export case to folder")
+        .set_title(ui_text::tr!("gui.export_case_to_folder"))
         .pick_folder()
         .map(|parent| {
             let mut dest = parent.join(default_name);
@@ -1238,26 +1249,26 @@ fn export_case_dialog(default_name: &str) -> Option<PathBuf> {
 fn save_report_dialog(default_name: &str) -> Option<PathBuf> {
     rfd::FileDialog::new()
         .set_file_name(default_name)
-        .add_filter("PDF report", &["pdf"])
-        .add_filter("Text report", &["txt"])
+        .add_filter(ui_text::tr!("gui.pdf_report"), &["pdf"])
+        .add_filter(ui_text::tr!("gui.text_report"), &["txt"])
         .save_file()
 }
 
 /// PST-05: the native Save dialog for a Plot Over Line CSV.
 fn save_line_csv_dialog(default_name: &str) -> Option<PathBuf> {
     rfd::FileDialog::new()
-        .set_title("Export line")
+        .set_title(ui_text::tr!("gui.export_line"))
         .set_file_name(default_name)
-        .add_filter("CSV (comma-separated values)", &["csv"])
+        .add_filter(ui_text::tr!("gui.csv_comma_separated_values"), &["csv"])
         .save_file()
 }
 
 /// PST-13: the native Save dialog for the VTK export, filtered to `.vtu`.
 fn save_vtk_dialog(default_name: &str) -> Option<PathBuf> {
     rfd::FileDialog::new()
-        .set_title("Export VTK")
+        .set_title(ui_text::tr!("gui.export_vtk"))
         .set_file_name(default_name)
-        .add_filter("VTK unstructured grid (ParaView)", &["vtu"])
+        .add_filter(ui_text::tr!("gui.vtk_unstructured_grid_paraview"), &["vtu"])
         .save_file()
 }
 
@@ -1265,7 +1276,7 @@ fn save_vtk_dialog(default_name: &str) -> Option<PathBuf> {
 fn save_cgns_dialog(default_name: &str) -> Option<PathBuf> {
     let (name, extensions) = crate::mesh_export::CGNS_FILTER;
     rfd::FileDialog::new()
-        .set_title("Export CGNS")
+        .set_title(ui_text::tr!("gui.export_cgns"))
         .set_file_name(default_name)
         .add_filter(name, extensions)
         .save_file()
@@ -1277,7 +1288,7 @@ fn save_mesh_dialog(default_name: &str) -> Option<PathBuf> {
     let (vtk_name, vtk) = crate::mesh_export::VTK_FILTER;
     let (cgns_name, cgns) = crate::mesh_export::CGNS_FILTER;
     rfd::FileDialog::new()
-        .set_title("Export mesh")
+        .set_title(ui_text::tr!("gui.export_mesh"))
         .set_file_name(default_name)
         .add_filter(gmsh_name, gmsh)
         .add_filter(vtk_name, vtk)
@@ -1288,50 +1299,58 @@ fn save_mesh_dialog(default_name: &str) -> Option<PathBuf> {
 /// PST-13: the native Save dialog for the 3D view image, filtered to `.png`.
 fn save_image_dialog(default_name: &str) -> Option<PathBuf> {
     rfd::FileDialog::new()
-        .set_title("Export image")
+        .set_title(ui_text::tr!("gui.export_image"))
         .set_file_name(default_name)
-        .add_filter("PNG image", &["png"])
+        .add_filter(ui_text::tr!("gui.png_image"), &["png"])
         .save_file()
 }
 
 /// PST-13: the native Save dialog for the cell values CSV.
 fn save_cell_values_csv_dialog(default_name: &str) -> Option<PathBuf> {
     rfd::FileDialog::new()
-        .set_title("Export cell values")
+        .set_title(ui_text::tr!("gui.export_cell_values"))
         .set_file_name(default_name)
-        .add_filter("CSV (comma-separated values)", &["csv"])
+        .add_filter(ui_text::tr!("gui.csv_comma_separated_values"), &["csv"])
         .save_file()
 }
 
 /// PHY-28: the native Save dialog for the study's cases table, filtered to CSV files.
 fn save_cases_csv_dialog(default_name: &str) -> Option<PathBuf> {
     rfd::FileDialog::new()
-        .set_title("Export study cases")
+        .set_title(ui_text::tr!("gui.export_study_cases"))
         .set_file_name(default_name)
-        .add_filter("CSV (comma-separated values)", &["csv"])
+        .add_filter(ui_text::tr!("gui.csv_comma_separated_values"), &["csv"])
         .save_file()
 }
 
 /// INT-06: the native Save (or Open) dialog for a case setup text file, filtered to TOML.
 fn theme_file_dialog(default_name: &str, save: bool) -> Option<PathBuf> {
     let dialog = rfd::FileDialog::new()
-        .add_filter("ORION theme file (text)", &["txt", "theme"])
+        .add_filter(ui_text::tr!("gui.orion_theme_file_text"), &["txt", "theme"])
         .set_file_name(default_name);
     if save {
-        dialog.set_title("Export theme").save_file()
+        dialog
+            .set_title(ui_text::tr!("gui.export_theme"))
+            .save_file()
     } else {
-        dialog.set_title("Import theme").pick_file()
+        dialog
+            .set_title(ui_text::tr!("gui.import_theme"))
+            .pick_file()
     }
 }
 
 fn setup_file_dialog(default_name: &str, save: bool) -> Option<PathBuf> {
     let dialog = rfd::FileDialog::new()
-        .add_filter("ORION case setup (TOML)", &["toml"])
+        .add_filter(ui_text::tr!("gui.orion_case_setup_toml"), &["toml"])
         .set_file_name(default_name);
     if save {
-        dialog.set_title("Export case setup").save_file()
+        dialog
+            .set_title(ui_text::tr!("gui.export_case_setup"))
+            .save_file()
     } else {
-        dialog.set_title("Import case setup").pick_file()
+        dialog
+            .set_title(ui_text::tr!("gui.import_case_setup"))
+            .pick_file()
     }
 }
 
@@ -1344,8 +1363,8 @@ pub(crate) fn known_problem_banner(dir: &Path, name: &str) -> Option<ErrorBanner
             tracing::error!("{e}");
             return Some(ErrorBanner::new(
                 e,
-                "Reinstall ORION, then open the project again.",
-                "Dismiss",
+                ui_text::tr!("gui.reinstall_orion_then_open_the_project"),
+                ui_text::tr!("gui.dismiss"),
             ));
         }
     };
@@ -1353,9 +1372,8 @@ pub(crate) fn known_problem_banner(dir: &Path, name: &str) -> Option<ErrorBanner
     (!warnings.is_empty()).then(|| {
         ErrorBanner::new(
             warnings.join(" "),
-            "Repeat the affected runs with a version that has the fix, or apply the workaround, \
-             before relying on these results.",
-            "Dismiss",
+            ui_text::tr!("gui.repeat_the_affected_runs_with_a"),
+            ui_text::tr!("gui.dismiss"),
         )
     })
 }
@@ -1363,9 +1381,9 @@ pub(crate) fn known_problem_banner(dir: &Path, name: &str) -> Option<ErrorBanner
 /// MIL-01: the native Save dialog for the V&V report, filtered to Markdown.
 fn save_vv_report_dialog(default_name: &str) -> Option<PathBuf> {
     rfd::FileDialog::new()
-        .set_title("Export V&V report")
+        .set_title(ui_text::tr!("gui.export_v_v_report"))
         .set_file_name(default_name)
-        .add_filter("Markdown", &["md"])
+        .add_filter(ui_text::tr!("gui.markdown"), &["md"])
         .save_file()
 }
 
@@ -1373,7 +1391,7 @@ fn save_vv_report_dialog(default_name: &str) -> Option<PathBuf> {
 fn open_study_csv_dialog(title: &str) -> Option<PathBuf> {
     rfd::FileDialog::new()
         .set_title(title)
-        .add_filter("CSV (comma-separated values)", &["csv"])
+        .add_filter(ui_text::tr!("gui.csv_comma_separated_values"), &["csv"])
         .pick_file()
 }
 
@@ -1411,6 +1429,7 @@ fn dock_style(
     dock_style
 }
 
+// not-ui-text-block: dock tab names saved in the layout
 fn default_dock_layout() -> DockState<String> {
     let mut state = DockState::new(vec!["3D Viewport".to_string()]);
     let surface = state.main_surface_mut();
@@ -1431,7 +1450,7 @@ impl<'a> TabViewer for GeometryDockViewer<'a> {
     type Tab = String;
 
     fn title(&mut self, tab: &mut Self::Tab) -> egui::WidgetText {
-        tab.clone().into()
+        ui_text::name_shown(tab).into()
     }
 
     /// UIX-06 / UIX-26: a panel's tab and its close button say what they do, and a right-click
@@ -1439,11 +1458,11 @@ impl<'a> TabViewer for GeometryDockViewer<'a> {
     /// (`tab_context_menus(false)`), whose entries take no hover text.
     fn on_tab_button(&mut self, tab: &mut Self::Tab, response: &egui::Response) {
         use egui::accesskit::Role;
-        crate::widgets::a11y::name_control(response, Role::Tab, tab);
+        crate::widgets::a11y::name_control(response, Role::Tab, ui_text::name_shown(tab));
         let close_id = response.id.with("close-button");
         response.ctx.accesskit_node_builder(close_id, |node| {
             node.set_role(Role::Button);
-            node.set_name(format!("Close {tab}"));
+            node.set_name(ui_text::tr!("gui.close_2", tab = ui_text::name_shown(tab)));
         });
         // egui_dock puts the close button in the square at the tab's right end.
         let close_from = response.rect.right() - response.rect.height();
@@ -1471,39 +1490,39 @@ impl<'a> TabViewer for GeometryDockViewer<'a> {
             Icon::Close,
             egui::Rect::from_center_size(centre, egui::Vec2::splat(tool_button::ICON_SIZE)),
             color,
-            "Close",
+            ui_text::tr!("gui.close"),
         );
         if on_close {
             egui::show_tooltip_text(
                 &response.ctx,
                 response.layer_id,
                 response.id.with("close-hint"),
-                "Hide this panel; View > Layouts shows it again",
+                ui_text::tr!("gui.hide_this_panel_view_layouts_shows"),
             );
         } else {
             response
                 .clone()
-                .on_hover_text("Show this panel; drag to move it, right-click for more");
+                .on_hover_text(ui_text::tr!("gui.show_this_panel_drag_to_move"));
         }
         // A panel outside the main surface is drawn in a window above the background.
         let floating = response.layer_id.order != egui::Order::Background;
         response.context_menu(|ui| {
             let choice = if floating {
                 (
-                    "Dock panel",
-                    "Put this panel back in the main window",
+                    ui_text::tr!("gui.dock_panel"),
+                    ui_text::tr!("gui.put_this_panel_back_in_the"),
                     layouts::PanelAction::Dock,
                 )
             } else {
                 (
-                    "Float panel",
-                    "Move this panel into a window of its own",
+                    ui_text::tr!("gui.float_panel"),
+                    ui_text::tr!("gui.move_this_panel_into_a_window"),
                     layouts::PanelAction::Float,
                 )
             };
             let hide = (
-                "Hide panel",
-                "Close this panel; View > Layouts shows it again",
+                ui_text::tr!("gui.hide_panel"),
+                ui_text::tr!("gui.close_this_panel_view_layouts_shows"),
                 layouts::PanelAction::Hide,
             );
             for (label, hint, action) in [choice, hide] {
@@ -1541,7 +1560,7 @@ impl<'a> TabViewer for GeometryDockViewer<'a> {
                     });
             }
             "Properties" => {
-                ui.label("No selection.");
+                ui.label(ui_text::tr!("gui.no_selection"));
             }
             "Log" => {
                 // Issue #53: the application's own log lines (what it writes to stderr), newest
@@ -1549,7 +1568,7 @@ impl<'a> TabViewer for GeometryDockViewer<'a> {
                 // Issue #125: sized by the line count; only the rows on screen are copied.
                 let line_count = crate::logging::recent_line_count();
                 if line_count == 0 {
-                    ui.label("ORION log output appears here.");
+                    ui.label(ui_text::tr!("gui.orion_log_output_appears_here"));
                 } else {
                     let row_height = ui.text_style_height(&egui::TextStyle::Monospace);
                     egui::ScrollArea::vertical()
@@ -1869,12 +1888,12 @@ impl OrionApp {
             cell_csv_dialog: Box::new(save_cell_values_csv_dialog),
             compare_dialog: Box::new(|_| {
                 rfd::FileDialog::new()
-                    .set_title("Compare with another run (case folder)")
+                    .set_title(ui_text::tr!("gui.compare_with_another_run_case_folder"))
                     .pick_folder()
             }),
             animation_dialog: Box::new(|_| {
                 rfd::FileDialog::new()
-                    .set_title("Animation frames (choose or create a folder)")
+                    .set_title(ui_text::tr!("gui.animation_frames_choose_or_create_a"))
                     .pick_folder()
             }),
             setup_file_save_dialog: Box::new(|name| setup_file_dialog(name, true)),
@@ -1883,9 +1902,9 @@ impl OrionApp {
             chemkin_load: None,
             design_point_dialog: Box::new(|name| {
                 rfd::FileDialog::new()
-                    .add_filter("Design point (JSON)", &["json"])
+                    .add_filter(ui_text::tr!("gui.design_point_json"), &["json"])
                     .set_file_name(name)
-                    .set_title("Import design point")
+                    .set_title(ui_text::tr!("gui.import_design_point"))
                     .pick_file()
             }),
             marking: Default::default(),
@@ -1899,12 +1918,12 @@ impl OrionApp {
             run_queue: Default::default(),
             queue_folder_dialog: Box::new(|| {
                 rfd::FileDialog::new()
-                    .set_title("Choose a case folder to queue")
+                    .set_title(ui_text::tr!("gui.choose_a_case_folder_to_queue"))
                     .pick_folder()
             }),
             map_source_dialog: Box::new(|| {
                 rfd::FileDialog::new()
-                    .set_title("Choose the previous case to map the initial fields from")
+                    .set_title(ui_text::tr!("gui.choose_the_previous_case_to_map"))
                     .pick_folder()
             }),
             queue_backend: std::sync::Arc::new(|installation| {
@@ -2225,34 +2244,38 @@ impl OrionApp {
         use crate::command_palette::CommandId as C;
         let items = [
             (
-                "New project",
+                ui_text::tr!("gui.new_project"),
                 C::NewProject,
-                "Start a new project, empty or from a template",
+                ui_text::tr!("gui.start_a_new_project_empty_or"),
             ),
             (
-                "Open project",
+                ui_text::tr!("gui.open_project"),
                 C::OpenProject,
-                "Choose a saved project and open it",
+                ui_text::tr!("gui.choose_a_saved_project_and_open"),
             ),
-            ("Save", C::Save, "Write the project to its folder"),
             (
-                "Save as",
+                ui_text::tr!("gui.save_menu_text"),
+                C::Save,
+                ui_text::tr!("gui.write_the_project_to_its_folder"),
+            ),
+            (
+                ui_text::tr!("gui.save_as"),
                 C::SaveAs,
-                "Copy the project to another folder and work there",
+                ui_text::tr!("gui.copy_the_project_to_another_folder"),
             ),
             (
-                "Import geometry",
+                ui_text::tr!("gui.import_geometry"),
                 C::ImportGeometry,
-                "Read a geometry file into the project",
+                ui_text::tr!("gui.read_a_geometry_file_into_the"),
             ),
             (
-                "Export case",
+                ui_text::tr!("gui.export_case"),
                 C::ExportCase,
-                "Copy the OpenFOAM case to a folder you choose",
+                ui_text::tr!("gui.copy_the_openfoam_case_to_a"),
             ),
         ];
         let mut chosen = None;
-        let menu = ui.menu_button("Project", |ui| {
+        let menu = ui.menu_button(ui_text::tr!("gui.project"), |ui| {
             for (label, id, hint) in items {
                 let why = self.palette_unavailable(id);
                 let shortcut = self
@@ -2282,7 +2305,7 @@ impl OrionApp {
             }
         });
         menu.response
-            .on_hover_text("Start, open or save a project, or import a geometry");
+            .on_hover_text(ui_text::tr!("gui.start_open_or_save_a_project"));
         if let Some(id) = chosen {
             self.run_palette_command(id, ctx);
         }
@@ -2305,38 +2328,45 @@ impl OrionApp {
     /// The tab the next-step button opens, and a generic sentence for it.
     fn next_step_buttons(&self) -> NextStep {
         use crate::workflow_state::StepState;
-        const HINTS: [&str; 5] = [
-            "Import a geometry file, then check it for open edges.",
-            "Choose the mesh resolution and generate the mesh.",
-            "Answer the physics questions and write the case.",
-            "Start the run and watch the residuals fall.",
-            "Open the results and check the fields.",
+        const HINTS: [ui_text::Text; 5] = [
+            ui_text::text!("gui.import_a_geometry_file_then_check"),
+            ui_text::text!("gui.choose_the_mesh_resolution_and_generate"),
+            ui_text::text!("gui.answer_the_physics_questions_and_write"),
+            ui_text::text!("gui.start_the_run_and_watch_the"),
+            ui_text::text!("gui.open_the_results_and_check_the"),
         ];
         let states = self.workflow_states();
         let tab = self.active_tab;
         if tab >= 5 {
             return NextStep {
-                message: "History & Trust keeps every change, run and credibility record.".into(),
+                message: ui_text::tr!("gui.history_trust_keeps_every_change_run").into(),
                 button: None,
             };
         }
         if states[tab] == StepState::Complete && tab + 1 < 5 && self.tab_enabled(tab + 1) {
             return NextStep {
-                message: format!("{} is complete. {}", WORKFLOW_TABS[tab], HINTS[tab + 1]),
-                button: Some((tab + 1, format!("Next: {}", WORKFLOW_TABS[tab + 1]))),
+                message: ui_text::tr!(
+                    "gui.is_complete",
+                    tab = WORKFLOW_TABS[tab],
+                    tab2 = HINTS[tab + 1]
+                ),
+                button: Some((
+                    tab + 1,
+                    ui_text::tr!("gui.next", tab = WORKFLOW_TABS[tab + 1]),
+                )),
             };
         }
         let first_open = (0..5).find(|i| states[*i] != StepState::Complete);
         if let Some(i) = first_open.filter(|i| *i != tab && self.tab_enabled(*i)) {
             return NextStep {
-                message: format!("Next: {}", HINTS[i]),
-                button: Some((i, format!("Go to {}", WORKFLOW_TABS[i]))),
+                message: ui_text::tr!("gui.next_2", i = HINTS[i]),
+                button: Some((i, ui_text::tr!("gui.go_to", i = WORKFLOW_TABS[i]))),
             };
         }
         let message = if states[tab] == StepState::HasErrors {
-            format!(
-                "{} has errors. Fix them before you go on.",
-                WORKFLOW_TABS[tab]
+            ui_text::tr!(
+                "gui.has_errors_fix_them_before_you",
+                tab = WORKFLOW_TABS[tab]
             )
         } else {
             HINTS[tab].to_string()
@@ -2622,20 +2652,21 @@ impl OrionApp {
             .display_of(crate::keymap::Bound::Command(direction.command()))
             .unwrap_or_else(|| direction.shortcut().to_string());
         let busy = if self.mesh.state == MeshScreenState::Loading {
-            Some("meshing is running")
+            Some(ui_text::tr!("gui.meshing_is_running"))
         } else if self.run_monitoring.is_running() {
-            Some("the solver is running")
+            Some(ui_text::tr!("gui.the_solver_is_running"))
         } else {
             None
         };
         let refuse_busy = |busy: &str| {
             ErrorBanner::new(
-                format!(
-                    "Cannot {verb} while {busy}: this step depends on the case files, and the \
-                     run is using them."
+                ui_text::tr!(
+                    "gui.cannot_while_this_step_depends_on",
+                    verb = verb,
+                    busy = busy
                 ),
-                format!("Wait for it to finish or stop it, then press {shortcut} again."),
-                "Dismiss",
+                ui_text::tr!("gui.wait_for_it_to_finish_or", shortcut = shortcut),
+                ui_text::tr!("gui.dismiss"),
             )
         };
         // The mesh check reads constant/polyMesh: never while a mesher may be half-way through
@@ -2643,19 +2674,15 @@ impl OrionApp {
         // project saved before issue #57) has no mesh to check, so the check is skipped.
         let checks_mesh = target.mesh.last_outcome.is_some() && target.mesh.disk_stamp.is_some();
         if checks_mesh && self.mesh.state == MeshScreenState::Loading {
-            return Err(refuse_busy("meshing is running"));
+            return Err(refuse_busy(ui_text::tr!("gui.meshing_is_running")));
         }
         if checks_mesh {
             if let Some(stamp) = target.mesh.disk_stamp {
                 if crate::case_files::mesh_stamp(&case_dir) != stamp {
                     return Err(ErrorBanner::new(
-                        format!(
-                            "Cannot {verb}: the mesh on disk is from a different mesh run than \
-                             the one this step shows, and {verb} cannot bring a mesh back."
-                        ),
-                        "To use other mesh settings, change them on the Mesh Workspace \
-                         and click Re-mesh.",
-                        "Dismiss",
+                        ui_text::tr!("gui.cannot_the_mesh_on_disk_is", verb = verb),
+                        ui_text::tr!("gui.to_use_other_mesh_settings_change"),
+                        ui_text::tr!("gui.dismiss"),
                     ));
                 }
             }
@@ -2676,15 +2703,14 @@ impl OrionApp {
         };
         if !edited.is_empty() {
             return Err(ErrorBanner::new(
-                format!(
-                    "Cannot {verb}: this step needs the Case Setup files written again, and {} \
-                     changed outside ORION since it last wrote {}.",
-                    edited.join(", "),
-                    if edited.len() == 1 { "it" } else { "them" }
+                ui_text::tr!(
+                    "gui.cannot_this_step_needs_the_case",
+                    verb = verb,
+                    edited = edited.join(", "),
+                    else_value = if edited.len() == 1 { "it" } else { "them" }
                 ),
-                "To keep that edit, leave the case as it is. To replace it with the Case Setup \
-                 values, click Solve on Case Setup.",
-                "Dismiss",
+                ui_text::tr!("gui.to_keep_that_edit_leave_the"),
+                ui_text::tr!("gui.dismiss"),
             ));
         }
         // All-or-nothing: `write_case` writes the files one by one, so a failure part-way puts
@@ -2706,30 +2732,30 @@ impl OrionApp {
                     .into_iter()
                     .next()
                     .map(|e| e.message)
-                    .unwrap_or_else(|| "the case could not be written".to_string());
+                    .unwrap_or_else(|| {
+                        ui_text::tr!("gui.the_case_could_not_be_written").to_string()
+                    });
                 let restored = if not_restored.is_empty() {
-                    "Every file was put back as it was.".to_string()
+                    ui_text::tr!("gui.every_file_was_put_back_as").to_string()
                 } else {
                     tracing::error!(
                         "{verb}: {} file(s) could not be put back",
                         not_restored.len()
                     );
-                    format!(
-                        "{} could not be put back: click Solve on Case Setup to write \
-                         the case again.",
-                        not_restored.len()
+                    ui_text::tr!(
+                        "gui.could_not_be_put_back_click",
+                        not_restored = not_restored.len()
                     )
                 };
                 Err(ErrorBanner::new(
-                    format!(
-                        "Cannot {verb}: the case files for that step could not be written again \
-                         ({reason}). {restored}"
+                    ui_text::tr!(
+                        "gui.cannot_the_case_files_for_that",
+                        verb = verb,
+                        reason = reason,
+                        restored = restored
                     ),
-                    format!(
-                        "Fix the problem named above, then press {shortcut} again; or click \
-                         Solve on Case Setup."
-                    ),
-                    "Dismiss",
+                    ui_text::tr!("gui.fix_the_problem_named_above_then", shortcut = shortcut),
+                    ui_text::tr!("gui.dismiss"),
                 ))
             }
         }
@@ -2975,13 +3001,9 @@ impl OrionApp {
     fn snapshots_not_kept(&mut self, error: &std::io::Error) {
         tracing::error!("snapshots could not be kept: {error}");
         self.project_banner = Some(ErrorBanner::new(
-            format!(
-                "The change history was written, but a snapshot of the case could not be kept \
-                    ({error}). The newest change cannot be rolled back to or suppressed."
-            ),
-            "Check the project folder is writable and the disk is not full; later changes keep \
-             their snapshots once it is.",
-            "Dismiss",
+            ui_text::tr!("gui.the_change_history_was_written_but", error = error),
+            ui_text::tr!("gui.check_the_project_folder_is_writable"),
+            ui_text::tr!("gui.dismiss"),
         ));
     }
 
@@ -3073,7 +3095,9 @@ impl OrionApp {
         self.show_write_reports(reports);
         if save_failed {
             self.deferred_save = Some(state);
-            return Err(std::io::Error::other("the project could not be saved"));
+            return Err(std::io::Error::other(ui_text::tr!(
+                "gui.the_project_could_not_be_saved"
+            )));
         }
         self.history_hold = false;
         let marker = if entries.is_empty() {
@@ -3088,12 +3112,7 @@ impl OrionApp {
                     .as_ref()
                     .and_then(|path| path.file_name().map(|f| f.to_string_lossy().into_owned()));
                 let unreadable_note = aside_name
-                    .map(|file| {
-                        format!(
-                            " An earlier marker of missing edits could not be read; it was set \
-                             aside as '{file}' in the project folder."
-                        )
-                    })
+                    .map(|file| ui_text::tr!("gui.an_earlier_marker_of_missing_edits", file = file))
                     .unwrap_or_default();
                 self.history_behind = true;
                 tracing::warn!(
@@ -3101,19 +3120,19 @@ impl OrionApp {
                     entries.len()
                 );
                 self.project_banner = Some(ErrorBanner::new(
-                    format!(
-                        "The project was saved, but {} not in its change history yet.",
-                        if entries.len() == 1 {
-                            "1 edit is".to_string()
+                    ui_text::tr!(
+                        "gui.the_project_was_saved_but_not",
+                        entries = if entries.len() == 1 {
+                            ui_text::tr!("gui.n_1_edit_is").to_string()
                         } else {
-                            format!("{} edits are", entries.len())
+                            ui_text::tr!("gui.edits_are", entries = entries.len())
                         }
                     ),
-                    format!(
-                        "They are kept beside the project. They are added to the history as soon \
-                         as it can be written, or when the project is next opened.{unreadable_note}"
+                    ui_text::tr!(
+                        "gui.they_are_kept_beside_the_project",
+                        unreadable_note = unreadable_note
                     ),
-                    "Dismiss",
+                    ui_text::tr!("gui.dismiss"),
                 ));
             }
             Err(e) => {
@@ -3133,13 +3152,9 @@ impl OrionApp {
                     total_edits: entries.len(),
                 });
                 self.project_banner = Some(ErrorBanner::new(
-                    format!(
-                        "The project was saved, but its change history is behind and the record \
-                         of the missing edits could not be written either ({e})."
-                    ),
-                    "Make the project folder writable; the missing edits stay queued and are \
-                     written as soon as the history can be.",
-                    "Dismiss",
+                    ui_text::tr!("gui.the_project_was_saved_but_its", e = e),
+                    ui_text::tr!("gui.make_the_project_folder_writable_the"),
+                    ui_text::tr!("gui.dismiss"),
                 ));
             }
         }
@@ -3191,10 +3206,9 @@ impl OrionApp {
             Err(e) => {
                 tracing::error!("change history: field edits could not be recorded: {e}");
                 self.project_banner = Some(ErrorBanner::new(
-                    format!("The change history could not be saved ({e})."),
-                    "Check the project folder is writable and the disk is not full; the edits \
-                     will be saved with your next change.",
-                    "Dismiss",
+                    ui_text::tr!("gui.the_change_history_could_not_be", e = e),
+                    ui_text::tr!("gui.check_the_project_folder_is_writable_2"),
+                    ui_text::tr!("gui.dismiss"),
                 ));
                 self.case_setup.requeue_pending_history(original);
             }
@@ -3210,7 +3224,7 @@ impl OrionApp {
             Some(other) => ErrorBanner::new(
                 format!("{} {}", mine.problem, other.problem),
                 other.next_action,
-                "Dismiss",
+                ui_text::tr!("gui.dismiss"),
             ),
         });
     }
@@ -3219,9 +3233,9 @@ impl OrionApp {
     /// that is running, and the size of the snapshot store (read at most every two seconds).
     fn history_context(&mut self) -> crate::history_requests::HistoryContext {
         let running_job = if self.mesh.state == MeshScreenState::Loading {
-            Some("The mesh run".to_string())
+            Some(ui_text::tr!("gui.the_mesh_run").to_string())
         } else if self.run_monitoring.is_running() {
-            Some("The solver run".to_string())
+            Some(ui_text::tr!("gui.the_solver_run").to_string())
         } else {
             None
         };
@@ -3281,9 +3295,9 @@ impl OrionApp {
             return refuse(
                 self,
                 ErrorBanner::new(
-                    "Could not change the case from its history: no project is open.",
-                    "Open or create a project, then try again.",
-                    "Dismiss",
+                    ui_text::tr!("gui.could_not_change_the_case_from"),
+                    ui_text::tr!("gui.open_or_create_a_project_then"),
+                    ui_text::tr!("gui.dismiss"),
                 ),
             );
         };
@@ -3301,11 +3315,9 @@ impl OrionApp {
             return refuse(
                 self,
                 ErrorBanner::new(
-                    "Could not change the case from its history: the latest changes could not \
-                     be written to the change history yet. The case was left unchanged.",
-                    "Check the project folder is writable and the disk is not full, then try \
-                     again.",
-                    "Dismiss",
+                    ui_text::tr!("gui.could_not_change_the_case_from_2"),
+                    ui_text::tr!("gui.check_the_project_folder_is_writable_3"),
+                    ui_text::tr!("gui.dismiss"),
                 ),
             );
         }
@@ -3323,12 +3335,9 @@ impl OrionApp {
                 return refuse(
                     self,
                     ErrorBanner::new(
-                        format!(
-                            "Could not change the case from its history: the change history \
-                             could not be read ({e}). The case was left unchanged."
-                        ),
-                        "Check the project folder, then reopen the project.",
-                        "Dismiss",
+                        ui_text::tr!("gui.could_not_change_the_case_from_3", e = e),
+                        ui_text::tr!("gui.check_the_project_folder_then_reopen"),
+                        ui_text::tr!("gui.dismiss"),
                     ),
                 )
             }
@@ -3337,10 +3346,9 @@ impl OrionApp {
             return refuse(
                 self,
                 ErrorBanner::new(
-                    "This change is a Case Setup value, which is suppressed and restored from its \
-                     own row on the History & Trust table.",
-                    "Use the button on the change's row.",
-                    "Dismiss",
+                    ui_text::tr!("gui.this_change_is_a_case_setup"),
+                    ui_text::tr!("gui.use_the_button_on_the_change"),
+                    ui_text::tr!("gui.dismiss"),
                 ),
             );
         }
@@ -3352,12 +3360,9 @@ impl OrionApp {
                     return refuse(
                         self,
                         ErrorBanner::new(
-                            format!(
-                                "Could not change the case from its history: the snapshots \
-                                 could not be opened ({e}). The case was left unchanged."
-                            ),
-                            "Check the project folder is writable, then reopen the project.",
-                            "Dismiss",
+                            ui_text::tr!("gui.could_not_change_the_case_from_4", e = e),
+                            ui_text::tr!("gui.check_the_project_folder_is_writable_4"),
+                            ui_text::tr!("gui.dismiss"),
                         ),
                     )
                 }
@@ -3397,10 +3402,9 @@ impl OrionApp {
                 refuse(
                     self,
                     ErrorBanner::new(
-                        "Could not change the case from its history: the operating system \
-                         refused a new thread. The case was left unchanged.",
-                        "Close other programs, then try again.",
-                        "Dismiss",
+                        ui_text::tr!("gui.could_not_change_the_case_from_5"),
+                        ui_text::tr!("gui.close_other_programs_then_try_again"),
+                        ui_text::tr!("gui.dismiss"),
                     ),
                 );
             }
@@ -3419,10 +3423,9 @@ impl OrionApp {
                 }
                 self.history_trust_opened = false;
                 self.history_trust.finish_request(Err(ErrorBanner::new(
-                    "The roll-back or suppression stopped unexpectedly. If it had not finished, \
-                     it is undone the next time the project is opened.",
-                    "Reopen the project, then try again.",
-                    "Dismiss",
+                    ui_text::tr!("gui.the_roll_back_or_suppression_stopped"),
+                    ui_text::tr!("gui.reopen_the_project_then_try_again"),
+                    ui_text::tr!("gui.dismiss"),
                 )));
                 return;
             }
@@ -3553,48 +3556,45 @@ impl OrionApp {
         // What these flags say is about the project just opened.
         self.history_behind = false;
         self.marker_from_earlier_session = false;
-        let banner =
-            match change_history::reconcile_behind_marker(dir, name) {
-                Ok(missing) if missing.is_empty() => return,
-                Ok(missing) => {
-                    tracing::warn!(
-                        "change history: {} edit(s) the last session could not record were added",
-                        missing.len()
-                    );
-                    ErrorBanner::new(
-                        format!(
-                        "The last session ended with this project's change history unwritable, \
-                         so {} saved in the project but not in its history: {}. {} added to the \
-                         history now.",
-                        if missing.len() == 1 {
-                            "1 edit was".to_string()
+        let banner = match change_history::reconcile_behind_marker(dir, name) {
+            Ok(missing) if missing.is_empty() => return,
+            Ok(missing) => {
+                tracing::warn!(
+                    "change history: {} edit(s) the last session could not record were added",
+                    missing.len()
+                );
+                ErrorBanner::new(
+                    ui_text::tr!(
+                        "gui.the_last_session_ended_with_this",
+                        missing = if missing.len() == 1 {
+                            ui_text::tr!("gui.n_1_edit_was").to_string()
                         } else {
-                            format!("{} edits were", missing.len())
+                            ui_text::tr!("gui.edits_were", missing = missing.len())
                         },
-                        missing.join("; "),
-                        if missing.len() == 1 { "It was" } else { "They were" },
+                        missing2 = missing.join("; "),
+                        tr = if missing.len() == 1 {
+                            ui_text::tr!("gui.it_was")
+                        } else {
+                            ui_text::tr!("gui.they_were")
+                        }
                     ),
-                        "Check the change history in History & Trust if you need to review them.",
-                        "Dismiss",
-                    )
-                }
-                Err(e) => {
-                    tracing::error!("change history: the missing edits could not be added: {e}");
-                    // The marker stays on disk with the earlier session's edits: this session's
-                    // own marker adds to it, and a later write of the history applies it.
-                    self.history_behind = true;
-                    self.marker_from_earlier_session = true;
-                    ErrorBanner::new(
-                        format!(
-                        "This project was saved while its change history could not be written. The \
-                         edits the history is missing could not be added to it now ({e})."
-                    ),
-                        "Make the project folder writable and reopen the project; the list of \
-                     missing edits is kept next to the project until then.",
-                        "Dismiss",
-                    )
-                }
-            };
+                    ui_text::tr!("gui.check_the_change_history_in_history"),
+                    ui_text::tr!("gui.dismiss"),
+                )
+            }
+            Err(e) => {
+                tracing::error!("change history: the missing edits could not be added: {e}");
+                // The marker stays on disk with the earlier session's edits: this session's
+                // own marker adds to it, and a later write of the history applies it.
+                self.history_behind = true;
+                self.marker_from_earlier_session = true;
+                ErrorBanner::new(
+                    ui_text::tr!("gui.this_project_was_saved_while_its", e = e),
+                    ui_text::tr!("gui.make_the_project_folder_writable_and"),
+                    ui_text::tr!("gui.dismiss"),
+                )
+            }
+        };
         self.recovery_banner = Some(banner);
     }
 
@@ -3677,23 +3677,17 @@ impl OrionApp {
                 Err(e @ project_store::lock::LockError::HeldElsewhere { .. }) => {
                     tracing::error!("project lock is held by another window: {e}");
                     self.project_banner = Some(ErrorBanner::new(
-                        format!(
-                            "This project is open in another ORION window: {e}. Changes made \
-                             in both windows would overwrite each other."
-                        ),
-                        "Close the project in one of the windows.",
-                        "Dismiss",
+                        ui_text::tr!("gui.this_project_is_open_in_another", e = e),
+                        ui_text::tr!("gui.close_the_project_in_one_of"),
+                        ui_text::tr!("gui.dismiss"),
                     ));
                 }
                 Err(e) => {
                     tracing::error!("project lock could not be written: {e}");
                     self.project_banner = Some(ErrorBanner::new(
-                        format!(
-                            "Crash protection is off for this project: its lock file could not be \
-                             written ({e})."
-                        ),
-                        "Check the project folder is writable, then reopen the project.",
-                        "Dismiss",
+                        ui_text::tr!("gui.crash_protection_is_off_for_this", e = e),
+                        ui_text::tr!("gui.check_the_project_folder_is_writable_4"),
+                        ui_text::tr!("gui.dismiss"),
                     ));
                 }
             }
@@ -3709,9 +3703,9 @@ impl OrionApp {
             Err(e) => {
                 tracing::error!("handling marking could not be read: {e}");
                 self.project_banner = Some(ErrorBanner::new(
-                    format!("The project's handling marking could not be read ({e})."),
-                    "Set it again under History & Trust > Handling marking before exporting.",
-                    "Dismiss",
+                    ui_text::tr!("gui.the_project_s_handling_marking_could", e = e),
+                    ui_text::tr!("gui.set_it_again_under_history_trust"),
+                    ui_text::tr!("gui.dismiss"),
                 ));
                 Default::default()
             }
@@ -3722,9 +3716,9 @@ impl OrionApp {
         {
             tracing::error!("run history could not be loaded: {problem}");
             self.project_banner = Some(ErrorBanner::new(
-                format!("The project opened, but {problem}."),
-                "Close other programs using the project folder, then reopen the project.",
-                "Dismiss",
+                ui_text::tr!("gui.the_project_opened_but", problem = problem),
+                ui_text::tr!("gui.close_other_programs_using_the_project"),
+                ui_text::tr!("gui.dismiss"),
             ));
         }
         // PRJ-01: a project folder that was zipped, moved and opened elsewhere has run records
@@ -3750,12 +3744,9 @@ impl OrionApp {
             Err(e) => {
                 tracing::error!("snapshots cannot be kept for this project: {e}");
                 self.project_banner = Some(ErrorBanner::new(
-                    format!(
-                        "Changes to this project cannot be rolled back or suppressed: its \
-                         snapshot folder could not be opened ({e})."
-                    ),
-                    "Check the project folder is writable, then reopen the project.",
-                    "Dismiss",
+                    ui_text::tr!("gui.changes_to_this_project_cannot_be", e = e),
+                    ui_text::tr!("gui.check_the_project_folder_is_writable_4"),
+                    ui_text::tr!("gui.dismiss"),
                 ));
                 None
             }
@@ -3796,13 +3787,9 @@ impl OrionApp {
                 Ok(true) => {
                     tracing::warn!("open refused: the project is open in another window");
                     return Err(ErrorBanner::new(
-                        format!(
-                            "Could not open project '{name}': it is open in another ORION \
-                             window."
-                        ),
-                        "Close it in that window, or open a different project. Nothing was \
-                         changed.",
-                        "Dismiss",
+                        ui_text::tr!("gui.could_not_open_project_it_is", name = name),
+                        ui_text::tr!("gui.close_it_in_that_window_or"),
+                        ui_text::tr!("gui.dismiss"),
                     ));
                 }
                 Err(e) => return Err(lock_unreadable_banner(name, &e)),
@@ -3829,14 +3816,14 @@ impl OrionApp {
                 tracing::error!("project file could not be read: {e}");
                 // BAS-06: a file that is simply not there is said so, not as an OS error code.
                 let why = if e.kind() == std::io::ErrorKind::NotFound {
-                    "its project file was not found".to_string()
+                    ui_text::tr!("gui.its_project_file_was_not_found").to_string()
                 } else {
-                    format!("its project file could not be read ({e})")
+                    ui_text::tr!("gui.its_project_file_could_not_be", e = e)
                 };
                 return Err(ErrorBanner::new(
-                    format!("Could not open project '{name}': {why}."),
-                    "Use File > Open Project… to choose the project file.",
-                    "Dismiss",
+                    ui_text::tr!("gui.could_not_open_project", name = name, why = why),
+                    ui_text::tr!("gui.use_file_open_project_to_choose"),
+                    ui_text::tr!("gui.dismiss"),
                 ));
             }
         };
@@ -3846,9 +3833,13 @@ impl OrionApp {
         if let Err(problem) = state.validate() {
             tracing::error!("project file rejected: {problem}");
             return Err(ErrorBanner::new(
-                format!("Could not open project '{name}': the file is invalid — {problem}."),
-                "Use File > Open Project… to choose a different file.",
-                "Dismiss",
+                ui_text::tr!(
+                    "gui.could_not_open_project_the_file",
+                    name = name,
+                    problem = problem
+                ),
+                ui_text::tr!("gui.use_file_open_project_to_choose_2"),
+                ui_text::tr!("gui.dismiss"),
             ));
         }
         // Issue #149: leaving another open project: its queued change-history edits go to its
@@ -3864,16 +3855,17 @@ impl OrionApp {
                     "open refused: the open project's change history could not be written: {e}"
                 );
                 let banner = ErrorBanner::new(
-                    format!(
-                        "Could not open project '{name}': the change history of '{current}' \
-                         could not be saved ({e})."
+                    ui_text::tr!(
+                        "gui.could_not_open_project_the_change",
+                        name = name,
+                        current = current,
+                        e = e
                     ),
-                    format!(
-                        "Check the project folder is writable and the disk is not full, then open \
-                         the project again; or save '{current}' as it is and switch. Nothing was \
-                         changed."
+                    ui_text::tr!(
+                        "gui.check_the_project_folder_is_writable_5",
+                        current = current
                     ),
-                    "Save anyway and switch…",
+                    ui_text::tr!("gui.save_anyway_and_switch"),
                 );
                 self.banner_action = Some((
                     banner.clone(),
@@ -3953,13 +3945,13 @@ impl OrionApp {
         if let Err(e) = crate::project_openfoam::save(&dir, &name, &chosen) {
             tracing::warn!("the project's OpenFOAM installation was not saved: {e}");
             self.project_banner = Some(ErrorBanner::new(
-                format!(
-                    "The OpenFOAM installation was not saved with project '{name}' ({}).",
-                    e.kind()
+                ui_text::tr!(
+                    "gui.the_openfoam_installation_was_not_saved",
+                    name = name,
+                    kind = e.kind()
                 ),
-                "Check the project folder is writable, then save the choice again in Settings \
-                 > OpenFOAM.",
-                "Dismiss",
+                ui_text::tr!("gui.check_the_project_folder_is_writable_6"),
+                ui_text::tr!("gui.dismiss"),
             ));
         }
     }
@@ -4022,9 +4014,9 @@ impl OrionApp {
                 self.load_project(&dir, &name)
             }
             None => Err(ErrorBanner::new(
-                "Could not open this file: it is not a ORION project file.",
-                "Choose a file whose name ends in .orion.json (or .stokesfoam.json, from before the rename to ORION).",
-                "Dismiss",
+                ui_text::tr!("gui.could_not_open_this_file_it"),
+                ui_text::tr!("gui.choose_a_file_whose_name_ends"),
+                ui_text::tr!("gui.dismiss"),
             )),
         };
         self.project_banner = result.err();
@@ -4153,10 +4145,9 @@ impl OrionApp {
                         self.low_disk_warned = true;
                         tracing::warn!("disk space is low: {low}");
                         self.project_banner = Some(ErrorBanner::new(
-                            format!("Disk space is low: {low}."),
-                            "Free some space on the disk that holds the project, or Save As \
-                             to another disk.",
-                            "Dismiss",
+                            ui_text::tr!("gui.disk_space_is_low", low = low),
+                            ui_text::tr!("gui.free_some_space_on_the_disk"),
+                            ui_text::tr!("gui.dismiss"),
                         ));
                     }
                     Some(_) => {}
@@ -4168,15 +4159,16 @@ impl OrionApp {
                 continue;
             };
             let what = match report.target {
-                WriteTarget::ProjectFile => "The project could not be saved",
-                WriteTarget::RecoverySegment => "The autosave could not be written",
+                WriteTarget::ProjectFile => ui_text::tr!("gui.the_project_could_not_be_saved_2"),
+                WriteTarget::RecoverySegment => {
+                    ui_text::tr!("gui.the_autosave_could_not_be_written")
+                }
             };
             tracing::error!("{what}: {error}");
             self.project_banner = Some(ErrorBanner::new(
                 format!("{what}: {error}."),
-                "Check the project folder is writable and the disk is not full; your next edit \
-                 will save again.",
-                "Dismiss",
+                ui_text::tr!("gui.check_the_project_folder_is_writable_7"),
+                ui_text::tr!("gui.dismiss"),
             ));
         }
     }
@@ -4391,7 +4383,7 @@ impl OrionApp {
                                 .fill(theme::color32(theme::tokens_for(ui.visuals()).accent));
                             if ui
                                 .add(button)
-                                .on_hover_text("Open the next step of the workflow")
+                                .on_hover_text(ui_text::tr!("gui.open_the_next_step_of_the"))
                                 .clicked()
                             {
                                 go_next = Some(*tab);
@@ -4462,27 +4454,34 @@ impl OrionApp {
                         };
                         let pad = 2.0 * ui.spacing().button_padding.x;
                         let gap = ui.spacing().item_spacing.x;
-                        let estimate = text_w(&format!("ORION v{}", env!("CARGO_PKG_VERSION")))
-                            + pad
-                            + text_w("Help")
+                        let estimate = text_w(&ui_text::tr!(
+                            "gui.orion_v",
+                            env = env!("CARGO_PKG_VERSION")
+                        )) + pad
+                            + text_w(ui_text::tr!("gui.help"))
                             + pad
                             + if self.compact_toolbar {
                                 crate::widgets::tool_button::ICON_SIZE + pad
                             } else {
                                 crate::widgets::tool_button::ICON_SIZE
                                     + 2.0
-                                    + text_w("Layouts")
+                                    + text_w(ui_text::tr!("gui.layouts"))
                                     + pad
                             }
                             + 2.0 * gap;
                         let right_width = estimate + 8.0;
                         ui.add_space((ui.available_width() - right_width).max(8.0));
                         if !wide
-                            && tool_button::action_button(ui, Icon::Search, "Search")
-                                .on_hover_text(format!(
-                                    "Search or run a command ({palette_shortcut})"
-                                ))
-                                .clicked()
+                            && tool_button::action_button(
+                                ui,
+                                Icon::Search,
+                                ui_text::tr!("gui.search"),
+                            )
+                            .on_hover_text(ui_text::tr!(
+                                "gui.search_or_run_a_command",
+                                palette_shortcut = palette_shortcut
+                            ))
+                            .clicked()
                         {
                             open_palette = true;
                         }
@@ -4490,7 +4489,7 @@ impl OrionApp {
                         if crate::widgets::tool_button::tool_button(
                             ui,
                             crate::widgets::tool_button::Icon::Layouts,
-                            "Layouts",
+                            ui_text::tr!("gui.layouts"),
                             self.layouts_window.open,
                             self.compact_toolbar,
                             None,
@@ -4499,15 +4498,17 @@ impl OrionApp {
                         {
                             self.layouts_window.open();
                         }
-                        if tool_button::action_button(ui, Icon::Help, "Help")
-                            .on_hover_text("Open the searchable help (F1)")
+                        if tool_button::action_button(ui, Icon::Help, ui_text::tr!("gui.help"))
+                            .on_hover_text(ui_text::tr!("gui.open_the_searchable_help_f1"))
                             .clicked()
                         {
                             self.help_window.open();
                         }
                         if ui
-                            .button(format!("ORION v{}", env!("CARGO_PKG_VERSION")))
-                            .on_hover_text("Open the About window: version, licences and credits")
+                            .button(ui_text::tr!("gui.orion_v", env = env!("CARGO_PKG_VERSION")))
+                            .on_hover_text(ui_text::tr!(
+                                "gui.open_the_about_window_version_licences"
+                            ))
                             .clicked()
                         {
                             self.show_about = true;
@@ -4545,7 +4546,7 @@ impl OrionApp {
                                     let enabled = self.tab_enabled(i);
                                     let tip = match (enabled, &tab_shortcut) {
                                         (false, _) => {
-                                            format!("{tab}: not available yet")
+                                            ui_text::tr!("gui.not_available_yet", tab = tab)
                                         }
                                         (true, Some(key)) => format!("{tab} ({key})"),
                                         (true, None) => tab.to_string(),
@@ -4585,13 +4586,12 @@ impl OrionApp {
             egui::TopBottomPanel::top("history_hold_strip").show(ctx, |ui| {
                 crate::widgets::skippable::add_enabled_ui_behind_modal(ui, modal_open, |ui| {
                     ui.colored_label(ui.visuals().error_fg_color, HISTORY_HOLD_TITLE);
-                    ui.label(format!(
-                        "The change history cannot be written ({}). Your edits are kept in \
-                         memory and recovery copies are still written. Saving the project now \
-                         keeps the edits its history is missing in a file beside it.",
-                        self.history_hold_reason
+                    ui.label(ui_text::tr!(
+                        "gui.the_change_history_cannot_be_written",
+                        history_hold_reason = self.history_hold_reason
                     ));
-                    if tool_button::action_button(ui, Icon::Save, SAVE_ANYWAY_LABEL).clicked() {
+                    if tool_button::action_button(ui, Icon::Save, SAVE_ANYWAY_LABEL.get()).clicked()
+                    {
                         self.save_project();
                     }
                 });
@@ -4612,22 +4612,18 @@ impl OrionApp {
                         return;
                     }
                     for u in &self.unrecorded_history {
-                        ui.label(format!(
-                            "'{}' was saved with {} its change history does not have: {}.",
-                            u.project_name,
-                            if u.edit_count() == 1 {
-                                "1 edit".to_string()
+                        ui.label(ui_text::tr!(
+                            "gui.was_saved_with_its_change_history",
+                            project_name = u.project_name,
+                            edit_count = if u.edit_count() == 1 {
+                                ui_text::tr!("gui.n_1_edit").to_string()
                             } else {
-                                format!("{} edits", u.edit_count())
+                                ui_text::tr!("gui.edits", edit_count = u.edit_count())
                             },
-                            u.described()
+                            described = u.described()
                         ));
                     }
-                    ui.label(
-                        "The history could not be written and neither could the record of what \
-                         it is missing. Check the History & Trust screen and add what you need \
-                         by hand.",
-                    );
+                    ui.label(ui_text::tr!("gui.the_history_could_not_be_written"));
                     ui.horizontal(|ui| {
                         if ui.button(UNRECORDED_HIDE_LABEL).clicked() {
                             self.unrecorded_collapsed = true;
@@ -4655,7 +4651,7 @@ impl OrionApp {
                         let mut dismiss = false;
                         ui.horizontal_wrapped(|ui| {
                             ui.label(note);
-                            dismiss = ui.button("Dismiss").clicked();
+                            dismiss = ui.button(ui_text::tr!("gui.dismiss")).clicked();
                         });
                         if dismiss {
                             self.export_note = None;
@@ -4738,10 +4734,9 @@ impl OrionApp {
                 if let Err(problem) = self.run_monitoring.reload_history() {
                     tracing::error!("run history could not be reloaded");
                     self.run_monitoring.show_history_problem(ErrorBanner::new(
-                        format!("The Run History could not be read: {problem}."),
-                        "Close other programs using the project folder, then open Run & \
-                         Monitor again.",
-                        "Dismiss",
+                        ui_text::tr!("gui.the_run_history_could_not_be", problem = problem),
+                        ui_text::tr!("gui.close_other_programs_using_the_project_2"),
+                        ui_text::tr!("gui.dismiss"),
                     ));
                 }
             }
@@ -4803,7 +4798,7 @@ impl OrionApp {
                             } else if active_tab == 4 {
                                 app.render_post_processing(ui, wgpu_render_state);
                             } else {
-                                ui.label("This workflow area is built by a later epic.");
+                                ui.label(ui_text::tr!("gui.this_workflow_area_is_built_by"));
                             }
                         });
                 });
@@ -4864,13 +4859,16 @@ impl OrionApp {
             let escape = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
             let first_frame = !self.about_focused;
             let mut check_updates = false;
-            egui::Window::new("About ORION")
+            egui::Window::new(ui_text::tr!("gui.about_orion"))
                 .collapsible(false)
                 .resizable(false)
                 .show(ctx, |ui| {
                     ui.set_max_width(ABOUT_DIALOG_WIDTH);
                     ui.label(about_dialog_version_text());
-                    ui.label(format!("Theme: {}", self.general.saved.theme.label()));
+                    ui.label(ui_text::tr!(
+                        "gui.theme",
+                        label = self.general.saved.theme.label()
+                    ));
                     ui.add(egui::Label::new(ABOUT_ORION_LICENCE).wrap());
                     // INT-20 / TOR-01-6mzIe5M: the OpenFOAM licence notice.
                     for line in ABOUT_OPENFOAM_NOTICE {
@@ -4912,7 +4910,8 @@ impl OrionApp {
                             .striped(true)
                             .show(ui, |ui| {
                                 for (asset, source, licence) in &assets {
-                                    ui.label(*asset).on_hover_text(format!("From {source}"));
+                                    ui.label(*asset)
+                                        .on_hover_text(ui_text::tr!("gui.from", source = source));
                                     ui.label(*licence);
                                     ui.end_row();
                                 }
@@ -4920,14 +4919,14 @@ impl OrionApp {
                     });
                     if ui
                         .button(CHECK_UPDATES_LABEL)
-                        .on_hover_text("Look for a newer version at the source set in Settings")
+                        .on_hover_text(ui_text::tr!("gui.look_for_a_newer_version_at"))
                         .clicked()
                     {
                         check_updates = true;
                     }
                     let close = ui
-                        .button("Close")
-                        .on_hover_text("Close the About window (Escape)");
+                        .button(ui_text::tr!("gui.close"))
+                        .on_hover_text(ui_text::tr!("gui.close_the_about_window_escape"));
                     if first_frame {
                         close.request_focus();
                     }
@@ -4991,7 +4990,8 @@ impl OrionApp {
             self.load_settings_file();
             self.all_settings
                 .show_values(&self.settings, self.settings_problems.clone());
-            self.all_settings.notice = Some("Settings reloaded from settings.txt.".to_string());
+            self.all_settings.notice =
+                Some(ui_text::tr!("gui.settings_reloaded_from_settings_txt").to_string());
         }
         // VER-23: any solver run counts; installing does not stop it.
         let run_active =
@@ -5002,7 +5002,7 @@ impl OrionApp {
         if self.crash_prompt.render(ctx) {
             if let Some(dest) = rfd::FileDialog::new()
                 .set_file_name("orion-crash-report.txt")
-                .add_filter("Text", &["txt"])
+                .add_filter(ui_text::tr!("gui.text"), &["txt"])
                 .save_file()
             {
                 self.crash_prompt.save_to(&dest);
@@ -5016,7 +5016,8 @@ impl OrionApp {
             self.reload_keymap();
             self.shortcuts
                 .show_keymap(&self.keymap, self.keymap_problems.clone());
-            self.shortcuts.notice = Some("Shortcuts reloaded from shortcuts.txt.".to_string());
+            self.shortcuts.notice =
+                Some(ui_text::tr!("gui.shortcuts_reloaded_from_shortcuts_txt").to_string());
         }
         if let Some(page) = crate::widgets::settings_nav::take_request(ctx) {
             self.switch_settings_page(page);
@@ -5043,14 +5044,14 @@ impl OrionApp {
 /// (which would block waiting on a human).
 fn geometry_import_filter() -> (&'static str, &'static [&'static str]) {
     (
-        "Geometry",
+        ui_text::tr!("gui.geometry"),
         &["stl", "step", "stp", "igs", "iges", "obj", "ply", "scad"],
     )
 }
 
 /// Desktop conventions: the native "Open Project…" dialog's filter.
 fn project_open_filter() -> (&'static str, &'static [&'static str]) {
-    ("ORION project", &["json"])
+    (ui_text::tr!("gui.orion_project"), &["json"])
 }
 
 /// TOR-04-5XAwmFI: `log_path` is read back from a persisted Run History JSON file on disk — a
@@ -5083,15 +5084,15 @@ fn resolve_run_log(
     let refuse = |problem: String| {
         Err(ErrorBanner::new(
             problem,
-            "Run the case again to write a new log.",
-            "Dismiss",
+            ui_text::tr!("gui.run_the_case_again_to_write"),
+            ui_text::tr!("gui.dismiss"),
         ))
     };
     let Some(log_path) = &record.log_path else {
         return Err(ErrorBanner::new(
-            format!("{} has no solver log yet.", record.id),
-            "Its log is written when the run ends; open it again once the run has finished.",
-            "Dismiss",
+            ui_text::tr!("gui.has_no_solver_log_yet", id = record.id),
+            ui_text::tr!("gui.its_log_is_written_when_the"),
+            ui_text::tr!("gui.dismiss"),
         ));
     };
     let case_dir = record.case_dir.as_deref().unwrap_or(fallback_case_dir);
@@ -5099,16 +5100,13 @@ fn resolve_run_log(
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("log"));
     if !is_log || !case_dir.join("system/controlDict").is_file() {
-        return refuse(format!(
-            "The solver log of {} is not a log inside its own case folder.",
-            record.id
-        ));
+        return refuse(ui_text::tr!("gui.the_solver_log_of_is_not", id = record.id));
     }
     match log_path_within_case_dir(log_path, case_dir) {
         Some(path) => Ok(path),
-        None => refuse(format!(
-            "The solver log of {} was not found in its case folder.",
-            record.id
+        None => refuse(ui_text::tr!(
+            "gui.the_solver_log_of_was_not",
+            id = record.id
         )),
     }
 }
@@ -5117,12 +5115,16 @@ fn resolve_run_log(
 /// its path relative to the case, which `resolve_run_log` has checked is inside the case folder.
 fn run_log_open_banner(run_id: &str, cause: &str, log_path: &Path) -> ErrorBanner {
     ErrorBanner::new(
-        format!("Could not open the solver log of {run_id} ({cause})."),
-        format!(
-            "Open {} in the case folder in a text editor.",
-            post_processing::foam_files::case_relative(log_path)
+        ui_text::tr!(
+            "gui.could_not_open_the_solver_log",
+            run_id = run_id,
+            cause = cause
         ),
-        "Dismiss",
+        ui_text::tr!(
+            "gui.open_in_the_case_folder_in",
+            log_path = post_processing::foam_files::case_relative(log_path)
+        ),
+        ui_text::tr!("gui.dismiss"),
     )
 }
 
@@ -5130,20 +5132,21 @@ fn run_log_open_banner(run_id: &str, cause: &str, log_path: &Path) -> ErrorBanne
 /// that was written (`mesh-run.log`), taken from the returned path.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn mesh_log_open_problem(cause: &str, log_path: &Path) -> String {
-    format!(
-        "Could not open the log in Notepad ({cause}). Open {} in the case folder in a text editor.",
-        post_processing::foam_files::case_relative(log_path)
+    ui_text::tr!(
+        "gui.could_not_open_the_log_in",
+        cause = cause,
+        log_path = post_processing::foam_files::case_relative(log_path)
     )
 }
 
 /// TOR-01-uC0G9EH: the text shown in the Help > About dialog, naming ORION's semantic
 /// version. Pulled out as a pure function so it's testable with no window required.
 fn about_dialog_version_text() -> String {
-    format!("ORION v{}", env!("CARGO_PKG_VERSION"))
+    ui_text::tr!("gui.orion_v", env = env!("CARGO_PKG_VERSION"))
 }
 
 /// INT-19: the About window's library list heading.
-const ABOUT_LIBRARIES_HEADING: &str = "Open-source libraries and their licences";
+const ABOUT_LIBRARIES_HEADING: ui_text::Text = ui_text::text!("gui.about_libraries_heading");
 
 /// INT-19: the libraries the shipped build uses (name, version, SPDX licence), generated from
 /// the dependency graph and checked by `spec-check`'s `third_party_licences` test.
@@ -5151,9 +5154,9 @@ const ABOUT_LIBRARIES_HEADING: &str = "Open-source libraries and their licences"
 const THIRD_PARTY_LICENCES: &str = include_str!("third_party_licences.txt");
 
 /// VER-22: the About window's update button.
-const CHECK_UPDATES_LABEL: &str = "Check for Updates";
+const CHECK_UPDATES_LABEL: ui_text::Text = ui_text::text!("gui.check_updates_label");
 /// UIX-29: the About window's heading for fonts and pictures.
-const ABOUT_ASSETS_HEADING: &str = "Fonts and pictures and their licences";
+const ABOUT_ASSETS_HEADING: ui_text::Text = ui_text::text!("gui.about_assets_heading");
 
 /// UIX-29 / INT-19: fonts, icon sets and pictures the build carries (asset, source, licence),
 /// checked against what is shipped by `tests/brand_scan.rs`.
@@ -5187,40 +5190,35 @@ fn third_party_libraries() -> Vec<(&'static str, &'static str, &'static str)> {
 const ABOUT_DIALOG_WIDTH: f32 = 440.0;
 
 /// The licence ORION itself is released under (the `LICENSE` file; `license` in Cargo.toml).
-const ABOUT_ORION_LICENCE: &str = "ORION is released under the MIT License.";
+const ABOUT_ORION_LICENCE: ui_text::Text = ui_text::text!("gui.about_orion_licence");
 
 /// INT-20 / TOR-01-6mzIe5M: what the About dialog says about OpenFOAM — its licence (version 3
 /// or later), that it runs as a separate program, that ORION is not endorsed, and whose
 /// trademark the name is (CLAUDE.md "Important Reminders").
-const ABOUT_OPENFOAM_NOTICE: [&str; 4] = [
-    "ORION runs OpenFOAM, which is licensed under the GNU General Public License, version 3 \
-     or later (GPL-3.0-or-later).",
-    "OpenFOAM runs as a separate program that ORION starts; it is not linked into \
-     ORION.",
-    "ORION is not approved or endorsed by OpenCFD Ltd or by the OpenFOAM Foundation.",
-    "OpenFOAM® is a registered trademark of OpenCFD Ltd.",
+const ABOUT_OPENFOAM_NOTICE: [ui_text::Text; 4] = [
+    ui_text::text!("gui.orion_runs_openfoam_which_is_licensed"),
+    ui_text::text!("gui.openfoam_runs_as_a_separate_program"),
+    ui_text::text!("gui.orion_is_not_approved_or_endorsed"),
+    ui_text::text!("gui.openfoam_is_a_registered_trademark_of"),
 ];
 
 /// GEO-02: the STEP reader (`orion-step.exe`) links OpenCASCADE; its licence lets a user relink
 /// that helper with a changed OpenCASCADE, which a separate executable makes possible.
-const ABOUT_OPENCASCADE_NOTICE: &str =
-    "STEP files are read by orion-step, a separate program that \
-     uses Open CASCADE Technology 7.8.1. Open CASCADE Technology is licensed under the GNU Lesser \
-     General Public License, version 2.1, with the Open CASCADE exception (LGPL-2.1).";
+const ABOUT_OPENCASCADE_NOTICE: ui_text::Text = ui_text::text!("gui.about_opencascade_notice");
 
 /// TOR-01-x9cOO3y: the single page heading shown in the central panel for a given workflow-bar
 /// tab — the window title (below) contains this same text, and exactly one `ui.heading` call
 /// in `update()` renders it, so the title and the page's one H1 always agree.
 fn page_heading_for_tab(tab: usize) -> &'static str {
     match tab {
-        0 => "Geometry Workspace",
-        _ => WORKFLOW_TABS[tab.min(WORKFLOW_TABS.len() - 1)],
+        0 => ui_text::tr!("gui.geometry_workspace"),
+        _ => WORKFLOW_TABS[tab.min(WORKFLOW_TABS.len() - 1)].get(),
     }
 }
 
 /// TOR-01-x9cOO3y: the window title for a given workflow-bar tab index.
 fn window_title_for_tab(tab: usize) -> String {
-    format!("ORION — {}", page_heading_for_tab(tab))
+    ui_text::tr!("gui.orion", tab = page_heading_for_tab(tab))
 }
 
 /// TOR-01-xluKxx4: when reduced motion is on, zero out `egui`'s animation time so no transition
@@ -5476,34 +5474,34 @@ impl UnrecordedHistory {
         if more == 0 {
             self.edits.join("; ")
         } else {
-            format!("{}; and {more} more", self.edits.join("; "))
+            ui_text::tr!("gui.and_more", edits = self.edits.join("; "), more = more)
         }
     }
 }
 
 /// Issue #149 review: the strip shown while the project save is held.
-const HISTORY_HOLD_TITLE: &str = "The change history cannot be written";
-const SAVE_ANYWAY_LABEL: &str = "Save project anyway";
+const HISTORY_HOLD_TITLE: ui_text::Text = ui_text::text!("gui.history_hold_title");
+const SAVE_ANYWAY_LABEL: ui_text::Text = ui_text::text!("gui.save_anyway_label");
 /// BAS-02: the title-bar marker of unsaved changes (the Windows convention, as in Notepad).
 const UNSAVED_MARKER: &str = "*";
 /// BAS-02: the prompt shown before unsaved changes would be lost, and its three choices.
-const UNSAVED_CONFIRM_TITLE: &str = "Save changes?";
-const UNSAVED_SAVE: &str = "Save";
-const UNSAVED_DISCARD: &str = "Discard";
+const UNSAVED_CONFIRM_TITLE: ui_text::Text = ui_text::text!("gui.unsaved_confirm_title");
+const UNSAVED_SAVE: ui_text::Text = ui_text::text!("gui.save_menu_text");
+const UNSAVED_DISCARD: ui_text::Text = ui_text::text!("gui.unsaved_discard");
 /// BAS-01: the Save As progress dialog.
-const SAVE_AS_PROGRESS_TITLE: &str = "Saving a copy of the project";
+const SAVE_AS_PROGRESS_TITLE: ui_text::Text = ui_text::text!("gui.save_as_progress_title");
 /// BAS-02 / RUN-07: the confirmation shown when the window is closed during a solve.
-const CLOSE_CONFIRM_TITLE: &str = "A solve is still running";
-const CLOSE_CONFIRM_STOP: &str = "Stop and close";
-const CLOSE_CONFIRM_KEEP: &str = "Keep running and close";
-const CLOSE_CONFIRM_STOP_NOW: &str = "Stop now and close";
+const CLOSE_CONFIRM_TITLE: ui_text::Text = ui_text::text!("gui.close_confirm_title");
+const CLOSE_CONFIRM_STOP: ui_text::Text = ui_text::text!("gui.close_confirm_stop");
+const CLOSE_CONFIRM_KEEP: ui_text::Text = ui_text::text!("gui.close_confirm_keep");
+const CLOSE_CONFIRM_STOP_NOW: ui_text::Text = ui_text::text!("gui.close_confirm_stop_now");
 /// Issue #149 review: the strip for edits no history and no marker records.
-const UNRECORDED_TITLE: &str = "Change history is behind the saved project";
-const UNRECORDED_HIDE_LABEL: &str = "Hide for now";
-const UNRECORDED_SHOW_LABEL: &str = "Show details";
-const UNRECORDED_DISCARD_LABEL: &str = "Discard the record…";
-const UNRECORDED_CONFIRM_TITLE: &str = "Discard this record?";
-const UNRECORDED_CONFIRM_LABEL: &str = "Discard the record";
+const UNRECORDED_TITLE: ui_text::Text = ui_text::text!("gui.unrecorded_title");
+const UNRECORDED_HIDE_LABEL: ui_text::Text = ui_text::text!("gui.unrecorded_hide_label");
+const UNRECORDED_SHOW_LABEL: ui_text::Text = ui_text::text!("gui.unrecorded_show_label");
+const UNRECORDED_DISCARD_LABEL: ui_text::Text = ui_text::text!("gui.unrecorded_discard_label");
+const UNRECORDED_CONFIRM_TITLE: ui_text::Text = ui_text::text!("gui.unrecorded_confirm_title");
+const UNRECORDED_CONFIRM_LABEL: ui_text::Text = ui_text::text!("gui.unrecorded_confirm_label");
 
 /// What a project banner's one action does, when it is more than "Dismiss" (issue #149).
 #[derive(Clone, Debug)]
@@ -5521,12 +5519,10 @@ enum BannerAction {
 
 /// REL-10: the button that opens a damaged project's newest backup.
 /// PHY-33: the study's warm-start switch.
-pub const WARM_START_LABEL: &str = "Warm start: begin each case from the nearest completed case";
-const WARM_START_NOTE: &str = "Each case maps the solution of the study case nearest to it in the \
-     parameters (mapFields) instead of starting from the inflow values. Needs the cases to share \
-     one mesh; a case with none completed yet starts cold.";
+pub const WARM_START_LABEL: ui_text::Text = ui_text::text!("gui.warm_start_label");
+const WARM_START_NOTE: ui_text::Text = ui_text::text!("gui.warm_start_note");
 
-pub const OPEN_BACKUP_LABEL: &str = "Open the newest backup";
+pub const OPEN_BACKUP_LABEL: ui_text::Text = ui_text::text!("gui.open_backup_label");
 
 /// The project a refused switch was going to (issue #149).
 #[derive(Clone, Debug)]
@@ -5539,13 +5535,13 @@ enum SwitchTarget {
 /// guess about whether another window has it.
 fn lock_unreadable_banner(name: &str, error: &std::io::Error) -> ErrorBanner {
     ErrorBanner::new(
-        format!(
-            "Could not open project '{name}': its lock file could not be checked ({error}), so \
-             it cannot be told whether another window has the project open."
+        ui_text::tr!(
+            "gui.could_not_open_project_its_lock",
+            name = name,
+            error = error
         ),
-        "Check that the project folder is readable and writable, then open the project again. \
-         Nothing was changed.",
-        "Dismiss",
+        ui_text::tr!("gui.check_that_the_project_folder_is"),
+        ui_text::tr!("gui.dismiss"),
     )
 }
 
@@ -5553,13 +5549,12 @@ fn lock_unreadable_banner(name: &str, error: &std::io::Error) -> ErrorBanner {
 /// above the one this build writes). The file is left as it is.
 fn newer_format_banner(name: &str, error: &std::io::Error) -> ErrorBanner {
     ErrorBanner::new(
-        format!("Could not open project '{name}': {error}."),
-        format!(
-            "Open it in the newer ORION that saved it, or install that version (this is ORION \
-             v{}). Nothing was changed, so no setting of the newer version is lost.",
-            env!("CARGO_PKG_VERSION")
+        ui_text::tr!("gui.could_not_open_project_2", name = name, error = error),
+        ui_text::tr!(
+            "gui.open_it_in_the_newer_orion",
+            env = env!("CARGO_PKG_VERSION")
         ),
-        "Dismiss",
+        ui_text::tr!("gui.dismiss"),
     )
 }
 
@@ -5661,6 +5656,7 @@ impl OrionApp {
                     .geometry
                     .error
                     .clone()
+                    // not-ui-text: WSL distribution name
                     .unwrap_or_else(|| ErrorBanner::wsl2_unreachable("Ubuntu"));
                 if banner.ui(ui).clicked() && banner.action_label == RETRY_LABEL {
                     self.geometry.error = None;
@@ -5741,8 +5737,8 @@ impl OrionApp {
         if cfg!(debug_assertions)
             && show_buttons
             && ui
-                .button("Simulate WSL2 error")
-                .on_hover_text("Debug builds only: shows the error shown when WSL2 is not found")
+                .button(ui_text::tr!("gui.simulate_wsl2_error"))
+                .on_hover_text(ui_text::tr!("gui.debug_builds_only_shows_the_error"))
                 .clicked()
         {
             self.simulate_wsl2_error_debug(ui);
@@ -5829,8 +5825,8 @@ impl OrionApp {
             ui.horizontal(|ui| {
                 ui.strong(crate::cell_query::QUERY_HEADING);
                 if ui
-                    .button("Close")
-                    .on_hover_text("Close this cell and point query")
+                    .button(ui_text::tr!("gui.close"))
+                    .on_hover_text(ui_text::tr!("gui.close_this_cell_and_point_query"))
                     .clicked()
                 {
                     close = true;
@@ -5881,17 +5877,17 @@ impl OrionApp {
         self.mesh_query = None;
         self.mesh_pick_note = Some(match (target, &selection.picked) {
             (PickTarget::CellSet, Picked::Cell(cell)) => match self.mesh.pick_cell_set(*cell) {
-                Ok(name) => format!("Showing cell set {name}."),
+                Ok(name) => ui_text::tr!("gui.showing_cell_set", name = name),
                 Err(problem) => problem,
             },
             (PickTarget::ZoneBox(_) | PickTarget::ZoneCoordinates { .. }, _) => {
                 if self.mesh.resolution.apply_pick(target, &selection) {
-                    format!("Set {} from the pick.", target.describe())
+                    ui_text::tr!("gui.set_from_the_pick", describe = target.describe())
                 } else {
-                    format!("That pick does not fit {}.", target.describe())
+                    ui_text::tr!("gui.that_pick_does_not_fit", describe = target.describe())
                 }
             }
-            _ => format!("That pick does not fit {}.", target.describe()),
+            _ => ui_text::tr!("gui.that_pick_does_not_fit", describe = target.describe()),
         });
         self.viewport.set_pick_mode(None);
     }
@@ -5960,10 +5956,10 @@ impl OrionApp {
             self.viewport
                 .pick_toolbar(ui, &crate::picking::PickMode::ALL);
             if let Some(target) = self.mesh_pick_armed {
-                ui.label(format!(
-                    "Picking {}: {}",
-                    target.describe(),
-                    self.viewport.pick_mode().map_or("", |m| m.hint())
+                ui.label(ui_text::tr!(
+                    "gui.picking",
+                    describe = target.describe(),
+                    hint = self.viewport.pick_mode().map_or("", |m| m.hint())
                 ));
             }
             if let Some(mesh) = &self.geometry.imported_mesh {
@@ -6000,19 +5996,19 @@ impl OrionApp {
                 let topology = self
                     .mesh
                     .pick_topology()
-                    .ok_or_else(|| "no mesh is loaded".to_string());
+                    .ok_or_else(|| ui_text::tr!("gui.no_mesh_is_loaded").to_string());
                 let directions = self.mesh.geometric_directions();
                 self.mesh_statistics.start_in(topology, directions);
             }
             if !outlines.is_empty() {
                 let names: Vec<&str> = outlines.iter().map(|(n, _)| n.as_str()).collect();
-                ui.label(format!("Drawn in the viewport: {}.", names.join(", ")));
+                ui.label(ui_text::tr!(
+                    "gui.drawn_in_the_viewport",
+                    names = names.join(", ")
+                ));
             }
             if populated {
-                ui.label(
-                    "Click a failed check below to highlight its cells above, colour every \
-                     failed cell by check, or choose a cell set.",
-                );
+                ui.label(ui_text::tr!("gui.click_a_failed_check_below_to"));
             }
         }
         let action = self.mesh.render_screen(ui, Instant::now());
@@ -6043,8 +6039,8 @@ impl OrionApp {
         if action.import_mesh {
             // MSH-05: Gmsh and Fluent both write `.msh`; the file's first bytes tell them apart.
             if let Some(path) = rfd::FileDialog::new()
-                .set_title("Import a Gmsh or Fluent mesh")
-                .add_filter("Gmsh or Fluent mesh", &["msh", "MSH"])
+                .set_title(ui_text::tr!("gui.import_a_gmsh_or_fluent_mesh"))
+                .add_filter(ui_text::tr!("gui.gmsh_or_fluent_mesh"), &["msh", "MSH"])
                 .pick_file()
             {
                 self.start_mesh_import(path);
@@ -6058,7 +6054,7 @@ impl OrionApp {
         }
         if let Some(zone) = action.browse_zone {
             if let Some(path) = rfd::FileDialog::new()
-                .set_title("Choose a closed surface for the refinement zone")
+                .set_title(ui_text::tr!("gui.choose_a_closed_surface_for_the"))
                 .add_filter("STL", &["stl", "STL"])
                 .pick_file()
             {
@@ -6169,11 +6165,11 @@ impl OrionApp {
             let (copied, total) = run.job.bytes();
             (
                 run.job.progress(),
-                format!(
-                    "Copying {} study cases: {:.1} of {:.1} MB",
-                    run.cases.len(),
-                    copied as f64 / 1e6,
-                    total as f64 / 1e6
+                ui_text::tr!(
+                    "gui.copying_study_cases_of_mb",
+                    cases = run.cases.len(),
+                    value = format!("{:.1}", copied as f64 / 1e6),
+                    total = format!("{:.1}", total as f64 / 1e6)
                 ),
             )
         });
@@ -6184,10 +6180,8 @@ impl OrionApp {
         ) {
             ui.horizontal(|ui| {
                 ui.checkbox(&mut study.set.warm_start, WARM_START_LABEL)
-                    .on_hover_text(
-                        "Start each case from the result of the closest finished case: faster, \
-                         but the cases then depend on each other",
-                    );
+                    .on_hover_text(ui_text::tr!("gui.start_each_case_from_the_result"));
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "study.warm_start");
             });
             if study.set.warm_start {
@@ -6251,7 +6245,9 @@ impl OrionApp {
         }
         // NUM-12: Load measured data… and Export differences (CSV)….
         if std::mem::take(&mut self.study_results.measured_request) {
-            if let Some(path) = (self.study_csv_open_dialog)("Choose measured data (CSV)") {
+            if let Some(path) =
+                (self.study_csv_open_dialog)(ui_text::tr!("gui.choose_measured_data_csv"))
+            {
                 self.study_results.load_measured(&path);
             }
         }
@@ -6263,9 +6259,9 @@ impl OrionApp {
         }
         // INT-13: Merge another study… asks for the other table, then where to save.
         if std::mem::take(&mut self.study_results.merge_request) {
-            if let Some(other) =
-                (self.study_csv_open_dialog)("Choose another study's results table")
-            {
+            if let Some(other) = (self.study_csv_open_dialog)(ui_text::tr!(
+                "gui.choose_another_study_s_results_table"
+            )) {
                 if let Some(out) = (self.study_csv_dialog)("study-results-merged.csv") {
                     self.study_results.stamp = self.study_export_stamp();
                     self.study_results.merge_csv_to(&name, &other, &out);
@@ -6382,9 +6378,7 @@ impl OrionApp {
         let Some(Ok(cases)) = study.matrix.preview(&set).cloned() else {
             note(
                 &mut study.matrix,
-                "The study matrix has no valid cases. Fix the study matrix, then press Run \
-                 study again."
-                    .to_string(),
+                ui_text::tr!("gui.the_study_matrix_has_no_valid").to_string(),
             );
             return;
         };
@@ -6410,9 +6404,10 @@ impl OrionApp {
             if let Err(e) = std::fs::remove_dir_all(&dir) {
                 note(
                     &mut study.matrix,
-                    format!(
-                        "The unfinished study in '{folder}' could not be removed ({e}). Close \
-                         any program using it, then press Run study again."
+                    ui_text::tr!(
+                        "gui.the_unfinished_study_in_could_not",
+                        folder = folder,
+                        e = e
                     ),
                 );
                 return;
@@ -6426,11 +6421,7 @@ impl OrionApp {
                 None => {
                     note(
                         &mut study.matrix,
-                        format!(
-                            "The folder '{folder}' already exists in the project folder, so the \
-                             study was not written. Move or rename '{folder}', then press Run \
-                             study again."
-                        ),
+                        ui_text::tr!("gui.the_folder_already_exists_in_the", folder = folder),
                     );
                     return;
                 }
@@ -6446,10 +6437,7 @@ impl OrionApp {
                     if let Err(e) = std::fs::remove_dir_all(dir.join(f)) {
                         note(
                             &mut study.matrix,
-                            format!(
-                                "The unfinished case '{f}' could not be removed ({e}). Close any \
-                                 program using it, then press Run study again."
-                            ),
+                            ui_text::tr!("gui.the_unfinished_case_could_not_be", f = f, e = e),
                         );
                         return;
                     }
@@ -6470,11 +6458,7 @@ impl OrionApp {
                 }) {
                     note(
                         &mut study.matrix,
-                        format!(
-                            "The out-of-date case '{f}' is running, so it was not remade. Stop \
-                             it in Run & Monitoring or let it finish, then remake the cases \
-                             again."
-                        ),
+                        ui_text::tr!("gui.the_out_of_date_case_is", f = f),
                     );
                     return;
                 }
@@ -6482,10 +6466,7 @@ impl OrionApp {
                     if let Err(e) = std::fs::remove_dir_all(dir.join(f)) {
                         note(
                             &mut study.matrix,
-                            format!(
-                                "The out-of-date case '{f}' could not be removed ({e}). Close \
-                                 any program using it, then remake the cases again."
-                            ),
+                            ui_text::tr!("gui.the_out_of_date_case_could", f = f, e = e),
                         );
                         return;
                     }
@@ -6494,9 +6475,9 @@ impl OrionApp {
                     tracing::info!("run study: remaking {} out-of-date cases", up.remade.len());
                 }
                 let kept = if up.not_in_matrix > 0 {
-                    format!(
-                        " {} no longer in the matrix kept as they are.",
-                        crate::screens::study_matrix::cases_text(up.not_in_matrix)
+                    ui_text::tr!(
+                        "gui.no_longer_in_the_matrix_kept",
+                        not_in_matrix = crate::screens::study_matrix::cases_text(up.not_in_matrix)
                     )
                 } else {
                     String::new()
@@ -6506,33 +6487,38 @@ impl OrionApp {
                         .as_deref()
                         .map_or(0, |d| existing.out_of_date(d).len());
                     let stale = if stale > 0 {
-                        format!(
-                            " {} {} made from an earlier Case Setup (out of date: see Study \
-                             results).",
-                            crate::screens::study_matrix::cases_text(stale),
-                            if stale == 1 { "was" } else { "were" }
+                        ui_text::tr!(
+                            "gui.made_from_an_earlier_case_setup",
+                            stale = crate::screens::study_matrix::cases_text(stale),
+                            else_value = if stale == 1 { "was" } else { "were" }
                         )
                     } else {
                         String::new()
                     };
-                    study.matrix.run_note = Some(Ok(format!(
-                        "Every case in the matrix is already in '{folder}', so nothing new was \
-                         made.{kept}{stale}"
+                    study.matrix.run_note = Some(Ok(ui_text::tr!(
+                        "gui.every_case_in_the_matrix_is",
+                        folder = folder,
+                        kept = kept,
+                        stale = stale
                     )));
                     return;
                 }
                 let remade = if up.remade.is_empty() {
                     String::new()
                 } else {
-                    format!(
-                        " {} remade from the current Case Setup,",
-                        crate::screens::study_matrix::cases_text(up.remade.len())
+                    ui_text::tr!(
+                        "gui.remade_from_the_current_case_setup",
+                        remade = crate::screens::study_matrix::cases_text(up.remade.len())
                     )
                 };
-                let text = format!(
-                    "Updated '{folder}': {} added,{remade} {} unchanged.{kept}",
-                    crate::screens::study_matrix::cases_text(up.new.len() - up.remade.len()),
-                    crate::screens::study_matrix::cases_text(up.unchanged)
+                let text = ui_text::tr!(
+                    "gui.updated_added_unchanged",
+                    folder = folder,
+                    remade =
+                        crate::screens::study_matrix::cases_text(up.new.len() - up.remade.len()),
+                    remade2 = remade,
+                    unchanged = crate::screens::study_matrix::cases_text(up.unchanged),
+                    kept = kept
                 );
                 remade_folders = up.remade;
                 (up.new, Some(text))
@@ -6543,9 +6529,10 @@ impl OrionApp {
                 }) {
                     note(
                         &mut study.matrix,
-                        format!(
-                            "Could not create the folder '{folder}' ({e}). Check the project \
-                             folder is writable, then press Run study again."
+                        ui_text::tr!(
+                            "gui.could_not_create_the_folder_check",
+                            folder = folder,
+                            e = e
                         ),
                     );
                     return;
@@ -6569,11 +6556,11 @@ impl OrionApp {
                     .filter(|f| !remade_folders.contains(f))
                     .count();
                 Some(if stale > 0 {
-                    format!(
-                        "{text} {} {} made from an earlier Case Setup (out of date: see Study \
-                         results).",
-                        crate::screens::study_matrix::cases_text(stale),
-                        if stale == 1 { "was" } else { "were" }
+                    ui_text::tr!(
+                        "gui.made_from_an_earlier_case_setup_2",
+                        text = text,
+                        stale = crate::screens::study_matrix::cases_text(stale),
+                        else_value = if stale == 1 { "was" } else { "were" }
                     )
                 } else {
                     text
@@ -6595,10 +6582,7 @@ impl OrionApp {
             }
             note(
                 &mut study.matrix,
-                format!(
-                    "Could not make the study's case folders ({e}). Check the project folder is \
-                     writable, then press Run study again."
-                ),
+                ui_text::tr!("gui.could_not_make_the_study_s", e = e),
             );
             return;
         }
@@ -6652,67 +6636,70 @@ impl OrionApp {
             .file_name()
             .map(|f| f.to_string_lossy().into_owned())
             .unwrap_or_default();
-        matrix.run_note =
-            Some(match outcome {
-                crate::save_as::CopyOutcome::Done => {
-                    let _ = std::fs::remove_file(run.dir.join(crate::study_run::INCOMPLETE_MARKER));
-                    // A remade case still waiting in the queue keeps its one entry.
-                    let entries = self.run_queue.queue.entries();
-                    for (dir, label) in &run.cases {
-                        let waiting = entries.iter().any(|e| {
-                            e.dir == *dir && e.state == run_control::queue::QueueState::Queued
-                        });
-                        if !waiting {
-                            self.run_queue
-                                .queue
-                                .add_with_name(dir.clone(), label.clone());
-                        }
+        matrix.run_note = Some(match outcome {
+            crate::save_as::CopyOutcome::Done => {
+                let _ = std::fs::remove_file(run.dir.join(crate::study_run::INCOMPLETE_MARKER));
+                // A remade case still waiting in the queue keeps its one entry.
+                let entries = self.run_queue.queue.entries();
+                for (dir, label) in &run.cases {
+                    let waiting = entries.iter().any(|e| {
+                        e.dir == *dir && e.state == run_control::queue::QueueState::Queued
+                    });
+                    if !waiting {
+                        self.run_queue
+                            .queue
+                            .add_with_name(dir.clone(), label.clone());
                     }
-                    tracing::info!("run study: {} cases queued", run.cases.len());
-                    self.study_results.refresh(&run.dir, self.wake_ctx.clone());
-                    Ok(format!(
-                    "{}Queued {} from '{folder}'. Open Run & Monitoring and press Run queue to \
-                     run them.",
-                    run.update.as_ref().map_or(String::new(), |u| format!("{u} ")),
-                    crate::screens::study_matrix::cases_text(run.cases.len())
+                }
+                tracing::info!("run study: {} cases queued", run.cases.len());
+                self.study_results.refresh(&run.dir, self.wake_ctx.clone());
+                Ok(ui_text::tr!(
+                    "gui.queued_from_open_run_monitoring_and",
+                    u = run
+                        .update
+                        .as_ref()
+                        .map_or(String::new(), |u| format!("{u} ")),
+                    cases = crate::screens::study_matrix::cases_text(run.cases.len()),
+                    folder = folder
                 ))
+            }
+            crate::save_as::CopyOutcome::Cancelled if run.update.is_some() => {
+                for (case, _) in &run.cases {
+                    let _ = std::fs::remove_dir_all(case);
                 }
-                crate::save_as::CopyOutcome::Cancelled if run.update.is_some() => {
-                    for (case, _) in &run.cases {
-                        let _ = std::fs::remove_dir_all(case);
-                    }
-                    Err(format!(
-                    "The study update was cancelled; its new cases were removed and '{folder}' \
-                     keeps its earlier cases. Press Run study to update it again."
+                Err(ui_text::tr!(
+                    "gui.the_study_update_was_cancelled_its",
+                    folder = folder
                 ))
-                }
-                crate::save_as::CopyOutcome::Cancelled => {
-                    let _ = std::fs::remove_dir_all(&run.dir);
-                    Err(format!(
-                        "The study was cancelled and '{folder}' was removed. Press Run study to \
-                     start it again."
-                    ))
-                }
-                crate::save_as::CopyOutcome::Failed(problem) if run.update.is_some() => {
-                    for (case, _) in &run.cases {
-                        let _ = std::fs::remove_dir_all(case);
-                    }
-                    tracing::error!("run study update failed: {problem}");
-                    Err(format!(
-                    "The study could not be updated: {problem}. Its new cases were removed and \
-                     '{folder}' keeps its earlier cases. Check the case from Case Setup and the \
-                     free disk space, then press Run study again."
+            }
+            crate::save_as::CopyOutcome::Cancelled => {
+                let _ = std::fs::remove_dir_all(&run.dir);
+                Err(ui_text::tr!(
+                    "gui.the_study_was_cancelled_and_was",
+                    folder = folder
                 ))
+            }
+            crate::save_as::CopyOutcome::Failed(problem) if run.update.is_some() => {
+                for (case, _) in &run.cases {
+                    let _ = std::fs::remove_dir_all(case);
                 }
-                crate::save_as::CopyOutcome::Failed(problem) => {
-                    let _ = std::fs::remove_dir_all(&run.dir);
-                    tracing::error!("run study failed: {problem}");
-                    Err(format!(
-                    "The study could not be made: {problem}. '{folder}' was removed. Check the \
-                     case from Case Setup and the free disk space, then press Run study again."
+                tracing::error!("run study update failed: {problem}");
+                Err(ui_text::tr!(
+                    "gui.the_study_could_not_be_updated",
+                    problem = problem,
+                    folder = folder
                 ))
-                }
-            });
+            }
+            crate::save_as::CopyOutcome::Failed(problem) => {
+                let _ = std::fs::remove_dir_all(&run.dir);
+                tracing::error!("run study failed: {problem}");
+                Err(ui_text::tr!(
+                    "gui.the_study_could_not_be_made",
+                    problem = problem,
+                    folder = folder
+                ))
+            }
+        });
     }
 
     /// MIL-05: what Case Setup and the mesh's patches say, for the assumptions register. The
@@ -6729,6 +6716,7 @@ impl OrionApp {
             facts.turbulence_model = Some(
                 match wizard.schemes.turbulence_model {
                     TurbulenceModel::KEpsilon => "k-epsilon",
+                    // not-ui-text: turbulence model name
                     TurbulenceModel::KOmegaSst => "k-omega SST",
                     TurbulenceModel::SpalartAllmaras => "Spalart-Allmaras",
                 }
@@ -6796,11 +6784,11 @@ impl OrionApp {
                 // RUN-01: the one-button run is meshing; the solver starts by itself after.
                 ui.label(crate::run_pipeline::MESHING_BEFORE_RUN_TEXT);
                 ui.spinner();
-                if ui.button("Cancel").clicked() {
+                if ui.button(ui_text::tr!("gui.cancel")).clicked() {
                     self.cancel_pipeline();
                 }
                 if self.pipeline == Some(crate::run_pipeline::PipelineStage::Cancelling) {
-                    ui.label("Stopping the mesher\u{2026}");
+                    ui.label(ui_text::tr!("gui.stopping_the_mesher"));
                 }
             }
             RunScreenState::Empty => {
@@ -6945,9 +6933,9 @@ impl OrionApp {
                 if self.run_monitoring.is_running() {
                     self.run_monitoring.history_refused_action = None;
                     self.run_monitoring.history_message = Some(ErrorBanner::new(
-                        "A run is already in progress.",
-                        "Stop the current run, then click Re-run.",
-                        "Dismiss",
+                        ui_text::tr!("gui.a_run_is_already_in_progress"),
+                        ui_text::tr!("gui.stop_the_current_run_then_click"),
+                        ui_text::tr!("gui.dismiss"),
                     ));
                 } else {
                     self.press_run();
@@ -6968,7 +6956,7 @@ impl OrionApp {
         let case_dir = self.run_monitoring.case_dir.clone();
         let (_, case_name) = self.project_dir_and_name();
         let live = &mut self.live_view;
-        egui::CollapsingHeader::new("Live field view")
+        egui::CollapsingHeader::new(ui_text::tr!("gui.live_field_view"))
             .default_open(false)
             .show_remembered(ui, "gui/live_field_view", |ui| {
                 live.tick(&case_dir, &case_name, now);
@@ -6988,16 +6976,16 @@ impl OrionApp {
         let g = &self.geometry;
         let (_, name) = self.project_dir_and_name();
         let geometry_label = match &g.imported_mesh {
-            Some(mesh) => format!(
-                "Geometry: {} ({})",
-                g.imported_file_name.as_deref().unwrap_or("geometry"),
-                crate::screens::geometry_workspace::count_of(
+            Some(mesh) => ui_text::tr!(
+                "gui.geometry_2",
+                imported_file_name = g.imported_file_name.as_deref().unwrap_or("geometry"),
+                triangles = crate::screens::geometry_workspace::count_of(
                     mesh.triangles.len(),
                     "triangle",
                     "triangles"
                 )
             ),
-            None => "Geometry: none imported".to_string(),
+            None => ui_text::tr!("gui.geometry_none_imported").to_string(),
         };
         let imported = g.imported_mesh.is_some();
         let mut geometry_children: Vec<N> = g
@@ -7006,9 +6994,13 @@ impl OrionApp {
             .iter()
             .map(|p| {
                 N::new(
-                    format!("Patch '{}' ({} faces)", p.name, p.face_indices.len()),
+                    ui_text::tr!(
+                        "gui.patch_faces",
+                        p = p.name,
+                        face_indices = p.face_indices.len()
+                    ),
                     vec![E::new(
-                        "Select its faces",
+                        ui_text::tr!("gui.select_its_faces"),
                         C::SelectPatch(p.name.clone()),
                         true,
                     )],
@@ -7017,59 +7009,71 @@ impl OrionApp {
             .collect();
         geometry_children.extend(g.refinement_boxes.iter().enumerate().map(|(i, _)| {
             N::new(
-                format!("Refinement box {}", i + 1),
-                vec![open("Open Geometry Workspace", 0)],
+                ui_text::tr!("gui.refinement_box", i = i + 1),
+                vec![open(ui_text::tr!("gui.open_geometry_workspace"), 0)],
             )
         }));
         let geometry = N::new(
             geometry_label,
             vec![
-                open("Open Geometry Workspace", 0),
+                open(ui_text::tr!("gui.open_geometry_workspace"), 0),
                 E::new(
-                    "Repair open edges…",
+                    ui_text::tr!("gui.repair_open_edges"),
                     C::RepairGeometry,
                     imported && g.watertight_loop_count > 0 && g.pending_repair.is_none(),
                 ),
-                E::new("Add refinement box", C::AddRefinementBox, imported),
+                E::new(
+                    ui_text::tr!("gui.add_refinement_box"),
+                    C::AddRefinementBox,
+                    imported,
+                ),
             ],
         )
         .with_children(geometry_children);
         let mesh_label = match &self.mesh.last_outcome {
-            Some(o) if o.stage_failed.is_none() && !o.checks.is_empty() => "Mesh: generated",
-            Some(_) => "Mesh: last attempt failed",
-            None => "Mesh: not generated",
+            Some(o) if o.stage_failed.is_none() && !o.checks.is_empty() => {
+                ui_text::tr!("gui.mesh_generated")
+            }
+            Some(_) => ui_text::tr!("gui.mesh_last_attempt_failed"),
+            None => ui_text::tr!("gui.mesh_not_generated"),
         };
         let mesh = N::new(
             mesh_label,
             vec![
-                open("Open Mesh Workspace", 1),
+                open(ui_text::tr!("gui.open_mesh_workspace"), 1),
                 E::new(
-                    "Open mesh log",
+                    ui_text::tr!("gui.open_mesh_log"),
                     C::OpenMeshLog,
                     self.mesh.last_outcome.is_some(),
                 ),
             ],
         );
         let setup_label = match (self.case_setup.wizard.solver_family, self.case_setup.solved) {
-            (Some(family), true) => format!("Setup: {} (case written)", family.label()),
-            (Some(family), false) => format!("Setup: {} (not written yet)", family.label()),
-            (None, _) => "Setup: not started".to_string(),
+            (Some(family), true) => ui_text::tr!("gui.setup_case_written", label = family.label()),
+            (Some(family), false) => {
+                ui_text::tr!("gui.setup_not_written_yet", label = family.label())
+            }
+            (None, _) => ui_text::tr!("gui.setup_not_started").to_string(),
         };
         let case_written = self.mesh.case_dir.join("system/controlDict").is_file();
         let setup = N::new(
             setup_label,
             vec![
-                open("Open Case Setup", 2),
-                E::new("Export case…", C::ExportCase, case_written),
+                open(ui_text::tr!("gui.open_case_setup"), 2),
+                E::new(
+                    ui_text::tr!("gui.export_case_2"),
+                    C::ExportCase,
+                    case_written,
+                ),
             ],
         );
         let records = &self.run_monitoring.history.records;
         let runs = N::new(
-            format!(
-                "Runs ({})",
-                crate::screens::geometry_workspace::format_count(records.len())
+            ui_text::tr!(
+                "gui.runs",
+                records = crate::screens::geometry_workspace::format_count(records.len())
             ),
-            vec![open("Open Run & Monitor", 3)],
+            vec![open(ui_text::tr!("gui.open_run_monitor"), 3)],
         )
         .with_children(
             records
@@ -7079,8 +7083,12 @@ impl OrionApp {
                     N::new(
                         format!("{} · {:?}", r.id, r.status),
                         vec![
-                            open("Open Run & Monitor", 3),
-                            E::new("Open solver log", C::OpenRunLog(i), r.log_path.is_some()),
+                            open(ui_text::tr!("gui.open_run_monitor"), 3),
+                            E::new(
+                                ui_text::tr!("gui.open_solver_log"),
+                                C::OpenRunLog(i),
+                                r.log_path.is_some(),
+                            ),
                         ],
                     )
                 })
@@ -7101,28 +7109,28 @@ impl OrionApp {
                             .join("system/controlDict")
                             .is_file();
                         N::new(
-                            format!("Study case {} ({})", c.folder, c.label),
+                            ui_text::tr!("gui.study_case", folder = c.folder, label = c.label),
                             vec![
                                 E::new(
-                                    "Add to run queue",
+                                    ui_text::tr!("gui.add_to_run_queue"),
                                     C::QueueStudyCase(c.folder.clone()),
                                     ready,
                                 ),
-                                open("Open Case Setup", 2),
+                                open(ui_text::tr!("gui.open_case_setup"), 2),
                             ],
                         )
                     })
                     .collect();
                 Some(
                     N::new(
-                        format!(
-                            "Study ({})",
-                            crate::screens::study_matrix::cases_text(results.cases.len())
+                        ui_text::tr!(
+                            "gui.study",
+                            cases = crate::screens::study_matrix::cases_text(results.cases.len())
                         ),
                         vec![
-                            open("Open Case Setup", 2),
+                            open(ui_text::tr!("gui.open_case_setup"), 2),
                             E::new(
-                                "Export study results…",
+                                ui_text::tr!("gui.export_study_results"),
                                 C::ExportStudy,
                                 !results.cases.is_empty(),
                             ),
@@ -7136,25 +7144,25 @@ impl OrionApp {
         let queued = self.run_queue.queue.entries();
         let queue = (!queued.is_empty()).then(|| {
             N::new(
-                format!(
-                    "Run queue ({})",
-                    crate::screens::study_matrix::cases_text(queued.len())
+                ui_text::tr!(
+                    "gui.run_queue",
+                    queued = crate::screens::study_matrix::cases_text(queued.len())
                 ),
-                vec![open("Open Run & Monitor", 3)],
+                vec![open(ui_text::tr!("gui.open_run_monitor"), 3)],
             )
             .with_children(
                 queued
                     .iter()
                     .map(|e| {
                         N::new(
-                            format!("Queued case {} · {}", e.name, e.state.label()),
+                            ui_text::tr!("gui.queued_case", e = e.name, label = e.state.label()),
                             vec![
                                 E::new(
-                                    "Cancel (do not run)",
+                                    ui_text::tr!("gui.cancel_do_not_run"),
                                     C::CancelQueued(e.id),
                                     e.state == run_control::queue::QueueState::Queued,
                                 ),
-                                open("Open Run & Monitor", 3),
+                                open(ui_text::tr!("gui.open_run_monitor"), 3),
                             ],
                         )
                     })
@@ -7164,8 +7172,8 @@ impl OrionApp {
         let probe_points = run_control::live_probes::probe_points(&self.run_monitoring.case_dir);
         let probes = (!probe_points.is_empty()).then(|| {
             N::new(
-                format!("Probes ({})", probe_points.len()),
-                vec![open("Open Run & Monitor", 3)],
+                ui_text::tr!("gui.probes", probe_points = probe_points.len()),
+                vec![open(ui_text::tr!("gui.open_run_monitor"), 3)],
             )
             .with_children(
                 probe_points
@@ -7173,10 +7181,10 @@ impl OrionApp {
                     .enumerate()
                     .map(|(i, p)| {
                         N::new(
-                            format!("Probe {i} ({} {} {})", p[0], p[1], p[2]),
+                            ui_text::tr!("gui.probe", i = i, p = p[0], p2 = p[1], p3 = p[2]),
                             vec![
-                                E::new("Remove probe", C::RemoveProbe(i), true),
-                                open("Open Run & Monitor", 3),
+                                E::new(ui_text::tr!("gui.remove_probe"), C::RemoveProbe(i), true),
+                                open(ui_text::tr!("gui.open_run_monitor"), 3),
                             ],
                         )
                     })
@@ -7187,18 +7195,22 @@ impl OrionApp {
             self.post_processing.state == crate::screens::post_processing::ScreenState::Populated;
         let results = N::new(
             if results_open {
-                "Results: open in Post-Processing"
+                ui_text::tr!("gui.results_open_in_post_processing")
             } else {
-                "Results: none open"
+                ui_text::tr!("gui.results_none_open")
             },
             vec![
-                open("Open Post-Processing", 4),
-                E::new("Export report…", C::ExportReport, results_open),
+                open(ui_text::tr!("gui.open_post_processing"), 4),
+                E::new(
+                    ui_text::tr!("gui.export_report"),
+                    C::ExportReport,
+                    results_open,
+                ),
             ],
         );
         N::new(
-            format!("Project '{name}'"),
-            vec![open("Open History & Trust", 5)],
+            ui_text::tr!("gui.project_2", name = name),
+            vec![open(ui_text::tr!("gui.open_history_trust"), 5)],
         )
         .with_children(
             [
@@ -7306,11 +7318,8 @@ impl OrionApp {
                     self.run_queue.problem = None;
                     self.run_queue.queue.add(dir);
                 } else {
-                    self.run_queue.problem = Some(
-                        "That folder is not an OpenFOAM case: it has no system/controlDict. \
-                         Choose a case folder."
-                            .to_string(),
-                    );
+                    self.run_queue.problem =
+                        Some(ui_text::tr!("gui.that_folder_is_not_an_openfoam").to_string());
                 }
             }
         }
@@ -7547,18 +7556,15 @@ impl OrionApp {
     /// REL-10: the banner for a project file whose checksum does not match: names the damage
     /// and, when a backup reads whole, offers to open it (the action is set beside the banner).
     fn damaged_project_banner(&mut self, dir: &Path, name: &str) -> ErrorBanner {
-        let problem = format!(
-            "Could not open project '{name}': its project file is damaged (its checksum does \
-             not match its contents)."
-        );
+        let problem = ui_text::tr!("gui.could_not_open_project_its_project", name = name);
         match project_store::autosave::newest_backup::<ProjectState>(dir, name) {
             Some((backup, stamp)) => {
                 let banner = ErrorBanner::new(
                     problem,
-                    format!(
-                        "Open the newest backup, saved {}, instead. The damaged file is kept \
-                         beside it as '{name}.orion.json.damaged'.",
-                        crate::screens::project_versions::stamp_text(stamp)
+                    ui_text::tr!(
+                        "gui.open_the_newest_backup_saved_instead",
+                        stamp = crate::screens::project_versions::stamp_text(stamp),
+                        name = name
                     ),
                     OPEN_BACKUP_LABEL,
                 );
@@ -7574,9 +7580,8 @@ impl OrionApp {
             }
             None => ErrorBanner::new(
                 problem,
-                "No backup of it could be read either. Use File > Open Project… to choose \
-                 another project file.",
-                "Dismiss",
+                ui_text::tr!("gui.no_backup_of_it_could_be"),
+                ui_text::tr!("gui.dismiss"),
             ),
         }
     }
@@ -7593,9 +7598,9 @@ impl OrionApp {
         if let Err(e) = swapped {
             tracing::error!("the backup could not be put in place: {e}");
             self.project_banner = Some(ErrorBanner::new(
-                format!("Could not open the backup of project '{name}' ({e})."),
-                "Check that the project folder can be written, then open the project again.",
-                "Dismiss",
+                ui_text::tr!("gui.could_not_open_the_backup_of", name = name, e = e),
+                ui_text::tr!("gui.check_that_the_project_folder_can"),
+                ui_text::tr!("gui.dismiss"),
             ));
             return;
         }
@@ -7612,16 +7617,19 @@ impl OrionApp {
             Ok((state, _)) => {
                 self.with_undo_snapshot(|app| app.apply_state(&state));
                 tracing::info!("restored a kept project version");
-                self.versions.status = Some(format!(
-                    "Restored the {kind} version from {when}. Save to keep it, or Undo \
-                     (Ctrl+Z) to go back."
+                self.versions.status = Some(ui_text::tr!(
+                    "gui.restored_the_version_from_save_to",
+                    kind = kind,
+                    when = when
                 ));
             }
             Err(e) => {
                 tracing::error!("a kept project version could not be read: {e}");
-                self.versions.status = Some(format!(
-                    "The {kind} version from {when} could not be read ({e}). Choose another \
-                     version."
+                self.versions.status = Some(ui_text::tr!(
+                    "gui.the_version_from_could_not_be",
+                    kind = kind,
+                    when = when,
+                    e = e
                 ));
             }
         }
@@ -7638,10 +7646,10 @@ impl OrionApp {
             }
             Err(e) => {
                 tracing::error!("handling marking could not be saved: {e}");
-                self.marking.status = Some(format!(
-                    "Could not save the marking ({e}). Check the project folder is writable, \
-                     then click {} again.",
-                    crate::screens::handling_marking::SAVE_MARKING_LABEL
+                self.marking.status = Some(ui_text::tr!(
+                    "gui.could_not_save_the_marking_check",
+                    e = e,
+                    handling_marking = crate::screens::handling_marking::SAVE_MARKING_LABEL
                 ));
             }
         }
@@ -7835,10 +7843,7 @@ impl OrionApp {
     fn start_post_only_reconstruct(&mut self, now: std::time::Instant) {
         let case_dir = self.post_processing.case_dir.clone();
         let started = if self.run_monitoring.is_running() {
-            Err(
-                "a run is still going on. Wait for it to end or stop it on Run & Monitor."
-                    .to_string(),
-            )
+            Err(ui_text::tr!("gui.a_run_is_still_going_on").to_string())
         } else {
             match self.openfoam.usable() {
                 Err(refusal) => {
@@ -7873,9 +7878,9 @@ impl OrionApp {
         let case_dir = self.mesh.case_dir.clone();
         if !case_dir.join("system/controlDict").is_file() {
             self.project_banner = Some(ErrorBanner::new(
-                "Nothing to export yet: this project has no case.",
-                "Generate the mesh on the Mesh Workspace, then choose File > Export Case… again.",
-                "Dismiss",
+                ui_text::tr!("gui.nothing_to_export_yet_this_project"),
+                ui_text::tr!("gui.generate_the_mesh_on_the_mesh"),
+                ui_text::tr!("gui.dismiss"),
             ));
             return;
         }
@@ -7897,7 +7902,11 @@ impl OrionApp {
             }
             Err(e) => {
                 tracing::error!("export case: {e}");
-                self.project_banner = Some(ErrorBanner::new(e.problem, e.next_action, "Dismiss"));
+                self.project_banner = Some(ErrorBanner::new(
+                    e.problem,
+                    e.next_action,
+                    ui_text::tr!("gui.dismiss"),
+                ));
             }
         }
     }
@@ -7941,10 +7950,9 @@ impl OrionApp {
             self.export_post_processing_report();
         } else {
             self.project_banner = Some(ErrorBanner::new(
-                "Nothing to export yet: Post-Processing has no converged run open.",
-                "Open Post-Processing once a run has converged, then choose File > Export \
-                 Report… again.",
-                "Dismiss",
+                ui_text::tr!("gui.nothing_to_export_yet_post_processing"),
+                ui_text::tr!("gui.open_post_processing_once_a_run"),
+                ui_text::tr!("gui.dismiss"),
             ));
         }
     }
@@ -8002,9 +8010,9 @@ impl OrionApp {
             Ok(installation) => installation,
             Err(refusal) => {
                 self.run_monitoring.decomposition_preview =
-                    DecompositionPreviewState::Failed(format!(
-                        "{}. Open Settings > OpenFOAM to choose an installation",
-                        refusal.banner().problem.trim_end_matches('.')
+                    DecompositionPreviewState::Failed(ui_text::tr!(
+                        "gui.open_settings_openfoam_to_choose_an",
+                        trim_end_matches = refusal.banner().problem.trim_end_matches('.')
                     ));
                 return;
             }
@@ -8012,7 +8020,7 @@ impl OrionApp {
         let cores = self.run_monitoring.cores.value.unwrap_or(1);
         if cores < 2 {
             self.run_monitoring.decomposition_preview = DecompositionPreviewState::Failed(
-                "a decomposition needs 2 or more cores. Raise the core count".to_string(),
+                ui_text::tr!("gui.a_decomposition_needs_2_or_more").to_string(),
             );
             return;
         }
@@ -8055,9 +8063,9 @@ impl OrionApp {
             self.pipeline = Some(crate::run_pipeline::PipelineStage::Meshing);
         } else {
             self.run_monitoring.show_refusal(ErrorBanner::new(
-                "The run could not start: the mesher is still busy.",
-                "Wait for it to end on the Mesh tab, then click Run again.",
-                "Dismiss",
+                ui_text::tr!("gui.the_run_could_not_start_the"),
+                ui_text::tr!("gui.wait_for_it_to_end_on"),
+                ui_text::tr!("gui.dismiss"),
             ));
         }
     }
@@ -8081,12 +8089,12 @@ impl OrionApp {
         }
         if self.mesh.state == crate::screens::mesh_workspace::ScreenState::Error {
             let problem = self.mesh.error.as_ref().map_or_else(
-                || "The mesh could not be made.".to_string(),
+                || ui_text::tr!("gui.the_mesh_could_not_be_made").to_string(),
                 |banner| banner.problem.clone(),
             );
             self.run_monitoring.show_refusal(ErrorBanner::new(
-                format!("The run did not start: {problem}"),
-                "Open the Mesh tab to read the log and fix the case, then click Run again.",
+                ui_text::tr!("gui.the_run_did_not_start", problem = problem),
+                ui_text::tr!("gui.open_the_mesh_tab_to_read"),
                 crate::run_pipeline::OPEN_MESH_LABEL,
             ));
             return;
@@ -8111,14 +8119,14 @@ impl OrionApp {
         use crate::screens::case_setup_wizard::ChemistryRequest;
         match request {
             ChemistryRequest::OpenFoamFiles => {
-                let Some(reactions) =
-                    (self.chemistry_dialog)("Chemistry: choose the reactions file")
-                else {
+                let Some(reactions) = (self.chemistry_dialog)(ui_text::tr!(
+                    "gui.chemistry_choose_the_reactions_file"
+                )) else {
                     return;
                 };
-                let Some(thermo) = (self.chemistry_dialog)(
-                    "Chemistry: choose the thermo file (thermo.compressibleGas)",
-                ) else {
+                let Some(thermo) = (self.chemistry_dialog)(ui_text::tr!(
+                    "gui.chemistry_choose_the_thermo_file_thermo"
+                )) else {
                     return;
                 };
                 self.case_setup.import_chemistry_from(&reactions, &thermo);
@@ -8127,19 +8135,19 @@ impl OrionApp {
                 if self.chemkin_load.is_some() {
                     return;
                 }
-                let Some(mechanism) =
-                    (self.chemistry_dialog)("CHEMKIN: choose the mechanism file (chem.inp)")
-                else {
+                let Some(mechanism) = (self.chemistry_dialog)(ui_text::tr!(
+                    "gui.chemkin_choose_the_mechanism_file_chem"
+                )) else {
                     return;
                 };
-                let Some(thermo) =
-                    (self.chemistry_dialog)("CHEMKIN: choose the thermodynamics file (therm.dat)")
-                else {
+                let Some(thermo) = (self.chemistry_dialog)(ui_text::tr!(
+                    "gui.chemkin_choose_the_thermodynamics_file"
+                )) else {
                     return;
                 };
-                let Some(transport) = (self.chemistry_dialog)(
-                    "CHEMKIN: choose the transport file (OpenFOAM dictionary format)",
-                ) else {
+                let Some(transport) =
+                    (self.chemistry_dialog)(ui_text::tr!("gui.chemkin_choose_the_transport_file"))
+                else {
                     return;
                 };
                 let installation = match self.openfoam.usable() {
@@ -8177,8 +8185,9 @@ impl OrionApp {
                     let _ = tx.send(result);
                 });
                 self.chemkin_load = Some(rx);
-                self.case_setup.chemistry_note = Some(Ok(format!(
-                    "Converting {name} with chemkinToFoam. This takes a few seconds."
+                self.case_setup.chemistry_note = Some(Ok(ui_text::tr!(
+                    "gui.converting_with_chemkintofoam_this_takes",
+                    name = name
                 )));
             }
         }
@@ -8196,12 +8205,12 @@ impl OrionApp {
                 return;
             }
             Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                Err("The CHEMKIN conversion stopped without a result. Import it again.".to_string())
+                Err(ui_text::tr!("gui.the_chemkin_conversion_stopped_without_a").to_string())
             }
         };
         self.chemkin_load = None;
         self.case_setup
-            .apply_chemistry_import(result, "the CHEMKIN mechanism");
+            .apply_chemistry_import(result, ui_text::tr!("gui.the_chemkin_mechanism"));
     }
 
     /// RUN-01: "Copy pitzDaily template" — copies the chosen OpenFOAM's pitzDaily tutorial into
@@ -8213,8 +8222,8 @@ impl OrionApp {
         if let Some(reason) = crate::run_pipeline::template_refusal(&self.mesh.case_dir) {
             self.mesh.error = Some(ErrorBanner::new(
                 reason,
-                "Choose an empty case folder.",
-                "Dismiss",
+                ui_text::tr!("gui.choose_an_empty_case_folder"),
+                ui_text::tr!("gui.dismiss"),
             ));
             self.mesh.state = crate::screens::mesh_workspace::ScreenState::Error;
             return;
@@ -8253,7 +8262,7 @@ impl OrionApp {
                 return;
             }
             Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                Err("The template copy stopped without a result. Load it again.".to_string())
+                Err(ui_text::tr!("gui.the_template_copy_stopped_without_a").to_string())
             }
         };
         self.template_load = None;
@@ -8268,8 +8277,8 @@ impl OrionApp {
                 tracing::warn!("the pitzDaily template could not be copied");
                 self.mesh.error = Some(ErrorBanner::new(
                     reason,
-                    "Load the template again.",
-                    "Dismiss",
+                    ui_text::tr!("gui.load_the_template_again"),
+                    ui_text::tr!("gui.dismiss"),
                 ));
                 self.mesh.state = crate::screens::mesh_workspace::ScreenState::Error;
             }
@@ -8289,8 +8298,8 @@ impl OrionApp {
         if let Some(reason) = wsl2_bridge::unconfirmed_refusal(&self.mesh.case_dir) {
             self.run_monitoring.show_refusal(ErrorBanner::new(
                 reason,
-                "Click \"Solver is gone\" once it has been ended.",
-                "Dismiss",
+                ui_text::tr!("gui.click_solver_is_gone_once_it"),
+                ui_text::tr!("gui.dismiss"),
             ));
             return;
         }
@@ -8300,8 +8309,8 @@ impl OrionApp {
         if let Some(reason) = self.mesh.solver_start_block() {
             self.run_monitoring.show_refusal(ErrorBanner::new(
                 reason,
-                "Open the Mesh tab to fix the mesh or record an override.",
-                "Dismiss",
+                ui_text::tr!("gui.open_the_mesh_tab_to_fix"),
+                ui_text::tr!("gui.dismiss"),
             ));
             return;
         }
@@ -8312,13 +8321,17 @@ impl OrionApp {
         if let Some(first) = problems.first() {
             let more = match problems.len() {
                 1 => String::new(),
-                n => format!(" ({} more problem(s) after this one.)", n - 1),
+                n => ui_text::tr!("gui.more_problem_s_after_this_one", n = n - 1),
             };
             tracing::warn!("pre-run check found {} problem(s)", problems.len());
             self.run_monitoring.show_refusal(ErrorBanner::new(
-                format!("The case cannot run yet: {}{more}", first.message),
-                "Fix it, then click Run again.",
-                "Dismiss",
+                ui_text::tr!(
+                    "gui.the_case_cannot_run_yet",
+                    message = first.message,
+                    more = more
+                ),
+                ui_text::tr!("gui.fix_it_then_click_run_again"),
+                ui_text::tr!("gui.dismiss"),
             ));
             return;
         }
@@ -8372,7 +8385,7 @@ impl OrionApp {
         };
         let (dir, name) = self.project_dir_and_name();
         let rebuilt = project_store::snapshots::SnapshotStore::open(&dir, &name)
-            .map_err(|e| format!("the project's store could not be opened ({e})"))
+            .map_err(|e| ui_text::tr!("gui.the_project_s_store_could_not", e = e))
             .and_then(|store| run_control::run_inputs::rebuild(&store, &inputs, &dest));
         match rebuilt {
             Ok(files) => {
@@ -8381,20 +8394,20 @@ impl OrionApp {
                     .map(|n| n.to_string_lossy().into_owned()) // path-ok: the folder name only
                     .unwrap_or_default();
                 tracing::info!("run inputs rebuilt: {files} files");
-                self.export_note = Some(format!(
-                    "Wrote the {files} input files of run {} to '{folder}'. They match the \
-                     run's recorded inputs (SHA-256 {}).",
-                    record.id,
-                    &inputs.inputs_sha256[..12.min(inputs.inputs_sha256.len())]
+                self.export_note = Some(ui_text::tr!(
+                    "gui.wrote_the_input_files_of_run",
+                    files = files,
+                    id = record.id,
+                    folder = folder,
+                    inputs_sha256 = &inputs.inputs_sha256[..12.min(inputs.inputs_sha256.len())]
                 ));
             }
             Err(e) => {
                 tracing::error!("run inputs could not be rebuilt: {e}");
                 self.project_banner = Some(ErrorBanner::new(
-                    format!("Could not rebuild the inputs of run {}: {e}.", record.id),
-                    "Choose an empty folder you can write to and try again. If the store is \
-                     damaged, the run's inputs cannot be made again.",
-                    "Dismiss",
+                    ui_text::tr!("gui.could_not_rebuild_the_inputs_of", id = record.id, e = e),
+                    ui_text::tr!("gui.choose_an_empty_folder_you_can"),
+                    ui_text::tr!("gui.dismiss"),
                 ));
             }
         }
@@ -8479,7 +8492,7 @@ impl OrionApp {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        self.export_note = Some(format!("Exporting the mesh to {file}\u{2026}"));
+        self.export_note = Some(ui_text::tr!("gui.exporting_the_mesh_to", file = file));
         let (tx, rx) = std::sync::mpsc::channel();
         self.mesh_export_rx = Some(rx);
         std::thread::spawn(move || {
@@ -8515,10 +8528,8 @@ impl OrionApp {
                 ctx.request_repaint_after(std::time::Duration::from_millis(100));
             }
             Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                self.export_note = Some(
-                    "The mesh export stopped without a result. Click Export mesh again."
-                        .to_string(),
-                );
+                self.export_note =
+                    Some(ui_text::tr!("gui.the_mesh_export_stopped_without_a").to_string());
                 self.mesh_export_rx = None;
             }
         }
@@ -8568,11 +8579,9 @@ impl OrionApp {
         // guards any path that leaves a project without one).
         if project.is_none() {
             self.mesh.error = Some(crate::widgets::error_banner::ErrorBanner::new(
-                "Cannot mesh: the project has no folder, so the run could not be recorded in its \
-                 change history.",
-                "Create the project with \"New Project\" on the Geometry Workspace, or \
-                 open one with File > Open Project…, then click Mesh.",
-                "OK",
+                ui_text::tr!("gui.cannot_mesh_the_project_has_no"),
+                ui_text::tr!("gui.create_the_project_with_new_project"),
+                ui_text::tr!("gui.ok"),
             ));
             self.mesh.state = MeshScreenState::Error;
             return;
@@ -8685,8 +8694,10 @@ impl OrionApp {
         // the real WSL2 bridge would, so the error banner names a real backend error, not
         // a hand-written string.
         use wsl2_bridge::{Backend, BackendError};
+        // not-ui-text: WSL distribution name
         let mut backend = stub_backend::StubBackend::forced_unreachable("Ubuntu");
         if let Err(BackendError::Unreachable { distribution }) =
+            // not-ui-text: WSL distribution name
             backend.start("Ubuntu", "simpleFoam", &[])
         {
             self.geometry.error = Some(ErrorBanner::wsl2_unreachable(&distribution));
@@ -8713,8 +8724,8 @@ impl OrionApp {
         // in the same frame.
         let new_project_button = ui
             .push_id(new_project_open_button_id(), |ui| {
-                tool_button::action_button(ui, Icon::New, "New Project")
-                    .on_hover_text("Create a new project: a name, a folder and the length units")
+                tool_button::action_button(ui, Icon::New, ui_text::tr!("gui.new_project_2"))
+                    .on_hover_text(ui_text::tr!("gui.create_a_new_project_a_name"))
             })
             .inner;
         let new_project_button_id = new_project_button.id;
@@ -8722,21 +8733,21 @@ impl OrionApp {
             self.new_project_command();
         }
         // TOR-08-YN7t1Kz: the same action as File > Open Project… (Ctrl+O).
-        if tool_button::action_button(ui, Icon::Open, OPEN_PROJECT_MENU_TEXT)
-            .on_hover_text("Open an existing project file (Ctrl+O)")
+        if tool_button::action_button(ui, Icon::Open, OPEN_PROJECT_MENU_TEXT.get())
+            .on_hover_text(ui_text::tr!("gui.open_an_existing_project_file_ctrl"))
             .clicked()
         {
             self.open_existing_project();
         }
         // BAS-01: the same actions as File > Save (Ctrl+S) and File > Save As… (Ctrl+Shift+S).
-        if tool_button::action_button(ui, Icon::Save, SAVE_PROJECT_BUTTON)
-            .on_hover_text("Save the project (Ctrl+S)")
+        if tool_button::action_button(ui, Icon::Save, SAVE_PROJECT_BUTTON.get())
+            .on_hover_text(ui_text::tr!("gui.save_the_project_ctrl_s"))
             .clicked()
         {
             self.save_project();
         }
-        if tool_button::action_button(ui, Icon::Save, SAVE_PROJECT_AS_BUTTON)
-            .on_hover_text("Save a copy of the project under a new name (Ctrl+Shift+S)")
+        if tool_button::action_button(ui, Icon::Save, SAVE_PROJECT_AS_BUTTON.get())
+            .on_hover_text(ui_text::tr!("gui.save_a_copy_of_the_project"))
             .clicked()
         {
             self.start_save_as();
@@ -8758,7 +8769,7 @@ impl OrionApp {
         let project_before = self.geometry.project.clone();
         let had_project_before = project_before.is_some();
         if self.geometry.new_project_dialog_open {
-            egui::Window::new("New Project")
+            egui::Window::new(ui_text::tr!("gui.new_project_2"))
                 .collapsible(false)
                 .resizable(false)
                 .show(ui.ctx(), |ui| {
@@ -8859,24 +8870,25 @@ impl OrionApp {
                 "new project refused: the open project's change history could not be written: {e}"
             );
             let banner = ErrorBanner::new(
-                format!(
-                    "Could not create project '{}': the change history of '{current}' could not \
-                     be saved ({e}).",
-                    project.name
+                ui_text::tr!(
+                    "gui.could_not_create_project_the_change",
+                    project = project.name,
+                    current = current,
+                    e = e
                 ),
-                format!(
-                    "Check the project folder is writable and the disk is not full, then create \
-                     the project again; or save '{current}' as it is and switch.{}",
-                    match &removal_failed {
-                        None => " Nothing was changed.".to_string(),
-                        Some(remove_error) => format!(
-                            " The new project's file '{}.orion.json' could not be removed \
-                             ({remove_error}); delete it by hand before using that name again.",
-                            project.name
+                ui_text::tr!(
+                    "gui.check_the_project_folder_is_writable_8",
+                    current = current,
+                    remove_error = match &removal_failed {
+                        None => ui_text::tr!("gui.nothing_was_changed").to_string(),
+                        Some(remove_error) => ui_text::tr!(
+                            "gui.the_new_project_s_file_orion",
+                            project = project.name,
+                            remove_error = remove_error
                         ),
                     }
                 ),
-                "Save anyway and switch…",
+                ui_text::tr!("gui.save_anyway_and_switch"),
             );
             self.banner_action = Some((
                 banner.clone(),
@@ -8940,25 +8952,22 @@ impl OrionApp {
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
-                ui.label(
-                    "This is the only record of edits that were saved in these projects but are \
-                     missing from their change history. Discarding it cannot be undone:",
-                );
+                ui.label(ui_text::tr!("gui.this_is_the_only_record_of"));
                 for u in &self.unrecorded_history {
                     ui.label(format!(
                         "  '{}': {}",
                         u.project_name,
                         if u.edit_count() == 1 {
-                            "1 edit".to_string()
+                            ui_text::tr!("gui.n_1_edit").to_string()
                         } else {
-                            format!("{} edits", u.edit_count())
+                            ui_text::tr!("gui.edits", edit_count = u.edit_count())
                         }
                     ));
                 }
                 ui.horizontal(|ui| {
                     let cancel = ui
-                        .button("Cancel")
-                        .on_hover_text("Keep the record of these edits (Escape)");
+                        .button(ui_text::tr!("gui.cancel"))
+                        .on_hover_text(ui_text::tr!("gui.keep_the_record_of_these_edits"));
                     if self.unrecorded_confirm_needs_focus {
                         cancel.request_focus();
                         self.unrecorded_confirm_needs_focus = false;
@@ -8968,7 +8977,7 @@ impl OrionApp {
                     }
                     let discard = ui
                         .button(UNRECORDED_CONFIRM_LABEL)
-                        .on_hover_text("Delete the record of these edits for good");
+                        .on_hover_text(ui_text::tr!("gui.delete_the_record_of_these_edits"));
                     order = vec![cancel.id, discard.id];
                     if discard.clicked() {
                         confirmed = true;
@@ -9038,19 +9047,12 @@ impl OrionApp {
         crate::widgets::modal::backdrop(ctx, "close_confirm_backdrop");
         let can_leave = self.run_monitoring.can_leave_running();
         let (mut keep, mut stop_now) = (false, false);
-        crate::widgets::modal::dialog_window(CLOSE_CONFIRM_TITLE).show(ctx, |ui| {
-            ui.label(
-                "Choose what happens to the solver when ORION closes. Keep running: the solver \
-                 carries on, and ORION reconnects to it the next time this project is opened. \
-                 Stop and close: the solver first writes the time it has reached, so the case \
-                 resumes from there. Stop now and close: the solver ends at once with no final \
-                 write, and the case resumes from the last time already written. Cancel keeps \
-                 the window open and the solve running.",
-            );
+        crate::widgets::modal::dialog_window(CLOSE_CONFIRM_TITLE.get()).show(ctx, |ui| {
+            ui.label(ui_text::tr!("gui.choose_what_happens_to_the_solver"));
             ui.horizontal_wrapped(|ui| {
                 let cancel = ui
-                    .button("Cancel")
-                    .on_hover_text("Keep ORION open and the solve running (Escape)");
+                    .button(ui_text::tr!("gui.cancel"))
+                    .on_hover_text(ui_text::tr!("gui.keep_orion_open_and_the_solve"));
                 if self.close_confirm_needs_focus {
                     cancel.request_focus();
                     self.close_confirm_needs_focus = false;
@@ -9062,18 +9064,18 @@ impl OrionApp {
                 if can_leave {
                     let leave = ui
                         .button(CLOSE_CONFIRM_KEEP)
-                        .on_hover_text("Close ORION and let the solver run on");
+                        .on_hover_text(ui_text::tr!("gui.close_orion_and_let_the_solver"));
                     order.push(leave.id);
                     keep = leave.clicked();
                 }
-                let stop = tool_button::action_button(ui, Icon::Stop, CLOSE_CONFIRM_STOP)
-                    .on_hover_text("Ask the solver to stop, then close ORION");
+                let stop = tool_button::action_button(ui, Icon::Stop, CLOSE_CONFIRM_STOP.get())
+                    .on_hover_text(ui_text::tr!("gui.ask_the_solver_to_stop_then"));
                 order.push(stop.id);
                 if stop.clicked() {
                     confirmed = true;
                 }
-                let now = tool_button::action_button(ui, Icon::Stop, CLOSE_CONFIRM_STOP_NOW)
-                    .on_hover_text("End the solver at once and close ORION");
+                let now = tool_button::action_button(ui, Icon::Stop, CLOSE_CONFIRM_STOP_NOW.get())
+                    .on_hover_text(ui_text::tr!("gui.end_the_solver_at_once_and"));
                 order.push(now.id);
                 stop_now = now.clicked();
             });
@@ -9110,21 +9112,19 @@ impl OrionApp {
         let mut order = Vec::new();
         let mut confirmed = false;
         let mut cancelled = ctx.input(|i| i.key_pressed(egui::Key::Escape));
-        egui::Window::new("Save anyway and switch?")
+        egui::Window::new(ui_text::tr!("gui.save_anyway_and_switch_2"))
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
-                ui.label(format!(
-                    "The change history of '{current}' cannot be written. Switching now saves \
-                     '{current}' as it is and keeps the history edits it is missing in a file \
-                     beside it; they are added to its history the next time it is opened. Cancel \
-                     keeps '{current}' open and changes nothing."
+                ui.label(ui_text::tr!(
+                    "gui.the_change_history_of_cannot_be",
+                    current = current
                 ));
                 ui.horizontal(|ui| {
                     let cancel = ui
-                        .button("Cancel")
-                        .on_hover_text("Keep this project open and change nothing (Escape)");
+                        .button(ui_text::tr!("gui.cancel"))
+                        .on_hover_text(ui_text::tr!("gui.keep_this_project_open_and_change"));
                     if self.switch_confirm_needs_focus {
                         cancel.request_focus();
                         self.switch_confirm_needs_focus = false;
@@ -9132,10 +9132,12 @@ impl OrionApp {
                     if cancel.clicked() {
                         cancelled = true;
                     }
-                    let save = tool_button::action_button(ui, Icon::Save, "Save anyway and switch")
-                        .on_hover_text(
-                            "Save without the missing history and open the other project",
-                        );
+                    let save = tool_button::action_button(
+                        ui,
+                        Icon::Save,
+                        ui_text::tr!("gui.save_anyway_and_switch_3"),
+                    )
+                    .on_hover_text(ui_text::tr!("gui.save_without_the_missing_history_and"));
                     order = vec![cancel.id, save.id];
                     if save.clicked() {
                         confirmed = true;
@@ -9180,9 +9182,13 @@ impl OrionApp {
                     }
                     Err(e) => {
                         self.project_banner = Some(ErrorBanner::new(
-                            format!("Could not create project '{}' ({e}).", project.name),
-                            "Choose New Project again with another name. Nothing was changed.",
-                            "Dismiss",
+                            ui_text::tr!(
+                                "gui.could_not_create_project",
+                                project = project.name,
+                                e = e
+                            ),
+                            ui_text::tr!("gui.choose_new_project_again_with_another"),
+                            ui_text::tr!("gui.dismiss"),
                         ));
                     }
                 }
@@ -9213,15 +9219,10 @@ impl OrionApp {
         let saved = project_store::autosave::load_stamped::<ProjectState>(&project_path);
         let as_json = |s: &ProjectState| serde_json::to_value(s).unwrap_or_default();
         self.geometry.recover_comparison = Some(match (saved, recovered) {
-            (_, None) => Err(
-                "Nothing could be recovered, so there is nothing to compare. \
-                              Choose Discard, then open the project's last save."
-                    .to_string(),
-            ),
-            (Err(e), Some(_)) => Err(format!(
-                "The last save could not be read ({}), so Recover's state cannot be compared \
-                 with it. Choose Recover to restore the autosave.",
-                e.kind()
+            (_, None) => Err(ui_text::tr!("gui.nothing_could_be_recovered_so_there").to_string()),
+            (Err(e), Some(_)) => Err(ui_text::tr!(
+                "gui.the_last_save_could_not_be",
+                kind = e.kind()
             )),
             (Ok((saved, _)), Some(recovered)) => Ok(crate::recover_compare::differences(
                 &as_json(&saved),
@@ -9271,8 +9272,9 @@ impl OrionApp {
                 let recovered = match outcome.state.map(|s| s.validate().map(|()| s)) {
                     Some(Ok(state)) => Some(state),
                     Some(Err(problem)) => {
-                        unrecoverable = Some(format!(
-                            "Nothing could be recovered: the newest save was rejected — {problem}."
+                        unrecoverable = Some(ui_text::tr!(
+                            "gui.nothing_could_be_recovered_the_newest",
+                            problem = problem
                         ));
                         None
                     }
@@ -9298,9 +9300,8 @@ impl OrionApp {
                             tracing::warn!("recovery incomplete: {problem}");
                             self.recovery_banner = Some(ErrorBanner::new(
                                 problem,
-                                "Review the recovered project and redo any changes made after \
-                                 that time.",
-                                "Dismiss",
+                                ui_text::tr!("gui.review_the_recovered_project_and_redo"),
+                                ui_text::tr!("gui.dismiss"),
                             ));
                         }
                         if let (Some(dir), Some(name)) = (
@@ -9316,15 +9317,15 @@ impl OrionApp {
                         }
                     }
                     None => {
-                        let problem = unrecoverable
-                            .unwrap_or_else(|| "Nothing could be recovered.".to_string());
+                        let problem = unrecoverable.unwrap_or_else(|| {
+                            ui_text::tr!("gui.nothing_could_be_recovered").to_string()
+                        });
                         tracing::error!("recovery failed: {problem}");
                         self.clear_stale_lock_or_report(&project_path, &name);
                         self.recovery_banner = Some(ErrorBanner::new(
                             problem,
-                            "Use File > Open Project… to open another project, or click New \
-                             Project to start again.",
-                            "Dismiss",
+                            ui_text::tr!("gui.use_file_open_project_to_open"),
+                            ui_text::tr!("gui.dismiss"),
                         ));
                     }
                 }
@@ -9373,7 +9374,7 @@ impl OrionApp {
         let base = self.new_project_state.clone();
         let (tx, rx) = std::sync::mpsc::channel();
         self.case_import_rx = Some(rx);
-        self.export_note = Some("Importing the OpenFOAM case\u{2026}".to_string());
+        self.export_note = Some(ui_text::tr!("gui.importing_the_openfoam_case").to_string());
         std::thread::spawn(move || {
             let name =
                 crate::case_import::free_name(&into, &crate::case_import::default_name(&case));
@@ -9393,7 +9394,7 @@ impl OrionApp {
                 return;
             }
             Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                Err("The import stopped unexpectedly. Import the case again.".to_string())
+                Err(ui_text::tr!("gui.the_import_stopped_unexpectedly_import").to_string())
             }
         };
         self.case_import_rx = None;
@@ -9406,9 +9407,9 @@ impl OrionApp {
             }
             Err(problem) => {
                 self.project_banner = Some(ErrorBanner::new(
-                    "The OpenFOAM case was not imported.",
+                    ui_text::tr!("gui.the_openfoam_case_was_not_imported"),
                     problem,
-                    "Dismiss",
+                    ui_text::tr!("gui.dismiss"),
                 ));
             }
         }
@@ -9423,7 +9424,7 @@ impl OrionApp {
             return;
         };
         let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape));
-        egui::Window::new("Imported OpenFOAM case")
+        egui::Window::new(ui_text::tr!("gui.imported_openfoam_case"))
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
@@ -9436,7 +9437,9 @@ impl OrionApp {
                             ui.label(line);
                         }
                     });
-                let button = ui.button("Close").on_hover_text("Close this report");
+                let button = ui
+                    .button(ui_text::tr!("gui.close"))
+                    .on_hover_text(ui_text::tr!("gui.close_this_report"));
                 if std::mem::take(&mut self.case_import_report_needs_focus) {
                     button.request_focus();
                 }
@@ -9485,9 +9488,9 @@ impl OrionApp {
         };
         let name = self.open_project_name.clone().unwrap_or_default();
         let leaving = match &action {
-            LeaveAction::Close => "Closing ORION",
-            LeaveAction::Open(_) => "Opening another project",
-            LeaveAction::NewProject => "Starting a new project",
+            LeaveAction::Close => ui_text::tr!("gui.closing_orion"),
+            LeaveAction::Open(_) => ui_text::tr!("gui.opening_another_project"),
+            LeaveAction::NewProject => ui_text::tr!("gui.starting_a_new_project"),
         };
         let mut order = Vec::new();
         let mut choice = None;
@@ -9495,16 +9498,16 @@ impl OrionApp {
             choice = Some(UnsavedChoice::Cancel);
         }
         crate::widgets::modal::backdrop(ctx, "unsaved_confirm_backdrop");
-        crate::widgets::modal::dialog_window(UNSAVED_CONFIRM_TITLE).show(ctx, |ui| {
-            ui.label(format!(
-                "'{name}' has unsaved changes. {leaving} loses them unless you save them first. \
-                 Save writes them to the project; Discard leaves the project as it was last \
-                 saved; Cancel keeps it open with the changes."
+        crate::widgets::modal::dialog_window(UNSAVED_CONFIRM_TITLE.get()).show(ctx, |ui| {
+            ui.label(ui_text::tr!(
+                "gui.has_unsaved_changes_loses_them_unless",
+                name = name,
+                leaving = leaving
             ));
             ui.horizontal(|ui| {
                 let cancel = ui
-                    .button("Cancel")
-                    .on_hover_text("Stay here and keep the changes (Escape)");
+                    .button(ui_text::tr!("gui.cancel"))
+                    .on_hover_text(ui_text::tr!("gui.stay_here_and_keep_the_changes"));
                 if self.unsaved_confirm_needs_focus {
                     cancel.request_focus();
                     self.unsaved_confirm_needs_focus = false;
@@ -9512,14 +9515,14 @@ impl OrionApp {
                 if cancel.clicked() {
                     choice = Some(UnsavedChoice::Cancel);
                 }
-                let save = tool_button::action_button(ui, Icon::Save, UNSAVED_SAVE)
-                    .on_hover_text("Save the changes, then carry on");
+                let save = tool_button::action_button(ui, Icon::Save, UNSAVED_SAVE.get())
+                    .on_hover_text(ui_text::tr!("gui.save_the_changes_then_carry_on"));
                 if save.clicked() {
                     choice = Some(UnsavedChoice::Save);
                 }
                 let discard = ui
                     .button(UNSAVED_DISCARD)
-                    .on_hover_text("Carry on and lose the unsaved changes");
+                    .on_hover_text(ui_text::tr!("gui.carry_on_and_lose_the_unsaved"));
                 if discard.clicked() {
                     choice = Some(UnsavedChoice::Discard);
                 }
@@ -9560,16 +9563,16 @@ impl OrionApp {
         }
         if self.run_monitoring.is_running() || self.mesh.state == MeshScreenState::Loading {
             self.project_banner = Some(ErrorBanner::new(
-                "Could not save a copy of the project: the case folder is in use by a run.",
-                "Wait for the run to finish, or stop it, then choose File > Save As… again.",
-                "Dismiss",
+                ui_text::tr!("gui.could_not_save_a_copy_of"),
+                ui_text::tr!("gui.wait_for_the_run_to_finish"),
+                ui_text::tr!("gui.dismiss"),
             ));
             return;
         }
         let current = self
             .open_project_name
             .clone()
-            .unwrap_or_else(|| "Untitled".to_string());
+            .unwrap_or_else(|| ui_text::tr!("gui.untitled").to_string());
         let Some(path) = (self.save_as_dialog)(&crate::save_as::suggested_file_name(&current))
         else {
             return;
@@ -9580,19 +9583,18 @@ impl OrionApp {
         if let Some(problem) = crate::save_as::destination_problem(&dir, &name) {
             tracing::warn!("save as refused: {problem}");
             self.project_banner = Some(ErrorBanner::new(
-                format!("Could not save the project as '{}'.", name.trim()),
+                ui_text::tr!("gui.could_not_save_the_project_as", value = name.trim()),
                 problem,
-                "Dismiss",
+                ui_text::tr!("gui.dismiss"),
             ));
             return;
         }
         // The copy carries the change history: what is still queued for it goes in first.
         if let Err(e) = self.settle_queued_history() {
             self.project_banner = Some(ErrorBanner::new(
-                format!("Could not save a copy of the project: its change history could not be written ({e})."),
-                "Check the project folder is writable and the disk is not full, then choose \
-                 File > Save As… again. Nothing was changed.",
-                "Dismiss",
+                ui_text::tr!("gui.could_not_save_a_copy_of_2", e = e),
+                ui_text::tr!("gui.check_the_project_folder_is_writable_9"),
+                ui_text::tr!("gui.dismiss"),
             ));
             return;
         }
@@ -9652,12 +9654,13 @@ impl OrionApp {
             crate::save_as::CopyOutcome::Failed(problem) => {
                 tracing::error!("save as failed: {problem}");
                 self.project_banner = Some(ErrorBanner::new(
-                    format!(
-                        "Could not save the project as '{name}': {problem} could not be copied."
+                    ui_text::tr!(
+                        "gui.could_not_save_the_project_as_2",
+                        name = name,
+                        problem = problem
                     ),
-                    "Check the folder is writable and the disk has room, then choose File > \
-                     Save As… again. Nothing was changed.",
-                    "Dismiss",
+                    ui_text::tr!("gui.check_the_folder_is_writable_and"),
+                    ui_text::tr!("gui.dismiss"),
                 ));
             }
             crate::save_as::CopyOutcome::Done => self.finish_save_as(dir, name),
@@ -9701,10 +9704,9 @@ impl OrionApp {
                 let _ = std::fs::remove_dir_all(made);
             }
             self.project_banner = Some(ErrorBanner::new(
-                format!("Could not save the project as '{name}': its project file could not be written ({e})."),
-                "Check the folder is writable and the disk has room, then choose File > Save As… \
-                 again. Nothing was changed.",
-                "Dismiss",
+                ui_text::tr!("gui.could_not_save_the_project_as_3", name = name, e = e),
+                ui_text::tr!("gui.check_the_folder_is_writable_and"),
+                ui_text::tr!("gui.dismiss"),
             ));
             return;
         }
@@ -9729,22 +9731,23 @@ impl OrionApp {
         let progress = job.progress();
         let name = job.name.clone();
         crate::widgets::modal::backdrop(ctx, "save_as_backdrop");
-        crate::widgets::modal::dialog_window(SAVE_AS_PROGRESS_TITLE).show(ctx, |ui| {
-            ui.label(format!(
-                "Copying the project and its case folder to '{name}'…"
+        crate::widgets::modal::dialog_window(SAVE_AS_PROGRESS_TITLE.get()).show(ctx, |ui| {
+            ui.label(ui_text::tr!(
+                "gui.copying_the_project_and_its_case",
+                name = name
             ));
             ui.add(
                 egui::ProgressBar::new(progress)
                     .show_percentage()
-                    .text(format!(
-                        "{:.1} of {:.1} MB",
-                        copied as f64 / 1e6,
-                        total as f64 / 1e6
+                    .text(ui_text::tr!(
+                        "gui.of_mb",
+                        value = format!("{:.1}", copied as f64 / 1e6),
+                        total = format!("{:.1}", total as f64 / 1e6)
                     )),
             );
             let button = ui
-                .button("Cancel")
-                .on_hover_text("Stop copying and keep the project where it is");
+                .button(ui_text::tr!("gui.cancel"))
+                .on_hover_text(ui_text::tr!("gui.stop_copying_and_keep_the_project"));
             button.request_focus();
             if button.clicked() {
                 cancel = true;
@@ -9762,12 +9765,16 @@ impl OrionApp {
         let imported = self.geometry.imported_mesh.is_some();
         match id {
             C::GoToTab(tab) if !self.tab_enabled(tab) => Some(match tab {
-                2 => "Case Setup opens once the mesh passes its checks.",
-                _ => "Run & Monitor opens once the case is set up.",
+                2 => ui_text::tr!("gui.case_setup_opens_once_the_mesh"),
+                _ => ui_text::tr!("gui.run_monitor_opens_once_the_case"),
             }),
-            C::Run if !self.tab_enabled(3) => Some("Set up the case first."),
-            C::Run if self.run_monitoring.is_running() => Some("A solver is already running."),
-            C::Stop if !self.run_monitoring.is_running() => Some("No solver is running."),
+            C::Run if !self.tab_enabled(3) => Some(ui_text::tr!("gui.set_up_the_case_first")),
+            C::Run if self.run_monitoring.is_running() => {
+                Some(ui_text::tr!("gui.a_solver_is_already_running"))
+            }
+            C::Stop if !self.run_monitoring.is_running() => {
+                Some(ui_text::tr!("gui.no_solver_is_running"))
+            }
             C::ZoomToFit
             | C::ZoomToSelection
             | C::ResetView
@@ -9775,13 +9782,15 @@ impl OrionApp {
             | C::CopyCoordinates
                 if !matches!(self.active_tab, 0 | 1 | 4) =>
             {
-                Some("Open Geometry, Mesh or Post-Processing first: they have the 3D view.")
+                Some(ui_text::tr!("gui.open_geometry_mesh_or_post_processing"))
             }
-            C::RerunMesh if self.mesh.interrupted.is_none() => Some("No mesh run was cut off."),
+            C::RerunMesh if self.mesh.interrupted.is_none() => {
+                Some(ui_text::tr!("gui.no_mesh_run_was_cut_off"))
+            }
             C::CancelMesh
                 if self.mesh.state != crate::screens::mesh_workspace::ScreenState::Loading =>
             {
-                Some("No mesh run is in progress.")
+                Some(ui_text::tr!("gui.no_mesh_run_is_in_progress"))
             }
             C::ExportStudy
                 if !matches!(
@@ -9790,31 +9799,33 @@ impl OrionApp {
                         if !r.cases.is_empty()
                 ) =>
             {
-                Some("Run a study first.")
+                Some(ui_text::tr!("gui.run_a_study_first"))
             }
             C::OpenLatestRunLog if self.run_monitoring.history.records.is_empty() => {
-                Some("No run has been made yet.")
+                Some(ui_text::tr!("gui.no_run_has_been_made_yet"))
             }
-            C::ToggleAdvanced if self.active_tab > 4 => Some("This tab has no advanced options."),
-            C::AddRefinementBox if !imported => Some("Import a geometry first."),
+            C::ToggleAdvanced if self.active_tab > 4 => {
+                Some(ui_text::tr!("gui.this_tab_has_no_advanced_options"))
+            }
+            C::AddRefinementBox if !imported => Some(ui_text::tr!("gui.import_a_geometry_first")),
             C::RepairOpenEdges
                 if !(imported
                     && self.geometry.watertight_loop_count > 0
                     && self.geometry.pending_repair.is_none()) =>
             {
-                Some("The geometry has no open edges to repair.")
+                Some(ui_text::tr!("gui.the_geometry_has_no_open_edges"))
             }
             C::OpenMeshLog if self.mesh.last_outcome.is_none() => {
-                Some("No mesh has been made yet.")
+                Some(ui_text::tr!("gui.no_mesh_has_been_made_yet"))
             }
             C::ExportCase if !self.mesh.case_dir.join("system/controlDict").is_file() => {
-                Some("Write the case first.")
+                Some(ui_text::tr!("gui.write_the_case_first"))
             }
             C::ExportReport
                 if self.post_processing.state
                     != crate::screens::post_processing::ScreenState::Populated =>
             {
-                Some("Open a result in Post-Processing first.")
+                Some(ui_text::tr!("gui.open_a_result_in_post_processing"))
             }
             _ => None,
         }
@@ -9874,12 +9885,8 @@ impl OrionApp {
                 project_store::atomic_write::atomic_write(path, self.keymap.to_text().as_bytes())
             {
                 tracing::warn!("shortcuts.txt could not be written ({e})");
-                self.shortcuts.notice = Some(
-                    "The shortcuts apply now, but shortcuts.txt could not be written, so they \
-                     will be lost when ORION closes. Check that the ORION app-data folder is \
-                     writable, then Save again."
-                        .to_string(),
-                );
+                self.shortcuts.notice =
+                    Some(ui_text::tr!("gui.the_shortcuts_apply_now_but_shortcuts").to_string());
             }
         }
     }
@@ -9953,12 +9960,8 @@ impl OrionApp {
             project_store::atomic_write::atomic_write(path, self.settings.to_text().as_bytes())
         {
             tracing::warn!("settings.txt could not be written ({e})");
-            self.all_settings.notice = Some(
-                "The settings apply now, but settings.txt could not be written, so they will \
-                 be lost when ORION closes. Check that the ORION app-data folder is writable, \
-                 then Save again."
-                    .to_string(),
-            );
+            self.all_settings.notice =
+                Some(ui_text::tr!("gui.the_settings_apply_now_but_settings").to_string());
         }
     }
 
@@ -10114,9 +10117,8 @@ impl OrionApp {
         if !self.theme_problems.is_empty() {
             let problems = self.theme_problems.clone();
             self.theme_screen.refuse(problems);
-            self.theme_screen.notice = Some(
-                "theme.txt could not be used, so the built-in colours are in force.".to_string(),
-            );
+            self.theme_screen.notice =
+                Some(ui_text::tr!("gui.theme_txt_could_not_be_used").to_string());
         }
     }
 
@@ -10146,12 +10148,8 @@ impl OrionApp {
         };
         if let Err(e) = result {
             tracing::warn!("theme.txt could not be written ({e})");
-            self.theme_screen.notice = Some(
-                "The theme applies now, but theme.txt could not be written, so it will be lost \
-                 when ORION closes. Check that the ORION app-data folder is writable, then Apply \
-                 again."
-                    .to_string(),
-            );
+            self.theme_screen.notice =
+                Some(ui_text::tr!("gui.the_theme_applies_now_but_theme").to_string());
         }
     }
 
@@ -10165,7 +10163,8 @@ impl OrionApp {
                 Ok(file) => {
                     self.use_theme(Some(file), ctx);
                     if self.theme_screen.notice.is_none() {
-                        self.theme_screen.notice = Some("Theme applied.".to_string());
+                        self.theme_screen.notice =
+                            Some(ui_text::tr!("gui.theme_applied").to_string());
                     }
                 }
                 Err(problems) => self.theme_screen.refuse(problems),
@@ -10185,7 +10184,7 @@ impl OrionApp {
             self.use_theme(None, ctx);
             let text = self.theme_text();
             self.theme_screen
-                .show(text, "The built-in colours are in force.");
+                .show(text, ui_text::tr!("gui.the_built_in_colours_are_in"));
         }
     }
 
@@ -10195,14 +10194,14 @@ impl OrionApp {
         let name = path
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "the file".into());
+            .unwrap_or_else(|| ui_text::tr!("gui.the_file").into());
         let bytes = match std::fs::read(path) {
             Ok(b) => b,
             Err(e) => {
-                self.theme_screen.notice = Some(format!(
-                    "Could not read '{name}' ({}). Check that the file exists and that you may \
-                     read it, then import it again.",
-                    e.kind()
+                self.theme_screen.notice = Some(ui_text::tr!(
+                    "gui.could_not_read_check_that_the",
+                    name = name,
+                    kind = e.kind()
                 ));
                 return;
             }
@@ -10211,13 +10210,17 @@ impl OrionApp {
             Ok(file) => {
                 self.use_theme(Some(file), ctx);
                 let text = self.theme_text();
-                self.theme_screen
-                    .show(text, &format!("Imported the theme in '{name}'."));
+                self.theme_screen.show(
+                    text,
+                    &ui_text::tr!("gui.imported_the_theme_in", name = name),
+                );
             }
             Err(problems) => {
                 self.theme_screen.refuse(problems);
-                self.theme_screen.notice =
-                    Some(format!("'{name}' was not imported: nothing was changed."));
+                self.theme_screen.notice = Some(ui_text::tr!(
+                    "gui.was_not_imported_nothing_was_changed",
+                    name = name
+                ));
             }
         }
     }
@@ -10227,17 +10230,14 @@ impl OrionApp {
         let name = path
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "the file".into());
+            .unwrap_or_else(|| ui_text::tr!("gui.the_file").into());
         let text = self.theme_text();
         self.theme_screen.notice = Some(
             match project_store::atomic_write::atomic_write(path, text.as_bytes()) {
-                Ok(()) => format!("Exported the theme to '{name}'."),
+                Ok(()) => ui_text::tr!("gui.exported_the_theme_to", name = name),
                 Err(e) => {
                     tracing::warn!("the theme could not be exported ({e})");
-                    format!(
-                        "Could not write '{name}'. Choose a folder you may write to, then \
-                         export again."
-                    )
+                    ui_text::tr!("gui.could_not_write_choose_a_folder", name = name)
                 }
             },
         );
@@ -10446,18 +10446,19 @@ fn native_options() -> eframe::NativeOptions {
 /// Issue #53: what a launch says (problem, next action) when another ORION holds the
 /// single-instance lock but never answers — instead of exiting silently.
 /// INT-24: the second launch in locked mode.
-const LOCKED_INSTANCE_MESSAGE: (&str, &str) = (
-    "ORION is already running, and Network access is set to No network, so this launch cannot bring its window forward.",
-    "Switch to the running ORION window from the taskbar.",
+const LOCKED_INSTANCE_MESSAGE: (ui_text::Text, ui_text::Text) = (
+    ui_text::text!("gui.orion_is_already_running_and_network"),
+    ui_text::text!("gui.switch_to_the_running_orion_window"),
 );
 
-const UNRESPONSIVE_INSTANCE_MESSAGE: (&str, &str) = (
-    "ORION is already running, but its window did not respond.",
-    "Close ORION (end it in Task Manager if no window is open), then start it again.",
+const UNRESPONSIVE_INSTANCE_MESSAGE: (ui_text::Text, ui_text::Text) = (
+    ui_text::text!("gui.orion_is_already_running_but_its"),
+    ui_text::text!("gui.close_orion_end_it_in_task"),
 );
 
 /// Issue #146: the log line written after the first frame the window draws; the system check
 /// requires it, so a process that is up but not drawing cannot pass for one that is.
+// not-ui-text: log line the system check reads
 pub const FIRST_FRAME_DRAWN: &str = "first frame drawn";
 
 /// Issue #146: what the window looks like to the system as a frame is drawn: whether it is
@@ -10467,9 +10468,11 @@ pub fn window_note(ctx: &egui::Context) -> String {
     ctx.input(|i| {
         let viewport = i.viewport();
         let size = viewport.inner_rect.map_or_else(
+            // not-ui-text: log line the system check reads
             || "unknown size".to_string(),
             |r| format!("{}x{}", r.width(), r.height()),
         );
+        // not-ui-text: log line the system check reads
         format!("window minimized: {:?}, {size}", viewport.minimized)
     })
 }

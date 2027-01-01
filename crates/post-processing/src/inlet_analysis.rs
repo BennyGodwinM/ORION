@@ -109,18 +109,16 @@ pub fn analyse_plane(
     .any(|&m| m != n)
         || n == 0
     {
-        return Err(
-            "The solved fields differ in size or are empty. Run the solver and the post-processing again."
-                .into(),
-        );
+        return Err(ui_text::tr!(
+            "post_processing.inlet_analysis.the_solved_fields_differ_in_size"
+        )
+        .into());
     }
     if plane.axis > 2 || plane.cut_axis > 2 || plane.axis == plane.cut_axis {
-        return Err(
-            "The plane's axis and the cut axis must be two different ones of x, y and z.".into(),
-        );
+        return Err(ui_text::tr!("post_processing.inlet_analysis.the_plane_s_axis_and_the").into());
     }
     if plane.lo >= plane.hi {
-        return Err("The plane's cut range is empty. Give a lower bound below the upper.".into());
+        return Err(ui_text::tr!("post_processing.inlet_analysis.the_plane_s_cut_range_is").into());
     }
     // The layers: the distinct centre coordinates along the axis.
     let a = plane.axis;
@@ -135,14 +133,20 @@ pub fn analyse_plane(
                 .abs()
                 .total_cmp(&(y - plane.position).abs())
         })
-        .ok_or("The case has no cells.")?;
+        .ok_or(ui_text::tr!(
+            "post_processing.inlet_analysis.the_case_has_no_cells"
+        ))?;
     let k = coords.iter().position(|&c| c == layer).unwrap_or(0);
     // The layer's width: half the distance to each neighbour layer (one side at the ends).
     let width = match (k.checked_sub(1).map(|i| coords[i]), coords.get(k + 1)) {
         (Some(lo), Some(&hi)) => 0.5 * (hi - lo),
         (Some(lo), None) => layer - lo,
         (None, Some(&hi)) => hi - layer,
-        (None, None) => return Err("The case has a single layer of cells.".into()),
+        (None, None) => {
+            return Err(
+                ui_text::tr!("post_processing.inlet_analysis.the_case_has_a_single_layer").into(),
+            )
+        }
     };
     let p0_free = gas.total_pressure(free.p_pa, gas.mach(free.speed_m_s, free.t_k));
     let rho_free = free.p_pa / (gas.r * free.t_k);
@@ -180,8 +184,7 @@ pub fn analyse_plane(
     }
     if count == 0 || mdot <= 0.0 {
         return Err(
-            "The plane has no cells with flow through it. Move the plane or widen its cut range."
-                .into(),
+            ui_text::tr!("post_processing.inlet_analysis.the_plane_has_no_cells_with").into(),
         );
     }
     let p0_mean = p0_m / mdot;

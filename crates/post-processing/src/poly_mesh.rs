@@ -630,8 +630,7 @@ impl FacePass<'_> {
         let inconsistent = || {
             foam_files::FileProblem::new(
                 foam_files::FileErrorKind::Damaged,
-                "the points, faces, owner and neighbour files do not agree. A face names a point \
-                 that does not exist, or an owner list does not match the faces",
+                ui_text::tr!("post_processing.poly_mesh.the_points_faces_owner_and_neighbour"),
             )
         };
         for (index, face) in chunk.iter() {
@@ -672,8 +671,7 @@ pub fn load_poly_mesh(case_dir: &Path) -> Result<PolyMesh, PostProcessingError> 
     let damaged_mesh = |_| {
         foam_files::FileProblem::new(
             foam_files::FileErrorKind::Damaged,
-            "the points, faces, owner and neighbour files do not agree. A face names a point \
-             that does not exist, or an owner list does not match the faces",
+            ui_text::tr!("post_processing.poly_mesh.the_points_faces_owner_and_neighbour"),
         )
         .for_file(&dir)
     };
@@ -684,7 +682,7 @@ pub fn load_poly_mesh(case_dir: &Path) -> Result<PolyMesh, PostProcessingError> 
         let damaged = |_| {
             foam_files::FileProblem::new(
                 foam_files::FileErrorKind::Damaged,
-                "a patch entry is missing, or names faces the mesh does not have",
+                ui_text::tr!("post_processing.poly_mesh.a_patch_entry_is_missing_or"),
             )
             .for_file(&boundary_path)
         };
@@ -731,7 +729,7 @@ pub fn load_poly_mesh(case_dir: &Path) -> Result<PolyMesh, PostProcessingError> 
         let damaged = |_| {
             foam_files::FileProblem::new(
                 foam_files::FileErrorKind::Damaged,
-                "a patch entry is missing, or names faces the mesh does not have",
+                ui_text::tr!("post_processing.poly_mesh.a_patch_entry_is_missing_or"),
             )
             .for_file(&boundary_path)
         };

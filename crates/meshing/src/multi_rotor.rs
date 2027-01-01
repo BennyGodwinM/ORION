@@ -135,46 +135,47 @@ impl MultiRotorSpec {
     pub fn problems(&self) -> Vec<String> {
         let mut out = Vec::new();
         if self.rotors.is_empty() || self.rotors.len() > 8 {
-            out.push("Give between 1 and 8 rotors.".to_string());
+            out.push(ui_text::tr!("meshing.multi_rotor.give_between_1_and_8_rotors").to_string());
             return out;
         }
         for r in &self.rotors {
             if !is_word(&r.name) || r.name.len() > 8 {
-                out.push(format!(
-                    "The rotor name \"{}\" must be 1 to 8 letters or digits, starting with a \
-                     letter, such as A.",
-                    r.name
+                out.push(ui_text::tr!(
+                    "meshing.multi_rotor.the_rotor_name_must_be_1",
+                    r = r.name
                 ));
             }
             if !(r.rpm.is_finite() && r.rpm != 0.0) {
-                out.push(format!(
-                    "Rotor {} has no rotation rate. Enter a rate in rpm other than 0 (negative \
-                     turns the other way).",
-                    r.name
+                out.push(ui_text::tr!(
+                    "meshing.multi_rotor.rotor_has_no_rotation_rate_enter",
+                    r = r.name
                 ));
             }
             if !(r.radius_m.is_finite() && (0.01..=10.0).contains(&r.radius_m)) {
-                out.push(format!(
-                    "Rotor {} has a radius of {} m. Enter a radius from 0.01 to 10 m.",
-                    r.name, r.radius_m
+                out.push(ui_text::tr!(
+                    "meshing.multi_rotor.rotor_has_a_radius_of_m",
+                    r = r.name,
+                    radius_m = r.radius_m
                 ));
             }
             if !(1..=12).contains(&r.blades) {
-                out.push(format!(
-                    "Rotor {} has {} blades. Enter from 1 to 12.",
-                    r.name, r.blades
+                out.push(ui_text::tr!(
+                    "meshing.multi_rotor.rotor_has_blades_enter_from_1",
+                    r = r.name,
+                    blades = r.blades
                 ));
             }
             if !(r.pitch_deg.is_finite() && r.pitch_deg.abs() <= 45.0) {
-                out.push(format!(
-                    "Rotor {} has a blade pitch of {} degrees. Enter a pitch within 45 degrees.",
-                    r.name, r.pitch_deg
+                out.push(ui_text::tr!(
+                    "meshing.multi_rotor.rotor_has_a_blade_pitch_of",
+                    r = r.name,
+                    pitch_deg = r.pitch_deg
                 ));
             }
             if r.centre_m.iter().any(|c| !c.is_finite()) {
-                out.push(format!(
-                    "Rotor {} has a centre that is not a number.",
-                    r.name
+                out.push(ui_text::tr!(
+                    "meshing.multi_rotor.rotor_has_a_centre_that_is",
+                    r = r.name
                 ));
             }
         }
@@ -184,8 +185,9 @@ impl MultiRotorSpec {
         let names: Vec<&str> = self.rotors.iter().map(|r| r.name.as_str()).collect();
         for (i, n) in names.iter().enumerate() {
             if names[i + 1..].contains(n) {
-                out.push(format!(
-                    "Two rotors are both called {n}. Give each rotor its own name."
+                out.push(ui_text::tr!(
+                    "meshing.multi_rotor.two_rotors_are_both_called_give",
+                    n = n
                 ));
             }
         }
@@ -194,25 +196,31 @@ impl MultiRotorSpec {
             out.push(e);
         }
         if !(self.inflow_m_s.is_finite() && self.inflow_m_s.abs() <= 100.0) {
-            out.push("The inflow speed must be a number within 100 m/s.".to_string());
+            out.push(ui_text::tr!("meshing.multi_rotor.the_inflow_speed_must_be_a").to_string());
         }
         if !(self.revolutions.is_finite() && (0.1..=100.0).contains(&self.revolutions)) {
-            out.push("Run for 0.1 to 100 revolutions.".to_string());
+            out.push(ui_text::tr!("meshing.multi_rotor.run_for_0_1_to_100").to_string());
         }
         if !(1..=4).contains(&self.blade_level) {
-            out.push("The blade refinement level must be 1 to 4.".to_string());
+            out.push(
+                ui_text::tr!("meshing.multi_rotor.the_blade_refinement_level_must_be").to_string(),
+            );
         }
         if !(self.max_courant.is_finite() && self.max_courant > 0.0 && self.max_courant <= 5.0) {
-            out.push("The Courant number must be greater than 0 and at most 5.".to_string());
+            out.push(
+                ui_text::tr!("meshing.multi_rotor.the_courant_number_must_be_greater").to_string(),
+            );
         }
         if self
             .duct_iterations
             .is_some_and(|n| !(10..=100_000).contains(&n))
         {
-            out.push("Run a duct for 10 to 100000 iterations.".to_string());
+            out.push(ui_text::tr!("meshing.multi_rotor.run_a_duct_for_10_to").to_string());
         }
         if !(self.density_kg_m3.is_finite() && self.density_kg_m3 > 0.0) {
-            out.push("The air density must be greater than 0 (kg/m3, about 1.2).".to_string());
+            out.push(
+                ui_text::tr!("meshing.multi_rotor.the_air_density_must_be_greater").to_string(),
+            );
         }
         out
     }
@@ -289,20 +297,25 @@ pub fn blades_stl(rotor: &RotorSpec) -> String {
             [(0, 0, 1), (0, 1, 1), (1, 1, 1), (1, 0, 1)],
         ];
         let name = format!("rotor{}_blade{}", rotor.name, k + 1);
+        // not-ui-text: STL file syntax
         out.push_str(&format!("solid {name}\n"));
         for q in quads {
             let p: Vec<[f64; 3]> = q.iter().map(|&(s, c, n)| v(s, c, n)).collect();
             for tri in [[p[0], p[1], p[2]], [p[0], p[2], p[3]]] {
+                // not-ui-text: STL file syntax
                 out.push_str("facet normal 0 0 0\n outer loop\n");
                 for pt in tri {
                     out.push_str(&format!(
+                        // not-ui-text: STL file syntax
                         "  vertex {:.8} {:.8} {:.8}\n",
                         pt[0], pt[1], pt[2]
                     ));
                 }
+                // not-ui-text: STL file syntax
                 out.push_str(" endloop\nendfacet\n");
             }
         }
+        // not-ui-text: STL file syntax
         out.push_str(&format!("endsolid {name}\n"));
     }
     out
@@ -331,10 +344,9 @@ pub fn write_multi_rotor(dir: &Path, spec: &MultiRotorSpec) -> Result<(), Vec<St
     one(std::fs::create_dir_all(dir.join("constant/triSurface"))
         .and_then(|()| std::fs::write(&stl_path, stl))
         .map_err(|e| {
-            format!(
-                "constant/triSurface/blades.stl could not be written ({}). Choose a folder you \
-                 can write to.",
-                e.kind()
+            ui_text::tr!(
+                "meshing.multi_rotor.constant_trisurface_blades_stl_could_not",
+                kind = e.kind()
             )
         }))?;
 
@@ -459,7 +471,9 @@ pub fn write_multi_rotor(dir: &Path, spec: &MultiRotorSpec) -> Result<(), Vec<St
         "system/fvSchemes",
         "dictionary",
         &format!(
+            // not-ui-text: OpenFOAM fvSchemes text
             "ddtSchemes {{ default {}; }}\ngradSchemes {{ default Gauss linear; }}\ndivSchemes\n{{\n    default none;\n    div(phi,U) bounded Gauss linearUpwind grad(U);\n    div(phi,k) bounded Gauss upwind;\n    div(phi,epsilon) bounded Gauss upwind;\n    div((nuEff*dev2(T(grad(U))))) Gauss linear;\n}}\nlaplacianSchemes {{ default Gauss linear corrected; }}\ninterpolationSchemes {{ default linear; }}\nsnGradSchemes {{ default corrected; }}\nwallDist {{ method meshWave; }}\n",
+            // not-ui-text: OpenFOAM fvSchemes text
             if steady { "steadyState" } else { "Euler" }
         ),
     ))?;
@@ -599,13 +613,17 @@ fn last_time(case_dir: &Path, rotor: &RotorSpec) -> Result<f64, String> {
     let text = files
         .first()
         .and_then(|f| std::fs::read_to_string(f).ok())
-        .ok_or_else(|| "The forces output is empty. Run the case first.".to_string())?;
+        .ok_or_else(|| {
+            ui_text::tr!("meshing.multi_rotor.the_forces_output_is_empty_run").to_string()
+        })?;
     text.lines()
         .rev()
         .find(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'))
         .and_then(|l| l.split_whitespace().next())
         .and_then(|t| t.parse().ok())
-        .ok_or_else(|| "The forces output has no rows. Run the case first.".to_string())
+        .ok_or_else(|| {
+            ui_text::tr!("meshing.multi_rotor.the_forces_output_has_no_rows").to_string()
+        })
 }
 
 /// ADV-21: every rotor's thrust, torque, power and coefficients from the run in `case_dir`,

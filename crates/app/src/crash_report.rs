@@ -15,13 +15,14 @@ pub fn pending_report(app_dir: &Path) -> PathBuf {
 
 /// The report's text: the version, the error, the recent log lines and the application state.
 pub fn report_text(what: &str, log: &[String], state: Option<&str>) -> String {
-    format!(
-        "ORION crash report\nVersion: {} (build {})\nTime: {}\n\nError\n{what}\n\nLog\n{}\n\nState\n{}\n",
-        env!("CARGO_PKG_VERSION"),
-        crate::BUILD_ID,
-        change_history::rfc3339_from_system_time(std::time::SystemTime::now()),
-        log.join("\n"),
-        state.unwrap_or("(no saved state)"),
+    ui_text::tr!(
+        "crash_report.orion_crash_report_version_build_time",
+        env = env!("CARGO_PKG_VERSION"),
+        value = crate::BUILD_ID,
+        now = change_history::rfc3339_from_system_time(std::time::SystemTime::now()),
+        what = what,
+        log = log.join("\n"),
+        tr = state.unwrap_or(ui_text::tr!("crash_report.no_saved_state"))
     )
 }
 
@@ -38,9 +39,16 @@ pub fn install_hook(app_dir: PathBuf, state_file: PathBuf) {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         let thread = std::thread::current();
-        let what = format!("thread {}: {info}", thread.name().unwrap_or("unnamed"));
+        let what = ui_text::tr!(
+            "crash_report.thread",
+            thread = thread.name().unwrap_or("unnamed"),
+            info = info
+        );
         if let Err(e) = write_pending(&app_dir, &what, &state_file) {
-            eprintln!("The crash report could not be written ({e}).");
+            eprintln!(
+                "{}",
+                ui_text::tr!("crash_report.the_crash_report_could_not_be", e = e)
+            );
         }
         previous(info);
     }));

@@ -69,6 +69,7 @@ impl Default for NozzleSpec {
 pub fn gas() -> GasModel {
     let m = case_writer::gas_properties::AIR_MOL_WEIGHT;
     GasModel::perfect_gas(
+        // not-ui-text: gas model name saved with the case
         "inviscid air, gamma 1.4",
         m,
         3.5 * RR / m,
@@ -216,18 +217,18 @@ impl NozzleSpec {
         .into_iter()
         .all(pos)
         {
-            out.push("Pressures, temperatures, lengths and the run length must be positive. Enter SI values.".into());
-        }
-        if !(self.area_ratio > 1.05 && self.area_ratio < 10.0) {
-            out.push("The exit to throat area ratio must be between 1.05 and 10. Enter 2 for the reference nozzle.".into());
-        }
-        if self.inlet_half_height_m <= self.throat_half_height_m {
             out.push(
-                "The inlet must be taller than the throat. Enter a larger inlet height.".into(),
+                ui_text::tr!("meshing.nozzle_thrust.pressures_temperatures_lengths_and_the").into(),
             );
         }
+        if !(self.area_ratio > 1.05 && self.area_ratio < 10.0) {
+            out.push(ui_text::tr!("meshing.nozzle_thrust.the_exit_to_throat_area_ratio").into());
+        }
+        if self.inlet_half_height_m <= self.throat_half_height_m {
+            out.push(ui_text::tr!("meshing.nozzle_thrust.the_inlet_must_be_taller_than").into());
+        }
         if !(self.divergent_half_angle_deg > 2.0 && self.divergent_half_angle_deg < 20.0) {
-            out.push("The divergent half-angle must be between 2 and 20 degrees. Enter 8 for the reference nozzle.".into());
+            out.push(ui_text::tr!("meshing.nozzle_thrust.the_divergent_half_angle_must_be").into());
         }
         // The flow must be supersonic at the exit: the pressure ratio must exceed the one at which
         // a normal shock sits at the exit plane.
@@ -239,9 +240,10 @@ impl NozzleSpec {
             1.0 / (pe_over_p0 * behind)
         };
         if self.pressure_ratio < p_shock_ratio {
-            out.push(format!(
-                "A pressure ratio of {:.2} puts a shock inside this nozzle (supersonic exit needs at least {:.2}). Raise the pressure ratio.",
-                self.pressure_ratio, p_shock_ratio
+            out.push(ui_text::tr!(
+                "meshing.nozzle_thrust.a_pressure_ratio_of_puts_a",
+                pressure_ratio = format!("{:.2}", self.pressure_ratio),
+                p_shock_ratio = format!("{:.2}", p_shock_ratio)
             ));
         }
         if self.plume_length_exit_heights < 0.0
@@ -251,15 +253,13 @@ impl NozzleSpec {
                     && self.plume_height_exit_heights >= 2.0
                     && self.plume_height_exit_heights <= 20.0))
         {
-            out.push("The plume must be 2 to 40 exit heights long and its ambient region 2 to 20 exit heights high. Enter 0 for no plume.".into());
+            out.push(ui_text::tr!("meshing.nozzle_thrust.the_plume_must_be_2_to").into());
         }
         if !(self.max_courant > 0.0 && self.max_courant <= 0.5) {
-            out.push(
-                "The Courant limit must be above 0 and at most 0.5 for rhoCentralFoam.".into(),
-            );
+            out.push(ui_text::tr!("meshing.nozzle_thrust.the_courant_limit_must_be_above").into());
         }
         if self.throat_cells < 10 {
-            out.push("Use at least 10 cells across the throat.".into());
+            out.push(ui_text::tr!("meshing.nozzle_thrust.use_at_least_10_cells_across").into());
         }
         out
     }
@@ -295,16 +295,18 @@ fn write(dir: &Path, rel: &str, class: &str, body: &str) -> Result<(), String> {
         .unwrap_or_default();
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| {
-            format!(
-                "Could not create the folder for {rel} ({}). Choose a folder you can write to.",
-                e.kind()
+            ui_text::tr!(
+                "meshing.nozzle_thrust.could_not_create_the_folder_for",
+                rel = rel,
+                kind = e.kind()
             )
         })?;
     }
     std::fs::write(&path, format!("{}{body}", header(class, &object))).map_err(|e| {
-        format!(
-            "Could not write {rel} ({}). Choose a folder you can write to.",
-            e.kind()
+        ui_text::tr!(
+            "meshing.nozzle_thrust.could_not_write_choose_a_folder",
+            rel = rel,
+            kind = e.kind()
         )
     })
 }
@@ -368,6 +370,7 @@ pub fn write_nozzle(dir: &Path, spec: &NozzleSpec) -> Result<(), Vec<String>> {
                 "    ({xp} 0 0) ({xp} {he} 0) ({xp} 0 {w}) ({xp} {he} {w})\n    ({xe} {hp} 0) ({xp} {hp} 0) ({xe} {hp} {w}) ({xp} {hp} {w})\n"
             ),
             format!(
+                // not-ui-text: OpenFOAM dictionary text
                 "    hex (8 12 13 9 10 14 15 11) ({n_plume} {n_exit} 1) simpleGrading (1 1 1)\n    hex (9 13 17 16 11 15 19 18) ({n_plume} {n_outer} 1) simpleGrading (1 4 1)\n"
             ),
             "    top { type patch; faces ((16 18 19 17)); }\n    end { type patch; faces ((12 13 15 14) (13 17 19 15)); }\n    wall { type wall; faces ((3 7 6 2) (2 6 11 9) (9 11 18 16)); }\n    axis { type symmetryPlane; faces ((0 1 5 4) (1 8 10 5) (8 12 14 10)); }\n    frontAndBack { type empty; faces ((0 3 2 1) (4 5 6 7) (1 2 9 8) (5 10 11 6) (8 9 13 12) (10 14 15 11) (9 16 17 13) (11 15 19 18)); }\n"
@@ -460,8 +463,10 @@ pub fn write_nozzle(dir: &Path, spec: &NozzleSpec) -> Result<(), Vec<String>> {
                  outlet: &str,
                  wall: &str| {
         let outlets = if plume {
+            // not-ui-text: OpenFOAM dictionary text
             format!("    top {{ {outlet} }}\n    end {{ {outlet} }}\n")
         } else {
+            // not-ui-text: OpenFOAM dictionary text
             format!("    outlet {{ {outlet} }}\n")
         };
         one(write(
@@ -518,9 +523,11 @@ pub struct NozzleResult {
 pub fn exit_result(dir: &Path, time: &str, spec: &NozzleSpec) -> Result<NozzleResult, String> {
     let read = |f: &str| {
         std::fs::read_to_string(dir.join(time).join(f)).map_err(|e| {
-            format!(
-                "Could not read {time}/{f} ({}). Run rhoCentralFoam in the case first.",
-                e.kind()
+            ui_text::tr!(
+                "meshing.nozzle_thrust.could_not_read_run_rhocentralfoam_in",
+                time = time,
+                f = f,
+                kind = e.kind()
             )
         })
     };
@@ -532,9 +539,10 @@ pub fn exit_result(dir: &Path, time: &str, spec: &NozzleSpec) -> Result<NozzleRe
     let first = (nconv * n) as usize;
     let total = first + (ndiv * n) as usize;
     if rho.len() != total || p.len() != total || u.len() != total {
-        return Err(format!(
-            "The result has {} cells, not the {total} of this nozzle. Use the same options as when the case was written.",
-            p.len()
+        return Err(ui_text::tr!(
+            "meshing.nozzle_thrust.the_result_has_cells_not_the",
+            p = p.len(),
+            total = total
         ));
     }
     let mut thrust = 0.0;

@@ -25,22 +25,20 @@ impl DomainShape {
 
     pub fn label(self) -> &'static str {
         match self {
-            DomainShape::Box => "Box",
-            DomainShape::Cylinder => "Cylinder",
+            DomainShape::Box => ui_text::tr!("geometry.domain.box"),
+            DomainShape::Cylinder => ui_text::tr!("geometry.domain.cylinder"),
             DomainShape::HalfSpace => "Half-space",
         }
     }
 
     pub fn hint(self) -> &'static str {
         match self {
-            DomainShape::Box => "A box with a named inlet, outlet and four far-field faces.",
+            DomainShape::Box => ui_text::tr!("geometry.domain.a_box_with_a_named_inlet"),
             DomainShape::Cylinder => {
-                "A cylinder along the flow with a named inlet, outlet and far-field wall. Its \
-                 radius reaches the Upstream margin beyond the body's bounding box."
+                ui_text::tr!("geometry.domain.a_cylinder_along_the_flow_with")
             }
             DomainShape::HalfSpace => {
-                "A box whose lower Y face is a symmetry plane (ground) through the body's lowest \
-                 point."
+                ui_text::tr!("geometry.domain.a_box_whose_lower_y_face")
             }
         }
     }
@@ -67,19 +65,24 @@ impl DomainBox {
     /// value, if any, naming the fix. A zero, negative, or non-finite value would invert or
     /// collapse the domain.
     pub fn upstream_problem(&self) -> Option<String> {
-        chords_problem("Upstream (chords)", self.upstream_chords)
+        chords_problem(
+            ui_text::tr!("geometry.domain.upstream_chords"),
+            self.upstream_chords,
+        )
     }
 
     /// The problem with the "Downstream (chords)" value, if any, naming the fix.
     pub fn downstream_problem(&self) -> Option<String> {
-        chords_problem("Downstream (chords)", self.downstream_chords)
+        chords_problem(
+            ui_text::tr!("geometry.domain.downstream_chords"),
+            self.downstream_chords,
+        )
     }
 }
 
 fn chords_problem(field: &str, value: f64) -> Option<String> {
-    (!(value.is_finite() && value >= 0.0)).then(|| {
-        format!("{field} must be a number of 0 or more. Enter 0 or a positive number of chords.")
-    })
+    (!(value.is_finite() && value >= 0.0))
+        .then(|| ui_text::tr!("geometry.domain.must_be_a_number_of_0", field = field))
 }
 
 /// The axis names, in order, used in field labels and messages.
@@ -155,10 +158,10 @@ impl RefinementBox {
     pub fn half_size_problem(&self, number: usize, axis: usize) -> Option<String> {
         let v = self.half_extents[axis];
         (!(v.is_finite() && v > 0.0)).then(|| {
-            format!(
-                "Box {number} half-size {} must be a number greater than 0. Enter a positive \
-                 size.",
-                AXES[axis]
+            ui_text::tr!(
+                "geometry.domain.box_half_size_must_be_a",
+                number = number,
+                axis = AXES[axis]
             )
         })
     }
@@ -166,9 +169,10 @@ impl RefinementBox {
     /// The problem with box `number`'s centre on `axis`, if any: it must be a finite number.
     pub fn centre_problem(&self, number: usize, axis: usize) -> Option<String> {
         (!self.center[axis].is_finite()).then(|| {
-            format!(
-                "Box {number} centre {} must be a finite number. Enter a coordinate.",
-                AXES[axis]
+            ui_text::tr!(
+                "geometry.domain.box_centre_must_be_a_finite",
+                number = number,
+                axis = AXES[axis]
             )
         })
     }

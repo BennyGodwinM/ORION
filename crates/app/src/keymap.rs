@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 pub const SHORTCUTS_FILE_NAME: &str = "shortcuts.txt";
 
 /// The name the palette's own shortcut is stored under.
+// not-ui-text: command name saved in shortcuts.txt
 pub const PALETTE_NAME: &str = "Command Palette";
 const PALETTE_DEFAULT: &str = "Ctrl+Shift+P";
 
@@ -41,6 +42,7 @@ pub struct Entry {
 pub fn entries() -> Vec<Entry> {
     let mut v = vec![Entry {
         name: PALETTE_NAME,
+        // not-ui-text: command group, matched with the registry
         group: "Project",
         action: Bound::Palette,
         default: Some(PALETTE_DEFAULT),
@@ -88,10 +90,7 @@ impl Shortcut {
         let mut key: Option<egui::Key> = None;
         let parts: Vec<&str> = text.split('+').map(str::trim).collect();
         if text.trim().is_empty() || parts.iter().any(|p| p.is_empty()) {
-            return Err(
-                "Type a shortcut such as Ctrl+Shift+K or F7, or 'none' for no shortcut."
-                    .to_string(),
-            );
+            return Err(ui_text::tr!("keymap.type_a_shortcut_such_as_ctrl").to_string());
         }
         for part in parts {
             match part.to_ascii_lowercase().as_str() {
@@ -100,37 +99,26 @@ impl Shortcut {
                 "alt" => alt = true,
                 other => {
                     if key.is_some() {
-                        return Err(format!(
-                            "'{text}' has more than one key. Use Ctrl, Shift, or Alt plus a \
-                             single key, for example Ctrl+Shift+K."
+                        return Err(ui_text::tr!(
+                            "keymap.has_more_than_one_key_use",
+                            text = text
                         ));
                     }
                     let upper = other.to_ascii_uppercase();
                     match egui::Key::from_name(&upper).filter(|k| allowed_key(*k)) {
                         Some(k) => key = Some(k),
                         None => {
-                            return Err(format!(
-                                "'{part}' is not a key a shortcut can use. Use a letter, a \
-                                 digit, or F1 to F12."
-                            ))
+                            return Err(ui_text::tr!("keymap.is_not_a_key_a_shortcut", part = part))
                         }
                     }
                 }
             }
         }
         let Some(key) = key else {
-            return Err(
-                "The shortcut needs a key as well as the modifier. Add a letter, a digit, or \
-                 F1 to F12."
-                    .to_string(),
-            );
+            return Err(ui_text::tr!("keymap.the_shortcut_needs_a_key_as").to_string());
         };
         if !ctrl && !alt && !is_function_key(key) {
-            return Err(
-                "A shortcut with a plain letter or digit would fire while you type. Add Ctrl \
-                 or Alt, or use a key from F1 to F12."
-                    .to_string(),
-            );
+            return Err(ui_text::tr!("keymap.a_shortcut_with_a_plain_letter").to_string());
         }
         Ok(Shortcut {
             ctrl,
@@ -152,12 +140,15 @@ impl Shortcut {
 impl std::fmt::Display for Shortcut {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if self.ctrl {
+            // not-ui-text: key names parsed from shortcuts.txt
             write!(f, "Ctrl+")?;
         }
         if self.shift {
+            // not-ui-text: key names parsed from shortcuts.txt
             write!(f, "Shift+")?;
         }
         if self.alt {
+            // not-ui-text: key names parsed from shortcuts.txt
             write!(f, "Alt+")?;
         }
         write!(f, "{}", self.key.name())
@@ -173,7 +164,11 @@ pub struct LineProblem {
 
 impl std::fmt::Display for LineProblem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Line {}: {}", self.line, self.message)
+        write!(
+            f,
+            "{}",
+            ui_text::tr!("keymap.line", line = self.line, message = self.message)
+        )
     }
 }
 
@@ -313,10 +308,7 @@ impl Keymap {
     /// never changed that command.
     pub fn to_text(&self) -> String {
         let defaults = Keymap::default();
-        let mut out = String::from(
-            "# ORION keyboard shortcuts (Settings > Shortcuts edits this file).\n\
-             # One line per changed command:  Command name = Ctrl+Shift+K   (or: = none)\n",
-        );
+        let mut out = String::from(ui_text::tr!("keymap.orion_keyboard_shortcuts_settings"));
         for e in entries() {
             if self.get(e.name) != defaults.get(e.name) {
                 let value = self
@@ -343,8 +335,7 @@ impl Keymap {
             let Some((name, value)) = line.split_once('=') else {
                 problems.push(LineProblem {
                     line: number,
-                    message: "expected 'Command name = Shortcut'. Add an = between the \
-                              command and its shortcut."
+                    message: ui_text::tr!("keymap.expected_command_name_shortcut_add_an")
                         .to_string(),
                 });
                 continue;
@@ -353,9 +344,7 @@ impl Keymap {
             let Some(canonical) = names.iter().find(|n| n.eq_ignore_ascii_case(name)) else {
                 problems.push(LineProblem {
                     line: number,
-                    message: format!(
-                        "'{name}' is not a command. Use a name from Settings > Shortcuts."
-                    ),
+                    message: ui_text::tr!("keymap.is_not_a_command_use_a", name = name),
                 });
                 continue;
             };

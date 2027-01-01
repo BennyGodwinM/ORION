@@ -1,0 +1,7 @@
+give_the_change_as_name_value = "Give the change as name=value, for example --set speed=40 (names: speed, alpha, beta, end_time, delta_t, write_interval, kinematic_viscosity)."
+is_not_name_value = "'{text}' is not name=value. {usage}"
+is_not_a_number = "'{value}' is not a number. {usage}"
+the_parameter_name_is_empty = "the parameter name is empty. {usage}"
+the_case_folder_has_no_system = "the case folder has no system/controlDict, so it is not a case. Choose a case written by Case Setup."
+the_case_could_not_be_copied = "the case could not be copied ({e}). Choose a new or empty --out folder on a disk with room for the case, then try again."
+the_branch_record_could_not_be = "the branch record could not be written ({e}). Check the folder is writable."

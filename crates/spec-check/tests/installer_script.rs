@@ -45,35 +45,25 @@ fn setup_value(key: &str) -> Option<String> {
     })
 }
 
-/// The sentences of the About window's OpenFOAM notice, read from the GUI source so the two can
-/// never drift apart.
+/// The sentences of the About window's OpenFOAM notice: the keys the GUI source lists, read in
+/// English from the language files, so the two can never drift apart.
 fn about_notice_sentences() -> Vec<String> {
     let gui = read("crates/app/src/gui.rs");
     let start = gui
         .find("const ABOUT_OPENFOAM_NOTICE")
         .expect("ABOUT_OPENFOAM_NOTICE in gui.rs");
     let body = &gui[start..start + gui[start..].find("];").unwrap()];
-    // Rust string continuation: a backslash at the end of a line drops the newline and the
-    // next line's leading spaces.
-    let mut joined = String::new();
-    let mut lines = body.lines().peekable();
-    while let Some(line) = lines.next() {
-        if let Some(cut) = line.strip_suffix('\\') {
-            joined.push_str(cut);
-            if let Some(next) = lines.peek_mut() {
-                *next = next.trim_start();
-            }
-        } else {
-            joined.push_str(line);
-            joined.push('\n');
-        }
-    }
-    let after_eq = &joined[joined.find('=').unwrap()..];
-    after_eq
-        .split('"')
+    body.split("ui_text::text!(\"")
         .skip(1)
-        .step_by(2)
-        .map(str::to_string)
+        .map(|rest| {
+            let key = rest.split('"').next().unwrap();
+            ui_text::ENGLISH
+                .iter()
+                .find(|(k, _)| *k == key)
+                .expect("a key of the language files")
+                .1
+                .to_string()
+        })
         .collect()
 }
 

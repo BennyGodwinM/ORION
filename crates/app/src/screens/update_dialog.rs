@@ -13,19 +13,19 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::Arc;
 
-pub const TITLE: &str = "Check for updates";
-pub const INSTALL_LABEL: &str = "Install update";
-pub const NOT_NOW_LABEL: &str = "Not now";
-pub const CLOSE_LABEL: &str = "Close";
-pub const CANCEL_LABEL: &str = "Cancel";
-pub const SETTINGS_LABEL: &str = "Open update settings";
-pub const NOTES_HEADING: &str = "Release notes";
-pub const NO_SOURCE_TEXT: &str = "No update source is set, so ORION did not look anywhere. To check for updates, set Update source in Settings > All settings.";
-pub const CHECKING_TEXT: &str = "Checking for updates…";
-pub const INSTALLING_TEXT: &str = "Installing the update…";
-pub const RUN_ACTIVE_WARNING: &str = "Warning: a solver run is active. Installing does not stop it; the run continues. Restart ORION after the run has ended to use the new version.";
-const NO_KEY_TEXT: &str = "This build of ORION has no update signing key, so it cannot trust any update. Install a new version from its installer instead.";
-const NO_LOCATION_TEXT: &str = "No update location is set. Enter the folder or URL in Settings > All settings > Update location, then check again.";
+pub const TITLE: ui_text::Text = ui_text::text!("update_dialog.title");
+pub const INSTALL_LABEL: ui_text::Text = ui_text::text!("update_dialog.install_label");
+pub const NOT_NOW_LABEL: ui_text::Text = ui_text::text!("update_dialog.not_now_label");
+pub const CLOSE_LABEL: ui_text::Text = ui_text::text!("update_dialog.close_label");
+pub const CANCEL_LABEL: ui_text::Text = ui_text::text!("update_dialog.cancel_label");
+pub const SETTINGS_LABEL: ui_text::Text = ui_text::text!("update_dialog.settings_label");
+pub const NOTES_HEADING: ui_text::Text = ui_text::text!("update_dialog.notes_heading");
+pub const NO_SOURCE_TEXT: ui_text::Text = ui_text::text!("update_dialog.no_source_text");
+pub const CHECKING_TEXT: ui_text::Text = ui_text::text!("update_dialog.checking_text");
+pub const INSTALLING_TEXT: ui_text::Text = ui_text::text!("update_dialog.installing_text");
+pub const RUN_ACTIVE_WARNING: ui_text::Text = ui_text::text!("update_dialog.run_active_warning");
+const NO_KEY_TEXT: ui_text::Text = ui_text::text!("update_dialog.no_key_text");
+const NO_LOCATION_TEXT: ui_text::Text = ui_text::text!("update_dialog.no_location_text");
 
 /// The public key updates must be signed with, built in by the release pipeline.
 const BUILT_IN_KEY: Option<&str> = option_env!("ORION_UPDATE_PUBLIC_KEY");
@@ -97,9 +97,9 @@ pub fn source_of(settings: &Values) -> Result<Source, String> {
 
 fn install(candidate: &Candidate, target: &Target, cancel: &AtomicBool) -> Result<String, String> {
     let program = target.program.as_deref();
-    let folder = program.and_then(Path::parent).ok_or(
-        "ORION could not find its own install folder. Install the new version from its installer instead.",
-    )?;
+    let folder = program
+        .and_then(Path::parent)
+        .ok_or(ui_text::tr!("update_dialog.orion_could_not_find_its_own"))?;
     let staging = target
         .app_dir
         .clone()
@@ -111,14 +111,15 @@ fn install(candidate: &Candidate, target: &Target, cancel: &AtomicBool) -> Resul
     let package =
         source::package_folder(candidate, &staging, &fetcher).map_err(|e| e.to_string())?;
     if cancel.load(Ordering::SeqCst) {
-        return Err("The install was cancelled. Nothing was changed.".to_string());
+        return Err(
+            ui_text::tr!("update_dialog.the_install_was_cancelled_nothing_was").to_string(),
+        );
     }
     // Check everything before the running program is touched.
     release_update::verify_package(&package, &target.public_key).map_err(|e| e.to_string())?;
     if let Some(program) = program.filter(|p| p.is_file()) {
-        release_update::free_running_program(program).map_err(|e| {
-            format!("ORION's program file could not be replaced ({e}). Install the new version from its installer instead.")
-        })?;
+        release_update::free_running_program(program)
+            .map_err(|e| ui_text::tr!("update_dialog.orion_s_program_file_could_not", e = e))?;
     }
     let applied = release_update::apply_update(
         &package,
@@ -187,9 +188,10 @@ impl UpdateDialog {
         let reply = match rx.try_recv() {
             Ok(reply) => reply,
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Reply::Checked(Err(
-                "The update check stopped unexpectedly. Check again.".to_string(),
-            )),
+            Err(TryRecvError::Disconnected) => Reply::Checked(Err(ui_text::tr!(
+                "update_dialog.the_update_check_stopped_unexpectedly"
+            )
+            .to_string())),
         };
         self.reply = None;
         self.needs_initial_focus = true;
@@ -240,7 +242,7 @@ impl UpdateDialog {
         let focus = self.needs_initial_focus;
         let installed = &self.target.installed_version;
         modal::backdrop(ctx, "update_backdrop");
-        modal::dialog_window(TITLE).show(ctx, |ui| {
+        modal::dialog_window(TITLE.get()).show(ctx, |ui| {
             ui.set_max_width(560.0);
             ui.heading(TITLE);
             match view {
@@ -258,22 +260,25 @@ impl UpdateDialog {
                     });
                 }
                 View::UpToDate { ignored } => {
-                    ui.label(format!(
-                        "No newer update was found. You have ORION v{installed}."
+                    ui.label(ui_text::tr!(
+                        "update_dialog.no_newer_update_was_found_you",
+                        installed = installed
                     ));
                     if *ignored > 0 {
                         ui.add(
-                            egui::Label::new(format!(
-                                "{ignored} release(s) at the source were ignored because their signature is not valid. Check that the source is one you trust."
+                            egui::Label::new(ui_text::tr!(
+                                "update_dialog.release_s_at_the_source_were",
+                                ignored = ignored
                             ))
                             .wrap(),
                         );
                     }
                 }
                 View::Offer(offer) => {
-                    ui.label(format!(
-                        "ORION v{} is available. You have v{installed}.",
-                        offer.manifest.version
+                    ui.label(ui_text::tr!(
+                        "update_dialog.orion_v_is_available_you_have",
+                        version = offer.manifest.version,
+                        installed = installed
                     ));
                     ui.strong(NOTES_HEADING);
                     egui::ScrollArea::vertical()
@@ -293,8 +298,9 @@ impl UpdateDialog {
                 }
                 View::Installed(version) => {
                     ui.add(
-                        egui::Label::new(format!(
-                            "ORION v{version} is installed. Close ORION and open it again to use it. To go back to the version you had, run `orion rollback` in a terminal."
+                        egui::Label::new(ui_text::tr!(
+                            "update_dialog.orion_v_is_installed_close_orion",
+                            version = version
                         ))
                         .wrap(),
                     );
@@ -306,12 +312,15 @@ impl UpdateDialog {
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 // The safe choice comes first and holds the focus when the dialog opens.
-                let safe = ui.button(match view {
-                    View::Offer(_) => NOT_NOW_LABEL,
-                    View::Checking | View::Installing => CANCEL_LABEL,
-                    _ => CLOSE_LABEL,
-                })
-                .on_hover_text("Leave the installed version as it is (Escape)");
+                let safe = ui
+                    .button(match view {
+                        View::Offer(_) => NOT_NOW_LABEL,
+                        View::Checking | View::Installing => CANCEL_LABEL,
+                        _ => CLOSE_LABEL,
+                    })
+                    .on_hover_text(ui_text::tr!(
+                        "update_dialog.leave_the_installed_version_as_it"
+                    ));
                 order.push(safe.id);
                 if focus {
                     safe.request_focus();
@@ -319,12 +328,18 @@ impl UpdateDialog {
                 close |= safe.clicked();
                 match view {
                     View::Offer(_) => {
-                        let install = ui.button(INSTALL_LABEL).on_hover_text("Install the new version over this one");
+                        let install = ui.button(INSTALL_LABEL).on_hover_text(ui_text::tr!(
+                            "update_dialog.install_the_new_version_over_this"
+                        ));
                         order.push(install.id);
                         confirmed = install.clicked();
                     }
                     View::NoSource | View::Failed(_) => {
-                        let open = tool_button::action_button(ui, Icon::Settings, SETTINGS_LABEL).on_hover_text("Choose where ORION looks for updates");
+                        let open =
+                            tool_button::action_button(ui, Icon::Settings, SETTINGS_LABEL.get())
+                                .on_hover_text(ui_text::tr!(
+                                    "update_dialog.choose_where_orion_looks_for_updates"
+                                ));
                         order.push(open.id);
                         settings = open.clicked();
                     }
@@ -503,7 +518,7 @@ pub(crate) mod tests {
             match trial % 3 {
                 0 => drop(frame(&ctx, &mut dialog, vec![key(egui::Key::Enter)])),
                 1 => drop(frame(&ctx, &mut dialog, vec![key(egui::Key::Escape)])),
-                _ => click(&ctx, &mut dialog, &texts, NOT_NOW_LABEL),
+                _ => click(&ctx, &mut dialog, &texts, NOT_NOW_LABEL.get()),
             }
             settle(&ctx, &mut dialog);
             assert!(!dialog.open, "trial {trial}: the safe choice closes");
@@ -511,7 +526,7 @@ pub(crate) mod tests {
             // With a confirmation it installs.
             dialog.check(&f.settings, &ctx, None);
             let texts = settle(&ctx, &mut dialog);
-            click(&ctx, &mut dialog, &texts, INSTALL_LABEL);
+            click(&ctx, &mut dialog, &texts, INSTALL_LABEL.get());
             let texts = settle(&ctx, &mut dialog);
             assert!(says(&texts, "ORION v0.2.0 is installed"), "{texts:?}");
             assert_eq!(f.installed(), "new");
@@ -576,7 +591,7 @@ pub(crate) mod tests {
         dialog.check(&settings, &ctx, None);
         let texts = settle(&ctx, &mut dialog);
         assert_eq!(rx.try_iter().collect::<Vec<_>>(), ["/feed.json"]);
-        click(&ctx, &mut dialog, &texts, INSTALL_LABEL);
+        click(&ctx, &mut dialog, &texts, INSTALL_LABEL.get());
         let texts = settle(&ctx, &mut dialog);
         assert!(says(&texts, "is installed"), "{texts:?}");
         assert_eq!(rx.try_iter().collect::<Vec<_>>(), ["/updates/orion.exe"]);

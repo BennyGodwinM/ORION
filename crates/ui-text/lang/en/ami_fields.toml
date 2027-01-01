@@ -1,0 +1,4 @@
+ami_heading = "Rotating zones (AMI)"
+ami_add_label = "Add AMI zone"
+level_label = "Interface refinement level"
+enter_the_interface_level_as_a = "Enter the interface level as a whole number from 1 to {ami}, such as 2."

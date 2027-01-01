@@ -1,0 +1,8 @@
+the_shock_zone_is_too_coarse = "The shock zone is too coarse: cells across the shock are up to {largest_spacing} apart, above the recommended {recommended} (the standoff distance over {value}). Refine the {cells} shock cells (for example with Refine from result or a refinement region around the shock) and run again."
+the_pressure_field_has_values_but = "the pressure field has {p} values but the mesh has {n_cells} cells"
+mach_has_no_shock_enter_the = "Mach {mach} has no shock. Enter the freestream Mach number, above 1."
+the_nose_radius_must_be_above = "The nose radius must be above 0. Enter it in metres."
+the_case_has_no_written_time = "the case has no written time folder. Run the solver first."
+the_latest_time_folder_has_no = "the latest time folder has no readable p field ({kind}). Run the solver until it writes p."
+the_p_field_could_not_be = "the p field could not be read: {e}"
+p_is_a_vector_field_check = "p is a vector field. Check that the case is compressible."

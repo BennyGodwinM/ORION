@@ -27,16 +27,15 @@ pub struct FaaInputs {
 }
 
 /// The four parts, in order.
-pub const PARTS: [&str; 4] = [
-    "The model",
-    "Validation tests and results against the acceptance criteria",
-    "Limits of the model",
-    "Analysis results and their uncertainty",
+pub const PARTS: [ui_text::Text; 4] = [
+    ui_text::text!("numerical_trust.faa_report.the_model"),
+    ui_text::text!("numerical_trust.faa_report.validation_tests_and_results_against_the"),
+    ui_text::text!("numerical_trust.faa_report.limits_of_the_model"),
+    ui_text::text!("numerical_trust.faa_report.analysis_results_and_their_uncertainty"),
 ];
 
 /// What the report says when no validation comparison exists.
-pub const NO_VALIDATION: &str = "No validation comparison was done for this run: it cites no \
-    validation reference case, so the model is not shown to match test data here.";
+pub const NO_VALIDATION: ui_text::Text = ui_text::text!("numerical_trust.faa_report.no_validation");
 
 fn bullets(lines: &[String]) -> String {
     if lines.is_empty() {
@@ -51,16 +50,18 @@ fn bullets(lines: &[String]) -> String {
 }
 
 pub fn render(inputs: &FaaInputs) -> String {
-    let mut out = String::from("# Validation and Analysis Report\n\n");
-    out.push_str(
-        "Pattern: AC 20-146A with Change 1 (certification by analysis). Made from the \
-         credibility record; no manual assembly.\n\n",
-    );
-    out.push_str(&format!(
-        "- Subject: {}\n- Date of this report: {}\n\n",
-        inputs.subject, inputs.generated_on
+    let mut out = String::from(ui_text::tr!(
+        "numerical_trust.faa_report.validation_and_analysis_report"
     ));
-    out.push_str("## Compliance claim\n\n");
+    out.push_str(ui_text::tr!(
+        "numerical_trust.faa_report.pattern_ac_20_146a_with_change"
+    ));
+    out.push_str(&ui_text::tr!(
+        "numerical_trust.faa_report.subject_date_of_this_report",
+        subject = inputs.subject,
+        generated_on = inputs.generated_on
+    ));
+    out.push_str(ui_text::tr!("numerical_trust.faa_report.compliance_claim"));
     let claim: Vec<String> = inputs
         .compliance
         .iter()
@@ -68,10 +69,9 @@ pub fn render(inputs: &FaaInputs) -> String {
         .cloned()
         .collect();
     if claim.is_empty() {
-        out.push_str(
-            "No compliance claim is linked to this run. Link it in the credibility record to \
-             name the 14 CFR section and the plan item.\n\n",
-        );
+        out.push_str(ui_text::tr!(
+            "numerical_trust.faa_report.no_compliance_claim_is_linked_to"
+        ));
     } else {
         out.push_str(&bullets(&claim));
         out.push_str("\n\n");
@@ -82,12 +82,18 @@ pub fn render(inputs: &FaaInputs) -> String {
     part(1, bullets(&inputs.model));
     let mut validation = Vec::new();
     match &inputs.validation_basis {
-        Some(basis) => validation.push(format!("Validation basis: {basis}")),
+        Some(basis) => validation.push(ui_text::tr!(
+            "numerical_trust.faa_report.validation_basis",
+            basis = basis
+        )),
         None => validation.push(NO_VALIDATION.to_string()),
     }
     validation.extend(inputs.criteria.iter().cloned());
     if inputs.criteria.is_empty() {
-        validation.push("No acceptability criteria were set for this run.".to_string());
+        validation.push(
+            ui_text::tr!("numerical_trust.faa_report.no_acceptability_criteria_were_set_for")
+                .to_string(),
+        );
     }
     validation.extend(inputs.validation_ranges.iter().cloned());
     part(2, bullets(&validation));
@@ -114,7 +120,7 @@ mod tests {
         for (i, part) in PARTS.iter().enumerate() {
             assert!(text.contains(&format!("## {}. {part}", i + 1)), "{part}");
         }
-        assert!(text.contains(NO_VALIDATION), "{text}");
+        assert!(text.contains(NO_VALIDATION.get()), "{text}");
         assert!(text.contains("No compliance claim is linked"), "{text}");
         assert!(text.contains("CD 0.0312 (numerical uncertainty 0.0004)"));
         assert!(
@@ -137,6 +143,6 @@ mod tests {
         assert!(text.contains("- Regulation: 14 CFR 25.301(b)"));
         assert!(text.contains("- Validation basis: Flat plate force coefficients"));
         assert!(text.contains("PASS — CD within 2 %"));
-        assert!(!text.contains(NO_VALIDATION));
+        assert!(!text.contains(NO_VALIDATION.get()));
     }
 }

@@ -47,9 +47,8 @@ pub struct Su2Setup {
 }
 
 fn read(case: &Path, rel: &str) -> Result<String, String> {
-    std::fs::read_to_string(case.join(rel)).map_err(|_| {
-        format!("{rel} is missing from the case. Write the case and run blockMesh first")
-    })
+    std::fs::read_to_string(case.join(rel))
+        .map_err(|_| ui_text::tr!("su2_case.is_missing_from_the_case_write", rel = rel))
 }
 
 fn numbers(text: &str) -> Vec<f64> {
@@ -66,7 +65,10 @@ fn uniform(text: &str, field: &str) -> Result<Vec<f64>, String> {
         .map(|c| numbers(&c[1]))
         .filter(|v| !v.is_empty())
         .ok_or_else(|| {
-            format!("{field} has no uniform internalField. SU2 starts from a uniform freestream; set one in 0/{field}")
+            ui_text::tr!(
+                "su2_case.has_no_uniform_internalfield_su2_starts",
+                field = field
+            )
         })?;
     Ok(v)
 }
@@ -102,18 +104,17 @@ pub fn read_setup(case: &Path) -> Result<Su2Setup, String> {
         .unwrap()
         .is_match(&thermo)
     {
-        return Err(
-            "The case's viscosity is not constant, so SU2 would solve different physics. Use \
-             `transport const` in constant/thermophysicalProperties (for the plate: \
-             `orion hypersonic-plate --constant-properties`)"
-                .into(),
-        );
+        return Err(ui_text::tr!("su2_case.the_case_s_viscosity_is_not").into());
     }
     let need = |name: &str| {
         keyword(&thermo, name).ok_or_else(|| {
-            format!("constant/thermophysicalProperties has no {name}. Add it and try again")
+            ui_text::tr!(
+                "su2_case.constant_thermophysicalproperties_has_no",
+                name = name
+            )
         })
     };
+    // not-ui-text: OpenFOAM keyword names
     let (mol_weight, cp, mu, pr) = (need("molWeight")?, need("Cp")?, need("mu")?, need("Pr")?);
     let gas_constant = RR / mol_weight;
     let gamma = cp / (cp - gas_constant);
@@ -123,7 +124,7 @@ pub fn read_setup(case: &Path) -> Result<Su2Setup, String> {
     let t = uniform(&t_text, "T")?;
     let speed = (u[0] * u[0] + u[1] * u[1]).sqrt();
     if speed <= 0.0 || u[1].abs() > 1e-9 * speed {
-        return Err("The freestream must run along x. Set U to (speed 0 0) in 0/U".into());
+        return Err(ui_text::tr!("su2_case.the_freestream_must_run_along_x").into());
     }
     let sound = (gamma * gas_constant * t[0]).sqrt();
     let mut setup = Su2Setup {
@@ -152,10 +153,9 @@ pub fn read_setup(case: &Path) -> Result<Su2Setup, String> {
                     Some((k, Some(v))) if k == "fixedValue" => Some(v),
                     Some((k, _)) if k == "zeroGradient" => None,
                     _ => {
-                        return Err(format!(
-                            "Wall {} has a temperature condition SU2 has no match for. Use \
-                             fixedValue or zeroGradient for T there",
-                            patch.name
+                        return Err(ui_text::tr!(
+                            "su2_case.wall_has_a_temperature_condition_su2",
+                            patch = patch.name
                         ))
                     }
                 };
@@ -165,16 +165,16 @@ pub fn read_setup(case: &Path) -> Result<Su2Setup, String> {
             "symmetryPlane" | "symmetry" => setup.symmetry.push(patch.name.clone()),
             "patch" => setup.far_field.push(patch.name.clone()),
             other => {
-                return Err(format!(
-                    "Patch {} has the type {other}, which SU2 has no marker for. Use wall, \
-                     symmetryPlane or patch",
-                    patch.name
+                return Err(ui_text::tr!(
+                    "su2_case.patch_has_the_type_which_su2",
+                    patch = patch.name,
+                    other = other
                 ))
             }
         }
     }
     if setup.walls.is_empty() {
-        return Err("The case has no wall patch. SU2 needs a body to compute forces on".into());
+        return Err(ui_text::tr!("su2_case.the_case_has_no_wall_patch").into());
     }
     if let Some(wall) = setup.monitoring.first() {
         let (length, _) = meshing::su2_mesh::patch_extent(case, wall)?;
@@ -188,6 +188,7 @@ pub fn read_setup(case: &Path) -> Result<Su2Setup, String> {
 pub fn config_text(setup: &Su2Setup) -> String {
     let list = |names: &[String]| names.join(", ");
     let mut out = String::from(
+        // not-ui-text: SU2 configuration file
         "% ORION: SU2 configuration written from the OpenFOAM case (orion su2-case).\n\
          SOLVER= NAVIER_STOKES\nKIND_TURB_MODEL= NONE\n",
     );
@@ -271,20 +272,11 @@ pub fn write_case(
     }
     let (mesh, summary) = meshing::su2_mesh::su2_text(case)?;
     let dir = case.join(SU2_DIR);
-    std::fs::create_dir_all(&dir).map_err(|e| {
-        format!(
-            "Could not create the su2 folder in the case ({}). Choose a folder you can write to",
-            e.kind()
-        )
-    })?;
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| ui_text::tr!("su2_case.could_not_create_the_su2_folder", kind = e.kind()))?;
     std::fs::write(dir.join(MESH_FILE), mesh)
         .and_then(|()| std::fs::write(dir.join(CONFIG_FILE), config_text(&setup)))
-        .map_err(|e| {
-            format!(
-                "Could not write the SU2 files ({}). Choose a folder you can write to",
-                e.kind()
-            )
-        })?;
+        .map_err(|e| ui_text::tr!("su2_case.could_not_write_the_su2_files", kind = e.kind()))?;
     Ok((setup, summary))
 }
 
@@ -301,13 +293,13 @@ pub fn read_history(text: &str) -> Result<std::collections::BTreeMap<String, f64
     let mut lines = text.lines().filter(|l| !l.trim().is_empty());
     let header: Vec<String> = lines
         .next()
-        .ok_or("the SU2 history is empty. Run su2-run again")?
+        .ok_or(ui_text::tr!("su2_case.the_su2_history_is_empty_run"))?
         .split(',')
         .map(clean)
         .collect();
     let last = lines
         .next_back()
-        .ok_or("the SU2 history has no iterations. Run su2-run again")?;
+        .ok_or(ui_text::tr!("su2_case.the_su2_history_has_no_iterations"))?;
     let row: Vec<f64> = last
         .split(',')
         .map(|v| clean(v).parse().unwrap_or(f64::NAN))
@@ -328,18 +320,21 @@ pub struct Su2Result {
 /// Reads `<case>/su2/history.csv`.
 pub fn read_result(case: &Path) -> Result<Su2Result, String> {
     let text = std::fs::read_to_string(case.join(SU2_DIR).join("history.csv"))
-        .map_err(|_| "No SU2 history yet. Run 'orion su2-run <case>' first".to_string())?;
+        .map_err(|_| ui_text::tr!("su2_case.no_su2_history_yet_run_orion").to_string())?;
     let h = read_history(&text)?;
     let get = |k: &str| {
         h.get(k)
             .copied()
-            .ok_or_else(|| format!("the SU2 history has no {k} column. Run su2-run again"))
+            .ok_or_else(|| ui_text::tr!("su2_case.the_su2_history_has_no_column", k = k))
     };
     let log = std::fs::read_to_string(case.join(LOG_FILE)).unwrap_or_default();
     let version = Regex::new(r"Release\s+([0-9][0-9.]*)")
         .unwrap()
         .captures(&log)
-        .map_or_else(|| "SU2".to_string(), |c| format!("SU2 v{}", &c[1]));
+        .map_or_else(
+            || "SU2".to_string(),
+            |c| ui_text::tr!("su2_case.su2_v", c = &c[1]),
+        );
     Ok(Su2Result {
         version,
         iterations: get("Inner_Iter")? as u32 + 1,
@@ -353,32 +348,25 @@ pub fn read_result(case: &Path) -> Result<Su2Result, String> {
 pub fn run(case: &Path, program: &Path) -> Result<Su2Result, String> {
     let dir = case.join(SU2_DIR);
     if !dir.join(CONFIG_FILE).is_file() {
-        return Err("The case has no su2 folder. Run 'orion su2-case <case>' first".into());
+        return Err(ui_text::tr!("su2_case.the_case_has_no_su2_folder").into());
     }
-    let log = std::fs::File::create(case.join(LOG_FILE)).map_err(|e| {
-        format!(
-            "Could not write the SU2 log ({}). Choose a folder you can write to",
-            e.kind()
-        )
-    })?;
+    let log = std::fs::File::create(case.join(LOG_FILE))
+        .map_err(|e| ui_text::tr!("su2_case.could_not_write_the_su2_log", kind = e.kind()))?;
     let err = log
         .try_clone()
-        .map_err(|e| format!("Could not write the SU2 log ({})", e.kind()))?;
+        .map_err(|e| ui_text::tr!("su2_case.could_not_write_the_su2_log_2", kind = e.kind()))?;
     let status = Command::new(program)
         .arg(CONFIG_FILE)
         .current_dir(&dir)
         .stdout(log)
         .stderr(err)
         .status()
-        .map_err(|e| {
-            format!(
-                "SU2_CFD could not start ({e}). Install SU2 and put SU2_CFD on the PATH, or set \
-                 ORION_SU2 to its full path"
-            )
-        })?;
+        .map_err(|e| ui_text::tr!("su2_case.su2_cfd_could_not_start_install", e = e))?;
     if !status.success() {
-        return Err(format!(
-            "SU2_CFD stopped with an error ({status}). See {LOG_FILE} in the case folder"
+        return Err(ui_text::tr!(
+            "su2_case.su2_cfd_stopped_with_an_error",
+            status = status,
+            LOG_FILE = LOG_FILE
         ));
     }
     read_result(case)
@@ -389,9 +377,9 @@ pub fn run(case: &Path, program: &Path) -> Result<Su2Result, String> {
 pub fn openfoam_cd(case: &Path, setup: &Su2Setup) -> Result<f64, String> {
     let forces =
         post_processing::forces_reader::read_patch_forces(case, FORCE_PATCH).map_err(|_| {
-            format!(
-                "The case has no forces for {FORCE_PATCH} yet. Run the OpenFOAM solver in the \
-                 case first"
+            ui_text::tr!(
+                "su2_case.the_case_has_no_forces_for",
+                FORCE_PATCH = FORCE_PATCH
             )
         })?;
     let (length, span) = meshing::su2_mesh::patch_extent(case, FORCE_PATCH)?;
@@ -420,7 +408,7 @@ pub fn compare(case: &Path) -> Result<Comparison, String> {
 }
 
 fn fail(message: &str) -> i32 {
-    eprintln!("Error: {message}");
+    eprintln!("{}", ui_text::tr!("su2_case.error", message = message));
     crate::cli::EXIT_OPERATIONAL_FAILURE
 }
 
@@ -429,20 +417,26 @@ pub fn cli_case(case: &Path, first_order: bool) -> i32 {
     match write_case(case, first_order) {
         Ok((setup, summary)) => {
             println!(
-                "su2-case: solver SU2, {} cells, markers {}, Mach {:.3}, Re/m {:.3e}; written to {}/{}",
-                summary.cells,
-                summary
-                    .markers
-                    .iter()
-                    .map(|(n, c)| format!("{n} ({c})"))
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                setup.mach,
-                setup.pressure_pa / (setup.gas_constant * setup.temperature_k)
-                    * setup.speed_m_s
-                    / setup.viscosity_pa_s,
-                SU2_DIR,
-                CONFIG_FILE
+                "{}",
+                ui_text::tr!(
+                    "su2_case.su2_case_solver_su2_cells_markers",
+                    cells = summary.cells,
+                    value = summary
+                        .markers
+                        .iter()
+                        .map(|(n, c)| format!("{n} ({c})"))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    mach = format!("{:.3}", setup.mach),
+                    viscosity_pa_s = format!(
+                        "{:.3e}",
+                        setup.pressure_pa / (setup.gas_constant * setup.temperature_k)
+                            * setup.speed_m_s
+                            / setup.viscosity_pa_s
+                    ),
+                    value2 = SU2_DIR,
+                    value3 = CONFIG_FILE
+                )
             );
             crate::cli::EXIT_SUCCESS
         }
@@ -455,8 +449,15 @@ pub fn cli_run(case: &Path) -> i32 {
     match run(case, &solver_program()) {
         Ok(r) => {
             println!(
-                "su2-run: solver {}, {} iterations, residual rms[Rho] {:.2}, CD {:.6e}, CL {:.6e}",
-                r.version, r.iterations, r.rms_density, r.cd, r.cl
+                "{}",
+                ui_text::tr!(
+                    "su2_case.su2_run_solver_iterations_residual_rms",
+                    version = r.version,
+                    iterations = r.iterations,
+                    rms_density = format!("{:.2}", r.rms_density),
+                    cd = format!("{:.6e}", r.cd),
+                    cl = format!("{:.6e}", r.cl)
+                )
             );
             crate::cli::EXIT_SUCCESS
         }
@@ -469,15 +470,21 @@ pub fn cli_compare(case: &Path, limit: f64) -> i32 {
     match compare(case) {
         Ok(c) => {
             println!(
-                "su2-compare: drag coefficient OpenFOAM {:.6e}, SU2 {:.6e}, difference {:.2} percent (limit {limit} percent)",
-                c.openfoam_cd, c.su2_cd, c.difference_percent
+                "{}",
+                ui_text::tr!(
+                    "su2_case.su2_compare_drag_coefficient_openfoam_su2",
+                    openfoam_cd = format!("{:.6e}", c.openfoam_cd),
+                    su2_cd = format!("{:.6e}", c.su2_cd),
+                    difference_percent = format!("{:.2}", c.difference_percent),
+                    limit = limit
+                )
             );
             if c.difference_percent <= limit {
                 crate::cli::EXIT_SUCCESS
             } else {
                 eprintln!(
-                    "Error: the solvers differ by more than {limit} percent. Check that both \
-                     runs converged and use the same mesh"
+                    "{}",
+                    ui_text::tr!("su2_case.error_the_solvers_differ_by_more", limit = limit)
                 );
                 crate::cli::EXIT_OPERATIONAL_FAILURE
             }

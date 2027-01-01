@@ -23,9 +23,8 @@
 
 use serde::{Deserialize, Serialize};
 
-const POLYNOMIAL_NEEDS_ENTHALPY: &str = "OpenFOAM builds polynomial viscosity only with the \
-     sensible enthalpy energy variable. Choose sensible enthalpy as the energy variable, or \
-     choose Sutherland's law.";
+const POLYNOMIAL_NEEDS_ENTHALPY: ui_text::Text =
+    ui_text::text!("case_writer.gas_properties.polynomial_needs_enthalpy");
 
 /// Universal gas constant, J/(kmol K) (OpenFOAM's `RR`).
 pub const RR: f64 = 8_314.47;
@@ -166,6 +165,7 @@ impl GasModel {
     /// equation of state, critical point from Lemmon et al. 2000). The default for ADV-03.
     pub fn air_polynomial() -> Self {
         GasModel {
+            // not-ui-text: gas model name, saved with the case
             name: "air (polynomial, Lemmon-Jacobsen fit 200-2000 K)".into(),
             mol_weight: AIR_MOL_WEIGHT,
             heat_capacity: HeatCapacity::Polynomial(AIR_CP_COEFFS.to_vec()),
@@ -254,6 +254,7 @@ impl GasModel {
             }
         }
         GasModel {
+            // not-ui-text: gas model name, saved with the case
             name: "air (JANAF N2/O2/Ar, no dissociation, 200-5000 K)".into(),
             mol_weight,
             heat_capacity: HeatCapacity::Janaf {
@@ -271,6 +272,7 @@ impl GasModel {
     /// Air with Sutherland's law and OpenFOAM's usual constants, constant Cp 1005 J/(kg K).
     pub fn air_sutherland() -> Self {
         GasModel {
+            // not-ui-text: gas model name, saved with the case
             name: "air (Sutherland, As 1.458e-6, Ts 110.4)".into(),
             mol_weight: AIR_MOL_WEIGHT,
             heat_capacity: HeatCapacity::Constant(1005.0),
@@ -286,6 +288,7 @@ impl GasModel {
     /// (minimax: within 0.47 percent over that range), constant Cp 1005 J/(kg K).
     pub fn air_sutherland_fitted() -> Self {
         GasModel {
+            // not-ui-text: gas model name, saved with the case
             name: "air (Sutherland fitted to Lemmon-Jacobsen 300-1000 K, As 1.54716e-6, Ts 135.7)"
                 .into(),
             transport: TransportLaw::Sutherland {
@@ -299,6 +302,7 @@ impl GasModel {
     /// Air with constant viscosity 1.8e-5 Pa s, Pr 0.71, Cp 1005 J/(kg K).
     pub fn air_constant() -> Self {
         GasModel {
+            // not-ui-text: gas model name, saved with the case
             name: "air (constant properties)".into(),
             mol_weight: AIR_MOL_WEIGHT,
             heat_capacity: HeatCapacity::Constant(1005.0),
@@ -387,17 +391,17 @@ impl GasModel {
     /// the problem and the fix.
     pub fn validate(&self) -> Result<(), String> {
         if !(self.mol_weight > 0.0 && self.mol_weight.is_finite()) {
-            return Err(format!(
-                "Molar mass {} kg/kmol is not positive. Enter the gas's molar mass (air 28.97).",
-                self.mol_weight
+            return Err(ui_text::tr!(
+                "case_writer.gas_properties.molar_mass_kg_kmol_is_not",
+                mol_weight = self.mol_weight
             ));
         }
         let poly_ok = |name: &str, c: &[f64]| -> Result<(), String> {
             if c.is_empty() || c.len() > 8 || c.iter().any(|v| !v.is_finite()) {
-                Err(format!(
-                    "The {name} polynomial needs 1 to 8 finite coefficients (it has {}). Enter \
-                     them lowest power first.",
-                    c.len()
+                Err(ui_text::tr!(
+                    "case_writer.gas_properties.the_polynomial_needs_1_to_8",
+                    name = name,
+                    c = c.len()
                 ))
             } else {
                 Ok(())
@@ -405,13 +409,15 @@ impl GasModel {
         };
         match &self.heat_capacity {
             HeatCapacity::Constant(cp) if cp.is_nan() || *cp <= self.gas_constant() => {
-                return Err(format!(
-                    "Cp {cp} J/(kg K) is not above the gas constant {:.1}. Enter Cp in J/(kg K) \
-                     (air 1005).",
-                    self.gas_constant()
+                return Err(ui_text::tr!(
+                    "case_writer.gas_properties.cp_j_kg_k_is_not",
+                    cp = cp,
+                    gas_constant = format!("{:.1}", self.gas_constant())
                 ))
             }
-            HeatCapacity::Polynomial(c) => poly_ok("Cp", c)?,
+            HeatCapacity::Polynomial(c) => {
+                poly_ok(ui_text::tr!("case_writer.gas_properties.cp"), c)?
+            }
             HeatCapacity::Janaf {
                 t_low_k,
                 t_high_k,
@@ -421,32 +427,29 @@ impl GasModel {
             } if !(t_low_k < t_common_k && t_common_k < t_high_k)
                 || low.iter().chain(high.iter()).any(|v| !v.is_finite()) =>
             {
-                return Err(
-                    "The JANAF fit needs finite coefficients and Tlow < Tcommon < Thigh. \
-                     Enter the two seven-number rows from the thermodynamic data file."
-                        .into(),
-                );
+                return Err(ui_text::tr!(
+                    "case_writer.gas_properties.the_janaf_fit_needs_finite_coefficients"
+                )
+                .into());
             }
             _ => {}
         }
         let polynomial_transport = match &self.transport {
             TransportLaw::Constant { mu_pa_s, prandtl } => {
                 if !(mu_pa_s.is_finite() && *mu_pa_s >= 0.0 && *prandtl > 0.0) {
-                    return Err(
-                        "Viscosity must be 0 or more (0 is an inviscid gas) and the \
-                                Prandtl number positive. Enter, for air, 1.8e-5 Pa s and 0.71."
-                            .into(),
-                    );
+                    return Err(ui_text::tr!(
+                        "case_writer.gas_properties.viscosity_must_be_0_or_more"
+                    )
+                    .into());
                 }
                 false
             }
             TransportLaw::Sutherland { a_s, t_s_k } => {
                 if !(*a_s > 0.0 && *t_s_k >= 0.0) {
-                    return Err(
-                        "Sutherland's As must be positive and Ts not negative. Enter, \
-                                for air, As 1.458e-6 and Ts 110.4."
-                            .into(),
-                    );
+                    return Err(ui_text::tr!(
+                        "case_writer.gas_properties.sutherland_s_as_must_be_positive"
+                    )
+                    .into());
                 }
                 false
             }
@@ -462,20 +465,16 @@ impl GasModel {
         let poly_cp = matches!(self.heat_capacity, HeatCapacity::Polynomial(_));
         let peng = matches!(self.equation_of_state, EquationOfState::PengRobinson { .. });
         if polynomial_transport && !(poly_cp && peng) {
-            return Err(
-                "OpenFOAM's compressible solvers build polynomial viscosity only with a \
-                        polynomial Cp and the Peng-Robinson equation of state. Choose a \
-                        polynomial Cp and Peng-Robinson, or choose Sutherland's law."
-                    .into(),
-            );
+            return Err(ui_text::tr!(
+                "case_writer.gas_properties.openfoam_s_compressible_solvers_build"
+            )
+            .into());
         }
         if !polynomial_transport && (poly_cp || peng) {
-            return Err(
-                "OpenFOAM builds constant and Sutherland viscosity with a constant Cp and \
-                        the perfect gas law. Choose a constant Cp and the perfect gas, or choose \
-                        polynomial viscosity."
-                    .into(),
-            );
+            return Err(ui_text::tr!(
+                "case_writer.gas_properties.openfoam_builds_constant_and_sutherland"
+            )
+            .into());
         }
         Ok(())
     }

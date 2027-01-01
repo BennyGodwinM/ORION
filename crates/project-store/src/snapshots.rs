@@ -99,8 +99,9 @@ impl SnapshotStore {
         if sha256_hex(&bytes) != hash {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                format!(
-                    "the stored object {hash} does not match its hash; it was changed or damaged"
+                ui_text::tr!(
+                    "project_store.snapshots.the_stored_object_does_not_match",
+                    hash = hash
                 ),
             ));
         }
@@ -201,12 +202,13 @@ fn read_json(path: &Path) -> io::Result<Value> {
     serde_json::from_slice(&bytes).map_err(|e| {
         io::Error::new(
             io::ErrorKind::InvalidData,
-            format!(
-                "{} is not valid JSON ({e})",
-                path.file_name().map_or_else(
-                    || "a snapshot file".to_string(),
+            ui_text::tr!(
+                "project_store.snapshots.is_not_valid_json",
+                into_owned = path.file_name().map_or_else(
+                    || ui_text::tr!("project_store.snapshots.a_snapshot_file").to_string(),
                     |n| n.to_string_lossy().into_owned()
-                )
+                ),
+                e = e
             ),
         )
     })

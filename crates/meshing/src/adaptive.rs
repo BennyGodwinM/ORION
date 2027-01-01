@@ -18,6 +18,7 @@
 use std::path::Path;
 
 pub const HEADER: &str =
+    // not-ui-text: OpenFOAM file banner
     "/*--------------------------------*- C++ -*----------------------------------*\\\n\
   | ORION: written by ORION; edit through the application.                      |\n\
   \\*---------------------------------------------------------------------------*/\n";
@@ -78,54 +79,37 @@ impl AdaptiveRefinement {
     pub fn validate(&self) -> Result<(), String> {
         if !is_word(&self.field) {
             return Err(
-                "The refinement field must start with a letter and use only letters, \
-                 digits, dots and underscores, such as p or alpha.water."
-                    .into(),
+                ui_text::tr!("meshing.adaptive.the_refinement_field_must_start_with").into(),
             );
         }
         if !(self.lower.is_finite() && self.upper.is_finite()) || self.lower >= self.upper {
-            return Err(
-                "The lower refine level must be a number below the upper one. Enter, \
-                 for example, 0.001 and 0.999."
-                    .into(),
-            );
+            return Err(ui_text::tr!("meshing.adaptive.the_lower_refine_level_must_be").into());
         }
         if self.refine_interval == 0 {
-            return Err(
-                "The refine interval must be at least 1 time step. Enter 1 to refine at \
-                 every step."
-                    .into(),
-            );
+            return Err(ui_text::tr!("meshing.adaptive.the_refine_interval_must_be_at").into());
         }
         if self.max_cells < 8 {
-            return Err(
-                "The maximum cell count must be at least 8. Enter the most cells the mesh \
-                 may have, such as 200000."
-                    .into(),
-            );
+            return Err(ui_text::tr!("meshing.adaptive.the_maximum_cell_count_must_be").into());
         }
         if self.buffer_layers == 0 {
-            return Err(
-                "The buffer layers must be at least 1, so that refined and coarse \
-                 cells differ by at most 2:1. Enter 1 or more."
-                    .into(),
-            );
+            return Err(ui_text::tr!("meshing.adaptive.the_buffer_layers_must_be_at").into());
         }
         if self.max_levels == 0 || self.max_levels > MAX_LEVELS {
-            return Err(format!(
-                "The most refinement levels must be from 1 to {MAX_LEVELS}. Enter a level in \
-                 that range."
+            return Err(ui_text::tr!(
+                "meshing.adaptive.the_most_refinement_levels_must_be",
+                MAX_LEVELS = MAX_LEVELS
             ));
         }
         if let Some(level) = self.unrefine_below {
             if !level.is_finite() {
-                return Err("The unrefine level must be a number, such as 0.001.".into());
+                return Err(ui_text::tr!("meshing.adaptive.the_unrefine_level_must_be_a").into());
             }
         }
         if let Some((name, vel)) = self.fluxes.iter().find(|(n, v)| !is_word(n) || !is_word(v)) {
-            return Err(format!(
-                "The flux pair ({name} {vel}) must be two names; use none for a flux that is \
-                 not recalculated. Fix the names, such as phi and none."
+            return Err(ui_text::tr!(
+                "meshing.adaptive.the_flux_pair_must_be_two",
+                name = name,
+                vel = vel
             ));
         }
         Ok(())
@@ -167,10 +151,9 @@ impl AdaptiveRefinement {
         std::fs::create_dir_all(path.parent().unwrap_or(case_dir))
             .and_then(|()| std::fs::write(&path, self.dynamic_mesh_dict()))
             .map_err(|e| {
-                format!(
-                    "constant/dynamicMeshDict could not be written ({}). Check that the \
-                     project folder is writable and try again.",
-                    e.kind()
+                ui_text::tr!(
+                    "meshing.adaptive.constant_dynamicmeshdict_could_not_be",
+                    kind = e.kind()
                 )
             })
     }

@@ -13,21 +13,17 @@ use case_writer::pipe_bend::BendSpec;
 use egui::Ui;
 use std::path::Path;
 
+// not-ui-text: section name, matched with options.csv
 pub const HEADING: &str = "Pipe flow";
-pub const WRITE_LABEL: &str = "Write pipe case";
-pub const BALANCE_LABEL: &str = "Read flow balance";
-pub const CHOOSE_LABEL: &str = "Choose case folder…";
-pub const INTRO_TEXT: &str = "Set up a pipe or a 90 degree bend at a stated flow and write the \
-    case into a new folder. Run blockMesh and simpleFoam there, then read the flow balance and the \
-    pressure loss of the solved case.";
-pub const NO_TARGET_TEXT: &str = "Choose the folder for the pipe case (a new or empty folder), \
-    then press Write pipe case.";
-pub const SAME_CASE_TEXT: &str = "That is the project's own case. Writing a pipe case there would \
-    replace its files. Choose a new or empty folder.";
-pub const NOT_EMPTY_TEXT: &str = "That folder already has files that are not a pipe case. Choose \
-    a new or empty folder so nothing is overwritten.";
-pub const NO_BALANCE_TARGET_TEXT: &str =
-    "Choose the folder of the solved pipe case, then press Read flow balance.";
+pub const WRITE_LABEL: ui_text::Text = ui_text::text!("pipe_flow.write_label");
+pub const BALANCE_LABEL: ui_text::Text = ui_text::text!("pipe_flow.balance_label");
+pub const CHOOSE_LABEL: ui_text::Text = ui_text::text!("pipe_flow.choose_label");
+pub const INTRO_TEXT: ui_text::Text = ui_text::text!("pipe_flow.intro_text");
+pub const NO_TARGET_TEXT: ui_text::Text = ui_text::text!("pipe_flow.no_target_text");
+pub const SAME_CASE_TEXT: ui_text::Text = ui_text::text!("pipe_flow.same_case_text");
+pub const NOT_EMPTY_TEXT: ui_text::Text = ui_text::text!("pipe_flow.not_empty_text");
+pub const NO_BALANCE_TARGET_TEXT: ui_text::Text =
+    ui_text::text!("pipe_flow.no_balance_target_text");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shape {
@@ -38,8 +34,8 @@ pub enum Shape {
 impl Shape {
     pub fn label(&self) -> &'static str {
         match self {
-            Shape::Straight => "Straight pipe",
-            Shape::Bend => "90 degree bend",
+            Shape::Straight => ui_text::tr!("pipe_flow.straight_pipe"),
+            Shape::Bend => ui_text::tr!("pipe_flow.n_90_degree_bend"),
         }
     }
 }
@@ -55,10 +51,10 @@ pub enum FluidChoice {
 impl FluidChoice {
     pub fn label(&self) -> &'static str {
         match self {
-            FluidChoice::Water => "Water at 20 degC",
-            FluidChoice::Air => "Air at 15 degC, sea level",
-            FluidChoice::Custom => "Own density and viscosity",
-            FluidChoice::PowerLaw => "Power-law fluid",
+            FluidChoice::Water => ui_text::tr!("pipe_flow.water_at_20_degc"),
+            FluidChoice::Air => ui_text::tr!("pipe_flow.air_at_15_degc_sea_level"),
+            FluidChoice::Custom => ui_text::tr!("pipe_flow.own_density_and_viscosity"),
+            FluidChoice::PowerLaw => ui_text::tr!("pipe_flow.power_law_fluid"),
         }
     }
 }
@@ -144,7 +140,7 @@ fn number(name: &str, text: &str) -> Result<f64, String> {
         .parse::<f64>()
         .ok()
         .filter(|v| v.is_finite())
-        .ok_or_else(|| format!("{name} is not a number. Enter {name} as a number."))
+        .ok_or_else(|| ui_text::tr!("pipe_flow.is_not_a_number_enter_as", name = name))
 }
 
 impl PipeForm {
@@ -160,19 +156,30 @@ impl PipeForm {
                 f64::NAN
             }
         };
-        let diameter = take(number("The diameter", &self.diameter));
+        let diameter = take(number(
+            ui_text::tr!("pipe_flow.the_diameter"),
+            &self.diameter,
+        ));
         let length = match self.shape {
-            Shape::Straight => take(number("The length", &self.length)),
+            Shape::Straight => take(number(ui_text::tr!("pipe_flow.the_length"), &self.length)),
             Shape::Bend => {
-                take(number("The inlet length", &self.inlet_length))
-                    + take(number("The outlet length", &self.outlet_length))
+                take(number(
+                    ui_text::tr!("pipe_flow.the_inlet_length"),
+                    &self.inlet_length,
+                )) + take(number(
+                    ui_text::tr!("pipe_flow.the_outlet_length"),
+                    &self.outlet_length,
+                ))
             }
         };
-        let roughness = take(number("The roughness", &self.roughness));
+        let roughness = take(number(
+            ui_text::tr!("pipe_flow.the_roughness"),
+            &self.roughness,
+        ));
         let drive_value = take(number(
             match self.drive {
-                DriveChoice::FlowRate => "The flow rate",
-                DriveChoice::PressureDrop => "The pressure drop",
+                DriveChoice::FlowRate => ui_text::tr!("pipe_flow.the_flow_rate"),
+                DriveChoice::PressureDrop => ui_text::tr!("pipe_flow.the_pressure_drop"),
             },
             &self.drive_value,
         ));
@@ -180,16 +187,25 @@ impl PipeForm {
             FluidChoice::Water => Fluid::water_20c(),
             FluidChoice::Air => Fluid::air_isa(),
             FluidChoice::Custom => Fluid {
-                name: "User fluid".into(),
-                density_kg_m3: take(number("The density", &self.density)),
-                viscosity_pa_s: take(number("The viscosity", &self.viscosity)),
+                name: ui_text::tr!("pipe_flow.user_fluid").into(),
+                density_kg_m3: take(number(ui_text::tr!("pipe_flow.the_density"), &self.density)),
+                viscosity_pa_s: take(number(
+                    ui_text::tr!("pipe_flow.the_viscosity"),
+                    &self.viscosity,
+                )),
                 power_law: None,
             },
             FluidChoice::PowerLaw => Fluid::power_law(
-                "User power-law fluid",
-                take(number("The density", &self.density)),
-                take(number("The consistency", &self.consistency)),
-                take(number("The flow behaviour index", &self.index)),
+                ui_text::tr!("pipe_flow.user_power_law_fluid"),
+                take(number(ui_text::tr!("pipe_flow.the_density"), &self.density)),
+                take(number(
+                    ui_text::tr!("pipe_flow.the_consistency"),
+                    &self.consistency,
+                )),
+                take(number(
+                    ui_text::tr!("pipe_flow.the_flow_behaviour_index"),
+                    &self.index,
+                )),
             ),
         };
         if !errors.is_empty() {
@@ -229,17 +245,24 @@ impl PipeForm {
                 f64::NAN
             }
         };
-        let radius = take("The bend radius", &self.bend_radius);
-        let inlet = take("The inlet length", &self.inlet_length);
-        let outlet = take("The outlet length", &self.outlet_length);
+        let radius = take(ui_text::tr!("pipe_flow.the_bend_radius"), &self.bend_radius);
+        let inlet = take(
+            ui_text::tr!("pipe_flow.the_inlet_length"),
+            &self.inlet_length,
+        );
+        let outlet = take(
+            ui_text::tr!("pipe_flow.the_outlet_length"),
+            &self.outlet_length,
+        );
         let Some(pipe) = pipe.filter(|_| errors.is_empty()) else {
             errors.dedup();
             return Err(errors);
         };
         if !matches!(pipe.drive, PipeDrive::FlowRate(_)) {
-            return Err(vec![
-                "The bend template is driven by a flow rate. Choose Flow rate and enter it.".into(),
-            ]);
+            return Err(vec![ui_text::tr!(
+                "pipe_flow.the_bend_template_is_driven_by"
+            )
+            .into()]);
         }
         Ok(BendSpec {
             pipe,
@@ -284,23 +307,29 @@ impl PipeForm {
             }
         };
         let mut lines = vec![
-            format!(
-                "Reynolds number {:.0} ({}), mean velocity {:.4} m/s",
-                s.reynolds,
-                s.regime.label(),
-                s.mean_velocity_m_s
+            ui_text::tr!(
+                "pipe_flow.reynolds_number_mean_velocity_m_s",
+                reynolds = format!("{:.0}", s.reynolds),
+                label = s.regime.label(),
+                mean_velocity_m_s = format!("{:.4}", s.mean_velocity_m_s)
             ),
-            format!(
-                "Moody friction factor {:.5}, pressure drop of the straight length {:.4} Pa",
-                s.friction_factor, s.pressure_drop_pa
+            ui_text::tr!(
+                "pipe_flow.moody_friction_factor_pressure_drop_of",
+                friction_factor = format!("{:.5}", s.friction_factor),
+                pressure_drop_pa = format!("{:.4}", s.pressure_drop_pa)
             ),
-            format!(
-                "Mesh: {} axial x {} radial cells",
-                s.mesh.axial_cells, s.mesh.radial_cells
+            ui_text::tr!(
+                "pipe_flow.mesh_axial_x_radial_cells",
+                axial_cells = s.mesh.axial_cells,
+                radial_cells = s.mesh.radial_cells
             ),
         ];
         let _ = spec;
-        lines.extend(s.warnings.iter().map(|w| format!("Warning: {w}")));
+        lines.extend(
+            s.warnings
+                .iter()
+                .map(|w| ui_text::tr!("pipe_flow.warning", w = w)),
+        );
         Some(lines)
     }
 
@@ -336,8 +365,11 @@ impl PipeForm {
         if !self.tracer || self.shape != Shape::Straight {
             return Ok(None);
         }
-        let core_fraction =
-            number("The fraction of the radius", &self.tracer_core).map_err(|e| vec![e])?;
+        let core_fraction = number(
+            ui_text::tr!("pipe_flow.the_fraction_of_the_radius"),
+            &self.tracer_core,
+        )
+        .map_err(|e| vec![e])?;
         let t = case_writer::passive_scalar::Tracer {
             core_fraction,
             ..Default::default()
@@ -370,11 +402,11 @@ impl PipeForm {
             });
         match result {
             Ok(s) => {
-                self.note = Some(Ok(format!(
-                    "Wrote the pipe case (Reynolds number {:.0}, {} cells along x radially {}). \
-                     Run blockMesh and simpleFoam in the folder, then choose it below and press \
-                     Read flow balance.",
-                    s.reynolds, s.mesh.axial_cells, s.mesh.radial_cells
+                self.note = Some(Ok(ui_text::tr!(
+                    "pipe_flow.wrote_the_pipe_case_reynolds_number",
+                    reynolds = format!("{:.0}", s.reynolds),
+                    axial_cells = s.mesh.axial_cells,
+                    radial_cells = s.mesh.radial_cells
                 )));
                 self.balance_target = self.target.clone();
                 true
@@ -396,12 +428,13 @@ impl PipeForm {
             self.balance_note = Some(Err(NO_BALANCE_TARGET_TEXT.to_string()));
             return false;
         }
-        let density = match number("The density", &self.balance_density) {
+        let density = match number(ui_text::tr!("pipe_flow.the_density"), &self.balance_density) {
             Ok(d) if d > 0.0 => d,
             Ok(_) => {
-                self.balance_note = Some(Err(
-                    "The density must be above 0 kg/m3. Enter the fluid density.".into(),
-                ));
+                self.balance_note = Some(Err(ui_text::tr!(
+                    "pipe_flow.the_density_must_be_above_0"
+                )
+                .into()));
                 return false;
             }
             Err(e) => {
@@ -415,25 +448,26 @@ impl PipeForm {
             let (from, to) = (self.from_patch.trim(), self.to_patch.trim());
             if !from.is_empty() && !to.is_empty() {
                 let l = pressure_loss(&dir, &b, from, to, density, true)?;
-                report.push_str(&format!(
-                    "Pressure drop {} to {}: static {:.6e} Pa, total {:.6e} Pa; bulk velocity \
-                     {:.6e} m/s; loss coefficient {:.6}\n",
-                    l.from,
-                    l.to,
-                    l.static_drop_pa,
-                    l.total_drop_pa,
-                    l.reference_velocity_m_s,
-                    l.loss_coefficient
+                report.push_str(&ui_text::tr!(
+                    "pipe_flow.pressure_drop_to_static_pa_total",
+                    from = l.from,
+                    to = l.to,
+                    static_drop_pa = format!("{:.6e}", l.static_drop_pa),
+                    total_drop_pa = format!("{:.6e}", l.total_drop_pa),
+                    reference_velocity_m_s = format!("{:.6e}", l.reference_velocity_m_s),
+                    loss_coefficient = format!("{:.6}", l.loss_coefficient)
                 ));
             }
             // ADV-35: a pipe case written with a scalar also reports the scalar's balance.
             if dir.join("0/tracer").is_file() {
                 match case_writer::passive_scalar::tracer_balance(&dir, "tracer") {
-                    Ok(t) => report.push_str(&format!(
-                        "Scalar tracer: in {:.6e}, out {:.6e}, balance error {:.5} percent\n",
-                        t.inflow, t.outflow, t.error_percent
+                    Ok(t) => report.push_str(&ui_text::tr!(
+                        "pipe_flow.scalar_tracer_in_out_balance_error",
+                        inflow = format!("{:.6e}", t.inflow),
+                        outflow = format!("{:.6e}", t.outflow),
+                        error_percent = format!("{:.5}", t.error_percent)
                     )),
-                    Err(e) => report.push_str(&format!("Scalar tracer: {e}\n")),
+                    Err(e) => report.push_str(&ui_text::tr!("pipe_flow.scalar_tracer", e = e)),
                 }
             }
             Ok(report)
@@ -461,7 +495,7 @@ impl PipeForm {
         header.show_remembered(ui, "pipe_flow/pipe_flow", |ui| {
             ui.label(INTRO_TEXT);
             ui.horizontal_wrapped(|ui| {
-                let l = ui.label("Shape");
+                let l = ui.label(ui_text::tr!("pipe_flow.shape"));
                 egui::ComboBox::from_id_source("pipe_shape")
                     .selected_text(self.shape.label())
                     .show_ui(ui, |ui| {
@@ -477,8 +511,10 @@ impl PipeForm {
                     })
                     .response
                     .labelled_by(l.id)
-                    .on_hover_text(crate::widgets::choose_hover("Shape"));
-                let l = ui.label("Fluid");
+                    .on_hover_text(crate::widgets::choose_hover(ui_text::tr!(
+                        "pipe_flow.shape"
+                    )));
+                let l = ui.label(ui_text::tr!("pipe_flow.fluid"));
                 egui::ComboBox::from_id_source("pipe_fluid")
                     .selected_text(self.fluid.label())
                     .show_ui(ui, |ui| {
@@ -499,15 +535,23 @@ impl PipeForm {
                     })
                     .response
                     .labelled_by(l.id)
-                    .on_hover_text(crate::widgets::choose_hover("Fluid"));
+                    .on_hover_text(crate::widgets::choose_hover(ui_text::tr!(
+                        "pipe_flow.fluid"
+                    )));
             });
             if matches!(self.fluid, FluidChoice::Custom | FluidChoice::PowerLaw) {
                 ui.horizontal_wrapped(|ui| {
-                    field(ui, "Density (kg/m3)", &mut self.density, "998.2", 60.0);
+                    field(
+                        ui,
+                        ui_text::tr!("pipe_flow.density_kg_m3"),
+                        &mut self.density,
+                        "998.2",
+                        60.0,
+                    );
                     if self.fluid == FluidChoice::Custom {
                         field(
                             ui,
-                            "Viscosity (Pa s)",
+                            ui_text::tr!("pipe_flow.viscosity_pa_s"),
                             &mut self.viscosity,
                             "1.002e-3",
                             70.0,
@@ -515,63 +559,103 @@ impl PipeForm {
                     } else {
                         field(
                             ui,
-                            "Consistency K (Pa s^n)",
+                            ui_text::tr!("pipe_flow.consistency_k_pa_s_n"),
                             &mut self.consistency,
                             "0.5",
                             60.0,
                         );
-                        field(ui, "Flow behaviour index n", &mut self.index, "0.6", 50.0);
+                        field(
+                            ui,
+                            ui_text::tr!("pipe_flow.flow_behaviour_index_n"),
+                            &mut self.index,
+                            "0.6",
+                            50.0,
+                        );
                     }
                 });
             }
             ui.horizontal_wrapped(|ui| {
-                field(ui, "Diameter (m)", &mut self.diameter, "0.05", 60.0);
-                field(ui, "Roughness (m)", &mut self.roughness, "0", 60.0);
+                field(
+                    ui,
+                    ui_text::tr!("pipe_flow.diameter_m"),
+                    &mut self.diameter,
+                    "0.05",
+                    60.0,
+                );
+                field(
+                    ui,
+                    ui_text::tr!("pipe_flow.roughness_m"),
+                    &mut self.roughness,
+                    "0",
+                    60.0,
+                );
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "study.pipe_roughness");
                 if self.shape == Shape::Straight {
-                    field(ui, "Length (m)", &mut self.length, "2", 60.0);
+                    field(
+                        ui,
+                        ui_text::tr!("pipe_flow.length_m"),
+                        &mut self.length,
+                        "2",
+                        60.0,
+                    );
                 } else {
                     field(
                         ui,
-                        "Bend centre-line radius (m)",
+                        ui_text::tr!("pipe_flow.bend_centre_line_radius_m"),
                         &mut self.bend_radius,
                         "0.075",
                         60.0,
                     );
-                    field(ui, "Inlet length (m)", &mut self.inlet_length, "0.5", 60.0);
-                    field(ui, "Outlet length (m)", &mut self.outlet_length, "1", 60.0);
+                    field(
+                        ui,
+                        ui_text::tr!("pipe_flow.inlet_length_m"),
+                        &mut self.inlet_length,
+                        "0.5",
+                        60.0,
+                    );
+                    field(
+                        ui,
+                        ui_text::tr!("pipe_flow.outlet_length_m"),
+                        &mut self.outlet_length,
+                        "1",
+                        60.0,
+                    );
                 }
             });
             ui.horizontal_wrapped(|ui| {
-                let l = ui.label("Flow is set by");
+                let l = ui.label(ui_text::tr!("pipe_flow.flow_is_set_by"));
                 egui::ComboBox::from_id_source("pipe_drive")
                     .selected_text(match self.drive {
-                        DriveChoice::FlowRate => "Flow rate (m3/s)",
-                        DriveChoice::PressureDrop => "Pressure drop (Pa)",
+                        DriveChoice::FlowRate => ui_text::tr!("pipe_flow.flow_rate_m3_s"),
+                        DriveChoice::PressureDrop => ui_text::tr!("pipe_flow.pressure_drop_pa"),
                     })
                     .show_ui(ui, |ui| {
                         crate::widgets::selectable::selectable_value(
                             ui,
                             &mut self.drive,
                             DriveChoice::FlowRate,
-                            "Flow rate (m3/s)",
+                            ui_text::tr!("pipe_flow.flow_rate_m3_s"),
                         )
-                        .on_hover_text("Type the flow rate and get the pressure drop");
+                        .on_hover_text(ui_text::tr!("pipe_flow.type_the_flow_rate_and_get"));
                         crate::widgets::selectable::selectable_value(
                             ui,
                             &mut self.drive,
                             DriveChoice::PressureDrop,
-                            "Pressure drop (Pa)",
+                            ui_text::tr!("pipe_flow.pressure_drop_pa"),
                         )
-                        .on_hover_text("Type the pressure drop and get the flow rate");
+                        .on_hover_text(ui_text::tr!("pipe_flow.type_the_pressure_drop_and_get"));
                     })
                     .response
-                    .on_hover_text("Choose which quantity sets the flow")
+                    .on_hover_text(ui_text::tr!(
+                        "pipe_flow.choose_which_quantity_sets_the_flow"
+                    ))
                     .labelled_by(l.id);
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "study.pipe_drive");
                 let value = match self.drive {
-                    DriveChoice::FlowRate => "Value (m3/s)",
-                    DriveChoice::PressureDrop => "Value (Pa)",
+                    DriveChoice::FlowRate => ui_text::tr!("pipe_flow.value_m3_s"),
+                    DriveChoice::PressureDrop => ui_text::tr!("pipe_flow.value_pa"),
                 };
                 field(ui, value, &mut self.drive_value, "0.002", 70.0);
             });
@@ -579,31 +663,33 @@ impl PipeForm {
                 ui.horizontal(|ui| {
                     ui.checkbox(
                         &mut self.developed_inlet,
-                        "Fully developed inlet (copies the profile 90 percent along the pipe)",
+                        ui_text::tr!("pipe_flow.fully_developed_inlet_copies_the_profile"),
                     )
-                    .on_hover_text("Feed the inlet with the profile found further down the pipe");
+                    .on_hover_text(ui_text::tr!("pipe_flow.feed_the_inlet_with_the_profile"));
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "study.pipe_developed");
                 });
                 ui.horizontal(|ui| {
                     ui.checkbox(
                         &mut self.tracer,
-                        "Add a passive scalar released on the inner part of the inlet",
+                        ui_text::tr!("pipe_flow.add_a_passive_scalar_released_on"),
                     )
-                    .on_hover_text("Track a dye-like quantity to show how the flow mixes");
+                    .on_hover_text(ui_text::tr!("pipe_flow.track_a_dye_like_quantity_to"));
                     if self.tracer {
                         field(
                             ui,
-                            "Fraction of the radius",
+                            ui_text::tr!("pipe_flow.fraction_of_the_radius"),
                             &mut self.tracer_core,
                             "0.5",
                             50.0,
                         );
                     }
+                    // not-ui-text: option help id (option_help.txt, options.csv)
                     crate::option_help::button(ui, "study.pipe_tracer");
                 });
             }
             ui.add_space(4.0);
-            ui.strong("What the Moody chart predicts");
+            ui.strong(ui_text::tr!("pipe_flow.what_the_moody_chart_predicts"));
             match self.prediction() {
                 Some(lines) => {
                     for l in lines {
@@ -617,10 +703,16 @@ impl PipeForm {
                 }
             }
             ui.horizontal_wrapped(|ui| {
-                field(ui, "Pipe case folder", &mut self.target, "", 320.0);
+                field(
+                    ui,
+                    ui_text::tr!("pipe_flow.pipe_case_folder"),
+                    &mut self.target,
+                    "",
+                    320.0,
+                );
                 if ui
                     .button(CHOOSE_LABEL)
-                    .on_hover_text("Choose the folder for the pipe case")
+                    .on_hover_text(ui_text::tr!("pipe_flow.choose_the_folder_for_the_pipe"))
                     .clicked()
                 {
                     self.choose_request = Some(false);
@@ -628,7 +720,7 @@ impl PipeForm {
             });
             if ui
                 .button(WRITE_LABEL)
-                .on_hover_text("Write the simpleFoam case of the pipe into the folder")
+                .on_hover_text(ui_text::tr!("pipe_flow.write_the_simplefoam_case_of_the"))
                 .clicked()
             {
                 written = self.write(own_case);
@@ -645,18 +737,18 @@ impl PipeForm {
                 None => {}
             }
             ui.add_space(4.0);
-            ui.strong("Flow balance of a solved pipe case");
+            ui.strong(ui_text::tr!("pipe_flow.flow_balance_of_a_solved_pipe"));
             ui.horizontal_wrapped(|ui| {
                 field(
                     ui,
-                    "Solved case folder",
+                    ui_text::tr!("pipe_flow.solved_case_folder"),
                     &mut self.balance_target,
                     "",
                     320.0,
                 );
                 if ui
                     .button(format!("{CHOOSE_LABEL} "))
-                    .on_hover_text("Choose the folder of a solved pipe case")
+                    .on_hover_text(ui_text::tr!("pipe_flow.choose_the_folder_of_a_solved"))
                     .clicked()
                 {
                     self.choose_request = Some(true);
@@ -665,23 +757,29 @@ impl PipeForm {
             ui.horizontal_wrapped(|ui| {
                 field(
                     ui,
-                    "Density (kg/m3)",
+                    ui_text::tr!("pipe_flow.density_kg_m3"),
                     &mut self.balance_density,
                     "998.2",
                     60.0,
                 );
                 field(
                     ui,
-                    "Pressure drop from patch",
+                    ui_text::tr!("pipe_flow.pressure_drop_from_patch"),
                     &mut self.from_patch,
                     "inlet",
                     60.0,
                 );
-                field(ui, "to patch", &mut self.to_patch, "outlet", 60.0);
+                field(
+                    ui,
+                    ui_text::tr!("pipe_flow.to_patch"),
+                    &mut self.to_patch,
+                    "outlet",
+                    60.0,
+                );
             });
             if ui
                 .button(BALANCE_LABEL)
-                .on_hover_text("Read the mass flow of each patch and the pressure loss")
+                .on_hover_text(ui_text::tr!("pipe_flow.read_the_mass_flow_of_each"))
                 .clicked()
             {
                 self.read_balance();

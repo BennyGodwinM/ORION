@@ -43,9 +43,9 @@ fn strip_header_and_comments(text: &str) -> String {
 /// Parses the text of a `constant/polyMesh/boundary` file (the list of patch dictionaries).
 pub fn parse_boundary(text: &str) -> Result<Vec<BoundaryPatch>, String> {
     let body = strip_header_and_comments(text);
-    let open = body
-        .find('(')
-        .ok_or("the boundary file has no patch list")?;
+    let open = body.find('(').ok_or(ui_text::tr!(
+        "meshing.patch_faces.the_boundary_file_has_no_patch"
+    ))?;
     let mut rest = &body[open + 1..];
     let mut patches = Vec::new();
     loop {
@@ -54,19 +54,29 @@ pub fn parse_boundary(text: &str) -> Result<Vec<BoundaryPatch>, String> {
             return Ok(patches);
         }
         if rest.is_empty() {
-            return Err("the boundary file's patch list is not closed".to_string());
+            return Err(
+                ui_text::tr!("meshing.patch_faces.the_boundary_file_s_patch_list").to_string(),
+            );
         }
         let name_end = rest
             .find(|c: char| c.is_whitespace() || c == '{')
-            .ok_or("a boundary patch has no dictionary")?;
+            .ok_or(ui_text::tr!(
+                "meshing.patch_faces.a_boundary_patch_has_no_dictionary"
+            ))?;
         let name = rest[..name_end].to_string();
         rest = rest[name_end..].trim_start();
         let Some(r) = rest.strip_prefix('{') else {
-            return Err(format!("boundary patch '{name}' has no dictionary"));
+            return Err(ui_text::tr!(
+                "meshing.patch_faces.boundary_patch_has_no_dictionary",
+                name = name
+            ));
         };
-        let close = r
-            .find('}')
-            .ok_or_else(|| format!("boundary patch '{name}' dictionary is not closed"))?;
+        let close = r.find('}').ok_or_else(|| {
+            ui_text::tr!(
+                "meshing.patch_faces.boundary_patch_dictionary_is_not_closed",
+                name = name
+            )
+        })?;
         let dict = &r[..close];
         rest = &r[close + 1..];
         let mut n_faces = None;
@@ -82,9 +92,18 @@ pub fn parse_boundary(text: &str) -> Result<Vec<BoundaryPatch>, String> {
             }
         }
         patches.push(BoundaryPatch {
-            n_faces: n_faces.ok_or_else(|| format!("boundary patch '{name}' has no nFaces"))?,
-            start_face: start_face
-                .ok_or_else(|| format!("boundary patch '{name}' has no startFace"))?,
+            n_faces: n_faces.ok_or_else(|| {
+                ui_text::tr!(
+                    "meshing.patch_faces.boundary_patch_has_no_nfaces",
+                    name = name
+                )
+            })?,
+            start_face: start_face.ok_or_else(|| {
+                ui_text::tr!(
+                    "meshing.patch_faces.boundary_patch_has_no_startface",
+                    name = name
+                )
+            })?,
             name,
             patch_type,
         });
@@ -100,10 +119,9 @@ pub fn read_boundary(case_dir: &Path) -> Result<Vec<BoundaryPatch>, String> {
 
 /// TOR-02-EioUsOx: the message for a named patch the mesh does not resolve.
 pub fn zero_faces_problem(patch: &str) -> String {
-    format!(
-        "Patch '{patch}' has 0 faces: the mesh does not resolve this surface. Reduce the base \
-         cell size or raise the refinement level for '{patch}' on the Mesh Workspace, \
-         then mesh again."
+    ui_text::tr!(
+        "meshing.patch_faces.patch_has_0_faces_the_mesh",
+        patch = patch
     )
 }
 
@@ -115,7 +133,7 @@ pub fn named_patches_check(case_dir: &Path, named: &[String]) -> Option<QualityC
     if named.is_empty() {
         return None;
     }
-    let limit = "0 patches with 0 faces".to_string();
+    let limit = ui_text::tr!("meshing.patch_faces.n_0_patches_with_0_faces").to_string();
     let boundary = match read_boundary(case_dir) {
         Ok(b) => b,
         Err(e) => {
@@ -126,8 +144,9 @@ pub fn named_patches_check(case_dir: &Path, named: &[String]) -> Option<QualityC
                 limit,
                 passed: false,
                 overridable_blocked: true,
-                problem: Some(format!(
-                    "The mesh's patch list could not be read: {e}. Re-mesh, then check the log."
+                problem: Some(ui_text::tr!(
+                    "meshing.patch_faces.the_mesh_s_patch_list_could",
+                    e = e
                 )),
                 ..QualityCheck::default()
             });
@@ -178,8 +197,12 @@ pub fn named_patches_in_case(case_dir: &Path) -> Result<Vec<String>, String> {
         return Ok(Vec::new());
     }
     let path = case_dir.join("constant/triSurface/geometry.stl");
-    let text = crate::foam_files::read_case_text(&path)
-        .map_err(|e| format!("{e} Every case ORION writes has this file."))?;
+    let text = crate::foam_files::read_case_text(&path).map_err(|e| {
+        ui_text::tr!(
+            "meshing.patch_faces.every_case_orion_writes_has_this",
+            e = e
+        )
+    })?;
     let mut names = Vec::new();
     for line in text.lines() {
         let mut words = line.split_whitespace();

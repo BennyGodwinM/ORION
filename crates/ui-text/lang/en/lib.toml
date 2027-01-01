@@ -1,0 +1,2 @@
+openfoam_from_the_solver_log = "OpenFOAM {v} (from the solver log)"
+chosen_in_settings_openfoam = "{display_name} (chosen in Settings > OpenFOAM)"

@@ -31,6 +31,7 @@ impl SourceFile {
     /// `covers: path sha256 <hash>`, for a `# ` comment line.
     pub fn comment(&self) -> String {
         format!(
+            // not-ui-text: CSV comment line of an exported file
             "source {}: {} sha256 {}",
             self.covers, self.path, self.sha256
         )
@@ -68,7 +69,9 @@ impl OpenFoamIdentity {
     /// `openfoam: v2406 (esi)`, or `openfoam: unknown (...)` for `None`.
     pub fn comment(id: Option<&OpenFoamIdentity>) -> String {
         match id {
+            // not-ui-text: CSV comment line of an exported file
             Some(id) => format!("openfoam: {} ({})", id.version, id.flavour),
+            // not-ui-text: CSV comment line of an exported file
             None => "openfoam: unknown (no solver log names a version)".into(),
         }
     }

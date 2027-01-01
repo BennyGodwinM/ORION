@@ -1,0 +1,3 @@
+gb = "{b} GB"
+mb = "{b} MB"
+kb = "{ceil} KB"

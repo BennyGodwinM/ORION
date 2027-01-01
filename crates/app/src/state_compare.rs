@@ -51,7 +51,7 @@ pub fn compare_snapshots(snap: &Snapshotter, a: u64, b: u64) -> io::Result<Vec<S
 
 fn show(v: &Value) -> String {
     match v {
-        Value::Null => "(not set)".to_string(),
+        Value::Null => ui_text::tr!("state_compare.not_set").to_string(),
         Value::String(s) => truncate(s),
         other => truncate(&other.to_string()),
     }
@@ -80,9 +80,9 @@ pub enum FileChange {
 impl FileChange {
     pub fn label(self) -> &'static str {
         match self {
-            FileChange::Added => "Only in the second run",
-            FileChange::Removed => "Only in the first run",
-            FileChange::Changed => "Differs",
+            FileChange::Added => ui_text::tr!("state_compare.only_in_the_second_run"),
+            FileChange::Removed => ui_text::tr!("state_compare.only_in_the_first_run"),
+            FileChange::Changed => ui_text::tr!("state_compare.differs"),
         }
     }
 }
@@ -123,9 +123,10 @@ pub fn compare_runs(
             match hash {
                 None => Ok(None),
                 Some(h) => store.get_object(h).map(Some).map_err(|e| {
-                    format!(
-                        "{} could not be read from the project's store ({e})",
-                        d.path
+                    ui_text::tr!(
+                        "state_compare.could_not_be_read_from_the",
+                        path = d.path,
+                        e = e
                     )
                 }),
             }
@@ -143,9 +144,10 @@ pub fn compare_runs(
                 match line_rows(&l, &r) {
                     Some(mut rows) => {
                         let note = (rows.len() > MAX_LINE_ROWS).then(|| {
-                            format!(
-                                "Only the first {MAX_LINE_ROWS} of {} changed lines are shown.",
-                                rows.len()
+                            ui_text::tr!(
+                                "state_compare.only_the_first_of_changed_lines",
+                                MAX_LINE_ROWS = MAX_LINE_ROWS,
+                                rows = rows.len()
                             )
                         });
                         rows.truncate(MAX_LINE_ROWS);
@@ -153,13 +155,13 @@ pub fn compare_runs(
                     }
                     None => (
                         Vec::new(),
-                        Some("The file is too long to compare line by line.".to_string()),
+                        Some(ui_text::tr!("state_compare.the_file_is_too_long_to").to_string()),
                     ),
                 }
             }
             _ => (
                 Vec::new(),
-                Some("The file is not text, so its lines are not compared.".to_string()),
+                Some(ui_text::tr!("state_compare.the_file_is_not_text_so").to_string()),
             ),
         };
         rows.push(FileRow {

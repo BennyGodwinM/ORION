@@ -1,0 +1,6 @@
+the_number_of_points_must_be = "The number of points must be 2 to {MAX_SAMPLES}. Enter a number in that range."
+the_start_and_end_points_are = "The start and end points are the same. Enter two different points."
+is_not_in_this_case_s = "{label} is not in this case's results. Choose a variable from the list."
+the_mesh_has_no_cells = "The mesh has no cells."
+no_cell_near_this_point = "no cell near this point"
+outside_the_mesh_s_cell_centres = "outside the mesh's cell centres"

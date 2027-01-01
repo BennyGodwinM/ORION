@@ -48,35 +48,60 @@ pub struct Def {
     pub default: &'static str,
 }
 
+// not-ui-text: setting name saved in settings.txt
 pub const THEME: &str = "Theme";
+// not-ui-text: setting name saved in settings.txt
 pub const DEFAULT_UNIT: &str = "Default unit for new projects";
+// not-ui-text: setting name saved in settings.txt
 pub const AUTOSAVE: &str = "Autosave interval (seconds)";
+// not-ui-text: setting name saved in settings.txt
 pub const SOUND: &str = "Play a sound with run notifications";
+// not-ui-text: setting name saved in settings.txt
 pub const COMPACT_TOOLBAR: &str = "Compact toolbar";
+// not-ui-text: setting name saved in settings.txt
 pub const DIVERGENCE_GUARD: &str = "Stop if the run diverges";
+// not-ui-text: setting name saved in settings.txt
 pub const DIVERGENCE_LIMIT: &str = "Residual limit";
+// not-ui-text: setting name saved in settings.txt
 pub const COURANT: &str = "Warn above Courant number";
+// not-ui-text: setting name saved in settings.txt
 pub const WALL_TIME: &str = "Wall-time limit (minutes)";
+// not-ui-text: setting name saved in settings.txt
 pub const MEMORY_CAP: &str = "Memory cap (GB)";
+// not-ui-text: setting name saved in settings.txt
 pub const STORAGE_LIMIT: &str = "Results storage limit (GB)";
+// not-ui-text: setting name saved in settings.txt
 pub const STOP_ON_QUANTITY: &str = "Stop on monitored quantity";
+// not-ui-text: setting name saved in settings.txt
 pub const QUANTITY: &str = "Monitored quantity";
+// not-ui-text: setting name saved in settings.txt
 pub const TOLERANCE: &str = "Convergence tolerance (%)";
+// not-ui-text: setting name saved in settings.txt
 pub const WINDOW: &str = "Convergence window (iterations)";
+// not-ui-text: setting name saved in settings.txt
 pub const RESIDUAL_KIND: &str = "Residual plot shows";
+// not-ui-text: setting name saved in settings.txt
 pub const PROBE_FIELD: &str = "Probe field";
+// not-ui-text: setting name saved in settings.txt
 pub const COLOUR_MAP: &str = "Colour map";
+// not-ui-text: setting name saved in settings.txt
 pub const COLOUR_RANGE: &str = "Colour range";
+// not-ui-text: setting name saved in settings.txt
 pub const CONTOUR_LEVELS: &str = "Contour levels";
 /// INT-24: whether ORION may open a network connection (`network_policy`).
+// not-ui-text: setting name saved in settings.txt
 pub const NETWORK_MODE: &str = "Network access";
 /// VER-22: where an update check looks (`update_check`).
+// not-ui-text: setting name saved in settings.txt
 pub const UPDATE_SOURCE: &str = "Update source";
 /// VER-22: the folder, share or URL of the update source.
+// not-ui-text: setting name saved in settings.txt
 pub const UPDATE_LOCATION: &str = "Update location";
 /// VER-24: which releases are offered.
+// not-ui-text: setting name saved in settings.txt
 pub const UPDATE_CHANNEL: &str = "Update channel";
 
+// not-ui-text-block: setting names, groups and choices saved in settings.txt
 /// Every setting, in the order the screen and the file list them.
 pub const DEFS: [Def; 24] = [
     Def {
@@ -236,13 +261,23 @@ impl Kind {
     pub fn hint(self) -> String {
         match self {
             Kind::Choice(options) => options.join(", "),
-            Kind::Toggle => "on or off".to_string(),
-            Kind::Whole(min, max) => format!("a whole number from {min} to {max}"),
-            Kind::Positive => "a number greater than 0".to_string(),
-            Kind::PositiveOrNone => "a number greater than 0, or none".to_string(),
-            Kind::UpToOrNone(max) => format!("a number greater than 0 and at most {max}, or none"),
-            Kind::RangeOrNone(min, max) => format!("a number from {min} to {max}, or none"),
-            Kind::Text => "a folder, a network share or an http:// address".to_string(),
+            Kind::Toggle => ui_text::tr!("app_settings.on_or_off").to_string(),
+            Kind::Whole(min, max) => {
+                ui_text::tr!("app_settings.a_whole_number_from_to", min = min, max = max)
+            }
+            Kind::Positive => ui_text::tr!("app_settings.a_number_greater_than_0").to_string(),
+            Kind::PositiveOrNone => {
+                ui_text::tr!("app_settings.a_number_greater_than_0_or").to_string()
+            }
+            Kind::UpToOrNone(max) => {
+                ui_text::tr!("app_settings.a_number_greater_than_0_and", max = max)
+            }
+            Kind::RangeOrNone(min, max) => ui_text::tr!(
+                "app_settings.a_number_from_to_or_none",
+                min = min,
+                max = max
+            ),
+            Kind::Text => ui_text::tr!("app_settings.a_folder_a_network_share_or").to_string(),
         }
     }
 }
@@ -267,10 +302,11 @@ fn or_none(text: &str, allowed: impl Fn(f64) -> bool) -> Option<String> {
 pub fn check(def: &Def, text: &str) -> Result<String, String> {
     let text = text.trim();
     let problem = || {
-        format!(
-            "'{text}' is not a value for {}. Enter {}.",
-            def.name,
-            def.kind.hint()
+        ui_text::tr!(
+            "app_settings.is_not_a_value_for_enter",
+            text = text,
+            def = def.name,
+            hint = def.kind.hint()
         )
     };
     match def.kind {
@@ -310,7 +346,15 @@ pub struct LineProblem {
 
 impl std::fmt::Display for LineProblem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "line {}: {}", self.line, self.problem)
+        write!(
+            f,
+            "{}",
+            ui_text::tr!(
+                "app_settings.line",
+                line = self.line,
+                problem = self.problem
+            )
+        )
     }
 }
 
@@ -342,7 +386,10 @@ impl Values {
     /// Sets a value, stored in its canonical text; a value that is not valid is refused.
     pub fn set(&mut self, name: &str, text: &str) -> Result<(), String> {
         let Some(d) = def(name) else {
-            return Err(format!("There is no setting named '{}'.", name.trim()));
+            return Err(ui_text::tr!(
+                "app_settings.there_is_no_setting_named",
+                value = name.trim()
+            ));
         };
         self.0.insert(d.name, check(d, text)?);
         Ok(())
@@ -356,10 +403,9 @@ impl Values {
 
     /// The file's text: a comment, then one `Name = value` line per setting.
     pub fn to_text(&self) -> String {
-        let mut out = String::from(
-            "# ORION settings. One `Name = value` line per setting; Settings > All settings\n\
-             # shows the same values. Lines starting with # are ignored.\n",
-        );
+        let mut out = String::from(ui_text::tr!(
+            "app_settings.orion_settings_one_name_value_line"
+        ));
         let mut group = "";
         for d in &DEFS {
             if d.group != group {
@@ -384,7 +430,7 @@ impl Values {
             let Some((name, value)) = line.split_once('=') else {
                 problems.push(LineProblem {
                     line: i + 1,
-                    problem: "write the line as `Name = value`.".to_string(),
+                    problem: ui_text::tr!("app_settings.write_the_line_as_name_value").to_string(),
                 });
                 continue;
             };

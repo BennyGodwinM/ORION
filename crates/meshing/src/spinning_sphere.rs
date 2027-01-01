@@ -134,37 +134,33 @@ impl SpinSpec {
         .all(pos)
         {
             out.push(
-                "Sizes, densities, viscosity and run settings must be positive. Enter SI values."
-                    .into(),
+                ui_text::tr!("meshing.spinning_sphere.sizes_densities_viscosity_and_run").into(),
             );
             return out;
         }
         if self.angular_cells < 8 || self.radial_cells < 20 {
-            out.push(
-                "Use at least 8 cells across each face of the sphere's grid and 20 radially."
-                    .into(),
-            );
+            out.push(ui_text::tr!("meshing.spinning_sphere.use_at_least_8_cells_across").into());
         }
         if self.domain_radii < 10.0 {
-            out.push("Make the domain at least 10 sphere radii. Enter 20.".into());
+            out.push(ui_text::tr!("meshing.spinning_sphere.make_the_domain_at_least_10").into());
         }
         if self.first_cell_fraction >= 0.2 {
-            out.push("Use a first cell below a fifth of the sphere radius.".into());
+            out.push(ui_text::tr!("meshing.spinning_sphere.use_a_first_cell_below_a").into());
         }
         if self.turn_rad > 0.6 {
-            out.push("Let the sphere turn through at most 0.6 radians: the mesh turns with it and shears, and a run that turned 0.8 radians went unstable. Enter 0.5.".into());
+            out.push(ui_text::tr!("meshing.spinning_sphere.let_the_sphere_turn_through_at").into());
         }
         if self.reynolds() > 0.1 {
-            out.push(format!(
-                "The spin Reynolds number is {:.2}: Stokes's torque holds below about 0.1. Use a smaller or denser sphere.",
-                self.reynolds()
+            out.push(ui_text::tr!(
+                "meshing.spinning_sphere.the_spin_reynolds_number_is_stokes",
+                reynolds = format!("{:.2}", self.reynolds())
             ));
         }
         if self.decay_time_s() < 20.0 * self.diffusion_time_s() {
-            out.push(format!(
-                "The spin decays in {:.2e} s, less than 20 diffusion times ({:.2e} s): the torque is not quasi-steady. Use a denser sphere.",
-                self.decay_time_s(),
-                self.diffusion_time_s()
+            out.push(ui_text::tr!(
+                "meshing.spinning_sphere.the_spin_decays_in_s_less",
+                decay_time_s = format!("{:.2e}", self.decay_time_s()),
+                diffusion_time_s = format!("{:.2e}", self.diffusion_time_s())
             ));
         }
         out
@@ -187,6 +183,7 @@ pub(crate) fn cubed_sphere_block_mesh(a: f64, rout: f64, n: u32, nr: u32, ey: &s
         for k in 0..8 {
             let c = corner(k);
             verts.push_str(&format!(
+                // not-ui-text: OpenFOAM dictionary text
                 "    project ({:e} {:e} {:e}) ({geom})\n",
                 c[0] * radius,
                 c[1] * radius,
@@ -256,6 +253,7 @@ pub(crate) fn cubed_sphere_block_mesh(a: f64, rout: f64, n: u32, nr: u32, ey: &s
                 _ => (format!("{nr} {n} {n}"), format!("{ey} 1 1")),
             };
             blocks.push_str(&format!(
+                // not-ui-text: OpenFOAM dictionary text
                 "    hex ({} {} {} {} {} {} {} {}) ({divs}) simpleGrading ({grading})\n",
                 v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]
             ));
@@ -269,6 +267,7 @@ pub(crate) fn cubed_sphere_block_mesh(a: f64, rout: f64, n: u32, nr: u32, ey: &s
             inner_faces.push_str(&quad(inner_loop));
             outer_faces.push_str(&quad(outer_loop));
             face_proj.push_str(&format!(
+                // not-ui-text: OpenFOAM dictionary text
                 "    project ({block} {fi}) innerSphere\n    project ({block} {fo}) outerSphere\n"
             ));
             block += 1;
@@ -280,7 +279,9 @@ pub(crate) fn cubed_sphere_block_mesh(a: f64, rout: f64, n: u32, nr: u32, ey: &s
         for bit in 0..3 {
             if k >> bit & 1 == 0 {
                 let l = k | 1 << bit;
+                // not-ui-text: OpenFOAM dictionary text
                 edges.push_str(&format!("    project {k} {l} (innerSphere)\n"));
+                // not-ui-text: OpenFOAM dictionary text
                 edges.push_str(&format!("    project {} {} (outerSphere)\n", k + 8, l + 8));
             }
         }
@@ -466,7 +467,7 @@ pub fn analyse_spin(samples: &[SpinSample], spec: &SpinSpec) -> Result<SpinResul
         .map(|s| (s.time_s, s.omega_z.ln()))
         .collect();
     if pts.len() < 20 {
-        return Err("The run wrote too few motion samples. Run pimpleFoam to the end.".into());
+        return Err(ui_text::tr!("meshing.spinning_sphere.the_run_wrote_too_few_motion").into());
     }
     let n = pts.len() as f64;
     let (st, sy) = (
@@ -480,13 +481,15 @@ pub fn analyse_spin(samples: &[SpinSample], spec: &SpinSpec) -> Result<SpinResul
     let slope = (n * sty - st * sy) / (n * stt - st * st);
     let span = pts[pts.len() - 1].0 - pts[0].0;
     if slope * span > -1e-6 {
-        return Err("The spin did not decay. Check the run and the sphere's torque.".into());
+        return Err(ui_text::tr!("meshing.spinning_sphere.the_spin_did_not_decay_check").into());
     }
     let first = samples
         .iter()
         .find(|s| s.omega_z > 0.0)
         .copied()
-        .ok_or("The run wrote no spin.")?;
+        .ok_or(ui_text::tr!(
+            "meshing.spinning_sphere.the_run_wrote_no_spin"
+        ))?;
     let last = samples[samples.len() - 1];
     let stokes = spec.decay_time_in_container_s();
     Ok(SpinResult {
@@ -512,11 +515,13 @@ pub fn spin_report(dir: &Path, spec: &SpinSpec) -> Result<SpinResult, String> {
                 .map(|e| e.path().join("sixDoFRigidBodyState.dat"))
                 .find(|p| p.exists())
         })
-        .ok_or("The case has no motion file. Run blockMesh and pimpleFoam in it first.")?;
+        .ok_or(ui_text::tr!(
+            "meshing.spinning_sphere.the_case_has_no_motion_file"
+        ))?;
     let text = std::fs::read_to_string(&file).map_err(|e| {
-        format!(
-            "Could not read the motion file ({}). Run pimpleFoam again.",
-            e.kind()
+        ui_text::tr!(
+            "meshing.spinning_sphere.could_not_read_the_motion_file",
+            kind = e.kind()
         )
     })?;
     analyse_spin(&parse_spin(&text), spec)

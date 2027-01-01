@@ -187,16 +187,15 @@ impl ProjectState {
             (Some(project), Some(files)) if *files == HistoryFiles::for_project(&project.name) => {}
             _ => {
                 return Err(
-                    "the project's history file names do not match the project's name".to_string(),
+                    ui_text::tr!("project_state.the_project_s_history_file_names").to_string(),
                 )
             }
         }
         for patch in &self.geometry.patches.patches {
             if !meshing::case_writer::is_valid_openfoam_word(&patch.name) {
-                return Err(format!(
-                    "patch name '{}' is not a valid name (letters, digits, underscore; must not \
-                     start with a digit)",
-                    patch.name
+                return Err(ui_text::tr!(
+                    "project_state.patch_name_is_not_a_valid",
+                    patch = patch.name
                 ));
             }
         }
@@ -205,16 +204,17 @@ impl ProjectState {
             for v in &mesh.vertices {
                 if v.iter().any(|c| !c.is_finite()) {
                     return Err(
-                        "the imported mesh contains a non-finite vertex coordinate".to_string()
+                        ui_text::tr!("project_state.the_imported_mesh_contains_a_non").to_string(),
                     );
                 }
             }
             for tri in &mesh.triangles {
                 for &idx in tri {
                     if idx as usize >= mesh.vertices.len() {
-                        return Err(format!(
-                            "the imported mesh has a triangle referencing vertex {idx}, but only {} vertices exist",
-                            mesh.vertices.len()
+                        return Err(ui_text::tr!(
+                            "project_state.the_imported_mesh_has_a_triangle",
+                            idx = idx,
+                            vertices = mesh.vertices.len()
                         ));
                     }
                 }
@@ -222,16 +222,17 @@ impl ProjectState {
             for patch in &self.geometry.patches.patches {
                 for &idx in &patch.face_indices {
                     if idx as usize >= mesh.triangles.len() {
-                        return Err(format!(
-                            "patch '{}' references face {idx}, but the mesh has only {} triangles",
-                            patch.name,
-                            mesh.triangles.len()
+                        return Err(ui_text::tr!(
+                            "project_state.patch_references_face_but_the_mesh",
+                            patch = patch.name,
+                            idx = idx,
+                            triangles = mesh.triangles.len()
                         ));
                     }
                 }
             }
         } else if !self.geometry.patches.patches.is_empty() {
-            return Err("patches are recorded but no mesh was imported".to_string());
+            return Err(ui_text::tr!("project_state.patches_are_recorded_but_no_mesh").to_string());
         }
 
         self.mesh.mesh_settings.validate_stored()?;
@@ -243,13 +244,15 @@ impl ProjectState {
                 .chain(rb.half_extents.iter())
                 .any(|c| !c.is_finite())
             {
-                return Err("a refinement box contains a non-finite value".to_string());
+                return Err(
+                    ui_text::tr!("project_state.a_refinement_box_contains_a_non").to_string(),
+                );
             }
         }
         if !self.geometry.domain.upstream_chords.is_finite()
             || !self.geometry.domain.downstream_chords.is_finite()
         {
-            return Err("the domain box contains a non-finite value".to_string());
+            return Err(ui_text::tr!("project_state.the_domain_box_contains_a_non").to_string());
         }
         if self
             .geometry
@@ -258,38 +261,40 @@ impl ProjectState {
             .chain(self.mesh.material_point.iter())
             .any(|c| !c.is_finite())
         {
-            return Err("the material point contains a non-finite value".to_string());
+            return Err(
+                ui_text::tr!("project_state.the_material_point_contains_a_non").to_string(),
+            );
         }
 
         if let Some(outcome) = &self.mesh.last_outcome {
             for check in &outcome.checks {
                 if !check.value.is_finite() {
-                    return Err(format!(
-                        "mesh check '{}' has a non-finite measured value",
-                        check.name
+                    return Err(ui_text::tr!(
+                        "project_state.mesh_check_has_a_non_finite",
+                        check = check.name
                     ));
                 }
             }
         }
         if !valid_core_count(self.mesh.num_cores) || !valid_core_count(self.run.num_cores) {
-            return Err("a core count is outside 1 to 256".to_string());
+            return Err(ui_text::tr!("project_state.a_core_count_is_outside_1").to_string());
         }
 
         let case = &self.case_setup;
         if case.step_index > 3 {
-            return Err(format!(
-                "the case setup step {} does not exist",
-                case.step_index + 1
+            return Err(ui_text::tr!(
+                "project_state.the_case_setup_step_does_not",
+                step_index = case.step_index + 1
             ));
         }
         if case.chord_m.is_some_and(|c| !c.is_finite() || c <= 0.0) {
-            return Err("the case setup chord length is not a positive number".to_string());
+            return Err(ui_text::tr!("project_state.the_case_setup_chord_length_is").to_string());
         }
         for assignment in &case.wizard.patch_roles {
             if !meshing::case_writer::is_valid_openfoam_word(&assignment.patch_name) {
-                return Err(format!(
-                    "case setup patch name '{}' is not a valid name",
-                    assignment.patch_name
+                return Err(ui_text::tr!(
+                    "project_state.case_setup_patch_name_is_not",
+                    patch_name = assignment.patch_name
                 ));
             }
         }

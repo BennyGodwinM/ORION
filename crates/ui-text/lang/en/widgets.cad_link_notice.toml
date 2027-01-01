@@ -1,0 +1,6 @@
+changed_heading = "The CAD file has changed"
+missing_heading = "The CAD file cannot be found"
+update_label = "Update geometry"
+keep_label = "Keep current geometry"
+was_changed_after_it_was_imported = "{file_name} was changed after it was imported. Update geometry reads it again; patches and refinement boxes you set are cleared, and Undo brings them back."
+is_not_at_the_place_it = "{file_name} is not at the place it was imported from. Move it back there, or import it again from its new place."

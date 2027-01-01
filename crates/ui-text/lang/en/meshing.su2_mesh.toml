@@ -1,0 +1,8 @@
+su2_needs_a_2d_mesh_of = "SU2 needs a 2D mesh of one layer of hexahedra. Make the mesh with one cell across the thickness (a 2D blockMesh case) and export again"
+cell_has_no_face_on_the = "cell {c} has no face on the lowest z plane. SU2 needs a 2D mesh of one layer of hexahedra; make it with a 2D blockMesh case and export again"
+a_boundary_face_is_outside_the = "a boundary face is outside the mesh. Make the mesh again"
+patch_has_a_face_that_is = "patch {patch} has a face that is not a side of the 2D layer. Put the patches that are not `empty` on the sides of the layer and export again"
+the_mesh_has_no_patch_named = "the mesh has no patch named {patch}. Check the patch names"
+nelem_is_not_a_number = "NELEM is not a number"
+npoin_is_not_a_number = "NPOIN is not a number"
+marker_elems_is_not_a_number = "MARKER_ELEMS is not a number"

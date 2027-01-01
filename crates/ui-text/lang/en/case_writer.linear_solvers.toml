@@ -1,0 +1,6 @@
+standard_gamg_and_smoothsolver = "Standard (GAMG and smoothSolver)"
+krylov_pcg_and_pbicgstab = "Krylov (PCG and PBiCGStab)"
+tight_tolerances = "Tight tolerances"
+the_safe_default_gamg_for_p = "The safe default: GAMG for p (tolerance 1e-6, relTol 0.1), smoothSolver for U and turbulence (1e-8, relTol 0.1)."
+pcg_with_dic_for_p_pbicgstab = "PCG with DIC for p, PBiCGStab with DILU for U and turbulence, same tolerances: slower per iteration, steadier on poor-quality meshes."
+the_standard_solvers_converged_further = "The standard solvers converged further each iteration (p 1e-7, others 1e-9, relTol 0.01): fewer outer iterations, more time in each."

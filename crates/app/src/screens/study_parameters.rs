@@ -10,13 +10,15 @@ use std::collections::BTreeMap;
 use study::{check_one, Parameter, ParameterKind, ParameterSet};
 
 /// The section's heading.
+// not-ui-text: section name, matched with options.csv
 pub const HEADING: &str = "Parameters";
 /// UIX-37: the panel name the Study sections are listed under in options.csv.
+// not-ui-text: panel name, matched with options.csv
 pub const PANEL: &str = "Study";
 /// What the table shows while there are none.
-pub const EMPTY_TEXT: &str = "No parameters yet. Add one below to vary it in a study.";
+pub const EMPTY_TEXT: ui_text::Text = ui_text::text!("study_parameters.empty_text");
 /// The Add row's button.
-pub const ADD_LABEL: &str = "Add parameter";
+pub const ADD_LABEL: ui_text::Text = ui_text::text!("study_parameters.add_label");
 
 /// The Add row's fields as typed.
 #[derive(Clone, Debug, PartialEq)]
@@ -79,10 +81,7 @@ impl StudyParameters {
             .parse::<f64>()
             .ok()
             .filter(|v| v.is_finite())
-            .ok_or_else(|| {
-                "Enter the value as a number, for example 5 (or leave it and give an expression)."
-                    .to_string()
-            })
+            .ok_or_else(|| ui_text::tr!("study_parameters.enter_the_value_as_a_number").to_string())
             .and_then(|value| {
                 let mut p = Parameter::new(&d.name, d.kind, value);
                 let expr = d.expression.trim();
@@ -183,13 +182,13 @@ impl StudyParameters {
                     .num_columns(if advanced { 8 } else { 7 })
                     .show(ui, |ui| {
                         for h in [
-                            "Name",
-                            "Type",
-                            "Value",
-                            "Range",
-                            "Lowest",
-                            "Highest",
-                            "Expression",
+                            ui_text::tr!("study_parameters.name"),
+                            ui_text::tr!("study_parameters.type"),
+                            ui_text::tr!("study_parameters.value"),
+                            ui_text::tr!("study_parameters.range"),
+                            ui_text::tr!("study_parameters.lowest"),
+                            ui_text::tr!("study_parameters.highest"),
+                            ui_text::tr!("study_parameters.expression"),
                             "",
                         ] {
                             if h == "Expression" && !advanced {
@@ -198,6 +197,7 @@ impl StudyParameters {
                             if h == "Lowest" {
                                 ui.horizontal(|ui| {
                                     ui.strong(h);
+                                    // not-ui-text: option help id (option_help.txt, options.csv)
                                     crate::option_help::button(ui, "study.param_range");
                                 });
                             } else {
@@ -214,7 +214,8 @@ impl StudyParameters {
                                     let v = evaluated.as_ref().and_then(|m| m.get(&p.name));
                                     ui.label(match v {
                                         Some(v) => p.kind.with_unit(*v),
-                                        None => "not worked out".to_string(),
+                                        None => ui_text::tr!("study_parameters.not_worked_out")
+                                            .to_string(),
                                     });
                                 } else {
                                     let step = ((p.max - p.min) / 200.0).max(1e-6);
@@ -222,7 +223,12 @@ impl StudyParameters {
                                         DragValue::new(&mut e.value).speed(step).max_decimals(6),
                                     )
                                     .labelled_by(name_label.id)
-                                    .on_hover_text(format!("Value of {} in the case", p.name));
+                                    .on_hover_text(
+                                        ui_text::tr!(
+                                            "study_parameters.value_of_in_the_case",
+                                            p = p.name
+                                        ),
+                                    );
                                     ui.label(shown_unit(p.unit()));
                                 }
                             });
@@ -235,7 +241,10 @@ impl StudyParameters {
                                     .suffix(format!(" {}", shown_unit(p.unit()))),
                             )
                             .labelled_by(name_label.id)
-                            .on_hover_text(format!("Lowest value of {}", p.name));
+                            .on_hover_text(ui_text::tr!(
+                                "study_parameters.lowest_value_of",
+                                p = p.name
+                            ));
                             ui.add(
                                 DragValue::new(&mut e.max)
                                     .speed(step)
@@ -243,7 +252,10 @@ impl StudyParameters {
                                     .suffix(format!(" {}", shown_unit(p.unit()))),
                             )
                             .labelled_by(name_label.id)
-                            .on_hover_text(format!("Highest value of {}", p.name));
+                            .on_hover_text(ui_text::tr!(
+                                "study_parameters.highest_value_of",
+                                p = p.name
+                            ));
                             if advanced {
                                 let id = egui::Id::new(("study_parameter_expression", &p.name));
                                 let mut text = ui
@@ -252,7 +264,10 @@ impl StudyParameters {
                                 let r = ui
                                     .add(egui::TextEdit::singleline(&mut text).desired_width(140.0))
                                     .labelled_by(name_label.id)
-                                    .on_hover_text(format!("Expression of {}", p.name));
+                                    .on_hover_text(ui_text::tr!(
+                                        "study_parameters.expression_of",
+                                        p = p.name
+                                    ));
                                 if r.changed() {
                                     ui.data_mut(|d| d.insert_temp(id, text.clone()));
                                 }
@@ -265,8 +280,11 @@ impl StudyParameters {
                                 }
                             }
                             if ui
-                                .button("Remove")
-                                .on_hover_text(format!("Remove {}", p.name))
+                                .button(ui_text::tr!("study_parameters.remove"))
+                                .on_hover_text(ui_text::tr!(
+                                    "study_parameters.remove_2",
+                                    p = p.name
+                                ))
                                 .clicked()
                             {
                                 remove = Some(p.name.clone());
@@ -295,20 +313,22 @@ impl StudyParameters {
     }
 
     fn render_add_row(&mut self, ui: &mut Ui) {
-        ui.strong("Add a parameter");
+        ui.strong(ui_text::tr!("study_parameters.add_a_parameter"));
         let mut submit = false;
         ui.horizontal_wrapped(|ui| {
-            let l = ui.label("Parameter name");
+            let l = ui.label(ui_text::tr!("study_parameters.parameter_name"));
             let r = ui
                 .add(egui::TextEdit::singleline(&mut self.draft.name).desired_width(110.0))
-                .on_hover_text("A name for the new parameter, such as alpha or flap")
+                .on_hover_text(ui_text::tr!(
+                    "study_parameters.a_name_for_the_new_parameter"
+                ))
                 .labelled_by(l.id);
             if std::mem::take(&mut self.focus_name) {
                 r.request_focus();
             }
             submit |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
 
-            let l = ui.label("Parameter type");
+            let l = ui.label(ui_text::tr!("study_parameters.parameter_type"));
             egui::ComboBox::from_id_source("study_parameter_kind")
                 .selected_text(self.draft.kind.label())
                 .show_ui(ui, |ui| {
@@ -323,32 +343,44 @@ impl StudyParameters {
                     }
                 })
                 .response
-                .on_hover_text("What the parameter is: an angle, a speed, a deflection, …")
+                .on_hover_text(ui_text::tr!(
+                    "study_parameters.what_the_parameter_is_an_angle"
+                ))
                 .labelled_by(l.id);
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "study.param_kind");
 
-            let l = ui.label("Parameter value");
+            let l = ui.label(ui_text::tr!("study_parameters.parameter_value"));
             let r = ui
                 .add(egui::TextEdit::singleline(&mut self.draft.value).desired_width(70.0))
-                .on_hover_text("The parameter's starting value")
+                .on_hover_text(ui_text::tr!(
+                    "study_parameters.the_parameter_s_starting_value"
+                ))
                 .labelled_by(l.id);
             submit |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             ui.label(shown_unit(self.draft.kind.unit()));
 
             if self.options_view.show_advanced {
-                let l = ui.label("Parameter expression (optional)");
+                let l = ui.label(ui_text::tr!(
+                    "study_parameters.parameter_expression_optional"
+                ));
                 let r = ui
                     .add(
                         egui::TextEdit::singleline(&mut self.draft.expression).desired_width(140.0),
                     )
-                    .on_hover_text("Work the value out from other parameters, such as 2 * alpha")
+                    .on_hover_text(ui_text::tr!(
+                        "study_parameters.work_the_value_out_from_other"
+                    ))
                     .labelled_by(l.id);
+                // not-ui-text: option help id (option_help.txt, options.csv)
                 crate::option_help::button(ui, "study.param_expression");
                 submit |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             }
             if ui
                 .button(ADD_LABEL)
-                .on_hover_text("Add this parameter to the study (Enter)")
+                .on_hover_text(ui_text::tr!(
+                    "study_parameters.add_this_parameter_to_the_study"
+                ))
                 .clicked()
             {
                 submit = true;
@@ -364,8 +396,7 @@ impl StudyParameters {
 }
 
 /// PHY-25: what a control surface's hinge row says while the geometry has no named patch.
-pub const NO_PATCHES_TEXT: &str =
-    "Name the control surface's patch on the Geometry tab, then set its hinge here.";
+pub const NO_PATCHES_TEXT: ui_text::Text = ui_text::text!("study_parameters.no_patches_text");
 
 /// PHY-25: the hinge point's label, naming the project's length unit it is typed in.
 /// BAS-09: the unit written beside a parameter's number; "(-)" for a dimensionless one.
@@ -378,11 +409,11 @@ fn shown_unit(unit: &str) -> &str {
 }
 
 pub fn hinge_point_label(unit: case_writer::units::LengthUnit) -> String {
-    format!("Hinge point ({})", unit.label())
+    ui_text::tr!("study_parameters.hinge_point", label = unit.label())
 }
 
 /// PHY-25: the Set hinge label on a control surface deflection's row.
-pub const SET_HINGE_LABEL: &str = "Set hinge";
+pub const SET_HINGE_LABEL: ui_text::Text = ui_text::text!("study_parameters.set_hinge_label");
 
 /// PHY-25: a control surface deflection's hinge, under its row: Set hinge, or the surface
 /// (patch), a point on the hinge line (in the project's length unit, kept in metres) and its
@@ -396,7 +427,8 @@ fn render_hinge_row(
     let unit = unit.unwrap_or(case_writer::units::LengthUnit::Metre);
     let hinge_label = ui
         .horizontal(|ui| {
-            let l = ui.label(format!("Hinge of {}", p.name));
+            let l = ui.label(ui_text::tr!("study_parameters.hinge_of", p = p.name));
+            // not-ui-text: option help id (option_help.txt, options.csv)
             crate::option_help::button(ui, "study.param_hinge");
             l
         })
@@ -407,11 +439,14 @@ fn render_hinge_row(
             ui.label(NO_PATCHES_TEXT);
         }
         None => {
-            ui.label("Not set: this deflection changes no geometry.");
+            ui.label(ui_text::tr!(
+                "study_parameters.not_set_this_deflection_changes_no"
+            ));
             if ui
                 .button(SET_HINGE_LABEL)
-                .on_hover_text(format!(
-                    "Choose the surface {name} turns and its hinge line"
+                .on_hover_text(ui_text::tr!(
+                    "study_parameters.choose_the_surface_turns_and_its",
+                    name = name
                 ))
                 .clicked()
             {
@@ -427,19 +462,20 @@ fn render_hinge_row(
         Some(h) => {
             if p.kind == study::ParameterKind::BladePitch && h.blades >= 2 {
                 // ADV-22: the blades are the patches <name>1 to <name>N.
-                let l = ui.label("Blade patch name");
+                let l = ui.label(ui_text::tr!("study_parameters.blade_patch_name"));
                 ui.add(egui::TextEdit::singleline(&mut h.patch).desired_width(90.0))
-                    .on_hover_text(format!(
-                        "The blades are the patches {0}1 to {0}{1}",
-                        h.patch, h.blades
+                    .on_hover_text(ui_text::tr!(
+                        "study_parameters.the_blades_are_the_patches_1",
+                        patch = h.patch,
+                        blades = h.blades
                     ))
                     .labelled_by(l.id)
                     .labelled_by(hinge_label.id);
             } else {
-                let l = ui.label("Surface");
+                let l = ui.label(ui_text::tr!("study_parameters.surface"));
                 egui::ComboBox::from_id_source(("study_hinge_patch", &name))
                     .selected_text(if h.patch.is_empty() {
-                        "choose a patch"
+                        ui_text::tr!("study_parameters.choose_a_patch")
                     } else {
                         h.patch.as_str()
                     })
@@ -451,11 +487,16 @@ fn render_hinge_row(
                                 patch.clone(),
                                 patch.as_str(),
                             )
-                            .on_hover_text(format!("Turn the patch {patch} about the hinge"));
+                            .on_hover_text(ui_text::tr!(
+                                "study_parameters.turn_the_patch_about_the_hinge",
+                                patch = patch
+                            ));
                         }
                     })
                     .response
-                    .on_hover_text("The surface the control surface hinges on")
+                    .on_hover_text(ui_text::tr!(
+                        "study_parameters.the_surface_the_control_surface_hinges"
+                    ))
                     .labelled_by(l.id)
                     .labelled_by(hinge_label.id);
             }
@@ -470,22 +511,34 @@ fn render_hinge_row(
                             .max_decimals(6),
                     )
                     .labelled_by(l.id)
-                    .on_hover_text(format!("Hinge point {axis} of {name}, {symbol}"))
+                    .on_hover_text(ui_text::tr!(
+                        "study_parameters.hinge_point_of",
+                        axis = axis,
+                        name = name,
+                        symbol = symbol
+                    ))
                     .changed();
                 // Written back only on an edit, so an untouched value keeps its exact metres.
                 if changed {
                     h.point_m[i] = unit.to_metres(shown);
                 }
             }
-            let l = ui.label("Hinge axis (-)");
+            let l = ui.label(ui_text::tr!("study_parameters.hinge_axis"));
             for (i, axis) in ["x", "y", "z"].iter().enumerate() {
                 ui.add(DragValue::new(&mut h.axis[i]).speed(0.01).max_decimals(6))
                     .labelled_by(l.id)
-                    .on_hover_text(format!("Hinge axis {axis} of {name}"));
+                    .on_hover_text(ui_text::tr!(
+                        "study_parameters.hinge_axis_of",
+                        axis = axis,
+                        name = name
+                    ));
             }
             if ui
-                .button("Clear hinge")
-                .on_hover_text(format!("{name} no longer turns a surface"))
+                .button(ui_text::tr!("study_parameters.clear_hinge"))
+                .on_hover_text(ui_text::tr!(
+                    "study_parameters.no_longer_turns_a_surface",
+                    name = name
+                ))
                 .clicked()
             {
                 p.hinge = None;
@@ -508,14 +561,19 @@ fn render_rotor_row(
     unit: case_writer::units::LengthUnit,
 ) {
     ui.horizontal_wrapped(|ui| {
+        // not-ui-text: option help id (option_help.txt, options.csv)
         crate::option_help::button(ui, "study.param_rotor");
-        let l = ui.label("Number of blades");
+        let l = ui.label(ui_text::tr!("study_parameters.number_of_blades"));
         ui.add(DragValue::new(&mut h.blades).range(0..=64))
             .labelled_by(l.id)
-            .on_hover_text(format!(
-                "How many blades {name} turns. 0 or 1 turns the one surface named above"
+            .on_hover_text(ui_text::tr!(
+                "study_parameters.how_many_blades_turns_0_or",
+                name = name
             ));
-        let l = ui.label(format!("Rotor centre ({})", unit.label()));
+        let l = ui.label(ui_text::tr!(
+            "study_parameters.rotor_centre",
+            label = unit.label()
+        ));
         for (i, axis) in ["x", "y", "z"].iter().enumerate() {
             let mut shown = unit.from_metres(h.rotor_point_m[i]);
             let changed = ui
@@ -525,13 +583,17 @@ fn render_rotor_row(
                         .max_decimals(6),
                 )
                 .labelled_by(l.id)
-                .on_hover_text(format!("Rotor centre {axis} of {name}"))
+                .on_hover_text(ui_text::tr!(
+                    "study_parameters.rotor_centre_of",
+                    axis = axis,
+                    name = name
+                ))
                 .changed();
             if changed {
                 h.rotor_point_m[i] = unit.to_metres(shown);
             }
         }
-        let l = ui.label("Rotor axis (-)");
+        let l = ui.label(ui_text::tr!("study_parameters.rotor_axis"));
         for (i, axis) in ["x", "y", "z"].iter().enumerate() {
             ui.add(
                 DragValue::new(&mut h.rotor_axis[i])
@@ -539,7 +601,11 @@ fn render_rotor_row(
                     .max_decimals(6),
             )
             .labelled_by(l.id)
-            .on_hover_text(format!("Rotor axis {axis} of {name}"));
+            .on_hover_text(ui_text::tr!(
+                "study_parameters.rotor_axis_of",
+                axis = axis,
+                name = name
+            ));
         }
     });
     ui.end_row();

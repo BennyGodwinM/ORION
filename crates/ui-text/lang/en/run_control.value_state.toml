@@ -1,0 +1,3 @@
+converged = "Converged"
+not_converged = "Not converged"
+diverging = "Diverging"

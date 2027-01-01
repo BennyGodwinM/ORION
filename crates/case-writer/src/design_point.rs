@@ -143,16 +143,17 @@ pub struct Applied {
 
 /// Parses and validates a design-point file. Errors name the problem and the fix.
 pub fn parse(text: &str) -> Result<DesignPoint, String> {
-    let dp: DesignPoint =
-        serde_json::from_str(text).map_err(|e| format!("it is not a design-point file ({e})"))?;
+    let dp: DesignPoint = serde_json::from_str(text)
+        .map_err(|e| ui_text::tr!("case_writer.design_point.it_is_not_a_design_point", e = e))?;
     if dp.schema != SCHEMA {
-        return Err(format!(
-            "its schema is \"{}\", and this ORION reads \"{SCHEMA}\"",
-            dp.schema
+        return Err(ui_text::tr!(
+            "case_writer.design_point.its_schema_is_and_this_orion",
+            schema = dp.schema,
+            SCHEMA = SCHEMA
         ));
     }
     if dp.producer.tool.trim().is_empty() {
-        return Err("producer.tool is empty; it must name the tool that wrote the file".into());
+        return Err(ui_text::tr!("case_writer.design_point.producer_tool_is_empty_it_must").into());
     }
     if let Some(g) = &dp.geometry {
         geometry_transform(g)?;
@@ -163,7 +164,10 @@ pub fn parse(text: &str) -> Result<DesignPoint, String> {
         positive("reference.span_m", r.span_m)?;
         if let Some(c) = r.moment_centre_m {
             if c.iter().any(|v| !v.is_finite()) {
-                return Err("reference.moment_centre_m must be three finite numbers".into());
+                return Err(ui_text::tr!(
+                    "case_writer.design_point.reference_moment_centre_m_must_be"
+                )
+                .into());
             }
         }
     }
@@ -177,14 +181,21 @@ pub fn parse(text: &str) -> Result<DesignPoint, String> {
         ] {
             if let Some(v) = v {
                 if !v.is_finite() || v.abs() > 90.0 {
-                    return Err(format!(
-                        "{name} is {v}; it must be between -90 and 90 degrees"
+                    return Err(ui_text::tr!(
+                        "case_writer.design_point.is_it_must_be_between_90",
+                        name = name,
+                        v = v
                     ));
                 }
             }
         }
         if let Some(h) = f.altitude_m {
-            standard_atmosphere(h).map_err(|e| format!("flight_condition.altitude_m: {e}"))?;
+            standard_atmosphere(h).map_err(|e| {
+                ui_text::tr!(
+                    "case_writer.design_point.flight_condition_altitude_m",
+                    e = e
+                )
+            })?;
         }
     }
     Ok(dp)
@@ -192,9 +203,11 @@ pub fn parse(text: &str) -> Result<DesignPoint, String> {
 
 fn positive(name: &str, v: Option<f64>) -> Result<(), String> {
     match v {
-        Some(v) if !(v.is_finite() && v > 0.0) => {
-            Err(format!("{name} is {v}; it must be a number above zero"))
-        }
+        Some(v) if !(v.is_finite() && v > 0.0) => Err(ui_text::tr!(
+            "case_writer.design_point.is_it_must_be_a_number",
+            name = name,
+            v = v
+        )),
         _ => Ok(()),
     }
 }
@@ -207,8 +220,9 @@ pub fn length_unit(text: &str) -> Result<LengthUnit, String> {
         "cm" | "centimetre" | "centimeter" => Ok(LengthUnit::Centimetre),
         "in" | "inch" | "inches" => Ok(LengthUnit::Inch),
         "ft" | "foot" | "feet" => Ok(LengthUnit::Foot),
-        other => Err(format!(
-            "geometry.length_unit \"{other}\" is not one of m, mm, cm, in, ft"
+        other => Err(ui_text::tr!(
+            "case_writer.design_point.geometry_length_unit_is_not_one",
+            other = other
         )),
     }
 }
@@ -223,8 +237,10 @@ fn direction(axis: &str, word: &str) -> Result<[f64; 3], String> {
         "up" => [0.0, 0.0, 1.0],
         "down" => [0.0, 0.0, -1.0],
         other => {
-            return Err(format!(
-                "geometry.axes.{axis} \"{other}\" is not one of aft, forward, right, left, up, down"
+            return Err(ui_text::tr!(
+                "case_writer.design_point.geometry_axes_is_not_one_of",
+                axis = axis,
+                other = other
             ))
         }
     })
@@ -244,12 +260,13 @@ pub fn geometry_transform(g: &GeometryFrame) -> Result<GeometryTransform, String
     let cross = crate::wizard_state::cross(a, b);
     let det: f64 = (0..3).map(|i| cross[i] * c[i]).sum();
     if det.abs() < 0.5 {
-        return Err("geometry.axes name the same direction twice; give x, y and z three different directions".into());
+        return Err(
+            ui_text::tr!("case_writer.design_point.geometry_axes_name_the_same_direction").into(),
+        );
     }
     if det < 0.0 {
         return Err(
-            "geometry.axes form a left-handed (mirrored) set; ORION reads right-handed axes only"
-                .into(),
+            ui_text::tr!("case_writer.design_point.geometry_axes_form_a_left_handed").into(),
         );
     }
     let mut rotation = [[0.0; 3]; 3];
@@ -283,17 +300,25 @@ pub fn apply(
 ) -> Result<Applied, String> {
     let mut out = Applied::default();
     let tool = dp.producer.tool.trim();
-    let from = |key: &str| format!("{tool} design point {file_name}: {key}");
+    let from = |key: &str| {
+        ui_text::tr!(
+            "case_writer.design_point.design_point",
+            tool = tool,
+            file_name = file_name,
+            key = key
+        )
+    };
     let reference = dp.reference.clone().unwrap_or_default();
     let flight = dp.flight_condition.clone().unwrap_or_default();
     let needs_unit = reference.area_m2.is_some()
         || reference.chord_m.is_some()
         || reference.moment_centre_m.is_some();
     let length = match (needs_unit, unit) {
-        (true, None) => return Err(
-            "the project has no length unit yet; import the geometry first, then the design point"
-                .into(),
-        ),
+        (true, None) => {
+            return Err(
+                ui_text::tr!("case_writer.design_point.the_project_has_no_length_unit").into(),
+            )
+        }
         (_, u) => u,
     };
     let system = wizard.unit_system;
@@ -304,7 +329,10 @@ pub fn apply(
         wizard.reference_area_text = num(a / (m * m));
         out.values.push(AppliedValue {
             id: FieldId::ReferenceArea,
-            field: format!("Reference area ({}^2)", u.label()),
+            field: ui_text::tr!(
+                "case_writer.design_point.reference_area_2",
+                label = u.label()
+            ),
             value: wizard.reference_area_text.clone(),
             source: from("reference.area_m2"),
         });
@@ -313,7 +341,10 @@ pub fn apply(
         wizard.reference_length_text = num(u.from_metres(c));
         out.values.push(AppliedValue {
             id: FieldId::ReferenceLength,
-            field: format!("Reference length ({})", u.label()),
+            field: ui_text::tr!(
+                "case_writer.design_point.reference_length",
+                label = u.label()
+            ),
             value: wizard.reference_length_text.clone(),
             source: from("reference.chord_m"),
         });
@@ -337,31 +368,44 @@ pub fn apply(
             wizard.moment_centre_text[i] = num(u.from_metres(c[i]));
             out.values.push(AppliedValue {
                 id: ids[i],
-                field: format!("Moment centre {axis} ({})", u.label()),
+                field: ui_text::tr!(
+                    "case_writer.design_point.moment_centre",
+                    axis = axis,
+                    label = u.label()
+                ),
                 value: wizard.moment_centre_text[i].clone(),
                 source: from(&format!("reference.moment_centre_m[{i}]")),
             });
         }
     }
     if let Some(b) = reference.span_m {
-        out.shown_only.push(format!("Span: {} m", num(b)));
+        out.shown_only
+            .push(ui_text::tr!("case_writer.design_point.span_m", b = num(b)));
     }
 
     let atmosphere = flight
         .altitude_m
         .map(standard_atmosphere)
         .transpose()
-        .map_err(|e| format!("flight_condition.altitude_m: {e}"))?;
+        .map_err(|e| {
+            ui_text::tr!(
+                "case_writer.design_point.flight_condition_altitude_m",
+                e = e
+            )
+        })?;
     if let Some(h) = flight.altitude_m {
-        out.shown_only.push(format!("Altitude: {} m", num(h)));
+        out.shown_only.push(ui_text::tr!(
+            "case_writer.design_point.altitude_m",
+            h = num(h)
+        ));
     }
     let density = match (flight.density_kg_m3, atmosphere) {
         (Some(d), _) => Some((d, from("flight_condition.density_kg_m3"))),
         (None, Some(s)) => Some((
             s.density_kg_m3,
-            format!(
-                "{} (1976 US Standard Atmosphere at the file's altitude)",
-                from("flight_condition.altitude_m")
+            ui_text::tr!(
+                "case_writer.design_point.n_1976_us_standard_atmosphere_at_the",
+                from = from("flight_condition.altitude_m")
             ),
         )),
         (None, None) => None,
@@ -370,7 +414,10 @@ pub fn apply(
         wizard.freestream_density_text = num(system.from_si(Quantity::Density, d));
         out.values.push(AppliedValue {
             id: FieldId::FreestreamDensity,
-            field: format!("Freestream density ({})", label(Quantity::Density)),
+            field: ui_text::tr!(
+                "case_writer.design_point.freestream_density",
+                label = label(Quantity::Density)
+            ),
             value: wizard.freestream_density_text.clone(),
             source,
         });
@@ -379,10 +426,10 @@ pub fn apply(
         (Some(v), _, _) => Some((v, from("flight_condition.speed_m_s"))),
         (None, Some(m), Some(s)) => Some((
             m * s.speed_of_sound_mps,
-            format!(
-                "{} times the speed of sound at {} (1976 US Standard Atmosphere)",
-                from("flight_condition.mach"),
-                from("flight_condition.altitude_m")
+            ui_text::tr!(
+                "case_writer.design_point.times_the_speed_of_sound_at",
+                from = from("flight_condition.mach"),
+                from2 = from("flight_condition.altitude_m")
             ),
         )),
         _ => None,
@@ -391,7 +438,10 @@ pub fn apply(
         wizard.inlet_velocity_text = num(system.from_si(Quantity::Velocity, v));
         out.values.push(AppliedValue {
             id: FieldId::InletVelocity,
-            field: format!("Inlet velocity ({})", label(Quantity::Velocity)),
+            field: ui_text::tr!(
+                "case_writer.design_point.inlet_velocity",
+                label = label(Quantity::Velocity)
+            ),
             value: wizard.inlet_velocity_text.clone(),
             source,
         });
@@ -401,25 +451,26 @@ pub fn apply(
             num(system.from_si(Quantity::KinematicViscosity, s.kinematic_viscosity_m2_s));
         out.values.push(AppliedValue {
             id: FieldId::KinematicViscosity,
-            field: format!(
-                "Kinematic viscosity ({})",
-                label(Quantity::KinematicViscosity)
+            field: ui_text::tr!(
+                "case_writer.design_point.kinematic_viscosity",
+                label = label(Quantity::KinematicViscosity)
             ),
             value: wizard.kinematic_viscosity_text.clone(),
-            source: format!(
-                "{} (1976 US Standard Atmosphere, Sutherland viscosity)",
-                from("flight_condition.altitude_m")
+            source: ui_text::tr!(
+                "case_writer.design_point.n_1976_us_standard_atmosphere_sutherland",
+                from = from("flight_condition.altitude_m")
             ),
         });
     }
     if let Some(m) = flight.mach {
-        out.shown_only.push(format!("Mach: {}", num(m)));
+        out.shown_only
+            .push(ui_text::tr!("case_writer.design_point.mach", m = num(m)));
     }
     if let Some(a) = flight.alpha_deg {
         wizard.controls.angle_of_attack_text = num(a);
         out.values.push(AppliedValue {
             id: FieldId::AngleOfAttack,
-            field: "Angle of attack (deg)".into(),
+            field: ui_text::tr!("case_writer.design_point.angle_of_attack_deg").into(),
             value: wizard.controls.angle_of_attack_text.clone(),
             source: from("flight_condition.alpha_deg"),
         });
@@ -428,7 +479,7 @@ pub fn apply(
         wizard.controls.sideslip_text = num(b);
         out.values.push(AppliedValue {
             id: FieldId::Sideslip,
-            field: "Sideslip (deg)".into(),
+            field: ui_text::tr!("case_writer.design_point.sideslip_deg").into(),
             value: wizard.controls.sideslip_text.clone(),
             source: from("flight_condition.beta_deg"),
         });
@@ -437,7 +488,7 @@ pub fn apply(
         wizard.force_monitoring = true;
     }
     if out.values.is_empty() && out.shown_only.is_empty() {
-        return Err("it has no reference values and no flight condition to use".into());
+        return Err(ui_text::tr!("case_writer.design_point.it_has_no_reference_values_and").into());
     }
     Ok(out)
 }

@@ -146,9 +146,17 @@ fn test_uix_33_a_panel_group_the_user_opens_is_open_after_a_restart() {
     app.active_tab = 1;
     frame_at(&ctx, &mut app, size, vec![]);
     let output = frame_at(&ctx, &mut app, size, vec![]);
-    assert!(painted(&output, heading), "the Mesh workspace is showing");
+    assert!(
+        painted(&output, heading.get()),
+        "the Mesh workspace is showing"
+    );
     assert_eq!(app.group_states.lock().unwrap().get(key), None);
-    click_pos(&ctx, &mut app, size, rect_of(&output, heading).center());
+    click_pos(
+        &ctx,
+        &mut app,
+        size,
+        rect_of(&output, heading.get()).center(),
+    );
     frame_at(&ctx, &mut app, size, vec![]);
     assert_eq!(app.group_states.lock().unwrap().get(key), Some(&true));
     force_stop_launch(app);
@@ -168,7 +176,12 @@ fn test_uix_33_a_panel_group_the_user_opens_is_open_after_a_restart() {
         painted(&output, "RANS (incompressible)"),
         "the group is open after the restart"
     );
-    click_pos(&ctx, &mut app, size, rect_of(&output, heading).center());
+    click_pos(
+        &ctx,
+        &mut app,
+        size,
+        rect_of(&output, heading.get()).center(),
+    );
     frame_at(&ctx, &mut app, size, vec![]);
     assert_eq!(app.group_states.lock().unwrap().get(key), Some(&false));
     force_stop_launch(app);

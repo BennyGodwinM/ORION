@@ -1,0 +1,3 @@
+the_mesh_has_cells_but_the = "The mesh has {n} cells but the fields have {p}, {u} and {sound_speed} values. Reload the results so the mesh and the fields match."
+the_pressure_is_uniform_so_there = "The pressure is uniform, so there is no shock. Look at a later time."
+no_shock_was_found_nowhere_does = "No shock was found: nowhere does the flow cross a strong pressure gradient at the speed of sound. The case may have no shock yet; look at a later time, or lower the shock threshold."

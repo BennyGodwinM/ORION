@@ -64,10 +64,9 @@ impl PorousZone {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '_')
         {
-            out.push(format!(
-                "Porous zone name '{}' is not a valid OpenFOAM word. Use letters, digits and \
-                 underscores, for example porousZone.",
-                self.cell_zone
+            out.push(ui_text::tr!(
+                "case_writer.porous.porous_zone_name_is_not_a",
+                cell_zone = self.cell_zone
             ));
         }
         if self
@@ -77,19 +76,13 @@ impl PorousZone {
             .any(|v| !v.is_finite() || *v < 0.0)
         {
             out.push(
-                "Darcy and Forchheimer coefficients must be 0 or more. Enter d in 1/m^2 and f \
-                 in 1/m (see docs/porous-media.md)."
-                    .into(),
+                ui_text::tr!("case_writer.porous.darcy_and_forchheimer_coefficients_must").into(),
             );
         }
         let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
         let (n1, n2) = (dot(self.e1, self.e1).sqrt(), dot(self.e2, self.e2).sqrt());
         if n1 < 1e-12 || n2 < 1e-12 || (dot(self.e1, self.e2) / (n1 * n2)).abs() > 1e-6 {
-            out.push(
-                "The zone's axes e1 and e2 must be non-zero and at right angles. Enter, for \
-                 example, (1 0 0) and (0 1 0)."
-                    .into(),
-            );
+            out.push(ui_text::tr!("case_writer.porous.the_zone_s_axes_e1_and").into());
         }
         out
     }
@@ -170,20 +163,21 @@ impl PorousChannelSpec {
         let mut out = self.zone.problems();
         let dx = self.length_m / self.cells.max(1) as f64;
         if !(self.length_m > 0.0 && self.cells >= 20) {
-            out.push("The channel needs a positive length and at least 20 cells.".into());
+            out.push(ui_text::tr!("case_writer.porous.the_channel_needs_a_positive_length").into());
         }
         if !(self.zone_start_m >= 2.0 * dx
             && self.zone_length_m >= 3.0 * dx * 0.999
             && self.zone_end_m() <= self.length_m - 2.0 * dx)
         {
-            out.push(format!(
-                "The porous zone must be at least 3 cells ({:.4} m) long and at least 2 \
-                 cells from each end. Move or resize the zone, or add cells.",
-                3.0 * dx
+            out.push(ui_text::tr!(
+                "case_writer.porous.the_porous_zone_must_be_at",
+                dx = format!("{:.4}", 3.0 * dx)
             ));
         }
         if !(self.velocity_m_s > 0.0 && self.nu > 0.0 && self.rho > 0.0) {
-            out.push("Velocity, viscosity and density must be positive.".into());
+            out.push(
+                ui_text::tr!("case_writer.porous.velocity_viscosity_and_density_must_be").into(),
+            );
         }
         out
     }
@@ -279,8 +273,10 @@ pub fn write_porous_channel(dir: &Path, spec: &PorousChannelSpec) -> Result<(), 
         std::fs::create_dir_all(path.parent().unwrap())
             .and_then(|_| std::fs::write(&path, format!("{}{body}", header(class, &object))))
             .map_err(|e| {
-                vec![format!(
-                    "Could not write {rel} ({e}). Choose a folder you can write to."
+                vec![ui_text::tr!(
+                    "case_writer.porous.could_not_write_choose_a_folder",
+                    rel = rel,
+                    e = e
                 )]
             })?;
     }
@@ -292,13 +288,18 @@ pub fn write_porous_channel(dir: &Path, spec: &PorousChannelSpec) -> Result<(), 
 pub fn measured_drop_pa(dir: &Path, spec: &PorousChannelSpec) -> Result<f64, String> {
     let path = dir.join("postProcessing/probes/0/p");
     let text = std::fs::read_to_string(&path).map_err(|e| {
-        format!("Could not read postProcessing/probes/0/p ({e}). Run simpleFoam in the case first.")
+        ui_text::tr!(
+            "case_writer.porous.could_not_read_postprocessing_probes_0",
+            e = e
+        )
     })?;
     let h = post_processing::probes::parse_probes("p", &text)?;
     let last = |i: usize| -> Result<f64, String> {
         h.signal(i, None)
             .and_then(|s| s.last().copied())
-            .ok_or_else(|| "The probes file has no rows. Run simpleFoam again.".to_string())
+            .ok_or_else(|| {
+                ui_text::tr!("case_writer.porous.the_probes_file_has_no_rows").to_string()
+            })
     };
     Ok((last(0)? - last(1)?) * spec.rho)
 }

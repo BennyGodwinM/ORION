@@ -1,0 +1,4 @@
+distribution_statement_needs_a_reason = "Distribution Statement {letter} needs a reason. Type it, for example Critical Technology."
+distribution_statement_needs_the_date_of = "Distribution Statement {letter} needs the date of determination. Type it, for example 13 Dec 2026."
+distribution_statement_needs_the = "Distribution Statement {letter} needs the controlling DoD office. Type it."
+the_cases_carry_different_distribution = "the cases carry different distribution statements ({letter} and {letter2}). Export cases with the same statement together, or set one statement for all of them"

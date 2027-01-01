@@ -47,10 +47,10 @@ pub struct OutOfDate {
 }
 
 /// The mark's next action, as the screens and the refusal word it.
-pub const NEXT_ACTION: &str = "click \"Mesh\" on the Mesh Workspace";
+pub const NEXT_ACTION: ui_text::Text = ui_text::text!("mesh_currency.next_action");
 
 /// The heading every screen shows over the notice.
-pub const NOTICE_HEADING: &str = "Mesh out of date";
+pub const NOTICE_HEADING: ui_text::Text = ui_text::text!("mesh_currency.notice_heading");
 
 impl OutOfDate {
     pub fn new(change_id: u64, description: impl Into<String>) -> Self {
@@ -69,49 +69,53 @@ impl OutOfDate {
     fn what_happened(&self) -> &'static str {
         match self.how {
             Some(HowChanged::Suppressed) => "suppressed",
-            Some(HowChanged::RolledBack) => "rolled back",
-            None => "suppressed or rolled back",
+            Some(HowChanged::RolledBack) => ui_text::tr!("mesh_currency.rolled_back"),
+            None => ui_text::tr!("mesh_currency.suppressed_or_rolled_back"),
         }
     }
 
     /// "change #4 (Domain upstream) was suppressed" — the part every sentence shares.
     pub fn change_sentence(&self) -> String {
-        format!(
-            "change #{} ({}) was {}",
-            self.change_id,
-            self.description,
-            self.what_happened()
+        ui_text::tr!(
+            "mesh_currency.change_was",
+            change_id = self.change_id,
+            description = self.description,
+            what_happened = self.what_happened()
         )
     }
 
     /// TOR-06-7j3FtMm: the text S-02, S-04 and S-05 show.
     pub fn notice_text(&self) -> String {
-        format!(
-            "The mesh is out of date: {}. Next: {NEXT_ACTION}.",
-            self.change_sentence()
+        ui_text::tr!(
+            "mesh_currency.the_mesh_is_out_of_date",
+            change_sentence = self.change_sentence(),
+            NEXT_ACTION = NEXT_ACTION
         )
     }
 
     /// TOR-06-7j3FtMm: what the credibility record's flag says.
     pub fn flag_detail(&self) -> String {
-        format!(
-            "the mesh these results were built on is out of date, because {}. Next: \
-             {NEXT_ACTION}, then run again.",
-            self.change_sentence()
+        ui_text::tr!(
+            "mesh_currency.the_mesh_these_results_were_built",
+            change_sentence = self.change_sentence(),
+            NEXT_ACTION = NEXT_ACTION
         )
     }
 
     /// TOR-06-CGM1u0g: the problem a refused Run states.
     pub fn refusal_problem(&self) -> String {
-        format!(
-            "Cannot run the solver: the mesh is out of date, because {}.",
-            self.change_sentence()
+        ui_text::tr!(
+            "mesh_currency.cannot_run_the_solver_the_mesh",
+            change_sentence = self.change_sentence()
         )
     }
 
     /// TOR-06-CGM1u0g: the next action a refused Run gives.
     pub fn refusal_next_action(&self) -> String {
-        format!("Next: {NEXT_ACTION}, then click Run again.")
+        ui_text::tr!(
+            "mesh_currency.next_then_click_run_again",
+            NEXT_ACTION = NEXT_ACTION
+        )
     }
 
     /// The refusal in one sentence, as the headless run prints it.

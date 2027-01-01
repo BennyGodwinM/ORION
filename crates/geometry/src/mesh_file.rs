@@ -25,10 +25,15 @@ impl std::fmt::Display for MeshFileError {
         match self {
             MeshFileError::Io(e) => write!(
                 f,
-                "the file could not be read ({e}); check that it exists and is not open elsewhere"
+                "{}",
+                ui_text::tr!("geometry.mesh_file.the_file_could_not_be_read", e = e)
             ),
             MeshFileError::Malformed(e) => write!(f, "{e}"),
-            MeshFileError::Cancelled => write!(f, "import was cancelled"),
+            MeshFileError::Cancelled => write!(
+                f,
+                "{}",
+                ui_text::tr!("geometry.mesh_file.import_was_cancelled")
+            ),
         }
     }
 }
@@ -84,10 +89,11 @@ impl MeshBuilder {
     /// Adds the next raw point.
     pub fn add_point(&mut self, p: [f64; 3]) -> Result<(), MeshFileError> {
         if !p.iter().all(|c| c.is_finite()) {
-            return Err(malformed(format!(
-                "a vertex coordinate is not a finite number ({} {} {}); fix or remove that \
-                 vertex and import again",
-                p[0], p[1], p[2]
+            return Err(malformed(ui_text::tr!(
+                "geometry.mesh_file.a_vertex_coordinate_is_not_a",
+                p = p[0],
+                p2 = p[1],
+                p3 = p[2]
             )));
         }
         let v = p.map(|c| {
@@ -99,9 +105,9 @@ impl MeshBuilder {
             }
         });
         if !v.iter().all(|c| c.is_finite()) {
-            return Err(malformed(
-                "a vertex coordinate is too large to hold; check the file's units and import again",
-            ));
+            return Err(malformed(ui_text::tr!(
+                "geometry.mesh_file.a_vertex_coordinate_is_too_large"
+            )));
         }
         let key = v.map(f32::to_bits);
         let next = self.vertices.len() as u32;
@@ -117,20 +123,19 @@ impl MeshBuilder {
     /// Triangles that collapse after welding are dropped.
     pub fn add_polygon(&mut self, raw: &[usize]) -> Result<(), MeshFileError> {
         if raw.len() < 3 {
-            return Err(malformed(
-                "a face has fewer than three vertices; remove it and import again",
-            ));
+            return Err(malformed(ui_text::tr!(
+                "geometry.mesh_file.a_face_has_fewer_than_three"
+            )));
         }
         let mut idx = Vec::with_capacity(raw.len());
         for &r in raw {
             match self.welded.get(r) {
                 Some(&w) => idx.push(w),
                 None => {
-                    return Err(malformed(format!(
-                        "a face refers to vertex {} but the file defines only {} vertices; \
-                         re-export the file from its source",
-                        r + 1,
-                        self.welded.len()
+                    return Err(malformed(ui_text::tr!(
+                        "geometry.mesh_file.a_face_refers_to_vertex_but",
+                        r = r + 1,
+                        welded = self.welded.len()
                     )))
                 }
             }
@@ -146,9 +151,9 @@ impl MeshBuilder {
 
     pub fn finish(self, format: &str) -> Result<TriangleMesh, MeshFileError> {
         if self.triangles.is_empty() {
-            return Err(malformed(format!(
-                "the {format} file has no faces; export a surface (not only points or lines) \
-                 and import again"
+            return Err(malformed(ui_text::tr!(
+                "geometry.mesh_file.the_file_has_no_faces_export",
+                format = format
             )));
         }
         Ok(TriangleMesh {

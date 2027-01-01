@@ -39,19 +39,20 @@ impl Tracer {
         if !chars.next().is_some_and(|c| c.is_ascii_alphabetic())
             || !chars.all(|c| c.is_ascii_alphanumeric())
         {
-            out.push(format!(
-                "The scalar name '{}' is not valid. Use letters and digits, starting with a letter.",
-                self.name
+            out.push(ui_text::tr!(
+                "case_writer.passive_scalar.the_scalar_name_is_not_valid",
+                value = self.name
             ));
         }
         if !self.diffusivity_m2_s.is_finite() || self.diffusivity_m2_s <= 0.0 {
-            out.push("The scalar diffusivity must be above 0 m2/s. Enter a value.".into());
+            out.push(
+                ui_text::tr!("case_writer.passive_scalar.the_scalar_diffusivity_must_be_above")
+                    .into(),
+            );
         }
         if !(self.core_fraction > 0.0 && self.core_fraction <= 1.0) {
             out.push(
-                "The fraction of the inlet that carries the scalar must be above 0 and at most 1. \
-                 Enter a fraction of the radius."
-                    .into(),
+                ui_text::tr!("case_writer.passive_scalar.the_fraction_of_the_inlet_that").into(),
             );
         }
         out
@@ -70,16 +71,18 @@ pub struct TracerBalance {
 }
 
 fn write_err(rel: &str, e: std::io::Error) -> Vec<String> {
-    vec![format!(
-        "Could not write {rel} ({}). Check that the case folder can be written.",
-        e.kind()
+    vec![ui_text::tr!(
+        "case_writer.passive_scalar.could_not_write_check_that_the",
+        rel = rel,
+        kind = e.kind()
     )]
 }
 
 fn read(dir: &Path, rel: &str) -> Result<String, Vec<String>> {
     std::fs::read_to_string(dir.join(rel)).map_err(|_| {
-        vec![format!(
-            "The case has no {rel}. Write the pipe case first (orion pipe-case), then add the scalar."
+        vec![ui_text::tr!(
+            "case_writer.passive_scalar.the_case_has_no_write_the",
+            rel = rel
         )]
     })
 }
@@ -178,7 +181,12 @@ fn patch_values(text: &str, patch: &str, faces: usize) -> Option<Vec<f64>> {
 pub fn tracer_balance(case_dir: &Path, name: &str) -> Result<TracerBalance, String> {
     let mut best: Option<(f64, std::path::PathBuf)> = None;
     for e in std::fs::read_dir(case_dir)
-        .map_err(|e| format!("Could not read the case folder ({}). Check it.", e.kind()))?
+        .map_err(|e| {
+            ui_text::tr!(
+                "case_writer.passive_scalar.could_not_read_the_case_folder",
+                kind = e.kind()
+            )
+        })?
         .flatten()
     {
         if let Ok(t) = e.file_name().to_string_lossy().parse::<f64>() {
@@ -188,32 +196,51 @@ pub fn tracer_balance(case_dir: &Path, name: &str) -> Result<TracerBalance, Stri
         }
     }
     let (_, dir) = best.ok_or_else(|| {
-        format!("The case has no written result for the scalar '{name}'. Run simpleFoam in the case first.")
+        ui_text::tr!(
+            "case_writer.passive_scalar.the_case_has_no_written_result",
+            name = name
+        )
     })?;
-    let field = std::fs::read_to_string(dir.join(name))
-        .map_err(|_| format!("Could not read {name}. Run simpleFoam again."))?;
+    let field = std::fs::read_to_string(dir.join(name)).map_err(|_| {
+        ui_text::tr!(
+            "case_writer.passive_scalar.could_not_read_run_simplefoam_again",
+            name = name
+        )
+    })?;
     let phi = std::fs::read_to_string(dir.join("phi")).map_err(|_| {
-        "The latest time has no phi. Add `writeFormat`/`phi` output: run simpleFoam again."
-            .to_string()
+        ui_text::tr!("case_writer.passive_scalar.the_latest_time_has_no_phi").to_string()
     })?;
     // The face count of the inlet: the length of the scalar's own value list there.
     let ny = patch_values(&field, "inlet", 0)
         .map(|v| v.len())
         .filter(|n| *n > 0)
         .ok_or_else(|| {
-            format!("The scalar '{name}' has no values on the inlet. Run simpleFoam again.")
+            ui_text::tr!(
+                "case_writer.passive_scalar.the_scalar_has_no_values_on",
+                name = name
+            )
         })?;
     let flow = |patch: &str| -> Result<f64, String> {
         let s = patch_values(&field, patch, ny).ok_or_else(|| {
-            format!("The scalar '{name}' has no values on the {patch}. Run simpleFoam again.")
+            ui_text::tr!(
+                "case_writer.passive_scalar.the_scalar_has_no_values_on_2",
+                name = name,
+                patch = patch
+            )
         })?;
-        let f = patch_values(&phi, patch, ny)
-            .ok_or_else(|| format!("phi has no values on the {patch}. Run simpleFoam again."))?;
+        let f = patch_values(&phi, patch, ny).ok_or_else(|| {
+            ui_text::tr!(
+                "case_writer.passive_scalar.phi_has_no_values_on_the",
+                patch = patch
+            )
+        })?;
         if s.len() != ny || f.len() != ny {
-            return Err(format!(
-                "The {patch} has {} scalar values and {} fluxes but the mesh has {ny} faces. Run blockMesh and simpleFoam again.",
-                s.len(),
-                f.len()
+            return Err(ui_text::tr!(
+                "case_writer.passive_scalar.the_has_scalar_values_and_fluxes",
+                patch = patch,
+                s = s.len(),
+                f = f.len(),
+                ny = ny
             ));
         }
         Ok(s.iter().zip(&f).map(|(s, f)| s * f).sum())
@@ -222,7 +249,9 @@ pub fn tracer_balance(case_dir: &Path, name: &str) -> Result<TracerBalance, Stri
     let inflow = -flow("inlet")?;
     let outflow = flow("outlet")?;
     if inflow <= 0.0 {
-        return Err("No scalar enters the domain. Check the scalar's core fraction.".into());
+        return Err(
+            ui_text::tr!("case_writer.passive_scalar.no_scalar_enters_the_domain_check").into(),
+        );
     }
     Ok(TracerBalance {
         inflow,

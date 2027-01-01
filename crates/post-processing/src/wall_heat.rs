@@ -198,50 +198,48 @@ pub fn reference_state(case_dir: &Path) -> Result<WallHeatReference, String> {
     let start = ["0", "0.orig"]
         .into_iter()
         .find(|d| case_dir.join(d).join("T").is_file())
-        .ok_or("The case has no 0/T file. Run the case from its start-time fields.")?;
+        .ok_or(ui_text::tr!(
+            "post_processing.wall_heat.the_case_has_no_0_t"
+        ))?;
     let field = |name: &str| read(case_dir, &format!("{start}/{name}"));
     let t = field("T")
         .and_then(|s| uniform_internal(&s))
         .and_then(|v| v.first().copied())
-        .ok_or(
-            "The reference temperature is not one uniform value in 0/T. Set the freestream \
-             temperature as the uniform start value.",
-        )?;
+        .ok_or(ui_text::tr!(
+            "post_processing.wall_heat.the_reference_temperature_is_not_one"
+        ))?;
     let u = field("U")
         .and_then(|s| uniform_internal(&s))
         .filter(|v| v.len() == 3)
-        .ok_or(
-            "The reference velocity is not one uniform vector in 0/U. Set the freestream \
-             velocity as the uniform start value.",
-        )?;
+        .ok_or(ui_text::tr!(
+            "post_processing.wall_heat.the_reference_velocity_is_not_one"
+        ))?;
     let p = field("p")
         .and_then(|s| uniform_internal(&s))
         .and_then(|v| v.first().copied())
-        .ok_or(
-            "The reference pressure is not one uniform value in 0/p. Set the freestream \
-             pressure as the uniform start value.",
-        )?;
+        .ok_or(ui_text::tr!(
+            "post_processing.wall_heat.the_reference_pressure_is_not_one"
+        ))?;
     let thermo = read(case_dir, "constant/thermophysicalProperties")
         .or_else(|| read(case_dir, "constant/physicalProperties"))
         .unwrap_or_default();
-    let gas =
-        match crate::derived_fields::read_case_ideal_gas(case_dir) {
-            Some(Ok(gas)) => gas,
-            Some(Err(e)) => {
-                return Err(format!(
-                    "The gas could not be read ({e}). Give the thermo a molWeight and a Cp."
-                ))
-            }
-            None => return Err(
-                "The case has no constant/thermophysicalProperties, so it has no perfect gas to \
-                 work the Stanton number out from. Write a compressible case with ORION first."
-                    .into(),
-            ),
-        };
+    let gas = match crate::derived_fields::read_case_ideal_gas(case_dir) {
+        Some(Ok(gas)) => gas,
+        Some(Err(e)) => {
+            return Err(ui_text::tr!(
+                "post_processing.wall_heat.the_gas_could_not_be_read",
+                e = e
+            ))
+        }
+        None => {
+            return Err(ui_text::tr!("post_processing.wall_heat.the_case_has_no_constant").into())
+        }
+    };
     let speed = (u[0] * u[0] + u[1] * u[1] + u[2] * u[2]).sqrt();
     let cp = gas.gamma * gas.r / (gas.gamma - 1.0);
     let density = p / (gas.r * t);
     let mach = speed / gas.speed_of_sound(t);
+    // not-ui-text: OpenFOAM keyword
     let (prandtl, assumed) = match entry_number(&thermo, "Pr") {
         Some(pr) if pr > 0.0 => (pr, false),
         _ => (0.71, true),
@@ -261,9 +259,7 @@ pub fn reference_state(case_dir: &Path) -> Result<WallHeatReference, String> {
     let t_adiabatic = t * (1.0 + recovery_factor * 0.5 * (gas.gamma - 1.0) * mach * mach);
     if !(density > 0.0 && speed > 0.0 && t_adiabatic.is_finite()) {
         return Err(
-            "The reference state has no flow (zero speed or non-positive density). Check 0/U, \
-             0/T and 0/p."
-                .into(),
+            ui_text::tr!("post_processing.wall_heat.the_reference_state_has_no_flow").into(),
         );
     }
     Ok(WallHeatReference {
@@ -318,10 +314,9 @@ fn patch_values(text: &str, patch: &str) -> Option<Vec<f64>> {
 pub fn wall_heat(case_dir: &Path, time: &str, mesh: &PolyMesh) -> Result<WallHeat, String> {
     let reference = reference_state(case_dir)?;
     let flux_text = read(case_dir, &format!("{time}/wallHeatFlux")).ok_or_else(|| {
-        format!(
-            "There is no wallHeatFlux file in the {time} folder. Add the wallHeatFlux function \
-             object to system/controlDict and run the case again, or run \
-             `postProcess -func wallHeatFlux -latestTime` in the case."
+        ui_text::tr!(
+            "post_processing.wall_heat.there_is_no_wallheatflux_file_in",
+            time = time
         )
     })?;
     let t_text = read(case_dir, &format!("{time}/T"));
@@ -334,12 +329,11 @@ pub fn wall_heat(case_dir: &Path, time: &str, mesh: &PolyMesh) -> Result<WallHea
             flux = vec![flux[0]; patch.count];
         }
         if flux.len() != patch.count {
-            return Err(format!(
-                "The wallHeatFlux of patch {} has {} values but the patch has {} faces. Run the \
-                 case again so the files match the mesh.",
-                patch.name,
-                flux.len(),
-                patch.count
+            return Err(ui_text::tr!(
+                "post_processing.wall_heat.the_wallheatflux_of_patch_has_values",
+                patch = patch.name,
+                flux = flux.len(),
+                patch2 = patch.count
             ));
         }
         let wall_t = t_text
@@ -381,9 +375,7 @@ pub fn wall_heat(case_dir: &Path, time: &str, mesh: &PolyMesh) -> Result<WallHea
     }
     if patches.is_empty() {
         return Err(
-            "No wall patch has a wallHeatFlux value. Set the wallHeatFlux function object's \
-             `patches` to the wall patches and run the case again."
-                .into(),
+            ui_text::tr!("post_processing.wall_heat.no_wall_patch_has_a_wallheatflux").into(),
         );
     }
     Ok(WallHeat {

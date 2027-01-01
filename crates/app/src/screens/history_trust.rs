@@ -52,26 +52,27 @@ pub enum ScreenState {
 }
 
 /// The exact text TOR-06-4WlJ8AX and the S-06 wireframe name for the Empty state.
-pub const EMPTY_STATE_TEXT: &str = "No changes recorded yet for this case.";
+pub const EMPTY_STATE_TEXT: ui_text::Text = ui_text::text!("history_trust.empty_state_text");
 
 /// The row action that opens the suppress flow (TOR-06-iTPXv3J / TOR-06-XJQfbcf).
-pub const SUPPRESS_BUTTON: &str = "Suppress this change";
+pub const SUPPRESS_BUTTON: ui_text::Text = ui_text::text!("history_trust.suppress_button");
 /// The row action that undoes a suppression.
-pub const RESTORE_BUTTON: &str = "Restore this change";
+pub const RESTORE_BUTTON: ui_text::Text = ui_text::text!("history_trust.restore_button");
 /// TOR-06-yOALijI: the conflict dialog's resolving action.
-pub const RESOLVE_BUTTON: &str = "Resolve and Suppress";
+pub const RESOLVE_BUTTON: ui_text::Text = ui_text::text!("history_trust.resolve_button");
 /// TOR-06-emazp5M: the row action that opens the roll-back confirmation.
-pub const ROLL_BACK_BUTTON: &str = "Roll back here";
+pub const ROLL_BACK_BUTTON: ui_text::Text = ui_text::text!("history_trust.roll_back_button");
 /// The roll-back confirmation's confirming action.
-pub const ROLL_BACK_CONFIRM: &str = "Roll back";
+pub const ROLL_BACK_CONFIRM: ui_text::Text = ui_text::text!("history_trust.roll_back_confirm");
 /// TOR-06-q2GCtyK: the control on the row of the roll-back that can still be undone.
-pub const UNDO_ROLLBACK_BUTTON: &str = "Undo rollback";
+pub const UNDO_ROLLBACK_BUTTON: ui_text::Text =
+    ui_text::text!("history_trust.undo_rollback_button");
 /// TOR-06-kfpL0JN / TOR-06-saEGFwr: the dependency dialog's confirming action for a project edit
 /// other changes depend on.
-pub const SUPPRESS_ALL_BUTTON: &str = "Suppress them all";
+pub const SUPPRESS_ALL_BUTTON: ui_text::Text = ui_text::text!("history_trust.suppress_all_button");
 /// TOR-06-emazp5M / TOR-06-9hxOvqI: what marks a change the case no longer includes because it
 /// was rolled back — in text, never by colour alone.
-pub const ROLLED_BACK_LABEL: &str = "Rolled back";
+pub const ROLLED_BACK_LABEL: ui_text::Text = ui_text::text!("history_trust.rolled_back_label");
 
 /// What a rebuild did, as shown in the diff region.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -163,24 +164,25 @@ struct ViewCache {
 fn ordinals_text(ids: &[u64]) -> String {
     match ids {
         [] => String::new(),
-        [one] => format!("change #{one}"),
-        [first @ .., last] => format!(
-            "changes {} and #{last}",
-            first
+        [one] => ui_text::tr!("history_trust.change", one = one),
+        [first @ .., last] => ui_text::tr!(
+            "history_trust.changes_and",
+            value = first
                 .iter()
                 .map(|i| format!("#{i}"))
                 .collect::<Vec<_>>()
-                .join(", ")
+                .join(", "),
+            last = last
         ),
     }
 }
 
 /// The reason `ChangeLog::suppressibility` gives when only dependent changes stand in the way.
 fn dependents_reason(dependents: &[u64]) -> String {
-    format!(
-        "{} depend{} on it",
-        ordinals_text(dependents),
-        if dependents.len() == 1 { "s" } else { "" }
+    ui_text::tr!(
+        "history_trust.depend_on_it",
+        dependents = ordinals_text(dependents),
+        else_value = if dependents.len() == 1 { "s" } else { "" }
     )
 }
 
@@ -195,7 +197,7 @@ fn ranges_text(ids: &[u64]) -> String {
             j += 1;
         }
         if j - i >= 2 {
-            parts.push(format!("#{} to #{}", ids[i], ids[j]));
+            parts.push(ui_text::tr!("history_trust.to", i = ids[i], j = ids[j]));
         } else {
             parts.extend(ids[i..=j].iter().map(|id| format!("#{id}")));
         }
@@ -204,7 +206,9 @@ fn ranges_text(ids: &[u64]) -> String {
     match parts.as_slice() {
         [] => String::new(),
         [one] => one.clone(),
-        [first @ .., last] => format!("{} and {last}", first.join(", ")),
+        [first @ .., last] => {
+            ui_text::tr!("history_trust.and", value = first.join(", "), last = last)
+        }
     }
 }
 
@@ -260,9 +264,11 @@ pub fn shown_time(timestamp: &str) -> String {
 
 /// TOR-06-qWNiC3n: "10 snapshots · 1.25 MB".
 pub fn snapshot_status_text(count: usize, megabytes: f64) -> String {
-    format!(
-        "{count} snapshot{} · {megabytes:.2} MB",
-        if count == 1 { "" } else { "s" }
+    ui_text::tr!(
+        "history_trust.snapshot_mb",
+        count = count,
+        else_value = if count == 1 { "" } else { "s" },
+        megabytes = format!("{:.2}", megabytes)
     )
 }
 
@@ -272,14 +278,14 @@ fn category_label(entry: &ChangeEntry) -> Option<&'static str> {
         return None;
     }
     Some(match entry.category.as_deref()? {
-        category::GEOMETRY => "Geometry",
-        category::PATCH => "Patch",
-        category::DOMAIN => "Domain",
-        category::REFINEMENT_BOX => "Refinement box",
-        category::MATERIAL_POINT => "Material point",
-        category::MESH_SETTING => "Mesh setting",
-        category::CORE_COUNT => "Core count",
-        _ => "Project",
+        category::GEOMETRY => ui_text::tr!("history_trust.geometry"),
+        category::PATCH => ui_text::tr!("history_trust.patch"),
+        category::DOMAIN => ui_text::tr!("history_trust.domain"),
+        category::REFINEMENT_BOX => ui_text::tr!("history_trust.refinement_box"),
+        category::MATERIAL_POINT => ui_text::tr!("history_trust.material_point"),
+        category::MESH_SETTING => ui_text::tr!("history_trust.mesh_setting"),
+        category::CORE_COUNT => ui_text::tr!("history_trust.core_count"),
+        _ => ui_text::tr!("history_trust.project"),
     })
 }
 
@@ -436,13 +442,16 @@ fn row_ui(ui: &mut egui::Ui, input: &RowInput) -> RowOutput {
                 });
                 cell(ui, TIME_COLUMN_WIDTH, pad, |ui| {
                     ui.label(shown_time(&entry.timestamp))
-                        .on_hover_text(format!("{} (UTC)", entry.timestamp));
+                        .on_hover_text(ui_text::tr!(
+                            "history_trust.utc",
+                            timestamp = entry.timestamp
+                        ));
                 });
                 cell(ui, columns.status, pad, |ui| {
                     if view.rolled_back_by.is_some() {
                         ui.label(egui::RichText::new(ROLLED_BACK_LABEL).strong().color(warn));
                     } else if view.suppressed {
-                        ui.label("Suppressed");
+                        ui.label(ui_text::tr!("history_trust.suppressed"));
                     }
                     wrapped(ui, view.suppress_text.clone());
                 });
@@ -473,38 +482,47 @@ fn row_ui(ui: &mut egui::Ui, input: &RowInput) -> RowOutput {
                             add(
                                 ui,
                                 RowControl::Restore,
-                                RESTORE_BUTTON,
+                                RESTORE_BUTTON.get(),
                                 enabled_by_job && view.restore_blocked_by.is_none(),
                                 match view.restore_blocked_by {
                                     Some(creator) => {
                                         crate::history_actions::restore_blocked_text(id, creator)
                                     }
-                                    None => format!("Bring change #{id} back into the case"),
+                                    None => ui_text::tr!(
+                                        "history_trust.bring_change_back_into_the_case",
+                                        id = id
+                                    ),
                                 },
                             );
                         } else if view.suppress_offered {
                             add(
                                 ui,
                                 RowControl::Suppress,
-                                SUPPRESS_BUTTON,
+                                SUPPRESS_BUTTON.get(),
                                 enabled_by_job,
-                                format!("Rebuild the case as if change #{id} had never been made"),
+                                ui_text::tr!(
+                                    "history_trust.rebuild_the_case_as_if_change",
+                                    id = id
+                                ),
                             );
                         }
                         add(
                             ui,
                             RowControl::RollBack,
-                            ROLL_BACK_BUTTON,
+                            ROLL_BACK_BUTTON.get(),
                             view.roll_back.is_ok(),
-                            format!("Return the case to the state right after change #{id}"),
+                            ui_text::tr!("history_trust.return_the_case_to_the_state", id = id),
                         );
                     }
                     if let Err(reason) = &view.roll_back {
                         ui.add(
                             egui::Label::new(
-                                egui::RichText::new(format!("Cannot roll back to here: {reason}"))
-                                    .small()
-                                    .color(muted),
+                                egui::RichText::new(ui_text::tr!(
+                                    "history_trust.cannot_roll_back_to_here",
+                                    reason = reason
+                                ))
+                                .small()
+                                .color(muted),
                             )
                             .wrap(),
                         );
@@ -513,16 +531,16 @@ fn row_ui(ui: &mut egui::Ui, input: &RowInput) -> RowOutput {
                         add(
                             ui,
                             RowControl::UndoRollback,
-                            UNDO_ROLLBACK_BUTTON,
+                            UNDO_ROLLBACK_BUTTON.get(),
                             enabled_by_job,
-                            format!("Return the case to how it was before roll-back #{id}"),
+                            ui_text::tr!("history_trust.return_the_case_to_how_it", id = id),
                         );
                         if let Some(job) = input.running {
                             ui.add(
                                 egui::Label::new(
-                                    egui::RichText::new(format!(
-                                        "Cannot undo the roll-back: {job} is running; stop it, \
-                                         then try again"
+                                    egui::RichText::new(ui_text::tr!(
+                                        "history_trust.cannot_undo_the_roll_back_is",
+                                        job = job
                                     ))
                                     .small()
                                     .color(muted),
@@ -700,12 +718,9 @@ impl HistoryTrust {
                 // The cause names a line number or an OS error — never the file's path.
                 tracing::error!("change history could not be loaded: {e}");
                 self.error = Some(ErrorBanner::new(
-                    format!(
-                        "Could not load the change history: the history log could not be read \
-                         ({e})."
-                    ),
-                    "Open the project folder to check for a lock file.",
-                    "Retry",
+                    ui_text::tr!("history_trust.could_not_load_the_change_history", e = e),
+                    ui_text::tr!("history_trust.open_the_project_folder_to_check"),
+                    ui_text::tr!("history_trust.retry"),
                 ));
                 self.state = ScreenState::Error;
             }
@@ -783,7 +798,7 @@ impl HistoryTrust {
 
     /// TOR-06-euXu5ZG / TOR-06-4WlJ8AX: the Loading region's exact wireframe wording.
     pub fn render_loading_state(ui: &mut egui::Ui) {
-        ui.label("Loading change history…");
+        ui.label(ui_text::tr!("history_trust.loading_change_history"));
     }
 
     /// TOR-06-4WlJ8AX: the empty state's exact text.
@@ -833,9 +848,9 @@ impl HistoryTrust {
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(
-                    egui::RichText::new(
-                        "Suppressing and rolling back are unavailable while a job runs",
-                    )
+                    egui::RichText::new(ui_text::tr!(
+                        "history_trust.suppressing_and_rolling_back_are"
+                    ))
                     .strong()
                     .color(warn),
                 );
@@ -855,34 +870,47 @@ impl HistoryTrust {
             RebuildAction::Suppressed => "suppressed",
             RebuildAction::Restored => "restored",
         };
-        let title = ui.strong(format!("Change #{id} {verb} — case rebuilt"));
+        let title = ui.strong(ui_text::tr!(
+            "history_trust.change_case_rebuilt",
+            id = id,
+            verb = verb
+        ));
         if std::mem::take(&mut self.scroll_to_rebuild) {
             title.scroll_to_me(Some(egui::Align::TOP));
         }
         for dependent in &report.resolved {
-            ui.label(format!(
-                "Change #{dependent} no longer depends on change #{id}."
+            ui.label(ui_text::tr!(
+                "history_trust.change_no_longer_depends_on_change",
+                dependent = dependent,
+                id = id
             ));
         }
         if report.outcome.changes.is_empty() {
-            ui.label("No field changed as a result.");
+            ui.label(ui_text::tr!("history_trust.no_field_changed_as_a_result"));
         } else {
-            ui.label("Fields changed as a result:");
+            ui.label(ui_text::tr!("history_trust.fields_changed_as_a_result"));
             changes_grid(ui, "history_trust_rebuild_diff", &report.outcome.changes);
         }
         match &report.case {
             CaseRebuild::WizardUpdated => {
-                ui.label("Case Setup now holds the rebuilt values.");
+                ui.label(ui_text::tr!(
+                    "history_trust.case_setup_now_holds_the_rebuilt"
+                ));
             }
             CaseRebuild::CaseRewritten => {
-                ui.label("The case dictionaries were rewritten with the rebuilt values.");
+                ui.label(ui_text::tr!(
+                    "history_trust.the_case_dictionaries_were_rewritten_with"
+                ));
             }
             CaseRebuild::NeedsSetup(problem) => {
                 ui.colored_label(
                     ui.visuals().error_fg_color,
-                    format!("The rebuilt case is not valid yet: {problem}"),
+                    ui_text::tr!(
+                        "history_trust.the_rebuilt_case_is_not_valid",
+                        problem = problem
+                    ),
                 );
-                ui.label("Open Case Setup to fix it, then click Solve to write the case.");
+                ui.label(ui_text::tr!("history_trust.open_case_setup_to_fix_it"));
             }
         }
         ui.separator();
@@ -899,9 +927,9 @@ impl HistoryTrust {
             title.scroll_to_me(Some(egui::Align::TOP));
         }
         if outcome.changed.is_empty() {
-            ui.label("No field changed as a result.");
+            ui.label(ui_text::tr!("history_trust.no_field_changed_as_a_result"));
         } else {
-            ui.label("Fields changed as a result:");
+            ui.label(ui_text::tr!("history_trust.fields_changed_as_a_result"));
             egui::ScrollArea::vertical()
                 .id_source("history_trust_outcome_scroll")
                 .max_height(260.0)
@@ -954,7 +982,10 @@ impl HistoryTrust {
         block(ui, has_outcome, |ui| self.render_outcome_report(ui));
 
         ui.horizontal(|ui| {
-            ui.label(format!("{} changes recorded", self.log.len()));
+            ui.label(ui_text::tr!(
+                "history_trust.changes_recorded",
+                log = self.log.len()
+            ));
             // TOR-06-qWNiC3n: the snapshot store, in text.
             if let Some(count) = self.context.snapshot_count {
                 ui.label(snapshot_status_text(
@@ -1011,11 +1042,11 @@ impl HistoryTrust {
                     ui.spacing_mut().item_spacing.x = COLUMN_GAP;
                     for (w, title) in [
                         (ID_COLUMN_WIDTH, "#"),
-                        (columns.field, "Field"),
-                        (columns.change, "Old → New"),
-                        (TIME_COLUMN_WIDTH, "Time (UTC)"),
-                        (columns.status, "Status"),
-                        (columns.actions, "Actions"),
+                        (columns.field, ui_text::tr!("history_trust.field")),
+                        (columns.change, ui_text::tr!("history_trust.old_new")),
+                        (TIME_COLUMN_WIDTH, ui_text::tr!("history_trust.time_utc")),
+                        (columns.status, ui_text::tr!("history_trust.status")),
+                        (columns.actions, ui_text::tr!("history_trust.actions")),
                     ] {
                         cell(ui, w, 0.0, |ui| {
                             ui.label(egui::RichText::new(title).strong());
@@ -1181,11 +1212,11 @@ impl HistoryTrust {
             }
             ui.horizontal(|ui| {
                 let cancel = ui
-                    .button("Cancel")
-                    .on_hover_text("Keep the history as it is (Escape)");
-                let confirm = ui
-                    .button(spec.confirm_label)
-                    .on_hover_text("Go ahead with the change described above");
+                    .button(ui_text::tr!("history_trust.cancel"))
+                    .on_hover_text(ui_text::tr!("history_trust.keep_the_history_as_it_is"));
+                let confirm = ui.button(spec.confirm_label).on_hover_text(ui_text::tr!(
+                    "history_trust.go_ahead_with_the_change_described"
+                ));
                 buttons = Some((cancel, confirm));
             });
         });
@@ -1228,22 +1259,22 @@ impl HistoryTrust {
                 title: conflict_title(conflict),
                 body: self.conflict_body(conflict),
                 list: Vec::new(),
-                confirm_label: RESOLVE_BUTTON,
+                confirm_label: RESOLVE_BUTTON.get(),
             });
         }
         if let Some(id) = self.confirm_suppress_dialog {
             return Some(DialogSpec {
                 row: id,
                 invoker: RowControl::Suppress,
-                title: format!("Suppress change #{id}?"),
-                body: format!(
-                    "This rebuilds the case as if change #{id} ({}) had never been made. The \
-                     suppression is recorded as a new change-history entry; \"{RESTORE_BUTTON}\" \
-                     on its row brings it back.",
-                    self.describe(id)
+                title: ui_text::tr!("history_trust.suppress_change", id = id),
+                body: ui_text::tr!(
+                    "history_trust.this_rebuilds_the_case_as_if",
+                    id = id,
+                    id2 = self.describe(id),
+                    RESTORE_BUTTON = RESTORE_BUTTON
                 ),
                 list: Vec::new(),
-                confirm_label: "Suppress",
+                confirm_label: ui_text::tr!("history_trust.suppress"),
             });
         }
         let dialog = self.action_dialog.as_ref()?;
@@ -1253,56 +1284,54 @@ impl HistoryTrust {
             ActionDialog::Suppress { id } => DialogSpec {
                 row,
                 invoker,
-                title: format!("Suppress change #{id}?"),
-                body: format!(
-                    "This rebuilds the case as if change #{id} ({}) had never been made. The \
-                     suppression is recorded as a new change-history entry; \"{RESTORE_BUTTON}\" \
-                     on its row brings it back.",
-                    self.describe(*id)
+                title: ui_text::tr!("history_trust.suppress_change", id = id),
+                body: ui_text::tr!(
+                    "history_trust.this_rebuilds_the_case_as_if",
+                    id = id,
+                    id2 = self.describe(*id),
+                    RESTORE_BUTTON = RESTORE_BUTTON
                 ),
                 list: Vec::new(),
-                confirm_label: "Suppress",
+                confirm_label: ui_text::tr!("history_trust.suppress"),
             },
             ActionDialog::SuppressWithDependents { id, dependents } => DialogSpec {
                 row,
                 invoker,
                 title: dependents_title(*id, dependents),
-                body: format!(
-                    "Change #{id} ({}) cannot be suppressed on its own: the changes below \
-                     depend on it. \"{SUPPRESS_ALL_BUTTON}\" suppresses change #{id} and each of \
-                     them, rebuilding the case as if none had been made; each is recorded as \
-                     its own history entry and can be restored. Nothing is suppressed until you \
-                     choose.",
-                    self.describe(*id)
+                body: ui_text::tr!(
+                    "history_trust.change_cannot_be_suppressed_on_its",
+                    id = id,
+                    id2 = self.describe(*id),
+                    SUPPRESS_ALL_BUTTON = SUPPRESS_ALL_BUTTON
                 ),
                 list: dependents
                     .iter()
-                    .map(|d| format!("Change #{d}: {}", self.describe(*d)))
+                    .map(|d| ui_text::tr!("history_trust.change_2", d = d, d2 = self.describe(*d)))
                     .collect(),
-                confirm_label: SUPPRESS_ALL_BUTTON,
+                confirm_label: SUPPRESS_ALL_BUTTON.get(),
             },
             ActionDialog::RollBack { id, affected } => DialogSpec {
                 row,
                 invoker,
-                title: format!("Roll back to change #{id}?"),
+                title: ui_text::tr!("history_trust.roll_back_to_change", id = id),
                 body: if affected.is_empty() {
-                    format!(
-                        "This returns the case to the state right after change #{id} ({}). The \
-                         roll-back is recorded as a new change-history entry.",
-                        self.describe(*id)
+                    ui_text::tr!(
+                        "history_trust.this_returns_the_case_to_the",
+                        id = id,
+                        id2 = self.describe(*id)
                     )
                 } else {
-                    format!(
-                        "This returns the case to the state right after change #{id} ({}). \
-                         Changes {} stay listed, marked \"{ROLLED_BACK_LABEL}\" and not applied. \
-                         The roll-back is recorded as a new change-history entry, and \
-                         \"{UNDO_ROLLBACK_BUTTON}\" returns the case to how it is now.",
-                        self.describe(*id),
-                        ranges_text(affected)
+                    ui_text::tr!(
+                        "history_trust.this_returns_the_case_to_the_2",
+                        id = id,
+                        id2 = self.describe(*id),
+                        affected = ranges_text(affected),
+                        ROLLED_BACK_LABEL = ROLLED_BACK_LABEL,
+                        UNDO_ROLLBACK_BUTTON = UNDO_ROLLBACK_BUTTON
                     )
                 },
                 list: Vec::new(),
-                confirm_label: ROLL_BACK_CONFIRM,
+                confirm_label: ROLL_BACK_CONFIRM.get(),
             },
         })
     }
@@ -1341,17 +1370,20 @@ impl HistoryTrust {
             .dependent_ids
             .iter()
             .map(|dependent| {
-                format!(
-                    "Change #{dependent} ({}) applies to patch \"{patch}\", whose role was set \
-                     by change #{id} ({}).",
-                    self.describe(*dependent),
-                    self.describe(id)
+                ui_text::tr!(
+                    "history_trust.change_applies_to_patch_whose_role",
+                    dependent = dependent,
+                    dependent2 = self.describe(*dependent),
+                    patch = patch,
+                    id = id,
+                    id2 = self.describe(id)
                 )
             })
             .collect();
-        lines.push(format!(
-            "\"{RESOLVE_BUTTON}\" clears that dependency on change #{id}, then suppresses it. \
-             Resolve this before suppressing."
+        lines.push(ui_text::tr!(
+            "history_trust.clears_that_dependency_on_change_then",
+            RESOLVE_BUTTON = RESOLVE_BUTTON,
+            id = id
         ));
         lines.join("\n")
     }
@@ -1484,13 +1516,9 @@ impl HistoryTrust {
         {
             tracing::error!("snapshots could not be kept: {e}");
             return Some(ErrorBanner::new(
-                format!(
-                    "The change was recorded, but a snapshot of the case could not be kept ({e}). \
-                     The newest change cannot be rolled back to or suppressed."
-                ),
-                "Check the project folder is writable and the disk is not full; later changes \
-                 keep their snapshots once it is.",
-                "Dismiss",
+                ui_text::tr!("history_trust.the_change_was_recorded_but_a", e = e),
+                ui_text::tr!("history_trust.check_the_project_folder_is_writable"),
+                ui_text::tr!("history_trust.dismiss"),
             ));
         }
         for (i, entry) in entries.into_iter().enumerate() {
@@ -1527,10 +1555,14 @@ impl HistoryTrust {
                 self.log_changed();
                 tracing::error!("change history: could not {verb} change #{id}: {problem}");
                 self.persist_error = Some(ErrorBanner::new(
-                    format!("Could not {verb} change #{id}: the case cannot take the rebuilt values ({problem})."),
-                    "Check that the mesh still has the patches the change history names on \
-                     Case Setup, then try again.",
-                    "Dismiss",
+                    ui_text::tr!(
+                        "history_trust.could_not_change_the_case_cannot",
+                        verb = verb,
+                        id = id,
+                        problem = problem
+                    ),
+                    ui_text::tr!("history_trust.check_that_the_mesh_still_has"),
+                    ui_text::tr!("history_trust.dismiss"),
                 ));
                 return;
             }
@@ -1546,11 +1578,14 @@ impl HistoryTrust {
                 "change history: could not save the change history for change #{id}: {e}"
             );
             self.persist_error = Some(ErrorBanner::new(
-                format!(
-                    "Could not save the change history to disk ({e}). Change #{id} was not {done}."
+                ui_text::tr!(
+                    "history_trust.could_not_save_the_change_history",
+                    e = e,
+                    id = id,
+                    done = done
                 ),
-                "Check the project folder is writable and try again.",
-                "Dismiss",
+                ui_text::tr!("history_trust.check_the_project_folder_is_writable_2"),
+                ui_text::tr!("history_trust.dismiss"),
             ));
             return;
         }
@@ -1587,8 +1622,8 @@ struct DialogSpec {
 /// The Field / Before → After grid of a diff.
 fn changes_grid(ui: &mut egui::Ui, id: &str, changes: &[change_history::FieldChange]) {
     egui::Grid::new(id).striped(true).show(ui, |ui| {
-        ui.label("Field");
-        ui.label("Before → After");
+        ui.label(ui_text::tr!("history_trust.field"));
+        ui.label(ui_text::tr!("history_trust.before_after"));
         ui.end_row();
         for change in changes {
             ui.label(&change.field);
@@ -1611,14 +1646,16 @@ fn conflict_title(conflict: &DependencyConflict) -> String {
         .collect::<Vec<_>>()
         .join(", ");
     if conflict.dependent_ids.len() == 1 {
-        format!(
-            "Change {dependents} depends on change #{}",
-            conflict.suppressed_id
+        ui_text::tr!(
+            "history_trust.change_depends_on_change",
+            dependents = dependents,
+            suppressed_id = conflict.suppressed_id
         )
     } else {
-        format!(
-            "Changes {dependents} depend on change #{}",
-            conflict.suppressed_id
+        ui_text::tr!(
+            "history_trust.changes_depend_on_change",
+            dependents = dependents,
+            suppressed_id = conflict.suppressed_id
         )
     }
 }
@@ -1628,7 +1665,11 @@ fn conflict_title(conflict: &DependencyConflict) -> String {
 fn dependents_title(id: u64, dependents: &[u64]) -> String {
     const NAMED_IN_TITLE: usize = 6;
     if dependents.len() > NAMED_IN_TITLE {
-        return format!("{} changes depend on change #{id}", dependents.len());
+        return ui_text::tr!(
+            "history_trust.changes_depend_on_change_2",
+            dependents = dependents.len(),
+            id = id
+        );
     }
     let named = ordinals_text(dependents);
     let mut chars = named.chars();
@@ -1636,9 +1677,11 @@ fn dependents_title(id: u64, dependents: &[u64]) -> String {
         .next()
         .map(|c| c.to_uppercase().collect::<String>() + chars.as_str())
         .unwrap_or_default();
-    format!(
-        "{capitalized} depend{} on change #{id}",
-        if dependents.len() == 1 { "s" } else { "" }
+    ui_text::tr!(
+        "history_trust.depend_on_change",
+        capitalized = capitalized,
+        else_value = if dependents.len() == 1 { "s" } else { "" },
+        id = id
     )
 }
 
@@ -1918,7 +1961,7 @@ mod czhzi0d_tests {
         }
     }
 
-    const BUTTONS: [&str; 5] = [
+    const BUTTONS: [ui_text::Text; 5] = [
         SUPPRESS_BUTTON,
         RESTORE_BUTTON,
         ROLL_BACK_BUTTON,
@@ -2235,7 +2278,7 @@ mod czhzi0d_tests {
     fn test_tor_06_emazp5m_roll_back_to_4_confirms_then_marks_5_to_10_rolled_back() {
         let mut h = Harness::open("emazp5m", &ten_changes(), big());
         let shot = h.settle();
-        let button = shot.button(4, ROLL_BACK_BUTTON);
+        let button = shot.button(4, ROLL_BACK_BUTTON.get());
 
         let shot = h.click(button.center());
         assert!(shot.has("Roll back to change #4?"), "a confirmation first");
@@ -2258,7 +2301,7 @@ mod czhzi0d_tests {
         let (cancel, confirm) = h.screen.dialog_button_ids.unwrap();
         assert_eq!(h.focused(), Some(cancel));
 
-        h.click(shot.rect(ROLL_BACK_CONFIRM).center());
+        h.click(shot.rect(ROLL_BACK_CONFIRM.get()).center());
         assert_eq!(
             h.screen.pending_request,
             Some(HistoryRequest::RollBack { id: 4 })
@@ -2317,12 +2360,12 @@ mod czhzi0d_tests {
             "{cells:?}"
         );
         // A click on a disabled button opens nothing.
-        h.click(shot.button(10, ROLL_BACK_BUTTON).center());
-        h.click(shot.button(2, ROLL_BACK_BUTTON).center());
+        h.click(shot.button(10, ROLL_BACK_BUTTON.get()).center());
+        h.click(shot.button(2, ROLL_BACK_BUTTON.get()).center());
         assert!(!h.screen.modal_open());
         assert_eq!(h.screen.pending_request, None);
         // The enabled one opens its dialog.
-        h.click(shot.button(5, ROLL_BACK_BUTTON).center());
+        h.click(shot.button(5, ROLL_BACK_BUTTON.get()).center());
         assert!(h.screen.modal_open());
     }
 
@@ -2379,7 +2422,7 @@ mod czhzi0d_tests {
         // The new edit is a live row with its controls.
         assert!(shot.cells(12)[5].contains(&ROLL_BACK_BUTTON.to_string()));
         // The edit ended the chance to undo the rollback.
-        assert!(!shot.has(UNDO_ROLLBACK_BUTTON));
+        assert!(!shot.has(UNDO_ROLLBACK_BUTTON.get()));
     }
 
     /// TOR-06-nwapp4B — Given the user has just rolled the case back to change #4, When the user
@@ -2432,7 +2475,7 @@ mod czhzi0d_tests {
                     && d.icon == crate::widgets::tool_button::Icon::Undo),
             "Undo rollback draws the Undo icon"
         );
-        h.click(shot.button(11, UNDO_ROLLBACK_BUTTON).center());
+        h.click(shot.button(11, UNDO_ROLLBACK_BUTTON.get()).center());
         assert_eq!(
             h.screen.pending_request,
             Some(HistoryRequest::UndoRollback { rollback_id: 11 })
@@ -2461,7 +2504,10 @@ mod czhzi0d_tests {
             );
         }
         assert_eq!(shot.cells(12)[1][0], "Undid the roll-back to change #4");
-        assert!(!shot.has(UNDO_ROLLBACK_BUTTON), "it can be undone once");
+        assert!(
+            !shot.has(UNDO_ROLLBACK_BUTTON.get()),
+            "it can be undone once"
+        );
         assert!(shot.has("Undid the roll-back to change #4."));
         assert!(shot.has("No field changed as a result."));
     }
@@ -2505,7 +2551,7 @@ mod czhzi0d_tests {
                 "{cat}"
             );
 
-            let shot = h.click(shot.button(3, SUPPRESS_BUTTON).center());
+            let shot = h.click(shot.button(3, SUPPRESS_BUTTON.get()).center());
             assert!(
                 shot.has("Suppress change #3?"),
                 "{cat}: a confirmation first"
@@ -2615,11 +2661,11 @@ mod czhzi0d_tests {
             "the click is what opens the dialog that names them"
         );
 
-        let shot = h.click(shot.button(3, SUPPRESS_BUTTON).center());
+        let shot = h.click(shot.button(3, SUPPRESS_BUTTON.get()).center());
         assert!(shot.has("Changes #5 and #8 depend on change #3"));
         assert!(shot.has("Change #5: Patch role (wing): Unassigned → Wall"));
         assert!(shot.has("Change #8: Patch role (tail): Unassigned → Inlet"));
-        assert!(shot.has("Cancel") && shot.has(SUPPRESS_ALL_BUTTON));
+        assert!(shot.has("Cancel") && shot.has(SUPPRESS_ALL_BUTTON.get()));
         assert_eq!(
             h.screen.pending_request, None,
             "suppression does not proceed until the user resolves it"
@@ -2640,9 +2686,9 @@ mod czhzi0d_tests {
 
         // Again, and choose "Suppress them all".
         let shot = h.settle();
-        let shot = h.click(shot.button(3, SUPPRESS_BUTTON).center());
+        let shot = h.click(shot.button(3, SUPPRESS_BUTTON.get()).center());
         assert_eq!(h.screen.pending_request, None);
-        h.click(shot.rect(SUPPRESS_ALL_BUTTON).center());
+        h.click(shot.rect(SUPPRESS_ALL_BUTTON.get()).center());
         assert_eq!(
             h.screen.pending_request,
             Some(HistoryRequest::SuppressWithDependents { id: 3 })
@@ -2682,7 +2728,7 @@ mod czhzi0d_tests {
         );
         let mut h = Harness::open("saegfwr", &entries, big());
         let shot = h.settle();
-        let shot = h.click(shot.button(4, SUPPRESS_BUTTON).center());
+        let shot = h.click(shot.button(4, SUPPRESS_BUTTON.get()).center());
         assert!(shot.has("Change #6 depends on change #4"));
         assert!(shot.has("Change #6: Refinement box 1 level: 2 → 4"));
         assert_eq!(h.screen.pending_request, None);
@@ -2732,9 +2778,9 @@ mod czhzi0d_tests {
         let mut h = Harness::open("xudsvcw", &entries, big());
         let live = h.settle();
         let (suppress_at, roll_back_at, undo_at) = (
-            live.button(2, SUPPRESS_BUTTON).center(),
-            live.button(2, ROLL_BACK_BUTTON).center(),
-            live.button(11, UNDO_ROLLBACK_BUTTON).center(),
+            live.button(2, SUPPRESS_BUTTON.get()).center(),
+            live.button(2, ROLL_BACK_BUTTON.get()).center(),
+            live.button(11, UNDO_ROLLBACK_BUTTON.get()).center(),
         );
         h.screen.context.running_job = Some("The solver run".to_string());
         let shot = h.settle();
@@ -2774,7 +2820,7 @@ mod czhzi0d_tests {
         h.screen.context.running_job = None;
         let shot = h.settle();
         assert!(!shot.has("Suppressing and rolling back are unavailable while a job runs"));
-        h.click(shot.button(2, ROLL_BACK_BUTTON).center());
+        h.click(shot.button(2, ROLL_BACK_BUTTON.get()).center());
         assert!(h.screen.modal_open());
     }
 
@@ -2894,7 +2940,7 @@ mod czhzi0d_tests {
         ));
         assert!(cells[5].contains(&RESTORE_BUTTON.to_string()));
         assert!(!cells[5].contains(&SUPPRESS_BUTTON.to_string()));
-        h.click(shot.button(3, RESTORE_BUTTON).center());
+        h.click(shot.button(3, RESTORE_BUTTON.get()).center());
         assert_eq!(
             h.screen.pending_request,
             Some(HistoryRequest::Restore { id: 3 })

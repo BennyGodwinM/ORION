@@ -1,0 +1,5 @@
+the_cell_size_must_be_between = "The cell size must be between 0.01 and 0.1 m. Enter 0.036."
+run_at_least_100_iterations = "Run at least 100 iterations."
+the_solved_fields_differ_in_size = "The solved fields differ in size. Run the solver and the post-processing again."
+the_domain_ends_before_the_plane = "The domain ends before the plane {WAKE_DISTANCE_DIAMETERS} diameters behind the rotor. Make it longer."
+no_cell_of_the_plane_lies = "No cell of the plane lies inside the rotor radius. Check the mesh."

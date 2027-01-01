@@ -61,10 +61,14 @@ pub enum StopReason {
 impl StopReason {
     pub fn label(self) -> &'static str {
         match self {
-            StopReason::SeedOutside => "seed outside the mesh",
-            StopReason::LeftMesh => "left the mesh",
-            StopReason::MaxSteps => "reached the step limit",
-            StopReason::Stalled => "velocity vanished",
+            StopReason::SeedOutside => {
+                ui_text::tr!("post_processing.streamlines.seed_outside_the_mesh")
+            }
+            StopReason::LeftMesh => ui_text::tr!("post_processing.streamlines.left_the_mesh"),
+            StopReason::MaxSteps => {
+                ui_text::tr!("post_processing.streamlines.reached_the_step_limit")
+            }
+            StopReason::Stalled => ui_text::tr!("post_processing.streamlines.velocity_vanished"),
         }
     }
 }
@@ -143,11 +147,10 @@ impl<'a> StreamlineField<'a> {
     pub fn new(mesh: &'a ExportMesh, cell_vectors: &[V3]) -> Result<Self, String> {
         let n_cells = mesh.cell_count();
         if cell_vectors.len() < n_cells {
-            return Err(format!(
-                "The vector field has {} cell values but the mesh has {} cells. \
-                 Reload the case so the mesh and the results match.",
-                cell_vectors.len(),
-                n_cells
+            return Err(ui_text::tr!(
+                "post_processing.streamlines.the_vector_field_has_cell_values",
+                cell_vectors = cell_vectors.len(),
+                n_cells = n_cells
             ));
         }
         let mut point_velocity = vec![[0.0; 3]; mesh.points.len()];
@@ -155,9 +158,10 @@ impl<'a> StreamlineField<'a> {
             let comp: Vec<f64> = cell_vectors[..n_cells].iter().map(|v| v[k]).collect();
             let at_points = cell_to_point(mesh, &comp);
             if at_points.len() != mesh.points.len() {
-                return Err("The mesh and the results do not match. \
-                            Reload the case so the mesh and the results match."
-                    .to_string());
+                return Err(ui_text::tr!(
+                    "post_processing.streamlines.the_mesh_and_the_results_do"
+                )
+                .to_string());
             }
             for (pv, value) in point_velocity.iter_mut().zip(at_points) {
                 pv[k] = value;

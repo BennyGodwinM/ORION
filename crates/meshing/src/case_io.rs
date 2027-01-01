@@ -19,16 +19,18 @@ pub fn write(dir: &Path, rel: &str, class: &str, body: &str) -> Result<(), Strin
         .unwrap_or_default();
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| {
-            format!(
-                "Could not create the folder for {rel} ({}). Choose a folder you can write to.",
-                e.kind()
+            ui_text::tr!(
+                "meshing.case_io.could_not_create_the_folder_for",
+                rel = rel,
+                kind = e.kind()
             )
         })?;
     }
     std::fs::write(&path, format!("{}{body}", header(class, &object))).map_err(|e| {
-        format!(
-            "Could not write {rel} ({}). Choose a folder you can write to.",
-            e.kind()
+        ui_text::tr!(
+            "meshing.case_io.could_not_write_choose_a_folder",
+            rel = rel,
+            kind = e.kind()
         )
     })
 }
@@ -39,16 +41,18 @@ pub fn write_raw(dir: &Path, rel: &str, text: &str) -> Result<(), String> {
     let path = dir.join(rel);
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| {
-            format!(
-                "Could not create the folder for {rel} ({}). Choose a folder you can write to.",
-                e.kind()
+            ui_text::tr!(
+                "meshing.case_io.could_not_create_the_folder_for",
+                rel = rel,
+                kind = e.kind()
             )
         })?;
     }
     std::fs::write(&path, text).map_err(|e| {
-        format!(
-            "Could not write {rel} ({}). Choose a folder you can write to.",
-            e.kind()
+        ui_text::tr!(
+            "meshing.case_io.could_not_write_choose_a_folder",
+            rel = rel,
+            kind = e.kind()
         )
     })
 }
@@ -57,9 +61,9 @@ pub fn write_raw(dir: &Path, rel: &str, text: &str) -> Result<(), String> {
 pub fn latest_time(dir: &Path) -> Result<String, String> {
     std::fs::read_dir(dir)
         .map_err(|e| {
-            format!(
-                "Could not read the case folder ({}). Check the path.",
-                e.kind()
+            ui_text::tr!(
+                "meshing.case_io.could_not_read_the_case_folder",
+                kind = e.kind()
             )
         })?
         .filter_map(|e| e.ok())
@@ -70,13 +74,17 @@ pub fn latest_time(dir: &Path) -> Result<String, String> {
         .filter(|(t, _)| *t > 0.0)
         .max_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(_, n)| n)
-        .ok_or_else(|| "The case has no solved time folder. Run the solver first.".to_string())
+        .ok_or_else(|| ui_text::tr!("meshing.case_io.the_case_has_no_solved_time").to_string())
 }
 
 /// Reads `time/name` of a case.
 pub fn read_field(dir: &Path, time: &str, name: &str) -> Result<String, String> {
     std::fs::read_to_string(dir.join(time).join(name)).map_err(|_| {
-        format!("The case has no {time}/{name}. Run the solver and the post-processing step again.")
+        ui_text::tr!(
+            "meshing.case_io.the_case_has_no_run_the",
+            time = time,
+            name = name
+        )
     })
 }
 

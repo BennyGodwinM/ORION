@@ -26,6 +26,7 @@ impl LineVariable {
         match self {
             LineVariable::Scalar(n) => n.clone(),
             LineVariable::Component(n, i) => format!("{n}{}", ["x", "y", "z"][(*i).min(2)]),
+            // not-ui-text: also used as the CSV column name
             LineVariable::Magnitude(n) => format!("{n} magnitude"),
         }
     }
@@ -85,21 +86,22 @@ pub fn sample_line(
     n: usize,
 ) -> Result<Vec<LineSample>, String> {
     if !(2..=MAX_SAMPLES).contains(&n) {
-        return Err(format!(
-            "The number of points must be 2 to {MAX_SAMPLES}. Enter a number in that range."
+        return Err(ui_text::tr!(
+            "post_processing.line_plot.the_number_of_points_must_be",
+            MAX_SAMPLES = MAX_SAMPLES
         ));
     }
     let length =
         ((end[0] - start[0]).powi(2) + (end[1] - start[1]).powi(2) + (end[2] - start[2]).powi(2))
             .sqrt();
     if !(length > 0.0 && length.is_finite()) {
-        return Err("The start and end points are the same. Enter two different points.".into());
+        return Err(ui_text::tr!("post_processing.line_plot.the_start_and_end_points_are").into());
     }
     let cells = mesh.cell_centers.len();
     let unknown = || {
-        format!(
-            "{} is not in this case's results. Choose a variable from the list.",
-            variable.label()
+        ui_text::tr!(
+            "post_processing.line_plot.is_not_in_this_case_s",
+            label = variable.label()
         )
     };
     let values = match variable {
@@ -110,7 +112,9 @@ pub fn sample_line(
             Values::Vector(fields.vector_values(name, cells).ok_or_else(unknown)?)
         }
     };
-    let bounds = crate::cut_plane::bounds(&mesh.cell_centers).ok_or("The mesh has no cells.")?;
+    let bounds = crate::cut_plane::bounds(&mesh.cell_centers).ok_or(ui_text::tr!(
+        "post_processing.line_plot.the_mesh_has_no_cells"
+    ))?;
     let tolerance = 1e-9 * length;
     Ok(line_points(start, end, n)
         .into_iter()
@@ -125,10 +129,16 @@ pub fn sample_line(
             });
             let value = if inside {
                 crate::cut_plane::nearest_cell(point, &mesh.cell_centers)
-                    .ok_or_else(|| "no cell near this point".to_string())
+                    .ok_or_else(|| {
+                        ui_text::tr!("post_processing.line_plot.no_cell_near_this_point")
+                            .to_string()
+                    })
                     .and_then(|cell| values.at(mesh, resolved, cell, point, variable))
             } else {
-                Err("outside the mesh's cell centres".to_string())
+                Err(
+                    ui_text::tr!("post_processing.line_plot.outside_the_mesh_s_cell_centres")
+                        .to_string(),
+                )
             };
             LineSample {
                 distance,
@@ -173,6 +183,7 @@ impl Values {
 
 /// The samples as CSV: `distance,x,y,z,<variable>` (an empty value where there is none).
 pub fn samples_csv(samples: &[LineSample], variable: &LineVariable) -> String {
+    // not-ui-text: CSV header
     let mut out = format!("distance,x,y,z,{}\n", variable.label());
     for s in samples {
         let v = s.value.as_ref().map(|v| v.to_string()).unwrap_or_default();

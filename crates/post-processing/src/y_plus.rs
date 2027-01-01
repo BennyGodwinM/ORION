@@ -307,6 +307,7 @@ struct Coefficients {
 impl Coefficients {
     fn read(body: &str) -> Self {
         Self {
+            // not-ui-text: OpenFOAM keyword
             cmu: entry_number(body, "Cmu").unwrap_or(0.09),
             kappa: entry_number(body, "kappa").unwrap_or(0.41),
             e: entry_number(body, "E").unwrap_or(9.8),
@@ -399,15 +400,22 @@ pub fn case_y_plus(
     fields: &ResultFields,
     nu: Option<f64>,
 ) -> Result<BTreeMap<String, PatchYPlus>, String> {
-    let nu = nu.ok_or("no kinematic viscosity was found")?;
+    let nu = nu.ok_or(ui_text::tr!(
+        "post_processing.y_plus.no_kinematic_viscosity_was_found"
+    ))?;
     let n = mesh.cell_centers.len();
-    let u = fields
-        .vector_slice("U", n)
-        .ok_or("the time read has no per-cell U")?;
+    let u = fields.vector_slice("U", n).ok_or(ui_text::tr!(
+        "post_processing.y_plus.the_time_read_has_no_per"
+    ))?;
     let k = fields.scalar_slice("k", n);
     let read = |name: &str| {
-        crate::foam_files::read_boundary_field_text(&time_dir.join(name))
-            .map_err(|e| format!("the {name} field could not be read: {}", e.problem()))
+        crate::foam_files::read_boundary_field_text(&time_dir.join(name)).map_err(|e| {
+            ui_text::tr!(
+                "post_processing.y_plus.the_field_could_not_be_read",
+                name = name,
+                problem = e.problem()
+            )
+        })
     };
     let u_entries = boundary_entries(&read("U")?);
     // No nut file: a laminar case (nut = 0 on every wall).
@@ -419,7 +427,7 @@ pub fn case_y_plus(
     let mut out = BTreeMap::new();
     for (patch, faces) in &mesh.wall_faces {
         let Some(geometry) = mesh.wall_geometry.get(patch) else {
-            return Err("the mesh's wall geometry was not computed".into());
+            return Err(ui_text::tr!("post_processing.y_plus.the_mesh_s_wall_geometry_was").into());
         };
         let m = faces.len();
         let nut_body = nut_entries.as_ref().and_then(|e| e.get(patch));
@@ -430,9 +438,10 @@ pub fn case_y_plus(
             })
         });
         let values = (|| {
-            let u_body = u_entries
-                .get(patch)
-                .ok_or(format!("U has no entry for patch '{patch}'"))?;
+            let u_body = u_entries.get(patch).ok_or(ui_text::tr!(
+                "post_processing.y_plus.u_has_no_entry_for_patch",
+                patch = patch
+            ))?;
             let u_type = u_body.split(';').find_map(|s| {
                 let mut w = s.split_whitespace();
                 (w.next()? == "type").then(|| w.next())?
@@ -455,15 +464,20 @@ pub fn case_y_plus(
                     .collect()
             } else {
                 value_numbers(u_body, m, 3)
-                    .ok_or(format!("U on patch '{patch}' has no readable value"))?
+                    .ok_or(ui_text::tr!(
+                        "post_processing.y_plus.u_on_patch_has_no_readable",
+                        patch = patch
+                    ))?
                     .chunks(3)
                     .map(|c| [c[0], c[1], c[2]])
                     .collect()
             };
             let nut_w = match nut_body {
                 None => vec![0.0; m],
-                Some(b) => value_numbers(b, m, 1)
-                    .ok_or(format!("nut on patch '{patch}' has no readable value"))?,
+                Some(b) => value_numbers(b, m, 1).ok_or(ui_text::tr!(
+                    "post_processing.y_plus.nut_on_patch_has_no_readable",
+                    patch = patch
+                ))?,
             };
             let inputs = PatchInputs {
                 nut_type: model.as_deref(),
@@ -490,9 +504,9 @@ pub fn apply_to_samples(
 ) -> crate::derived_fields::YPlusMethod {
     use crate::derived_fields::YPlusMethod;
     let estimate = |why: String| {
-        YPlusMethod::Estimate(format!(
-            "y+ is the laminar estimate from the wall-adjacent velocity, not OpenFOAM's yPlus: \
-             {why}."
+        YPlusMethod::Estimate(ui_text::tr!(
+            "post_processing.y_plus.y_is_the_laminar_estimate_from",
+            why = why
         ))
     };
     let patches = match case_y_plus(time_dir, mesh, fields, nu) {
@@ -542,10 +556,9 @@ fn patch_y_plus(
     let model = inputs.nut_type.unwrap_or("");
     let values = match model {
         "nutkWallFunction" => {
-            let k = k.ok_or(
-                "nutkWallFunction needs the turbulent kinetic energy k, which the time read \
-                 does not have",
-            )?;
+            let k = k.ok_or(ui_text::tr!(
+                "post_processing.y_plus.nutkwallfunction_needs_the_turbulent"
+            ))?;
             (0..faces.len())
                 .map(|i| {
                     let (cell, g, _, _, viscous) = per_face(i);
@@ -602,9 +615,9 @@ fn patch_y_plus(
             })
             .collect(),
         other if other.ends_with("WallFunction") => {
-            return Err(format!(
-                "ORION does not compute y+ for the {other} wall function yet. Run OpenFOAM's \
-                 yPlus function object for this patch"
+            return Err(ui_text::tr!(
+                "post_processing.y_plus.orion_does_not_compute_y_for",
+                other = other
             ))
         }
         // No wall function (or a laminar case): the function object's plain-wall formula.

@@ -1,0 +1,5 @@
+to_do = "to do"
+step_of = "Step {i} of {steps}: {value}, {state}"
+search_commands = "Search commands"
+search_or_run_a_command = "Search or run a command…"
+search_or_run_any_command = "Search or run any command ({shortcut})"

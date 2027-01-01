@@ -33,13 +33,11 @@ pub fn nonequilibrium_warning(
     if !(t0.is_finite() && t0 > NONEQUILIBRIUM_LIMIT_K) {
         return None;
     }
-    Some(format!(
-        "Stagnation temperature {t0:.0} K (total enthalpy {:.2} MJ/kg) is above the {:.0} K \
-         limit where oxygen starts to dissociate. The flow needs chemistry and thermal \
-         nonequilibrium models, which perfect-gas solvers do not have. Use a lower Mach number \
-         or treat temperatures and heat loads here as unreliable.",
-        total_enthalpy_j_kg(t0, cp) / 1e6,
-        NONEQUILIBRIUM_LIMIT_K
+    Some(ui_text::tr!(
+        "case_writer.nonequilibrium.stagnation_temperature_k_total_enthalpy",
+        t0 = format!("{:.0}", t0),
+        cp = format!("{:.2}", total_enthalpy_j_kg(t0, cp) / 1e6),
+        value = format!("{:.0}", NONEQUILIBRIUM_LIMIT_K)
     ))
 }
 

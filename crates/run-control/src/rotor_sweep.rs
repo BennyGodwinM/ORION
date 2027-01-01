@@ -27,8 +27,11 @@ pub enum SweepKind {
 impl SweepKind {
     pub fn label(self) -> &'static str {
         match self {
+            // not-ui-text: also makes a CSV column name
             SweepKind::TipSpeedRatio => "Tip speed ratio",
+            // not-ui-text: also makes a CSV column name
             SweepKind::AdvanceRatio => "Advance ratio",
+            // not-ui-text: also makes a CSV column name
             SweepKind::RotationRate => "Rotation rate (rpm)",
         }
     }
@@ -57,32 +60,34 @@ impl RotorSweep {
     /// The cases: one per value, in the order given.
     pub fn plan(&self) -> Result<Vec<RotorCase>, String> {
         if self.values.is_empty() || self.values.len() > MAX_CASES {
-            return Err(format!(
-                "A rotor sweep takes 1 to {MAX_CASES} values (it has {}). Enter, for example, 8 values.",
-                self.values.len()
+            return Err(ui_text::tr!(
+                "run_control.rotor_sweep.a_rotor_sweep_takes_1_to",
+                MAX_CASES = MAX_CASES,
+                values = self.values.len()
             ));
         }
         if self.values.iter().any(|v| !(v.is_finite() && *v > 0.0)) {
-            return Err(
-                "Every sweep value must be a positive number. Fix the list and try again.".into(),
-            );
+            return Err(ui_text::tr!("run_control.rotor_sweep.every_sweep_value_must_be_a").into());
         }
         for (i, a) in self.values.iter().enumerate() {
             if self.values[..i].contains(a) {
-                return Err(format!(
-                    "The value {a} appears twice, which would make two identical cases. Remove one."
+                return Err(ui_text::tr!(
+                    "run_control.rotor_sweep.the_value_appears_twice_which_would",
+                    a = a
                 ));
             }
         }
         if !(self.radius_m.is_finite() && self.radius_m > 0.0) {
-            return Err("The rotor radius must be positive. Enter it in metres.".into());
+            return Err(
+                ui_text::tr!("run_control.rotor_sweep.the_rotor_radius_must_be_positive").into(),
+            );
         }
         if self.kind != SweepKind::RotationRate && !(self.fixed.is_finite() && self.fixed > 0.0) {
             return Err(match self.kind {
                 SweepKind::TipSpeedRatio => {
-                    "Enter the freestream speed (m/s, above 0) to hold fixed for a tip speed ratio sweep."
+                    ui_text::tr!("run_control.rotor_sweep.enter_the_freestream_speed_m_s")
                 }
-                _ => "Enter the rotation rate (rpm, above 0) to hold fixed for an advance ratio sweep.",
+                _ => ui_text::tr!("run_control.rotor_sweep.enter_the_rotation_rate_rpm_above"),
             }
             .into());
         }
@@ -123,6 +128,7 @@ fn set_omega(text: &str, omega: f64) -> (String, usize) {
         if t.starts_with("omega") && t.trim_end().ends_with(';') {
             let indent = &line[..line.len() - t.len()];
             let end = if line.ends_with('\n') { "\n" } else { "" };
+            // not-ui-text: OpenFOAM dictionary text
             out.push_str(&format!("{indent}omega       {omega};{end}"));
             count += 1;
         } else {
@@ -142,13 +148,13 @@ pub fn generate(
     let cases = sweep.plan()?;
     let mrf = base_case.join("constant/MRFProperties");
     let text = std::fs::read_to_string(&mrf).map_err(|_| {
-        "The base case has no constant/MRFProperties, so no rotating zone to sweep. Write the base case with a rotor zone in Case Setup, then try again."
-            .to_string()
+        ui_text::tr!("run_control.rotor_sweep.the_base_case_has_no_constant").to_string()
     })?;
     let (_, zones) = set_omega(&text, 1.0);
     if zones != 1 {
-        return Err(format!(
-            "The base case's MRFProperties has {zones} rotation rates; a rotor sweep needs exactly 1. Keep one rotating zone in the base case."
+        return Err(ui_text::tr!(
+            "run_control.rotor_sweep.the_base_case_s_mrfproperties_has",
+            zones = zones
         ));
     }
     let file = SweepFile {
@@ -179,9 +185,9 @@ pub fn generate(
             case.omega_rad_s,
         );
         std::fs::write(&path, text).map_err(|e| {
-            format!(
-                "Could not write the rotation rate ({}). Check the folder is writable.",
-                e.kind()
+            ui_text::tr!(
+                "run_control.rotor_sweep.could_not_write_the_rotation_rate",
+                kind = e.kind()
             )
         })?;
         std::fs::write(
@@ -194,7 +200,12 @@ pub fn generate(
                 case.speed_m_s
             ),
         )
-        .map_err(|e| format!("Could not write rotor_sweep.json ({}).", e.kind()))?;
+        .map_err(|e| {
+            ui_text::tr!(
+                "run_control.rotor_sweep.could_not_write_rotor_sweep_json",
+                kind = e.kind()
+            )
+        })?;
         out.push((dir, case));
     }
     Ok(out)
@@ -244,6 +255,7 @@ pub fn curve(
 /// The curve as a table: the swept value, then thrust, torque, power, CT, CP and figure of merit.
 pub fn curve_csv(kind: SweepKind, points: &[CurvePoint]) -> String {
     let mut s = format!(
+        // not-ui-text: CSV header
         "case,{},thrust_N,torque_Nm,power_W,thrust_coefficient,power_coefficient,figure_of_merit\n",
         kind.label().to_lowercase().replace([' ', '(', ')'], "_")
     );

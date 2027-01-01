@@ -92,8 +92,12 @@ impl LogView {
             .as_ref()
             .and_then(|p| p.file_name())
             .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "the solver log".to_string());
-        self.append(&format!("{RESUMED_MARKER} {name} continues below.\n"));
+            .unwrap_or_else(|| ui_text::tr!("log_view.the_solver_log").to_string());
+        self.append(&ui_text::tr!(
+            "log_view.continues_below",
+            RESUMED_MARKER = RESUMED_MARKER,
+            name = name
+        ));
     }
 
     pub fn path(&self) -> Option<&Path> {
@@ -124,10 +128,7 @@ impl LogView {
                 return;
             }
             Err(e) => {
-                self.error = Some(format!(
-                    "The solver log could not be read ({e}). Close any program that has it \
-                     open; the view tries again every second."
-                ));
+                self.error = Some(ui_text::tr!("log_view.the_solver_log_could_not_be", e = e));
                 return;
             }
         };
@@ -268,7 +269,7 @@ impl LogView {
             .and_then(|p| p.file_name())
             .map(|n| n.to_string_lossy().into_owned());
         let Some(name) = name else {
-            ui.label("No solver log yet — it appears here once a run starts.");
+            ui.label(ui_text::tr!("log_view.no_solver_log_yet_it_appears"));
             return;
         };
         if let Some(error) = &self.error {
@@ -278,31 +279,42 @@ impl LogView {
         if self.last_refresh.is_none() {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label("Loading the solver log…");
+                ui.label(ui_text::tr!("log_view.loading_the_solver_log"));
             });
             return;
         }
         if self.line_count() == 0 {
-            ui.label(format!(
-                "{name} is empty so far — the solver has written nothing yet."
+            ui.label(ui_text::tr!(
+                "log_view.is_empty_so_far_the_solver",
+                name = name
             ));
             return;
         }
-        ui.label(format!("{name} — {} lines", self.line_count()));
+        ui.label(ui_text::tr!(
+            "log_view.lines",
+            name = name,
+            line_count = self.line_count()
+        ));
         ui.horizontal(|ui| {
-            let label = ui.label("Search the log:");
+            let label = ui.label(ui_text::tr!("log_view.search_the_log"));
             ui.add(
                 egui::TextEdit::singleline(&mut self.query)
                     .id(log_search_field_id())
                     .desired_width(240.0),
             )
             .labelled_by(label.id);
-            ui.checkbox(&mut self.only_matching, "Show only matching lines");
+            ui.checkbox(
+                &mut self.only_matching,
+                ui_text::tr!("log_view.show_only_matching_lines"),
+            );
         });
         let query_empty = self.query.trim().is_empty();
         let matches = self.matches().to_vec();
         if !query_empty {
-            ui.label(format!("{} matching lines", matches.len()));
+            ui.label(ui_text::tr!(
+                "log_view.matching_lines",
+                matches = matches.len()
+            ));
         }
         let row_height = ui.text_style_height(&egui::TextStyle::Monospace);
         let filtered = self.only_matching && !query_empty;

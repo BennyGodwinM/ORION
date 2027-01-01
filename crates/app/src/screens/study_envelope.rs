@@ -12,8 +12,9 @@ use study::envelope::{cases, Envelope, GustPoint, LiftModel};
 use study::parameters::format_number;
 use study::{ParameterKind, ParameterSet};
 
+// not-ui-text: section name, matched with options.csv
 pub const HEADING: &str = "Envelope load cases";
-pub const MAKE_LABEL: &str = "Make load cases";
+pub const MAKE_LABEL: ui_text::Text = ui_text::text!("study_envelope.make_label");
 pub const GUST_HINT: &str = "C 130 0.8; D 160 0.6";
 
 /// The form's text fields.
@@ -61,7 +62,7 @@ fn number(name: &str, text: &str) -> Result<f64, String> {
         .parse::<f64>()
         .ok()
         .filter(|v| v.is_finite())
-        .ok_or_else(|| format!("{name} is not a number. Enter {name} as a number."))
+        .ok_or_else(|| ui_text::tr!("study_envelope.is_not_a_number_enter_as", name = name))
 }
 
 /// The gust points of `text` (`C 130 0.8; D 160 0.6`).
@@ -70,15 +71,22 @@ pub fn parse_gust(text: &str) -> Result<Vec<GustPoint>, String> {
     for entry in text.split(';').map(str::trim).filter(|e| !e.is_empty()) {
         let parts: Vec<&str> = entry.split_whitespace().collect();
         let [name, speed, delta] = parts[..] else {
-            return Err(format!(
-                "'{entry}' is not a gust point. Write name, speed and load-factor increment \
-                 separated by spaces, for example {GUST_HINT}."
+            return Err(ui_text::tr!(
+                "study_envelope.is_not_a_gust_point_write",
+                entry = entry,
+                GUST_HINT = GUST_HINT
             ));
         };
         out.push(GustPoint {
             name: name.to_string(),
-            eas_mps: number(&format!("the speed of gust {name}"), speed)?,
-            delta_n: number(&format!("the increment of gust {name}"), delta)?,
+            eas_mps: number(
+                &ui_text::tr!("study_envelope.the_speed_of_gust", name = name),
+                speed,
+            )?,
+            delta_n: number(
+                &ui_text::tr!("study_envelope.the_increment_of_gust", name = name),
+                delta,
+            )?,
         });
     }
     Ok(out)
@@ -94,12 +102,21 @@ impl EnvelopeForm {
             None
         } else {
             Some(LiftModel {
-                wing_loading_pa: number("the wing loading", &self.wing_loading)?,
-                cl_alpha_per_deg: number("the lift-curve slope", &self.cl_alpha)?,
+                wing_loading_pa: number(
+                    ui_text::tr!("study_envelope.the_wing_loading"),
+                    &self.wing_loading,
+                )?,
+                cl_alpha_per_deg: number(
+                    ui_text::tr!("study_envelope.the_lift_curve_slope"),
+                    &self.cl_alpha,
+                )?,
                 alpha_zero_lift_deg: if self.alpha_zero.trim().is_empty() {
                     0.0
                 } else {
-                    number("the zero-lift angle", &self.alpha_zero)?
+                    number(
+                        ui_text::tr!("study_envelope.the_zero_lift_angle"),
+                        &self.alpha_zero,
+                    )?
                 },
             })
         };
@@ -107,11 +124,17 @@ impl EnvelopeForm {
             v_a_mps: number("V_A", &self.v_a)?,
             v_c_mps: number("V_C", &self.v_c)?,
             v_d_mps: number("V_D", &self.v_d)?,
-            n_max: number("the positive load factor", &self.n_max)?,
-            n_min: number("the negative load factor", &self.n_min)?,
+            n_max: number(
+                ui_text::tr!("study_envelope.the_positive_load_factor"),
+                &self.n_max,
+            )?,
+            n_min: number(
+                ui_text::tr!("study_envelope.the_negative_load_factor"),
+                &self.n_min,
+            )?,
             gust: parse_gust(&self.gust)?,
             altitudes_m: parse_values(&self.altitudes)
-                .map_err(|e| format!("The altitudes are not a list: {e}"))?,
+                .map_err(|e| ui_text::tr!("study_envelope.the_altitudes_are_not_a_list", e = e))?,
             lift,
         })
     }
@@ -127,13 +150,19 @@ impl EnvelopeForm {
                 .find(|p| p.kind == kind && p.expression.is_none())
                 .map(|p| p.name.clone())
                 .ok_or_else(|| {
-                    format!("The study has no {what} parameter. Add one under Parameters first.")
+                    ui_text::tr!("study_envelope.the_study_has_no_parameter_add", what = what)
                 })
         };
-        let mach = name_of(ParameterKind::Mach, "Mach number")?;
+        let mach = name_of(
+            ParameterKind::Mach,
+            ui_text::tr!("study_envelope.mach_number"),
+        )?;
         let altitude = name_of(ParameterKind::Altitude, "altitude")?;
         let alpha = match envelope.lift {
-            Some(_) => Some(name_of(ParameterKind::Alpha, "angle of attack")?),
+            Some(_) => Some(name_of(
+                ParameterKind::Alpha,
+                ui_text::tr!("study_envelope.angle_of_attack"),
+            )?),
             None => None,
         };
         let made = cases(&envelope)?;
@@ -167,11 +196,9 @@ impl EnvelopeForm {
         let header = egui::CollapsingHeader::new(HEADING).default_open(false);
         let header = view.collapsing(crate::screens::study_parameters::PANEL, HEADING, header)?;
         header.show_remembered(ui, "study_envelope/envelope", |ui| {
-            ui.label(
-                "Enter the design speeds as equivalent airspeed in m/s and the altitudes in \
-                     metres. Each corner point of the manoeuvre and gust envelopes becomes a \
-                     case at each altitude.",
-            );
+            ui.label(ui_text::tr!(
+                "study_envelope.enter_the_design_speeds_as_equivalent"
+            ));
             let field = |ui: &mut Ui, label: &str, text: &mut String, hint: &str, w: f32| {
                 let l = ui.label(label);
                 ui.add(
@@ -185,35 +212,72 @@ impl EnvelopeForm {
                 field(ui, "V_A (m/s)", &mut self.v_a, "90", 60.0);
                 field(ui, "V_C (m/s)", &mut self.v_c, "130", 60.0);
                 field(ui, "V_D (m/s)", &mut self.v_d, "160", 60.0);
-                field(ui, "Positive load factor", &mut self.n_max, "2.5", 50.0);
-                field(ui, "Negative load factor", &mut self.n_min, "-1", 50.0);
-            });
-            ui.horizontal_wrapped(|ui| {
-                field(ui, "Gust points", &mut self.gust, GUST_HINT, 220.0);
-                field(ui, "Altitudes (m)", &mut self.altitudes, "0, 9000", 120.0);
+                field(
+                    ui,
+                    ui_text::tr!("study_envelope.positive_load_factor"),
+                    &mut self.n_max,
+                    "2.5",
+                    50.0,
+                );
+                field(
+                    ui,
+                    ui_text::tr!("study_envelope.negative_load_factor"),
+                    &mut self.n_min,
+                    "-1",
+                    50.0,
+                );
             });
             ui.horizontal_wrapped(|ui| {
                 field(
                     ui,
-                    "Wing loading (Pa, optional)",
+                    ui_text::tr!("study_envelope.gust_points"),
+                    &mut self.gust,
+                    GUST_HINT,
+                    220.0,
+                );
+                field(
+                    ui,
+                    ui_text::tr!("study_envelope.altitudes_m"),
+                    &mut self.altitudes,
+                    "0, 9000",
+                    120.0,
+                );
+            });
+            ui.horizontal_wrapped(|ui| {
+                field(
+                    ui,
+                    ui_text::tr!("study_envelope.wing_loading_pa_optional"),
                     &mut self.wing_loading,
                     "3000",
                     60.0,
                 );
-                field(ui, "Lift slope (per deg)", &mut self.cl_alpha, "0.1", 50.0);
-                field(ui, "Zero-lift angle (deg)", &mut self.alpha_zero, "0", 50.0);
+                field(
+                    ui,
+                    ui_text::tr!("study_envelope.lift_slope_per_deg"),
+                    &mut self.cl_alpha,
+                    "0.1",
+                    50.0,
+                );
+                field(
+                    ui,
+                    ui_text::tr!("study_envelope.zero_lift_angle_deg"),
+                    &mut self.alpha_zero,
+                    "0",
+                    50.0,
+                );
             });
             if ui
                 .button(MAKE_LABEL)
-                .on_hover_text("Replace the list of cases with the envelope's corner points")
+                .on_hover_text(ui_text::tr!(
+                    "study_envelope.replace_the_list_of_cases_with"
+                ))
                 .clicked()
             {
                 match self.make(set) {
                     Ok(m) => {
-                        self.note = Some(Ok(format!(
-                            "Made {} from the envelope. Check the cases below, then run \
-                                 the study.",
-                            crate::screens::study_matrix::cases_text(m.0.len())
+                        self.note = Some(Ok(ui_text::tr!(
+                            "study_envelope.made_from_the_envelope_check_the",
+                            m = crate::screens::study_matrix::cases_text(m.0.len())
                         )));
                         made = Some(m);
                     }

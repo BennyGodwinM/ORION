@@ -1,0 +1,3 @@
+it_is_open_in_another_orion = "it is open in another ORION window (process {pid})"
+it_is_open_in_another_orion_2 = "it is open in another ORION window"
+the_project_s_lock_file_kept = "the project's lock file kept disappearing while it was being taken; another ORION window may be opening or closing this project, so try again in a moment"

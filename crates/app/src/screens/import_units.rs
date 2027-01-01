@@ -87,20 +87,26 @@ pub fn size_warning(largest_m: f64, unit: Units) -> Option<String> {
         (0.01..=100.0).contains(&m)
     });
     let size = if largest_m > MAX_PLAUSIBLE_M {
-        format!("{:.3} km", largest_m / 1000.0)
+        ui_text::tr!(
+            "import_units.km",
+            largest_m = format!("{:.3}", largest_m / 1000.0)
+        )
     } else {
         format!("{largest_m:.3e} m")
     };
     let fix = match plausible {
-        Some(u) => format!(
-            " If it was drawn in {u}, import it again with File unit \"{u}\" (it would be {:.3} m).",
-            raw * scale_factor(u, Units::Meters)
+        Some(u) => ui_text::tr!(
+            "import_units.if_it_was_drawn_in_import",
+            u = u,
+            u2 = format!("{:.3}", raw * scale_factor(u, Units::Meters))
         ),
-        None => " Check the file's unit and import it again with the right File unit.".to_string(),
+        None => ui_text::tr!("import_units.check_the_file_s_unit_and").to_string(),
     };
-    Some(format!(
-        "Check the unit: read as {unit}, this part is {size} across, which is not a plausible \
-         part size (1 micrometre to 1 km).{fix}"
+    Some(ui_text::tr!(
+        "import_units.check_the_unit_read_as_this",
+        unit = unit,
+        size = size,
+        fix = fix
     ))
 }
 

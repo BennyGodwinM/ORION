@@ -51,7 +51,7 @@ use wsl2_bridge::{Backend, BackendError, OpenFoamInstallation};
 /// sweep file names the folder, so the name is enough to find it.
 fn short_name(path: &Path) -> String {
     path.file_name().map_or_else(
-        || "the folder".to_string(),
+        || ui_text::tr!("run_control.sweep.the_folder").to_string(),
         |n| n.to_string_lossy().into_owned(),
     )
 }
@@ -125,12 +125,15 @@ fn flow_value(name: &str, value: &toml::Value) -> Result<f64, String> {
         return Ok(number);
     }
     let fix = if name == "inlet_speed" {
-        "Give it a speed in m/s greater than 0"
+        ui_text::tr!("run_control.sweep.give_it_a_speed_in_m")
     } else {
-        "Give it an angle in degrees between -90 and 90 (exclusive)"
+        ui_text::tr!("run_control.sweep.give_it_an_angle_in_degrees")
     };
-    Err(format!(
-        "sets '{name}' to {value}, which is not valid. {fix}"
+    Err(ui_text::tr!(
+        "run_control.sweep.sets_to_which_is_not_valid",
+        name = name,
+        value = value,
+        fix = fix
     ))
 }
 
@@ -189,19 +192,17 @@ pub const PROJECT_FILE_SUFFIX: &str = project_store::project_file::PROJECT_FILE_
 /// and names the problem and the next action.
 pub fn parse_sweep_file(path: &Path) -> Result<SweepFile, SweepError> {
     let text = std::fs::read_to_string(path).map_err(|_| {
-        SweepError("sweep file not found. Check the path and try again.".to_string())
+        SweepError(ui_text::tr!("run_control.sweep.sweep_file_not_found_check_the").to_string())
     })?;
     let raw: RawSweepFile = toml::from_str(&text).map_err(|e| {
-        SweepError(format!(
-            "sweep file is invalid: {}. Fix the sweep file and try again.",
-            e.message().trim_end_matches('.')
+        SweepError(ui_text::tr!(
+            "run_control.sweep.sweep_file_is_invalid_fix_the",
+            trim_end_matches = e.message().trim_end_matches('.')
         ))
     })?;
     if raw.concurrency == 0 {
         return Err(SweepError(
-            "sweep file is invalid: concurrency must be at least 1. Set concurrency to 1 or \
-             more and try again."
-                .to_string(),
+            ui_text::tr!("run_control.sweep.sweep_file_is_invalid_concurrency_must").to_string(),
         ));
     }
     let case_timeout = match &raw.case_timeout_minutes {
@@ -216,10 +217,9 @@ pub fn parse_sweep_file(path: &Path) -> Result<SweepFile, SweepError> {
             .and_then(|m| Duration::try_from_secs_f64(m * 60.0).ok())
             .filter(|d| !d.is_zero());
             Some(minutes.ok_or_else(|| {
-                SweepError(format!(
-                    "sweep file is invalid: case_timeout_minutes is {value}, which is not a \
-                     positive number of minutes. Give it a number greater than 0, or remove it \
-                     for no time limit, then try again."
+                SweepError(ui_text::tr!(
+                    "run_control.sweep.sweep_file_is_invalid_case_timeout",
+                    value = value
                 ))
             })?)
         }
@@ -234,10 +234,9 @@ pub fn parse_sweep_file(path: &Path) -> Result<SweepFile, SweepError> {
             }
             .filter(|g| g.is_finite() && (0.1..=100_000.0).contains(g));
             Some(gb.map(|g| (g * 1_000_000_000.0) as u64).ok_or_else(|| {
-                SweepError(format!(
-                    "sweep file is invalid: memory_cap_gb is {value}, which is not a number of \
-                     GB of 0.1 or more. Give it the memory each case's solver may use, or \
-                     remove it for no cap, then try again."
+                SweepError(ui_text::tr!(
+                    "run_control.sweep.sweep_file_is_invalid_memory_cap",
+                    value = value
                 ))
             })?)
         }
@@ -247,43 +246,43 @@ pub fn parse_sweep_file(path: &Path) -> Result<SweepFile, SweepError> {
         Some(value) => match value {
             toml::Value::Integer(i) if *i >= 1 && *i <= MAX_CORES_PER_CASE => *i as u32,
             _ => {
-                return Err(SweepError(format!(
-                    "sweep file is invalid: cores_per_case is {value}, which is not a whole \
-                     number from 1 to {MAX_CORES_PER_CASE}. Give it the number of cores each \
-                     case should use, or remove it to run each case on one core, then try again."
+                return Err(SweepError(ui_text::tr!(
+                    "run_control.sweep.sweep_file_is_invalid_cores_per",
+                    value = value,
+                    MAX_CORES_PER_CASE = MAX_CORES_PER_CASE
                 )))
             }
         },
     };
     if raw.combinations.is_empty() {
         return Err(SweepError(
-            "sweep file is invalid: it lists no [[combinations]]. Add at least one combination \
-             and try again."
-                .to_string(),
+            ui_text::tr!("run_control.sweep.sweep_file_is_invalid_it_lists").to_string(),
         ));
     }
     for (i, combination) in raw.combinations.iter().enumerate() {
         for (name, value) in combination {
             if !SWEEP_PARAMETERS.iter().any(|p| p.name == name) && !is_flow_parameter(name) {
-                return Err(SweepError(format!(
-                    "sweep file is invalid: combination {} sets unknown parameter '{name}'. Use \
-                     only {}, then try again.",
-                    i + 1,
-                    parameter_names()
+                return Err(SweepError(ui_text::tr!(
+                    "run_control.sweep.sweep_file_is_invalid_combination_sets",
+                    i = i + 1,
+                    name = name,
+                    parameter_names = parameter_names()
                 )));
             }
             if is_flow_parameter(name) {
                 if let Err(problem) = flow_value(name, value) {
-                    return Err(SweepError(format!(
-                        "sweep file is invalid: combination {} {problem}, then try again.",
-                        i + 1
+                    return Err(SweepError(ui_text::tr!(
+                        "run_control.sweep.sweep_file_is_invalid_combination_then",
+                        i = i + 1,
+                        problem = problem
                     )));
                 }
             } else if parameter_value(value).is_none() {
-                return Err(SweepError(format!(
-                    "sweep file is invalid: combination {} sets '{name}' to {value}, which is \
-                     not a positive number. Give it a number greater than 0, then try again.",
-                    i + 1
+                return Err(SweepError(ui_text::tr!(
+                    "run_control.sweep.sweep_file_is_invalid_combination_sets_2",
+                    i = i + 1,
+                    name = name,
+                    value = value
                 )));
             }
         }
@@ -308,19 +307,19 @@ pub fn parse_sweep_file(path: &Path) -> Result<SweepFile, SweepError> {
         .and_then(|n| n.to_str())
         .and_then(project_store::project_file::project_name_from_file_name)
         .ok_or_else(|| {
-            SweepError(format!(
-                "sweep file is invalid: project '{}' is not a ORION project file. Set \
-                 project to the project's {PROJECT_FILE_SUFFIX} file, then try again.",
-                short_name(&project)
+            SweepError(ui_text::tr!(
+                "run_control.sweep.sweep_file_is_invalid_project_is",
+                project = short_name(&project),
+                PROJECT_FILE_SUFFIX = PROJECT_FILE_SUFFIX
             ))
         })?
         .to_string();
     let project_dir = project.parent().map(Path::to_path_buf).unwrap_or_default();
     if !project_dir.is_dir() {
-        return Err(SweepError(format!(
-            "sweep file is invalid: the project folder '{}' does not exist. Set project to an \
-             existing project's {PROJECT_FILE_SUFFIX} file, then try again.",
-            short_name(&project_dir)
+        return Err(SweepError(ui_text::tr!(
+            "run_control.sweep.sweep_file_is_invalid_the_project",
+            project_dir = short_name(&project_dir),
+            PROJECT_FILE_SUFFIX = PROJECT_FILE_SUFFIX
         )));
     }
     Ok(SweepFile {
@@ -452,8 +451,9 @@ fn apply_flow_parameters(variant_dir: &Path, combination: &toml::Table) -> Resul
             .map(|v| flow_value(name, v))
             .transpose()
             .map_err(|problem| {
-                SweepError(format!(
-                    "the sweep {problem}. Fix the sweep file and try again."
+                SweepError(ui_text::tr!(
+                    "run_control.sweep.the_sweep_fix_the_sweep_file",
+                    problem = problem
                 ))
             })
     };
@@ -462,20 +462,16 @@ fn apply_flow_parameters(variant_dir: &Path, combination: &toml::Table) -> Resul
         return Ok(());
     }
     let write_error = |file: &str, e: std::io::Error| {
-        SweepError(format!(
-            "could not write {file} in '{}' ({e}). Check the folder is writable and try again.",
-            short_name(variant_dir)
+        SweepError(ui_text::tr!(
+            "run_control.sweep.could_not_write_in_check_the",
+            file = file,
+            variant_dir = short_name(variant_dir),
+            e = e
         ))
     };
     let u_path = variant_dir.join("0/U");
-    let missing_u = || {
-        SweepError(
-            "the base case's 0/U has no uniform inflow velocity (internalField uniform (x y z)) \
-             for the sweep parameters alpha_deg, beta_deg and inlet_speed. Write the base case \
-             from Case Setup first, then try again."
-                .to_string(),
-        )
-    };
+    let missing_u =
+        || SweepError(ui_text::tr!("run_control.sweep.the_base_case_s_0_u").to_string());
     let u_text = std::fs::read_to_string(&u_path).map_err(|_| missing_u())?;
     let base = u_text
         .lines()
@@ -485,10 +481,7 @@ fn apply_flow_parameters(variant_dir: &Path, combination: &toml::Table) -> Resul
     let base_speed = base.iter().map(|c| c * c).sum::<f64>().sqrt();
     if !base.iter().all(|c| c.is_finite()) || base_speed <= 0.0 {
         return Err(SweepError(
-            "the base case's 0/U has a zero inflow velocity, so the sweep cannot tell its angles \
-             or speed. Set the inlet speed in Case Setup and write the base case again, or give \
-             the combination both alpha_deg and inlet_speed."
-                .to_string(),
+            ui_text::tr!("run_control.sweep.the_base_case_s_0_u_2").to_string(),
         ));
     }
     let base_alpha = base[2].atan2(base[0]).to_degrees();
@@ -531,10 +524,10 @@ fn apply_flow_parameters(variant_dir: &Path, combination: &toml::Table) -> Resul
             continue;
         }
         let missing = |key: &str| {
-            SweepError(format!(
-                "the base case's forceCoeffs object '{name}' has no '{key}' entry for the sweep \
-                 parameters alpha_deg, beta_deg and inlet_speed. Write the base case from Case \
-                 Setup first (with force and moment monitoring on), then try again."
+            SweepError(ui_text::tr!(
+                "run_control.sweep.the_base_case_s_forcecoeffs_object",
+                name = name,
+                key = key
             ))
         };
         let mut new_body = body.to_string();
@@ -565,15 +558,16 @@ pub fn apply_combination(variant_dir: &Path, combination: &toml::Table) -> Resul
             .iter()
             .find(|p| p.name == name)
             .ok_or_else(|| {
-                SweepError(format!(
-                    "unknown sweep parameter '{name}'. Use only {}, then try again.",
-                    parameter_names()
+                SweepError(ui_text::tr!(
+                    "run_control.sweep.unknown_sweep_parameter_use_only_then",
+                    name = name,
+                    parameter_names = parameter_names()
                 ))
             })?;
         let value = parameter_value(value).ok_or_else(|| {
-            SweepError(format!(
-                "sweep parameter '{name}' is not a positive number. Fix the sweep file and try \
-                 again."
+            SweepError(ui_text::tr!(
+                "run_control.sweep.sweep_parameter_is_not_a_positive",
+                name = name
             ))
         })?;
         let mut applied = false;
@@ -583,26 +577,29 @@ pub fn apply_combination(variant_dir: &Path, combination: &toml::Table) -> Resul
                 continue;
             };
             let updated = set_top_level_entry(&text, keyword, &value).ok_or_else(|| {
-                SweepError(format!(
-                    "the base case's {dictionary} has no '{keyword}' entry for sweep parameter \
-                     '{name}'. Add '{keyword}' to the base case's {dictionary}, then try again."
+                SweepError(ui_text::tr!(
+                    "run_control.sweep.the_base_case_s_has_no",
+                    dictionary = dictionary,
+                    keyword = keyword,
+                    name = name
                 ))
             })?;
             std::fs::write(&path, updated).map_err(|e| {
-                SweepError(format!(
-                    "could not write {dictionary} in '{}' ({e}). Check the folder is writable \
-                     and try again.",
-                    short_name(variant_dir)
+                SweepError(ui_text::tr!(
+                    "run_control.sweep.could_not_write_in_check_the_2",
+                    dictionary = dictionary,
+                    variant_dir = short_name(variant_dir),
+                    e = e
                 ))
             })?;
             applied = true;
         }
         if !applied {
             let files: Vec<&str> = parameter.targets.iter().map(|(d, _)| *d).collect();
-            return Err(SweepError(format!(
-                "the base case has no {} for sweep parameter '{name}'. Write the base case from \
-                 Case Setup first, then try again.",
-                files.join(" or ")
+            return Err(SweepError(ui_text::tr!(
+                "run_control.sweep.the_base_case_has_no_for",
+                files = files.join(" or "),
+                name = name
             )));
         }
     }
@@ -623,23 +620,22 @@ pub fn generate_case_variants(
         return Err(SweepError(reason));
     }
     if !sweep.base_case.is_dir() {
-        return Err(SweepError(format!(
-            "the base case folder '{}' does not exist. Check the base case path and try again.",
-            short_name(&sweep.base_case)
+        return Err(SweepError(ui_text::tr!(
+            "run_control.sweep.the_base_case_folder_does_not",
+            base_case = short_name(&sweep.base_case)
         )));
     }
     if output_dir.exists() {
-        return Err(SweepError(format!(
-            "the case variants folder '{}' already exists from an earlier sweep. Move or delete \
-             it, then run the sweep again.",
-            short_name(output_dir)
+        return Err(SweepError(ui_text::tr!(
+            "run_control.sweep.the_case_variants_folder_already_exists",
+            output_dir = short_name(output_dir)
         )));
     }
     let io_error = |e: std::io::Error| {
-        SweepError(format!(
-            "could not create the case variants in '{}' ({e}). Check the folder is writable \
-             and try again.",
-            short_name(output_dir)
+        SweepError(ui_text::tr!(
+            "run_control.sweep.could_not_create_the_case_variants",
+            output_dir = short_name(output_dir),
+            e = e
         ))
     };
     std::fs::create_dir_all(output_dir).map_err(io_error)?;
@@ -708,11 +704,12 @@ pub fn preflight_failure(case_dir: &Path) -> Option<String> {
     let first = problems.first()?;
     let more = match problems.len() {
         1 => String::new(),
-        n => format!(" ({} more problem(s) after this one)", n - 1),
+        n => ui_text::tr!("run_control.sweep.more_problem_s_after_this_one", n = n - 1),
     };
-    Some(format!(
-        "the case cannot run yet: {}{more}. Fix it, then run the case again.",
-        first.message.trim_end_matches('.')
+    Some(ui_text::tr!(
+        "run_control.sweep.the_case_cannot_run_yet_fix",
+        trim_end_matches = first.message.trim_end_matches('.'),
+        more = more
     ))
 }
 
@@ -754,9 +751,9 @@ const WATCHDOG_INTERVAL: Duration = Duration::from_millis(50);
 fn minutes_text(timeout: Option<Duration>) -> String {
     let minutes = timeout.map(|t| t.as_secs_f64() / 60.0).unwrap_or_default();
     if minutes == 1.0 {
-        "1 minute".to_string()
+        ui_text::tr!("run_control.sweep.n_1_minute").to_string()
     } else {
-        format!("{minutes} minutes")
+        ui_text::tr!("run_control.sweep.minutes", minutes = minutes)
     }
 }
 
@@ -773,17 +770,20 @@ fn meshing_stage(mesh_log: &Path) -> Option<String> {
 /// The failure text of a stopped case: the cause, what it was doing, and the next action.
 fn stop_text(stop: CaseStop, doing: &str, timeout: Option<Duration>) -> String {
     match stop {
-        CaseStop::TimedOut => format!(
-            "timed out after {} {doing} and was stopped; check the case, or raise \
-             case_timeout_minutes in the sweep file, then run it again",
-            minutes_text(timeout)
+        CaseStop::TimedOut => ui_text::tr!(
+            "run_control.sweep.timed_out_after_and_was_stopped",
+            timeout = minutes_text(timeout),
+            doing = doing
         ),
         CaseStop::Cancelled => {
-            format!("cancelled by Ctrl+C {doing} and was stopped; run the sweep again to finish it")
+            ui_text::tr!(
+                "run_control.sweep.cancelled_by_ctrl_c_and_was",
+                doing = doing
+            )
         }
-        CaseStop::NotStarted => "not started: the sweep was cancelled by Ctrl+C; run the sweep \
-                                 again to finish it"
-            .to_string(),
+        CaseStop::NotStarted => {
+            ui_text::tr!("run_control.sweep.not_started_the_sweep_was_cancelled").to_string()
+        }
     }
 }
 
@@ -864,7 +864,10 @@ pub const SWEEP_POLL_INTERVAL: Duration = Duration::from_millis(20);
 fn start_error_text(error: &BackendError) -> String {
     match error {
         BackendError::Unreachable { distribution } => {
-            format!("WSL2 distribution '{distribution}' could not be reached")
+            ui_text::tr!(
+                "run_control.sweep.wsl2_distribution_could_not_be_reached",
+                distribution = distribution
+            )
         }
         BackendError::ProcessError(message) => message.clone(),
     }
@@ -933,10 +936,13 @@ pub(crate) fn run_one_case(
     if let Some(why) = stopped() {
         let doing = match &mesh_log {
             Some(path) => match meshing_stage(path) {
-                Some(stage) => format!("while meshing with {stage} (see mesh.log)"),
-                None => "while meshing (see mesh.log)".to_string(),
+                Some(stage) => ui_text::tr!(
+                    "run_control.sweep.while_meshing_with_see_mesh_log",
+                    stage = stage
+                ),
+                None => ui_text::tr!("run_control.sweep.while_meshing_see_mesh_log").to_string(),
             },
-            None => "before its solver started".to_string(),
+            None => ui_text::tr!("run_control.sweep.before_its_solver_started").to_string(),
         };
         outcome.mesh_log_path = mesh_log;
         outcome.stopped = Some(why);
@@ -962,7 +968,7 @@ pub(crate) fn run_one_case(
     // logged and does not stop the case.
     if let Some((project_dir, name)) = &control.inputs_store {
         let captured = project_store::snapshots::SnapshotStore::open(project_dir, name)
-            .map_err(|e| format!("the project's store could not be opened ({e})"))
+            .map_err(|e| ui_text::tr!("run_control.sweep.the_project_s_store_could_not", e = e))
             .and_then(|store| crate::run_inputs::capture(&store, &outcome.dir, None));
         match captured {
             Ok(inputs) => outcome.inputs = Some(inputs),
@@ -1020,7 +1026,11 @@ pub(crate) fn run_one_case(
         RunStatus::Finished => outcome.failed = false,
         _ => match stopped() {
             Some(why) => {
-                let mut text = stop_text(why, "while solving (see run.log)", control.case_timeout);
+                let mut text = stop_text(
+                    why,
+                    ui_text::tr!("run_control.sweep.while_solving_see_run_log"),
+                    control.case_timeout,
+                );
                 if let Some(problem) = stop_problem {
                     text.push_str(&format!("; {problem}"));
                 }
@@ -1032,26 +1042,28 @@ pub(crate) fn run_one_case(
                     // RUN-13: the guard's reason, and what was kept (the session's stop note).
                     (Some(reason), _) => match &session.stop_note {
                         Some(note) => note.clone(),
-                        None => format!(
-                            "stopped by the divergence guard: {reason}; change the case \
-                             (smaller time step, more robust schemes), then run it again"
+                        None => ui_text::tr!(
+                            "run_control.sweep.stopped_by_the_divergence_guard_change",
+                            reason = reason
                         ),
                     },
                     // RUN-11: stopped with a final write at the wall-time limit.
-                    (None, Some(limit)) => format!(
-                        "reached its wall-time limit of {limit} and was stopped with a final \
-                         write (see run.log); raise the limit, then run it again to continue"
+                    (None, Some(limit)) => ui_text::tr!(
+                        "run_control.sweep.reached_its_wall_time_limit_of",
+                        limit = limit
                     ),
-                    (None, None) if session.memory_limit_reached.is_some() => format!(
-                        "reached its memory cap ({}) and was stopped with a final write (see \
-                         run.log); raise the cap or use more cores, then run it again",
-                        session.memory_limit_reached.clone().unwrap_or_default()
+                    (None, None) if session.memory_limit_reached.is_some() => ui_text::tr!(
+                        "run_control.sweep.reached_its_memory_cap_and_was",
+                        memory_limit_reached =
+                            session.memory_limit_reached.clone().unwrap_or_default()
                     ),
                     (None, None) => session
                         .failure
                         .as_ref()
                         .map(|f| f.to_string())
-                        .unwrap_or_else(|| "the run stopped".to_string()),
+                        .unwrap_or_else(|| {
+                            ui_text::tr!("run_control.sweep.the_run_stopped").to_string()
+                        }),
                 });
             }
         },

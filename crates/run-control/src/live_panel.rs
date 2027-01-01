@@ -83,13 +83,16 @@ impl LiveValues {
     /// Clock time 0:00:14`. A value the solver does not print reads "n/a (steady)" or "—".
     pub fn panel_text(&self) -> String {
         let time = self.time.as_deref().unwrap_or("—");
-        let delta_t = self
-            .delta_t
-            .map_or_else(|| "n/a (steady)".to_string(), |v| format!("{v}"));
+        let delta_t = self.delta_t.map_or_else(
+            || ui_text::tr!("run_control.live_panel.n_a_steady").to_string(),
+            |v| format!("{v}"),
+        );
         let courant = match (self.courant_mean, self.courant_max) {
-            (Some(mean), Some(max)) => format!("mean {mean}, max {max}"),
-            (Some(mean), None) => format!("mean {mean}"),
-            _ => "n/a (steady)".to_string(),
+            (Some(mean), Some(max)) => {
+                ui_text::tr!("run_control.live_panel.mean_max", mean = mean, max = max)
+            }
+            (Some(mean), None) => ui_text::tr!("run_control.live_panel.mean", mean = mean),
+            _ => ui_text::tr!("run_control.live_panel.n_a_steady").to_string(),
         };
         let clock = self.clock_time_s.map_or_else(
             || "—".to_string(),
@@ -98,7 +101,13 @@ impl LiveValues {
                 format!("{}:{:02}:{:02}", s / 3600, (s % 3600) / 60, s % 60)
             },
         );
-        format!("Time {time} · Time step {delta_t} · Courant {courant} · Clock time {clock}")
+        ui_text::tr!(
+            "run_control.live_panel.time_time_step_courant_clock_time",
+            time = time,
+            delta_t = delta_t,
+            courant = courant,
+            clock = clock
+        )
     }
 }
 

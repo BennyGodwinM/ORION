@@ -67,6 +67,7 @@ impl PulseSpec {
     /// The inviscid perfect gas of this case, as ADV-03's shared gas model.
     pub fn gas(&self) -> GasModel {
         GasModel::perfect_gas(
+            // not-ui-text: gas model name, saved with the case
             "inviscid perfect gas (acoustic pulse)",
             self.mol_weight,
             self.cp(),
@@ -101,9 +102,7 @@ impl PulseSpec {
         let pos = |v: f64| v > 0.0 && v.is_finite();
         if !pos(self.length_m) || self.cells < 50 {
             out.push(
-                "The tube needs a positive length and at least 50 cells. Enter, for \
-                      example, 1 m and 1000 cells."
-                    .into(),
+                ui_text::tr!("case_writer.acoustic_pulse.the_tube_needs_a_positive_length").into(),
             );
         }
         if !pos(self.pressure_pa)
@@ -112,36 +111,31 @@ impl PulseSpec {
             || self.gamma <= 1.0
         {
             out.push(
-                "Pressure and temperature must be positive and gamma above 1. Enter, for \
-                      air, 101325 Pa, 300 K and 1.4."
-                    .into(),
+                ui_text::tr!(
+                    "case_writer.acoustic_pulse.pressure_and_temperature_must_be_positive"
+                )
+                .into(),
             );
         }
         if !pos(self.amplitude_pa) || self.amplitude_pa > 0.01 * self.pressure_pa {
-            out.push(format!(
-                "Pulse amplitude {} Pa must be positive and at most 1 percent of the pressure \
-                 (acoustic). Enter, for example, 100 Pa.",
-                self.amplitude_pa
+            out.push(ui_text::tr!(
+                "case_writer.acoustic_pulse.pulse_amplitude_pa_must_be_positive",
+                amplitude_pa = self.amplitude_pa
             ));
         }
         let dx = self.length_m / self.cells.max(1) as f64;
         if !pos(self.width_m) || self.width_m < 8.0 * dx {
-            out.push(format!(
-                "Pulse half-width {} m must span at least 8 cells ({:.4} m). Widen the pulse or \
-                 add cells.",
-                self.width_m,
-                8.0 * dx
+            out.push(ui_text::tr!(
+                "case_writer.acoustic_pulse.pulse_half_width_m_must_span",
+                width_m = self.width_m,
+                dx = format!("{:.4}", 8.0 * dx)
             ));
         }
         if !(self.centre_m - 3.0 * self.width_m > 0.0
             && self.centre_m + 3.0 * self.width_m < self.probe_m
             && self.probe_m + 3.0 * self.width_m < self.length_m)
         {
-            out.push(
-                "Place the pulse at least 3 half-widths from the inlet, the probe 3 \
-                      half-widths past the pulse and 3 before the outlet."
-                    .into(),
-            );
+            out.push(ui_text::tr!("case_writer.acoustic_pulse.place_the_pulse_at_least_3").into());
         }
         out
     }
@@ -170,13 +164,20 @@ fn write(dir: &Path, rel: &str, class: &str, body: &str) -> Result<(), String> {
         .unwrap_or_default();
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| {
-            format!(
-                "Could not create the folder for {rel} ({e}). Choose a folder you can write to."
+            ui_text::tr!(
+                "case_writer.acoustic_pulse.could_not_create_the_folder_for",
+                rel = rel,
+                e = e
             )
         })?;
     }
-    std::fs::write(&path, format!("{}{body}", header(class, &object)))
-        .map_err(|e| format!("Could not write {rel} ({e}). Choose a folder you can write to."))
+    std::fs::write(&path, format!("{}{body}", header(class, &object))).map_err(|e| {
+        ui_text::tr!(
+            "case_writer.acoustic_pulse.could_not_write_choose_a_folder",
+            rel = rel,
+            e = e
+        )
+    })
 }
 
 /// Writes the case into `dir` (created if missing). Refuses invalid input, writing nothing.
@@ -262,6 +263,7 @@ pub fn write_pulse_case(dir: &Path, spec: &PulseSpec) -> Result<(), Vec<String>>
     let centres: Vec<f64> = (0..n).map(|i| (i as f64 + 0.5) * dx).collect();
     let init: Vec<(f64, f64, f64)> = centres.iter().map(|&x| spec.initial(x)).collect();
     let list = |f: &dyn Fn(&(f64, f64, f64)) -> String, kind: &str| {
+        // not-ui-text: OpenFOAM field file
         let mut s = format!("nonuniform List<{kind}>\n{n}\n(\n");
         for v in &init {
             s.push_str(&f(v));
@@ -329,14 +331,15 @@ pub struct ReflectionReport {
 pub fn reflection_report(dir: &Path, spec: &PulseSpec) -> Result<ReflectionReport, String> {
     let path = dir.join("postProcessing/probes/0/p");
     let text = std::fs::read_to_string(&path).map_err(|e| {
-        format!(
-            "Could not read postProcessing/probes/0/p ({e}). Run rhoCentralFoam in the case first."
+        ui_text::tr!(
+            "case_writer.acoustic_pulse.could_not_read_postprocessing_probes_0",
+            e = e
         )
     })?;
     let history = post_processing::probes::parse_probes("p", &text)?;
-    let signal = history
-        .signal(0, None)
-        .ok_or("The probes file has no pressure probe. Write the case again with ORION.")?;
+    let signal = history.signal(0, None).ok_or(ui_text::tr!(
+        "case_writer.acoustic_pulse.the_probes_file_has_no_pressure"
+    ))?;
     let split = 0.5 * (spec.incident_arrival_s() + spec.reflection_arrival_s());
     let (mut inc, mut inc_t, mut refl) = (0.0_f64, 0.0, 0.0_f64);
     for (t, p) in history.times.iter().zip(&signal) {
@@ -351,14 +354,13 @@ pub fn reflection_report(dir: &Path, spec: &PulseSpec) -> Result<ReflectionRepor
         }
     }
     if history.times.last().copied().unwrap_or(0.0) < spec.reflection_arrival_s() {
-        return Err(
-            "The run stopped before the reflection reached the probe. Let rhoCentralFoam \
-                    run to the end time."
-                .into(),
-        );
+        return Err(ui_text::tr!(
+            "case_writer.acoustic_pulse.the_run_stopped_before_the_reflection"
+        )
+        .into());
     }
     if inc <= 0.0 {
-        return Err("The probe saw no pulse. Check the case's initial fields.".into());
+        return Err(ui_text::tr!("case_writer.acoustic_pulse.the_probe_saw_no_pulse_check").into());
     }
     Ok(ReflectionReport {
         incident_pa: inc,

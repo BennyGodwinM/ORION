@@ -28,12 +28,13 @@ impl BuiltInLayout {
 
     pub fn label(self) -> &'static str {
         match self {
-            BuiltInLayout::Setup => "Setup",
-            BuiltInLayout::Meshing => "Meshing",
-            BuiltInLayout::Monitoring => "Monitoring",
+            BuiltInLayout::Setup => ui_text::tr!("gui.layouts.setup"),
+            BuiltInLayout::Meshing => ui_text::tr!("gui.layouts.meshing"),
+            BuiltInLayout::Monitoring => ui_text::tr!("gui.layouts.monitoring"),
         }
     }
 
+    // not-ui-text-block: dock tab names saved in the layout
     /// The layout's panels. Each holds every dock panel exactly once.
     pub fn dock_state(self) -> DockState<String> {
         match self {
@@ -133,9 +134,9 @@ pub enum PanelState {
 impl PanelState {
     pub fn label(self) -> &'static str {
         match self {
-            PanelState::Docked => "Docked",
-            PanelState::Floating => "Floating",
-            PanelState::Hidden => "Hidden",
+            PanelState::Docked => ui_text::tr!("gui.layouts.docked"),
+            PanelState::Floating => ui_text::tr!("gui.layouts.floating"),
+            PanelState::Hidden => ui_text::tr!("gui.layouts.hidden"),
         }
     }
 }
@@ -192,21 +193,22 @@ pub fn save_named(
 ) -> Result<(), String> {
     let name = name.trim();
     if name.is_empty() {
-        return Err("Enter a layout name.".to_string());
+        return Err(ui_text::tr!("gui.layouts.enter_a_layout_name").to_string());
     }
     if name.chars().count() > 40 {
-        return Err("Layout names are at most 40 characters. Enter a shorter name.".to_string());
+        return Err(ui_text::tr!("gui.layouts.layout_names_are_at_most_40").to_string());
     }
     let Some(layout) = layout_json(current) else {
-        return Err("The current layout could not be saved. Try View > Reset Layout.".to_string());
+        return Err(ui_text::tr!("gui.layouts.the_current_layout_could_not_be").to_string());
     };
     if let Some(existing) = saved.iter_mut().find(|l| l.name == name) {
         existing.layout = layout;
         return Ok(());
     }
     if saved.len() >= MAX_NAMED_LAYOUTS {
-        return Err(format!(
-            "{MAX_NAMED_LAYOUTS} layouts are saved already. Enter the name of one to replace it."
+        return Err(ui_text::tr!(
+            "gui.layouts.layouts_are_saved_already_enter_the",
+            MAX_NAMED_LAYOUTS = MAX_NAMED_LAYOUTS
         ));
     }
     saved.push(NamedLayout {
@@ -259,43 +261,57 @@ impl LayoutsWindow {
             action.close = true;
             return action;
         }
-        egui::Window::new("Layouts")
+        egui::Window::new(ui_text::tr!("gui.layouts.layouts"))
             .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {
-                ui.heading("Layouts");
-                ui.label("Built-in");
+                ui.heading(ui_text::tr!("gui.layouts.layouts"));
+                ui.label(ui_text::tr!("gui.layouts.built_in"));
                 ui.horizontal(|ui| {
                     for built_in in BuiltInLayout::ALL {
                         if ui
                             .button(built_in.label())
-                            .on_hover_text(format!("Use the {} layout", built_in.label()))
+                            .on_hover_text(ui_text::tr!(
+                                "gui.layouts.use_the_layout",
+                                label = built_in.label()
+                            ))
                             .clicked()
                         {
                             action.apply = Some(built_in.dock_state());
-                            self.notice = Some(format!("{} layout applied.", built_in.label()));
+                            self.notice = Some(ui_text::tr!(
+                                "gui.layouts.layout_applied",
+                                label = built_in.label()
+                            ));
                         }
                     }
                 });
                 ui.separator();
-                ui.label("Panels");
+                ui.label(ui_text::tr!("gui.layouts.panels"));
                 for panel in DOCK_PANELS {
                     let state = panel_state(current, panel);
                     ui.horizontal(|ui| {
-                        ui.label(format!("{panel}: {}", state.label()));
+                        ui.label(format!("{}: {}", ui_text::name_shown(panel), state.label()));
                         let buttons: &[(&str, PanelAction)] = match state {
-                            PanelState::Docked => {
-                                &[("Float", PanelAction::Float), ("Hide", PanelAction::Hide)]
+                            PanelState::Docked => &[
+                                (ui_text::tr!("gui.layouts.float"), PanelAction::Float),
+                                (ui_text::tr!("gui.layouts.hide"), PanelAction::Hide),
+                            ],
+                            PanelState::Floating => &[
+                                (ui_text::tr!("gui.layouts.dock"), PanelAction::Dock),
+                                (ui_text::tr!("gui.layouts.hide"), PanelAction::Hide),
+                            ],
+                            PanelState::Hidden => {
+                                &[(ui_text::tr!("gui.layouts.show"), PanelAction::Show)]
                             }
-                            PanelState::Floating => {
-                                &[("Dock", PanelAction::Dock), ("Hide", PanelAction::Hide)]
-                            }
-                            PanelState::Hidden => &[("Show", PanelAction::Show)],
                         };
                         for (label, act) in buttons {
                             if ui
                                 .button(*label)
-                                .on_hover_text(format!("{label} the {panel} panel"))
+                                .on_hover_text(ui_text::tr!(
+                                    "gui.layouts.the_panel",
+                                    label = label,
+                                    panel = ui_text::name_shown(panel)
+                                ))
                                 .clicked()
                             {
                                 action.panel = Some((panel.to_string(), *act));
@@ -304,28 +320,35 @@ impl LayoutsWindow {
                     });
                 }
                 ui.separator();
-                ui.label("Saved");
+                ui.label(ui_text::tr!("gui.layouts.saved"));
                 if saved.is_empty() {
-                    ui.weak("No saved layouts. Name the current layout below and click Save.");
+                    ui.weak(ui_text::tr!(
+                        "gui.layouts.no_saved_layouts_name_the_current"
+                    ));
                 }
                 for named in saved.iter() {
                     ui.horizontal(|ui| {
                         ui.label(&named.name);
                         if ui
-                            .button("Apply")
-                            .on_hover_text(format!("Use the saved layout '{}'", named.name))
+                            .button(ui_text::tr!("gui.layouts.apply"))
+                            .on_hover_text(ui_text::tr!(
+                                "gui.layouts.use_the_saved_layout",
+                                named = named.name
+                            ))
                             .clicked()
                         {
                             match recall(&named.layout) {
                                 Some(layout) => {
                                     action.apply = Some(layout);
-                                    self.notice = Some(format!("'{}' applied.", named.name));
+                                    self.notice = Some(ui_text::tr!(
+                                        "gui.layouts.applied",
+                                        named = named.name
+                                    ));
                                 }
                                 None => {
-                                    self.error = Some(format!(
-                                        "'{}' cannot be applied: it does not hold every panel. \
-                                         Save the layout again.",
-                                        named.name
+                                    self.error = Some(ui_text::tr!(
+                                        "gui.layouts.cannot_be_applied_it_does_not",
+                                        named = named.name
                                     ));
                                 }
                             }
@@ -333,28 +356,39 @@ impl LayoutsWindow {
                     });
                 }
                 ui.separator();
-                let label = ui.label("Layout name");
+                let label = ui.label(ui_text::tr!("gui.layouts.layout_name"));
                 let field = ui
                     .text_edit_singleline(&mut self.name)
-                    .on_hover_text("The name to save the current panel layout under")
+                    .on_hover_text(ui_text::tr!("gui.layouts.the_name_to_save_the_current"))
                     .labelled_by(label.id);
                 if std::mem::take(&mut self.focus_name) {
                     field.request_focus();
                 }
                 if saved.iter().any(|l| l.name == self.name.trim()) {
-                    ui.weak("Saving replaces the layout with this name.");
+                    ui.weak(ui_text::tr!(
+                        "gui.layouts.saving_replaces_the_layout_with_this"
+                    ));
                 }
                 if let Some(error) = &self.error {
                     ui.colored_label(ui.visuals().error_fg_color, error);
                 }
                 ui.horizontal(|ui| {
                     let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                    let save = tool_button::action_button(ui, Icon::Save, "Save")
-                        .on_hover_text("Save the current panel layout under this name (Enter)");
+                    let save = tool_button::action_button(
+                        ui,
+                        Icon::Save,
+                        ui_text::tr!("gui.layouts.save"),
+                    )
+                    .on_hover_text(ui_text::tr!(
+                        "gui.layouts.save_the_current_panel_layout_under"
+                    ));
                     if save.clicked() || enter {
                         match save_named(saved, &self.name, current) {
                             Ok(()) => {
-                                self.notice = Some(format!("'{}' saved.", self.name.trim()));
+                                self.notice = Some(ui_text::tr!(
+                                    "gui.layouts.saved_2",
+                                    value = self.name.trim()
+                                ));
                                 self.error = None;
                             }
                             Err(e) => {
@@ -364,8 +398,8 @@ impl LayoutsWindow {
                         }
                     }
                     if ui
-                        .button("Close")
-                        .on_hover_text("Close the Layouts window (Escape)")
+                        .button(ui_text::tr!("gui.layouts.close"))
+                        .on_hover_text(ui_text::tr!("gui.layouts.close_the_layouts_window_escape"))
                         .clicked()
                     {
                         self.open = false;
@@ -382,7 +416,7 @@ impl LayoutsWindow {
 
 /// The id egui gives the window of dock surface `surface` (`egui_dock` names it so).
 fn window_id(surface: egui_dock::SurfaceIndex) -> egui::Id {
-    format!("window {surface:?}").into()
+    ui_text::tr!("gui.layouts.window", surface = format!("{:?}", surface)).into()
 }
 
 /// Records where each floating panel's window is (the dock does not keep it): its top left and

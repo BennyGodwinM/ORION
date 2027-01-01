@@ -35,19 +35,20 @@ pub fn parse(text: &str) -> Result<Vec<OptionRow>, String> {
         }
         let cols: Vec<&str> = line.split(',').map(str::trim).collect();
         let [id, panel, section, label, flag] = cols[..] else {
-            return Err(format!(
-                "options.csv line {}: expected 5 columns (id, panel, section, label, flag).",
-                n + 1
+            return Err(ui_text::tr!(
+                "option_panel.options_csv_line_expected_5_columns",
+                n = n + 1
             ));
         };
         let advanced = match flag {
             "advanced" => true,
             "basic" => false,
             other => {
-                return Err(format!(
-                    "options.csv line {}: option '{id}' has the flag '{other}'; use 'basic' or \
-                     'advanced'.",
-                    n + 1
+                return Err(ui_text::tr!(
+                    "option_panel.options_csv_line_option_has_the",
+                    n = n + 1,
+                    id = id,
+                    other = other
                 ))
             }
         };
@@ -125,22 +126,26 @@ impl PanelView {
     pub fn header(&mut self, ui: &mut egui::Ui, panel: &str) -> bool {
         let mut changed = false;
         ui.horizontal_wrapped(|ui| {
-            let label = ui.label(format!("Search {panel} options"));
+            let label = ui.label(ui_text::tr!(
+                "option_panel.search_options",
+                panel = ui_text::name_shown(panel)
+            ));
             changed |= ui
                 .add(
                     egui::TextEdit::singleline(&mut self.query)
                         .desired_width(190.0)
-                        .hint_text("Option name"),
+                        .hint_text(ui_text::tr!("option_panel.option_name")),
                 )
-                .on_hover_text(format!(
-                    "Type part of an option's name to find it on the {panel} screen"
+                .on_hover_text(ui_text::tr!(
+                    "option_panel.type_part_of_an_option_s",
+                    panel = ui_text::name_shown(panel)
                 ))
                 .labelled_by(label.id)
                 .changed();
             if !self.query.is_empty()
                 && ui
-                    .button("Clear search")
-                    .on_hover_text("Clear the search text and show every option again")
+                    .button(ui_text::tr!("option_panel.clear_search"))
+                    .on_hover_text(ui_text::tr!("option_panel.clear_the_search_text_and_show"))
                     .clicked()
             {
                 self.query.clear();
@@ -149,28 +154,35 @@ impl PanelView {
         });
         if Self::has_advanced(panel) {
             changed |= ui
-                .checkbox(&mut self.show_advanced, "Show advanced options")
-                .on_hover_text(format!(
-                    "Also show the less common {panel} options; turning this off hides them \
-                     again (their values are kept)"
+                .checkbox(
+                    &mut self.show_advanced,
+                    ui_text::tr!("option_panel.show_advanced_options"),
+                )
+                .on_hover_text(ui_text::tr!(
+                    "option_panel.also_show_the_less_common_options",
+                    panel = ui_text::name_shown(panel)
                 ))
                 .changed();
         }
         if self.searching() {
             let found = self.found(panel);
             if found.is_empty() {
-                ui.label(format!("No option is named like '{}'.", self.query.trim()));
+                ui.label(ui_text::tr!(
+                    "option_panel.no_option_is_named_like",
+                    query = self.query.trim()
+                ));
             } else {
                 let names: Vec<String> = found
                     .iter()
                     .map(|r| format!("{} ({})", r.label, r.section))
                     .collect();
-                ui.label(format!("Found: {}.", names.join(", ")));
+                ui.label(ui_text::tr!("option_panel.found", names = names.join(", ")));
             }
             let hidden = self.hidden_matches(panel);
             if hidden > 0 {
-                ui.label(format!(
-                    "{hidden} advanced option(s) also match. Turn on Show advanced options to see them."
+                ui.label(ui_text::tr!(
+                    "option_panel.advanced_option_s_also_match_turn",
+                    hidden = hidden
                 ));
             }
         }
@@ -210,7 +222,8 @@ impl PanelView {
             return false;
         }
         let mut header =
-            egui::CollapsingHeader::new(egui::RichText::new(section).strong()).default_open(true);
+            egui::CollapsingHeader::new(egui::RichText::new(ui_text::name_shown(section)).strong())
+                .default_open(true);
         if self.searching() {
             header = header.open(Some(true));
         }
@@ -237,7 +250,8 @@ impl PanelView {
             return false;
         }
         let mut header =
-            egui::CollapsingHeader::new(egui::RichText::new(section).strong()).default_open(true);
+            egui::CollapsingHeader::new(egui::RichText::new(ui_text::name_shown(section)).strong())
+                .default_open(true);
         if self.searching() {
             header = header.open(Some(true));
         }

@@ -99,7 +99,10 @@ pub fn check_pair(
     tolerance_percent: f64,
 ) -> Result<PairCheck, String> {
     if !tolerance_percent.is_finite() || tolerance_percent < 0.0 {
-        return Err("the tolerance must be a percentage of 0 or more".to_string());
+        return Err(ui_text::tr!(
+            "post_processing.periodicity_check.the_tolerance_must_be_a_percentage"
+        )
+        .to_string());
     }
     let (name_a, a) = first;
     let (name_b, b) = second;
@@ -130,9 +133,10 @@ pub fn check_pair(
     .zip([na, na, nb, nb])
     .all(|(l, n)| *l == n);
     if !lists_ok {
-        return Err(format!(
-            "the values of patches '{name_a}' and '{name_b}' do not match their faces. Run the \
-             solver again"
+        return Err(ui_text::tr!(
+            "post_processing.periodicity_check.the_values_of_patches_and_do",
+            name_a = name_a,
+            name_b = name_b
         ));
     }
     if na != nb {
@@ -211,88 +215,103 @@ impl PeriodicityCheck {
     pub fn report(&self) -> String {
         let mut out = String::new();
         if self.pairs.is_empty() && self.not_checked.is_empty() {
-            return "The case has no cyclic patch pair, so there is no periodicity to check.\n"
+            return ui_text::tr!("post_processing.periodicity_check.the_case_has_no_cyclic_patch")
                 .to_string();
         }
         for p in &self.pairs {
-            out.push_str(&format!(
-                "Cyclic pair {} / {} ({} faces each):\n",
-                p.first, p.second, p.faces
+            out.push_str(&ui_text::tr!(
+                "post_processing.periodicity_check.cyclic_pair_faces_each",
+                p = p.first,
+                second = p.second,
+                faces = p.faces
             ));
             if let Some((a, b)) = p.face_count_mismatch {
-                out.push_str(&format!(
-                    "  Face count: {} has {a} faces and {} has {b}. The two sides do not match.\n",
-                    p.first, p.second
+                out.push_str(&ui_text::tr!(
+                    "post_processing.periodicity_check.face_count_has_faces_and_has",
+                    p = p.first,
+                    a = a,
+                    second = p.second,
+                    b = b
                 ));
                 continue;
             }
             if p.translational {
-                out.push_str(&format!(
-                    "  Geometry: area vectors cancel, worst mismatch {:.4} percent\n",
-                    p.geometry_mismatch_percent
+                out.push_str(&ui_text::tr!(
+                    "post_processing.periodicity_check.geometry_area_vectors_cancel_worst",
+                    geometry_mismatch_percent = format!("{:.4}", p.geometry_mismatch_percent)
                 ));
             } else {
-                out.push_str(
-                    "  Geometry: the pair is rotational, so only the flux is checked (its \
-                     vectors turn from one side to the other).\n",
-                );
+                out.push_str(ui_text::tr!(
+                    "post_processing.periodicity_check.geometry_the_pair_is_rotational_so"
+                ));
             }
-            out.push_str(&format!(
-                "  Flux: {:.6e} and {:.6e}, mismatch {:.4} percent\n",
-                p.flux.0, p.flux.1, p.flux_mismatch_percent
+            out.push_str(&ui_text::tr!(
+                "post_processing.periodicity_check.flux_and_mismatch_percent",
+                flux = format!("{:.6e}", p.flux.0),
+                flux2 = format!("{:.6e}", p.flux.1),
+                flux_mismatch_percent = format!("{:.4}", p.flux_mismatch_percent)
             ));
             if let Some((a, b)) = p.pressure_force {
-                out.push_str(&format!(
-                    "  Pressure force: ({:.4e}, {:.4e}, {:.4e}) and ({:.4e}, {:.4e}, {:.4e}), \
-                     mismatch {:.4} percent\n",
-                    a[0], a[1], a[2], b[0], b[1], b[2], p.pressure_force_mismatch_percent
+                out.push_str(&ui_text::tr!(
+                    "post_processing.periodicity_check.pressure_force_and_mismatch_percent",
+                    a = format!("{:.4e}", a[0]),
+                    a2 = format!("{:.4e}", a[1]),
+                    a3 = format!("{:.4e}", a[2]),
+                    b = format!("{:.4e}", b[0]),
+                    b2 = format!("{:.4e}", b[1]),
+                    b3 = format!("{:.4e}", b[2]),
+                    pressure_force_mismatch_percent =
+                        format!("{:.4}", p.pressure_force_mismatch_percent)
                 ));
             }
             if let Some((a, b)) = p.momentum_flux {
-                out.push_str(&format!(
-                    "  Momentum flux: ({:.4e}, {:.4e}, {:.4e}) and ({:.4e}, {:.4e}, {:.4e}), \
-                     mismatch {:.4} percent\n",
-                    a[0], a[1], a[2], b[0], b[1], b[2], p.momentum_flux_mismatch_percent
+                out.push_str(&ui_text::tr!(
+                    "post_processing.periodicity_check.momentum_flux_and_mismatch_percent",
+                    a = format!("{:.4e}", a[0]),
+                    a2 = format!("{:.4e}", a[1]),
+                    a3 = format!("{:.4e}", a[2]),
+                    b = format!("{:.4e}", b[0]),
+                    b2 = format!("{:.4e}", b[1]),
+                    b3 = format!("{:.4e}", b[2]),
+                    momentum_flux_mismatch_percent =
+                        format!("{:.4}", p.momentum_flux_mismatch_percent)
                 ));
             }
             if p.translational && p.pressure_force.is_none() {
-                out.push_str(
-                    "  Pressure force: not checked, the result writes no pressure on this \
-                     pair's faces.\n",
-                );
+                out.push_str(ui_text::tr!(
+                    "post_processing.periodicity_check.pressure_force_not_checked_the_result"
+                ));
             }
             if p.translational && p.momentum_flux.is_none() {
-                out.push_str(
-                    "  Momentum flux: not checked, the result writes no velocity on this \
-                     pair's faces.\n",
-                );
+                out.push_str(ui_text::tr!(
+                    "post_processing.periodicity_check.momentum_flux_not_checked_the_result"
+                ));
             }
-            out.push_str(&format!(
-                "  {} (tolerance {} percent)\n",
-                if p.periodic {
-                    "Periodic"
+            out.push_str(&ui_text::tr!(
+                "post_processing.periodicity_check.tolerance_percent",
+                tr = if p.periodic {
+                    ui_text::tr!("post_processing.periodicity_check.periodic")
                 } else {
-                    "NOT PERIODIC"
+                    ui_text::tr!("post_processing.periodicity_check.not_periodic")
                 },
-                p.tolerance_percent
+                tolerance_percent = p.tolerance_percent
             ));
         }
         for n in &self.not_checked {
-            out.push_str(&format!(
-                "Cyclic pair {} / {} is a cyclicAMI: its faces do not match one to one, so it \
-                 was not checked.\n",
-                n.first, n.second
+            out.push_str(&ui_text::tr!(
+                "post_processing.periodicity_check.cyclic_pair_is_a_cyclicami_its",
+                n = n.first,
+                second = n.second
             ));
         }
         if self.periodic {
-            out.push_str("The result is periodic across every checked pair.\n");
+            out.push_str(ui_text::tr!(
+                "post_processing.periodicity_check.the_result_is_periodic_across_every"
+            ));
         } else {
-            out.push_str(
-                "NOT PERIODIC: a periodic setup gave a result that is not periodic. Usual causes: \
-                 the two patches do not mirror each other (check the mesh with 'checkMesh'). The \
-                 solver may not have converged. A field file may have been edited by hand. The \
-                 result may be from a different mesh. Run the solver again on a checked mesh.\n",
-            );
+            out.push_str(ui_text::tr!(
+                "post_processing.periodicity_check.not_periodic_a_periodic_setup_gave"
+            ));
         }
         out
     }
@@ -359,15 +378,18 @@ pub fn check_case(
     use crate::flow_balance::patch_scalars;
     let boundary_text = std::fs::read_to_string(case_dir.join("constant/polyMesh/boundary"))
         .map_err(|e| {
-            format!(
-                "the case has no readable constant/polyMesh/boundary ({}). Make the mesh first",
-                e.kind()
+            ui_text::tr!(
+                "post_processing.periodicity_check.the_case_has_no_readable_constant",
+                kind = e.kind()
             )
         })?;
     let all = cyclic_pairs(&boundary_text);
     let (ami, conformal): (Vec<_>, Vec<_>) = all.into_iter().partition(|p| p.ami);
     let defs = crate::poly_mesh::parse_boundary(&crate::poly_mesh::strip_comments(&boundary_text))
-        .map_err(|_| "the mesh boundary file could not be read. Make the mesh again".to_string())?;
+        .map_err(|_| {
+            ui_text::tr!("post_processing.periodicity_check.the_mesh_boundary_file_could_not")
+                .to_string()
+        })?;
     if conformal.is_empty() {
         return Ok(PeriodicityCheck {
             pairs: Vec::new(),
@@ -376,52 +398,59 @@ pub fn check_case(
             periodic: true,
         });
     }
-    let time = crate::field_reader::find_latest_time_dir(case_dir)
-        .ok_or("the case has no written result. Run the solver in the case first")?;
+    let time = crate::field_reader::find_latest_time_dir(case_dir).ok_or(ui_text::tr!(
+        "post_processing.periodicity_check.the_case_has_no_written_result"
+    ))?;
     let points = crate::foam_files::read_points(&case_dir.join("constant/polyMesh/points"))
         .map_err(|e| {
-            format!(
-                "the mesh points could not be read ({}). Make the mesh first",
-                e.problem()
+            ui_text::tr!(
+                "post_processing.periodicity_check.the_mesh_points_could_not_be",
+                problem = e.problem()
             )
         })?;
     let faces =
         crate::foam_files::read_faces(&case_dir.join("constant/polyMesh/faces")).map_err(|e| {
-            format!(
-                "the mesh faces could not be read ({}). Make the mesh first",
-                e.problem()
+            ui_text::tr!(
+                "post_processing.periodicity_check.the_mesh_faces_could_not_be",
+                problem = e.problem()
             )
         })?;
     let read_text = |name: &str| -> Result<String, String> {
         crate::foam_files::read_boundary_field_text(&time.join(name))
             .map(|t| crate::poly_mesh::strip_comments(&t))
             .map_err(|e| {
-                format!(
-                    "the field {name} could not be read ({}). Run the solver so that it writes {name}",
-                    e.problem()
+                ui_text::tr!(
+                    "post_processing.periodicity_check.the_field_could_not_be_read",
+                    name = name,
+                    problem = e.problem()
                 )
             })
     };
     let (p_text, phi_text) = (read_text("p")?, read_text("phi")?);
     let u_text = read_text("U").ok();
     let side = |name: &str| -> Result<SideData, String> {
-        let def = defs
-            .iter()
-            .find(|d| d.name == name)
-            .ok_or_else(|| format!("the cyclic patch '{name}' is not in the boundary file"))?;
+        let def = defs.iter().find(|d| d.name == name).ok_or_else(|| {
+            ui_text::tr!(
+                "post_processing.periodicity_check.the_cyclic_patch_is_not_in",
+                name = name
+            )
+        })?;
         let n = def.n_faces;
         let mut area_vector = Vec::with_capacity(n);
         for face_index in def.start_face..def.start_face + n {
-            let face = faces
-                .get(face_index)
-                .ok_or("the mesh faces do not match the boundary file. Make the mesh again")?;
+            let face = faces.get(face_index).ok_or(ui_text::tr!(
+                "post_processing.periodicity_check.the_mesh_faces_do_not_match"
+            ))?;
             area_vector.push(crate::domain_balance::area_vector(&points, face));
         }
         let pressure =
             patch_scalars(&p_text, name, n).map(|v| v.into_iter().map(|x| x * density).collect());
         let flux = patch_scalars(&phi_text, name, n)
             .ok_or_else(|| {
-                format!("the flux of patch '{name}' has no readable values. Run the solver again")
+                ui_text::tr!(
+                    "post_processing.periodicity_check.the_flux_of_patch_has_no",
+                    name = name
+                )
             })?
             .into_iter()
             .map(|v| v * density)

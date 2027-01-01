@@ -25,6 +25,7 @@ impl Quantity {
         match self {
             Quantity::Cl => "CL",
             Quantity::Cd => "CD",
+            // not-ui-text: coefficient symbol
             Quantity::Cm => "Cm",
         }
     }
@@ -45,7 +46,9 @@ impl ToleranceUnit {
 
     pub fn label(self) -> &'static str {
         match self {
-            ToleranceUnit::PercentOfReference => "% of reference",
+            ToleranceUnit::PercentOfReference => {
+                ui_text::tr!("numerical_trust.criteria.of_reference")
+            }
             ToleranceUnit::Absolute => "absolute",
         }
     }
@@ -64,17 +67,17 @@ impl Criterion {
     /// "CD within 2 % of 0.03" / "CL within 0.01 of 0.45".
     pub fn describe(&self) -> String {
         match self.unit {
-            ToleranceUnit::PercentOfReference => format!(
-                "{} within {} % of {}",
-                self.quantity.label(),
-                number(self.tolerance),
-                number(self.reference)
+            ToleranceUnit::PercentOfReference => ui_text::tr!(
+                "numerical_trust.criteria.within_of",
+                label = self.quantity.label(),
+                tolerance = number(self.tolerance),
+                reference = number(self.reference)
             ),
-            ToleranceUnit::Absolute => format!(
-                "{} within {} of {}",
-                self.quantity.label(),
-                number(self.tolerance),
-                number(self.reference)
+            ToleranceUnit::Absolute => ui_text::tr!(
+                "numerical_trust.criteria.within_of_2",
+                label = self.quantity.label(),
+                tolerance = number(self.tolerance),
+                reference = number(self.reference)
             ),
         }
     }
@@ -155,18 +158,19 @@ impl CriterionResult {
         let verdict = match self.pass {
             Some(true) => "PASS",
             Some(false) => "FAIL",
-            None => "NOT JUDGED",
+            None => ui_text::tr!("numerical_trust.criteria.not_judged"),
         };
         match self.measured {
-            Some(m) => format!(
-                "{verdict} — {}: measured {}",
-                self.criterion.describe(),
-                number(m)
+            Some(m) => ui_text::tr!(
+                "numerical_trust.criteria.measured",
+                verdict = verdict,
+                describe = self.criterion.describe(),
+                m = number(m)
             ),
-            None => format!(
-                "{verdict} — {}: the run wrote no force coefficients (turn on force monitoring \
-                 in Case Setup and run again)",
-                self.criterion.describe()
+            None => ui_text::tr!(
+                "numerical_trust.criteria.the_run_wrote_no_force_coefficients",
+                verdict = verdict,
+                describe = self.criterion.describe()
             ),
         }
     }
@@ -193,17 +197,20 @@ impl Acceptability {
     /// The report lines: intended use, a summary ("2 of 3 criteria pass; failed: CD …"), then
     /// one line per criterion.
     pub fn report_lines(&self, measured: Option<&Measured>) -> Vec<String> {
-        let mut lines = vec![format!(
-            "Intended use: {}",
-            if self.intended_use.trim().is_empty() {
-                "not stated"
+        let mut lines = vec![ui_text::tr!(
+            "numerical_trust.criteria.intended_use",
+            intended_use = if self.intended_use.trim().is_empty() {
+                ui_text::tr!("numerical_trust.criteria.not_stated")
             } else {
                 self.intended_use.trim()
             }
         )];
         let results = self.judge(measured);
         if results.is_empty() {
-            lines.push("Acceptability criteria: none set.".to_string());
+            lines.push(
+                ui_text::tr!("numerical_trust.criteria.acceptability_criteria_none_set")
+                    .to_string(),
+            );
             return lines;
         }
         let passed = results.iter().filter(|r| r.pass == Some(true)).count();
@@ -211,16 +218,23 @@ impl Acceptability {
             .iter()
             .filter(|r| r.pass == Some(false))
             .map(|r| {
-                format!(
-                    "{} (measured {})",
-                    r.criterion.describe(),
-                    r.measured.map(number).unwrap_or_default()
+                ui_text::tr!(
+                    "numerical_trust.criteria.measured_2",
+                    describe = r.criterion.describe(),
+                    number = r.measured.map(number).unwrap_or_default()
                 )
             })
             .collect();
-        let mut summary = format!("Acceptability criteria: {passed} of {} pass", results.len());
+        let mut summary = ui_text::tr!(
+            "numerical_trust.criteria.acceptability_criteria_of_pass",
+            passed = passed,
+            results = results.len()
+        );
         if !failed.is_empty() {
-            summary.push_str(&format!("; failed: {}", failed.join("; ")));
+            summary.push_str(&ui_text::tr!(
+                "numerical_trust.criteria.failed",
+                failed = failed.join("; ")
+            ));
         }
         summary.push('.');
         lines.push(summary);
@@ -246,7 +260,7 @@ pub fn parse_criterion(
     if reference_value.is_none() {
         errors.push((
             CriterionField::Reference,
-            "Enter the reference value as a number, for example 0.03.".to_string(),
+            ui_text::tr!("numerical_trust.criteria.enter_the_reference_value_as_a").to_string(),
         ));
     }
     let tolerance_value = tolerance
@@ -257,15 +271,14 @@ pub fn parse_criterion(
     if tolerance_value.is_none() {
         errors.push((
             CriterionField::Tolerance,
-            "Enter the tolerance as a number above 0, for example 2.".to_string(),
+            ui_text::tr!("numerical_trust.criteria.enter_the_tolerance_as_a_number").to_string(),
         ));
     }
     if let (Some(r), ToleranceUnit::PercentOfReference) = (reference_value, unit) {
         if r == 0.0 {
             errors.push((
                 CriterionField::Reference,
-                "A percent tolerance needs a reference other than 0. Choose \"absolute\" for a \
-                 reference of 0."
+                ui_text::tr!("numerical_trust.criteria.a_percent_tolerance_needs_a_reference")
                     .to_string(),
             ));
         }

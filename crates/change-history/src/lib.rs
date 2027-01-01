@@ -144,7 +144,7 @@ impl ChangeEntry {
         Self {
             timestamp: now_rfc3339(),
             kind: FIELD_EDIT_KIND.to_string(),
-            description: format!("{field} edited"),
+            description: ui_text::tr!("change_history.edited", field = field),
             field: Some(field),
             old_value: Some(old_value.into()),
             new_value: Some(new_value.into()),
@@ -184,7 +184,7 @@ impl ChangeEntry {
         Self {
             timestamp: now_rfc3339(),
             kind: COMMENT_KIND.to_string(),
-            description: format!("Comment on change #{on}: {text}"),
+            description: ui_text::tr!("change_history.comment_on_change", on = on, text = text),
             justification: Some(text.to_string()),
             comment_on: Some(on),
             ..Default::default()
@@ -197,7 +197,7 @@ impl ChangeEntry {
         Self {
             timestamp: now_rfc3339(),
             kind: BOOKMARK_KIND.to_string(),
-            description: format!("Bookmark \"{name}\" at change #{at}"),
+            description: ui_text::tr!("change_history.bookmark_at_change", name = name, at = at),
             justification: Some(name.to_string()),
             bookmark_at: Some(at),
             ..Default::default()
@@ -257,18 +257,21 @@ pub fn note_unsaved_edits(
         .map(|e| e.description.clone())
         .collect();
     if unsaved.len() > LISTED {
-        listed.push(format!("and {} more", unsaved.len() - LISTED));
+        listed.push(ui_text::tr!(
+            "change_history.and_more",
+            unsaved = unsaved.len() - LISTED
+        ));
     }
     let note = ChangeEntry {
         timestamp: now_rfc3339(),
         kind: RECOVERY_NOTE_KIND.to_string(),
-        description: format!(
-            "{} recorded after the project was last saved ({saved_second}) {} not in the project \
-             as it was opened, because it stopped before saving {}: {}",
-            count_text(unsaved.len(), "edit", "edits"),
-            if unsaved.len() == 1 { "is" } else { "are" },
-            if unsaved.len() == 1 { "it" } else { "them" },
-            listed.join("; ")
+        description: ui_text::tr!(
+            "change_history.recorded_after_the_project_was_last",
+            unsaved = count_text(unsaved.len(), "edit", "edits"),
+            saved_second = saved_second,
+            else_value = if unsaved.len() == 1 { "is" } else { "are" },
+            else_value2 = if unsaved.len() == 1 { "it" } else { "them" },
+            listed = listed.join("; ")
         ),
         ..ChangeEntry::default()
     };
@@ -383,11 +386,10 @@ pub fn reconcile_behind_marker(project_dir: &Path, project_name: &str) -> io::Re
         with_note.push(ChangeEntry {
             timestamp: now_rfc3339(),
             kind: RECOVERY_NOTE_KIND.to_string(),
-            description: format!(
-                "{} above {} saved in the project while the change history could not be \
-                 written; they are added here when the project was opened again",
-                count_text(to_write.len(), "edit", "edits"),
-                if to_write.len() == 1 { "was" } else { "were" },
+            description: ui_text::tr!(
+                "change_history.above_saved_in_the_project_while",
+                to_write = count_text(to_write.len(), "edit", "edits"),
+                else_value = if to_write.len() == 1 { "was" } else { "were" }
             ),
             ..ChangeEntry::default()
         });
@@ -679,12 +681,17 @@ fn parse_line(
     let invalid = |problem: String| {
         io::Error::new(
             io::ErrorKind::InvalidData,
-            format!("line {number} {problem}"),
+            ui_text::tr!("change_history.line", number = number, problem = problem),
         )
     };
-    let damaged = || invalid("is damaged: its checksum does not match its contents".to_string());
-    let mut value: serde_json::Value = serde_json::from_str(line)
-        .map_err(|e| invalid(format!("is not a valid change entry ({e})")))?;
+    let damaged =
+        || invalid(ui_text::tr!("change_history.is_damaged_its_checksum_does_not").to_string());
+    let mut value: serde_json::Value = serde_json::from_str(line).map_err(|e| {
+        invalid(ui_text::tr!(
+            "change_history.is_not_a_valid_change_entry",
+            e = e
+        ))
+    })?;
     match value
         .as_object_mut()
         .and_then(|object| object.remove(LINE_CHECKSUM_KEY))
@@ -723,7 +730,12 @@ fn parse_line(
             }
         }
     }
-    serde_json::from_value(value).map_err(|e| invalid(format!("is not a valid change entry ({e})")))
+    serde_json::from_value(value).map_err(|e| {
+        invalid(ui_text::tr!(
+            "change_history.is_not_a_valid_change_entry",
+            e = e
+        ))
+    })
 }
 
 /// Every field name a [`ChangeEntry`] line can hold.
@@ -822,7 +834,7 @@ impl ChangeLog {
                 + 1;
             io::Error::new(
                 io::ErrorKind::InvalidData,
-                format!("line {line} is damaged: it is not readable text"),
+                ui_text::tr!("change_history.line_is_damaged_it_is_not", line = line),
             )
         })?;
         let mut entries = Vec::new();
@@ -882,13 +894,12 @@ impl ChangeLog {
         }
         let text = text.trim();
         if text.is_empty() {
-            return Some(
-                "The comment is empty. Type what you want to remember about this change.".into(),
-            );
+            return Some(ui_text::tr!("change_history.the_comment_is_empty_type_what").into());
         }
         if text.chars().count() > MAX_COMMENT_CHARS {
-            return Some(format!(
-                "The comment is longer than {MAX_COMMENT_CHARS} characters. Shorten it."
+            return Some(ui_text::tr!(
+                "change_history.the_comment_is_longer_than_characters",
+                MAX_COMMENT_CHARS = MAX_COMMENT_CHARS
             ));
         }
         None
@@ -902,11 +913,12 @@ impl ChangeLog {
         }
         let name = name.trim();
         if name.is_empty() {
-            return Some("The bookmark has no name. Type a short name for this milestone.".into());
+            return Some(ui_text::tr!("change_history.the_bookmark_has_no_name_type").into());
         }
         if name.chars().count() > MAX_BOOKMARK_CHARS {
-            return Some(format!(
-                "The bookmark name is longer than {MAX_BOOKMARK_CHARS} characters. Shorten it."
+            return Some(ui_text::tr!(
+                "change_history.the_bookmark_name_is_longer_than",
+                MAX_BOOKMARK_CHARS = MAX_BOOKMARK_CHARS
             ));
         }
         if let Some(b) = self
@@ -914,9 +926,10 @@ impl ChangeLog {
             .iter()
             .find(|b| b.name.eq_ignore_ascii_case(name))
         {
-            return Some(format!(
-                "A bookmark named \"{}\" already marks change #{}. Choose another name.",
-                b.name, b.at
+            return Some(ui_text::tr!(
+                "change_history.a_bookmark_named_already_marks_change",
+                b = b.name,
+                at = b.at
             ));
         }
         None
@@ -930,11 +943,13 @@ impl ChangeLog {
 
     fn commentable_problem(&self, id: u64) -> Option<String> {
         match self.entry(id) {
-            None => Some(format!(
-                "Change #{id} does not exist. Choose a change from the list."
+            None => Some(ui_text::tr!(
+                "change_history.change_does_not_exist_choose_a",
+                id = id
             )),
-            Some(e) if e.is_meta() || e.kind == RECOVERY_NOTE_KIND => Some(format!(
-                "Entry #{id} is a record about the history, not a change. Choose a change."
+            Some(e) if e.is_meta() || e.kind == RECOVERY_NOTE_KIND => Some(ui_text::tr!(
+                "change_history.entry_is_a_record_about_the",
+                id = id
             )),
             Some(_) => None,
         }
@@ -1088,8 +1103,10 @@ impl ChangeLog {
             self.push_entry(ChangeEntry {
                 timestamp: now_rfc3339(),
                 kind: "dependency_resolution".to_string(),
-                description: format!(
-                    "Change #{dependent} updated to resolve its dependency on change #{id}"
+                description: ui_text::tr!(
+                    "change_history.change_updated_to_resolve_its_dependency",
+                    dependent = dependent,
+                    id = id
                 ),
                 resolves: Some(dependent),
                 patch_referenced: None,
@@ -1109,12 +1126,14 @@ impl ChangeLog {
         let original_field = self
             .entry(id)
             .and_then(|e| e.field.clone())
+            // not-ui-text: saved change-history field or value
             .unwrap_or_else(|| format!("change #{id}"));
         self.push_entry(ChangeEntry {
             timestamp: now_rfc3339(),
             kind: "suppression".to_string(),
-            description: format!("Suppression of change #{id}"),
+            description: ui_text::tr!("change_history.suppression_of_change", id = id),
             suppresses: Some(id),
+            // not-ui-text: saved change-history field or value
             field: Some(format!("change #{id}")),
             old_value: Some(original_field),
             new_value: Some("suppressed".to_string()),
@@ -1155,12 +1174,14 @@ impl ChangeLog {
         let original_field = self
             .entry(id)
             .and_then(|e| e.field.clone())
+            // not-ui-text: saved change-history field or value
             .unwrap_or_else(|| format!("change #{id}"));
         self.push_entry(ChangeEntry {
             timestamp: now_rfc3339(),
             kind: "restoration".to_string(),
-            description: format!("Restoration of change #{id}"),
+            description: ui_text::tr!("change_history.restoration_of_change", id = id),
             restores: Some(id),
+            // not-ui-text: saved change-history field or value
             field: Some(format!("change #{id}")),
             old_value: Some(original_field),
             new_value: Some("restored".to_string()),

@@ -6,9 +6,8 @@ use run_control::queue::{Priority, QueueState, RunQueue};
 
 /// PHY-31: the most cases the queue may run at once.
 pub const MAX_CASES_AT_ONCE: usize = 64;
-pub const CASES_AT_ONCE_LABEL: &str = "Cases at once";
-pub const CASES_AT_ONCE_PROBLEM: &str = "Cases at once must be a whole number from 1 to 64. \
-     Enter 1 to run one case at a time.";
+pub const CASES_AT_ONCE_LABEL: ui_text::Text = ui_text::text!("run_queue.cases_at_once_label");
+pub const CASES_AT_ONCE_PROBLEM: ui_text::Text = ui_text::text!("run_queue.cases_at_once_problem");
 
 /// PHY-31: `text` as a number of cases at once, or `None` when it is not a whole number from 1
 /// to [`MAX_CASES_AT_ONCE`].
@@ -20,10 +19,10 @@ pub fn parse_cases_at_once(text: &str) -> Option<usize> {
 }
 
 /// MSH-17: the label of the button that refines the mesh from the case's latest result.
-pub const REFINE_LABEL: &str = "Refine from result";
-pub const REFINE_PERCENT_LABEL: &str = "Cells to refine (percent)";
-pub const REFINE_PERCENT_PROBLEM: &str = "Cells to refine must be a number above 0 and at most \
-     100. Enter 20 to refine the 20 percent of cells where the velocity changes most.";
+pub const REFINE_LABEL: ui_text::Text = ui_text::text!("run_queue.refine_label");
+pub const REFINE_PERCENT_LABEL: ui_text::Text = ui_text::text!("run_queue.refine_percent_label");
+pub const REFINE_PERCENT_PROBLEM: ui_text::Text =
+    ui_text::text!("run_queue.refine_percent_problem");
 
 /// MSH-17: `text` as the fraction of cells to refine (a percent above 0, at most 100).
 pub fn parse_refine_percent(text: &str) -> Option<f64> {
@@ -110,18 +109,17 @@ pub struct QueueAction {
     pub cases_at_once: usize,
 }
 
-pub const ADD_CASE_LABEL: &str = "Add case folder…";
-pub const START_LABEL: &str = "Run queue";
-pub const EMPTY_TEXT: &str =
-    "No cases queued. Add a case folder to run it after the others, one at a time.";
+pub const ADD_CASE_LABEL: ui_text::Text = ui_text::text!("run_queue.add_case_label");
+pub const START_LABEL: ui_text::Text = ui_text::text!("run_queue.start_label");
+pub const EMPTY_TEXT: ui_text::Text = ui_text::text!("run_queue.empty_text");
 
 /// PHY-39: an entry's state, plus the short hash of the inputs its solver started from.
 pub fn state_text(entry: &run_control::queue::QueueEntry) -> String {
     match &entry.inputs {
-        Some(inputs) => format!(
-            "{} (inputs {})",
-            entry.state.label(),
-            &inputs.inputs_sha256[..12.min(inputs.inputs_sha256.len())]
+        Some(inputs) => ui_text::tr!(
+            "run_queue.inputs",
+            label = entry.state.label(),
+            inputs_sha256 = &inputs.inputs_sha256[..12.min(inputs.inputs_sha256.len())]
         ),
         None => entry.state.label(),
     }
@@ -130,7 +128,7 @@ pub fn state_text(entry: &run_control::queue::QueueEntry) -> String {
 impl RunQueuePanel {
     pub fn ui(&mut self, ui: &mut egui::Ui) -> QueueAction {
         let mut action = QueueAction::default();
-        ui.label("Queued runs");
+        ui.label(ui_text::tr!("run_queue.queued_runs"));
         let entries = self.queue.entries();
         let running = self.queue.is_running();
         if entries.is_empty() {
@@ -179,10 +177,12 @@ impl RunQueuePanel {
                                 if crate::widgets::skippable::add_enabled_skippable(
                                     ui,
                                     !first,
-                                    egui::Button::new("Move up"),
+                                    egui::Button::new(ui_text::tr!("run_queue.move_up")),
                                 )
-                                .on_hover_text("Run this case sooner")
-                                .on_disabled_hover_text("This case is already first in the queue")
+                                .on_hover_text(ui_text::tr!("run_queue.run_this_case_sooner"))
+                                .on_disabled_hover_text(ui_text::tr!(
+                                    "run_queue.this_case_is_already_first_in"
+                                ))
                                 .clicked()
                                 {
                                     self.queue.move_entry(entry.id, true);
@@ -190,36 +190,46 @@ impl RunQueuePanel {
                                 if crate::widgets::skippable::add_enabled_skippable(
                                     ui,
                                     !last,
-                                    egui::Button::new("Move down"),
+                                    egui::Button::new(ui_text::tr!("run_queue.move_down")),
                                 )
-                                .on_hover_text("Run this case later")
-                                .on_disabled_hover_text("This case is already last in the queue")
+                                .on_hover_text(ui_text::tr!("run_queue.run_this_case_later"))
+                                .on_disabled_hover_text(ui_text::tr!(
+                                    "run_queue.this_case_is_already_last_in"
+                                ))
                                 .clicked()
                                 {
                                     self.queue.move_entry(entry.id, false);
                                 }
                                 if ui
-                                    .button("Cancel")
-                                    .on_hover_text("Take this case out of the queue")
+                                    .button(ui_text::tr!("run_queue.cancel"))
+                                    .on_hover_text(ui_text::tr!(
+                                        "run_queue.take_this_case_out_of_the"
+                                    ))
                                     .clicked()
                                 {
                                     self.queue.cancel(entry.id);
                                 }
                             }
                             QueueState::Running if self.confirm_stop == Some(entry.id) => {
-                                ui.label("Stop this running case?");
+                                ui.label(ui_text::tr!("run_queue.stop_this_running_case"));
                                 let keep = ui
-                                    .button("Keep running")
-                                    .on_hover_text("Leave this case running");
+                                    .button(ui_text::tr!("run_queue.keep_running"))
+                                    .on_hover_text(ui_text::tr!(
+                                        "run_queue.leave_this_case_running"
+                                    ));
                                 keep.request_focus();
                                 if keep.clicked() {
                                     self.confirm_stop = None;
                                 }
-                                if tool_button::action_button(ui, Icon::Stop, "Stop it")
-                                    .on_hover_text(
-                                        "Stop this case now; its results so far are kept",
-                                    )
-                                    .clicked()
+                                if tool_button::action_button(
+                                    ui,
+                                    Icon::Stop,
+                                    ui_text::tr!("run_queue.stop_it"),
+                                )
+                                .on_hover_text(ui_text::tr!(
+                                    "run_queue.stop_this_case_now_its_results"
+                                ))
+                                .clicked()
                                 {
                                     self.queue.cancel(entry.id);
                                     self.confirm_stop = None;
@@ -227,8 +237,10 @@ impl RunQueuePanel {
                             }
                             QueueState::Running
                                 if ui
-                                    .button("Cancel")
-                                    .on_hover_text("Stop this running case (asks first)")
+                                    .button(ui_text::tr!("run_queue.cancel"))
+                                    .on_hover_text(ui_text::tr!(
+                                        "run_queue.stop_this_running_case_asks_first"
+                                    ))
                                     .clicked() =>
                             {
                                 self.confirm_stop = Some(entry.id);
@@ -242,22 +254,23 @@ impl RunQueuePanel {
         ui.horizontal(|ui| {
             if ui
                 .button(ADD_CASE_LABEL)
-                .on_hover_text("Choose a case folder and add it to the run queue")
+                .on_hover_text(ui_text::tr!("run_queue.choose_a_case_folder_and_add"))
                 .clicked()
             {
                 action.add_case = true;
             }
             let has_queued = entries.iter().any(|e| e.state == QueueState::Queued);
 
-            let start = tool_button::with_icon(ui, Icon::Run, START_LABEL, None, |ui, text| {
-                crate::widgets::skippable::add_enabled_skippable(
-                    ui,
-                    has_queued && !running,
-                    egui::Button::new(text),
-                )
-            })
-            .on_hover_text("Run the queued cases, as many at once as set below")
-            .on_disabled_hover_text("Add a case first, or wait for the queue to finish");
+            let start =
+                tool_button::with_icon(ui, Icon::Run, START_LABEL.get(), None, |ui, text| {
+                    crate::widgets::skippable::add_enabled_skippable(
+                        ui,
+                        has_queued && !running,
+                        egui::Button::new(text),
+                    )
+                })
+                .on_hover_text(ui_text::tr!("run_queue.run_the_queued_cases_as_many"))
+                .on_disabled_hover_text(ui_text::tr!("run_queue.add_a_case_first_or_wait"));
             if start.clicked() {
                 match parse_cases_at_once(&self.cases_at_once) {
                     Some(n) => {
@@ -277,10 +290,12 @@ impl RunQueuePanel {
             if crate::widgets::skippable::add_enabled_skippable(
                 ui,
                 has_done,
-                egui::Button::new("Clear finished"),
+                egui::Button::new(ui_text::tr!("run_queue.clear_finished")),
             )
-            .on_hover_text("Remove the finished and cancelled cases from the list")
-            .on_disabled_hover_text("No case in the queue has finished yet")
+            .on_hover_text(ui_text::tr!(
+                "run_queue.remove_the_finished_and_cancelled_cases"
+            ))
+            .on_disabled_hover_text(ui_text::tr!("run_queue.no_case_in_the_queue_has"))
             .clicked()
             {
                 self.queue.clear_finished();
@@ -290,9 +305,7 @@ impl RunQueuePanel {
             let label = ui.label(CASES_AT_ONCE_LABEL);
             let field = ui
                 .add(egui::TextEdit::singleline(&mut self.cases_at_once).desired_width(40.0))
-                .on_hover_text(
-                    "How many queued cases run at the same time: a whole number, 1 to 64",
-                )
+                .on_hover_text(ui_text::tr!("run_queue.how_many_queued_cases_run_at"))
                 .labelled_by(label.id);
             if std::mem::take(&mut self.cases_focus) {
                 field.request_focus();
@@ -301,29 +314,27 @@ impl RunQueuePanel {
                 ui.colored_label(ui.visuals().error_fg_color, problem);
             }
         });
-        ui.weak(
-            "Each case runs on one core, so this is also the number of cores the queue uses. \
-             Cases wait for a free slot; a case that fails does not stop the others.",
-        );
+        ui.weak(ui_text::tr!("run_queue.each_case_runs_on_one_core"));
         if running {
             ui.horizontal(|ui| {
                 ui.spinner();
                 let at_once = parse_cases_at_once(&self.cases_at_once).unwrap_or(1);
                 if at_once == 1 {
-                    ui.label("The queue is running its cases one at a time.");
+                    ui.label(ui_text::tr!("run_queue.the_queue_is_running_its_cases"));
                 } else {
-                    ui.label(format!(
-                        "The queue is running up to {at_once} cases at a time."
+                    ui.label(ui_text::tr!(
+                        "run_queue.the_queue_is_running_up_to",
+                        at_once = at_once
                     ));
                 }
             });
         }
         ui.separator();
-        ui.label("Refine the mesh from a result");
+        ui.label(ui_text::tr!("run_queue.refine_the_mesh_from_a_result"));
         ui.horizontal(|ui| {
             let label = ui.label(REFINE_PERCENT_LABEL);
             ui.add(egui::TextEdit::singleline(&mut self.refine_percent).desired_width(40.0))
-                .on_hover_text("The share of cells to split, as a percent above 0 and at most 100")
+                .on_hover_text(ui_text::tr!("run_queue.the_share_of_cells_to_split"))
                 .labelled_by(label.id);
             let idle = self.refine_job.is_none();
             let button = crate::widgets::skippable::add_enabled_skippable(
@@ -331,7 +342,8 @@ impl RunQueuePanel {
                 idle,
                 egui::Button::new(REFINE_LABEL),
             )
-            .on_hover_text("Split the cells where the velocity changes most and map the result onto the finer mesh").on_disabled_hover_text("A refinement is already running");
+            .on_hover_text(ui_text::tr!("run_queue.split_the_cells_where_the_velocity"))
+            .on_disabled_hover_text(ui_text::tr!("run_queue.a_refinement_is_already_running"));
             if button.clicked() {
                 match parse_refine_percent(&self.refine_percent) {
                     Some(fraction) => {
@@ -343,21 +355,21 @@ impl RunQueuePanel {
             }
             if self.refine_job.is_some() {
                 ui.spinner();
-                ui.label("Refining the mesh from the latest result…");
+                ui.label(ui_text::tr!("run_queue.refining_the_mesh_from_the_latest"));
                 if ui
-                    .button("Cancel refinement")
-                    .on_hover_text("Stop refining; the current mesh stays as it is")
+                    .button(ui_text::tr!("run_queue.cancel_refinement"))
+                    .on_hover_text(ui_text::tr!(
+                        "run_queue.stop_refining_the_current_mesh_stays"
+                    ))
                     .clicked()
                 {
                     self.cancel_refine();
                 }
             }
         });
-        ui.weak(
-            "Splits the cells where the velocity changes most in the case on this screen. Maps its \
-             latest result onto the finer mesh and queues the new case (beside the original) to \
-             run from that start. The original case is not changed.",
-        );
+        ui.weak(ui_text::tr!(
+            "run_queue.splits_the_cells_where_the_velocity"
+        ));
         if let Some(problem) = &self.refine_problem {
             ui.colored_label(ui.visuals().error_fg_color, problem);
         }
@@ -437,10 +449,12 @@ impl RunQueuePanel {
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_default();
                 self.queue.add(job.target.clone());
-                self.refine_note = Some(format!(
-                    "Refined the mesh from {} to {} cells ({} cells split). {name} is queued to \
-                     run from the mapped solution.",
-                    o.cells_before, o.cells_after, o.selected
+                self.refine_note = Some(ui_text::tr!(
+                    "run_queue.refined_the_mesh_from_to_cells",
+                    cells_before = o.cells_before,
+                    cells_after = o.cells_after,
+                    selected = o.selected,
+                    name = name
                 ));
                 self.refine_problem = None;
                 Some(job.target)

@@ -65,7 +65,9 @@ impl Optimum {
             .enumerate()
             .min_by(|a, b| a.1.objective.total_cmp(&b.1.objective))
             .map(|(i, _)| i)
-            .ok_or("The optimizer made no evaluation. Raise the number of evaluations.")?;
+            .ok_or(ui_text::tr!(
+                "study.optimize.the_optimizer_made_no_evaluation_raise"
+            ))?;
         Ok(Optimum { evaluations, best })
     }
 
@@ -78,6 +80,7 @@ impl Optimum {
             out.push(',');
             out.push_str(n);
         }
+        // not-ui-text: CSV header
         out.push_str(",objective\n");
         let row = |label: String, e: &Evaluation| {
             let mut line = label;
@@ -98,22 +101,19 @@ impl Optimum {
 /// What is wrong with a set of bounds, naming the fix.
 pub fn check_bounds(bounds: &[Bound]) -> Result<(), String> {
     if bounds.is_empty() {
-        return Err(
-            "Nothing to optimize. Add at least one parameter with its lowest and highest value."
-                .into(),
-        );
+        return Err(ui_text::tr!("study.optimize.nothing_to_optimize_add_at_least").into());
     }
     for (i, b) in bounds.iter().enumerate() {
         if !(b.min.is_finite() && b.max.is_finite()) || b.min >= b.max {
-            return Err(format!(
-                "{}: the lowest value must be a number below the highest. Fix the bounds.",
-                b.parameter
+            return Err(ui_text::tr!(
+                "study.optimize.the_lowest_value_must_be_a",
+                parameter = b.parameter
             ));
         }
         if bounds[..i].iter().any(|o| o.parameter == b.parameter) {
-            return Err(format!(
-                "{} is listed twice. Give it one pair of bounds.",
-                b.parameter
+            return Err(ui_text::tr!(
+                "study.optimize.is_listed_twice_give_it_one",
+                parameter = b.parameter
             ));
         }
     }
@@ -133,7 +133,7 @@ fn evaluate_checked(f: &mut Objective<'_>, values: &BTreeMap<String, f64>) -> Re
     if v.is_finite() {
         Ok(v)
     } else {
-        Err("The evaluation gave no finite number. Check the case it ran.".into())
+        Err(ui_text::tr!("study.optimize.the_evaluation_gave_no_finite_number").into())
     }
 }
 
@@ -151,10 +151,10 @@ pub fn nelder_mead(
     check_bounds(bounds)?;
     let n = bounds.len();
     if max_evaluations < n + 1 {
-        return Err(format!(
-            "{} parameters need at least {} evaluations to start. Raise the number of evaluations.",
-            n,
-            n + 1
+        return Err(ui_text::tr!(
+            "study.optimize.parameters_need_at_least_evaluations_to",
+            n = n,
+            n2 = n + 1
         ));
     }
     let clamp = |x: &mut Vec<f64>| {
@@ -281,7 +281,7 @@ pub fn run_external(
 ) -> Result<Optimum, String> {
     check_bounds(bounds)?;
     if max_evaluations == 0 {
-        return Err("Raise the number of evaluations above 0.".into());
+        return Err(ui_text::tr!("study.optimize.raise_the_number_of_evaluations_above").into());
     }
     let mut child = Command::new(program)
         .args(args)
@@ -290,13 +290,19 @@ pub fn run_external(
         .stderr(Stdio::inherit())
         .spawn()
         .map_err(|_| {
-            format!(
-                "Could not start the optimizer '{program}'. Check the program name and that it \
-                 is installed."
+            ui_text::tr!(
+                "study.optimize.could_not_start_the_optimizer_check",
+                program = program
             )
         })?;
-    let mut stdin = child.stdin.take().ok_or("The optimizer has no input.")?;
-    let stdout = child.stdout.take().ok_or("The optimizer has no output.")?;
+    let mut stdin = child
+        .stdin
+        .take()
+        .ok_or(ui_text::tr!("study.optimize.the_optimizer_has_no_input"))?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or(ui_text::tr!("study.optimize.the_optimizer_has_no_output"))?;
     let (tx, rx) = mpsc::channel::<std::io::Result<String>>();
     std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines() {
@@ -309,7 +315,10 @@ pub fn run_external(
         writeln!(stdin, "{line}")
             .and_then(|_| stdin.flush())
             .map_err(|_| {
-                format!("The optimizer '{program}' stopped reading. Check its own messages above.")
+                ui_text::tr!(
+                    "study.optimize.the_optimizer_stopped_reading_check_its",
+                    program = program
+                )
             })
     };
     let hello = serde_json::json!({ "variables": bounds, "max_evaluations": max_evaluations });
@@ -319,13 +328,18 @@ pub fn run_external(
         loop {
             let line = match rx.recv_timeout(wait) {
                 Ok(Ok(l)) => l,
-                Ok(Err(e)) => return Err(format!("Could not read the optimizer's output ({e}).")),
+                Ok(Err(e)) => {
+                    return Err(ui_text::tr!(
+                        "study.optimize.could_not_read_the_optimizer_s",
+                        e = e
+                    ))
+                }
                 Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(()),
                 Err(mpsc::RecvTimeoutError::Timeout) => {
-                    return Err(format!(
-                        "The optimizer '{program}' did not answer within {} seconds. Check that it \
-                         reads its input and writes one JSON line per request.",
-                        wait.as_secs()
+                    return Err(ui_text::tr!(
+                        "study.optimize.the_optimizer_did_not_answer_within",
+                        program = program,
+                        as_secs = wait.as_secs()
                     ))
                 }
             };
@@ -342,8 +356,9 @@ pub fn run_external(
                 return Ok(());
             }
             let Some(point) = msg.evaluate else {
-                return Err(format!(
-                    "The optimizer '{program}' wrote a line with neither \"evaluate\" nor \"done\"."
+                return Err(ui_text::tr!(
+                    "study.optimize.the_optimizer_wrote_a_line_with",
+                    program = program
                 ));
             };
             if log.len() >= max_evaluations {
@@ -353,16 +368,18 @@ pub fn run_external(
             let mut values = BTreeMap::new();
             for b in bounds {
                 let v = *point.get(&b.parameter).ok_or_else(|| {
-                    format!(
-                        "The optimizer asked for an evaluation without '{}'. Send every parameter.",
-                        b.parameter
+                    ui_text::tr!(
+                        "study.optimize.the_optimizer_asked_for_an_evaluation",
+                        parameter = b.parameter
                     )
                 })?;
                 if !(b.min..=b.max).contains(&v) {
-                    return Err(format!(
-                        "The optimizer asked for {} = {v}, outside its bounds {} to {}. Keep the \
-                         optimizer within the bounds it was given.",
-                        b.parameter, b.min, b.max
+                    return Err(ui_text::tr!(
+                        "study.optimize.the_optimizer_asked_for_outside_its",
+                        parameter = b.parameter,
+                        v = v,
+                        b = b.min,
+                        b2 = b.max
                     ));
                 }
                 values.insert(b.parameter.clone(), v);

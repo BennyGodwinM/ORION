@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+ui-text = { path = "../ui-text" }
 serde = { version = "1", features = ["derive"] }
 regex = "1"
 post-processing = { path = "../post-processing" }

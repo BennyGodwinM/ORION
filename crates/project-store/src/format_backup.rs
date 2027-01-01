@@ -54,10 +54,12 @@ pub fn backup_before_migration(dir: &Path, name: &str) -> io::Result<Option<Path
     if !is_legacy && version >= CURRENT_FORMAT_VERSION {
         return Ok(None);
     }
-    let file_name = source
-        .file_name()
-        .and_then(|n| n.to_str())
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "project file name"))?;
+    let file_name = source.file_name().and_then(|n| n.to_str()).ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            ui_text::tr!("project_store.format_backup.project_file_name"),
+        )
+    })?;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -88,7 +90,7 @@ pub fn backup_before_migration(dir: &Path, name: &str) -> io::Result<Option<Path
     }
     Err(io::Error::new(
         io::ErrorKind::AlreadyExists,
-        "too many backups in one second",
+        ui_text::tr!("project_store.format_backup.too_many_backups_in_one_second"),
     ))
 }
 

@@ -52,11 +52,13 @@ impl Tree {
             Data::R4(..) => "R4",
             Data::Text(_) => "C1",
         };
-        let e = |e: hdf5_writer::Error| format!("the CGNS file could not be built ({e})");
+        let e =
+            |e: hdf5_writer::Error| ui_text::tr!("meshing.cgns.the_cgns_file_could_not_be", e = e);
         let mut builder = std::mem::take(&mut self.builder);
         for (key, value) in [("name", name), ("label", label), ("type", ty)] {
             builder = builder.group_attribute(path, AttributeBuilder::fixed_string(key, value));
         }
+        // not-ui-text-block: CGNS node name
         let at = format!("{path}/ data");
         builder = match data {
             Data::None => builder,
@@ -95,7 +97,8 @@ fn components(name: &str) -> [String; 3] {
 }
 
 fn id(v: usize, what: &str) -> Result<i32, String> {
-    i32::try_from(v).map_err(|_| format!("the mesh has too many {what} for a CGNS file"))
+    i32::try_from(v)
+        .map_err(|_| ui_text::tr!("meshing.cgns.the_mesh_has_too_many_for", what = what))
 }
 
 /// The CGNS file's bytes for the case's mesh, with `fields` as cell-centred solution data.
@@ -128,18 +131,21 @@ pub fn cgns_bytes_stamped(
     };
     let mut tree = Tree {
         builder: Hdf5Builder::new()
+            // not-ui-text-block: CGNS node name
             .attribute(AttributeBuilder::fixed_string("name", "HDF5 MotherNode"))
             .attribute(AttributeBuilder::fixed_string(
                 "label",
+                // not-ui-text-block: CGNS node name
                 "Root Node of HDF5 File",
             ))
             .attribute(AttributeBuilder::fixed_string("type", "MT")),
     };
     let text = |t: &str| {
         let bytes: Vec<i8> = t.bytes().map(|b| b as i8).collect();
+        // not-ui-text-block: CGNS node name
         DatasetBuilder::typed_data(" format", vec![bytes.len() as u64], &bytes)
     };
-    let e = |e: hdf5_writer::Error| format!("the CGNS file could not be built ({e})");
+    let e = |e: hdf5_writer::Error| ui_text::tr!("meshing.cgns.the_cgns_file_could_not_be", e = e);
     tree.builder =
         std::mem::take(&mut tree.builder).dataset(text("IEEE_LITTLE_ENDIAN").map_err(e)?);
     tree.node(
@@ -147,9 +153,11 @@ pub fn cgns_bytes_stamped(
         "CGNSLibraryVersion_t",
         Data::R4(vec![4.2], vec![1]),
     )?;
+    // not-ui-text-block: CGNS node name
     tree.node("Base", "CGNSBase_t", one(vec![3, 3]))?;
     let stamp: Vec<&(String, String)> = stamp.iter().filter(|(_, t)| !t.is_empty()).collect();
     if !stamp.is_empty() {
+        // not-ui-text-block: CGNS node name
         let node = format!("Base/{STAMP_NODE}");
         tree.node(&node, "UserDefinedData_t", Data::None)?;
         for (name, text) in stamp {
@@ -172,6 +180,7 @@ pub fn cgns_bytes_stamped(
     tree.node(
         &format!("{zone}/ZoneType"),
         "ZoneType_t",
+        // not-ui-text-block: CGNS node name
         Data::Text("Unstructured".into()),
     )?;
     let grid = format!("{zone}/GridCoordinates");
@@ -196,7 +205,10 @@ pub fn cgns_bytes_stamped(
         for &v in f {
             connectivity.push(id(v + 1, "points")?);
         }
-        offsets.push(id(connectivity.len(), "face vertices")?);
+        offsets.push(id(
+            connectivity.len(),
+            ui_text::tr!("meshing.cgns.face_vertices"),
+        )?);
     }
     let ngon = format!("{zone}/NGON");
     tree.node(&ngon, "Elements_t", one(vec![NGON_N, 0]))?;
@@ -227,7 +239,10 @@ pub fn cgns_bytes_stamped(
     let mut connectivity = Vec::new();
     for faces in &cell_faces {
         connectivity.extend_from_slice(faces);
-        offsets.push(id(connectivity.len(), "cell faces")?);
+        offsets.push(id(
+            connectivity.len(),
+            ui_text::tr!("meshing.cgns.cell_faces"),
+        )?);
     }
     let nface = format!("{zone}/NFACE");
     tree.node(&nface, "Elements_t", one(vec![NFACE_N, 0]))?;
@@ -277,6 +292,7 @@ pub fn cgns_bytes_stamped(
         let own = format!("{path}/{PATCH_TYPE_NODE}");
         tree.node(&own, "UserDefinedData_t", Data::None)?;
         tree.node(
+            // not-ui-text-block: CGNS node name
             &format!("{own}/Type"),
             "DataArray_t",
             Data::Text(patch.patch_type.clone()),
@@ -292,8 +308,9 @@ pub fn cgns_bytes_stamped(
         )?;
         for (name, data) in &fields.fields {
             if data.count().is_some_and(|c| c != n_cells) {
-                return Err(format!(
-                    "Field {name} does not match the mesh's cells. Reload the results, then export again"
+                return Err(ui_text::tr!(
+                    "meshing.cgns.field_does_not_match_the_mesh",
+                    name = name
                 ));
             }
             let first = data.value_at(0);
@@ -333,10 +350,10 @@ pub fn cgns_bytes_stamped(
     let plan = tree
         .builder
         .into_plan()
-        .map_err(|e| format!("the CGNS file could not be built ({e})"))?;
+        .map_err(|e| ui_text::tr!("meshing.cgns.the_cgns_file_could_not_be", e = e))?;
     let cursor = Hdf5Writer::new(Cursor::new(Vec::new()), WriteOptions::default())
         .finish(plan)
-        .map_err(|e| format!("the CGNS file could not be written ({e})"))?;
+        .map_err(|e| ui_text::tr!("meshing.cgns.the_cgns_file_could_not_be_2", e = e))?;
     Ok(cursor.into_inner())
 }
 
@@ -344,10 +361,10 @@ pub fn cgns_bytes_stamped(
 /// order; empty when the file has none.
 pub fn read_cgns_stamp(path: &Path) -> Result<Vec<(String, String)>, String> {
     let file = Hdf5File::open(path)
-        .map_err(|_| "the file is not a CGNS (HDF5) file. Choose a .cgns file".to_string())?;
+        .map_err(|_| ui_text::tr!("meshing.cgns.the_file_is_not_a_cgns").to_string())?;
     let root = file
         .root_group()
-        .map_err(|e| format!("the CGNS file cannot be read ({e})"))?;
+        .map_err(|e| ui_text::tr!("meshing.cgns.the_cgns_file_cannot_be_read", e = e))?;
     let mut out = Vec::new();
     for base in child_with_label(&root, "CGNSBase_t")? {
         for node in child_with_label(&base, "UserDefinedData_t")? {
@@ -367,10 +384,10 @@ pub fn read_cgns_stamp(path: &Path) -> Result<Vec<(String, String)>, String> {
 /// reader such as ParaView lists them.
 pub fn read_cgns_solution(path: &Path) -> Result<Vec<(String, usize)>, String> {
     let file = Hdf5File::open(path)
-        .map_err(|_| "the file is not a CGNS (HDF5) file. Choose a .cgns file".to_string())?;
+        .map_err(|_| ui_text::tr!("meshing.cgns.the_file_is_not_a_cgns").to_string())?;
     let root = file
         .root_group()
-        .map_err(|e| format!("the CGNS file cannot be read ({e})"))?;
+        .map_err(|e| ui_text::tr!("meshing.cgns.the_cgns_file_cannot_be_read", e = e))?;
     let mut out = Vec::new();
     for base in child_with_label(&root, "CGNSBase_t")? {
         for zone in child_with_label(&base, "Zone_t")? {
@@ -399,9 +416,9 @@ pub fn export_cgns(
     let summary = MeshSummary::of_case(case_dir)?;
     let bytes = cgns_bytes(case_dir, fields)?;
     std::fs::write(out, bytes).map_err(|e| {
-        format!(
-            "Could not write the CGNS file ({}). Choose a folder you can write to",
-            e.kind()
+        ui_text::tr!(
+            "meshing.cgns.could_not_write_the_cgns_file",
+            kind = e.kind()
         )
     })?;
     Ok(summary)
@@ -417,38 +434,41 @@ fn label_of(group: &Group) -> String {
 fn child_with_label(group: &Group, label: &str) -> Result<Vec<Group>, String> {
     Ok(group
         .groups()
-        .map_err(|e| format!("the CGNS file cannot be read ({e})"))?
+        .map_err(|e| ui_text::tr!("meshing.cgns.the_cgns_file_cannot_be_read", e = e))?
         .into_iter()
         .filter(|g| label_of(g) == label)
         .collect())
 }
 
 fn ints(group: &Group) -> Result<Vec<i64>, String> {
-    let data = group.dataset(" data").map_err(|_| {
-        "a CGNS node has no data. The file is not a mesh ORION can read".to_string()
-    })?;
+    // not-ui-text-block: CGNS node name
+    let data = group
+        .dataset(" data")
+        .map_err(|_| ui_text::tr!("meshing.cgns.a_cgns_node_has_no_data").to_string())?;
     if let Ok(a) = data.read_array::<i32>() {
         return Ok(a.iter().map(|&v| i64::from(v)).collect());
     }
     data.read_array::<i64>()
         .map(|a| a.iter().copied().collect())
-        .map_err(|e| format!("the CGNS file cannot be read ({e})"))
+        .map_err(|e| ui_text::tr!("meshing.cgns.the_cgns_file_cannot_be_read", e = e))
 }
 
 fn reals(group: &Group) -> Result<Vec<f64>, String> {
-    let data = group.dataset(" data").map_err(|_| {
-        "a CGNS node has no data. The file is not a mesh ORION can read".to_string()
-    })?;
+    // not-ui-text-block: CGNS node name
+    let data = group
+        .dataset(" data")
+        .map_err(|_| ui_text::tr!("meshing.cgns.a_cgns_node_has_no_data").to_string())?;
     if let Ok(a) = data.read_array::<f64>() {
         return Ok(a.iter().copied().collect());
     }
     data.read_array::<f32>()
         .map(|a| a.iter().map(|&v| f64::from(v)).collect())
-        .map_err(|e| format!("the CGNS file cannot be read ({e})"))
+        .map_err(|e| ui_text::tr!("meshing.cgns.the_cgns_file_cannot_be_read", e = e))
 }
 
 fn text(group: &Group) -> String {
     group
+        // not-ui-text-block: CGNS node name
         .dataset(" data")
         .and_then(|d| d.read_array::<i8>())
         .map(|a| {
@@ -469,31 +489,31 @@ struct Section {
 
 /// The mesh read from a CGNS file: one unstructured zone of `NGON_n` and `NFACE_n` sections.
 pub fn read_cgns(path: &Path) -> Result<FaceMesh, String> {
-    let file = Hdf5File::open(path).map_err(|_| {
-        "The file is not a CGNS (HDF5) file. Choose a .cgns file written as HDF5".to_string()
-    })?;
+    let file = Hdf5File::open(path)
+        .map_err(|_| ui_text::tr!("meshing.cgns.the_file_is_not_a_cgns_2").to_string())?;
     let root = file
         .root_group()
-        .map_err(|e| format!("the CGNS file cannot be read ({e})"))?;
+        .map_err(|e| ui_text::tr!("meshing.cgns.the_cgns_file_cannot_be_read", e = e))?;
     let base = child_with_label(&root, "CGNSBase_t")?
         .into_iter()
         .next()
-        .ok_or("The file has no CGNS base. Choose a CGNS mesh file")?;
+        .ok_or(ui_text::tr!("meshing.cgns.the_file_has_no_cgns_base"))?;
     let zone = child_with_label(&base, "Zone_t")?
         .into_iter()
         .next()
-        .ok_or("The file has no zone. Choose a CGNS mesh file")?;
+        .ok_or(ui_text::tr!("meshing.cgns.the_file_has_no_zone_choose"))?;
     let coordinates = child_with_label(&zone, "GridCoordinates_t")?
         .into_iter()
         .next()
-        .ok_or("The zone has no coordinates. Choose a CGNS mesh file")?;
-    let axis = |name: &str| -> Result<Vec<f64>, String> {
-        reals(
-            &coordinates
-                .group(name)
-                .map_err(|_| format!("The zone has no {name}. ORION reads 3D meshes"))?,
-        )
-    };
+        .ok_or(ui_text::tr!(
+            "meshing.cgns.the_zone_has_no_coordinates_choose"
+        ))?;
+    let axis =
+        |name: &str| -> Result<Vec<f64>, String> {
+            reals(&coordinates.group(name).map_err(|_| {
+                ui_text::tr!("meshing.cgns.the_zone_has_no_orion_reads", name = name)
+            })?)
+        };
     let (x, y, z) = (
         axis("CoordinateX")?,
         axis("CoordinateY")?,
@@ -505,18 +525,19 @@ pub fn read_cgns(path: &Path) -> Result<FaceMesh, String> {
     for section in child_with_label(&zone, "Elements_t")? {
         let head = ints(&section)?;
         let kind = i32::try_from(head.first().copied().unwrap_or(0)).unwrap_or(0);
-        let child =
-            |name: &str| -> Result<Vec<i64>, String> {
-                ints(&section.group(name).map_err(|_| {
-                    format!("an element section has no {name}. Export the mesh again")
-                })?)
-            };
+        let child = |name: &str| -> Result<Vec<i64>, String> {
+            ints(&section.group(name).map_err(|_| {
+                ui_text::tr!("meshing.cgns.an_element_section_has_no_export", name = name)
+            })?)
+        };
         let parsed = Section {
             kind,
             start: child("ElementRange")?.first().copied().unwrap_or(1),
             offsets: match section.group("ElementStartOffset") {
                 Ok(g) => ints(&g)?,
-                Err(_) => return Err("The file's polyhedra have no ElementStartOffset. Export it from a tool that writes CGNS 4 or later".into()),
+                Err(_) => {
+                    return Err(ui_text::tr!("meshing.cgns.the_file_s_polyhedra_have_no").into())
+                }
             },
             connectivity: child("ElementConnectivity")?,
         };
@@ -524,22 +545,17 @@ pub fn read_cgns(path: &Path) -> Result<FaceMesh, String> {
             NGON_N => ngon = Some(parsed),
             NFACE_N => nface = Some(parsed),
             _ => {
-                return Err("The file has element sections other than polyhedra (NGON_n and NFACE_n). Export the mesh as polyhedra, or convert it with another tool"
-                    .into())
+                return Err(ui_text::tr!("meshing.cgns.the_file_has_element_sections_other").into())
             }
         }
     }
     let (ngon, nface) = match (ngon, nface) {
         (Some(a), Some(b)) => (a, b),
-        _ => {
-            return Err(
-                "The file has no NGON_n and NFACE_n sections. Export the mesh as polyhedra".into(),
-            )
-        }
+        _ => return Err(ui_text::tr!("meshing.cgns.the_file_has_no_ngon_n").into()),
     };
     debug_assert!(ngon.kind == NGON_N && nface.kind == NFACE_N);
     let n_file_faces = ngon.offsets.len().saturating_sub(1);
-    let bad = || "The file's element lists do not agree. Export the mesh again".to_string();
+    let bad = || ui_text::tr!("meshing.cgns.the_file_s_element_lists_do").to_string();
     let mut faces: Vec<Vec<usize>> = Vec::with_capacity(n_file_faces);
     for i in 0..n_file_faces {
         let (a, b) = (ngon.offsets[i] as usize, ngon.offsets[i + 1] as usize);
@@ -570,7 +586,7 @@ pub fn read_cgns(path: &Path) -> Result<FaceMesh, String> {
                 &mut neighbour[f]
             };
             if slot.replace(c).is_some() {
-                return Err("A face is used twice by the same side. The mesh is not valid; repair it and export again".into());
+                return Err(ui_text::tr!("meshing.cgns.a_face_is_used_twice_by").into());
             }
         }
     }
@@ -582,6 +598,7 @@ pub fn read_cgns(path: &Path) -> Result<FaceMesh, String> {
             let name = bc.name().rsplit('/').next().unwrap_or("").to_string();
             let kind = bc
                 .group(PATCH_TYPE_NODE)
+                // not-ui-text-block: CGNS node name
                 .and_then(|g| g.group("Type"))
                 .map(|g| text(&g))
                 .ok()
@@ -593,10 +610,16 @@ pub fn read_cgns(path: &Path) -> Result<FaceMesh, String> {
                 })
                 .unwrap_or_else(|| "patch".to_string());
             let range = ints(&bc.group("PointRange").map_err(|_| {
-                format!("Boundary {name} has no PointRange. Export the mesh again")
+                ui_text::tr!(
+                    "meshing.cgns.boundary_has_no_pointrange_export_the",
+                    name = name
+                )
             })?)?;
             if range.len() != 2 {
-                return Err(format!("Boundary {name} is not a range of faces. ORION reads boundaries given as a PointRange of faces"));
+                return Err(ui_text::tr!(
+                    "meshing.cgns.boundary_is_not_a_range_of",
+                    name = name
+                ));
             }
             let index = patch_list.len();
             patch_list.push((name, kind));
@@ -624,7 +647,9 @@ pub fn read_cgns(path: &Path) -> Result<FaceMesh, String> {
                     .or_default()
                     .push((n, flipped));
             }
-            (None, None) => return Err("A face belongs to no cell. Export the mesh again".into()),
+            (None, None) => {
+                return Err(ui_text::tr!("meshing.cgns.a_face_belongs_to_no_cell").into())
+            }
         }
     }
     // An internal face is outward from the lower-numbered cell.

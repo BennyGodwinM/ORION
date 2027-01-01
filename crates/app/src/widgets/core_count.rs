@@ -7,7 +7,7 @@
 pub const MAX_CORES: u32 = 256;
 
 /// The inline error for a core-count entry that is not a whole number in range.
-pub const CORE_COUNT_ERROR: &str = "Enter a whole number of cores from 1 to 256.";
+pub const CORE_COUNT_ERROR: ui_text::Text = ui_text::text!("widgets.core_count.core_count_error");
 
 /// This machine's physical core count, as the app detects it.
 #[cfg(not(test))]
@@ -46,9 +46,10 @@ impl CoreCountField {
             Err(e) => Self {
                 value: None,
                 text: String::new(),
-                problem: Some(format!(
-                    "Could not detect this computer's physical core count ({e}). Enter a core \
-                     count from 1 to {MAX_CORES}."
+                problem: Some(ui_text::tr!(
+                    "widgets.core_count.could_not_detect_this_computer_s",
+                    e = e,
+                    MAX_CORES = MAX_CORES
                 )),
             },
         }
@@ -98,9 +99,9 @@ impl CoreCountField {
                         .id(id)
                         .desired_width(48.0),
                 )
-                .on_hover_text(
-                    "How many CPU cores meshing and the solver run on; a whole number from 1 up",
-                )
+                .on_hover_text(ui_text::tr!(
+                    "widgets.core_count.how_many_cpu_cores_meshing_and"
+                ))
                 .labelled_by(label.id);
             if response.changed() {
                 self.parse_text();

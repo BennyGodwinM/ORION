@@ -22,10 +22,14 @@ use post_processing::axis_systems::{from_body, to_body, AxisSystem};
 use crate::study_results::StudyResults;
 
 /// The coefficient columns the wind-axis rows come from.
+// not-ui-text: coefficient column and derivative names
 const DRAG: &str = "Cd";
+// not-ui-text: coefficient column and derivative names
 const SIDE: &str = "Cs";
+// not-ui-text: coefficient column and derivative names
 const LIFT: &str = "Cl";
 const ROLL: &str = "CmRoll";
+// not-ui-text: coefficient column and derivative names
 const PITCH: [&str; 2] = ["CmPitch", "Cm"];
 const YAW: &str = "CmYaw";
 
@@ -104,16 +108,18 @@ fn case_vector(
 ) -> Result<[f64; 6], String> {
     let need = |name: &str| {
         c.get(name).ok_or_else(|| {
-            format!(
-                "the coefficient file has no {name} column. Turn on force coefficients with \
-                 drag, side and lift directions in Case Setup and run the study again"
+            ui_text::tr!(
+                "stability_derivatives.the_coefficient_file_has_no_column",
+                name = name
             )
         })
     };
-    let pitch = PITCH
-        .iter()
-        .find_map(|n| c.get(n))
-        .ok_or_else(|| format!("the coefficient file has no {} column", PITCH[0]))?;
+    let pitch = PITCH.iter().find_map(|n| c.get(n)).ok_or_else(|| {
+        ui_text::tr!(
+            "stability_derivatives.the_coefficient_file_has_no_column_2",
+            value = PITCH[0]
+        )
+    })?;
     let force_wind = [need(DRAG)?, need(SIDE)?, need(LIFT)?];
     let moment_wind = [need(ROLL)?, pitch, need(YAW)?];
     let turn = |v: [f64; 3]| {
@@ -131,10 +137,10 @@ pub fn derivatives(
     request: &DerivativeRequest,
 ) -> Result<Vec<DerivativeGroup>, String> {
     if !results.parameter_names.contains(&request.sweep) {
-        return Err(format!(
-            "the study has no parameter named {}. Choose one of: {}",
-            request.sweep,
-            results.parameter_names.join(", ")
+        return Err(ui_text::tr!(
+            "stability_derivatives.the_study_has_no_parameter_named",
+            sweep = request.sweep,
+            parameter_names = results.parameter_names.join(", ")
         ));
     }
     let others: Vec<String> = results
@@ -151,7 +157,7 @@ pub fn derivatives(
             continue;
         };
         let name = if others.is_empty() {
-            "all cases".to_string()
+            ui_text::tr!("stability_derivatives.all_cases").to_string()
         } else {
             others
                 .iter()
@@ -174,9 +180,9 @@ pub fn derivatives(
         }
     }
     if names.is_empty() {
-        return Err(format!(
-            "no case with results has {}. Run the study, then try again",
-            request.sweep
+        return Err(ui_text::tr!(
+            "stability_derivatives.no_case_with_results_has_run",
+            sweep = request.sweep
         ));
     }
     for (name, cases) in names.into_iter().zip(members) {
@@ -201,19 +207,25 @@ pub fn derivatives(
                 }
             }
             let coefficients = [
-                ("CX", "force along x"),
-                ("CY", "side force along y"),
-                ("CZ", "force along z"),
+                ("CX", ui_text::tr!("stability_derivatives.force_along_x")),
+                (
+                    "CY",
+                    ui_text::tr!("stability_derivatives.side_force_along_y"),
+                ),
+                ("CZ", ui_text::tr!("stability_derivatives.force_along_z")),
+                // not-ui-text: coefficient column and derivative names
                 ("Cl", "rolling moment about x"),
+                // not-ui-text: coefficient column and derivative names
                 ("Cm", "pitching moment about y"),
+                // not-ui-text: coefficient column and derivative names
                 ("Cn", "yawing moment about z"),
             ];
             for (col, (coef, meaning)) in columns.iter().zip(coefficients) {
                 let Some((slope, residual)) = linear_fit(col) else {
-                    return Err(format!(
-                        "{name}: fewer than two different {} values have results. Run more \
-                         cases of the sweep",
-                        request.sweep
+                    return Err(ui_text::tr!(
+                        "stability_derivatives.fewer_than_two_different_values_have",
+                        name = name,
+                        sweep = request.sweep
                     ));
                 };
                 let mut push = |coef: &str, meaning: &str| {
@@ -230,7 +242,10 @@ pub fn derivatives(
                 push(coef, meaning);
                 // In the stability and wind axes the z axis is the lift direction.
                 if coef == "CZ" && axes != AxisSystem::Body {
-                    push("CL", "lift coefficient (force along the lift axis z)");
+                    push(
+                        "CL",
+                        ui_text::tr!("stability_derivatives.lift_coefficient_force_along_the_lift"),
+                    );
                 }
             }
         }
@@ -239,6 +254,7 @@ pub fn derivatives(
     Ok(out)
 }
 
+// not-ui-text-block: CSV export
 /// The export: `#` comment lines with the sign convention, axes and references, then
 /// `group,axes,derivative,meaning,per_deg,per_rad,points,max_residual`.
 pub fn csv(

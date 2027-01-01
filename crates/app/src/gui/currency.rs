@@ -11,7 +11,7 @@ use crate::widgets::error_banner::ErrorBanner;
 use serde_json::Value;
 
 /// The label of the refused Run's action: it takes the user to the Mesh Workspace.
-pub(super) const GO_TO_MESH_LABEL: &str = "Open Mesh Workspace";
+pub(super) const GO_TO_MESH_LABEL: ui_text::Text = ui_text::text!("gui.currency.go_to_mesh_label");
 
 impl OrionApp {
     /// The case inputs of the case as it is on the screens now (the value a state comparison

@@ -42,20 +42,18 @@ impl Comparison {
     /// The statement the report gives.
     pub fn statement(&self) -> String {
         if self.within {
-            format!(
-                "The comparison error {} is within the validation uncertainty {}: the \
-                 comparison cannot resolve a model error.",
-                num(self.error),
-                num(self.validation_uncertainty)
+            ui_text::tr!(
+                "numerical_trust.asme_vv20.the_comparison_error_is_within_the",
+                error = num(self.error),
+                validation_uncertainty = num(self.validation_uncertainty)
             )
         } else {
-            format!(
-                "The comparison error {} is larger than the validation uncertainty {}: the \
-                 model error is between {} and {} in size.",
-                num(self.error),
-                num(self.validation_uncertainty),
-                num(self.error.abs() - self.validation_uncertainty),
-                num(self.error.abs() + self.validation_uncertainty)
+            ui_text::tr!(
+                "numerical_trust.asme_vv20.the_comparison_error_is_larger_than",
+                error = num(self.error),
+                validation_uncertainty = num(self.validation_uncertainty),
+                validation_uncertainty2 = num(self.error.abs() - self.validation_uncertainty),
+                validation_uncertainty3 = num(self.error.abs() + self.validation_uncertainty)
             )
         }
     }

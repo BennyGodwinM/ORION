@@ -95,29 +95,19 @@ impl FlapSpec {
             self.end_time_s,
         ];
         if !positive.iter().all(|v| v.is_finite() && *v > 0.0) {
-            out.push(
-                "Speeds, densities, sizes, stiffness and times must be positive. Enter SI values \
-                 such as 10 m/s and 4e6 Pa."
-                    .into(),
-            );
+            out.push(ui_text::tr!("meshing.fsi_flap.speeds_densities_sizes_stiffness_and").into());
         }
         if !(self.poisson_ratio > 0.0 && self.poisson_ratio < 0.5) {
-            out.push("The Poisson ratio must be between 0 and 0.5. Enter 0.3.".into());
+            out.push(ui_text::tr!("meshing.fsi_flap.the_poisson_ratio_must_be_between").into());
         }
         if !(self.flap_height_m < 0.75 * HEIGHT && self.flap_thickness_m < 0.5 * HALF_LENGTH) {
-            out.push(
-                "The flap must be shorter than 3 m and thinner than 1.5 m to fit the 6 m by 4 m \
-                 channel. Enter 1 m and 0.1 m."
-                    .into(),
-            );
+            out.push(ui_text::tr!("meshing.fsi_flap.the_flap_must_be_shorter_than").into());
         }
         if self.time_window_s * 10.0 > self.end_time_s {
-            out.push("The run must hold at least 10 time windows. Enter 0.01 s and 5 s.".into());
+            out.push(ui_text::tr!("meshing.fsi_flap.the_run_must_hold_at_least").into());
         }
         if self.solid_cells.0 < 1 || self.solid_cells.1 < 10 {
-            out.push(
-                "Use at least 1 solid element across and 10 up the flap. Enter 2 and 122.".into(),
-            );
+            out.push(ui_text::tr!("meshing.fsi_flap.use_at_least_1_solid_element").into());
         }
         out
     }
@@ -225,6 +215,7 @@ fn fluid_block_mesh(spec: &FlapSpec) -> String {
     let mut b = String::new();
     let mut sides = String::new();
     for (h, n, g) in blocks {
+        // not-ui-text: OpenFOAM dictionary text
         b.push_str(&format!("    hex ({h}) ({n}) simpleGrading ({g})\n"));
         let ids: Vec<usize> = h.split_whitespace().map(|s| s.parse().unwrap()).collect();
         sides.push_str(&format!(
@@ -256,8 +247,11 @@ pub fn solid_mesh(spec: &FlapSpec) -> (String, String, String) {
     let t = spec.flap_thickness_m;
     let h = spec.flap_height_m;
     let id = |i: usize, j: usize, k: usize| 1 + i + (nx + 1) * (j + (ny + 1) * k);
+    // not-ui-text: CalculiX input syntax
     let mut nodes = String::from("*NODE, NSET=Nall\n");
+    // not-ui-text: CalculiX input syntax
     let mut fix = String::from("*NSET,NSET=Nfix1\n");
+    // not-ui-text: CalculiX input syntax
     let mut wet = String::from("*NSET,NSET=Nsurface\n");
     for k in 0..2 {
         for j in 0..=ny {
@@ -274,6 +268,7 @@ pub fn solid_mesh(spec: &FlapSpec) -> (String, String, String) {
             }
         }
     }
+    // not-ui-text: CalculiX input syntax
     nodes.push_str("*ELEMENT, TYPE=C3D8I, ELSET=Eall\n");
     let mut e = 1;
     for j in 0..ny {
@@ -303,16 +298,18 @@ fn put(dir: &Path, rel: &str, body: &str) -> Result<(), Vec<String>> {
     let path = dir.join(rel);
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| {
-            vec![format!(
-                "Could not create the folder for {rel} ({}). Choose a folder you can write to.",
-                e.kind()
+            vec![ui_text::tr!(
+                "meshing.fsi_flap.could_not_create_the_folder_for",
+                rel = rel,
+                kind = e.kind()
             )]
         })?;
     }
     std::fs::write(&path, body).map_err(|e| {
-        vec![format!(
-            "Could not write {rel} ({}). Choose a folder you can write to.",
-            e.kind()
+        vec![ui_text::tr!(
+            "meshing.fsi_flap.could_not_write_choose_a_folder",
+            rel = rel,
+            kind = e.kind()
         )]
     })
 }
@@ -451,6 +448,7 @@ pub fn write_flap_case(dir: &Path, spec: &FlapSpec) -> Result<(), Vec<String>> {
         dir,
         "solid/flap.inp",
         &format!(
+            // not-ui-text: CalculiX input syntax
             "** ORION: flexible flap, CalculiX coupled through preCICE\n*INCLUDE, INPUT=all.msh\n*INCLUDE, INPUT=fix1_beam.nam\n*INCLUDE, INPUT=interface_beam.nam\n*MATERIAL, Name=EL\n*ELASTIC\n {}, {}\n*DENSITY\n {}\n*SOLID SECTION, Elset=Eall, Material=EL\n*STEP, INC=1000000\n*DYNAMIC, ALPHA=0.0, DIRECT\n{}, {}\n*BOUNDARY\nNfix1, 1, 3\n*BOUNDARY\nNall, 3\n*CLOAD\n Nsurface, 1, 0.0\n Nsurface, 2, 0.0\n Nsurface, 3, 0.0\n*NODE FILE\n U\n*EL FILE\n S, E\n*END STEP\n",
             spec.youngs_modulus_pa,
             spec.poisson_ratio,
@@ -462,6 +460,7 @@ pub fn write_flap_case(dir: &Path, spec: &FlapSpec) -> Result<(), Vec<String>> {
     put(
         dir,
         "solid/config.yml",
+        // not-ui-text: solid solver YAML config
         "participants:\n    Solid:\n        interfaces:\n        - nodes-mesh: Solid-Mesh\n          patch: surface\n          read-data: [Force]\n          write-data: [Displacement]\nprecice-config-file: ../precice-config.xml\n",
     )?;
     Ok(())
@@ -472,12 +471,15 @@ pub fn parse_watchpoint(text: &str) -> Result<Vec<(f64, f64)>, String> {
     let mut lines = text.lines().filter(|l| !l.trim().is_empty());
     let header: Vec<&str> = lines
         .next()
-        .ok_or("The watch-point file is empty. Run both participants to the end.")?
+        .ok_or(ui_text::tr!(
+            "meshing.fsi_flap.the_watch_point_file_is_empty"
+        ))?
         .split_whitespace()
         .collect();
-    let col = header.iter().position(|h| *h == "Displacement0").ok_or(
-        "The watch-point file has no Displacement0 column. Use the precice-config.xml ORION wrote.",
-    )?;
+    let col = header
+        .iter()
+        .position(|h| *h == "Displacement0")
+        .ok_or(ui_text::tr!("meshing.fsi_flap.the_watch_point_file_has_no"))?;
     let tcol = header.iter().position(|h| *h == "Time").unwrap_or(0);
     let mut out = Vec::new();
     for l in lines {
@@ -490,10 +492,7 @@ pub fn parse_watchpoint(text: &str) -> Result<Vec<(f64, f64)>, String> {
         }
     }
     if out.len() < 3 {
-        return Err(
-            "The watch-point file holds fewer than 3 time windows. Run both participants longer."
-                .into(),
-        );
+        return Err(ui_text::tr!("meshing.fsi_flap.the_watch_point_file_holds_fewer").into());
     }
     Ok(out)
 }
@@ -527,15 +526,16 @@ pub fn first_peak(history: &[(f64, f64)]) -> Option<(f64, f64)> {
 
 pub fn flap_report(dir: &Path) -> Result<FlapResult, String> {
     let text = std::fs::read_to_string(dir.join(WATCHPOINT_FILE)).map_err(|e| {
-        format!(
-            "Could not read {WATCHPOINT_FILE} ({}). Run pimpleFoam in fluid/ and ccx_preCICE in solid/ first.",
-            e.kind()
+        ui_text::tr!(
+            "meshing.fsi_flap.could_not_read_run_pimplefoam_in",
+            WATCHPOINT_FILE = WATCHPOINT_FILE,
+            kind = e.kind()
         )
     })?;
     let h = parse_watchpoint(&text)?;
-    let (t, d) = first_peak(&h).ok_or(
-        "The flap tip has not reached its first peak yet. Run both participants to at least 1.5 s.",
-    )?;
+    let (t, d) = first_peak(&h).ok_or(ui_text::tr!(
+        "meshing.fsi_flap.the_flap_tip_has_not_reached"
+    ))?;
     Ok(FlapResult {
         peak_m: d,
         peak_time_s: t,

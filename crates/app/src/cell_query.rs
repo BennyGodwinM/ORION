@@ -9,22 +9,20 @@ use meshing::patch_faces::BoundaryPatch;
 use meshing::poly_topology::PolyTopology;
 
 /// The six items a cell's query lists, in order (UIX-35.3 counts them).
-pub const CELL_ITEMS: [&str; 6] = [
-    "Cell ID",
-    "Coordinates",
-    "Patch",
-    "Size",
-    "Mesh quality",
-    "Field values",
+pub const CELL_ITEMS: [ui_text::Text; 6] = [
+    ui_text::text!("cell_query.cell_id"),
+    ui_text::text!("cell_query.coordinates"),
+    ui_text::text!("cell_query.patch"),
+    ui_text::text!("cell_query.size"),
+    ui_text::text!("cell_query.mesh_quality"),
+    ui_text::text!("cell_query.field_values"),
 ];
 
 /// The panel's heading.
-pub const QUERY_HEADING: &str = "Query";
+pub const QUERY_HEADING: ui_text::Text = ui_text::text!("cell_query.query_heading");
 
 /// What the panel shows when no results are loaded for this mesh.
-pub const NO_RESULTS: &str =
-    "No results loaded for this mesh. Run the case, then open Post-Processing to see the field \
-     values here.";
+pub const NO_RESULTS: ui_text::Text = ui_text::text!("cell_query.no_results");
 
 /// A coordinate triple to 6 decimals in the project's unit (a micrometre in metres).
 pub fn coordinates_text(p: [f64; 3], unit: &str) -> String {
@@ -38,7 +36,10 @@ pub fn patch_of_face(face: usize, patches: &[BoundaryPatch]) -> String {
     patches
         .iter()
         .find(|p| face >= p.start_face && face < p.start_face + p.n_faces)
-        .map_or_else(|| "internal face".to_string(), |p| p.name.clone())
+        .map_or_else(
+            || ui_text::tr!("cell_query.internal_face").to_string(),
+            |p| p.name.clone(),
+        )
 }
 
 /// The rows of the query panel for `selection`. `topology` (in the project's unit), `patches`
@@ -56,15 +57,15 @@ pub fn rows(
     let mut push = |label: &str, value: String| out.push((label.to_string(), value));
     match &selection.picked {
         Picked::Cell(cell) => {
-            push(CELL_ITEMS[0], cell.to_string());
+            push(CELL_ITEMS[0].get(), cell.to_string());
             push(
-                CELL_ITEMS[1],
+                CELL_ITEMS[1].get(),
                 selection
                     .hit
                     .map_or("unknown".to_string(), |p| coordinates_text(p, unit)),
             );
             push(
-                CELL_ITEMS[2],
+                CELL_ITEMS[2].get(),
                 selection
                     .cell_face
                     .map_or("unknown".to_string(), |f| patch_of_face(f, patches)),
@@ -72,29 +73,46 @@ pub fn rows(
             match topology.map(|t| t.cell_query(*cell)) {
                 Some(Ok(facts)) => {
                     push(
-                        CELL_ITEMS[3],
-                        format!("volume {} {unit}³", format_significant(facts.volume)),
+                        CELL_ITEMS[3].get(),
+                        ui_text::tr!(
+                            "cell_query.volume",
+                            volume = format_significant(facts.volume),
+                            unit = unit
+                        ),
                     );
                     push(
-                        CELL_ITEMS[4],
-                        format!(
-                            "largest non-orthogonality {:.2}° ({} faces)",
-                            facts.max_non_orthogonality_deg,
-                            facts.faces.len()
+                        CELL_ITEMS[4].get(),
+                        ui_text::tr!(
+                            "cell_query.largest_non_orthogonality_faces",
+                            max_non_orthogonality_deg =
+                                format!("{:.2}", facts.max_non_orthogonality_deg),
+                            faces = facts.faces.len()
                         ),
                     );
                 }
                 Some(Err(problem)) => {
-                    push(CELL_ITEMS[3], format!("unavailable ({problem})"));
-                    push(CELL_ITEMS[4], format!("unavailable ({problem})"));
+                    push(
+                        CELL_ITEMS[3].get(),
+                        ui_text::tr!("cell_query.unavailable", problem = problem),
+                    );
+                    push(
+                        CELL_ITEMS[4].get(),
+                        ui_text::tr!("cell_query.unavailable", problem = problem),
+                    );
                 }
                 None => {
-                    push(CELL_ITEMS[3], "unavailable (no mesh loaded)".to_string());
-                    push(CELL_ITEMS[4], "unavailable (no mesh loaded)".to_string());
+                    push(
+                        CELL_ITEMS[3].get(),
+                        ui_text::tr!("cell_query.unavailable_no_mesh_loaded").to_string(),
+                    );
+                    push(
+                        CELL_ITEMS[4].get(),
+                        ui_text::tr!("cell_query.unavailable_no_mesh_loaded").to_string(),
+                    );
                 }
             }
             push(
-                CELL_ITEMS[5],
+                CELL_ITEMS[5].get(),
                 match fields {
                     Some(values) if !values.is_empty() => values
                         .iter()
@@ -106,43 +124,64 @@ pub fn rows(
             );
         }
         Picked::Point(p) => {
-            push("Coordinates", coordinates_text(*p, unit));
+            push(
+                ui_text::tr!("cell_query.coordinates"),
+                coordinates_text(*p, unit),
+            );
         }
         Picked::Edge { a, b } => {
-            push("From", coordinates_text(*a, unit));
-            push("To", coordinates_text(*b, unit));
+            push(ui_text::tr!("cell_query.from"), coordinates_text(*a, unit));
+            push(ui_text::tr!("cell_query.to"), coordinates_text(*b, unit));
             let length = (0..3).map(|i| (b[i] - a[i]).powi(2)).sum::<f64>().sqrt();
-            push("Length", format!("{} {unit}", format_significant(length)));
+            push(
+                ui_text::tr!("cell_query.length"),
+                format!("{} {unit}", format_significant(length)),
+            );
         }
         Picked::Face(t) => {
-            push("Face ID", t.to_string());
+            push(ui_text::tr!("cell_query.face_id"), t.to_string());
             if let Some(p) = selection.hit {
-                push("Coordinates", coordinates_text(p, unit));
+                push(
+                    ui_text::tr!("cell_query.coordinates"),
+                    coordinates_text(p, unit),
+                );
             }
             if let Some(scene) = scene {
                 let part = scene
                     .part_of(*t)
                     .and_then(|i| scene.parts.get(i))
                     .map_or("none".to_string(), |p| p.name.clone());
-                push("Part", part);
+                push(ui_text::tr!("cell_query.part"), part);
                 if let Some(area) = triangle_area(scene, *t) {
-                    push("Area", format!("{} {unit}²", format_significant(area)));
+                    push(
+                        ui_text::tr!("cell_query.area"),
+                        format!("{} {unit}²", format_significant(area)),
+                    );
                 }
             }
         }
         Picked::Part(i) => {
             if let Some(part) = scene.and_then(|s| s.parts.get(*i)) {
-                push("Part", part.name.clone());
-                push("Faces", part.triangles.len().to_string());
+                push(ui_text::tr!("cell_query.part"), part.name.clone());
+                push(
+                    ui_text::tr!("cell_query.faces"),
+                    part.triangles.len().to_string(),
+                );
                 let area: f64 = part
                     .triangles
                     .iter()
                     .filter_map(|&t| scene.and_then(|s| triangle_area(s, t)))
                     .sum();
-                push("Area", format!("{} {unit}²", format_significant(area)));
+                push(
+                    ui_text::tr!("cell_query.area"),
+                    format!("{} {unit}²", format_significant(area)),
+                );
             }
             if let Some(p) = selection.hit {
-                push("Coordinates", coordinates_text(p, unit));
+                push(
+                    ui_text::tr!("cell_query.coordinates"),
+                    coordinates_text(p, unit),
+                );
             }
         }
         Picked::Region {
@@ -151,10 +190,16 @@ pub fn rows(
             min,
             max,
         } => {
-            push("Cells", cells.len().to_string());
-            push("Surface faces", triangles.len().to_string());
-            push("From", coordinates_text(*min, unit));
-            push("To", coordinates_text(*max, unit));
+            push(ui_text::tr!("cell_query.cells"), cells.len().to_string());
+            push(
+                ui_text::tr!("cell_query.surface_faces"),
+                triangles.len().to_string(),
+            );
+            push(
+                ui_text::tr!("cell_query.from"),
+                coordinates_text(*min, unit),
+            );
+            push(ui_text::tr!("cell_query.to"), coordinates_text(*max, unit));
         }
     }
     out

@@ -77,27 +77,37 @@ impl std::fmt::Display for UpdateError {
             UpdateError::Io(m) => write!(f, "{m}"),
             UpdateError::BadManifest(m) => write!(
                 f,
-                "The update manifest is not valid ({m}). Download the update again or choose a different update source."
+                "{}",
+                ui_text::tr!("release_update.the_update_manifest_is_not_valid", m = m)
             ),
             UpdateError::BadSignature => write!(
                 f,
-                "The update's signature is not valid, so it was not installed. Download the update again from a source you trust."
+                "{}",
+                ui_text::tr!("release_update.the_update_s_signature_is_not")
             ),
             UpdateError::HashMismatch(p) => write!(
                 f,
-                "The update file '{p}' does not match its recorded hash, so nothing was installed. Download the update again."
+                "{}",
+                ui_text::tr!("release_update.the_update_file_does_not_match", p = p)
             ),
             UpdateError::NotNewer { installed, offered } => write!(
                 f,
-                "The update (v{offered}) is not newer than the installed version (v{installed}), so nothing was installed."
+                "{}",
+                ui_text::tr!(
+                    "release_update.the_update_v_is_not_newer",
+                    offered = offered,
+                    installed = installed
+                )
             ),
             UpdateError::UnsafePath(p) => write!(
                 f,
-                "The update lists a file path ('{p}') outside the install folder, so nothing was installed. Report this update to its publisher."
+                "{}",
+                ui_text::tr!("release_update.the_update_lists_a_file_path", p = p)
             ),
             UpdateError::NothingToRollBack => write!(
                 f,
-                "There is no previous version to go back to. Install an earlier version from its installer instead."
+                "{}",
+                ui_text::tr!("release_update.there_is_no_previous_version_to")
             ),
         }
     }
@@ -106,8 +116,10 @@ impl std::fmt::Display for UpdateError {
 impl std::error::Error for UpdateError {}
 
 fn io(context: &str, e: std::io::Error) -> UpdateError {
-    UpdateError::Io(format!(
-        "{context}: {e}. Check that the folder exists and you can write to it, then try again."
+    UpdateError::Io(ui_text::tr!(
+        "release_update.check_that_the_folder_exists_and",
+        context = context,
+        e = e
     ))
 }
 
@@ -151,10 +163,7 @@ fn signing_key(secret_hex: &str) -> Result<SigningKey, UpdateError> {
     let bytes: [u8; 32] = hex_decode(secret_hex)
         .and_then(|b| b.try_into().ok())
         .ok_or_else(|| {
-            UpdateError::Io(
-                "The signing key must be 64 hex characters. Create one with 'orion-release keygen'."
-                    .to_string(),
-            )
+            UpdateError::Io(ui_text::tr!("release_update.the_signing_key_must_be_64").to_string())
         })?;
     Ok(SigningKey::from_bytes(&bytes))
 }
@@ -192,7 +201,12 @@ pub fn verify_signature(
 
 fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), UpdateError> {
     let mut entries: Vec<_> = fs::read_dir(dir)
-        .map_err(|e| io("Could not read the update folder", e))?
+        .map_err(|e| {
+            io(
+                ui_text::tr!("release_update.could_not_read_the_update_folder"),
+                e,
+            )
+        })?
         .filter_map(Result::ok)
         .map(|e| e.path())
         .collect();
@@ -231,7 +245,8 @@ pub fn build_manifest(
         if rel == MANIFEST_FILE || rel == SIGNATURE_FILE {
             continue;
         }
-        let bytes = fs::read(&p).map_err(|e| io(&format!("Could not read '{rel}'"), e))?;
+        let bytes = fs::read(&p)
+            .map_err(|e| io(&ui_text::tr!("release_update.could_not_read", rel = rel), e))?;
         files.push(FileEntry {
             path: rel,
             sha256: sha256_hex(&bytes),
@@ -258,8 +273,18 @@ pub fn write_signed_manifest(
     let body = serde_json::to_vec_pretty(&manifest)
         .map_err(|e| UpdateError::BadManifest(e.to_string()))?;
     let sig = sign(&body, secret_hex)?;
-    fs::write(dir.join(MANIFEST_FILE), &body).map_err(|e| io("Could not write the manifest", e))?;
-    fs::write(dir.join(SIGNATURE_FILE), sig).map_err(|e| io("Could not write the signature", e))?;
+    fs::write(dir.join(MANIFEST_FILE), &body).map_err(|e| {
+        io(
+            ui_text::tr!("release_update.could_not_write_the_manifest"),
+            e,
+        )
+    })?;
+    fs::write(dir.join(SIGNATURE_FILE), sig).map_err(|e| {
+        io(
+            ui_text::tr!("release_update.could_not_write_the_signature"),
+            e,
+        )
+    })?;
     Ok(manifest)
 }
 
@@ -303,17 +328,21 @@ fn safe_relative(path: &str) -> bool {
 /// Verify a package folder: signature first (a bad signature stops everything, VER-17), then
 /// the hash of every listed file (VER-21.2).
 pub fn verify_package(dir: &Path, public_hex: &str) -> Result<VerifiedPackage, UpdateError> {
-    let body =
-        fs::read(dir.join(MANIFEST_FILE)).map_err(|e| io("Could not read the manifest", e))?;
+    let body = fs::read(dir.join(MANIFEST_FILE)).map_err(|e| {
+        io(
+            ui_text::tr!("release_update.could_not_read_the_manifest"),
+            e,
+        )
+    })?;
     let sig =
         fs::read_to_string(dir.join(SIGNATURE_FILE)).map_err(|_| UpdateError::BadSignature)?;
     verify_signature(&body, &sig, public_hex)?;
     let manifest: Manifest =
         serde_json::from_slice(&body).map_err(|e| UpdateError::BadManifest(e.to_string()))?;
     if manifest.format != 1 {
-        return Err(UpdateError::BadManifest(format!(
-            "unknown format {}",
-            manifest.format
+        return Err(UpdateError::BadManifest(ui_text::tr!(
+            "release_update.unknown_format",
+            manifest = manifest.format
         )));
     }
     for f in &manifest.files {
@@ -338,11 +367,12 @@ pub struct Applied {
 
 fn copy_into(src: &Path, dst: &Path) -> Result<(), UpdateError> {
     if let Some(parent) = dst.parent() {
-        fs::create_dir_all(parent).map_err(|e| io("Could not create a folder", e))?;
+        fs::create_dir_all(parent)
+            .map_err(|e| io(ui_text::tr!("release_update.could_not_create_a_folder"), e))?;
     }
     fs::copy(src, dst)
         .map(|_| ())
-        .map_err(|e| io("Could not copy a file", e))
+        .map_err(|e| io(ui_text::tr!("release_update.could_not_copy_a_file"), e))
 }
 
 /// Install a verified update into `install_dir`, keeping the files it replaces under
@@ -371,7 +401,12 @@ pub fn apply_update(
     }
     // 2. Keep what is replaced (replaces an older kept version: one step back is kept).
     let _ = fs::remove_dir_all(&previous);
-    fs::create_dir_all(&previous).map_err(|e| io("Could not create the rollback folder", e))?;
+    fs::create_dir_all(&previous).map_err(|e| {
+        io(
+            ui_text::tr!("release_update.could_not_create_the_rollback_folder"),
+            e,
+        )
+    })?;
     let mut replaced = Vec::new();
     let mut added = Vec::new();
     let result = (|| {
@@ -393,7 +428,12 @@ pub fn apply_update(
             previous.join(PREVIOUS_LIST),
             serde_json::to_vec_pretty(&list).unwrap_or_default(),
         )
-        .map_err(|e| io("Could not record the previous version", e))?;
+        .map_err(|e| {
+            io(
+                ui_text::tr!("release_update.could_not_record_the_previous_version"),
+                e,
+            )
+        })?;
         // 3. Put the new files in place.
         for f in &manifest.files {
             copy_into(&staging.join(&f.path), &install_dir.join(&f.path))?;
@@ -459,7 +499,12 @@ pub fn roll_back(install_dir: &Path) -> Result<String, UpdateError> {
     for p in &list.added {
         let _ = fs::remove_file(install_dir.join(p));
     }
-    fs::remove_dir_all(&previous).map_err(|e| io("Could not remove the rollback folder", e))?;
+    fs::remove_dir_all(&previous).map_err(|e| {
+        io(
+            ui_text::tr!("release_update.could_not_remove_the_rollback_folder"),
+            e,
+        )
+    })?;
     Ok(list.version)
 }
 
@@ -470,7 +515,8 @@ pub fn hash_tree(dir: &Path) -> Result<BTreeMap<String, String>, UpdateError> {
     collect_files(dir, &mut paths)?;
     let mut out = BTreeMap::new();
     for p in paths {
-        let bytes = fs::read(&p).map_err(|e| io("Could not read a file", e))?;
+        let bytes = fs::read(&p)
+            .map_err(|e| io(ui_text::tr!("release_update.could_not_read_a_file"), e))?;
         out.insert(rel_string(dir, &p), sha256_hex(&bytes));
     }
     Ok(out)

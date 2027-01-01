@@ -98,19 +98,15 @@ impl ShockCurve {
             match (it.next(), it.next(), it.next()) {
                 (Some(Ok(a)), Some(Ok(b)), Some(Ok(h))) => points.push((a, b, h)),
                 _ => {
-                    return Err(format!(
-                        "The shock curve line '{line}' is not three numbers. Write the fitted case \
-                         again with `orion blunt-body CASE --shock-fit-from SOLVED_CASE`."
+                    return Err(ui_text::tr!(
+                        "meshing.shock_fit.the_shock_curve_line_is_not",
+                        line = line
                     ))
                 }
             }
         }
         if points.len() < 2 {
-            return Err(
-                "The shock curve has fewer than two points. Write the fitted case again \
-                        with `orion blunt-body CASE --shock-fit-from SOLVED_CASE`."
-                    .into(),
-            );
+            return Err(ui_text::tr!("meshing.shock_fit.the_shock_curve_has_fewer_than").into());
         }
         Ok(ShockCurve { points })
     }
@@ -126,10 +122,10 @@ pub fn detect_shock_curve(
     freestream_pa: f64,
 ) -> Result<ShockCurve, String> {
     if tangential == 0 || centres.len() != p.len() || !centres.len().is_multiple_of(tangential) {
-        return Err(format!(
-            "The result has {} cells, which is not a whole number of rows of {tangential}. Run \
-             postProcess -func writeCellCentres -latestTime on the solved case.",
-            centres.len()
+        return Err(ui_text::tr!(
+            "meshing.shock_fit.the_result_has_cells_which_is",
+            centres = centres.len(),
+            tangential = tangential
         ));
     }
     let rows = centres.len() / tangential;
@@ -147,8 +143,7 @@ pub fn detect_shock_curve(
         };
         if k + 1 >= rows {
             return Err(
-                "The shock touches the outer boundary. Move the outer boundary out and run again."
-                    .into(),
+                ui_text::tr!("meshing.shock_fit.the_shock_touches_the_outer_boundary").into(),
             );
         }
         let (a, b) = (line[k], line[k + 1]);
@@ -163,10 +158,10 @@ pub fn detect_shock_curve(
         raw.push((phi, r, h));
     }
     if raw.len() < tangential / 2 || raw.len() < 4 {
-        return Err(format!(
-            "A shock was found on only {} of {tangential} grid lines. Run the solver longer, until \
-             the bow shock stands still.",
-            raw.len()
+        return Err(ui_text::tr!(
+            "meshing.shock_fit.a_shock_was_found_on_only",
+            raw = raw.len(),
+            tangential = tangential
         ));
     }
     raw.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -224,7 +219,7 @@ impl ShockFitSpec {
     pub fn problems(&self) -> Vec<String> {
         let mut out = Vec::new();
         if self.tangential_cells < 20 {
-            out.push("Use at least 20 cells round the body. Enter 60.".into());
+            out.push(ui_text::tr!("meshing.shock_fit.use_at_least_20_cells_round").into());
         }
         let sizes = [
             self.band_half_width_cells,
@@ -232,16 +227,12 @@ impl ShockFitSpec {
             self.margin_cells,
         ];
         if !sizes.iter().all(|v| v.is_finite() && *v > 0.0) {
-            out.push("The band width, the refinement and the margin must be positive.".into());
+            out.push(ui_text::tr!("meshing.shock_fit.the_band_width_the_refinement_and").into());
         } else if self.band_refinement < 1.0
             || self.band_half_width_cells < 1.0
             || self.margin_cells < 1.0
         {
-            out.push(
-                "The band and the margin must each be at least one solved cell, and the band cells no \
-                 larger than the solved cells. Enter 4, 2 and 3."
-                    .into(),
-            );
+            out.push(ui_text::tr!("meshing.shock_fit.the_band_and_the_margin_must").into());
         }
         out
     }
@@ -289,15 +280,16 @@ impl FittedMesh {
                 })
                 .unwrap_or_default()
         };
+        // not-ui-text: read from the fitted-mesh record file
         let (t, r) = (nums("tangential "), nums("radial "));
         match (t.as_slice(), r.as_slice()) {
             ([t], [a, b, c]) => Ok(FittedMesh {
                 tangential_cells: *t,
                 radial_cells: [*a, *b, *c],
             }),
-            _ => Err(format!(
-                "{FIT_FILE} is not a fitted-mesh record. Write the fitted case again with \
-                 `orion blunt-body CASE --shock-fit-from SOLVED_CASE`."
+            _ => Err(ui_text::tr!(
+                "meshing.shock_fit.is_not_a_fitted_mesh_record",
+                FIT_FILE = FIT_FILE
             )),
         }
     }
@@ -320,11 +312,7 @@ pub fn write_fitted_blunt_body(
         .iter()
         .any(|&(_, rs, h)| rs - hw * h <= r * 1.02)
     {
-        problems.push(
-            "The band round the shock reaches the body. Enter a narrower band (a smaller band \
-             half-width)."
-                .into(),
-        );
+        problems.push(ui_text::tr!("meshing.shock_fit.the_band_round_the_shock_reaches").into());
     }
     if !problems.is_empty() {
         return Err(problems);
@@ -361,6 +349,7 @@ pub fn write_fitted_blunt_body(
     for (b, nr) in radial.iter().enumerate() {
         let (ia, is, oa, os) = (2 * b, 2 * b + 1, 2 * b + 2, 2 * b + 3);
         text.push_str(&format!(
+            // not-ui-text: OpenFOAM dictionary text
             "    hex ({ia} {is} {os} {oa} {} {} {} {}) ({nt} {nr} 1) simpleGrading (1 1 1)\n",
             ia + 8,
             is + 8,
@@ -385,6 +374,7 @@ pub fn write_fitted_blunt_body(
                 })
                 .collect();
             text.push_str(&format!(
+                // not-ui-text: OpenFOAM dictionary text
                 "    spline {} {} ({})\n",
                 base + 2 * c + 2,
                 base + 2 * c + 3,
@@ -422,9 +412,10 @@ pub fn write_fitted_blunt_body(
     let put = |rel: &str, body: String| {
         let path = dir.join(rel);
         std::fs::write(&path, body).map_err(|e| {
-            vec![format!(
-                "Could not write {rel} ({}). Choose a folder you can write to.",
-                e.kind()
+            vec![ui_text::tr!(
+                "meshing.shock_fit.could_not_write_choose_a_folder",
+                rel = rel,
+                kind = e.kind()
             )]
         })
     };
@@ -441,9 +432,9 @@ pub fn case_spec(dir: &Path, flow: &BluntSpec) -> Result<BluntSpec, String> {
         return Ok(FittedMesh::from_text(&text)?.report_spec(flow));
     }
     let dict = std::fs::read_to_string(dir.join("system/blockMeshDict")).map_err(|e| {
-        format!(
-            "Could not read system/blockMeshDict ({}). Give a case written by `orion blunt-body`.",
-            e.kind()
+        ui_text::tr!(
+            "meshing.shock_fit.could_not_read_system_blockmeshdict_give",
+            kind = e.kind()
         )
     })?;
     let hexes: Vec<&str> = dict
@@ -470,11 +461,7 @@ pub fn case_spec(dir: &Path, flow: &BluntSpec) -> Result<BluntSpec, String> {
             radial_cells: *nr,
             ..flow.clone()
         }),
-        _ => Err(
-            "The case is not a blunt-body case ORION wrote (one block, or a fitted case). \
-                  Write it with `orion blunt-body`."
-                .into(),
-        ),
+        _ => Err(ui_text::tr!("meshing.shock_fit.the_case_is_not_a_blunt").into()),
     }
 }
 
@@ -574,18 +561,15 @@ pub fn read_shock_region(
     half_width_cells: f64,
 ) -> Result<ShockRegion, String> {
     if spec.gas != BluntGas::Perfect {
-        return Err(
-            "The shock-fitting check reads the density jump from the perfect-gas shock \
-             relations. Run the cases with --gas perfect."
-                .into(),
-        );
+        return Err(ui_text::tr!("meshing.shock_fit.the_shock_fitting_check_reads_the").into());
     }
     let result = crate::blunt_body::case_report(dir, time, spec)?;
     let centres = crate::transonic_airfoil::internal_vectors(
         &std::fs::read_to_string(dir.join(time).join("C")).map_err(|e| {
-            format!(
-                "Could not read {time}/C ({}). Run `postProcess -func writeCellCentres -latestTime` in the case first.",
-                e.kind()
+            ui_text::tr!(
+                "meshing.shock_fit.could_not_read_c_run_postprocess",
+                time = time,
+                kind = e.kind()
             )
         })?,
     )?;
@@ -594,9 +578,11 @@ pub fn read_shock_region(
     let read = |f: &str| {
         std::fs::read_to_string(dir.join(time).join(f))
             .map_err(|e| {
-                format!(
-                    "Could not read {time}/{f} ({}). Run rhoCentralFoam first.",
-                    e.kind()
+                ui_text::tr!(
+                    "meshing.shock_fit.could_not_read_run_rhocentralfoam_first",
+                    time = time,
+                    f = f,
+                    kind = e.kind()
                 )
             })
             .and_then(|t| crate::transonic_airfoil::internal_scalars(&t))

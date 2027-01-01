@@ -10,11 +10,11 @@ use crate::screens::openfoam_settings::{DetectionState, Listing};
 use crate::widgets::modal::{self, ModalFocus};
 use crate::widgets::tool_button::{self, Icon};
 
-pub const SETUP_GUIDE_TITLE: &str = "Set up OpenFOAM";
-pub const CHECK_AGAIN_LABEL: &str = "Check again";
-pub const OPEN_SETTINGS_LABEL: &str = "Open Settings";
-pub const NOT_NOW_LABEL: &str = "Not now";
-pub const CHECKING_TEXT: &str = "Checking for WSL2 and OpenFOAM…";
+pub const SETUP_GUIDE_TITLE: ui_text::Text = ui_text::text!("setup_guide.setup_guide_title");
+pub const CHECK_AGAIN_LABEL: ui_text::Text = ui_text::text!("setup_guide.check_again_label");
+pub const OPEN_SETTINGS_LABEL: ui_text::Text = ui_text::text!("setup_guide.open_settings_label");
+pub const NOT_NOW_LABEL: ui_text::Text = ui_text::text!("setup_guide.not_now_label");
+pub const CHECKING_TEXT: ui_text::Text = ui_text::text!("setup_guide.checking_text");
 
 /// What the first-start check found missing.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,22 +48,17 @@ fn missing_from(listing: &Listing) -> Option<Missing> {
 pub fn steps(missing: &Missing) -> Vec<String> {
     let mut steps = Vec::new();
     if *missing == Missing::Wsl2 {
-        steps.push(
-            "1. Install WSL2 with Ubuntu: open PowerShell as administrator, run 'wsl --install', \
-             restart Windows, then open Ubuntu once to create its user."
-                .to_string(),
-        );
+        steps.push(ui_text::tr!("setup_guide.n_1_install_wsl2_with_ubuntu_open").to_string());
     }
     let n = steps.len() + 1;
-    steps.push(format!(
-        "{n}. Install OpenFOAM inside Ubuntu, either OpenFOAM v2406 (package \
-         'openfoam2406-default', see develop.openfoam.com/Development/openfoam/-/wikis/precompiled) \
-         or OpenFOAM 11 (package 'openfoam11', see openfoam.org/download/11-ubuntu)."
+    steps.push(ui_text::tr!(
+        "setup_guide.install_openfoam_inside_ubuntu_either",
+        n = n
     ));
-    steps.push(format!(
-        "{}. Choose \"{CHECK_AGAIN_LABEL}\". An installation in another folder can be chosen in \
-         Settings > OpenFOAM.",
-        n + 1
+    steps.push(ui_text::tr!(
+        "setup_guide.choose_an_installation_in_another_folder",
+        n = n + 1,
+        CHECK_AGAIN_LABEL = CHECK_AGAIN_LABEL
     ));
     steps
 }
@@ -141,17 +136,15 @@ impl SetupGuide {
         let checking = self.watching;
         let mut buttons = None;
         modal::backdrop(ctx, "setup_guide_backdrop");
-        modal::dialog_window(SETUP_GUIDE_TITLE).show(ctx, |ui| {
+        modal::dialog_window(SETUP_GUIDE_TITLE.get()).show(ctx, |ui| {
             ui.set_max_width(640.0);
             ui.heading(SETUP_GUIDE_TITLE);
             ui.label(match missing {
                 Missing::Wsl2 => {
-                    "ORION runs OpenFOAM in WSL2, and no WSL2 distribution was found on \
-                     this computer."
+                    ui_text::tr!("setup_guide.orion_runs_openfoam_in_wsl2_and")
                 }
                 Missing::OpenFoam => {
-                    "WSL2 is installed, but no OpenFOAM v2406 or OpenFOAM 11 installation was \
-                     found in its distributions."
+                    ui_text::tr!("setup_guide.wsl2_is_installed_but_no_openfoam")
                 }
             });
             for step in steps(&missing) {
@@ -169,12 +162,15 @@ impl SetupGuide {
                     !checking,
                     egui::Button::new(CHECK_AGAIN_LABEL),
                 )
-                .on_hover_text("Look for OpenFOAM again");
-                let settings = tool_button::action_button(ui, Icon::Settings, OPEN_SETTINGS_LABEL)
-                    .on_hover_text("Choose the OpenFOAM installation yourself");
+                .on_hover_text(ui_text::tr!("setup_guide.look_for_openfoam_again"));
+                let settings =
+                    tool_button::action_button(ui, Icon::Settings, OPEN_SETTINGS_LABEL.get())
+                        .on_hover_text(ui_text::tr!(
+                            "setup_guide.choose_the_openfoam_installation_yourself"
+                        ));
                 let not_now = ui
                     .button(NOT_NOW_LABEL)
-                    .on_hover_text("Close this guide and set up later (Escape)");
+                    .on_hover_text(ui_text::tr!("setup_guide.close_this_guide_and_set_up"));
                 buttons = Some((check, settings, not_now));
             });
         });

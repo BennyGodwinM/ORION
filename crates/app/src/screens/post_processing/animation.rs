@@ -12,11 +12,16 @@
 use super::*;
 
 /// PST-12: the controls and messages.
-pub const ANIMATION_EXPORT_LABEL: &str = "Export animation…";
-pub const ANIMATION_CANCEL_LABEL: &str = "Cancel animation";
-pub const STUDY_ANIMATION_EXPORT_LABEL: &str = "Export study animation…";
-pub const STUDY_ANIMATION_NEEDS_CASES: &str = "A study animation needs at least two study cases with results. Run the study (Case Setup > Parameter study), then export again.";
-pub const ANIMATION_NEEDS_TIMES: &str = "An animation needs at least two stored times. Run the case until it has written more than one time, then export again.";
+pub const ANIMATION_EXPORT_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.animation.animation_export_label");
+pub const ANIMATION_CANCEL_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.animation.animation_cancel_label");
+pub const STUDY_ANIMATION_EXPORT_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.animation.study_animation_export_label");
+pub const STUDY_ANIMATION_NEEDS_CASES: ui_text::Text =
+    ui_text::text!("post_processing.animation.study_animation_needs_cases");
+pub const ANIMATION_NEEDS_TIMES: ui_text::Text =
+    ui_text::text!("post_processing.animation.animation_needs_times");
 
 /// Frames that must be drawn after a time arrives before its picture is taken (the new field is
 /// uploaded to the view on the frame after it loads).
@@ -72,11 +77,11 @@ enum Phase {
 impl Animation {
     /// "Animation: frame 3 of 100".
     pub fn progress_text(&self) -> String {
-        format!(
-            "Animation: frame {} of {} (time {})",
-            (self.frame + 1).min(self.times.len()),
-            self.times.len(),
-            self.times.get(self.frame).map_or("", String::as_str)
+        ui_text::tr!(
+            "post_processing.animation.animation_frame_of_time",
+            times = (self.frame + 1).min(self.times.len()),
+            times2 = self.times.len(),
+            map_or = self.times.get(self.frame).map_or("", String::as_str)
         )
     }
 
@@ -111,10 +116,9 @@ impl PostProcessing {
             return;
         }
         if let Err(e) = std::fs::create_dir_all(&folder) {
-            self.data_export_note = Some(Err(format!(
-                "Could not create the animation folder ({}). Choose a folder you can write to, \
-                 then export again.",
-                e.kind()
+            self.data_export_note = Some(Err(ui_text::tr!(
+                "post_processing.animation.could_not_create_the_animation_folder",
+                kind = e.kind()
             )));
             return;
         }
@@ -127,6 +131,7 @@ impl PostProcessing {
             frame: 0,
             original,
             phase: Phase::Showing { settled: 0 },
+            // not-ui-text: CSV header
             index: "frame,time,file\n".to_string(),
             study: None,
         });
@@ -151,10 +156,9 @@ impl PostProcessing {
             return;
         }
         if let Err(e) = std::fs::create_dir_all(&folder) {
-            self.data_export_note = Some(Err(format!(
-                "Could not create the animation folder ({}). Choose a folder you can write to, \
-                 then export again.",
-                e.kind()
+            self.data_export_note = Some(Err(ui_text::tr!(
+                "post_processing.animation.could_not_create_the_animation_folder",
+                kind = e.kind()
             )));
             return;
         }
@@ -167,6 +171,7 @@ impl PostProcessing {
             frame: 0,
             original: String::new(),
             phase: Phase::Showing { settled: 0 },
+            // not-ui-text: CSV header
             index: "frame,case,settings,file\n".to_string(),
             study: Some(StudyRun {
                 steps,
@@ -201,9 +206,9 @@ impl PostProcessing {
         if let Some(animation) = self.animation.take() {
             let done = animation.frame;
             self.finish_animation(animation, now);
-            self.data_export_note = Some(Err(format!(
-                "Animation cancelled after {done} frames. The frames already written are in the \
-                 folder; export again to make the whole animation."
+            self.data_export_note = Some(Err(ui_text::tr!(
+                "post_processing.animation.animation_cancelled_after_frames_the",
+                done = done
             )));
         }
     }
@@ -225,18 +230,21 @@ impl PostProcessing {
         let Some(study) = &animation.study else {
             return String::new();
         };
-        let mut note = format!("Exported {} frames to {folder}.", study.written);
+        let mut note = ui_text::tr!(
+            "post_processing.animation.exported_frames_to",
+            written = study.written,
+            folder = folder
+        );
         if !study.skipped.is_empty() {
-            note.push_str(&format!(
-                " Skipped (no readable results): {}. Check those cases, then export again.",
-                study.skipped.join(", ")
+            note.push_str(&ui_text::tr!(
+                "post_processing.animation.skipped_no_readable_results_check_those",
+                skipped = study.skipped.join(", ")
             ));
         }
         if study.own_ranges {
-            note.push_str(
-                " Each frame is coloured over its own range; set a Fixed colour range to make \
-                 the frames comparable.",
-            );
+            note.push_str(ui_text::tr!(
+                "post_processing.animation.each_frame_is_coloured_over_its"
+            ));
         }
         note
     }
@@ -244,9 +252,10 @@ impl PostProcessing {
     fn fail_animation(&mut self, animation: Animation, now: Instant, why: String) {
         let done = animation.frame;
         self.finish_animation(animation, now);
-        let note = Err(format!(
-            "The animation stopped after {done} frames: {why} The frames already written are \
-             in the folder."
+        let note = Err(ui_text::tr!(
+            "post_processing.animation.the_animation_stopped_after_frames_the",
+            done = done,
+            why = why
         ));
         self.data_export_note = Some(note);
         self.log_export("animation", &self.data_export_note);
@@ -264,7 +273,7 @@ impl PostProcessing {
             return self.fail_animation(
                 animation,
                 now,
-                "the case could not be shown any more.".to_string(),
+                ui_text::tr!("post_processing.animation.the_case_could_not_be_shown").to_string(),
             );
         }
         let wanted = animation.times[animation.frame].clone();
@@ -285,7 +294,10 @@ impl PostProcessing {
                     }
                 } else if self.job.is_none() && self.time_name != wanted {
                     // The step did not load (an unreadable time keeps the old one shown).
-                    let why = format!("time {wanted} could not be loaded.");
+                    let why = ui_text::tr!(
+                        "post_processing.animation.time_could_not_be_loaded",
+                        wanted = wanted
+                    );
                     return self.fail_animation(animation, now, why);
                 }
                 if self.job.is_none() {
@@ -322,10 +334,10 @@ impl PostProcessing {
                                 &bytes,
                             )
                             .map_err(|e| {
-                                format!(
-                                    "{name} could not be written ({}). Choose a folder you \
-                                         can write to, then export again.",
-                                    e.kind()
+                                ui_text::tr!(
+                                    "post_processing.animation.could_not_be_written_choose_a",
+                                    name = name,
+                                    kind = e.kind()
                                 )
                             })
                         });
@@ -370,18 +382,22 @@ impl PostProcessing {
                 .as_ref()
                 .map_or(animation.frame, |s| s.written);
             let folder_name = Self::export_name(&animation.folder);
-            let note =
-                if animation.study.is_some() {
-                    if count == 0 {
-                        Err("The study animation made no frames: none of the cases could be shown. \
-                         Run the study, then export again."
-                        .to_string())
-                    } else {
-                        Ok(Self::study_note(&animation, &folder_name))
-                    }
+            let note = if animation.study.is_some() {
+                if count == 0 {
+                    Err(ui_text::tr!(
+                        "post_processing.animation.the_study_animation_made_no_frames"
+                    )
+                    .to_string())
                 } else {
-                    Ok(format!("Exported {count} frames to {folder_name}."))
-                };
+                    Ok(Self::study_note(&animation, &folder_name))
+                }
+            } else {
+                Ok(ui_text::tr!(
+                    "post_processing.animation.exported_frames_to_2",
+                    count = count,
+                    folder_name = folder_name
+                ))
+            };
             self.finish_animation(animation, now);
             self.data_export_note = Some(note);
             self.log_export("animation", &self.data_export_note);
@@ -408,7 +424,9 @@ impl PostProcessing {
             );
             cancel = ui
                 .button(ANIMATION_CANCEL_LABEL)
-                .on_hover_text("Stop the animation export")
+                .on_hover_text(ui_text::tr!(
+                    "post_processing.animation.stop_the_animation_export"
+                ))
                 .clicked();
         });
         if cancel {

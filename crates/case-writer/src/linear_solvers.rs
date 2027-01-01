@@ -7,6 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The change-history field of the choice.
+// not-ui-text-block: change-history field name
 pub const LINEAR_SOLVERS_FIELD: &str = "Linear solvers";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,9 +46,15 @@ impl LinearSolverPreset {
     /// The preset as Case Setup shows it.
     pub fn label(self) -> &'static str {
         match self {
-            LinearSolverPreset::Standard => "Standard (GAMG and smoothSolver)",
-            LinearSolverPreset::Krylov => "Krylov (PCG and PBiCGStab)",
-            LinearSolverPreset::Tight => "Tight tolerances",
+            LinearSolverPreset::Standard => {
+                ui_text::tr!("case_writer.linear_solvers.standard_gamg_and_smoothsolver")
+            }
+            LinearSolverPreset::Krylov => {
+                ui_text::tr!("case_writer.linear_solvers.krylov_pcg_and_pbicgstab")
+            }
+            LinearSolverPreset::Tight => {
+                ui_text::tr!("case_writer.linear_solvers.tight_tolerances")
+            }
         }
     }
 
@@ -55,21 +62,19 @@ impl LinearSolverPreset {
     pub fn description(self) -> &'static str {
         match self {
             LinearSolverPreset::Standard => {
-                "The safe default: GAMG for p (tolerance 1e-6, relTol 0.1), smoothSolver for U \
-                 and turbulence (1e-8, relTol 0.1)."
+                ui_text::tr!("case_writer.linear_solvers.the_safe_default_gamg_for_p")
             }
             LinearSolverPreset::Krylov => {
-                "PCG with DIC for p, PBiCGStab with DILU for U and turbulence, same tolerances: \
-                 slower per iteration, steadier on poor-quality meshes."
+                ui_text::tr!("case_writer.linear_solvers.pcg_with_dic_for_p_pbicgstab")
             }
             LinearSolverPreset::Tight => {
-                "The standard solvers converged further each iteration (p 1e-7, others 1e-9, \
-                 relTol 0.01): fewer outer iterations, more time in each."
+                ui_text::tr!("case_writer.linear_solvers.the_standard_solvers_converged_further")
             }
         }
     }
 
     /// The change-history value.
+    // not-ui-text-block: saved change-history value
     pub fn history_value(self) -> &'static str {
         match self {
             LinearSolverPreset::Standard => "Standard",

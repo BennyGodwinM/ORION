@@ -118,8 +118,9 @@ fn resolve(case_dir: &Path, relative: &str) -> Result<PathBuf, String> {
             .split(['/', '\\'])
             .any(|p| p == ".." || p.contains(':'))
     {
-        return Err(format!(
-            "'{relative}' is not inside the case folder. Make a new plan."
+        return Err(ui_text::tr!(
+            "run_control.compression.is_not_inside_the_case_folder",
+            relative = relative
         ));
     }
     Ok(case_dir.join(relative))
@@ -178,10 +179,18 @@ fn replace_file(src: &Path, dest: &Path, compress: bool) -> Result<(), String> {
     let result = (|| -> Result<(), String> {
         let name = name_of(src);
         let read_err = |e: std::io::Error| {
-            format!("{name} could not be read ({e}). Check that the case is not open in another program.")
+            ui_text::tr!(
+                "run_control.compression.could_not_be_read_check_that",
+                name = name,
+                e = e
+            )
         };
         let write_err = |e: std::io::Error| {
-            format!("{name} could not be written ({e}). Free some disk space, then try again.")
+            ui_text::tr!(
+                "run_control.compression.could_not_be_written_free_some",
+                name = name,
+                e = e
+            )
         };
         let mut input = std::fs::File::open(src).map_err(read_err)?;
         let output = std::fs::File::create(&tmp).map_err(write_err)?;
@@ -206,8 +215,9 @@ fn replace_file(src: &Path, dest: &Path, compress: bool) -> Result<(), String> {
         )
         .map_err(read_err)?;
         if !ok {
-            return Err(format!(
-                "{name} did not read back to the same bytes after the change, so nothing was replaced. Try again, or leave this file as it is."
+            return Err(ui_text::tr!(
+                "run_control.compression.did_not_read_back_to_the",
+                name = name
             ));
         }
         std::fs::rename(&tmp, dest).map_err(write_err)?;
@@ -274,10 +284,10 @@ pub fn restore(case_dir: &Path) -> Result<Outcome, String> {
         let src = resolve(case_dir, &f.relative)?;
         let dest = src.with_extension("");
         if dest.exists() {
-            return Err(format!(
-                "{} exists beside {}. Remove one of them, then try again.",
-                relative(case_dir, &dest),
-                f.relative
+            return Err(ui_text::tr!(
+                "run_control.compression.exists_beside_remove_one_of_them",
+                dest = relative(case_dir, &dest),
+                relative = f.relative
             ));
         }
         replace_file(&src, &dest, false)?;

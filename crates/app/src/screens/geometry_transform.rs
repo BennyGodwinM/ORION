@@ -24,10 +24,10 @@ impl TransformKind {
 
     pub fn label(self) -> &'static str {
         match self {
-            TransformKind::Scale => "Scale",
-            TransformKind::Move => "Move",
-            TransformKind::Rotate => "Rotate",
-            TransformKind::Mirror => "Mirror",
+            TransformKind::Scale => ui_text::tr!("geometry_transform.scale"),
+            TransformKind::Move => ui_text::tr!("geometry_transform.move"),
+            TransformKind::Rotate => ui_text::tr!("geometry_transform.rotate"),
+            TransformKind::Mirror => ui_text::tr!("geometry_transform.mirror"),
         }
     }
 }
@@ -108,7 +108,12 @@ impl TransformPanel {
                 .parse::<f64>()
                 .ok()
                 .filter(|v| v.is_finite())
-                .ok_or_else(|| (field, format!("Enter a number for {what}.")))
+                .ok_or_else(|| {
+                    (
+                        field,
+                        ui_text::tr!("geometry_transform.enter_a_number_for", what = what),
+                    )
+                })
         };
         let vector = |values: &[String; 3], field: fn(usize) -> TransformField, what: &str| {
             let mut out = [0.0; 3];
@@ -119,27 +124,46 @@ impl TransformPanel {
         };
         let transform = match self.kind {
             TransformKind::Scale => GeometryTransform::Scale {
-                factors: vector(&self.vector, TransformField::Vector, "the scale factor")?,
-                center: vector(&self.pivot, TransformField::Pivot, "the pivot point")?,
+                factors: vector(
+                    &self.vector,
+                    TransformField::Vector,
+                    ui_text::tr!("geometry_transform.the_scale_factor"),
+                )?,
+                center: vector(
+                    &self.pivot,
+                    TransformField::Pivot,
+                    ui_text::tr!("geometry_transform.the_pivot_point"),
+                )?,
             },
             TransformKind::Move => GeometryTransform::Translate {
-                offset: vector(&self.vector, TransformField::Vector, "the move distance")?,
+                offset: vector(
+                    &self.vector,
+                    TransformField::Vector,
+                    ui_text::tr!("geometry_transform.the_move_distance"),
+                )?,
             },
             TransformKind::Rotate => GeometryTransform::Rotate {
                 axis: self.axis,
                 degrees: number(
                     &self.single,
                     TransformField::Single,
-                    "the angle in degrees".into(),
+                    ui_text::tr!("geometry_transform.the_angle_in_degrees").into(),
                 )?,
-                center: vector(&self.pivot, TransformField::Pivot, "the pivot point")?,
+                center: vector(
+                    &self.pivot,
+                    TransformField::Pivot,
+                    ui_text::tr!("geometry_transform.the_pivot_point"),
+                )?,
             },
             TransformKind::Mirror => GeometryTransform::Mirror {
                 axis: self.axis,
                 offset: number(
                     &self.single,
                     TransformField::Single,
-                    format!("the mirror plane's {} position", self.axis.label()),
+                    ui_text::tr!(
+                        "geometry_transform.the_mirror_plane_s_position",
+                        label = self.axis.label()
+                    ),
                 )?,
             },
         };
@@ -169,21 +193,25 @@ impl TransformPanel {
                     .desired_width(60.0),
             )
             .on_hover_text(match field {
-                TransformField::Vector(i) => format!(
-                    "{} component of the {}",
-                    ["X", "Y", "Z"][i],
-                    match self.kind {
-                        TransformKind::Scale => "scale factor (1 = unchanged)",
+                TransformField::Vector(i) => ui_text::tr!(
+                    "geometry_transform.component_of_the",
+                    i = ["X", "Y", "Z"][i],
+                    value = match self.kind {
+                        TransformKind::Scale =>
+                            ui_text::tr!("geometry_transform.scale_factor_1_unchanged"),
                         _ => "move",
                     }
                 ),
-                TransformField::Pivot(i) => format!(
-                    "{} coordinate of the point the transform is about",
-                    ["X", "Y", "Z"][i]
+                TransformField::Pivot(i) => ui_text::tr!(
+                    "geometry_transform.coordinate_of_the_point_the_transform",
+                    i = ["X", "Y", "Z"][i]
                 ),
                 TransformField::Single => match self.kind {
-                    TransformKind::Rotate => "How far to rotate, in degrees".to_string(),
-                    _ => "Where the mirror plane cuts its axis".to_string(),
+                    TransformKind::Rotate => {
+                        ui_text::tr!("geometry_transform.how_far_to_rotate_in_degrees").to_string()
+                    }
+                    _ => ui_text::tr!("geometry_transform.where_the_mirror_plane_cuts_its")
+                        .to_string(),
                 },
             })
             .labelled_by(label.id);
@@ -233,12 +261,15 @@ impl TransformPanel {
 
     /// Draws the panel. Returns the transform to apply when Apply was pressed with valid numbers.
     pub fn ui(&mut self, ui: &mut egui::Ui, unit: &str) -> Option<GeometryTransform> {
-        ui.label("Transform geometry");
+        ui.label(ui_text::tr!("geometry_transform.transform_geometry"));
         ui.horizontal_wrapped(|ui| {
             for kind in TransformKind::ALL {
                 crate::widgets::selectable::wrap_row_before(ui, kind.label());
                 if crate::widgets::selectable::selectable_label(ui, self.kind == kind, kind.label())
-                    .on_hover_text(format!("{} the geometry by typed numbers", kind.label()))
+                    .on_hover_text(ui_text::tr!(
+                        "geometry_transform.the_geometry_by_typed_numbers",
+                        label = kind.label()
+                    ))
                     .clicked()
                     && self.kind != kind
                 {
@@ -249,9 +280,9 @@ impl TransformPanel {
         if matches!(self.kind, TransformKind::Rotate | TransformKind::Mirror) {
             ui.horizontal_wrapped(|ui| {
                 ui.label(if self.kind == TransformKind::Rotate {
-                    "Axis"
+                    ui_text::tr!("geometry_transform.axis")
                 } else {
-                    "Plane normal"
+                    ui_text::tr!("geometry_transform.plane_normal")
                 });
                 for axis in Axis::ALL {
                     if crate::widgets::selectable::selectable_label(
@@ -259,7 +290,10 @@ impl TransformPanel {
                         self.axis == axis,
                         axis.label(),
                     )
-                    .on_hover_text(format!("Use the {} axis", axis.label()))
+                    .on_hover_text(ui_text::tr!(
+                        "geometry_transform.use_the_axis",
+                        label = axis.label()
+                    ))
                     .clicked()
                     {
                         self.axis = axis;
@@ -269,20 +303,42 @@ impl TransformPanel {
         }
         match self.kind {
             TransformKind::Scale => {
-                self.vector_row(ui, "Factor (-)", TransformField::Vector);
-                self.vector_row(ui, &format!("About point ({unit})"), TransformField::Pivot);
+                self.vector_row(
+                    ui,
+                    ui_text::tr!("geometry_transform.factor"),
+                    TransformField::Vector,
+                );
+                self.vector_row(
+                    ui,
+                    &ui_text::tr!("geometry_transform.about_point", unit = unit),
+                    TransformField::Pivot,
+                );
             }
-            TransformKind::Move => {
-                self.vector_row(ui, &format!("Move by ({unit})"), TransformField::Vector)
-            }
+            TransformKind::Move => self.vector_row(
+                ui,
+                &ui_text::tr!("geometry_transform.move_by", unit = unit),
+                TransformField::Vector,
+            ),
             TransformKind::Rotate => {
                 ui.horizontal_wrapped(|ui| {
-                    self.text_field(ui, TransformField::Single, "Angle (degrees)")
+                    self.text_field(
+                        ui,
+                        TransformField::Single,
+                        ui_text::tr!("geometry_transform.angle_degrees"),
+                    )
                 });
-                self.vector_row(ui, &format!("About point ({unit})"), TransformField::Pivot);
+                self.vector_row(
+                    ui,
+                    &ui_text::tr!("geometry_transform.about_point", unit = unit),
+                    TransformField::Pivot,
+                );
             }
             TransformKind::Mirror => {
-                let label = format!("Plane at {} ({unit}) =", self.axis.label());
+                let label = ui_text::tr!(
+                    "geometry_transform.plane_at",
+                    label = self.axis.label(),
+                    unit = unit
+                );
                 ui.horizontal_wrapped(|ui| {
                     self.text_field(ui, TransformField::Single, &label);
                     self.pick_button(ui, crate::picking::PickTarget::MirrorPlane);
@@ -293,8 +349,13 @@ impl TransformPanel {
             ui.colored_label(ui.visuals().error_fg_color, message);
         }
         let apply = ui
-            .add(egui::Button::new(format!("Apply {}", self.kind.label())))
-            .on_hover_text("Undo (Ctrl+Z) takes a transform back.");
+            .add(egui::Button::new(ui_text::tr!(
+                "geometry_transform.apply",
+                label = self.kind.label()
+            )))
+            .on_hover_text(ui_text::tr!(
+                "geometry_transform.undo_ctrl_z_takes_a_transform"
+            ));
         if !apply.clicked() {
             return None;
         }

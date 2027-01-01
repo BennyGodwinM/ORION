@@ -9,10 +9,14 @@ use super::{ColourBar, PostProcessing};
 use post_processing::shock_surface::{detect_shock_surface, ShockOptions, ShockSurface};
 use post_processing::wall_heat::{wall_heat, WallHeat, WallHeatQuantity};
 
-pub const WALL_HEAT_TITLE: &str = "Wall heat flux and Stanton number";
-pub const COLOUR_WALLS_BY_FLUX_LABEL: &str = "Colour walls by heat flux";
-pub const COLOUR_WALLS_BY_STANTON_LABEL: &str = "Colour walls by Stanton number";
-pub const SHOW_SHOCK_LABEL: &str = "Show shock surface";
+pub const WALL_HEAT_TITLE: ui_text::Text =
+    ui_text::text!("post_processing.high_speed.wall_heat_title");
+pub const COLOUR_WALLS_BY_FLUX_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.high_speed.colour_walls_by_flux_label");
+pub const COLOUR_WALLS_BY_STANTON_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.high_speed.colour_walls_by_stanton_label");
+pub const SHOW_SHOCK_LABEL: ui_text::Text =
+    ui_text::text!("post_processing.high_speed.show_shock_label");
 
 /// The grey of boundary faces that are not wall patches while a wall quantity is shown.
 const NON_WALL_GREY: [f32; 3] = [0.30, 0.31, 0.34];
@@ -83,8 +87,10 @@ fn short(v: f64) -> String {
 
 fn quantity_title(q: WallHeatQuantity) -> &'static str {
     match q {
-        WallHeatQuantity::HeatFlux => "Wall heat flux (W/m²)",
-        WallHeatQuantity::Stanton => "Stanton number (dimensionless)",
+        WallHeatQuantity::HeatFlux => ui_text::tr!("post_processing.high_speed.wall_heat_flux_w_m"),
+        WallHeatQuantity::Stanton => {
+            ui_text::tr!("post_processing.high_speed.stanton_number_dimensionless")
+        }
     }
 }
 
@@ -97,7 +103,9 @@ impl PostProcessing {
                 self.high_speed.wall_key = Some(key.clone());
                 self.high_speed.wall = Some(match &self.poly_mesh {
                     Some(mesh) => wall_heat(&self.case_dir, &self.time_name, mesh),
-                    None => Err("Load a case first.".into()),
+                    None => {
+                        Err(ui_text::tr!("post_processing.high_speed.load_a_case_first").into())
+                    }
                 });
                 self.mesh_dirty = true;
             }
@@ -130,47 +138,49 @@ impl PostProcessing {
             .ok()
             .filter(|v| *v > 0.0 && *v < 1.0)
             .ok_or_else(|| {
-                "The shock threshold must be a number above 0 and below 1. Enter 0.2, or clear \
-                 the field to use that."
-                    .to_string()
+                ui_text::tr!("post_processing.high_speed.the_shock_threshold_must_be_a").to_string()
             })
     }
 
     fn make_shock(&mut self) -> Result<ShockSurface, String> {
         let strength_fraction = self.shock_threshold()?;
         let n = self.cell_count();
-        let fields = self.fields.as_ref().ok_or("Load a case first.")?;
-        let p = fields.scalar_values("p", n).ok_or(
-            "The shock needs the pressure p as a scalar field of the mesh's cells. Run the \
-             solver, then reload the results.",
-        )?;
-        let u = fields.vector_values("U", n).ok_or(
-            "The shock needs the velocity U as a vector field of the mesh's cells. Run the \
-             solver, then reload the results.",
-        )?;
-        let t = fields.scalar_values("T", n).ok_or(
-            "The shock needs the temperature T to get the speed of sound. Use a compressible \
-             case (rhoCentralFoam, rhoPimpleFoam), run it, then reload the results.",
-        )?;
+        let fields = self
+            .fields
+            .as_ref()
+            .ok_or(ui_text::tr!("post_processing.high_speed.load_a_case_first"))?;
+        let p = fields.scalar_values("p", n).ok_or(ui_text::tr!(
+            "post_processing.high_speed.the_shock_needs_the_pressure_p"
+        ))?;
+        let u = fields.vector_values("U", n).ok_or(ui_text::tr!(
+            "post_processing.high_speed.the_shock_needs_the_velocity_u"
+        ))?;
+        let t = fields.scalar_values("T", n).ok_or(ui_text::tr!(
+            "post_processing.high_speed.the_shock_needs_the_temperature_t"
+        ))?;
         let gas = match post_processing::derived_fields::read_case_ideal_gas(&self.case_dir) {
             Some(Ok(gas)) => gas,
             Some(Err(e)) => {
-                return Err(format!(
-                    "The gas could not be read ({e}), so there is no speed of sound. Give the \
-                     thermo a molWeight and a Cp."
+                return Err(ui_text::tr!(
+                    "post_processing.high_speed.the_gas_could_not_be_read",
+                    e = e
                 ))
             }
             None => {
-                return Err(
-                    "An incompressible case has no shock. Use a compressible case.".to_string(),
+                return Err(ui_text::tr!(
+                    "post_processing.high_speed.an_incompressible_case_has_no_shock"
                 )
+                .to_string())
             }
         };
         let sound: Vec<f64> = t.iter().map(|t| gas.speed_of_sound(*t)).collect();
         if self.slice_mesh.is_none() {
             let mesh =
                 post_processing::vtk_export::ExportMesh::load(&self.case_dir).map_err(|e| {
-                    format!("The shock could not be found: {e} Reload the results, then try again.")
+                    ui_text::tr!(
+                        "post_processing.high_speed.the_shock_could_not_be_found",
+                        e = e
+                    )
                 })?;
             self.slice_mesh = Some(mesh);
         }
@@ -183,11 +193,11 @@ impl PostProcessing {
         let (heat, q) = self.high_speed.painted()?;
         let (lo, hi) = heat.range(q)?;
         Some((
-            format!(
-                "Colour: {} on the wall patches from {} (low) to {} (high); other patches grey",
-                quantity_title(q),
-                short(lo),
-                short(hi)
+            ui_text::tr!(
+                "post_processing.high_speed.colour_on_the_wall_patches_from",
+                q = quantity_title(q),
+                lo = short(lo),
+                hi = short(hi)
             ),
             ColourBar {
                 title: quantity_title(q).to_string(),
@@ -221,26 +231,27 @@ impl PostProcessing {
     pub fn wall_heat_lines(&self) -> Vec<String> {
         match self.high_speed.wall() {
             None => vec![
-                "Tick a colouring to read the heat flux the solver wrote (wallHeatFlux) on \
-                 every wall patch."
-                    .to_string(),
+                ui_text::tr!("post_processing.high_speed.tick_a_colouring_to_read_the").to_string(),
             ],
             Some(Err(e)) => vec![e.clone()],
             Some(Ok(heat)) => {
                 let r = &heat.reference;
-                let mut lines = vec![format!(
-                    "Reference: freestream Mach {:.2}, {:.1} m/s, {:.1} K, density {:.4} kg/m³, \
-                     cp {:.0} J/(kg·K); adiabatic wall {:.1} K (recovery factor {:.3}, {}, Pr {:.2}{}).",
-                    r.mach,
-                    r.speed_m_s,
-                    r.t_inf_k,
-                    r.density_kg_m3,
-                    r.cp_j_kg_k,
-                    r.t_adiabatic_k,
-                    r.recovery_factor,
-                    if r.turbulent { "turbulent" } else { "laminar" },
-                    r.prandtl,
-                    if r.prandtl_assumed { ", assumed" } else { "" }
+                let mut lines = vec![ui_text::tr!(
+                    "post_processing.high_speed.reference_freestream_mach_m_s_k",
+                    mach = format!("{:.2}", r.mach),
+                    speed_m_s = format!("{:.1}", r.speed_m_s),
+                    t_inf_k = format!("{:.1}", r.t_inf_k),
+                    density_kg_m3 = format!("{:.4}", r.density_kg_m3),
+                    cp_j_kg_k = format!("{:.0}", r.cp_j_kg_k),
+                    t_adiabatic_k = format!("{:.1}", r.t_adiabatic_k),
+                    recovery_factor = format!("{:.3}", r.recovery_factor),
+                    else_value = if r.turbulent { "turbulent" } else { "laminar" },
+                    prandtl = format!("{:.2}", r.prandtl),
+                    else_value2 = if r.prandtl_assumed {
+                        ui_text::tr!("post_processing.high_speed.assumed")
+                    } else {
+                        ""
+                    }
                 )];
                 let Some(mesh) = self.poly_mesh.as_ref() else {
                     return lines;
@@ -253,24 +264,31 @@ impl PostProcessing {
                         patch.max_stanton(),
                     ) {
                         (Some(lo), Some(mean), Some(hi)) => {
-                            format!("Stanton {} / {} / {}", short(lo), short(mean), short(hi))
+                            ui_text::tr!(
+                                "post_processing.high_speed.stanton",
+                                lo = short(lo),
+                                mean = short(mean),
+                                hi = short(hi)
+                            )
                         }
-                        _ => "no Stanton number (the wall is at the adiabatic wall temperature)"
-                            .to_string(),
+                        _ => {
+                            ui_text::tr!("post_processing.high_speed.no_stanton_number_the_wall_is")
+                                .to_string()
+                        }
                     };
                     let net = patch.net_into_wall_w(&areas);
-                    lines.push(format!(
-                        "{}: heat flux {} / {} / {} W/m² (min / mean / max magnitude); {}; net {} W (for the slab depth of the case) {}.",
-                        patch.patch,
-                        short(patch.min_flux_magnitude()),
-                        short(patch.mean_flux_magnitude(&areas)),
-                        short(patch.max_flux_magnitude()),
-                        st,
-                        short(net.abs()),
-                        if net >= 0.0 {
-                            "into the wall"
+                    lines.push(ui_text::tr!(
+                        "post_processing.high_speed.heat_flux_w_m_min_mean",
+                        patch = patch.patch,
+                        min_flux_magnitude = short(patch.min_flux_magnitude()),
+                        areas = short(patch.mean_flux_magnitude(&areas)),
+                        max_flux_magnitude = short(patch.max_flux_magnitude()),
+                        st = st,
+                        net = short(net.abs()),
+                        tr = if net >= 0.0 {
+                            ui_text::tr!("post_processing.high_speed.into_the_wall")
                         } else {
-                            "out of the wall"
+                            ui_text::tr!("post_processing.high_speed.out_of_the_wall")
                         }
                     ));
                 }
@@ -283,17 +301,16 @@ impl PostProcessing {
     pub fn shock_line(&self) -> Option<String> {
         match self.high_speed.shock()? {
             Err(e) => Some(e.clone()),
-            Ok(s) => Some(format!(
-                "Shock: {} triangles, area {} m², centre ({}, {}, {}) m; angle to the flow {:.1}° (median); \
-                 pressure ratio {:.2} on average, {:.2} at most.",
-                s.triangles.len(),
-                short(s.area_m2),
-                short(s.centroid[0]),
-                short(s.centroid[1]),
-                short(s.centroid[2]),
-                s.angle_deg,
-                s.mean_pressure_ratio,
-                s.max_pressure_ratio
+            Ok(s) => Some(ui_text::tr!(
+                "post_processing.high_speed.shock_triangles_area_m_centre_m",
+                triangles = s.triangles.len(),
+                area_m2 = short(s.area_m2),
+                centroid = short(s.centroid[0]),
+                centroid2 = short(s.centroid[1]),
+                centroid3 = short(s.centroid[2]),
+                angle_deg = format!("{:.1}", s.angle_deg),
+                mean_pressure_ratio = format!("{:.2}", s.mean_pressure_ratio),
+                max_pressure_ratio = format!("{:.2}", s.max_pressure_ratio)
             )),
         }
     }
@@ -399,7 +416,9 @@ impl PostProcessing {
         let mut stanton = quantity == Some(WallHeatQuantity::Stanton);
         if ui
             .checkbox(&mut flux, COLOUR_WALLS_BY_FLUX_LABEL)
-            .on_hover_text("Colour the walls by the heat flux into them")
+            .on_hover_text(ui_text::tr!(
+                "post_processing.high_speed.colour_the_walls_by_the_heat"
+            ))
             .changed()
         {
             quantity = flux.then_some(WallHeatQuantity::HeatFlux);
@@ -407,7 +426,9 @@ impl PostProcessing {
         }
         if ui
             .checkbox(&mut stanton, COLOUR_WALLS_BY_STANTON_LABEL)
-            .on_hover_text("Colour the walls by Stanton number")
+            .on_hover_text(ui_text::tr!(
+                "post_processing.high_speed.colour_the_walls_by_stanton_number"
+            ))
             .changed()
         {
             quantity = stanton.then_some(WallHeatQuantity::Stanton);
@@ -420,18 +441,22 @@ impl PostProcessing {
         ui.separator();
         changed |= ui
             .checkbox(&mut self.high_speed.show_shock, SHOW_SHOCK_LABEL)
-            .on_hover_text("Draw where shocks sit in the flow")
+            .on_hover_text(ui_text::tr!(
+                "post_processing.high_speed.draw_where_shocks_sit_in_the"
+            ))
             .changed();
         if self.high_speed.show_shock {
             ui.horizontal(|ui| {
-                let l = ui.label("Shock threshold");
+                let l = ui.label(ui_text::tr!("post_processing.high_speed.shock_threshold"));
                 let edit = ui
                     .add(
                         egui::TextEdit::singleline(&mut self.high_speed.shock_threshold_text)
                             .hint_text("0.2")
                             .desired_width(60.0),
                     )
-                    .on_hover_text("Set how sharp a jump counts as a shock");
+                    .on_hover_text(ui_text::tr!(
+                        "post_processing.high_speed.set_how_sharp_a_jump_counts"
+                    ));
                 let edited = edit.changed();
                 edit.labelled_by(l.id);
                 if edited {
@@ -445,11 +470,9 @@ impl PostProcessing {
             if let Some(line) = self.shock_line() {
                 ui.label(line);
             }
-            ui.label(
-                "The shock is where the flow crosses the pressure gradient at the speed of \
-                 sound, inside a layer with a strong gradient. It is drawn yellow where the \
-                 pressure ratio across it is low and magenta where it is high.",
-            );
+            ui.label(ui_text::tr!(
+                "post_processing.high_speed.the_shock_is_where_the_flow"
+            ));
         }
         if changed {
             self.refresh_view();
