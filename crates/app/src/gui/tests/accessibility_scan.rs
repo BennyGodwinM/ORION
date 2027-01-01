@@ -30,6 +30,8 @@ fn is_control(role: Role) -> bool {
 struct Scan {
     controls: usize,
     unnamed: Vec<String>,
+    /// The names of the custom-painted areas and the panel tabs (role Canvas or Tab).
+    painted: Vec<String>,
 }
 
 /// The nodes of the tree after `updates` (each node of an update replaces the one of its id),
@@ -47,6 +49,10 @@ fn scan_tree(
         }
         let Some(node) = nodes.get(&id) else { continue };
         stack.extend(node.children().iter().copied());
+        if !node.is_hidden() && matches!(node.role(), Role::Canvas | Role::Tab) {
+            scan.painted
+                .extend(node.name().map(|n| format!("{:?} {n}", node.role())));
+        }
         if node.is_hidden() || !is_control(node.role()) {
             continue;
         }
@@ -71,11 +77,17 @@ fn scan_tree(
     scan
 }
 
-fn accessibility_report() -> (usize, usize, Vec<String>) {
+fn accessibility_report() -> (
+    usize,
+    usize,
+    Vec<String>,
+    std::collections::BTreeSet<String>,
+) {
     let mut nodes = std::collections::HashMap::new();
     let mut root = None;
     let (mut screens, mut controls) = (0, 0);
     let mut problems = Vec::new();
+    let mut painted = std::collections::BTreeSet::new();
     super::tooltip_audit::walk_screens(&mut |name, _dialog, ctx, app, clock| {
         ctx.enable_accesskit();
         for _ in 0..4 {
@@ -94,19 +106,20 @@ fn accessibility_report() -> (usize, usize, Vec<String>) {
         let scan = scan_tree(&nodes, root);
         screens += 1;
         controls += scan.controls;
+        painted.extend(scan.painted);
         for line in scan.unnamed {
             problems.push(format!("{name}: {line}"));
         }
     });
     problems.sort();
     problems.dedup();
-    (screens, controls, problems)
+    (screens, controls, problems, painted)
 }
 
 /// UIX-17: every control of every screen state has a role and a name for the screen reader.
 #[test]
 fn test_uix_17_every_control_has_a_name_and_a_role() {
-    let (screens, controls, problems) = accessibility_report();
+    let (screens, controls, problems, painted) = accessibility_report();
     assert!(screens >= 30, "only {screens} screens were scanned");
     assert!(controls >= 300, "only {controls} controls were found");
     assert!(
@@ -114,6 +127,16 @@ fn test_uix_17_every_control_has_a_name_and_a_role() {
         "{} of {controls} controls have no name: {problems:#?}",
         problems.len()
     );
+    // egui gives a custom-painted area no role of its own: ORION names them itself.
+    for named in [
+        "Tab 3D Viewport",
+        "Tab Model Tree",
+        "Canvas 3D view",
+        "Canvas Residual plot",
+        "Canvas Force coefficient plot",
+    ] {
+        assert!(painted.contains(named), "{named} is missing: {painted:#?}");
+    }
 }
 
 /// The scan itself works: a text field with no label, and a labelled one, are told apart.

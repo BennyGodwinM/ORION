@@ -922,6 +922,7 @@ impl MeshViewport {
         };
         let desired_size = egui::vec2(ui.available_width(), height);
         let (rect, response) = ui.allocate_exact_size(desired_size, egui::Sense::click_and_drag());
+        crate::widgets::a11y::name_control(&response, egui::accesskit::Role::Canvas, "3D view");
 
         let picking = self.pick.mode.is_some() && self.pick.scene.is_some();
         let box_mode = picking && self.pick.mode == Some(crate::picking::PickMode::BoxRegion);

@@ -247,3 +247,38 @@ fn test_ver_21_the_public_key_derived_from_the_secret_verifies_the_manifest() {
     let pkg = package(t.path(), "0.2.0", &secret);
     assert!(verify_package(&pkg, &public).is_ok());
 }
+
+/// VER-17: a project written before the update reads back unchanged after the roll-back, and the
+/// kept version is named until then.
+#[test]
+fn test_ver_17_previous_version_is_named_and_the_project_is_untouched() {
+    let t = tempfile::tempdir().unwrap();
+    let (secret, public) = generate_keypair();
+    let pkg = package(t.path(), "0.2.0", &secret);
+    let inst = install(t.path());
+    let project = t.path().join("case.orion.json");
+    fs::write(&project, "{\"saved\":\"by 0.1.0\"}").unwrap();
+    assert_eq!(previous_version(&inst), None);
+    apply_update(&pkg, &inst, "0.1.0", &public).unwrap();
+    assert_eq!(previous_version(&inst).as_deref(), Some("0.1.0"));
+    roll_back(&inst).unwrap();
+    assert_eq!(previous_version(&inst), None);
+    assert_eq!(
+        fs::read_to_string(&project).unwrap(),
+        "{\"saved\":\"by 0.1.0\"}"
+    );
+}
+
+/// VER-17: the running program can be moved aside and replaced.
+#[test]
+fn test_ver_17_the_running_program_is_moved_aside() {
+    let t = tempfile::tempdir().unwrap();
+    let program = t.path().join("orion.exe");
+    fs::write(&program, "running").unwrap();
+    free_running_program(&program).unwrap();
+    assert_eq!(fs::read_to_string(&program).unwrap(), "running");
+    assert_eq!(
+        fs::read_to_string(t.path().join("orion.exe.old")).unwrap(),
+        "running"
+    );
+}

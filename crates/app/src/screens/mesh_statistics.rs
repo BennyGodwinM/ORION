@@ -3,6 +3,7 @@
 //! The analysis runs on its own thread (a large mesh takes seconds), with a spinner and Cancel
 //! hidden behind the section's own state: Empty, Loading, Error, Populated.
 
+use crate::widgets::a11y::ShowNamed;
 use crate::widgets::group::GroupExt;
 use meshing::poly_topology::PolyTopology;
 use meshing::quality_stats::{QualityStats, BINS};
@@ -203,7 +204,7 @@ fn render_stats(ui: &mut egui::Ui, stats: &QualityStats) {
             .allow_drag(false)
             .y_axis_label("Cells")
             .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
-            .show(ui, |plot_ui| {
+            .show_named(ui, "Mesh quality histogram", |plot_ui| {
                 plot_ui.bar_chart(egui_plot::BarChart::new(bars).color(color));
             });
     }

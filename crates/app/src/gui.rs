@@ -1436,6 +1436,13 @@ impl<'a> TabViewer for GeometryDockViewer<'a> {
     /// on the tab floats, docks or hides the panel. This menu stands in for egui_dock's own
     /// (`tab_context_menus(false)`), whose entries take no hover text.
     fn on_tab_button(&mut self, tab: &mut Self::Tab, response: &egui::Response) {
+        use egui::accesskit::Role;
+        crate::widgets::a11y::name_control(response, Role::Tab, tab);
+        let close_id = response.id.with("close-button");
+        response.ctx.accesskit_node_builder(close_id, |node| {
+            node.set_role(Role::Button);
+            node.set_name(format!("Close {tab}"));
+        });
         // egui_dock puts the close button in the square at the tab's right end.
         let close_from = response.rect.right() - response.rect.height();
         let on_close = response.contains_pointer()

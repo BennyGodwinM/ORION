@@ -95,19 +95,6 @@ pub fn source_of(settings: &Values) -> Result<Source, String> {
     }
 }
 
-/// Windows will not overwrite a running program but lets it be renamed: move it aside and put
-/// an unlocked copy in its place, which the update then replaces (and can roll back).
-fn free_running_program(program: &Path) -> std::io::Result<()> {
-    let mut aside = program.as_os_str().to_owned();
-    aside.push(".old");
-    let aside = PathBuf::from(aside);
-    let _ = std::fs::remove_file(&aside);
-    std::fs::rename(program, &aside)?;
-    std::fs::copy(&aside, program).map(|_| ()).inspect_err(|_| {
-        let _ = std::fs::rename(&aside, program);
-    })
-}
-
 fn install(candidate: &Candidate, target: &Target, cancel: &AtomicBool) -> Result<String, String> {
     let program = target.program.as_deref();
     let folder = program.and_then(Path::parent).ok_or(
@@ -129,7 +116,7 @@ fn install(candidate: &Candidate, target: &Target, cancel: &AtomicBool) -> Resul
     // Check everything before the running program is touched.
     release_update::verify_package(&package, &target.public_key).map_err(|e| e.to_string())?;
     if let Some(program) = program.filter(|p| p.is_file()) {
-        free_running_program(program).map_err(|e| {
+        release_update::free_running_program(program).map_err(|e| {
             format!("ORION's program file could not be replaced ({e}). Install the new version from its installer instead.")
         })?;
     }
@@ -307,7 +294,7 @@ impl UpdateDialog {
                 View::Installed(version) => {
                     ui.add(
                         egui::Label::new(format!(
-                            "ORION v{version} is installed. Close ORION and open it again to use it."
+                            "ORION v{version} is installed. Close ORION and open it again to use it. To go back to the version you had, run `orion rollback` in a terminal."
                         ))
                         .wrap(),
                     );

@@ -4,6 +4,7 @@
 //! TOR-07-NFsnsuB / TOR-07-m4G4lEn / TOR-07-oj6yD5f.
 
 use crate::screens::post_processing::format_significant;
+use crate::widgets::a11y::ShowNamed;
 use crate::widgets::error_banner::ErrorBanner;
 use crate::widgets::modal::{self, ModalFocus};
 use crate::widgets::tool_button::{self, Icon};
@@ -721,7 +722,7 @@ impl ConvergenceStudyPanel {
             .allow_scroll(false)
             .allow_drag(false)
             .include_x(0.0)
-            .show(ui, |plot_ui| {
+            .show_named(ui, "Convergence study plot", |plot_ui| {
                 let values: Vec<[f64; 2]> = plot.meshes.iter().map(|p| [p.h, p.value]).collect();
                 plot_ui.line(
                     egui_plot::Line::new(egui_plot::PlotPoints::from(values.clone()))

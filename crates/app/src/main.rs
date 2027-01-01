@@ -71,6 +71,10 @@ fn main() {
             logging::init();
             std::process::exit(cli::import_evidence(&package, &dest));
         }
+        Some(Command::Rollback { install_dir }) => {
+            logging::init();
+            std::process::exit(cli::rollback(install_dir.as_deref()));
+        }
         Some(Command::VersionDescription { files, out }) => {
             logging::init();
             std::process::exit(cli::version_description(&files, &out));

@@ -5,6 +5,7 @@
 
 use crate::cluster_cli;
 use crate::screens::plot_series::ResidualSeries;
+use crate::widgets::a11y::ShowNamed;
 use crate::widgets::tool_button::{self, Icon};
 use run_control::cluster::JobSpec;
 use run_control::residual::ResidualSample;
@@ -409,7 +410,7 @@ impl ClusterRunPanel {
             .y_axis_formatter(|mark, _range| {
                 crate::screens::plot_series::log_tick_label(mark.value)
             })
-            .show(ui, |plot_ui| {
+            .show_named(ui, "Cluster residual plot", |plot_ui| {
                 let dark = plot_ui.ctx().style().visuals.dark_mode;
                 for (i, field) in fields.iter().enumerate() {
                     if hidden.contains(field) {

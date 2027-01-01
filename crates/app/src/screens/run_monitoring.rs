@@ -10,6 +10,7 @@ use crate::screens::plot_export::{
     EXPORT_CONTINUITY_CSV_LABEL, EXPORT_CONTINUITY_IMAGE_LABEL, EXPORT_FIELD_RANGE_CSV_LABEL,
     EXPORT_FIELD_RANGE_IMAGE_LABEL, EXPORT_RESIDUALS_CSV_LABEL, EXPORT_RESIDUALS_IMAGE_LABEL,
 };
+use crate::widgets::a11y::ShowNamed;
 use crate::widgets::core_count::CoreCountField;
 use crate::widgets::error_banner::ErrorBanner;
 use crate::widgets::group::GroupExt;
@@ -1631,7 +1632,7 @@ impl RunMonitoring {
                     ui,
                     crate::screens::plot_series::XAxis::at_time(self.is_transient()).label(),
                 )])
-                .show(ui, |plot_ui| {
+                .show_named(ui, "Solver quantity plot", |plot_ui| {
                     for name in &names {
                         let series = &quantities[*name];
                         let points = self.decimated.borrow_mut().line(
@@ -1989,7 +1990,7 @@ impl RunMonitoring {
                         ProbeField::Velocity => "|U|",
                     })
                     .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
-                    .show(ui, |plot_ui| {
+                    .show_named(ui, "Probe history plot", |plot_ui| {
                         for (i, series) in history.probes.iter().enumerate() {
                             // A probe added mid-run has no location in the file: use the
                             // controlDict's point of that number.
@@ -3539,7 +3540,7 @@ impl RunMonitoring {
                         ),
                     }
                 })
-                .show(ui, |plot_ui| {
+                .show_named(ui, "Residual plot", |plot_ui| {
                     let dark = plot_ui.ctx().style().visuals.dark_mode;
                     // A field keeps its line (by its place among all the fields) when another
                     // is hidden, so the key stays true.
@@ -3626,7 +3627,7 @@ impl RunMonitoring {
                         ),
                     }
                 })
-                .show(ui, |plot_ui| {
+                .show_named(ui, "Force coefficient plot", |plot_ui| {
                     for (label, pick) in [
                         (
                             "Cl",

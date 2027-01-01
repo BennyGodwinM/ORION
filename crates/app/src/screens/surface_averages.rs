@@ -3,6 +3,7 @@
 //! for, or any such function object the user wrote) plotted against time or iteration. The
 //! output is re-read at most once a second while the run is going.
 
+use crate::widgets::a11y::ShowNamed;
 use post_processing::surface_values::{read_surface_values, surface_value_sets, SurfaceHistory};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -182,7 +183,7 @@ impl SurfaceAverages {
                     SurfaceField::Velocity => "|U|",
                 })
                 .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
-                .show(ui, |plot_ui| {
+                .show_named(ui, "Surface average plot", |plot_ui| {
                     for (name, points) in lines {
                         plot_ui.line(
                             egui_plot::Line::new(egui_plot::PlotPoints::from(points.clone()))
