@@ -217,7 +217,7 @@ fn assert_window_is_shown(seen: &[String]) {
         .find(|l| l.contains(app::gui::FIRST_FRAME_DRAWN) || l.contains(PROMPT_LINE))
         .unwrap_or_else(|| panic!("no frame-drawn line to read the window from: {seen:#?}"));
     assert!(
-        !line.contains("minimized: Some(true)"),
+        !line.contains("minimized: yes"),
         "the window was minimized when the frame was drawn: {line}"
     );
     let size = window_size(line);
@@ -313,7 +313,7 @@ fn test_issue_146_a_clean_shutdown_shows_no_recover_prompt() {
 /// and an unknown size is not mistaken for a real one.
 #[test]
 fn test_issue_146_window_size_reads_both_sides() {
-    let line = |s: &str| format!("first frame drawn; window minimized: Some(false), {s}");
+    let line = |s: &str| format!("first frame drawn; window minimized: no, {s}");
     assert_eq!(window_size(&line("1280x720")), Some((1280.0, 720.0)));
     assert_eq!(window_size(&line("800x0")), Some((800.0, 0.0)));
     assert_eq!(window_size(&line("unknown size")), None);

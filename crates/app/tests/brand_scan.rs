@@ -367,6 +367,10 @@ fn test_uix_29_every_built_in_font_is_listed_with_its_licence() {
             "--filter-platform",
             HOST,
         ])
+        // Flags set for this machine's own build (a gnu toolchain's linker flags) are rejected
+        // when cargo asks rustc about the shipping target, and change nothing listed here.
+        .env_remove("CARGO_ENCODED_RUSTFLAGS")
+        .env_remove("RUSTFLAGS")
         .current_dir(root())
         .output()
         .expect("cargo metadata runs");

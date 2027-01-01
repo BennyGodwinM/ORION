@@ -697,6 +697,7 @@ fn test_uix_06_every_native_menu_item_has_a_palette_command() {
     let pairs = [
         (&m.about_id, C::About),
         (&m.help_id, C::Help),
+        (&m.setup_id, C::SetupGuide),
         (&m.new_project_id, C::NewProject),
         (&m.open_project_id, C::OpenProject),
         (&m.import_case_id, C::ImportCase),
