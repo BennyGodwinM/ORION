@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::source_scan::{shipped_files, shipped_source, string_literals};
+use common::source_scan::{language_texts, shipped_files, shipped_source, string_literals};
 
 /// Parenthesised requirement and screen codes: `(S-04)`, `(NUM-09)`, `(MIL-11, ADV-27)`.
 fn code_in_parentheses(text: &str) -> Option<&str> {
@@ -58,6 +58,11 @@ fn test_no_shipped_text_shows_a_requirement_or_screen_code() {
             if let Some(code) = code_in_parentheses(&literal) {
                 found.push(format!("{}:{line}: {code}", path.display()));
             }
+        }
+    }
+    for (file, key, text) in language_texts() {
+        if let Some(code) = code_in_parentheses(&text) {
+            found.push(format!("{file}: {key}: {code}"));
         }
     }
     assert!(

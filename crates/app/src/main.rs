@@ -7,6 +7,10 @@ use app::{gui, logging};
 
 fn main() {
     app::console_attach::attach_parent_console();
+    // UIX-41: the language is chosen before any text is shown, the `--help` text included.
+    for problem in ui_text::start_from_environment() {
+        eprintln!("{problem}");
+    }
     let cli: Cli = cli::parse();
 
     // `orion --headless <script>` (CLAUDE.md "Local Environment") is the same run as
