@@ -57,7 +57,7 @@ The specification and the reference cases give the limits. Where the specificati
 | --- | --- | --- | --- | --- | --- |
 | ARC-01.1 | Python, .NET, Java, or Electron components in the installer | equal to 0 | components | Dependency scan of the installer | \[x\] |
 | ARC-02.1 | Installed folder size, without OpenFOAM and WSL | at most 300 | MB | Measure the folder after install | \[x\] |
-| ARC-03.1 | Median cold start to interactive window | less than 2.0 | s | 20 cold starts on the reference machine | \[ \] |
+| ARC-03.1 | Median cold start to interactive window | less than 2.0 | s | 20 cold starts on the reference machine | \[x\] |
 | ARC-04.1 | Viewport frame rate with a 5-million-triangle model | at least 30 | frames per s | Profiler on a mid-range GPU | \[x\] |
 | ARC-05.1 | GUI input delay while the solver runs | less than 100 | ms | Input latency probe during a solve | \[ \] |
 | ARC-05.2 | GUI state after the solver process is stopped | equal to responsive with failure state shown (error ÷ tolerance at most 1.0) | state | Stop the solver, check the GUI | \[ \] |

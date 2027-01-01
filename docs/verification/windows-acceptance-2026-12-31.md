@@ -147,11 +147,31 @@ solving. The two long frames under load are not explained. Marks in further load
 gaps in different places each time, including the model tree, which asks the disk whether the case
 has been written on every frame. That is the first place to look if they show up on an idle PC.
 
+## Cold starts (ARC-03, 1 January)
+
+"Cold" here means a cleared Windows file cache, not a restart of the PC. The owner accepted that.
+Before each start a script run with administrator rights emptied the system cache's working set,
+wrote out changed pages and dropped the standby list (24 GB before the first start, 0 to 2 MB
+after each); it does nothing else. ORION then started without administrator rights. Libraries that
+running programs hold in memory stay there, which a restart would not keep. The time is from
+process start to the first frame drawn in a 1024 x 768 window, not minimized. An ordinary (warm)
+start followed each cold one for comparison. No other build was running.
+
+| Build | Median cold start | Range | Starts over 2.0 s | Median warm start |
+|---|---|---|---|---|
+| `develop` 373bc343 | 2.20 s | 1.85 to 4.16 s | 14 of 20 | 1.99 s |
+| 373bc343 with the fix below | **0.91 s** | 0.64 to 1.06 s | 0 of 20 | 0.47 s |
+
+The cause: every start built the command-line help, and removing requirement codes from each of
+its several hundred texts compiled the same nine patterns again each time. `orion --version` took
+1.4 to 2.0 s, nearly all of it there, against 70 to 150 ms for a minimal program on the same PC.
+With the patterns compiled once it takes about 0.1 s. The first series also slowed partway (warm
+starts went from about 1.6 s to over 2 s); why is not known.
+
+The installer build was not timed.
 ## Not done
 
 - BAS-15 at 4K and 200 percent scaling, and the Case Setup tab.
-- Cold starts (ARC-03). A true cold start needs a restart of the PC, or administrator rights to
-  empty the system's file cache. Neither was available, so none was timed.
 - Anything that needs WSL2 and OpenFOAM: real solver runs, BAS-16's tutorial, REL-06 solving.
 - MIL-15.1: the per-user install needed no elevation, but no file-system monitor ran.
 - ARC-03 follow-up: forcing the DirectX 12 backend (`WGPU_BACKEND=dx12`) measured about 1.93 s
