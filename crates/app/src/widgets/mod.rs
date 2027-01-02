@@ -9,6 +9,7 @@ pub mod selectable;
 pub mod settings_nav;
 pub mod shell;
 pub mod skippable;
+pub mod steady_label;
 pub mod tool_button;
 pub mod unconfirmed_banner;
 

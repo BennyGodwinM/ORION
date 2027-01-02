@@ -7477,8 +7477,15 @@ impl OrionApp {
                     .collect(),
             )
         });
-        let results_open =
-            self.post_processing.state == crate::screens::post_processing::ScreenState::Populated;
+        // Full-app test item 10: a freshly opened case shows its mesh and initial fields (time
+        // 0) in Post-Processing; those are not results. Only a time after 0 is.
+        let results_open = self.post_processing.state
+            == crate::screens::post_processing::ScreenState::Populated
+            && self
+                .post_processing
+                .times
+                .iter()
+                .any(|t| t.parse::<f64>().is_ok_and(|t| t > 0.0));
         let results = N::new(
             if results_open {
                 ui_text::tr!("gui.results_open_in_post_processing")

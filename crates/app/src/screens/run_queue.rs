@@ -137,6 +137,26 @@ impl RunQueuePanel {
         if self.confirm_stop.is_some() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.confirm_stop = None;
         }
+        // Full-app test item 5: the state column is as wide as its widest usual state (with the
+        // inputs note) from the start, so a case that ends does not overlap the next column.
+        let state_width = crate::widgets::steady_label::widest(
+            ui,
+            [
+                QueueState::Queued,
+                QueueState::Running,
+                QueueState::Converged,
+                QueueState::Finished,
+                QueueState::Cancelled,
+            ]
+            .map(|state| {
+                ui_text::tr!(
+                    "run_queue.inputs",
+                    label = state.label(),
+                    inputs_sha256 = "0000000000000"
+                )
+                .to_string()
+            }),
+        );
         egui::Grid::new("run_queue_grid")
             .num_columns(4)
             .striped(true)
@@ -148,7 +168,7 @@ impl RunQueuePanel {
                     .collect();
                 for (row, entry) in entries.iter().enumerate() {
                     ui.label(format!("{}. {}", row + 1, entry.name));
-                    ui.label(state_text(entry));
+                    crate::widgets::steady_label::label(ui, state_text(entry), state_width);
                     ui.push_id(("queue_priority", entry.id), |ui| {
                         ui.horizontal(|ui| {
                             if entry.state == QueueState::Queued {

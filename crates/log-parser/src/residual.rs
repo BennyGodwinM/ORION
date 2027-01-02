@@ -199,6 +199,17 @@ pub struct ResidualTargets {
     pub turbulence: f64,
 }
 
+/// A residual target the case's `residualControl` does not set: no residual is judged against
+/// it (every finite residual is under it). Shown nowhere as a target (see `is_judged`).
+pub const NOT_JUDGED: f64 = f64::INFINITY;
+
+impl ResidualTargets {
+    /// Whether `target` is one the case set (not `NOT_JUDGED`).
+    pub fn is_judged(target: f64) -> bool {
+        target.is_finite()
+    }
+}
+
 impl Default for ResidualTargets {
     fn default() -> Self {
         Self {
@@ -234,6 +245,8 @@ impl ResidualTargets {
             return targets;
         };
         let mut turbulence_set = false;
+        let (mut p_set, mut u_set) = (false, false);
+        let mut unread_key = false;
         for entry in rest[open + 1..open + close].split(';') {
             let mut parts = entry.split_whitespace();
             let (Some(name), Some(value), None) = (parts.next(), parts.next(), parts.next()) else {
@@ -245,16 +258,44 @@ impl ResidualTargets {
             if !(value.is_finite() && value > 0.0) {
                 continue;
             }
-            for name in residual_control_names(name) {
+            let names = residual_control_names(name);
+            if names.is_empty() {
+                // A key whose fields are not guessed (`"U.*"`): it may set any field.
+                unread_key = true;
+            }
+            for name in names {
                 match name {
-                    "p" | "p_rgh" => targets.p = value,
-                    "U" => targets.u = value,
+                    "p" | "p_rgh" => {
+                        targets.p = value;
+                        p_set = true;
+                    }
+                    "U" => {
+                        targets.u = value;
+                        u_set = true;
+                    }
                     "k" | "epsilon" | "omega" | "nuTilda" if !turbulence_set => {
                         targets.turbulence = value;
                         turbulence_set = true;
                     }
                     _ => {}
                 }
+            }
+        }
+        // Full-app test item 3: OpenFOAM judges a steady run converged on the fields its
+        // `residualControl` names and no others (a wedge pipe's `Uz`, the flow's near-zero
+        // swirl, stays near 0.5 for ever). When the block names at least one of these fields,
+        // a field it leaves out has no target here either (`NOT_JUDGED`); a block naming none
+        // of them keeps every default, so a run is never judged on nothing. A block with a key
+        // this parser cannot read (`"U.*"`) may name any field, so it keeps the defaults too.
+        if (p_set || u_set || turbulence_set) && !unread_key {
+            if !p_set {
+                targets.p = NOT_JUDGED;
+            }
+            if !u_set {
+                targets.u = NOT_JUDGED;
+            }
+            if !turbulence_set {
+                targets.turbulence = NOT_JUDGED;
             }
         }
         targets
@@ -614,6 +655,40 @@ GAMG:  Solving for p, Initial residual = 0.00001, Final residual = 0.000001, No 
         );
     }
 
+    /// Full-app test item 3: the water-pipe example's residualControl names p and
+    /// `(k|epsilon)` but not U. OpenFOAM v2406 stopped it "SIMPLE solution converged in 109
+    /// iterations" with the wedge's out-of-plane Uz still at 0.54 (the flow has no swirl); these
+    /// are that last sample's residuals. It is Converged, as OpenFOAM judged it; the same sample
+    /// with p above its target is not.
+    #[test]
+    fn test_a_field_residual_control_leaves_out_is_not_judged() {
+        let fv = "residualControl { p 1e-6; \"(k|epsilon)\" 1e-6; }";
+        let t = ResidualTargets::from_fv_solution(fv);
+        assert_eq!((t.p, t.u, t.turbulence), (1e-6, NOT_JUDGED, 1e-6));
+        let mut sample = ResidualSample {
+            iteration: 109,
+            ..Default::default()
+        };
+        for (f, r) in [
+            ("Ux", 1.930212859e-07),
+            ("Uy", 2.724142257e-05),
+            ("Uz", 0.5435544835),
+            ("p", 9.894618782e-07),
+            ("epsilon", 2.774684317e-10),
+            ("k", 1.882582115e-09),
+        ] {
+            sample.fields.insert(f.into(), r);
+        }
+        assert!(is_converged_with(&sample, &t));
+        assert!(!is_converged(&sample), "the defaults judge U too");
+        sample.fields.insert("p".into(), 2e-6);
+        assert!(!is_converged_with(&sample, &t), "p above its own target");
+        // A sample before velocity was solved still never counts.
+        sample.fields.clear();
+        sample.fields.insert("p".into(), 1e-9);
+        assert!(!is_converged_with(&sample, &t));
+    }
+
     #[test]
     fn test_targets_default_when_fv_solution_has_no_residual_control() {
         assert_eq!(
@@ -645,7 +720,8 @@ GAMG:  Solving for p, Initial residual = 0.00001, Final residual = 0.000001, No 
         let both = "residualControl\n{\n    \"(U|k)\" 1e-7;\n}\n";
         let t = ResidualTargets::from_fv_solution(both);
         assert_eq!((t.u, t.turbulence), (1e-7, 1e-7));
-        assert_eq!(t.p, PRESSURE_CRITERION);
+        // Full-app test item 3: OpenFOAM does not check p here, so neither does ORION.
+        assert_eq!(t.p, NOT_JUDGED);
         // The last sample v2406's pitzDaily stopped on (residualControl met, iteration 281).
         let mut sample = ResidualSample {
             iteration: 281,

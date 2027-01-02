@@ -26,6 +26,12 @@ pub const GROWTH_FLOOR: f64 = 1e-4;
 /// climbed to 0.66 in its start-up. Growth there is flagged only once the residual is back at
 /// the level of a first time step (the step's start field is nothing like its solution).
 pub const TRANSIENT_GROWTH_FLOOR: f64 = 1.0;
+/// Full-app test item 2: a climb counts as growth only once it ends above every value of the
+/// `NOISE_WINDOW` iterations before it began. A residual that has stalled in a noise band (the
+/// p_rgh of a 40-cell conjugate-heat case swings between 0.2 and 1 for all of its 2000
+/// iterations while its result is right) climbs five times in a row now and then without ever
+/// leaving the band; a diverging one leaves it.
+pub const NOISE_WINDOW: usize = 50;
 /// The Courant number above which the warning is raised.
 pub const DEFAULT_COURANT_LIMIT: f64 = 1.0;
 
@@ -69,6 +75,8 @@ pub struct WarningTracker {
     /// Per field: the value at the start of the current climb, the last value, and how many
     /// iterations in a row it has risen.
     climbs: BTreeMap<String, (f64, f64, usize)>,
+    /// Per field: its last `NOISE_WINDOW` values, oldest first (the noise-band check).
+    recent: BTreeMap<String, std::collections::VecDeque<f64>>,
     /// The run is transient (`TRANSIENT_GROWTH_FLOOR` applies).
     transient: bool,
 }
@@ -86,6 +94,7 @@ impl WarningTracker {
             time: String::new(),
             warnings: Vec::new(),
             climbs: BTreeMap::new(),
+            recent: BTreeMap::new(),
             transient: false,
         }
     }
@@ -170,12 +179,28 @@ impl WarningTracker {
                 *entry = (value, value, 0);
             }
             let (start, last, rises) = *entry;
+            let recent = self.recent.entry(field.clone()).or_default();
+            recent.push_back(value);
+            if recent.len() > NOISE_WINDOW + rises + 1 {
+                recent.pop_front();
+            }
+            // The values before this climb began (the climb is the last `rises + 1`).
+            let before = recent.len().saturating_sub(rises + 1);
+            let band_top = recent
+                .iter()
+                .take(before)
+                .cloned()
+                .fold(f64::NEG_INFINITY, f64::max);
             let floor = if self.transient {
                 TRANSIENT_GROWTH_FLOOR
             } else {
                 GROWTH_FLOOR
             };
-            if rises >= GROWTH_ITERATIONS && last >= GROWTH_FACTOR * start && last >= floor {
+            if rises >= GROWTH_ITERATIONS
+                && last >= GROWTH_FACTOR * start
+                && last >= floor
+                && last > band_top
+            {
                 let message = ui_text::tr!(
                     "run_control.run_warnings.the_initial_residual_has_risen_for",
                     field = field,
@@ -283,6 +308,29 @@ mod tests {
             t.observe_sample(&sample(200 + i, 0.01 * (1.0 + 0.01 * f64::from(i))));
         }
         assert!(t.warnings().is_empty(), "{:?}", t.warnings());
+    }
+
+    /// Full-app test item 2: a residual stalled in a noise band (as the p_rgh of the 40-cell
+    /// heated-plate case on OpenFOAM v2406) is not flagged when it climbs inside the band.
+    #[test]
+    fn a_climb_inside_a_stalled_noise_band_is_not_flagged() {
+        let mut t = WarningTracker::default();
+        let band = [0.9, 0.5, 0.7, 0.3, 1.0, 0.6, 0.4, 0.8, 0.5, 0.95];
+        for i in 0..60u32 {
+            t.observe_sample(&sample(i, band[i as usize % band.len()]));
+        }
+        for (i, p) in [0.2275, 0.3, 0.42, 0.55, 0.7, 0.8229]
+            .into_iter()
+            .enumerate()
+        {
+            t.observe_sample(&sample(60 + i as u32, p));
+        }
+        assert!(t.warnings().is_empty(), "{:?}", t.warnings());
+        // Leaving the band upwards is growth.
+        for (i, p) in [1.5, 2.5, 4.0].into_iter().enumerate() {
+            t.observe_sample(&sample(66 + i as u32, p));
+        }
+        assert_eq!(t.warnings().len(), 1, "{:?}", t.warnings());
     }
 
     #[test]

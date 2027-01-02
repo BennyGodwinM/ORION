@@ -73,6 +73,22 @@ pub enum RestartChoice {
 /// NUM-01: the heading of the end-of-run convergence report.
 pub const CONVERGENCE_REPORT_HEADING: ui_text::Text =
     ui_text::text!("run_monitoring.convergence_report_heading");
+/// Full-app test item 1: shown in place of the residual plot when every residual the solver
+/// reports is 0 (an explicit, density-based solver such as rhoCentralFoam).
+pub const NO_RESIDUALS_TEXT: ui_text::Text = ui_text::text!("run_monitoring.no_residuals_reported");
+
+/// Full-app test item 1: whether the run has residual samples but every residual in them is 0
+/// (or below), so a log-scale residual plot has nothing to draw.
+pub fn reports_no_residuals(samples: &[run_control::residual::ResidualSample]) -> bool {
+    !samples.is_empty()
+        && samples.iter().all(|s| {
+            s.fields
+                .values()
+                .chain(s.final_fields.values())
+                .all(|v| *v <= 0.0)
+        })
+}
+
 /// NUM-07: the averaging-start lines a transient run's convergence report carries, and the
 /// warning shown above it when the case's field averaging starts inside the start-up transient.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -82,17 +98,43 @@ pub struct AveragingNote {
 }
 
 /// NUM-07: whether `case_dir` is a transient case — its `system/fvSchemes` names a time scheme
-/// other than `steadyState`. A case with no readable fvSchemes is not judged transient.
+/// other than `steadyState`. A case with no readable fvSchemes is not judged transient. A
+/// multi-region case (chtMultiRegion*) whose top-level `ddtSchemes` is empty is judged by its
+/// regions' `system/<region>/fvSchemes`: transient when any region names another scheme.
 pub fn is_transient_case(case_dir: &std::path::Path) -> bool {
-    let Ok(text) = std::fs::read_to_string(case_dir.join("system/fvSchemes")) else {
+    let system = case_dir.join("system");
+    if let Some(transient) = ddt_schemes_transient(&system.join("fvSchemes")) {
+        return transient;
+    }
+    let Ok(entries) = std::fs::read_dir(&system) else {
         return false;
     };
-    let Some(at) = text.find("ddtSchemes") else {
-        return false;
-    };
-    let block = &text[at..];
+    let mut regions: Vec<_> = entries
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .collect();
+    regions.sort();
+    regions
+        .iter()
+        .filter_map(|region| ddt_schemes_transient(&region.join("fvSchemes")))
+        .any(|transient| transient)
+}
+
+/// The time scheme `fvSchemes` at `path` names: `Some(false)` for `steadyState`, `Some(true)`
+/// for any other scheme, `None` when the file is missing or its `ddtSchemes` names no scheme
+/// (the empty block a multi-region case's top-level fvSchemes carries).
+fn ddt_schemes_transient(path: &std::path::Path) -> Option<bool> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let at = text.find("ddtSchemes")?;
+    let block = &text[at + "ddtSchemes".len()..];
     let block = &block[..block.find('}').unwrap_or(block.len())];
-    !block.contains("steadyState")
+    let block = block.trim().trim_start_matches('{').trim();
+    if block.is_empty() {
+        None
+    } else {
+        Some(!block.contains("steadyState"))
+    }
 }
 
 /// BAS-09: the units of the end time, write interval and time step of the case in `case_dir`
@@ -574,7 +616,9 @@ pub struct RunMonitoring {
     /// RUN-18: the time-remaining estimate of the run in progress, and the controlDict end time
     /// it aims at (re-read every few seconds, since it can be changed mid-run, RUN-08).
     eta: run_control::eta::EtaEstimator,
-    eta_end_time: Option<(f64, std::time::Instant)>,
+    /// The end time, when it was read, and whether the run can end sooner (a steady case whose
+    /// fvSolution has a `residualControl`: it stops once its residuals meet their targets).
+    eta_end_time: Option<(f64, std::time::Instant, bool)>,
     session: Option<RunSession>,
     pub history: RunHistory,
     current_run_id: Option<String>,
@@ -1227,18 +1271,31 @@ impl RunMonitoring {
             .max_by(|a, b| a.started_at.cmp(&b.started_at))
     }
 
+    /// Full-app test item 4: the newest finished run of any other source (a Run queue or study
+    /// case, a headless sweep), for a project whose own case has not been run here: after a
+    /// study queue the Run step reads what the queue did, not "not started".
+    pub fn last_queue_run(&self) -> Option<&RunRecord> {
+        self.history
+            .records
+            .iter()
+            .filter(|r| r.source != RunSource::Interactive && r.status != RunStatusRecord::Running)
+            .max_by(|a, b| a.started_at.cmp(&b.started_at))
+    }
+
     /// The run status the workflow bar, the Next line and the status bar show: the live
     /// session's, else (a reopened project) the newest recorded run's, so a converged run does
     /// not read as "not started" after the project is opened again.
     pub fn shown_run_status(&self) -> Option<RunStatus> {
         self.run_status().or_else(|| {
-            self.last_recorded_run().map(|r| match r.status {
-                RunStatusRecord::Running => RunStatus::Running,
-                RunStatusRecord::Converged => RunStatus::Converged,
-                RunStatusRecord::Finished => RunStatus::Finished,
-                RunStatusRecord::Failed => RunStatus::Failed,
-                RunStatusRecord::Stopped => RunStatus::Stopped,
-            })
+            self.last_recorded_run()
+                .or_else(|| self.last_queue_run())
+                .map(|r| match r.status {
+                    RunStatusRecord::Running => RunStatus::Running,
+                    RunStatusRecord::Converged => RunStatus::Converged,
+                    RunStatusRecord::Finished => RunStatus::Finished,
+                    RunStatusRecord::Failed => RunStatus::Failed,
+                    RunStatusRecord::Stopped => RunStatus::Stopped,
+                })
         })
     }
 
@@ -1257,7 +1314,10 @@ impl RunMonitoring {
         if self.session.is_some() {
             return None;
         }
-        let run = self.last_recorded_run()?;
+        let (run, queued) = match self.last_recorded_run() {
+            Some(run) => (run, false),
+            None => (self.last_queue_run()?, true),
+        };
         let status = match run.status {
             RunStatusRecord::Running => return None,
             RunStatusRecord::Converged => ui_text::tr!("run_monitoring.last_run_converged"),
@@ -1265,6 +1325,11 @@ impl RunMonitoring {
             RunStatusRecord::Failed => ui_text::tr!("run_monitoring.last_run_failed"),
             RunStatusRecord::Stopped => ui_text::tr!("run_monitoring.last_run_stopped"),
         };
+        if queued {
+            return Some(
+                ui_text::tr!("run_monitoring.last_queue_run", status = status).to_string(),
+            );
+        }
         Some(match run.final_iteration {
             Some(i) => ui_text::tr!(
                 "run_monitoring.last_run_at_iteration",
@@ -2541,17 +2606,27 @@ impl RunMonitoring {
         }
         let stale = self
             .eta_end_time
-            .is_none_or(|(_, read)| read.elapsed() > std::time::Duration::from_secs(3));
+            .is_none_or(|(_, read, _)| read.elapsed() > std::time::Duration::from_secs(3));
         if stale {
             let end = run_control::live_parameters::current_value(
                 &self.case_dir,
                 run_control::live_parameters::LiveParameter::EndTime,
             )
             .and_then(|v| v.trim().parse::<f64>().ok());
-            self.eta_end_time = end.map(|e| (e, std::time::Instant::now()));
+            // Full-app test item 6: a steady run with residual targets usually converges well
+            // before its end time, so the estimate (to the end time) is only an upper bound.
+            let stops_early = !is_transient_case(&self.case_dir)
+                && std::fs::read_to_string(self.case_dir.join("system").join("fvSolution"))
+                    .is_ok_and(|text| text.contains("residualControl"));
+            self.eta_end_time = end.map(|e| (e, std::time::Instant::now(), stops_early));
         }
-        let (end, _) = self.eta_end_time?;
+        let (end, _, stops_early) = self.eta_end_time?;
         Some(match self.eta.estimate(end) {
+            Some(estimate) if stops_early => ui_text::tr!(
+                "run_monitoring.time_remaining_at_most",
+                TIME_REMAINING_LABEL = TIME_REMAINING_LABEL,
+                estimate = estimate.text()
+            ),
             Some(estimate) => format!("{TIME_REMAINING_LABEL} {}", estimate.text()),
             None => ui_text::tr!(
                 "run_monitoring.measuring_the_iteration_speed",
@@ -3752,116 +3827,132 @@ impl RunMonitoring {
             // MON-08: each plotted value's state against the criterion set for it.
             self.render_value_states(ui);
             let plotted = self.plotted_residual_fields();
-            // MON-04: the switch between the initial and the final residual.
-            let mut kind = self.residual_kind;
-            egui::ComboBox::from_label(crate::screens::plot_series::RESIDUAL_KIND_LABEL)
-                .selected_text(kind.label())
-                .show_ui(ui, |ui| {
-                    for k in crate::screens::plot_series::ResidualKind::ALL {
-                        crate::widgets::selectable::selectable_value(ui, &mut kind, k, k.label())
-                            .on_hover_text(crate::option_hints::residual_kind(k));
-                    }
-                })
-                .response
-                .on_hover_text(ui_text::tr!(
-                    "run_monitoring.plot_the_residual_before_each_solve"
-                ));
-            self.residual_kind = kind;
-            let series = self.residual_series.borrow();
-            // MON-11: drag pans, Ctrl+scroll zooms, double-click or this button resets.
-            let reset_residuals = ui
-                .push_id("reset_residual_view", |ui| {
-                    ui.button(crate::screens::plot_series::RESET_VIEW_LABEL)
-                        .on_hover_text(ui_text::tr!("run_monitoring.fit_the_plot_to_all_the"))
-                })
-                .inner
-                .clicked();
-            // MON-02: logarithmic residual axis (log10 drawn, real values labelled).
-            let mut residual_plot = egui_plot::Plot::new("residual_plot");
-            if reset_residuals {
-                residual_plot = residual_plot.reset();
-            }
-            let residual_axis = crate::screens::plot_series::XAxis::residuals(self.is_transient());
-            let residual_response = residual_plot
-                .height(220.0)
-                .y_axis_label(ui_text::tr!(
-                    "run_monitoring.log_scale",
-                    label = kind.label()
-                ))
-                .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
-                .x_grid_spacer(residual_axis.grid_spacer())
-                .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
-                    ui,
-                    residual_axis.label(),
-                )])
-                .y_grid_spacer(|input| {
-                    crate::screens::plot_series::log_decade_marks(input.bounds.0, input.bounds.1)
-                })
-                .y_axis_formatter(|mark, _range| {
-                    crate::screens::plot_series::log_tick_label(mark.value)
-                })
-                .label_formatter(|name, point| {
-                    // MON-11: on a line, the stored residual at that iteration, exactly.
-                    match crate::screens::plot_series::nearest_sample(
-                        series.full_kind(kind, name),
-                        point.x,
-                    ) {
-                        Some(sample) if !name.is_empty() => {
-                            crate::screens::plot_series::exact_cursor_label(
-                                name,
-                                match kind {
-                                    crate::screens::plot_series::ResidualKind::Initial => {
-                                        ui_text::tr!("run_monitoring.residual")
-                                    }
-                                    crate::screens::plot_series::ResidualKind::Final => {
-                                        ui_text::tr!("run_monitoring.final_residual")
-                                    }
-                                },
-                                residual_axis,
-                                sample,
+            // Full-app test item 1: an explicit density-based solver (rhoCentralFoam) prints an
+            // Initial residual of 0 every step, which a log-scale plot cannot draw. Say so
+            // instead of showing an empty plot.
+            if reports_no_residuals(self.samples()) {
+                ui.label(NO_RESIDUALS_TEXT);
+            } else {
+                // MON-04: the switch between the initial and the final residual.
+                let mut kind = self.residual_kind;
+                egui::ComboBox::from_label(crate::screens::plot_series::RESIDUAL_KIND_LABEL)
+                    .selected_text(kind.label())
+                    .show_ui(ui, |ui| {
+                        for k in crate::screens::plot_series::ResidualKind::ALL {
+                            crate::widgets::selectable::selectable_value(
+                                ui,
+                                &mut kind,
+                                k,
+                                k.label(),
                             )
+                            .on_hover_text(crate::option_hints::residual_kind(k));
                         }
-                        _ => crate::screens::plot_series::residual_cursor_label(
-                            name,
-                            residual_axis,
+                    })
+                    .response
+                    .on_hover_text(ui_text::tr!(
+                        "run_monitoring.plot_the_residual_before_each_solve"
+                    ));
+                self.residual_kind = kind;
+                let series = self.residual_series.borrow();
+                // MON-11: drag pans, Ctrl+scroll zooms, double-click or this button resets.
+                let reset_residuals = ui
+                    .push_id("reset_residual_view", |ui| {
+                        ui.button(crate::screens::plot_series::RESET_VIEW_LABEL)
+                            .on_hover_text(ui_text::tr!("run_monitoring.fit_the_plot_to_all_the"))
+                    })
+                    .inner
+                    .clicked();
+                // MON-02: logarithmic residual axis (log10 drawn, real values labelled).
+                let mut residual_plot = egui_plot::Plot::new("residual_plot");
+                if reset_residuals {
+                    residual_plot = residual_plot.reset();
+                }
+                let residual_axis =
+                    crate::screens::plot_series::XAxis::residuals(self.is_transient());
+                let residual_response = residual_plot
+                    .height(220.0)
+                    .y_axis_label(ui_text::tr!(
+                        "run_monitoring.log_scale",
+                        label = kind.label()
+                    ))
+                    .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
+                    .x_grid_spacer(residual_axis.grid_spacer())
+                    .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
+                        ui,
+                        residual_axis.label(),
+                    )])
+                    .y_grid_spacer(|input| {
+                        crate::screens::plot_series::log_decade_marks(
+                            input.bounds.0,
+                            input.bounds.1,
+                        )
+                    })
+                    .y_axis_formatter(|mark, _range| {
+                        crate::screens::plot_series::log_tick_label(mark.value)
+                    })
+                    .label_formatter(|name, point| {
+                        // MON-11: on a line, the stored residual at that iteration, exactly.
+                        match crate::screens::plot_series::nearest_sample(
+                            series.full_kind(kind, name),
                             point.x,
-                            point.y,
-                        ),
-                    }
-                })
-                .show_named(
-                    ui,
-                    ui_text::tr!("run_monitoring.residual_plot"),
-                    |plot_ui| {
-                        let dark = plot_ui.ctx().style().visuals.dark_mode;
-                        // A field keeps its line (by its place among all the fields) when another
-                        // is hidden, so the key stays true.
-                        for field in plotted.iter() {
-                            let i = fields.iter().position(|f| f == field).unwrap_or(0);
-                            let log = crate::screens::plot_series::to_log10(
-                                series.plotted_kind(kind, field),
-                            );
-                            // UIX-18: lines differ in style, lightness and marker shape, not only in
-                            // hue.
-                            let (colour, style) =
-                                crate::screens::plot_series::residual_line(i, dark);
-                            plot_ui.points(
-                                crate::screens::plot_series::residual_markers(&log, i, dark)
-                                    .name(field),
-                            );
-                            plot_ui.line(
-                                egui_plot::Line::new(egui_plot::PlotPoints::from(log))
-                                    .name(field)
-                                    .color(colour)
-                                    .style(style),
-                            );
+                        ) {
+                            Some(sample) if !name.is_empty() => {
+                                crate::screens::plot_series::exact_cursor_label(
+                                    name,
+                                    match kind {
+                                        crate::screens::plot_series::ResidualKind::Initial => {
+                                            ui_text::tr!("run_monitoring.residual")
+                                        }
+                                        crate::screens::plot_series::ResidualKind::Final => {
+                                            ui_text::tr!("run_monitoring.final_residual")
+                                        }
+                                    },
+                                    residual_axis,
+                                    sample,
+                                )
+                            }
+                            _ => crate::screens::plot_series::residual_cursor_label(
+                                name,
+                                residual_axis,
+                                point.x,
+                                point.y,
+                            ),
                         }
-                    },
-                );
-            drop(series);
-            self.plot_export
-                .record_rect(PlotKind::Residuals, residual_response.response.rect);
-            self.render_plot_export_buttons(ui, PlotKind::Residuals);
+                    })
+                    .show_named(
+                        ui,
+                        ui_text::tr!("run_monitoring.residual_plot"),
+                        |plot_ui| {
+                            let dark = plot_ui.ctx().style().visuals.dark_mode;
+                            // A field keeps its line (by its place among all the fields) when another
+                            // is hidden, so the key stays true.
+                            for field in plotted.iter() {
+                                let i = fields.iter().position(|f| f == field).unwrap_or(0);
+                                let log = crate::screens::plot_series::to_log10(
+                                    series.plotted_kind(kind, field),
+                                );
+                                // UIX-18: lines differ in style, lightness and marker shape, not only in
+                                // hue.
+                                let (colour, style) =
+                                    crate::screens::plot_series::residual_line(i, dark);
+                                plot_ui.points(
+                                    crate::screens::plot_series::residual_markers(&log, i, dark)
+                                        .name(field),
+                                );
+                                plot_ui.line(
+                                    egui_plot::Line::new(egui_plot::PlotPoints::from(log))
+                                        .name(field)
+                                        .color(colour)
+                                        .style(style),
+                                );
+                            }
+                        },
+                    );
+                drop(series);
+                self.plot_export
+                    .record_rect(PlotKind::Residuals, residual_response.response.rect);
+                self.render_plot_export_buttons(ui, PlotKind::Residuals);
+            }
         });
         ui.add_space(8.0);
 
@@ -4028,6 +4119,19 @@ impl RunMonitoring {
             return action;
         }
         let mut clicked: Option<(usize, RowControl)> = None;
+        // Full-app test item 5: the status column is as wide as its widest status from the
+        // start, so a run that ends does not overlap the next column for a frame.
+        let status_width = crate::widgets::steady_label::widest(
+            ui,
+            [
+                RunStatusRecord::Running,
+                RunStatusRecord::Converged,
+                RunStatusRecord::Finished,
+                RunStatusRecord::Failed,
+                RunStatusRecord::Stopped,
+            ]
+            .map(|s| s.label().to_string()),
+        );
         // Twelve columns do not fit a narrow window: the table scrolls sideways inside its card
         // instead of pushing the whole screen wider.
         egui::ScrollArea::horizontal()
@@ -4064,7 +4168,11 @@ impl RunMonitoring {
                                 clicked = Some((i, RowControl::OpenLog));
                             }
                             ui.label(&record.started_at);
-                            ui.label(record.status.label());
+                            crate::widgets::steady_label::label(
+                                ui,
+                                record.status.label(),
+                                status_width,
+                            );
                             match &record.source {
                                 RunSource::Interactive => {
                                     ui.label(ui_text::tr!("run_monitoring.interactive"));
@@ -6918,5 +7026,114 @@ mod value_state_tests {
             ValueState::NotConverged,
             "Cd has no criterion"
         );
+    }
+}
+
+#[cfg(test)]
+mod full_app_test_oddities {
+    use super::*;
+
+    fn record(id: &str, at: &str, status: RunStatusRecord, source: RunSource) -> RunRecord {
+        RunRecord {
+            inputs: None,
+            id: id.to_string(),
+            started_at: at.to_string(),
+            status,
+            source,
+            log_path: None,
+            locked: false,
+            case_dir: None,
+            final_iteration: Some(40),
+            solver_process: None,
+            summary: Default::default(),
+        }
+    }
+
+    fn write(path: &std::path::Path, text: &str) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+
+    /// Item 2: a chtMultiRegionSimpleFoam case's top-level fvSchemes has an empty ddtSchemes;
+    /// its regions say steadyState, so it is steady. A region naming Euler makes it transient.
+    #[test]
+    fn a_multi_region_case_is_judged_by_its_regions_schemes() {
+        let dir = std::env::temp_dir().join(format!("orion-cht-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        write(
+            &dir.join("system/fvSchemes"),
+            "ddtSchemes {}\ngradSchemes {}\n",
+        );
+        write(
+            &dir.join("system/fluid/fvSchemes"),
+            "ddtSchemes { default steadyState; }\n",
+        );
+        write(
+            &dir.join("system/solid/fvSchemes"),
+            "ddtSchemes { default steadyState; }\n",
+        );
+        assert!(!is_transient_case(&dir));
+        write(
+            &dir.join("system/solid/fvSchemes"),
+            "ddtSchemes { default Euler; }\n",
+        );
+        assert!(is_transient_case(&dir));
+        // A single-region case is read as before.
+        write(
+            &dir.join("system/fvSchemes"),
+            "ddtSchemes { default steadyState; }\n",
+        );
+        assert!(!is_transient_case(&dir));
+        write(
+            &dir.join("system/fvSchemes"),
+            "ddtSchemes\n{\n    default Euler;\n}\n",
+        );
+        assert!(is_transient_case(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Item 1: rhoCentralFoam's residuals are all 0 (explicit solver): there is nothing for a
+    /// log-scale plot, so the screen says so. Any residual above 0 is plotted.
+    #[test]
+    fn an_explicit_solver_reports_no_residuals() {
+        let sample = |rho: f64| run_control::residual::ResidualSample {
+            iteration: 1,
+            fields: [("rho".to_string(), rho), ("rhoUx".to_string(), 0.0)].into(),
+            final_fields: [("rho".to_string(), 0.0)].into(),
+        };
+        assert!(!reports_no_residuals(&[]));
+        assert!(reports_no_residuals(&[sample(0.0), sample(0.0)]));
+        assert!(!reports_no_residuals(&[sample(0.0), sample(1e-6)]));
+    }
+
+    /// Item 4: after a Run queue (study) ran cases, the project's own case never run here reads
+    /// what the queue did, not "not started"; the project's own run still wins when there is one.
+    #[test]
+    fn a_finished_queue_run_is_the_shown_status_when_the_case_was_not_run_here() {
+        let mut screen = RunMonitoring::default();
+        assert_eq!(screen.shown_run_status(), None);
+        screen.history.push(record(
+            "queue-case-001",
+            "2027-01-02T04:36:47Z",
+            RunStatusRecord::Finished,
+            RunSource::Headless("Run queue".into()),
+        ));
+        assert_eq!(screen.shown_run_status(), Some(RunStatus::Finished));
+        let text = screen.last_run_text().expect("a line");
+        assert!(
+            text.contains("Run queue") && text.contains("finished (not converged)"),
+            "{text}"
+        );
+        screen.history.push(record(
+            "run-1",
+            "2027-01-02T04:30:00Z",
+            RunStatusRecord::Converged,
+            RunSource::Interactive,
+        ));
+        assert_eq!(screen.shown_run_status(), Some(RunStatus::Converged));
+        assert!(screen
+            .last_run_text()
+            .unwrap()
+            .starts_with("Last run: converged"));
     }
 }
