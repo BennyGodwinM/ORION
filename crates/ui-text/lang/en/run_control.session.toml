@@ -12,6 +12,7 @@ could_not_create_to_keep_the = "could not create {ARCHIVE_DIR}/{id} to keep the 
 folders_already_moved_are_in_that = "; folders already moved are in that archive folder"
 could_not_move_into_close_any = "could not move {dir} into {ARCHIVE_DIR}/{id} ({e}). Close any program using the case folder, then try again. Nothing was deleted{tr}."
 earlier_parallel_results_kept_in = "Earlier parallel results kept in {ARCHIVE_DIR}/{id}; reconstruct them from there if needed. Archives are never deleted automatically and take disk space: remove old ones yourself when they are no longer needed."
+parallel_mesh_folders_moved_to = "The parallel mesh folders meshing left behind were moved to {ARCHIVE_DIR}/{id} so the case can be split for this run; they hold no results. Archives are never deleted automatically: remove old ones yourself when they are no longer needed."
 the_previous_case = "the previous case"
 the_case_to_map_the_initial = "the case to map the initial fields from, '{name}', was not found or has no solution yet. Run it first, or choose another case under Initial conditions in Case Setup, then Write case again."
 could_not_write_system_decomposepardict = "could not write system/decomposeParDict ({e}). Check the project folder is writable, then try again."

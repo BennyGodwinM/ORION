@@ -228,7 +228,7 @@ echo $LASTEXITCODE
 
 Expected output, from the format in `crates/app/src/cli.rs`:
 
-stdout, three lines, one per case (the line is `case-000N: completed` or `case-000N: failed`):
+stdout, three lines, one per case (the line is `case-000N: completed` or `case-000N: failed`). When stdout and stderr both go to the terminal, these lines are left out, because stderr has already shown each case's result; redirect stdout (`> results.txt`) or pipe it to read them:
 
 ```text
 case-0001: completed

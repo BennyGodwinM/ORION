@@ -128,6 +128,7 @@ fn target_for(field: &str, targets: &ResidualTargets) -> Option<f64> {
         "k" | "epsilon" | "omega" | "nuTilda" => Some(targets.turbulence),
         _ => None,
     }
+    .filter(|t| ResidualTargets::is_judged(*t))
 }
 
 /// NUM-01: builds the report from the run's last residual sample, its residual targets, its

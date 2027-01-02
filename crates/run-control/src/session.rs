@@ -844,12 +844,41 @@ pub fn solver_run_files(case_dir_arg: &str, solver_program: &str) -> RunFiles {
 }
 
 /// The one-line note shown on S-04 (and logged) when a run started after archiving.
-pub fn archive_note(id: &str) -> String {
-    ui_text::tr!(
-        "run_control.session.earlier_parallel_results_kept_in",
-        ARCHIVE_DIR = ARCHIVE_DIR,
-        id = id
-    )
+pub fn archive_note(case_dir: &Path, id: &str) -> String {
+    if archive_holds_results(&case_dir.join(ARCHIVE_DIR).join(id)) {
+        ui_text::tr!(
+            "run_control.session.earlier_parallel_results_kept_in",
+            ARCHIVE_DIR = ARCHIVE_DIR,
+            id = id
+        )
+    } else {
+        // Full-app test item 6: a parallel mesher's leftover `processor<N>` meshes are not
+        // "earlier results" — the first run of a freshly meshed case has none.
+        ui_text::tr!(
+            "run_control.session.parallel_mesh_folders_moved_to",
+            ARCHIVE_DIR = ARCHIVE_DIR,
+            id = id
+        )
+    }
+}
+
+/// Whether any `processor<N>` folder in the archive folder `archive` holds a time folder after
+/// 0 — a solution, not only the mesh a parallel mesher leaves behind.
+fn archive_holds_results(archive: &Path) -> bool {
+    let Ok(procs) = std::fs::read_dir(archive) else {
+        return true; // unreadable: keep the cautious wording
+    };
+    procs.filter_map(Result::ok).any(|proc_dir| {
+        std::fs::read_dir(proc_dir.path()).is_ok_and(|times| {
+            times.filter_map(Result::ok).any(|t| {
+                t.path().is_dir()
+                    && t.file_name()
+                        .to_str()
+                        .and_then(|n| n.parse::<f64>().ok())
+                        .is_some_and(|time| time > 0.0)
+            })
+        })
+    })
 }
 
 /// PHY-17: the previous case a mapped start maps from, as the solver sees it. It must be a
@@ -1339,7 +1368,7 @@ impl RunSession {
             Stage::Solving
         };
 
-        let archive_note = archive_id.map(|id| archive_note(&id));
+        let archive_note = archive_id.map(|id| archive_note(case_dir, &id));
         if let Some(note) = &archive_note {
             log_text.push_str(&ui_text::tr!("run_control.session.orion", note = note));
         }
@@ -1835,7 +1864,7 @@ impl RunSession {
                     ) {
                         Ok(archived) => {
                             if let Some(id) = archived {
-                                let note = archive_note(&id);
+                                let note = archive_note(&self.case_dir, &id);
                                 self.log_text.push_str(&ui_text::tr!(
                                     "run_control.session.orion",
                                     note = note
@@ -1913,7 +1942,7 @@ impl RunSession {
                 ) {
                     Ok(archived) => {
                         if let Some(id) = archived {
-                            let note = archive_note(&id);
+                            let note = archive_note(&self.case_dir, &id);
                             self.log_text
                                 .push_str(&ui_text::tr!("run_control.session.orion", note = note));
                             self.archive_note = Some(note);
@@ -5543,5 +5572,31 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         wsl2_bridge::clear_unconfirmed(&dir).unwrap();
         assert!(wsl2_bridge::unconfirmed_refusal(&dir).is_none());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod archive_note_tests {
+    use super::*;
+
+    /// Full-app test item 6: the first run of a case meshed in parallel moves the mesher's
+    /// `processor<N>` meshes aside; the note says so instead of "Earlier parallel results".
+    #[test]
+    fn the_archive_note_tells_mesh_folders_from_results() {
+        let case = std::env::temp_dir().join(format!("orion-archive-note-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&case);
+        let archive = case.join(ARCHIVE_DIR).join("run-1");
+        std::fs::create_dir_all(archive.join("processor0/constant/polyMesh")).unwrap();
+        std::fs::create_dir_all(archive.join("processor0/0")).unwrap();
+        let note = archive_note(&case, "run-1");
+        assert!(note.contains("they hold no results"), "{note}");
+        assert!(!note.starts_with("Earlier parallel results"), "{note}");
+        std::fs::create_dir_all(archive.join("processor1/0.5")).unwrap();
+        let note = archive_note(&case, "run-1");
+        assert!(
+            note.starts_with("Earlier parallel results kept in"),
+            "{note}"
+        );
+        let _ = std::fs::remove_dir_all(&case);
     }
 }

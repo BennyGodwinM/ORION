@@ -103,6 +103,8 @@ pub fn default_target(field: &str, targets: &crate::residual::ResidualTargets) -
         "k" | "epsilon" | "omega" | "nuTilda" | "v2" | "f" => Some(targets.turbulence),
         _ => None,
     }
+    // Full-app test item 3: a field the case's residualControl leaves out has no target.
+    .filter(|t| crate::residual::ResidualTargets::is_judged(*t))
 }
 
 #[cfg(test)]

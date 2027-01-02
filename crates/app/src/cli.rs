@@ -6946,8 +6946,16 @@ pub fn run_script(file: &str, options: &HeadlessOptions) -> i32 {
 
     let mut cases = report.cases.clone();
     cases.sort_by_key(|c| c.index);
+    // Full-app test item 8: in a terminal, stderr has already shown each case's result line
+    // ("case-0001: completed (converged)"), so repeating it on stdout reads as every case
+    // finishing twice. When either stream goes to a file or a pipe, the stdout lines are written
+    // as always (TOR-01-wCJb3Tc).
+    use std::io::IsTerminal;
+    let both_on_terminal = std::io::stdout().is_terminal() && std::io::stderr().is_terminal();
     for case in &cases {
-        println!("{}", result_line(case));
+        if !both_on_terminal {
+            println!("{}", result_line(case));
+        }
     }
     eprintln!(
         "{}",

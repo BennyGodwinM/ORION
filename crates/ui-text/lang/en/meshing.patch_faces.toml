@@ -9,3 +9,5 @@ patch_has_0_faces_the_mesh = "Patch '{patch}' has 0 faces: the mesh does not res
 n_0_patches_with_0_faces = "0 patches with 0 faces"
 the_mesh_s_patch_list_could = "The mesh's patch list could not be read: {e}. Re-mesh, then check the log."
 every_case_orion_writes_has_this = "{e} Every case ORION writes has this file."
+all_named_have_faces = "{n} named, all with faces"
+some_named_have_no_faces = "{zero} of {n} named with 0 faces"

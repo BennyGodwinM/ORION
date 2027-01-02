@@ -717,6 +717,9 @@ pub struct GeometryWorkspace {
     pub face_list_goto: Option<u32>,
     /// The rows the face list drew on the last frame (first, one past the last).
     pub face_list_visible: (u32, u32),
+    /// Full-app test item 9: for each triangle, the index of the named patch it belongs to
+    /// (`u32::MAX` for none), built when the mesh or the patches change (the key).
+    pub face_patch_index: Option<((u64, usize), Vec<u32>)>,
     pub new_patch_name: String,
 
     /// TOR-01-Mni3Uff / TOR-01-uyJdbzz: the domain box (sized in chord multiples of the
@@ -882,6 +885,7 @@ impl Default for GeometryWorkspace {
             patch_name_error: None,
             face_list_goto: None,
             face_list_visible: (0, 0),
+            face_patch_index: None,
             new_patch_name: String::new(),
             domain: DomainBox {
                 upstream_chords: 10.0,
@@ -3040,9 +3044,20 @@ impl GeometryWorkspace {
                 .map(|m| m.triangles.len())
                 .unwrap_or(0);
             let row_height = ui.spacing().interact_size.y;
+            let row_pitch = row_height + ui.spacing().item_spacing.y;
+            // The area is clipped clip_rect_margin below its bottom edge: end that clip at the
+            // bottom of a whole row, so the next row is hidden rather than cut through.
+            let rows_height = |rows: f32| {
+                rows * row_pitch - ui.spacing().item_spacing.y - ui.visuals().clip_rect_margin
+            };
+            // Full-app test item 9: low on the panel a ScrollArea shrinks to a few rows unless
+            // it is given a floor.
             let mut area = egui::ScrollArea::vertical()
-                .max_height(140.0)
+                .max_height(rows_height(8.0))
+                .min_scrolled_height(rows_height(6.0))
+                .auto_shrink([false, true])
                 .id_source("geometry_face_list");
+            self.sync_face_patch_index(triangle_count);
             // A row that is not drawn cannot take the focus: bring it into view first.
             if let Some(goto) = self.face_list_goto {
                 let (first, end) = self.face_list_visible;
@@ -3057,14 +3072,24 @@ impl GeometryWorkspace {
                 self.face_list_visible = (rows.start as u32, rows.end as u32);
                 for face in rows.clone().map(|r| r as u32) {
                     let selected = self.selected_faces.contains(&face);
-                    let response = crate::widgets::selectable::selectable_label(
-                        ui,
-                        selected,
-                        ui_text::tr!("geometry_workspace.face", face = face),
-                    )
-                    .on_hover_text(ui_text::tr!(
-                        "geometry_workspace.select_this_face_hold_ctrl_to"
-                    ));
+                    let patch = self
+                        .face_patch_index
+                        .as_ref()
+                        .and_then(|(_, index)| index.get(face as usize))
+                        .and_then(|&i| self.patches.patches.get(i as usize));
+                    let text = match patch {
+                        Some(patch) => ui_text::tr!(
+                            "geometry_workspace.face_in_patch",
+                            face = face,
+                            patch = patch.name
+                        )
+                        .to_string(),
+                        None => ui_text::tr!("geometry_workspace.face", face = face).to_string(),
+                    };
+                    let response = crate::widgets::selectable::selectable_label(ui, selected, text)
+                        .on_hover_text(ui_text::tr!(
+                            "geometry_workspace.select_this_face_hold_ctrl_to"
+                        ));
                     if self.face_list_goto == Some(face) {
                         response.request_focus();
                         self.face_list_goto = None;
@@ -3566,6 +3591,35 @@ impl GeometryWorkspace {
 
     /// A model with more triangles than this gets its pick scene built off the UI thread.
     pub(crate) const BACKGROUND_PICK_SCENE_TRIANGLES: usize = 200_000;
+
+    /// Full-app test item 9: rebuilds `face_patch_index` when the mesh or the patches change.
+    fn sync_face_patch_index(&mut self, triangle_count: usize) {
+        let fingerprint = self
+            .patches
+            .patches
+            .iter()
+            .map(|p| p.face_indices.len() + p.name.len() * 7919)
+            .sum::<usize>()
+            + self.patches.patches.len() * 104_729
+            + triangle_count * 31;
+        let key = (self.mesh_revision, fingerprint);
+        if self
+            .face_patch_index
+            .as_ref()
+            .is_some_and(|(k, _)| *k == key)
+        {
+            return;
+        }
+        let mut index = vec![u32::MAX; triangle_count];
+        for (i, patch) in self.patches.patches.iter().enumerate() {
+            for &face in &patch.face_indices {
+                if let Some(slot) = index.get_mut(face as usize) {
+                    *slot = i as u32;
+                }
+            }
+        }
+        self.face_patch_index = Some((key, index));
+    }
 
     /// UIX-36: the view's pick scene, rebuilt when the mesh or the patches change. GEO-16: for a
     /// large model the build (edge connectivity over every triangle) runs on a background thread

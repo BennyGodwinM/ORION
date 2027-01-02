@@ -170,7 +170,17 @@ pub fn named_patches_check(case_dir: &Path, named: &[String]) -> Option<QualityC
     Some(QualityCheck {
         name: NAMED_PATCHES.to_string(),
         value: zero.len() as f64,
-        value_text: zero.len().to_string(),
+        // Full-app test item 7: "0" alone read as "no named patches"; say what is counted.
+        value_text: if zero.is_empty() {
+            ui_text::tr!("meshing.patch_faces.all_named_have_faces", n = named.len()).to_string()
+        } else {
+            ui_text::tr!(
+                "meshing.patch_faces.some_named_have_no_faces",
+                zero = zero.len(),
+                n = named.len()
+            )
+            .to_string()
+        },
         limit,
         passed: zero.is_empty(),
         overridable_blocked: true,
@@ -352,6 +362,7 @@ mod tests {
         let check = named_patches_check(&dir, &["wing".to_string()]).unwrap();
         assert!(!check.passed);
         assert_eq!(check.value, 1.0);
+        assert_eq!(check.value_text, "1 of 1 named with 0 faces");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -361,6 +372,8 @@ mod tests {
         let check = named_patches_check(&dir, &["wing".to_string()]).unwrap();
         assert!(check.passed);
         assert_eq!(check.problem, None);
+        // Full-app test item 7: the value says what is counted, not a bare "0".
+        assert_eq!(check.value_text, "1 named, all with faces");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
