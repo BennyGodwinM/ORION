@@ -9,6 +9,7 @@ patch_names_a_vertex_that_does = "Patch '{p}' names a vertex that does not exist
 the_cylinder_radius_must_be_a = "The cylinder radius must be a positive number of metres."
 the_outer_radius_must_be_larger = "The outer radius must be larger than the cylinder radius. Enter a larger outer radius."
 the_span_must_be_a_positive = "The span must be a positive number of metres."
+a_half_o_grid_needs_at_least = "A half O-grid needs at least 2 blocks around the half circle. Use 2 or more."
 an_o_grid_needs_at_least = "An O-grid needs at least 3 blocks around the cylinder. Use 3 or more."
 the_chord_must_be_a_positive = "The chord must be a positive number of metres."
 the_thickness_must_be_between_0 = "The thickness must be between 0 and 0.4 of the chord. Enter 0.12 for NACA 0012."

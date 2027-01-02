@@ -82,9 +82,9 @@ digest = "e2ae411cee22aea1"
 id = "icing-cylinder"
 openfoam = "v2406"
 passed = true
-value = 90.42791303737823
-seconds = 42.0
-digest = "0fdca98ea1b82e03"
+value = 72.70636245993042
+seconds = 4.0
+digest = "81afa53d233913f9"
 
 [[result]]
 id = "icofoam-channel"

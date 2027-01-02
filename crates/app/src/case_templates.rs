@@ -14,7 +14,7 @@
 
 use case_writer::icing::{DropletCase, IcingCondition, IcingEnvelope, ReleaseWindow};
 use case_writer::pipe::{Fluid, PipeDrive, PipeSpec};
-use meshing::block_mesh::{o_grid_airfoil, o_grid_cylinder, AirfoilOGrid, OGrid};
+use meshing::block_mesh::{o_grid_airfoil, o_grid_half_cylinder, AirfoilOGrid, OGrid};
 use std::path::Path;
 
 /// The file that marks a folder as a template case, so the same template may be written again.
@@ -144,6 +144,8 @@ struct ExternalFlow<'a> {
     a_ref: f64,
     cofr: [f64; 3],
     end_iterations: u32,
+    /// The mesh has a `symmetry` patch (symmetryPlane) on y = 0.
+    symmetry: bool,
 }
 
 fn write_external_flow(case: &Path, f: &ExternalFlow<'_>) -> Result<(), String> {
@@ -219,11 +221,16 @@ fn write_external_flow(case: &Path, f: &ExternalFlow<'_>) -> Result<(), String> 
     put(case, "constant/momentumTransport", "dictionary", ras)?;
     put(case, "constant/turbulenceProperties", "dictionary", ras)?;
 
+    let symmetry = if f.symmetry {
+        "    symmetry\n    {\n        type            symmetryPlane;\n    }\n"
+    } else {
+        ""
+    };
     let fields = |far: &str, wall_cond: &str| {
         format!(
             "boundaryField\n{{\n    farfield\n    {{\n        {far}\n    }}\n    {wall}\n    {{\n        \
              {wall_cond}\n    }}\n    front\n    {{\n        type            empty;\n    }}\n    back\n    \
-             {{\n        type            empty;\n    }}\n}}\n"
+             {{\n        type            empty;\n    }}\n{symmetry}}}\n"
         )
     };
     put(
@@ -321,6 +328,7 @@ fn external_aerodynamics(case: &Path) -> Result<Written, String> {
             a_ref: chord * span,
             cofr: [0.25 * chord, 0.0, 0.0],
             end_iterations: 3000,
+            symmetry: false,
         },
     )?;
     std::fs::write(case.join("system/blockMeshDict"), mesh.dict_text()).map_err(|e| {
@@ -346,13 +354,16 @@ fn icing_preparation(case: &Path) -> Result<Written, String> {
         radius,
         outer_radius: 20.0 * radius,
         span,
-        sectors: 4,
+        // The upper half with a symmetry plane: the full circle sheds vortices at this Reynolds
+        // number (about 420,000) and has no steady answer; the plane holds the wake symmetric.
+        // Two 90 degree blocks of 30 cells keep the full grid's cell size.
+        sectors: 2,
         radial_cells: 60,
         cells_per_sector: 30,
         span_cells: 1,
         radial_grading: 100.0,
     };
-    let mesh = o_grid_cylinder(&grid)?;
+    let mesh = o_grid_half_cylinder(&grid)?;
     write_external_flow(
         case,
         &ExternalFlow {
@@ -361,9 +372,11 @@ fn icing_preparation(case: &Path) -> Result<Written, String> {
             direction: [1.0, 0.0],
             nu: 1.2e-5,
             l_ref: 2.0 * radius,
-            a_ref: 2.0 * radius * span,
+            // The half cylinder's frontal area, so the drag coefficient is the full cylinder's.
+            a_ref: radius * span,
             cofr: [0.0, 0.0, 0.0],
             end_iterations: 3000,
+            symmetry: true,
         },
     )?;
     std::fs::write(case.join("system/blockMeshDict"), mesh.dict_text()).map_err(|e| {
@@ -386,9 +399,10 @@ fn icing_preparation(case: &Path) -> Result<Written, String> {
         droplet_density_kg_m3: 1000.0,
         air_viscosity_pa_s: None,
         window: ReleaseWindow {
-            origin: [-0.4, -radius, 0.0],
-            u_extent: [0.0, 2.0 * radius, 0.0],
-            u_count: 100,
+            // The half of the stream that reaches the upper half of the cylinder.
+            origin: [-0.4, 0.0, 0.0],
+            u_extent: [0.0, radius, 0.0],
+            u_count: 50,
             v_extent: [0.0, 0.0, 0.0],
             v_count: 1,
             depth_m: span,
@@ -407,7 +421,7 @@ fn icing_preparation(case: &Path) -> Result<Written, String> {
         "dimensions      [0 0 0 1 0 0 0];\ninternalField   uniform 263.15;\n\nboundaryField\n{\n    \
          farfield\n    {\n        type            zeroGradient;\n    }\n    cylinder\n    {\n        \
          type            zeroGradient;\n    }\n    front\n    {\n        type            empty;\n    \
-         }\n    back\n    {\n        type            empty;\n    }\n}\n",
+         }\n    back\n    {\n        type            empty;\n    }\n    symmetry\n    {\n        type            symmetryPlane;\n    }\n}\n",
     )?;
     let json = serde_json::to_string_pretty(&droplets)
         .map_err(|e| ui_text::tr!("case_templates.could_not_write_droplets_json", e = e))?;
@@ -419,7 +433,7 @@ fn icing_preparation(case: &Path) -> Result<Written, String> {
     })?;
     Ok(Written {
         template: CaseTemplate::IcingPreparation,
-        cells: 4 * u64::from(grid.cells_per_sector) * u64::from(grid.radial_cells),
+        cells: 2 * u64::from(grid.cells_per_sector) * u64::from(grid.radial_cells),
         steps: CaseTemplate::IcingPreparation.steps(),
         notes: vec![
             ui_text::tr!("case_templates.droplets_json_holds_a_20_micrometre").to_string(),

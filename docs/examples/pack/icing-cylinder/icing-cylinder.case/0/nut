@@ -29,4 +29,8 @@ boundaryField
     {
         type            empty;
     }
+    symmetry
+    {
+        type            symmetryPlane;
+    }
 }
