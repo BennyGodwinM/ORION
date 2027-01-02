@@ -120,6 +120,7 @@ fn real_msh_06_two_d_airfoil_has_one_empty_layer_and_solves() {
         radial_cells: 60,
         cells_per_sector: 40,
         radial_grading: 200.0,
+        blunt_trailing_edge: false,
     })
     .unwrap();
     std::fs::write(case.join("system/blockMeshDict"), mesh.dict_text()).unwrap();

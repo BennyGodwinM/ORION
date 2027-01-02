@@ -271,6 +271,8 @@ pub struct RunSession {
     continuity_watch: crate::divergence::ContinuityWatch,
     /// RUN-13: why the guard stopped the run, once it has.
     pub diverged: Option<String>,
+    /// The time the continuity error tripped the guard at: it and later times are set aside.
+    diverged_from: Option<f64>,
     /// RUN-11: the longest the solver may run (wall clock, from when it started solving);
     /// past it the run stops with a final write. Set directly after `start()` returns.
     pub wall_time_limit: Option<std::time::Duration>,
@@ -1434,6 +1436,7 @@ impl RunSession {
             divergence_guard: None,
             continuity_watch: crate::divergence::ContinuityWatch::default(),
             diverged: None,
+            diverged_from: None,
             wall_time_limit: None,
             solving_since: std::time::Instant::now(),
             paused_since: None,
@@ -2125,6 +2128,9 @@ impl RunSession {
             return false;
         }
         let from_continuity = self.continuity_watch.feed(lines);
+        if from_continuity.is_some() {
+            self.diverged_from = self.continuity_watch.time();
+        }
         let Some(reason) = new.iter().find_map(|s| guard.check(s)).or(from_continuity) else {
             return false;
         };
@@ -2522,7 +2528,10 @@ impl RunSession {
                 // RUN-13: a diverged run keeps its last good time as the one it resumes from.
                 if let Some(reason) = self.diverged.clone() {
                     self.stop_note = Some(
-                        match crate::divergence::set_aside_bad_times(&self.case_dir) {
+                        match crate::divergence::set_aside_bad_times(
+                            &self.case_dir,
+                            self.diverged_from,
+                        ) {
                             Ok((aside, latest)) => {
                                 let kept = latest.map_or_else(
                                     || {

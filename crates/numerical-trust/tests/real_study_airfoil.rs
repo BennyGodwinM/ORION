@@ -140,6 +140,7 @@ fn airfoil_case(case: &Path) {
         radial_cells: 24,
         cells_per_sector: 16,
         radial_grading: 100.0,
+        blunt_trailing_edge: false,
     })
     .unwrap();
     std::fs::write(case.join("system/blockMeshDict"), mesh.dict_text()).unwrap();

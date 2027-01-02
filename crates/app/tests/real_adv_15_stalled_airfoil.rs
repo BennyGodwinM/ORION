@@ -29,6 +29,7 @@ fn real_adv_15_stalled_airfoil_transient_lift_history_has_a_mean() {
         radial_cells: 40,
         cells_per_sector: 25,
         radial_grading: 100.0,
+        blunt_trailing_edge: false,
     })
     .expect("mesh")
     .turned_into_xz_plane();

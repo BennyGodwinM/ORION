@@ -22779,3 +22779,33 @@ fn test_prj_06_import_case_menu_opens_the_project_and_shows_what_was_found() {
     assert!(app.case_import_report.is_none());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// F32 (full-app test): Enter in the New Project dialog's name field creates the project, as
+/// Create does.
+#[test]
+fn test_f32_enter_in_the_new_project_name_field_creates_the_project() {
+    let dir = unique_dir("f32-enter-creates");
+    let name = "Enter Made";
+    let mut app = test_app();
+    app.geometry.project_dir = dir.clone();
+    app.active_tab = 0;
+    let ctx = egui::Context::default();
+    let output = frames_until_visible(&ctx, &mut app, &["New Project"]);
+    click(&ctx, &mut app, &output, "New Project");
+    frames_until_visible(&ctx, &mut app, &["Create"]);
+    app.geometry.new_project_name = name.to_string();
+    frame(&ctx, &mut app, vec![]);
+    frame(
+        &ctx,
+        &mut app,
+        vec![key(egui::Key::Enter, egui::Modifiers::NONE)],
+    );
+    frame(&ctx, &mut app, vec![]);
+    app.writer.flush();
+    assert!(!app.geometry.new_project_dialog_open, "the dialog closed");
+    assert!(
+        project_file_path(&dir, name).is_file(),
+        "the project was made"
+    );
+    assert_eq!(app.open_project_name.as_deref(), Some(name));
+}

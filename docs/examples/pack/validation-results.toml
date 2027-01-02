@@ -26,9 +26,9 @@ digest = "c17c5873fec94ade"
 id = "airfoil"
 openfoam = "v2406"
 passed = true
-value = 74.35724672238057
+value = 74.35695966745416
 seconds = 4.0
-digest = "3d56a42ece470dd7"
+digest = "f43197276f440026"
 
 [[result]]
 id = "blunt-body"

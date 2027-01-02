@@ -94,6 +94,8 @@ struct NativeMenu {
     new_project_id: muda::MenuId,
     open_project_id: muda::MenuId,
     import_case_id: muda::MenuId,
+    /// F13: File > Open Example….
+    open_example_id: muda::MenuId,
     save_id: muda::MenuId,
     save_as_id: muda::MenuId,
     export_report_id: muda::MenuId,
@@ -120,10 +122,11 @@ impl NativeMenu {
     /// one shows none). The key presses are read from egui's input, not from the menu.
     fn set_accelerators(&self, keymap: &crate::keymap::Keymap) {
         use crate::command_palette::CommandId as C;
-        let pairs: [(&muda::MenuId, C); 8] = [
+        let pairs: [(&muda::MenuId, C); 9] = [
             (&self.new_project_id, C::NewProject),
             (&self.open_project_id, C::OpenProject),
             (&self.import_case_id, C::ImportCase),
+            (&self.open_example_id, C::OpenExample),
             (&self.save_id, C::Save),
             (&self.save_as_id, C::SaveAs),
             (&self.export_report_id, C::ExportReport),
@@ -277,6 +280,12 @@ fn build_native_menu_unlocked() -> NativeMenu {
         None::<Accelerator>,
     );
     let _ = file_menu.append(&import_case_item);
+    let open_example_item = MenuItem::new(
+        crate::example_library::OPEN_EXAMPLE_LABEL,
+        true,
+        None::<Accelerator>,
+    );
+    let _ = file_menu.append(&open_example_item);
     let (modifiers, code) = SAVE_ACCELERATOR;
     let save_item = MenuItem::new(
         SAVE_MENU_TEXT,
@@ -377,6 +386,7 @@ fn build_native_menu_unlocked() -> NativeMenu {
         new_project_id: new_project_item.id().clone(),
         open_project_id: open_project_item.id().clone(),
         import_case_id: import_case_item.id().clone(),
+        open_example_id: open_example_item.id().clone(),
         save_id: save_item.id().clone(),
         save_as_id: save_as_item.id().clone(),
         export_report_id: export_report_item.id().clone(),
@@ -413,6 +423,8 @@ enum LeaveAction {
     /// F24 (full-app test): File > Import OpenFOAM Case… asks first, so Cancel leaves nothing
     /// behind (the import used to write the new project before the question).
     ImportCase,
+    /// F13: File > Open Example… asks first too; the example is copied only after Save or Discard.
+    OpenExample(crate::example_library::Example),
 }
 
 #[derive(Clone, Copy)]
@@ -1206,6 +1218,12 @@ struct OrionApp {
     /// PRJ-06: the report of the last import, while its window is open.
     case_import_report: Option<Vec<String>>,
     case_import_report_needs_focus: bool,
+    /// F13: the "Open Example" picker, while it is open.
+    example_picker: Option<crate::example_library::Picker>,
+    /// F13: the import under way is an example's (it opens on Run & Monitor).
+    opening_example: bool,
+    /// F7: the tab (and Case Setup step) whose body was scrolled last frame.
+    body_scroll_key: Option<(usize, usize)>,
     image_save_dialog: ReportPathPicker,
     cell_csv_dialog: ReportPathPicker,
     /// PST-11: the native folder picker for the run to compare with.
@@ -2011,6 +2029,9 @@ impl OrionApp {
             case_import_dialog: Box::new(import_case_dialog),
             case_import_rx: None,
             case_import_report: None,
+            example_picker: None,
+            opening_example: false,
+            body_scroll_key: None,
             case_import_report_needs_focus: false,
             image_save_dialog: Box::new(save_image_dialog),
             cell_csv_dialog: Box::new(save_cell_values_csv_dialog),
@@ -2383,6 +2404,11 @@ impl OrionApp {
                 ui_text::tr!("gui.choose_a_saved_project_and_open"),
             ),
             (
+                ui_text::tr!("gui.open_example_menu"),
+                C::OpenExample,
+                ui_text::tr!("gui.copy_an_example_case_and_open_it"),
+            ),
+            (
                 ui_text::tr!("gui.save_menu_text"),
                 C::Save,
                 ui_text::tr!("gui.write_the_project_to_its_folder"),
@@ -2531,6 +2557,9 @@ impl OrionApp {
         };
         type PostState = crate::screens::post_processing::ScreenState;
         let results = match self.post_processing.state {
+            // Results still loaded from the project open before this one are not this
+            // project's (the screen catches up when its tab is next shown).
+            _ if self.post_processing.case_dir != self.mesh.case_dir => S::Empty,
             PostState::Loading => S::Loading,
             PostState::Empty => S::Empty,
             PostState::Error => S::Error,
@@ -4353,6 +4382,7 @@ impl OrionApp {
             || self.close_confirm_open
             || self.unsaved_confirm.is_some()
             || self.case_import_report.is_some()
+            || self.example_picker.is_some()
             || self.save_as_job.is_some()
             || self.unrecorded_confirm_open
             || self.setup_guide.open
@@ -4939,21 +4969,26 @@ impl OrionApp {
                     }
                     // Layout floor: every other tab's body scrolls instead of clipping at the
                     // 1024x768 minimum window size.
-                    egui::ScrollArea::vertical()
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| {
-                            if active_tab == 1 {
-                                app.render_mesh_workspace(ui, wgpu_render_state);
-                            } else if active_tab == 2 {
-                                app.render_case_setup_wizard(ui);
-                            } else if active_tab == 3 {
-                                app.render_run_monitoring(ui, wgpu_render_state);
-                            } else if active_tab == 4 {
-                                app.render_post_processing(ui, wgpu_render_state);
-                            } else {
-                                ui.label(ui_text::tr!("gui.this_workflow_area_is_built_by"));
-                            }
-                        });
+                    // F7 (full-app test): another tab, or another Case Setup step, starts at
+                    // the top, not at the last page's scroll position.
+                    let body_key = (active_tab, app.case_setup.step_index);
+                    let mut body = egui::ScrollArea::vertical().auto_shrink([false, false]);
+                    if app.body_scroll_key.replace(body_key) != Some(body_key) {
+                        body = body.scroll_offset(egui::Vec2::ZERO);
+                    }
+                    body.show(ui, |ui| {
+                        if active_tab == 1 {
+                            app.render_mesh_workspace(ui, wgpu_render_state);
+                        } else if active_tab == 2 {
+                            app.render_case_setup_wizard(ui);
+                        } else if active_tab == 3 {
+                            app.render_run_monitoring(ui, wgpu_render_state);
+                        } else if active_tab == 4 {
+                            app.render_post_processing(ui, wgpu_render_state);
+                        } else {
+                            ui.label(ui_text::tr!("gui.this_workflow_area_is_built_by"));
+                        }
+                    });
                 });
             });
             if active_tab == 1 {
@@ -5018,6 +5053,7 @@ impl OrionApp {
             }
         }
 
+        self.render_example_picker(ctx);
         self.render_case_import_report(ctx);
         if self.show_about {
             // UX Baseline "Keyboard & focus": Escape closes the dialog (taken here, so a dialog
@@ -5554,6 +5590,9 @@ impl eframe::App for OrionApp {
         if self.unsaved_confirm.is_some() {
             self.unsaved_confirm_focus.filter_input(raw_input);
         }
+        if let Some(picker) = &mut self.example_picker {
+            picker.filter_input(raw_input);
+        }
         self.mesh.filter_modal_input(raw_input);
         self.geometry.filter_recover_modal_input(raw_input);
         self.run_monitoring.filter_modal_input(raw_input);
@@ -5799,6 +5838,18 @@ impl OrionApp {
                 let (_label, button) = GeometryWorkspace::render_empty_state(ui);
                 if button.clicked() {
                     self.open_import_dialog();
+                }
+                // F13: the examples are one click away from the first screen.
+                let example_label = ui_text::tr!("example_library.empty_state_button");
+                let example = match tool_button::action_icon(example_label) {
+                    Some(icon) => {
+                        tool_button::with_icon(ui, icon, example_label, None, |ui, t| ui.button(t))
+                    }
+                    None => ui.button(example_label),
+                }
+                .on_hover_text(ui_text::tr!("example_library.empty_state_hover"));
+                if example.clicked() {
+                    self.open_example_picker(Some(example.id));
                 }
                 self.geometry.render_import_unit(ui);
                 self.geometry.render_step_tolerance(ui);
@@ -8828,6 +8879,13 @@ impl OrionApp {
 
     fn start_mesh_run(&mut self) {
         let Some(mesh) = self.geometry.imported_mesh.clone() else {
+            // F18 (full-app test): Mesh with no geometry says why nothing happens.
+            self.mesh.error = Some(crate::widgets::error_banner::ErrorBanner::new(
+                ui_text::tr!("gui.cannot_mesh_there_is_no_geometry"),
+                ui_text::tr!("gui.import_geometry_on_the_geometry_step"),
+                ui_text::tr!("gui.ok"),
+            ));
+            self.mesh.state = MeshScreenState::Error;
             return;
         };
         // TOR-04-b66ezBU / TOR-04-oIYjuop / TOR-04-GAvLFt0: no mesher starts without a usable
@@ -9673,6 +9731,59 @@ impl OrionApp {
         });
     }
 
+    /// F13: File > Open Example… — lists the installed examples.
+    fn open_example_picker(&mut self, invoker: Option<egui::Id>) {
+        if self.case_import_rx.is_some() {
+            return;
+        }
+        let examples = crate::example_library::list(&crate::example_library::folder());
+        self.example_picker = Some(crate::example_library::Picker::new(examples, invoker));
+    }
+
+    /// F13: the picker, and what the user chose in it.
+    fn render_example_picker(&mut self, ctx: &egui::Context) {
+        let Some(picker) = &mut self.example_picker else {
+            return;
+        };
+        match picker.ui(ctx) {
+            Some(crate::example_library::PickerAction::Open(example)) => {
+                self.example_picker = None;
+                if self.has_unsaved_changes() {
+                    self.ask_about_unsaved(LeaveAction::OpenExample(example));
+                } else {
+                    self.open_example_after_asking(example);
+                }
+            }
+            Some(crate::example_library::PickerAction::Close) => self.example_picker = None,
+            None => {}
+        }
+    }
+
+    /// F13: copies the example's case into `Documents/ORION/Examples` as a new project (the
+    /// import File > Import OpenFOAM Case… makes) and opens it when it is done.
+    fn open_example_after_asking(&mut self, example: crate::example_library::Example) {
+        if self.case_import_rx.is_some() {
+            return;
+        }
+        let into = crate::example_library::copies_folder();
+        let base = self.new_project_state.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.case_import_rx = Some(rx);
+        self.opening_example = true;
+        self.export_note = Some(ui_text::tr!("example_library.copying").to_string());
+        std::thread::spawn(move || {
+            let result = std::fs::create_dir_all(&into)
+                .map_err(|e| {
+                    ui_text::tr!("gui.could_not_make_the_examples_folder", error = e).to_string()
+                })
+                .and_then(|()| {
+                    let name = crate::case_import::free_name(&into, &example.id);
+                    crate::case_import::import_case(&example.case_dir, &into, &name, base)
+                });
+            let _ = tx.send(result);
+        });
+    }
+
     /// PRJ-06: takes the import's result: opens the project and shows the report.
     fn poll_case_import(&mut self, ctx: &egui::Context) {
         let Some(rx) = &self.case_import_rx else {
@@ -9690,11 +9801,25 @@ impl OrionApp {
         };
         self.case_import_rx = None;
         self.export_note = None;
+        let example = std::mem::take(&mut self.opening_example);
         match result {
             Ok(report) => {
-                self.case_import_report = Some(report.lines());
-                self.case_import_report_needs_focus = true;
-                self.open_picked_project(report.project_file);
+                // F13: an example's import report only repeats what its Run screen says.
+                if !example {
+                    self.case_import_report = Some(report.lines());
+                    self.case_import_report_needs_focus = true;
+                }
+                // The user already chose Save or Discard before the import started; asking
+                // again would only repeat the question (an edit since then asks again).
+                if self.discard_on_leave {
+                    self.open_project_file(&report.project_file);
+                } else {
+                    self.open_picked_project(report.project_file);
+                }
+                // F13: an example is ready to run, so it opens on Run & Monitor.
+                if example && self.tab_enabled(3) {
+                    self.active_tab = 3;
+                }
             }
             Err(problem) => {
                 self.project_banner = Some(ErrorBanner::new(
@@ -9769,6 +9894,7 @@ impl OrionApp {
             LeaveAction::Open(path) => self.open_project_file(&path),
             LeaveAction::NewProject => self.open_new_project_dialog(),
             LeaveAction::ImportCase => self.import_case_after_asking(),
+            LeaveAction::OpenExample(example) => self.open_example_after_asking(example),
         }
     }
 
@@ -9784,6 +9910,7 @@ impl OrionApp {
             LeaveAction::Open(_) => ui_text::tr!("gui.opening_another_project"),
             LeaveAction::NewProject => ui_text::tr!("gui.starting_a_new_project"),
             LeaveAction::ImportCase => ui_text::tr!("gui.importing_an_openfoam_case"),
+            LeaveAction::OpenExample(_) => ui_text::tr!("gui.opening_an_example"),
         };
         let mut order = Vec::new();
         let mut choice = None;
@@ -10073,6 +10200,9 @@ impl OrionApp {
                 if !matches!(self.active_tab, 0 | 1 | 4) =>
             {
                 Some(ui_text::tr!("gui.open_geometry_mesh_or_post_processing"))
+            }
+            C::Mesh if self.geometry.imported_mesh.is_none() => {
+                Some(ui_text::tr!("gui.import_geometry_first"))
             }
             C::RerunMesh if self.mesh.interrupted.is_none() => {
                 Some(ui_text::tr!("gui.no_mesh_run_was_cut_off"))
@@ -10549,6 +10679,7 @@ impl OrionApp {
         match id {
             C::OpenProject => self.open_existing_project(),
             C::ImportCase => self.import_case_command(),
+            C::OpenExample => self.open_example_picker(None),
             C::Save => {
                 self.save_project();
             }
@@ -10679,6 +10810,8 @@ impl OrionApp {
             self.new_project_command();
         } else if *id == self.native_menu.import_case_id && !modal_open {
             self.import_case_command();
+        } else if *id == self.native_menu.open_example_id && !modal_open {
+            self.open_example_picker(None);
         } else if *id == self.native_menu.open_project_id && !modal_open {
             self.open_existing_project();
         } else if *id == self.native_menu.save_id && !modal_open {

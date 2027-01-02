@@ -18,3 +18,4 @@ press_run_on_the_run_monitor = "press Run on the Run & Monitor tab to continue t
 look_at_the_result_on_the = "look at the result on the Post-Processing tab."
 save_the_project_ctrl_s_a = "save the project (Ctrl+S). A PDF report of the result is on the Post-Processing tab."
 next = "Next: {text}"
+stopped = "stopped"

@@ -7,7 +7,7 @@ written again into its own folder.
 
 | Template | Case | Run it with |
 | --- | --- | --- |
-| `external-aero` | NACA 0012, 1 m chord, 4 degrees in 50 m/s air (Reynolds number 3.3 million), 9,600-cell 2D O-grid, `simpleFoam` with `kOmegaSST`, `forceCoeffs` on the airfoil | `blockMesh`, `checkMesh`, `simpleFoam` |
+| `external-aero` | NACA 0012 (open trailing edge, 0.25 % of chord thick), 1 m chord, 4 degrees in 50 m/s air (Reynolds number 3.3 million), 10,800-cell 2D O-grid (five blocks, the fifth behind the flat trailing edge, so the mesh passes the quality gate: non-orthogonality 61 degrees), `simpleFoam` with `kOmegaSST`, `forceCoeffs` on the airfoil | `blockMesh`, `checkMesh`, `simpleFoam` |
 | `internal-flow` | Smooth water pipe, 0.05 m by 5 m, 1 m/s (the pipe template, `docs/pipe-flow.md`) | `blockMesh`, `simpleFoam` |
 | `icing-prep` | 0.1 m cylinder in 50 m/s air at -10 C, 4,320-cell 2D O-grid, `simpleFoam` with `kOmegaSST`, plus `droplets.json` | `blockMesh`, `checkMesh`, `simpleFoam`, then the droplet steps below |
 
@@ -15,6 +15,11 @@ The pipe's wedge mesh has a collapsed axis face that `checkMesh` always reports,
 without that check.
 
 ## Icing preparation
+
+The cylinder's flow has no steady solution: at a Reynolds number of about 420,000 it sheds
+vortices, so `simpleFoam` does not settle. It stops at its 3000 iterations and ORION marks the run
+Finished (not converged); the lift swings between about -1.7 and +1.9 from iteration to iteration.
+The droplets are tracked through that last flow field, held fixed (a frozen-flow approximation).
 
 Solve the flow, copy the solved folder, and in the copy run
 `orion droplet-case . --conditions droplets.json` and `uncoupledKinematicParcelFoam`. The command

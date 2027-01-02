@@ -827,10 +827,10 @@ fn header_class(path: &Path) -> Option<String> {
 fn unshown_class_reason(class: &str) -> Option<String> {
     match class {
         "volScalarField" | "volVectorField" => None,
-        c if c.starts_with("surface") => Some(ui_text::tr!(
-            "post_processing.field_reader.a_face_field_not_a_cell",
-            c = c
-        )),
+        // F10 (full-app test): said in the user's terms, not as the OpenFOAM class name.
+        c if c.starts_with("surface") => {
+            Some(ui_text::tr!("post_processing.field_reader.a_face_field_not_a_cell").to_string())
+        }
         c if c.starts_with("point") => Some(ui_text::tr!(
             "post_processing.field_reader.a_point_field_orion_colours_by",
             c = c
@@ -1576,7 +1576,7 @@ internalField   nonuniform List<vector>
         assert_eq!(fields.unit("nut"), "m²/s");
         let skipped: Vec<&str> = fields.skipped.keys().map(String::as_str).collect();
         assert_eq!(skipped, vec!["gradU", "phi", "pointDisplacement"]);
-        assert!(fields.skipped["phi"].contains("face field"));
+        assert!(fields.skipped["phi"].contains("flux through the cell faces"));
         assert!(fields.skipped["gradU"].contains("volTensorField"));
 
         // An extra field on another mesh is set aside, not a load failure.

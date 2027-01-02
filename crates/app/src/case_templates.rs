@@ -306,6 +306,7 @@ fn external_aerodynamics(case: &Path) -> Result<Written, String> {
         radial_cells: 60,
         cells_per_sector: 40,
         radial_grading: 500.0,
+        blunt_trailing_edge: true,
     };
     let mesh = o_grid_airfoil(&grid)?;
     let a = alpha_deg.to_radians();

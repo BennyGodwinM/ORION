@@ -12,6 +12,9 @@ pub enum StepState {
     InProgress,
     Complete,
     HasErrors,
+    /// The run was stopped by the user and can be resumed (the step is not done, and nothing
+    /// is running, so "in progress" would mislead, above all after a reopen).
+    Stopped,
 }
 
 impl StepState {
@@ -22,6 +25,7 @@ impl StepState {
             StepState::InProgress => ui_text::tr!("workflow_state.in_progress"),
             StepState::Complete => "complete",
             StepState::HasErrors => ui_text::tr!("workflow_state.has_errors"),
+            StepState::Stopped => ui_text::tr!("workflow_state.stopped"),
         }
     }
 }
@@ -80,8 +84,8 @@ pub fn step_states(i: &Inputs) -> [StepState; 5] {
         Some(RunStatus::Running) => InProgress,
         Some(RunStatus::Converged | RunStatus::Finished) => Complete,
         Some(RunStatus::Failed) => HasErrors,
-        // Stopped by the user: the run is not done, and nothing went wrong.
-        Some(RunStatus::Stopped) => InProgress,
+        // Stopped by the user: the run is not done, nothing went wrong, and nothing is running.
+        Some(RunStatus::Stopped) => Stopped,
     };
     let results = match i.results {
         Screen::Loading => InProgress,
@@ -116,14 +120,18 @@ pub struct NextInputs {
 pub fn next_step(i: &NextInputs) -> String {
     let text: &str = if !i.project_open {
         ui_text::tr!("workflow_state.create_or_open_a_project_file")
+    } else if i.mesh_running {
+        ui_text::tr!("workflow_state.wait_for_the_mesh_to_finish")
+    } else if i.setup_solved {
+        // A written case can be run, whether it was meshed here or imported with its own mesh
+        // settings (an imported case or example meshes when Run starts).
+        run_step(i)
     } else if !i.mesh_made && !i.geometry_imported {
         ui_text::tr!("workflow_state.import_a_surface_file_stl_or")
     } else if !i.mesh_made && i.geometry_open_edges {
         ui_text::tr!("workflow_state.repair_the_open_edges_of_the")
     } else if !i.mesh_made && i.patches_named == 0 {
         ui_text::tr!("workflow_state.name_the_boundary_patches_on_the")
-    } else if i.mesh_running {
-        ui_text::tr!("workflow_state.wait_for_the_mesh_to_finish")
     } else if i.mesh_failed {
         ui_text::tr!("workflow_state.the_mesh_run_failed_read_the")
     } else if !i.mesh_made {
@@ -132,29 +140,32 @@ pub fn next_step(i: &NextInputs) -> String {
         ui_text::tr!("workflow_state.the_mesh_failed_a_check_fix")
     } else if !i.setup_started {
         ui_text::tr!("workflow_state.choose_the_solver_family_on_the")
-    } else if !i.setup_solved {
-        ui_text::tr!("workflow_state.finish_the_four_case_setup_steps")
     } else {
-        match i.run {
-            None => ui_text::tr!("workflow_state.press_run_f5_on_the_run"),
-            Some(RunStatus::Running) => {
-                ui_text::tr!("workflow_state.wait_for_the_solver_on_the")
-            }
-            Some(RunStatus::Failed) => {
-                ui_text::tr!("workflow_state.the_run_failed_read_the_message")
-            }
-            Some(RunStatus::Stopped) => {
-                ui_text::tr!("workflow_state.press_run_on_the_run_monitor")
-            }
-            Some(RunStatus::Converged | RunStatus::Finished) if !i.results_shown => {
-                ui_text::tr!("workflow_state.look_at_the_result_on_the")
-            }
-            Some(RunStatus::Converged | RunStatus::Finished) => {
-                ui_text::tr!("workflow_state.save_the_project_ctrl_s_a")
-            }
-        }
+        ui_text::tr!("workflow_state.finish_the_four_case_setup_steps")
     };
     ui_text::tr!("workflow_state.next", text = text)
+}
+
+/// The sentence for the Run and Results steps, once the case is written.
+fn run_step(i: &NextInputs) -> &'static str {
+    match i.run {
+        None => ui_text::tr!("workflow_state.press_run_f5_on_the_run"),
+        Some(RunStatus::Running) => {
+            ui_text::tr!("workflow_state.wait_for_the_solver_on_the")
+        }
+        Some(RunStatus::Failed) => {
+            ui_text::tr!("workflow_state.the_run_failed_read_the_message")
+        }
+        Some(RunStatus::Stopped) => {
+            ui_text::tr!("workflow_state.press_run_on_the_run_monitor")
+        }
+        Some(RunStatus::Converged | RunStatus::Finished) if !i.results_shown => {
+            ui_text::tr!("workflow_state.look_at_the_result_on_the")
+        }
+        Some(RunStatus::Converged | RunStatus::Finished) => {
+            ui_text::tr!("workflow_state.save_the_project_ctrl_s_a")
+        }
+    }
 }
 
 #[cfg(test)]
@@ -375,5 +386,48 @@ mod tests {
         // Every sentence starts the same way and names no requirement or screen code.
         let all = with(&|_| {});
         assert!(all.starts_with("Next: "));
+    }
+
+    /// Full-app test: a stopped run (after a reopen too, when nothing runs) reads "stopped",
+    /// not "in progress".
+    #[test]
+    fn test_a_stopped_run_reads_stopped() {
+        let mut i = empty();
+        i.setup_solved = true;
+        i.run = Some(RunStatus::Stopped);
+        assert_eq!(step_states(&i)[3], StepState::Stopped);
+        assert_eq!(StepState::Stopped.label(), "stopped");
+        i.run = Some(RunStatus::Running);
+        assert_eq!(step_states(&i)[3], StepState::InProgress);
+    }
+
+    /// F13 / B7 (full-app test): an imported case or example that was written (its mesh is made
+    /// when Run starts) leads to Run, not to importing a surface.
+    #[test]
+    fn test_a_written_imported_case_leads_to_run() {
+        let i = NextInputs {
+            project_open: true,
+            geometry_imported: false,
+            geometry_open_edges: false,
+            patches_named: 0,
+            mesh_running: false,
+            mesh_made: false,
+            mesh_failed: false,
+            setup_unlocked: false,
+            setup_started: true,
+            setup_solved: true,
+            run: None,
+            results_shown: false,
+        };
+        assert!(
+            next_step(&i).contains("press Run (F5)"),
+            "{}",
+            next_step(&i)
+        );
+        let running_mesh = NextInputs {
+            mesh_running: true,
+            ..i
+        };
+        assert!(next_step(&running_mesh).contains("wait for the mesh"));
     }
 }

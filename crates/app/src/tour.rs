@@ -52,6 +52,11 @@ pub fn window_title(card: usize) -> String {
     ui_text::tr!("tour.tour_step_of", card = card + 1, value = CARDS.len())
 }
 
+/// F1: the width of every card, and the height its text takes at most (the longest card),
+/// so the window and its buttons keep their place from card to card.
+const CARD_WIDTH: f32 = 460.0;
+const CARD_TEXT_HEIGHT: f32 = 170.0;
+
 /// Where the tour stands.
 #[derive(Default)]
 pub struct Tour {
@@ -114,52 +119,62 @@ impl Tour {
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .show(ctx, |ui| {
-                ui.set_max_width(460.0);
-                ui.heading(content.title);
-                for line in content.text {
-                    ui.add(egui::Label::new(*line).wrap());
-                    ui.add_space(2.0);
-                }
-                ui.add_space(6.0);
-                ui.horizontal(|ui| {
-                    if card > 0
-                        && ui
-                            .button(ui_text::tr!("tour.back"))
-                            .on_hover_text(ui_text::tr!("tour.show_the_previous_card"))
-                            .clicked()
-                    {
-                        next = Some(card - 1);
-                    }
-                    let forward = ui
-                        .button(if last {
-                            ui_text::tr!("tour.done")
-                        } else {
-                            ui_text::tr!("tour.next")
-                        })
-                        .on_hover_text(if last {
-                            ui_text::tr!("tour.end_the_tour")
-                        } else {
-                            ui_text::tr!("tour.show_the_next_card")
-                        });
-                    if std::mem::take(&mut self.focus_next) {
-                        forward.request_focus();
-                    }
-                    if forward.clicked() {
-                        if last {
-                            skip = true;
-                        } else {
-                            next = Some(card + 1);
-                        }
-                    }
-                    if !last
-                        && ui
-                            .button(ui_text::tr!("tour.skip_tour"))
-                            .on_hover_text(ui_text::tr!("tour.end_the_tour_now_escape_it"))
-                            .clicked()
-                    {
-                        skip = true;
+                // F1 (full-app test): every card is the same size and Next stays at the right
+                // end of the one button row, so clicking Next twice never lands on Back.
+                ui.set_width(CARD_WIDTH);
+                ui.vertical(|ui| {
+                    ui.set_min_height(CARD_TEXT_HEIGHT);
+                    ui.heading(content.title);
+                    for line in content.text {
+                        ui.add(egui::Label::new(*line).wrap());
+                        ui.add_space(2.0);
                     }
                 });
+                ui.add_space(6.0);
+                let row = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+                ui.allocate_ui_with_layout(
+                    row,
+                    egui::Layout::right_to_left(egui::Align::Center),
+                    |ui| {
+                        let forward = ui
+                            .button(if last {
+                                ui_text::tr!("tour.done")
+                            } else {
+                                ui_text::tr!("tour.next")
+                            })
+                            .on_hover_text(if last {
+                                ui_text::tr!("tour.end_the_tour")
+                            } else {
+                                ui_text::tr!("tour.show_the_next_card")
+                            });
+                        if std::mem::take(&mut self.focus_next) {
+                            forward.request_focus();
+                        }
+                        if forward.clicked() {
+                            if last {
+                                skip = true;
+                            } else {
+                                next = Some(card + 1);
+                            }
+                        }
+                        if card > 0
+                            && ui
+                                .button(ui_text::tr!("tour.back"))
+                                .on_hover_text(ui_text::tr!("tour.show_the_previous_card"))
+                                .clicked()
+                        {
+                            next = Some(card - 1);
+                        }
+                        if !last
+                            && ui
+                                .button(ui_text::tr!("tour.skip_tour"))
+                                .on_hover_text(ui_text::tr!("tour.end_the_tour_now_escape_it"))
+                                .clicked()
+                        {
+                            skip = true;
+                        }
+                    },
+                );
             });
         if skip {
             self.end();
@@ -183,5 +198,62 @@ mod tests {
             assert!(!card.title.is_empty());
         }
         assert_eq!(window_title(1), "Tour: step 2 of 5");
+    }
+
+    fn next_button_rect(card: usize) -> egui::Rect {
+        fn collect(shape: &egui::Shape, out: &mut Vec<(String, egui::Rect)>) {
+            match shape {
+                egui::Shape::Text(t) => out.push((
+                    t.galley.text().to_string(),
+                    t.galley.rect.translate(t.pos.to_vec2()),
+                )),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| collect(s, out)),
+                _ => {}
+            }
+        }
+        let ctx = egui::Context::default();
+        let mut tour = Tour::default();
+        tour.show_card(card);
+        let input = || egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1600.0, 900.0),
+            )),
+            ..Default::default()
+        };
+        // Windows settle their size over a couple of frames.
+        let mut output = ctx.run(input(), |ctx| tour.show(ctx));
+        for _ in 0..3 {
+            output = ctx.run(input(), |ctx| tour.show(ctx));
+        }
+        let mut texts = Vec::new();
+        for clipped in &output.shapes {
+            collect(&clipped.shape, &mut texts);
+        }
+        let label = if card + 1 == CARDS.len() {
+            ui_text::tr!("tour.done")
+        } else {
+            ui_text::tr!("tour.next")
+        };
+        texts
+            .into_iter()
+            .find(|(t, _)| t == label)
+            .map(|(_, r)| r)
+            .unwrap_or_else(|| panic!("no {label} button on card {card}"))
+    }
+
+    /// F1 (full-app test): Next (and Done on the last card) stays in the same place on every
+    /// card, so a second click on it goes on to the card after, never Back.
+    #[test]
+    fn test_f1_next_keeps_its_place_from_card_to_card() {
+        let first = next_button_rect(0);
+        for card in 1..CARDS.len() {
+            let rect = next_button_rect(card);
+            assert!(
+                (rect.right() - first.right()).abs() < 1.0
+                    && (rect.center().y - first.center().y).abs() < 1.0,
+                "card {card}: {rect:?} vs card 0: {first:?}"
+            );
+        }
     }
 }

@@ -10,6 +10,7 @@ pub fn specs() -> Vec<Spec> {
             source: SOLVER(SolverFamily::TransientIncompressibleLaminar, Shape::Channel),
             run: &["blockMesh", "icoFoam"],
             expected: ("U", Reduce::MaxMagnitude, 0.1423, 5.0, "m/s"),
+            note: "",
         },
         Spec {
             id: "icofoam-step",
@@ -19,6 +20,7 @@ pub fn specs() -> Vec<Spec> {
             source: SOLVER(SolverFamily::TransientIncompressibleLaminar, Shape::Step),
             run: &["blockMesh", "icoFoam"],
             expected: ("U", Reduce::MaxMagnitude, 0.1448, 5.0, "m/s"),
+            note: "",
         },
         Spec {
             id: "simplefoam-channel",
@@ -28,6 +30,7 @@ pub fn specs() -> Vec<Spec> {
             source: SOLVER(SolverFamily::SteadyIncompressibleRans, Shape::Channel),
             run: &["blockMesh", "simpleFoam"],
             expected: ("U", Reduce::MaxMagnitude, 10.38, 5.0, "m/s"),
+            note: "",
         },
         Spec {
             id: "simplefoam-step",
@@ -37,6 +40,7 @@ pub fn specs() -> Vec<Spec> {
             source: SOLVER(SolverFamily::SteadyIncompressibleRans, Shape::Step),
             run: &["blockMesh", "simpleFoam"],
             expected: ("U", Reduce::MaxMagnitude, 10.46, 5.0, "m/s"),
+            note: "",
         },
         Spec {
             id: "pimplefoam-channel",
@@ -46,6 +50,7 @@ pub fn specs() -> Vec<Spec> {
             source: SOLVER(SolverFamily::TransientIncompressibleRans, Shape::Channel),
             run: &["blockMesh", "pimpleFoam"],
             expected: ("U", Reduce::MaxMagnitude, 10.38, 5.0, "m/s"),
+            note: "",
         },
         Spec {
             id: "pimplefoam-step",
@@ -55,6 +60,7 @@ pub fn specs() -> Vec<Spec> {
             source: SOLVER(SolverFamily::TransientIncompressibleRans, Shape::Step),
             run: &["blockMesh", "pimpleFoam"],
             expected: ("U", Reduce::MaxMagnitude, 10.48, 5.0, "m/s"),
+            note: "",
         },
         Spec {
             id: "rhopimplefoam-channel",
@@ -64,6 +70,7 @@ pub fn specs() -> Vec<Spec> {
             source: SOLVER(SolverFamily::TransientCompressibleRans, Shape::Channel),
             run: &["blockMesh", "rhoPimpleFoam"],
             expected: ("U", Reduce::MaxMagnitude, 51.33, 5.0, "m/s"),
+            note: "",
         },
         Spec {
             id: "rhopimplefoam-step",
@@ -73,6 +80,7 @@ pub fn specs() -> Vec<Spec> {
             source: SOLVER(SolverFamily::TransientCompressibleRans, Shape::Step),
             run: &["blockMesh", "rhoPimpleFoam"],
             expected: ("U", Reduce::MaxMagnitude, 62.96, 5.0, "m/s"),
+            note: "",
         },
         Spec {
             id: "rhocentralfoam-channel",
@@ -82,6 +90,7 @@ pub fn specs() -> Vec<Spec> {
             source: SOLVER(SolverFamily::TransientDensityBasedLaminar, Shape::Channel),
             run: &["blockMesh", "rhoCentralFoam"],
             expected: ("p", Reduce::Max, 103600.0, 0.5, "Pa"),
+            note: "",
         },
         Spec {
             id: "rhocentralfoam-forward-step",
@@ -91,6 +100,7 @@ pub fn specs() -> Vec<Spec> {
             source: SOLVER(SolverFamily::TransientDensityBasedLaminar, Shape::ForwardStep),
             run: &["blockMesh", "rhoCentralFoam"],
             expected: ("p", Reduce::Max, 837400.0, 5.0, "Pa"),
+            note: "",
         },
         Spec {
             id: "buoyantfoam-channel",
@@ -100,6 +110,7 @@ pub fn specs() -> Vec<Spec> {
             source: SOLVER(SolverFamily::TransientBuoyantRans, Shape::Channel),
             run: &["blockMesh", "buoyantPimpleFoam"],
             expected: ("T", Reduce::Max, 305.5, 1.0, "K"),
+            note: "",
         },
         Spec {
             id: "buoyantfoam-step",
@@ -109,6 +120,7 @@ pub fn specs() -> Vec<Spec> {
             source: SOLVER(SolverFamily::TransientBuoyantRans, Shape::Step),
             run: &["blockMesh", "buoyantPimpleFoam"],
             expected: ("T", Reduce::Max, 307.7, 1.0, "K"),
+            note: "",
         },
         Spec {
             id: "interfoam-channel",
@@ -118,6 +130,7 @@ pub fn specs() -> Vec<Spec> {
             source: SOLVER(SolverFamily::TransientVofLaminar, Shape::Channel),
             run: &["blockMesh", "interFoam"],
             expected: ("alpha.water", Reduce::Mean, 0.5, 2.0, "(fraction)"),
+            note: "",
         },
         Spec {
             id: "interfoam-step",
@@ -127,6 +140,7 @@ pub fn specs() -> Vec<Spec> {
             source: SOLVER(SolverFamily::TransientVofLaminar, Shape::Step),
             run: &["blockMesh", "interFoam"],
             expected: ("alpha.water", Reduce::Mean, 0.2, 2.0, "(fraction)"),
+            note: "",
         },
         Spec {
             id: "reactingfoam-channel",
@@ -136,6 +150,7 @@ pub fn specs() -> Vec<Spec> {
             source: SOLVER(SolverFamily::TransientReactingLaminar, Shape::Channel),
             run: &["blockMesh", "reactingFoam"],
             expected: ("T", Reduce::Max, 2167.0, 2.0, "K"),
+            note: "",
         },
         Spec {
             id: "reactingfoam-step",
@@ -145,6 +160,7 @@ pub fn specs() -> Vec<Spec> {
             source: SOLVER(SolverFamily::TransientReactingLaminar, Shape::Step),
             run: &["blockMesh", "reactingFoam"],
             expected: ("T", Reduce::Max, 2167.0, 2.0, "K"),
+            note: "",
         },
         Spec {
             id: "wedge-shock",
@@ -154,6 +170,7 @@ pub fn specs() -> Vec<Spec> {
             source: Orion(&["wedge-shock"]),
             run: &["blockMesh", "rhoCentralFoam"],
             expected: ("p", Reduce::Max, 371600.0, 5.0, "Pa"),
+            note: "",
         },
         Spec {
             id: "blunt-body",
@@ -163,6 +180,7 @@ pub fn specs() -> Vec<Spec> {
             source: Orion(&["blunt-body"]),
             run: &["blockMesh", "rhoCentralFoam"],
             expected: ("p", Reduce::Max, 153900.0, 5.0, "Pa"),
+            note: "",
         },
         Spec {
             id: "airfoil",
@@ -172,6 +190,7 @@ pub fn specs() -> Vec<Spec> {
             source: Orion(&["new-case", "--template", "external-aero"]),
             run: &["blockMesh", "simpleFoam"],
             expected: ("U", Reduce::MaxMagnitude, 74.36, 5.0, "m/s"),
+            note: "",
         },
         Spec {
             id: "flat-plate",
@@ -181,6 +200,7 @@ pub fn specs() -> Vec<Spec> {
             source: Orion(&["flat-plate"]),
             run: &["blockMesh", "simpleFoam"],
             expected: ("U", Reduce::MaxMagnitude, 5.735, 5.0, "m/s"),
+            note: "",
         },
         Spec {
             id: "actuator-disk",
@@ -190,6 +210,7 @@ pub fn specs() -> Vec<Spec> {
             source: Orion(&["actuator-disk"]),
             run: &["blockMesh", "simpleFoam"],
             expected: ("U", Reduce::MaxMagnitude, 10.54, 5.0, "m/s"),
+            note: "",
         },
         Spec {
             id: "actuator-line",
@@ -199,6 +220,7 @@ pub fn specs() -> Vec<Spec> {
             source: Orion(&["actuator-line"]),
             run: &["blockMesh", "topoSet", "simpleFoam"],
             expected: ("U", Reduce::MaxMagnitude, 12.07, 5.0, "m/s"),
+            note: "",
         },
         Spec {
             id: "heated-plate",
@@ -208,6 +230,7 @@ pub fn specs() -> Vec<Spec> {
             source: Orion(&["heated-plate"]),
             run: &["blockMesh", "splitMeshRegions -cellZones -overwrite", "chtMultiRegionSimpleFoam"],
             expected: ("solid/T", Reduce::Max, 385.6, 1.0, "K"),
+            note: "",
         },
         Spec {
             id: "heated-plate-conductive",
@@ -217,6 +240,7 @@ pub fn specs() -> Vec<Spec> {
             source: Orion(&["heated-plate", "--solid-conductivity", "15"]),
             run: &["blockMesh", "splitMeshRegions -cellZones -overwrite", "chtMultiRegionSimpleFoam"],
             expected: ("solid/T", Reduce::Max, 376.5, 1.0, "K"),
+            note: "",
         },
         Spec {
             id: "acoustic-pulse",
@@ -226,6 +250,7 @@ pub fn specs() -> Vec<Spec> {
             source: Orion(&["pulse-case"]),
             run: &["blockMesh", "rhoCentralFoam"],
             expected: ("p", Reduce::Max, 101325.015, 0.01, "Pa"),
+            note: "",
         },
         Spec {
             id: "icing-cylinder",
@@ -235,6 +260,13 @@ pub fn specs() -> Vec<Spec> {
             source: Orion(&["new-case", "--template", "icing-prep"]),
             run: &["blockMesh", "simpleFoam"],
             expected: ("U", Reduce::MaxMagnitude, 90.43, 5.0, "m/s"),
+            note: "The flow behind a cylinder at this Reynolds number (about 420,000) sheds \
+                   vortices, so it has no steady solution. The steady solver does not settle: it \
+                   stops at 3000 iterations, and ORION marks the run Finished (not converged). \
+                   The lift swings between about -1.7 and +1.9 from one iteration to the next. \
+                   The largest velocity at the last iteration depends on where in the shedding \
+                   cycle the run stops. It was 90.4 m/s on one core and 84.4 m/s on three. The droplets are \
+                   tracked through that last flow field, held fixed.",
         },
         Spec {
             id: "water-pipe",
@@ -244,6 +276,7 @@ pub fn specs() -> Vec<Spec> {
             source: Orion(&["pipe-case", "--diameter", "0.05", "--length", "2", "--flow-rate", "0.002", "--fluid", "water"]),
             run: &["blockMesh", "simpleFoam"],
             expected: ("U", Reduce::MaxMagnitude, 1.232, 5.0, "m/s"),
+            note: "",
         },
         Spec {
             id: "venturi",
@@ -253,6 +286,7 @@ pub fn specs() -> Vec<Spec> {
             source: Orion(&["venturi-case"]),
             run: &["blockMesh", "interPhaseChangeFoam"],
             expected: ("U", Reduce::MaxMagnitude, 31.72, 10.0, "m/s"),
+            note: "",
         },
     ]
 }

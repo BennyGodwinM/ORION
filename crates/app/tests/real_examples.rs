@@ -74,6 +74,7 @@ fn example_airfoil_polar() {
         radial_cells: 70,
         cells_per_sector: 50,
         radial_grading: 3400.0,
+        blunt_trailing_edge: false,
     })
     .unwrap();
     // In the x-z plane (empty direction y): ORION turns the inflow by alpha in that plane.

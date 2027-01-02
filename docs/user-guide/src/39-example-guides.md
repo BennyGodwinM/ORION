@@ -6,7 +6,9 @@ title: "Example guides"
 
 The example pack is a separate download from this guide. The installer offers it as the optional component **Example cases** and puts it in the `examples` folder of the installation. Each example is a small case with one goal. Copy the example's folder to a place of your own before you run it.
 
-To follow a guide, open the example's case in ORION with **File > Import OpenFOAM Case…**. Then run the listed commands in order, in the case folder, in your OpenFOAM terminal (WSL2). No file needs editing.
+The quickest way in is **File > Open Example…**, also in the **Project** menu and on the Geometry step. It lists the installed examples by solver. It copies the one you pick to **Documents > ORION > Examples** and opens the copy on **Run & Monitor**. There, **Run** makes the mesh and solves.
+
+To follow a guide by hand instead, open the example's case in ORION with **File > Import OpenFOAM Case…**. Then run the listed commands in order, in the case folder, in your OpenFOAM terminal (WSL2). No file needs editing.
 
 ## icoFoam
 
@@ -322,6 +324,8 @@ To follow a guide, open the example's case in ORION with **File > Import OpenFOA
 4. Look at the field `U` at the last time.
 
 **Expected result.** The largest magnitude of `U` is 90.43 m/s, within 5 percent.
+
+**Note.** The flow behind a cylinder at this Reynolds number (about 420,000) sheds vortices, so it has no steady solution. The steady solver does not settle: it stops at 3000 iterations, and ORION marks the run Finished (not converged). The lift swings between about -1.7 and +1.9 from one iteration to the next. The largest velocity at the last iteration depends on where in the shedding cycle the run stops. It was 90.4 m/s on one core and 84.4 m/s on three. The droplets are tracked through that last flow field, held fixed.
 
 ## Internal flow and pipes
 

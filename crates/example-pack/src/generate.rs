@@ -36,6 +36,8 @@ pub struct Spec {
     pub run: &'static [&'static str],
     /// Field, reduction, value, tolerance in percent, unit.
     pub expected: (&'static str, Reduce, f64, f64, &'static str),
+    /// A note the example's guide shows after the expected result ("" for none).
+    pub note: &'static str,
 }
 
 const SOLVER: fn(SolverFamily, Shape) -> Source = Source::Family;
@@ -236,6 +238,7 @@ pub fn manifest(spec: &Spec) -> Manifest {
         title: format!("{} (OpenFOAM v2406)", spec.title),
         goal: spec.goal.into(),
         catalogue: spec.catalogue.into(),
+        note: spec.note.split_whitespace().collect::<Vec<_>>().join(" "),
         app_versions: ">=0.1.0, <1.0.0".into(),
         openfoam: vec!["v2406".into()],
         options: Vec::new(),
@@ -299,7 +302,11 @@ pub fn guides(manifests: &[Manifest]) -> String {
          optional component **Example cases** and puts it in the `examples` folder of the \
          installation. Each example is a small case with one goal. Copy the example's folder to a \
          place of your own before you run it.\n\n\
-         To follow a guide, open the example's case in ORION with **File > Import OpenFOAM Case…**. \
+         The quickest way in is **File > Open Example…**, also in the **Project** menu and on the \
+         Geometry step. It lists the installed examples by solver. It copies the one you pick to \
+         **Documents > ORION > Examples** and opens the copy on **Run & Monitor**. There, **Run** \
+         makes the mesh and solves.\n\n\
+         To follow a guide by hand instead, open the example's case in ORION with **File > Import OpenFOAM Case…**. \
          Then run the listed commands in order, in the case folder, in your OpenFOAM terminal (WSL2). No \
          file needs editing.\n",
     );
@@ -336,6 +343,9 @@ pub fn guides(manifests: &[Manifest]) -> String {
                 e.unit,
                 e.tolerance_percent
             ));
+            if !m.note.is_empty() {
+                out.push_str(&format!("\n**Note.** {}\n", m.note));
+            }
         }
     }
     out

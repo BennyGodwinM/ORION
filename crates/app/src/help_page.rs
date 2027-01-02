@@ -187,9 +187,17 @@ impl HelpWindow {
         }
         let escape = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
         let all = topics();
+        // F14 (full-app test): the window fits the screen (the two lists give up height first)
+        // and keeps Close at its foot in view.
+        let screen = ctx.screen_rect();
+        let list_height = (screen.height() - 330.0).clamp(140.0, 380.0);
+        let text_height = (list_height - 60.0).max(100.0);
+        let mut close = false;
         egui::Window::new(HELP_TITLE)
             .collapsible(false)
             .default_width(780.0)
+            .default_pos(screen.center_top() + egui::vec2(-390.0, 60.0))
+            .constrain(true)
             .show(ctx, |ui| {
                 let label = ui.label(ui_text::tr!("help_page.search_help"));
                 let field = ui
@@ -216,11 +224,14 @@ impl HelpWindow {
                 }
                 let chosen = found.get(self.selected).copied();
                 ui.horizontal_top(|ui| {
+                    // The separator between the two columns takes all the height it is given,
+                    // which pushed Close off the foot of the window.
+                    ui.set_max_height(list_height + 20.0);
                     ui.vertical(|ui| {
                         ui.set_width(250.0);
                         egui::ScrollArea::vertical()
                             .id_source("help_topic_list")
-                            .max_height(380.0)
+                            .max_height(list_height)
                             .show(ui, |ui| {
                                 for (row, &i) in found.iter().enumerate() {
                                     let t = &all[i];
@@ -245,7 +256,7 @@ impl HelpWindow {
                             crate::wiki_link::button(ui, &wiki_page(t));
                             egui::ScrollArea::vertical()
                                 .id_source("help_topic_text")
-                                .max_height(340.0)
+                                .max_height(text_height)
                                 .show(ui, |ui| {
                                     for p in &t.paragraphs {
                                         ui.add(egui::Label::new(p).wrap());
@@ -261,12 +272,10 @@ impl HelpWindow {
                     .on_hover_text(ui_text::tr!("help_page.close_the_help_escape"))
                     .clicked()
                 {
-                    self.open = false;
+                    close = true;
                 }
             });
-        if escape {
-            self.open = false;
-        }
+        self.open = !close && !escape;
     }
 }
 
@@ -434,5 +443,51 @@ mod tests {
         assert!(parse("text first\n# T\nmodule: M\nbody").is_err());
         let e = parse("# T\nbody only").unwrap_err();
         assert!(e.contains("'T'") && e.contains("module"), "{e}");
+    }
+
+    /// F14 (full-app test): on a 900 px tall screen, and at the 1024 x 768 minimum window, the
+    /// whole help window (down to its Close button) is on screen.
+    #[test]
+    fn test_f14_help_fits_the_screen() {
+        fn collect(shape: &egui::Shape, out: &mut Vec<(String, egui::Rect)>) {
+            match shape {
+                egui::Shape::Text(t) => out.push((
+                    t.galley.text().to_string(),
+                    t.galley.rect.translate(t.pos.to_vec2()),
+                )),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| collect(s, out)),
+                _ => {}
+            }
+        }
+        for (w, h) in [(1600.0, 900.0), (1024.0, 768.0)] {
+            let ctx = egui::Context::default();
+            let mut help = HelpWindow::default();
+            help.open();
+            let input = || egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(w, h),
+                )),
+                ..Default::default()
+            };
+            let mut output = ctx.run(input(), |ctx| help.show(ctx));
+            for _ in 0..4 {
+                output = ctx.run(input(), |ctx| help.show(ctx));
+            }
+            let mut texts = Vec::new();
+            for clipped in &output.shapes {
+                collect(&clipped.shape, &mut texts);
+            }
+            let close = ui_text::tr!("help_page.close");
+            let (_, rect) = texts
+                .iter()
+                .find(|(t, _)| t == close)
+                .unwrap_or_else(|| panic!("no Close at {w}x{h}: {texts:?}"));
+            assert!(
+                rect.bottom() <= h,
+                "Close at {rect:?} is below the {h} px screen"
+            );
+            assert!(help.open);
+        }
     }
 }

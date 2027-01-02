@@ -172,6 +172,10 @@ pub struct CaseSetupWizard {
     pub show_step_errors: bool,
     /// Set by a blocked "Next": the next frame moves focus to the step's first invalid field.
     pub needs_focus: bool,
+    /// F5 (full-app test): the fields that showed an error since the last "Next" or step
+    /// change. A fixed field keeps an empty line where its error was, so the fields below do
+    /// not jump up under the pointer while the user works down the list.
+    error_slots: std::cell::RefCell<Vec<ErrorLocation>>,
     pub solved: bool,
     /// Issue #57: the stamp of the files the last successful write produced
     /// (`case_files::setup_stamp`), saved with the project state.
@@ -520,7 +524,9 @@ fn text_field(
         None => add_field(ui),
     };
     if focus {
+        // F6 (full-app test): the field is brought into view as well as focused.
         response.request_focus();
+        response.scroll_to_me(Some(egui::Align::Center));
     }
     if let Some(error) = error {
         ui.colored_label(ui.visuals().error_fg_color, error);
@@ -1596,11 +1602,18 @@ impl CaseSetupWizard {
         location: &ErrorLocation,
         typed: bool,
     ) -> Option<&'a str> {
-        errors
+        let shown = errors
             .iter()
             .find(|e| &e.location == location)
             .filter(|_| self.show_step_errors || typed)
-            .map(|e| e.message.as_str())
+            .map(|e| e.message.as_str());
+        let mut slots = self.error_slots.borrow_mut();
+        match shown {
+            Some(_) if !slots.contains(location) => slots.push(location.clone()),
+            None if slots.contains(location) => return Some(""),
+            _ => {}
+        }
+        shown
     }
 
     /// `true` once (then cleared) if `location` is the step's first invalid field and a blocked
@@ -1680,6 +1693,7 @@ impl CaseSetupWizard {
                     ids.push((name.clone(), response.id));
                     if self.take_focus(&errors, &location) {
                         response.request_focus();
+                        response.scroll_to_me(Some(egui::Align::Center));
                     }
                     let family = self
                         .wizard
@@ -2062,6 +2076,7 @@ impl CaseSetupWizard {
                 let location = ErrorLocation::WallTreatment;
                 if self.take_focus(&errors, &location) {
                     response.request_focus();
+                    response.scroll_to_me(Some(egui::Align::Center));
                 }
                 if let Some(error) = self
                     .visible_error(&errors, &location, true)
@@ -2862,7 +2877,7 @@ impl CaseSetupWizard {
                 .iter()
                 .any(|id| {
                     self.visible_error(&errors, &ErrorLocation::Field(*id), true)
-                        .is_some()
+                        .is_some_and(|m| !m.is_empty())
                 });
                 let show_schemes =
                     self.options_view.show_advanced || current.is_none() || scheme_problem;
@@ -3106,6 +3121,7 @@ impl CaseSetupWizard {
                             let location = ErrorLocation::InitialConditions;
                             if self.take_focus(&errors, &location) {
                                 button.request_focus();
+                                button.scroll_to_me(Some(egui::Align::Center));
                             }
                             if button.clicked() {
                                 self.map_source_request = true;
@@ -3541,7 +3557,13 @@ impl CaseSetupWizard {
     /// clicked on the Review step with everything valid.
     pub fn render_populated_state(&mut self, ui: &mut egui::Ui) -> bool {
         let names: Vec<&str> = STEPS.iter().map(|s| s.label()).collect();
-        crate::widgets::shell::stepper(ui, &names, self.step_index);
+        if let Some(step) = crate::widgets::shell::stepper(ui, &names, self.step_index) {
+            // F26: a finished step's pill goes back to it, as Back does step by step.
+            self.error_slots.get_mut().clear();
+            self.commit_requested = true;
+            self.step_index = step;
+            self.show_step_errors = false;
+        }
         ui.add_space(8.0);
 
         if self.current_step() == WizardStep::PatchRoles {
@@ -3606,6 +3628,7 @@ impl CaseSetupWizard {
     }
 
     fn go_back(&mut self) {
+        self.error_slots.get_mut().clear();
         self.commit_requested = true;
         self.step_index -= 1;
         self.show_step_errors = false;
@@ -3618,6 +3641,7 @@ impl CaseSetupWizard {
     /// first one. Nothing is written. Other earlier-step problems are caught by the Review
     /// step's disabled "Write case" (TOR-03-sQ3UyPe).
     fn try_advance(&mut self) {
+        self.error_slots.get_mut().clear();
         self.commit_requested = true;
         let first_checked = match self.current_step() {
             WizardStep::BoundaryConditions => 0,

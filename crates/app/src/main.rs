@@ -1388,6 +1388,7 @@ fn main() {
                     radial_cells,
                     cells_per_sector,
                     radial_grading,
+                    blunt_trailing_edge: false,
                 },
                 plane == "xz",
                 overwrite,

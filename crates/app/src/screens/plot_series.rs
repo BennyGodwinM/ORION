@@ -458,10 +458,12 @@ impl ResidualSeries {
 /// lines can still be told apart: a colour, taken from a palette whose four steps differ clearly in lightness (not only in hue). Two series differ
 /// in style, or in lightness by at least `MIN_LIGHTNESS_GAP`; the legend carries each name.
 pub fn residual_line(index: usize, dark: bool) -> (egui::Color32, egui_plot::LineStyle) {
+    // F11 (full-app test): eight hues, so the fifth line (k after Ux, Uy, Uz and p) is not
+    // the first line's colour again.
     let [r, g, b] = if dark {
-        RESIDUAL_PALETTE_DARK[index % 4]
+        RESIDUAL_PALETTE_DARK[index % RESIDUAL_PALETTE_DARK.len()]
     } else {
-        RESIDUAL_PALETTE_LIGHT[index % 4]
+        RESIDUAL_PALETTE_LIGHT[index % RESIDUAL_PALETTE_LIGHT.len()]
     };
     // The first four lines are solid and differ in lightness alone; the next four are dashed,
     // the four after dotted.
@@ -595,16 +597,29 @@ pub fn line_key(ui: &mut egui::Ui, index: usize, dark: bool) {
     };
 }
 
-/// Light lines for the dark plot (lightness .88, .68, .52, .38 of white).
-pub const RESIDUAL_PALETTE_DARK: [[u8; 3]; 4] = [
+/// Light lines for the dark plot. Each group of four (the solid lines, then the dashed ones)
+/// steps down in lightness: .88, .68, .52, .38, then .78, .60, .49, .36.
+pub const RESIDUAL_PALETTE_DARK: [[u8; 3]; 8] = [
     [255, 230, 77],
     [255, 161, 58],
     [64, 141, 255],
     [145, 73, 194],
+    [120, 230, 110],
+    [255, 120, 170],
+    [30, 150, 140],
+    [200, 60, 80],
 ];
-/// Dark lines for the light plot (lightness .10, .24, .37, .50).
-pub const RESIDUAL_PALETTE_LIGHT: [[u8; 3]; 4] =
-    [[30, 26, 8], [100, 55, 20], [45, 100, 190], [190, 100, 235]];
+/// Dark lines for the light plot (lightness .10, .24, .37, .50, then .11, .24, .37, .49).
+pub const RESIDUAL_PALETTE_LIGHT: [[u8; 3]; 8] = [
+    [30, 26, 8],
+    [100, 55, 20],
+    [45, 100, 190],
+    [190, 100, 235],
+    [5, 35, 15],
+    [150, 30, 100],
+    [0, 120, 110],
+    [230, 100, 60],
+];
 /// The smallest lightness (Rec. 709 luma, 0 to 1) gap between two same-style residual lines.
 pub const MIN_LIGHTNESS_GAP: f32 = 0.10;
 

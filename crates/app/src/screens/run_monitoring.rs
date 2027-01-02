@@ -3660,6 +3660,15 @@ impl RunMonitoring {
                         action.run_clicked = true;
                     }
                 }
+                // Full-app test: a failed run whose banner offers Retry shows one way to run
+                // again, not Retry and Run side by side (both did the same).
+                Some(RunStatus::Failed)
+                    if self.run_message.as_ref().is_some_and(|banner| {
+                        banner.action_label == ui_text::tr!("widgets.error_banner.retry")
+                    }) =>
+                {
+                    self.render_restart_options(ui);
+                }
                 _ => {
                     self.render_restart_options(ui);
                     if tool_button::with_icon(ui, Icon::Run, RUN_BUTTON.get(), None, |ui, text| {
