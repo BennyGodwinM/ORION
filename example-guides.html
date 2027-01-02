@@ -469,18 +469,19 @@
 <li>In <code>icing-cylinder.case</code>, run <code>simpleFoam</code>.</li>
 <li>Look at the field <code>U</code> at the last time.</li>
 </ol>
-<p><strong>Expected result.</strong> The largest magnitude of <code>U</code> is 90.43 m/s, within 5 percent.</p>
-<p><strong>Note.</strong> The flow behind a cylinder at this Reynolds number (about 420,000) sheds vortices, so it has no steady solution. The steady solver does not settle: it stops at 3000 iterations, and ORION marks the run Finished (not converged). The lift swings between about -1.7 and +1.9 from one iteration to the next. The largest velocity at the last iteration depends on where in the shedding cycle the run stops. It was 90.4 m/s on one core and 84.4 m/s on three. The droplets are tracked through that last flow field, held fixed.</p>
+<p><strong>Expected result.</strong> The largest magnitude of <code>U</code> is 72.71 m/s, within 5 percent.</p>
+<p><strong>Note.</strong> The mesh is the upper half of the cylinder with a symmetry plane on y = 0. On the full circle the flow at this Reynolds number (about 420,000) sheds vortices and has no steady solution; the answer changed with the number of cores. The symmetry plane holds the wake symmetric, so the steady solver converges and gives the same answer on one or three cores. It leaves out the unsteady vortex street and its swinging lift, and any asymmetric flow or ice shape; read the drag, not the lift of the half body. The droplets are released over the upper half of the stream and tracked through the converged flow, held fixed.</p>
 <h2 data-number="36.14" id="example-guides-internal-flow-and-pipes"><span class="header-section-number">36.14</span> Internal flow and pipes<a aria-label="Link to this section" class="headerlink" href="#example-guides-internal-flow-and-pipes">#</a></h2>
 <h3 data-number="36.14.1" id="example-guides-cavitation-in-a-venturi-openfoam-v2406"><span class="header-section-number">36.14.1</span> Cavitation in a venturi (OpenFOAM v2406)<a aria-label="Link to this section" class="headerlink" href="#example-guides-cavitation-in-a-venturi-openfoam-v2406">#</a></h3>
-<p><strong>Goal.</strong> Find the largest velocity in the throat of a venturi.</p>
+<p><strong>Goal.</strong> Find the largest time-averaged velocity in the throat of a venturi.</p>
 <ol type="1">
 <li>In ORION, choose <strong>File &gt; Import OpenFOAM Case…</strong> and pick the folder <code>venturi/venturi.case</code>.</li>
 <li>In <code>venturi.case</code>, run <code>blockMesh</code>.</li>
 <li>In <code>venturi.case</code>, run <code>interPhaseChangeFoam</code>.</li>
-<li>Look at the field <code>U</code> at the last time.</li>
+<li>Look at the field <code>UMean</code> at the last time.</li>
 </ol>
-<p><strong>Expected result.</strong> The largest magnitude of <code>U</code> is 31.72 m/s, within 10 percent.</p>
+<p><strong>Expected result.</strong> The largest magnitude of <code>UMean</code> is 20.5 m/s, within 5 percent.</p>
+<p><strong>Note.</strong> The cavity at the throat grows and collapses, so the velocity changes all the time. Its largest value swings between about 21 and 40 m/s from one write to the next. The value at the end time changed with the number of cores. The case therefore averages the velocity in time from 0.05 s to the end (UMean), and the expected value is the largest time-averaged velocity. It agrees within 0.1 percent on one and three cores. The averaged field does not show the peaks of single instants.</p>
 <h3 data-number="36.14.2" id="example-guides-water-flow-in-a-pipe-openfoam-v2406"><span class="header-section-number">36.14.2</span> Water flow in a pipe (OpenFOAM v2406)<a aria-label="Link to this section" class="headerlink" href="#example-guides-water-flow-in-a-pipe-openfoam-v2406">#</a></h3>
 <p><strong>Goal.</strong> Find the largest velocity of water in a straight pipe.</p>
 <ol type="1">
@@ -518,7 +519,7 @@
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>b9233f7fe</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>3890d922c</code></p>
   </div>
 </footer>
 
