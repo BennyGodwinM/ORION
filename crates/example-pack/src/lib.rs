@@ -66,6 +66,9 @@ pub struct Manifest {
     pub goal: String,
     /// The catalogue entry the example counts for.
     pub catalogue: String,
+    /// What to know before running it (its guide shows it after the expected result).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
     pub app_versions: String,
     pub openfoam: Vec<String>,
     /// Ids from `crates/app/options.csv` the example changes from their default.

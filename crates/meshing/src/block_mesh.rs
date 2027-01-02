@@ -344,6 +344,11 @@ pub struct AirfoilOGrid {
     pub cells_per_sector: u32,
     /// Outermost radial cell over the cell at the airfoil.
     pub radial_grading: f64,
+    /// Use the open-trailing-edge NACA section (a short flat face at the trailing edge, as
+    /// the 4-digit formula's -0.1015 coefficient gives) with a fifth block behind it. A sharp
+    /// trailing edge leaves sliver cells there whose non-orthogonality (about 80 degrees)
+    /// fails the mesh quality gate; the blunt one does not.
+    pub blunt_trailing_edge: bool,
 }
 
 /// MSH-06: the airfoil O-grid's wall patch name (the others are `farfield`, `front`, `back`).
@@ -352,9 +357,18 @@ pub const AIRFOIL_PATCH: &str = "airfoil";
 /// Half-thickness of a NACA 4-digit symmetric section at `x` (0..=1, chord 1) with the
 /// closed-trailing-edge coefficient.
 pub fn naca_half_thickness(t: f64, x: f64) -> f64 {
+    naca_half_thickness_with(t, x, 0.1036)
+}
+
+/// Like `naca_half_thickness`, with the original open-trailing-edge coefficient (the section
+/// is 0.252 % of chord thick at x = 1 for t = 0.12).
+pub fn naca_half_thickness_open(t: f64, x: f64) -> f64 {
+    naca_half_thickness_with(t, x, 0.1015)
+}
+
+fn naca_half_thickness_with(t: f64, x: f64, last: f64) -> f64 {
     5.0 * t
-        * (0.2969 * x.sqrt() - 0.1260 * x - 0.3516 * x * x + 0.2843 * x.powi(3)
-            - 0.1036 * x.powi(4))
+        * (0.2969 * x.sqrt() - 0.1260 * x - 0.3516 * x * x + 0.2843 * x.powi(3) - last * x.powi(4))
 }
 
 /// MSH-06: a 2D O-grid (one cell thick, `front`/`back` empty) around a symmetric NACA
@@ -375,25 +389,51 @@ pub fn o_grid_airfoil(a: &AirfoilOGrid) -> Result<BlockMesh, String> {
         return Err(ui_text::tr!("meshing.block_mesh.the_span_must_be_a_positive").into());
     }
     let c = a.chord;
-    let y = |x: f64| c * naca_half_thickness(a.thickness, x / c);
+    let blunt = a.blunt_trailing_edge;
+    let y = |x: f64| {
+        c * if blunt {
+            naca_half_thickness_open(a.thickness, x / c)
+        } else {
+            naca_half_thickness(a.thickness, x / c)
+        }
+    };
     let centre = 0.5 * c;
-    // Inner (airfoil) and outer vertices at angles 0, 90, 180 and 270 degrees about
-    // mid-chord: trailing edge, upper mid-chord, leading edge, lower mid-chord.
-    let inner = [
-        [c, 0.0],
-        [centre, y(centre)],
-        [0.0, 0.0],
-        [centre, -y(centre)],
-    ];
+    // Inner (airfoil) corners and the angles (in quarter turns about mid-chord) of their outer
+    // partners: trailing edge, upper mid-chord, leading edge, lower mid-chord. A blunt
+    // trailing edge has an upper and a lower corner, whose grid lines leave at 45 degrees
+    // up and down (bisecting the flow's angle there) and a fifth block behind the flat face.
+    let (inner, angles): (Vec<[f64; 2]>, Vec<f64>) = if blunt {
+        (
+            vec![
+                [c, y(c)],
+                [centre, y(centre)],
+                [0.0, 0.0],
+                [centre, -y(centre)],
+                [c, -y(c)],
+            ],
+            vec![0.5, 1.0, 2.0, 3.0, 3.5],
+        )
+    } else {
+        (
+            vec![
+                [c, 0.0],
+                [centre, y(centre)],
+                [0.0, 0.0],
+                [centre, -y(centre)],
+            ],
+            vec![0.0, 1.0, 2.0, 3.0],
+        )
+    };
+    let n = inner.len();
     let ring = |k: f64| {
         let t = std::f64::consts::FRAC_PI_2 * k;
         [centre + a.outer_radius * t.cos(), a.outer_radius * t.sin()]
     };
     let id =
-        |k: usize, outer: bool, top: bool| 4 * (k % 4) + usize::from(outer) + 2 * usize::from(top);
+        |k: usize, outer: bool, top: bool| 4 * (k % n) + usize::from(outer) + 2 * usize::from(top);
     let mut mesh = BlockMesh::default();
     for (k, p) in inner.iter().enumerate() {
-        let q = ring(k as f64);
+        let q = ring(angles[k]);
         // (inner, outer) at z = 0, then at z = span, matching `id`.
         mesh.vertices.push([p[0], p[1], 0.0]);
         mesh.vertices.push([q[0], q[1], 0.0]);
@@ -422,7 +462,7 @@ pub fn o_grid_airfoil(a: &AirfoilOGrid) -> Result<BlockMesh, String> {
             .collect()
     };
     let (mut wall, mut outer, mut front, mut back) = (vec![], vec![], vec![], vec![]);
-    for k in 0..4 {
+    for k in 0..n {
         let v = [
             id(k, false, false),
             id(k, true, false),
@@ -433,20 +473,35 @@ pub fn o_grid_airfoil(a: &AirfoilOGrid) -> Result<BlockMesh, String> {
             id(k + 1, true, true),
             id(k + 1, false, true),
         ];
+        // The block behind a blunt trailing edge spans its quarter turn with half a
+        // sector's cells; its inner edge is the flat face (a straight edge).
+        let trailing = blunt && k == n - 1;
+        let along = if trailing {
+            (a.cells_per_sector / 2).max(4)
+        } else {
+            a.cells_per_sector
+        };
         mesh.blocks.push(HexBlock {
             vertices: v,
-            cells: [a.radial_cells, a.cells_per_sector, 1],
+            cells: [a.radial_cells, along, 1],
             grading: [a.radial_grading, 1.0, 1.0],
         });
-        let (from, to) = (inner[k][0], inner[(k + 1) % 4][0]);
+        let (from, to) = (inner[k][0], inner[(k + 1) % n][0]);
         let upper = k < 2;
+        let next_angle = if k + 1 == n {
+            angles[0] + 4.0
+        } else {
+            angles[k + 1]
+        };
         for (top, z) in [(false, 0.0), (true, a.span)] {
-            mesh.poly_lines.push(PolyLineEdge {
-                start: id(k, false, top),
-                end: id(k + 1, false, top),
-                points: span_points(from, to, upper, z),
-            });
-            let mid = ring(k as f64 + 0.5);
+            if !trailing {
+                mesh.poly_lines.push(PolyLineEdge {
+                    start: id(k, false, top),
+                    end: id(k + 1, false, top),
+                    points: span_points(from, to, upper, z),
+                });
+            }
+            let mid = ring(0.5 * (angles[k] + next_angle));
             mesh.arcs.push(ArcEdge {
                 start: id(k, true, top),
                 end: id(k + 1, true, top),
@@ -708,6 +763,37 @@ mod tests {
         }
     }
 
+    /// The blunt trailing edge (the airfoil example's mesh): five blocks, the fifth behind the
+    /// flat face, which is part of the wall; the section is open (0.252 % thick at x = 1).
+    #[test]
+    fn test_msh_06_blunt_trailing_edge_adds_a_block_behind_the_flat_face() {
+        let a = AirfoilOGrid {
+            chord: 1.0,
+            thickness: 0.12,
+            outer_radius: 20.0,
+            span: 0.1,
+            radial_cells: 10,
+            cells_per_sector: 8,
+            radial_grading: 50.0,
+            blunt_trailing_edge: true,
+        };
+        let mesh = o_grid_airfoil(&a).unwrap();
+        assert_eq!(mesh.blocks.len(), 5);
+        assert_eq!(mesh.blocks[4].cells, [10, 4, 1]);
+        assert_eq!(mesh.poly_lines.len(), 8, "the flat face is a straight edge");
+        assert!((2.0 * naca_half_thickness_open(0.12, 1.0) - 0.00252).abs() < 1e-5);
+        assert_eq!(
+            mesh.vertices[0],
+            [1.0, naca_half_thickness_open(0.12, 1.0), 0.0]
+        );
+        let wall = mesh
+            .patches
+            .iter()
+            .find(|p| p.name == AIRFOIL_PATCH)
+            .unwrap();
+        assert_eq!(wall.faces.len(), 5);
+    }
+
     #[test]
     fn test_msh_06_airfoil_o_grid_follows_the_naca_surface_in_one_layer() {
         let a = AirfoilOGrid {
@@ -718,6 +804,7 @@ mod tests {
             radial_cells: 10,
             cells_per_sector: 8,
             radial_grading: 50.0,
+            blunt_trailing_edge: false,
         };
         let mesh = o_grid_airfoil(&a).unwrap();
         assert_eq!(mesh.blocks.len(), 4);

@@ -325,6 +325,8 @@ To follow a guide by hand instead, open the example's case in ORION with **File 
 
 **Expected result.** The largest magnitude of `U` is 90.43 m/s, within 5 percent.
 
+**Note.** The flow behind a cylinder at this Reynolds number (about 420,000) sheds vortices, so it has no steady solution. The steady solver does not settle: it stops at 3000 iterations, and ORION marks the run Finished (not converged). The lift swings between about -1.7 and +1.9 from one iteration to the next. The largest velocity at the last iteration depends on where in the shedding cycle the run stops. It was 90.4 m/s on one core and 84.4 m/s on three. The droplets are tracked through that last flow field, held fixed.
+
 ## Internal flow and pipes
 
 ### Cavitation in a venturi (OpenFOAM v2406)

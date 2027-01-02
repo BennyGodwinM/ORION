@@ -105,6 +105,7 @@ impl TransonicAirfoilSpec {
                     TransonicSolver::PressureBased => 192,
                 },
                 radial_grading: 300.0,
+                blunt_trailing_edge: false,
             },
             transits: 40.0,
             max_courant: match solver {

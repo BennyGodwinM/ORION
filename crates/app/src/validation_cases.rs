@@ -321,6 +321,7 @@ fn write_airfoil(case: &Path) -> Result<(), String> {
         radial_cells: radial,
         cells_per_sector: 100,
         radial_grading: grading_for_first_cell(100.0, radial, 2.0e-4),
+        blunt_trailing_edge: false,
     };
     write_dict_text(case, &o_grid_airfoil(&grid)?.dict_text())?;
     write_transport(
