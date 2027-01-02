@@ -3,7 +3,7 @@ id = "acoustic-pulse"
 openfoam = "v2406"
 passed = true
 value = 101325.0146
-seconds = 6.0
+seconds = 5.0
 digest = "caf4f2ec795ef08e"
 
 [[result]]
@@ -11,7 +11,7 @@ id = "actuator-disk"
 openfoam = "v2406"
 passed = true
 value = 10.544688067248954
-seconds = 54.0
+seconds = 50.0
 digest = "558325f1fad0049c"
 
 [[result]]
@@ -19,7 +19,7 @@ id = "actuator-line"
 openfoam = "v2406"
 passed = true
 value = 12.072328298133549
-seconds = 152.0
+seconds = 147.0
 digest = "c17c5873fec94ade"
 
 [[result]]
@@ -27,7 +27,7 @@ id = "airfoil"
 openfoam = "v2406"
 passed = true
 value = 74.35695966745416
-seconds = 4.0
+seconds = 5.0
 digest = "f43197276f440026"
 
 [[result]]
@@ -35,7 +35,7 @@ id = "blunt-body"
 openfoam = "v2406"
 passed = true
 value = 153855.6141
-seconds = 236.0
+seconds = 220.0
 digest = "340936553f216d3b"
 
 [[result]]
@@ -43,7 +43,7 @@ id = "buoyantfoam-channel"
 openfoam = "v2406"
 passed = true
 value = 305.54679
-seconds = 4.0
+seconds = 2.0
 digest = "b9805b18fd7fd849"
 
 [[result]]
@@ -51,7 +51,7 @@ id = "buoyantfoam-step"
 openfoam = "v2406"
 passed = true
 value = 307.72051
-seconds = 4.0
+seconds = 3.0
 digest = "449f54bb6d08b8a5"
 
 [[result]]
@@ -59,7 +59,7 @@ id = "flat-plate"
 openfoam = "v2406"
 passed = true
 value = 5.735118685868932
-seconds = 55.0
+seconds = 50.0
 digest = "ef1e61c95128c8d5"
 
 [[result]]
@@ -67,7 +67,7 @@ id = "heated-plate"
 openfoam = "v2406"
 passed = true
 value = 385.5896682
-seconds = 4.0
+seconds = 2.0
 digest = "e9e016ca9e30519c"
 
 [[result]]
@@ -75,7 +75,7 @@ id = "heated-plate-conductive"
 openfoam = "v2406"
 passed = true
 value = 376.5209277
-seconds = 4.0
+seconds = 2.0
 digest = "e2ae411cee22aea1"
 
 [[result]]
@@ -83,7 +83,7 @@ id = "icing-cylinder"
 openfoam = "v2406"
 passed = true
 value = 72.70636245993042
-seconds = 4.0
+seconds = 3.0
 digest = "81afa53d233913f9"
 
 [[result]]
@@ -91,7 +91,7 @@ id = "icofoam-channel"
 openfoam = "v2406"
 passed = true
 value = 0.14225113139675763
-seconds = 3.0
+seconds = 2.0
 digest = "21a3cbfb0de5e8a4"
 
 [[result]]
@@ -99,7 +99,7 @@ id = "icofoam-step"
 openfoam = "v2406"
 passed = true
 value = 0.14484754005186717
-seconds = 4.0
+seconds = 2.0
 digest = "1a09aa167a0f59a4"
 
 [[result]]
@@ -107,7 +107,7 @@ id = "interfoam-channel"
 openfoam = "v2406"
 passed = true
 value = 0.4999997954056147
-seconds = 3.0
+seconds = 2.0
 digest = "c45305624afaf556"
 
 [[result]]
@@ -115,7 +115,7 @@ id = "interfoam-step"
 openfoam = "v2406"
 passed = true
 value = 0.19999995508789467
-seconds = 3.0
+seconds = 2.0
 digest = "a1ef5c9dde9cc02a"
 
 [[result]]
@@ -123,7 +123,7 @@ id = "pimplefoam-channel"
 openfoam = "v2406"
 passed = true
 value = 10.384887363230636
-seconds = 3.0
+seconds = 2.0
 digest = "783dae933a0f133c"
 
 [[result]]
@@ -131,7 +131,7 @@ id = "pimplefoam-step"
 openfoam = "v2406"
 passed = true
 value = 10.48104420717832
-seconds = 3.0
+seconds = 2.0
 digest = "ea8d6da7ee6f133c"
 
 [[result]]
@@ -139,7 +139,7 @@ id = "reactingfoam-channel"
 openfoam = "v2406"
 passed = true
 value = 2167.094
-seconds = 4.0
+seconds = 3.0
 digest = "07601c2266d9aaa2"
 
 [[result]]
@@ -147,7 +147,7 @@ id = "reactingfoam-step"
 openfoam = "v2406"
 passed = true
 value = 2167.1813
-seconds = 5.0
+seconds = 3.0
 digest = "de1af9fc66a2c47a"
 
 [[result]]
@@ -155,7 +155,7 @@ id = "rhocentralfoam-channel"
 openfoam = "v2406"
 passed = true
 value = 103629.49
-seconds = 4.0
+seconds = 2.0
 digest = "ed5bde6e7733e5af"
 
 [[result]]
@@ -163,7 +163,7 @@ id = "rhocentralfoam-forward-step"
 openfoam = "v2406"
 passed = true
 value = 837369.1
-seconds = 4.0
+seconds = 3.0
 digest = "f0ed924ad3a21160"
 
 [[result]]
@@ -171,7 +171,7 @@ id = "rhopimplefoam-channel"
 openfoam = "v2406"
 passed = true
 value = 51.32674320098855
-seconds = 3.0
+seconds = 2.0
 digest = "7d27015f5cee8f4f"
 
 [[result]]
@@ -179,7 +179,7 @@ id = "rhopimplefoam-step"
 openfoam = "v2406"
 passed = true
 value = 62.95678924583228
-seconds = 4.0
+seconds = 2.0
 digest = "a08fcc0cf0e060bf"
 
 [[result]]
@@ -202,22 +202,22 @@ digest = "f2add1fb7d364b51"
 id = "venturi"
 openfoam = "v2406"
 passed = true
-value = 31.72398215288371
-seconds = 109.0
-digest = "a26290cde8748d04"
+value = 20.496890406797426
+seconds = 105.0
+digest = "ea885fae7d04684f"
 
 [[result]]
 id = "water-pipe"
 openfoam = "v2406"
 passed = true
 value = 1.2319675710257079
-seconds = 3.0
-digest = "4330bf4c52394c2c"
+seconds = 2.0
+digest = "15f3cafa85f161b7"
 
 [[result]]
 id = "wedge-shock"
 openfoam = "v2406"
 passed = true
 value = 371619.4463
-seconds = 350.0
+seconds = 290.0
 digest = "50898ce186b59e53"

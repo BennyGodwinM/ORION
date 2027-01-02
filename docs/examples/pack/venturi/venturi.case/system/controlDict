@@ -25,3 +25,18 @@ adjustTimeStep  yes;
 maxCo           0.5;
 maxAlphaCo      0.5;
 maxDeltaT       1e-3;
+
+functions
+{
+    timeAverage
+    {
+        type            fieldAverage;
+        libs            (fieldFunctionObjects);
+        timeStart       5.000000000000001e-2;
+        writeControl    writeTime;
+        fields
+        (
+            U { mean on; prime2Mean off; base time; }
+        );
+    }
+}

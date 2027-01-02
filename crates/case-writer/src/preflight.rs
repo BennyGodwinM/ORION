@@ -369,9 +369,80 @@ fn covers(key: &str, quoted: bool, patch: &MeshPatch) -> bool {
             .is_ok_and(|re| re.is_match(&patch.name) || patch.groups.iter().any(|g| re.is_match(g)))
 }
 
+/// The regions of a multi-region case (`constant/regionProperties`): `(kind, name)` with
+/// kind `fluid` or `solid`, in file order.
+pub fn regions(case_dir: &Path) -> Vec<(String, String)> {
+    let text =
+        std::fs::read_to_string(case_dir.join("constant/regionProperties")).unwrap_or_default();
+    let text = strip_comments(&text);
+    let re = regex::Regex::new(r"\b(fluid|solid)\s*\(([^)]*)\)").expect("valid regex");
+    re.captures_iter(&text)
+        .flat_map(|c| {
+            let kind = c[1].to_string();
+            c[2].split_whitespace()
+                .map(move |name| (kind.clone(), name.to_string()))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+fn strip_comments(text: &str) -> String {
+    text.lines()
+        .map(|l| l.split("//").next().unwrap_or(""))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// A multi-region case: each region's start-time folder holds the fields its solver reads
+/// (a fluid region `U`, `p`, `p_rgh` and `T`; a solid region `T`), each with initial values.
+fn check_regions(case_dir: &Path) -> Vec<PreflightProblem> {
+    let time = start_time_dir(case_dir);
+    let mut problems = Vec::new();
+    for (kind, region) in regions(case_dir) {
+        let fields: &[&str] = if kind == "fluid" {
+            &["U", "p", "p_rgh", "T"]
+        } else {
+            &["T"]
+        };
+        for field in fields {
+            let relative = format!("{time}/{region}/{field}");
+            let text = std::fs::read_to_string(case_dir.join(&relative));
+            let has_value = text.as_ref().is_ok_and(|t| {
+                entries(&tokenize(t))
+                    .iter()
+                    .any(|e| e.key == "internalField" && !e.value.is_empty())
+            });
+            if !has_value {
+                let message = if text.is_ok() {
+                    ui_text::tr!(
+                        "case_writer.preflight.field_has_no_initial_value_no",
+                        field = field,
+                        relative = relative
+                    )
+                } else {
+                    ui_text::tr!(
+                        "case_writer.preflight.field_has_no_initial_values_is",
+                        field = field,
+                        relative = relative
+                    )
+                };
+                problems.push(PreflightProblem {
+                    field: Some(format!("{region}/{field}")),
+                    patch: None,
+                    message,
+                });
+            }
+        }
+    }
+    problems
+}
+
 /// PHY-23: every problem found, in the order fields, then schemes. Empty when the case is
 /// ready to run.
 pub fn check_case(case_dir: &Path) -> Vec<PreflightProblem> {
+    if case_dir.join("constant/regionProperties").is_file() {
+        return check_regions(case_dir);
+    }
     let mut problems = Vec::new();
     let time = start_time_dir(case_dir);
     let patches = std::fs::read_to_string(case_dir.join("constant/polyMesh/boundary"))
@@ -662,6 +733,50 @@ fn check_schemes(case_dir: &Path) -> Vec<PreflightProblem> {
 
 #[cfg(test)]
 mod tests {
+    /// Full-app test: a multi-region case is checked region by region (0/<region>/<field>),
+    /// not for a root 0/U it never has.
+    #[test]
+    fn test_multi_region_case_is_checked_per_region() {
+        let dir =
+            std::env::temp_dir().join(format!("orion-preflight-regions-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for d in ["constant", "system", "0/air", "0/plate"] {
+            std::fs::create_dir_all(dir.join(d)).unwrap();
+        }
+        std::fs::write(
+            dir.join("constant/regionProperties"),
+            "// regions\nregions\n(\n    fluid (air)\n    solid (plate)\n);\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("system/controlDict"),
+            "application chtMultiRegionSimpleFoam;\n",
+        )
+        .unwrap();
+        assert_eq!(
+            regions(&dir),
+            [
+                ("fluid".to_string(), "air".to_string()),
+                ("solid".to_string(), "plate".to_string())
+            ]
+        );
+        let field = "internalField uniform 300;\nboundaryField {}\n";
+        for f in ["air/U", "air/p", "air/p_rgh", "air/T", "plate/T"] {
+            std::fs::write(dir.join("0").join(f), field).unwrap();
+        }
+        assert_eq!(check_case(&dir), Vec::new());
+        std::fs::remove_file(dir.join("0/plate/T")).unwrap();
+        let problems = check_case(&dir);
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert_eq!(problems[0].field.as_deref(), Some("plate/T"));
+        assert!(
+            problems[0].message.contains("0/plate/T"),
+            "{}",
+            problems[0].message
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
 
     const BOUNDARY: &str = "FoamFile { version 2.0; class polyBoundaryMesh; object boundary; }\n\

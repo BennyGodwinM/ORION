@@ -283,12 +283,18 @@ pub fn specs() -> Vec<Spec> {
         Spec {
             id: "venturi",
             title: "Cavitation in a venturi",
-            goal: "Find the largest velocity in the throat of a venturi.",
+            goal: "Find the largest time-averaged velocity in the throat of a venturi.",
             catalogue: "Internal flow and pipes",
             source: Orion(&["venturi-case"]),
             run: &["blockMesh", "interPhaseChangeFoam"],
-            expected: ("U", Reduce::MaxMagnitude, 31.72, 10.0, "m/s"),
-            note: "",
+            expected: ("UMean", Reduce::MaxMagnitude, 20.50, 5.0, "m/s"),
+            note: "The cavity at the throat grows and collapses, so the velocity changes all \
+                   the time. Its largest value swings between about 21 and 40 m/s from one \
+                   write to the next. The value at the end time changed with the number of \
+                   cores. The case therefore averages the velocity in time from 0.05 s to the end \
+                   (UMean), and the expected value is the largest time-averaged velocity. It \
+                   agrees within 0.1 percent on one and three cores. The averaged field does not \
+                   show the peaks of single instants.",
         },
     ]
 }

@@ -331,14 +331,16 @@ To follow a guide by hand instead, open the example's case in ORION with **File 
 
 ### Cavitation in a venturi (OpenFOAM v2406)
 
-**Goal.** Find the largest velocity in the throat of a venturi.
+**Goal.** Find the largest time-averaged velocity in the throat of a venturi.
 
 1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `venturi/venturi.case`.
 2. In `venturi.case`, run `blockMesh`.
 3. In `venturi.case`, run `interPhaseChangeFoam`.
-4. Look at the field `U` at the last time.
+4. Look at the field `UMean` at the last time.
 
-**Expected result.** The largest magnitude of `U` is 31.72 m/s, within 10 percent.
+**Expected result.** The largest magnitude of `UMean` is 20.5 m/s, within 5 percent.
+
+**Note.** The cavity at the throat grows and collapses, so the velocity changes all the time. Its largest value swings between about 21 and 40 m/s from one write to the next. The value at the end time changed with the number of cores. The case therefore averages the velocity in time from 0.05 s to the end (UMean), and the expected value is the largest time-averaged velocity. It agrees within 0.1 percent on one and three cores. The averaged field does not show the peaks of single instants.
 
 ### Water flow in a pipe (OpenFOAM v2406)
 

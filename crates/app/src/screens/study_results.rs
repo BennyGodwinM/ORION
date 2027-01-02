@@ -172,6 +172,21 @@ pub fn read_state(dir: &Path, base_case: Option<&Path>) -> ResultsState {
     }
 }
 
+/// `v` with `digits` significant digits: plain decimals between 0.001 and 10,000, else
+/// scientific notation (`-4.270e-2` would read `-0.04270`).
+pub fn significant(v: f64, digits: usize) -> String {
+    if v == 0.0 || !v.is_finite() {
+        return format!("{v}");
+    }
+    let magnitude = v.abs().log10().floor() as i32;
+    if (-3..4).contains(&magnitude) {
+        let decimals = (digits as i32 - 1 - magnitude).max(0) as usize;
+        format!("{v:.decimals$}")
+    } else {
+        format!("{:.*e}", digits - 1, v)
+    }
+}
+
 impl StudyResultsView {
     /// Keyboard & focus: while the Remake confirmation is open, Tab cycles its buttons only.
     pub fn filter_modal_input(&mut self, raw_input: &mut egui::RawInput) {
@@ -1075,7 +1090,18 @@ impl StudyResultsView {
                                 Ok(c) => {
                                     ui.label(&c.time);
                                     for n in &r.coefficient_names {
-                                        ui.label(c.text(n).unwrap_or_default());
+                                        let text = c.text(n).unwrap_or_default();
+                                        // The file's 16 digits pushed the last columns out of
+                                        // view; the table shows 4 significant digits and the
+                                        // full value on hover (Export keeps every digit).
+                                        match text.trim().parse::<f64>() {
+                                            Ok(v) => {
+                                                ui.label(significant(v, 4)).on_hover_text(text);
+                                            }
+                                            Err(_) => {
+                                                ui.label(text);
+                                            }
+                                        }
                                     }
                                 }
                                 Err(e) => {
@@ -1141,6 +1167,17 @@ impl StudyResultsView {
 
 #[cfg(test)]
 mod tests {
+    /// Full-app test: the study table shows 4 significant digits, not the file's 16.
+    #[test]
+    fn test_study_table_numbers_have_four_significant_digits() {
+        assert_eq!(super::significant(2.569021982024e-01, 4), "0.2569");
+        assert_eq!(super::significant(7.632354532323e-04, 4), "7.632e-4");
+        assert_eq!(super::significant(-4.270922608428e-01, 4), "-0.4271");
+        assert_eq!(super::significant(388.0, 4), "388.0");
+        assert_eq!(super::significant(12345.6, 4), "1.235e4");
+        assert_eq!(super::significant(0.0, 4), "0");
+    }
+
     use super::*;
 
     /// PHY-32: the section's four states read differently: a missing study folder is Empty,
