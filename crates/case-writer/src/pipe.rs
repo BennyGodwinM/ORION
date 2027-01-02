@@ -485,7 +485,10 @@ pub fn block_mesh_dict(spec: &PipeSpec) -> String {
     block_mesh_dict_for(spec, &spec.mesh())
 }
 
-/// `block_mesh_dict` with a given mesh.
+/// `block_mesh_dict` with a given mesh. The block is collapsed on the axis (its two axis
+/// edges share vertices 0 and 1), so the cells at the axis are prisms and the axis patch has
+/// no faces. With the axis points listed twice, blockMesh kept zero-area faces on the axis and
+/// checkMesh failed the mesh (skewness 1e147, zero face area), which ORION's mesh gate refuses.
 pub fn block_mesh_dict_for(spec: &PipeSpec, mesh: &PipeMesh) -> String {
     let r = spec.diameter_m / 2.0;
     let a = WEDGE_HALF_ANGLE_DEG.to_radians();
@@ -500,7 +503,7 @@ pub fn block_mesh_dict_for(spec: &PipeSpec, mesh: &PipeMesh) -> String {
         "type patch;".to_string()
     };
     format!(
-        "{}scale 1;\n\nvertices\n(\n    (0 0 0)\n    ({l:e} 0 0)\n    ({l:e} {yc:e} {zn:e})\n    (0 {yc:e} {zn:e})\n    (0 0 0)\n    ({l:e} 0 0)\n    ({l:e} {yc:e} {zs:e})\n    (0 {yc:e} {zs:e})\n);\n\nblocks\n(\n    hex (0 1 2 3 4 5 6 7) ({nx} {ny} 1) simpleGrading (1 {g:e} 1)\n);\n\nedges ();\n\nboundary\n(\n    inlet {{ {inlet} faces ((0 4 7 3)); }}\n    outlet {{ type patch; faces ((1 2 6 5)); }}\n    wall {{ type wall; faces ((3 7 6 2)); }}\n    front {{ type wedge; faces ((0 3 2 1)); }}\n    back {{ type wedge; faces ((4 5 6 7)); }}\n    axis {{ type empty; faces ((0 1 5 4)); }}\n);\n",
+        "{}scale 1;\n\nvertices\n(\n    (0 0 0)\n    ({l:e} 0 0)\n    ({l:e} {yc:e} {zn:e})\n    (0 {yc:e} {zn:e})\n    ({l:e} {yc:e} {zs:e})\n    (0 {yc:e} {zs:e})\n);\n\nblocks\n(\n    hex (0 1 2 3 0 1 4 5) ({nx} {ny} 1) simpleGrading (1 {g:e} 1)\n);\n\nedges ();\n\nboundary\n(\n    inlet {{ {inlet} faces ((0 0 5 3)); }}\n    outlet {{ type patch; faces ((1 2 4 1)); }}\n    wall {{ type wall; faces ((3 5 4 2)); }}\n    front {{ type wedge; faces ((0 3 2 1)); }}\n    back {{ type wedge; faces ((0 1 4 5)); }}\n    axis {{ type empty; faces ((0 1 1 0)); }}\n);\n",
         header("dictionary", "blockMeshDict"),
         zn = -zs,
         nx = mesh.axial_cells,
@@ -1250,7 +1253,7 @@ mod tests {
             .unwrap()
             .contains("epsilonWallFunction"));
         let dict = std::fs::read_to_string(turb.join("system/blockMeshDict")).unwrap();
-        assert!(dict.contains("hex (0 1 2 3 4 5 6 7)") && dict.contains("type wedge"));
+        assert!(dict.contains("hex (0 1 2 3 0 1 4 5)") && dict.contains("type wedge"));
         assert!(std::fs::read_to_string(turb.join("pipe-template.json"))
             .unwrap()
             .contains("\"regime\": \"turbulent\""));

@@ -169,6 +169,10 @@ pub enum MeshStage {
     /// beside them when the zone turns (seen on real v2406: without it the mesh at a quarter
     /// turn is inside out).
     SplitBaffles,
+    /// A multi-region case (`constant/regionProperties`, e.g. a conjugate heat transfer case):
+    /// splits the finished mesh into one mesh per cell zone (`splitMeshRegions -cellZones
+    /// -overwrite`), before `checkMesh`.
+    SplitMeshRegions,
     /// MSH-05: converts an imported Gmsh mesh (`constant/imported.msh`) to OpenFOAM's.
     GmshToFoam,
     /// MSH-05: converts an imported Fluent mesh (`constant/imported.msh`) to OpenFOAM's.
@@ -190,6 +194,7 @@ impl MeshStage {
             MeshStage::TopoSet => "topoSet",
             MeshStage::CreateBaffles => "createBaffles",
             MeshStage::SplitBaffles => "mergeOrSplitBaffles",
+            MeshStage::SplitMeshRegions => "splitMeshRegions",
             MeshStage::GmshToFoam => "gmshToFoam",
             MeshStage::FluentMeshToFoam => "fluentMeshToFoam",
             MeshStage::CheckMesh => "checkMesh",
@@ -750,11 +755,22 @@ pub fn run_block_mesh_sequence(
         case_dir,
         1,
         SequenceMode::BlockMeshOnly,
-        MeshRunOptions::default(),
+        // A blockMesh-only case that ships a topoSetDict (an actuator line's cell zone) makes
+        // its sets on the mesh before checkMesh checks it.
+        MeshRunOptions {
+            topo_set: case_dir.join("system/topoSetDict").is_file(),
+            ..MeshRunOptions::default()
+        },
         cancelled,
         &AtomicBool::new(false),
         &|_| {},
     )
+}
+
+/// Whether the case is split into regions (`constant/regionProperties`, as a conjugate heat
+/// transfer case has).
+pub fn is_multi_region(case_dir: &Path) -> bool {
+    case_dir.join("constant/regionProperties").is_file()
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -876,6 +892,11 @@ fn run_sequence(
         stages.insert(stages.len() - 1, MeshStage::TopoSet);
     }
 
+    // A multi-region case is split into its regions once its cell zones exist.
+    if is_multi_region(case_dir) && !check_only && !matches!(mode, SequenceMode::Import(_)) {
+        stages.insert(stages.len() - 1, MeshStage::SplitMeshRegions);
+    }
+
     // MSH-28: the AMI patches are made on the mesh that checkMesh then checks.
     if options.create_baffles && !check_only {
         stages.insert(stages.len() - 1, MeshStage::CreateBaffles);
@@ -941,6 +962,16 @@ fn run_sequence(
                 "checkMesh",
                 &[
                     "-allGeometry".to_string(),
+                    "-case".to_string(),
+                    case_dir_arg.clone(),
+                ],
+            ),
+            MeshStage::SplitMeshRegions => backend.start(
+                distribution,
+                "splitMeshRegions",
+                &[
+                    "-cellZones".to_string(),
+                    "-overwrite".to_string(),
                     "-case".to_string(),
                     case_dir_arg.clone(),
                 ],
@@ -1211,6 +1242,41 @@ mod tests {
             !outcome.log_text.contains("snappyHexMesh"),
             "{}",
             outcome.log_text
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Full-app test: a blockMesh-only case that ships a topoSetDict (the actuator line) makes
+    /// its sets, and a multi-region case (regionProperties, the heated plates) is split into
+    /// its regions, both before checkMesh. Without them Run started the solver on a mesh with
+    /// no cell zone or no region meshes, and it failed.
+    #[test]
+    fn test_block_mesh_sequence_runs_topo_set_and_split_regions_when_the_case_needs_them() {
+        let dir = unique_case_dir("block-extras");
+        std::fs::create_dir_all(dir.join("system")).unwrap();
+        std::fs::create_dir_all(dir.join("constant")).unwrap();
+        std::fs::write(dir.join("system/topoSetDict"), "actions ();\n").unwrap();
+        std::fs::write(
+            dir.join("constant/regionProperties"),
+            "regions (fluid (f));\n",
+        )
+        .unwrap();
+        let mut backend = StubBackend::new().with_exit_code(0);
+        let outcome =
+            run_block_mesh_sequence(&mut backend, &v2406(), &dir, &AtomicBool::new(false));
+        assert_eq!(outcome.stage_failed, None);
+        let programs: Vec<&str> = backend
+            .programs_started
+            .iter()
+            .map(|(p, _)| p.as_str())
+            .collect();
+        assert_eq!(
+            programs,
+            ["blockMesh", "topoSet", "splitMeshRegions", "checkMesh"]
+        );
+        assert_eq!(
+            backend.programs_started[2].1[..2],
+            ["-cellZones", "-overwrite"]
         );
         let _ = std::fs::remove_dir_all(&dir);
     }

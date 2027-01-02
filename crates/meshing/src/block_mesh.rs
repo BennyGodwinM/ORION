@@ -237,6 +237,22 @@ pub const BACK_PATCH: &str = "back";
 /// mid-angle point.
 /// (MSH-01: the fully structured multi-block mesh type.)
 pub fn o_grid_cylinder(g: &OGrid) -> Result<BlockMesh, String> {
+    o_grid(g, false)
+}
+
+/// MSH-02: the symmetry plane patch of [`o_grid_half_cylinder`].
+pub const SYMMETRY_PATCH: &str = "symmetry";
+
+/// MSH-02: the upper half (y >= 0) of the O-grid, with a `symmetryPlane` patch on y = 0. The
+/// `sectors` blocks share the half circle, so `sectors: 2` with `cells_per_sector: n` has the
+/// same cell size as the full O-grid with `sectors: 4` and `n` cells per sector. The symmetry
+/// plane holds the flow symmetric about y = 0, which rules out alternate vortex shedding; a
+/// steady solver can then settle where the full circle would not.
+pub fn o_grid_half_cylinder(g: &OGrid) -> Result<BlockMesh, String> {
+    o_grid(g, true)
+}
+
+fn o_grid(g: &OGrid, half: bool) -> Result<BlockMesh, String> {
     if !(g.radius > 0.0 && g.radius.is_finite()) {
         return Err(ui_text::tr!("meshing.block_mesh.the_cylinder_radius_must_be_a").into());
     }
@@ -246,17 +262,24 @@ pub fn o_grid_cylinder(g: &OGrid) -> Result<BlockMesh, String> {
     if !(g.span > 0.0 && g.span.is_finite()) {
         return Err(ui_text::tr!("meshing.block_mesh.the_span_must_be_a_positive").into());
     }
-    if g.sectors < 3 {
+    if half && g.sectors < 2 {
+        return Err(ui_text::tr!("meshing.block_mesh.a_half_o_grid_needs_at_least").into());
+    }
+    if !half && g.sectors < 3 {
         return Err(ui_text::tr!("meshing.block_mesh.an_o_grid_needs_at_least").into());
     }
     let s = g.sectors;
-    let angle = |k: f64| 2.0 * std::f64::consts::PI * k / s as f64;
+    let turn = if half { 1.0 } else { 2.0 };
+    let angle = |k: f64| turn * std::f64::consts::PI * k / s as f64;
+    // The half grid has one more column of vertices (at 180 degrees); the full one wraps.
+    let columns = if half { s + 1 } else { s };
     let at = |r: f64, a: f64, z: f64| [r * a.cos(), r * a.sin(), z];
     // Vertex index of (sector k, outer?, top?).
-    let id =
-        |k: usize, outer: bool, top: bool| 4 * (k % s) + usize::from(outer) + 2 * usize::from(top);
-    let mut vertices = Vec::with_capacity(4 * s);
-    for k in 0..s {
+    let id = |k: usize, outer: bool, top: bool| {
+        4 * (k % columns) + usize::from(outer) + 2 * usize::from(top)
+    };
+    let mut vertices = Vec::with_capacity(4 * columns);
+    for k in 0..columns {
         let a = angle(k as f64);
         vertices.push(at(g.radius, a, 0.0));
         vertices.push(at(g.outer_radius, a, 0.0));
@@ -267,7 +290,8 @@ pub fn o_grid_cylinder(g: &OGrid) -> Result<BlockMesh, String> {
         vertices,
         ..Default::default()
     };
-    let (mut cylinder, mut outer, mut front, mut back) = (vec![], vec![], vec![], vec![]);
+    let (mut cylinder, mut outer, mut front, mut back, mut symmetry) =
+        (vec![], vec![], vec![], vec![], vec![]);
     for k in 0..s {
         let v = [
             id(k, false, false),
@@ -298,6 +322,12 @@ pub fn o_grid_cylinder(g: &OGrid) -> Result<BlockMesh, String> {
         outer.push([v[1], v[2], v[6], v[5]]);
         back.push([v[0], v[3], v[2], v[1]]);
         front.push([v[4], v[5], v[6], v[7]]);
+        if half && k == 0 {
+            symmetry.push([v[0], v[1], v[5], v[4]]);
+        }
+        if half && k + 1 == s {
+            symmetry.push([v[3], v[7], v[6], v[2]]);
+        }
     }
     let ends = if g.span_cells == 1 { "empty" } else { "patch" };
     mesh.patches = vec![
@@ -322,6 +352,13 @@ pub fn o_grid_cylinder(g: &OGrid) -> Result<BlockMesh, String> {
             faces: back,
         },
     ];
+    if half {
+        mesh.patches.push(BlockPatch {
+            name: SYMMETRY_PATCH.into(),
+            patch_type: "symmetryPlane".into(),
+            faces: symmetry,
+        });
+    }
     mesh.validate()?;
     Ok(mesh)
 }
@@ -664,6 +701,33 @@ mod tests {
             span_cells: 1,
             radial_grading: 12.0,
         }
+    }
+
+    #[test]
+    fn test_msh_02_half_o_grid_closes_on_a_symmetry_plane_at_y_0() {
+        let g = OGrid {
+            sectors: 2,
+            ..three_sector()
+        };
+        let m = o_grid_half_cylinder(&g).unwrap();
+        assert_eq!(m.blocks.len(), 2);
+        // Three columns of vertices: 0, 90 and 180 degrees.
+        assert_eq!(m.vertices.len(), 12);
+        assert!(m.vertices.iter().all(|v| v[1] >= -1e-12));
+        let sym = m.patches.iter().find(|p| p.name == SYMMETRY_PATCH).unwrap();
+        assert_eq!(sym.patch_type, "symmetryPlane");
+        assert_eq!(sym.faces.len(), 2);
+        // Every symmetry face lies on y = 0.
+        for f in &sym.faces {
+            assert!(f.iter().all(|&i| m.vertices[i][1].abs() < 1e-12));
+        }
+        // One block is too few; the full grid keeps its own limit of three.
+        assert!(o_grid_half_cylinder(&OGrid {
+            sectors: 1,
+            ..g.clone()
+        })
+        .is_err());
+        assert!(o_grid_cylinder(&g).is_err());
     }
 
     #[test]

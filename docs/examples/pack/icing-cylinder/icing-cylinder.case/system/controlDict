@@ -37,7 +37,7 @@ functions
         pitchAxis       (0 0 1);
         magUInf         50;
         lRef            0.1;
-        Aref            0.010000000000000002;
+        Aref            0.005000000000000001;
         writeControl    timeStep;
         writeInterval   1;
     }

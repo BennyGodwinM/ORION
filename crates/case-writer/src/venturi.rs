@@ -249,8 +249,8 @@ pub fn block_mesh_dict(spec: &VenturiSpec) -> String {
             e,
             e + 1,
             s + 1,
-            s + 2,
-            e + 2,
+            s,
+            e,
             e + 3,
             s + 3,
             b.cells
@@ -263,13 +263,7 @@ pub fn block_mesh_dict(spec: &VenturiSpec) -> String {
             e + 1
         ));
         fronts.push_str(&format!("        ({} {} {} {})\n", s, s + 1, e + 1, e));
-        backs.push_str(&format!(
-            "        ({} {} {} {})\n",
-            s + 2,
-            e + 2,
-            e + 3,
-            s + 3
-        ));
+        backs.push_str(&format!("        ({} {} {} {})\n", s, e, e + 3, s + 3));
     }
     let last = 4 * 3;
     let mut axis = String::new();
@@ -278,17 +272,17 @@ pub fn block_mesh_dict(spec: &VenturiSpec) -> String {
             "        ({} {} {} {})\n",
             4 * k,
             4 * (k + 1),
-            4 * (k + 1) + 2,
-            4 * k + 2
+            4 * (k + 1),
+            4 * k
         ));
     }
     format!(
-        "{}scale 1;\n\nvertices\n(\n{vertices});\n\nblocks\n(\n{blocks});\n\nedges ();\n\nboundary\n(\n    inlet\n    {{\n        type patch;\n        faces ((0 2 3 1));\n    }}\n    outlet\n    {{\n        type patch;\n        faces (({} {} {} {}));\n    }}\n    wall\n    {{\n        type wall;\n        faces\n        (\n{walls}        );\n    }}\n    front\n    {{\n        type wedge;\n        faces\n        (\n{fronts}        );\n    }}\n    back\n    {{\n        type wedge;\n        faces\n        (\n{backs}        );\n    }}\n    axis\n    {{\n        type empty;\n        faces\n        (\n{axis}        );\n    }}\n);\n",
+        "{}scale 1;\n\nvertices\n(\n{vertices});\n\nblocks\n(\n{blocks});\n\nedges ();\n\nboundary\n(\n    inlet\n    {{\n        type patch;\n        faces ((0 0 3 1));\n    }}\n    outlet\n    {{\n        type patch;\n        faces (({} {} {} {}));\n    }}\n    wall\n    {{\n        type wall;\n        faces\n        (\n{walls}        );\n    }}\n    front\n    {{\n        type wedge;\n        faces\n        (\n{fronts}        );\n    }}\n    back\n    {{\n        type wedge;\n        faces\n        (\n{backs}        );\n    }}\n    axis\n    {{\n        type empty;\n        faces\n        (\n{axis}        );\n    }}\n);\n",
         header("dictionary", "blockMeshDict"),
         last,
         last + 1,
         last + 3,
-        last + 2,
+        last,
     )
 }
 
@@ -357,13 +351,22 @@ fn write_files(dir: &Path, spec: &VenturiSpec) -> Result<(), String> {
         &text[text.find("scale").unwrap_or(0)..],
     )?;
     let end = spec.end_time_s();
+    // The cavity sheds: the instantaneous velocity swings between about 21 and 40 m/s from
+    // one write to the next, so a single time is not a repeatable answer (it changed with the
+    // core count). UMean, the velocity averaged from a quarter of the end time on, is: 20.50
+    // m/s on one core and 20.48 on three (real v2406).
     foam_file(
         dir,
         "system/controlDict",
         "dictionary",
         &format!(
-            "application     interPhaseChangeFoam;\nstartFrom       startTime;\nstartTime       0;\nstopAt          endTime;\nendTime         {end:e};\ndeltaT          1e-7;\nwriteControl    adjustableRunTime;\nwriteInterval   {half:e};\npurgeWrite      0;\nwriteFormat     ascii;\nwritePrecision  8;\nwriteCompression off;\ntimeFormat      general;\ntimePrecision   8;\nrunTimeModifiable yes;\nadjustTimeStep  yes;\nmaxCo           0.5;\nmaxAlphaCo      0.5;\nmaxDeltaT       1e-3;\n",
-            half = end / 2.0
+            "application     interPhaseChangeFoam;\nstartFrom       startTime;\nstartTime       0;\nstopAt          endTime;\nendTime         {end:e};\ndeltaT          1e-7;\nwriteControl    adjustableRunTime;\nwriteInterval   {half:e};\npurgeWrite      0;\nwriteFormat     ascii;\nwritePrecision  8;\nwriteCompression off;\ntimeFormat      general;\ntimePrecision   8;\nrunTimeModifiable yes;\nadjustTimeStep  yes;\nmaxCo           0.5;\nmaxAlphaCo      0.5;\nmaxDeltaT       1e-3;\n\n\
+             functions\n{{\n    timeAverage\n    {{\n        type            fieldAverage;\n        \
+             libs            (fieldFunctionObjects);\n        timeStart       {start:e};\n        \
+             writeControl    writeTime;\n        fields\n        (\n            U {{ mean on; \
+             prime2Mean off; base time; }}\n        );\n    }}\n}}\n",
+            half = end / 2.0,
+            start = end / 4.0
         ),
     )?;
     foam_file(

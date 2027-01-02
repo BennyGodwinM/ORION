@@ -323,22 +323,24 @@ To follow a guide by hand instead, open the example's case in ORION with **File 
 3. In `icing-cylinder.case`, run `simpleFoam`.
 4. Look at the field `U` at the last time.
 
-**Expected result.** The largest magnitude of `U` is 90.43 m/s, within 5 percent.
+**Expected result.** The largest magnitude of `U` is 72.71 m/s, within 5 percent.
 
-**Note.** The flow behind a cylinder at this Reynolds number (about 420,000) sheds vortices, so it has no steady solution. The steady solver does not settle: it stops at 3000 iterations, and ORION marks the run Finished (not converged). The lift swings between about -1.7 and +1.9 from one iteration to the next. The largest velocity at the last iteration depends on where in the shedding cycle the run stops. It was 90.4 m/s on one core and 84.4 m/s on three. The droplets are tracked through that last flow field, held fixed.
+**Note.** The mesh is the upper half of the cylinder with a symmetry plane on y = 0. On the full circle the flow at this Reynolds number (about 420,000) sheds vortices and has no steady solution; the answer changed with the number of cores. The symmetry plane holds the wake symmetric, so the steady solver converges and gives the same answer on one or three cores. It leaves out the unsteady vortex street and its swinging lift, and any asymmetric flow or ice shape; read the drag, not the lift of the half body. The droplets are released over the upper half of the stream and tracked through the converged flow, held fixed.
 
 ## Internal flow and pipes
 
 ### Cavitation in a venturi (OpenFOAM v2406)
 
-**Goal.** Find the largest velocity in the throat of a venturi.
+**Goal.** Find the largest time-averaged velocity in the throat of a venturi.
 
 1. In ORION, choose **File > Import OpenFOAM Case…** and pick the folder `venturi/venturi.case`.
 2. In `venturi.case`, run `blockMesh`.
 3. In `venturi.case`, run `interPhaseChangeFoam`.
-4. Look at the field `U` at the last time.
+4. Look at the field `UMean` at the last time.
 
-**Expected result.** The largest magnitude of `U` is 31.72 m/s, within 10 percent.
+**Expected result.** The largest magnitude of `UMean` is 20.5 m/s, within 5 percent.
+
+**Note.** The cavity at the throat grows and collapses, so the velocity changes all the time. Its largest value swings between about 21 and 40 m/s from one write to the next. The value at the end time changed with the number of cores. The case therefore averages the velocity in time from 0.05 s to the end (UMean), and the expected value is the largest time-averaged velocity. It agrees within 0.1 percent on one and three cores. The averaged field does not show the peaks of single instants.
 
 ### Water flow in a pipe (OpenFOAM v2406)
 

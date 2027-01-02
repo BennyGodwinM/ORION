@@ -907,17 +907,37 @@ fn start_decompose(
             e = e
         ))
     })?;
+    // A multi-region case's decomposePar -allRegions reads each region's own
+    // system/<region>/decomposeParDict.
+    for (_, region) in case_writer::preflight::regions(case_dir) {
+        let region_system = case_dir.join("system").join(&region);
+        if region_system.is_dir() {
+            std::fs::copy(
+                case_dir.join("system/decomposeParDict"),
+                region_system.join("decomposeParDict"),
+            )
+            .map_err(|e| {
+                BackendError::ProcessError(ui_text::tr!(
+                    "run_control.session.could_not_write_system_decomposepardict",
+                    e = e
+                ))
+            })?;
+        }
+    }
     let archived = archive_processor_dirs(case_dir).map_err(BackendError::ProcessError)?;
     // `-force` as well: the folders are already gone, so it only matters if another process
     // recreated one in between.
     backend.start(
         distribution,
         "decomposePar",
-        &[
-            "-force".to_string(),
-            "-case".to_string(),
-            case_dir_arg.to_string(),
-        ],
+        &with_regions(
+            case_dir,
+            vec![
+                "-force".to_string(),
+                "-case".to_string(),
+                case_dir_arg.to_string(),
+            ],
+        ),
     )?;
     if let Some(id) = &archived {
         tracing::info!("earlier parallel results kept in {ARCHIVE_DIR}/{id}");
@@ -1072,6 +1092,17 @@ pub fn reconstruct_args(case_dir_arg: String) -> Vec<String> {
         "-case".to_string(),
         case_dir_arg,
     ]
+}
+
+/// A multi-region case (`constant/regionProperties`, e.g. conjugate heat transfer) is
+/// decomposed and reconstructed region by region: `-allRegions` is added to the arguments.
+/// Without it decomposePar splits only the (unused) root mesh and the solver finds no region
+/// meshes in `processor<N>`.
+pub fn with_regions(case_dir: &Path, mut args: Vec<String>) -> Vec<String> {
+    if case_dir.join("constant/regionProperties").is_file() {
+        args.insert(0, "-allRegions".to_string());
+    }
+    args
 }
 
 /// F27 (full-app test): the arguments of a parallel transient run's `reconstructPar` —
@@ -1275,7 +1306,10 @@ impl RunSession {
                 if let Err(e) = backend.start(
                     distribution,
                     "reconstructPar",
-                    &recovery_reconstruct_args(case_dir_arg.clone(), &missing[0]),
+                    &with_regions(
+                        case_dir,
+                        recovery_reconstruct_args(case_dir_arg.clone(), &missing[0]),
+                    ),
                 ) {
                     let _ = std::fs::remove_file(case_dir.join(RECONSTRUCT_MARKER));
                     return Err(e);
@@ -1687,11 +1721,14 @@ impl RunSession {
         match self.backend.start(
             &self.distribution,
             "reconstructPar",
-            &if self.is_transient() {
-                transient_reconstruct_args(case_dir_arg)
-            } else {
-                reconstruct_args(case_dir_arg)
-            },
+            &with_regions(
+                &self.case_dir,
+                if self.is_transient() {
+                    transient_reconstruct_args(case_dir_arg)
+                } else {
+                    reconstruct_args(case_dir_arg)
+                },
+            ),
         ) {
             Ok(()) => {
                 self.stage = Stage::Reconstructing;
@@ -2805,6 +2842,19 @@ fn control_dict_application(text: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    /// Full-app test: a multi-region case is decomposed and reconstructed with -allRegions.
+    #[test]
+    fn test_multi_region_case_decomposes_and_reconstructs_all_regions() {
+        let dir = std::env::temp_dir().join(format!("orion-with-regions-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("constant")).unwrap();
+        let args = vec!["-case".to_string(), "c".to_string()];
+        assert_eq!(with_regions(&dir, args.clone()), args);
+        std::fs::write(dir.join("constant/regionProperties"), "regions ();\n").unwrap();
+        assert_eq!(with_regions(&dir, args.clone())[0], "-allRegions");
+        assert_eq!(with_regions(&dir, args).len(), 3);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
     use stub_backend::StubBackend;
     use wsl2_bridge::OpenFoamVersion;

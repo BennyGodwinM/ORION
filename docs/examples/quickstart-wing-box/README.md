@@ -35,7 +35,7 @@ mesher does not give exactly the same cell count each time.
 | Post-Processing | `Run 1 · Converged at iteration 85` (or 90) |
 | Field ranges at the end | p about -191 to 174 m2/s2, speed 1.9 to 25.4 m/s |
 | Force Breakdown (body axes) | drag about 5.2 N, lift about 0 (the box is symmetric about the flow), pitching moment about 0.0006 N m |
-| History & Trust | 17 or more recorded changes, starting with the geometry import |
+| History & Trust | 14 or more recorded changes, starting with the geometry import |
 
 The drag coefficient on this coarse mesh is not an engineering answer; the point of the example is the
 workflow and the checks along the way.
