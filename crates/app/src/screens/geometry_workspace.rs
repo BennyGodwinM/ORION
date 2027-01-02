@@ -2497,15 +2497,18 @@ impl GeometryWorkspace {
                 problems = problems
             ));
         }
+        // F32 (full-app test): Enter in the name field creates the project, as Create does.
+        let enter_in_name = !confirm_was_open
+            && name_field.lost_focus()
+            && ui.input(|i| i.key_pressed(egui::Key::Enter));
         ui.horizontal(|ui| {
-            if ui
+            let create = ui
                 .button(ui_text::tr!("geometry_workspace.create"))
                 .on_hover_text(ui_text::tr!(
                     "geometry_workspace.create_the_project_file_and_open"
                 ))
-                .clicked()
-                && self.submit_new_project()
-            {
+                .clicked();
+            if (create || enter_in_name) && self.submit_new_project() {
                 match self.create_project_file(&self.project_dir.clone()) {
                     Ok(()) => ui.memory_mut(|m| m.request_focus(return_focus_to)),
                     Err(e) => {

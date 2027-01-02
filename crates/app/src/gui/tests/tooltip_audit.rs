@@ -701,6 +701,7 @@ fn test_uix_06_every_native_menu_item_has_a_palette_command() {
         (&m.new_project_id, C::NewProject),
         (&m.open_project_id, C::OpenProject),
         (&m.import_case_id, C::ImportCase),
+        (&m.open_example_id, C::OpenExample),
         (&m.save_id, C::Save),
         (&m.save_as_id, C::SaveAs),
         (&m.export_report_id, C::ExportReport),

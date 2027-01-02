@@ -85,7 +85,7 @@ fn test_uix_18_the_residual_plot_uses_the_grey_scale_safe_lines_and_names_each()
 #[test]
 fn test_uix_18_each_workflow_step_state_has_its_own_words() {
     use crate::workflow_state::StepState::*;
-    let labels = [NotStarted, InProgress, Complete, HasErrors].map(|s| s.label());
+    let labels = [NotStarted, InProgress, Complete, HasErrors, Stopped].map(|s| s.label());
     for (i, a) in labels.iter().enumerate() {
         assert!(!a.is_empty());
         for colour in ["red", "green", "amber", "yellow", "grey", "gray"] {

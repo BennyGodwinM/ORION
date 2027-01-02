@@ -299,7 +299,11 @@ pub fn guides(manifests: &[Manifest]) -> String {
          optional component **Example cases** and puts it in the `examples` folder of the \
          installation. Each example is a small case with one goal. Copy the example's folder to a \
          place of your own before you run it.\n\n\
-         To follow a guide, open the example's case in ORION with **File > Import OpenFOAM Case…**. \
+         The quickest way in is **File > Open Example…**, also in the **Project** menu and on the \
+         Geometry step. It lists the installed examples by solver. It copies the one you pick to \
+         **Documents > ORION > Examples** and opens the copy on **Run & Monitor**. There, **Run** \
+         makes the mesh and solves.\n\n\
+         To follow a guide by hand instead, open the example's case in ORION with **File > Import OpenFOAM Case…**. \
          Then run the listed commands in order, in the case folder, in your OpenFOAM terminal (WSL2). No \
          file needs editing.\n",
     );

@@ -79,6 +79,11 @@ pub struct ContinuityWatch {
 }
 
 impl ContinuityWatch {
+    /// The time step the last lines were in (what a trip names).
+    pub fn time(&self) -> Option<f64> {
+        self.time.as_deref().and_then(|t| t.trim().parse().ok())
+    }
+
     /// Reads newly arrived log lines; why the run is diverging, or `None`.
     pub fn feed(&mut self, lines: &[String]) -> Option<String> {
         for line in lines {
@@ -163,7 +168,10 @@ fn folder_has_non_finite(dir: &Path) -> bool {
 /// Renames every written time (after the initial one) holding a non-finite value to
 /// `<time>.diverged`, in the case folder and in each `processor<N>` folder. Returns the names
 /// of the times set aside, and the latest time left (the one the case resumes from).
-pub fn set_aside_bad_times(case_dir: &Path) -> std::io::Result<(Vec<String>, Option<String>)> {
+pub fn set_aside_bad_times(
+    case_dir: &Path,
+    diverged_from: Option<f64>,
+) -> std::io::Result<(Vec<String>, Option<String>)> {
     let mut roots = vec![case_dir.to_path_buf()];
     if let Ok(entries) = std::fs::read_dir(case_dir) {
         let mut processors: Vec<PathBuf> = entries
@@ -190,7 +198,11 @@ pub fn set_aside_bad_times(case_dir: &Path) -> std::io::Result<(Vec<String>, Opt
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned()) // path-ok: a name
                 .unwrap_or_default();
-            if Some(t) != first && folder_has_non_finite(&path) {
+            // Full-app test: a run stopped for its continuity error still holds finite values
+            // at that time and the ones written after it; they are set aside too, so Resume
+            // starts from a time before the run went bad.
+            let after_trip = diverged_from.is_some_and(|from| t >= from - 1e-12);
+            if Some(t) != first && (after_trip || folder_has_non_finite(&path)) {
                 let mut target = path.with_file_name(format!("{name}.diverged"));
                 let mut n = 2;
                 while target.exists() {
@@ -323,12 +335,32 @@ mod tests {
             "internalField nonuniform List<vector> 1((nan 0 0));\n",
         );
         write("400/uniform/time", "value -inf;\n");
-        let (aside, latest) = set_aside_bad_times(&case).unwrap();
+        let (aside, latest) = set_aside_bad_times(&case, None).unwrap();
         assert_eq!(aside, ["300", "400"]);
         assert_eq!(latest.as_deref(), Some("200"));
         assert!(case.join("300.diverged/U").is_file());
         assert!(case.join("400.diverged").is_dir());
         assert!(case.join("200/U").is_file());
+        let _ = std::fs::remove_dir_all(&case);
+    }
+
+    /// Full-app test: a run the continuity error stopped at time 5 and that wrote 5 to 8 with
+    /// finite values resumes from 4, not from 8.
+    #[test]
+    fn test_times_from_a_continuity_trip_are_set_aside() {
+        let case = std::env::temp_dir().join(format!("orion-diverge-cont-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&case);
+        for t in ["0", "4", "5", "8"] {
+            let p = case.join(t).join("U");
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, "internalField uniform (1 0 0);\n").unwrap();
+        }
+        let (aside, latest) = set_aside_bad_times(&case, Some(5.0)).unwrap();
+        assert_eq!(aside, ["5", "8"]);
+        assert_eq!(latest.as_deref(), Some("4"));
+        let mut watch = ContinuityWatch::default();
+        watch.feed(&["Time = 5".to_string()]);
+        assert_eq!(watch.time(), Some(5.0));
         let _ = std::fs::remove_dir_all(&case);
     }
 }

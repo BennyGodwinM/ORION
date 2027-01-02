@@ -253,6 +253,30 @@ impl OrbitCamera {
         self.distance = (self.distance * (1.0 - scroll_delta * SENSITIVITY)).max(0.01);
     }
 
+    /// F15 (full-app test): zooms toward the point under the pointer (at `screen_pos` in
+    /// `rect`), so a small body away from the view's centre can be zoomed into: that point stays
+    /// under the pointer while the rest of the view grows around it.
+    pub fn zoom_at(&mut self, scroll_delta: f32, screen_pos: egui::Pos2, rect: egui::Rect) {
+        let before = self.distance;
+        let (origin, direction) = self.screen_to_ray(screen_pos, rect);
+        let (origin, direction) = (glam::Vec3::from(origin), glam::Vec3::from(direction));
+        let pivot = glam::Vec3::from(self.pivot);
+        let normal = (origin - pivot).normalize_or_zero();
+        self.zoom(scroll_delta);
+        let denom = direction.dot(normal);
+        if denom.abs() < 1e-6 || before <= 0.0 {
+            return;
+        }
+        // Where the pointer's ray meets the plane through the pivot, facing the camera.
+        let t = (pivot - origin).dot(normal) / denom;
+        if !t.is_finite() || t <= 0.0 {
+            return;
+        }
+        let target = origin + direction * t;
+        let factor = self.distance / before;
+        self.pivot = (pivot + (target - pivot) * (1.0 - factor)).into();
+    }
+
     fn eye(&self) -> glam::Vec3 {
         let pivot = glam::Vec3::from(self.pivot);
         let offset = glam::Vec3::new(
@@ -547,8 +571,24 @@ impl MeshViewport {
     }
 
     /// Points the orbit camera at the centre of `mesh` from a distance that frames it.
+    /// Only the points the triangles use count: a surface drawn from part of a mesh's points
+    /// (F10: the body alone, not the outer boundary) is framed, not the whole domain.
     fn fit_camera(&mut self, mesh: &TriangleMesh) {
-        self.fit_camera_to(mesh.bounding_box());
+        let mut min = [f32::INFINITY; 3];
+        let mut max = [f32::NEG_INFINITY; 3];
+        for &i in mesh.triangles.iter().flatten() {
+            if let Some(v) = mesh.vertices.get(i as usize) {
+                for axis in 0..3 {
+                    min[axis] = min[axis].min(v[axis]);
+                    max[axis] = max[axis].max(v[axis]);
+                }
+            }
+        }
+        if min[0] <= max[0] {
+            self.fit_camera_to(geometry::mesh::BoundingBox { min, max });
+        } else {
+            self.fit_camera_to(mesh.bounding_box());
+        }
     }
 
     fn fit_camera_to(&mut self, bbox: geometry::mesh::BoundingBox) {
@@ -974,7 +1014,10 @@ impl MeshViewport {
         }
         let scroll = ui.input(|i| i.smooth_scroll_delta.y);
         if scroll != 0.0 && response.hovered() {
-            self.camera.zoom(scroll);
+            match response.hover_pos() {
+                Some(pos) => self.camera.zoom_at(scroll, pos, rect),
+                None => self.camera.zoom(scroll),
+            }
         }
 
         let tokens = crate::theme::tokens_for(ui.visuals());
@@ -1466,6 +1509,34 @@ mod tests {
         camera.pitch = 1.49;
         camera.orbit(egui::vec2(0.0, 1000.0));
         assert!(camera.pitch <= 1.5, "pitch must stay clamped");
+    }
+
+    /// F15: zooming in at a point off the centre keeps that point under the pointer.
+    #[test]
+    fn test_f15_zoom_follows_the_pointer() {
+        let mut camera = OrbitCamera {
+            yaw: 0.3,
+            pitch: 0.2,
+            distance: 30.0,
+            pivot: [0.0, 0.0, 0.0],
+        };
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+        let pointer = egui::pos2(620.0, 180.0);
+        // The point under the pointer on the plane through the pivot.
+        let (o, d) = camera.screen_to_ray(pointer, rect);
+        let (o, d) = (glam::Vec3::from(o), glam::Vec3::from(d));
+        let n = o.normalize();
+        let t = (-o).dot(n) / d.dot(n);
+        let target: [f32; 3] = (o + d * t).into();
+        for _ in 0..10 {
+            camera.zoom_at(120.0, pointer, rect);
+        }
+        assert!(camera.distance < 10.0, "zoomed in: {}", camera.distance);
+        let seen = camera.world_to_screen(target, rect).expect("in front");
+        assert!(
+            (seen - pointer).length() < 1.0,
+            "the point moved from {pointer:?} to {seen:?}"
+        );
     }
 
     #[test]

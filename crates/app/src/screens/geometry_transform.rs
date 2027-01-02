@@ -248,10 +248,20 @@ impl TransformPanel {
     }
 
     fn vector_row(&mut self, ui: &mut egui::Ui, title: &str, field: fn(usize) -> TransformField) {
+        // F12 (full-app test): the title has its own line, so X, Y and Z (and Pick) stay on one
+        // row in the tool column instead of Z wrapping alone onto the next. The unit, the
+        // title's bracket, ends the row of numbers it belongs to.
+        let (name, unit) = match title.rfind(" (") {
+            Some(at) => (&title[..at], Some(&title[at + 1..])),
+            None => (title, None),
+        };
+        ui.label(name);
         ui.horizontal_wrapped(|ui| {
-            ui.label(title);
             for (i, axis) in ["X", "Y", "Z"].into_iter().enumerate() {
                 self.text_field(ui, field(i), axis);
+            }
+            if let Some(unit) = unit {
+                ui.add(egui::Label::new(unit).selectable(false));
             }
             if field(0) == TransformField::Pivot(0) {
                 self.pick_button(ui, crate::picking::PickTarget::TransformPivot);

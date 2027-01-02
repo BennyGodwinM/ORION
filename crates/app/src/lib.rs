@@ -19,6 +19,7 @@ pub mod compare_study;
 pub mod console_attach;
 pub mod crash_report;
 pub mod evidence_package;
+pub mod example_library;
 pub mod export_stamp;
 pub mod gpu_option;
 #[cfg(test)]

@@ -963,6 +963,11 @@ pub struct PostProcessing {
     /// MIL-03: the installation chosen in Settings > OpenFOAM (set by `gui.rs` before an
     /// export), for the report's configuration identity.
     pub chosen_installation: Option<wsl2_bridge::OpenFoamInstallation>,
+    /// F10 (full-app test): draw the outer boundary (far field, inlet, outlet) around a body
+    /// inside the domain too. Off by default: it hides the body and is one flat colour.
+    pub show_outer_boundary: bool,
+    /// F10: whether the loaded mesh has a body inside the domain, by mesh (its address).
+    body_inside_cache: Option<(usize, bool)>,
     pub state: ScreenState,
     pub error: Option<ErrorBanner>,
     pub case_dir: PathBuf,
@@ -1178,6 +1183,8 @@ pub struct PostProcessing {
 impl Default for PostProcessing {
     fn default() -> Self {
         Self {
+            show_outer_boundary: false,
+            body_inside_cache: None,
             state: ScreenState::Empty,
             error: None,
             case_dir: PathBuf::new(),
@@ -2180,7 +2187,7 @@ impl PostProcessing {
     }
 
     /// MON-14: the files in the shown time directory that are not offered as fields, each with
-    /// why, e.g. `Not listed: phi (a face field (surfaceScalarField), …)`.
+    /// why, e.g. `Not in the Colour by list: phi (the flux through the cell faces, …)`.
     pub fn unlisted_fields_note(&self) -> Option<String> {
         let skipped = &self.fields.as_ref()?.skipped;
         if skipped.is_empty() {
@@ -2192,7 +2199,6 @@ impl PostProcessing {
             .collect();
         Some(ui_text::tr!(
             "post_processing.not_listed_from_time",
-            time_name = self.time_name,
             parts = parts.join("; ")
         ))
     }
@@ -2311,6 +2317,13 @@ impl PostProcessing {
             .high_speed
             .painted()
             .map(|_| high_speed::flat_face_flags(mesh));
+        // F10: around a body inside the domain, only the body's walls are drawn (unless the
+        // user asks for the outer boundary too).
+        let body_faces = if self.show_outer_boundary {
+            None
+        } else {
+            enclosed_wall_faces(mesh)
+        };
         for (face_index, face) in mesh
             .boundary_faces
             .iter()
@@ -2322,6 +2335,11 @@ impl PostProcessing {
                     .is_some_and(|f| f.get(*i).copied().unwrap_or(false))
             })
             .filter(|(_, face)| self.view_keeps_cell(face.owner_cell))
+            .filter(|(i, _)| {
+                body_faces
+                    .as_ref()
+                    .is_none_or(|keep| keep.get(*i).copied().unwrap_or(true))
+            })
         {
             if let Some(plane) = clip {
                 let n = face.vertices.len().max(1) as f64;
@@ -3553,6 +3571,81 @@ fn cell_field_label(field: CellField) -> &'static str {
     }
 }
 
+impl PostProcessing {
+    /// F10: the loaded mesh has walls inside the domain (`enclosed_wall_faces`), cached per mesh.
+    fn body_inside(&mut self) -> bool {
+        let Some(mesh) = &self.poly_mesh else {
+            return false;
+        };
+        let key = Arc::as_ptr(mesh) as usize;
+        match self.body_inside_cache {
+            Some((k, inside)) if k == key => inside,
+            _ => {
+                let inside = enclosed_wall_faces(mesh).is_some();
+                self.body_inside_cache = Some((key, inside));
+                inside
+            }
+        }
+    }
+}
+
+/// F10 (full-app test): which boundary faces belong to a wall patch, when the walls all lie
+/// inside the domain (a body in a far-field box), so the outer boundary would hide them behind
+/// one flat colour. `None` for a case whose walls reach the domain's edge (a channel, a step),
+/// where every boundary face is drawn.
+pub fn enclosed_wall_faces(mesh: &PolyMesh) -> Option<Vec<bool>> {
+    let walls: Vec<&post_processing::poly_mesh::PatchFaces> = mesh
+        .patches
+        .iter()
+        .filter(|p| p.patch_type == "wall" && p.count > 0)
+        .collect();
+    if walls.is_empty() {
+        return None;
+    }
+    let bounds = |points: &mut dyn Iterator<Item = [f64; 3]>| {
+        let mut lo = [f64::INFINITY; 3];
+        let mut hi = [f64::NEG_INFINITY; 3];
+        for p in points {
+            for i in 0..3 {
+                lo[i] = lo[i].min(p[i]);
+                hi[i] = hi[i].max(p[i]);
+            }
+        }
+        (lo, hi)
+    };
+    let (lo, hi) = bounds(&mut mesh.points.iter().copied());
+    let mut keep = vec![false; mesh.boundary_faces.len()];
+    let mut wall_points = Vec::new();
+    for patch in &walls {
+        for i in patch.first..(patch.first + patch.count).min(keep.len()) {
+            keep[i] = true;
+            for &v in &mesh.boundary_faces[i].vertices {
+                if let Some(p) = mesh.points.get(v) {
+                    wall_points.push(*p);
+                }
+            }
+        }
+    }
+    let (wlo, whi) = bounds(&mut wall_points.into_iter());
+    // The walls are a body inside the domain when, in some direction, they reach neither of
+    // the domain's sides. A direction where they reach both sides is the span of a 2D case (or
+    // a body between two walls) and says nothing; reaching one side is allowed once (a half
+    // model on its symmetry plane). Internal flow has walls across the whole domain.
+    let mut one_side = 0;
+    let mut free_direction = false;
+    for i in 0..3 {
+        let margin = (hi[i] - lo[i]) * 1e-3;
+        let low = wlo[i] <= lo[i] + margin;
+        let high = whi[i] >= hi[i] - margin;
+        match (low, high) {
+            (false, false) => free_direction = true,
+            (true, true) => {}
+            _ => one_side += 1,
+        }
+    }
+    (free_direction && one_side <= 1).then_some(keep)
+}
+
 fn distance_sq(a: [f64; 3], b: [f64; 3]) -> f64 {
     (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)
 }
@@ -4524,10 +4617,26 @@ impl PostProcessing {
             self.mesh_dirty = true;
             self.refresh_view();
         }
-        if let Some(note) = &self.view.unlisted_note {
-            ui.label(note);
-        }
         self.render_colour_range(ui);
+        // F10: around a body, the outer boundary is left out unless asked for.
+        if self.body_inside() {
+            let mut show = self.show_outer_boundary;
+            if ui
+                .checkbox(
+                    &mut show,
+                    ui_text::tr!("post_processing.show_outer_boundary"),
+                )
+                .on_hover_text(ui_text::tr!("post_processing.show_outer_boundary_hover"))
+                .changed()
+            {
+                self.show_outer_boundary = show;
+                self.mesh_dirty = true;
+                self.refresh_view();
+            }
+        }
+        if let Some(note) = &self.view.unlisted_note {
+            ui.add(egui::Label::new(egui::RichText::new(note).weak().small()).wrap());
+        }
     }
 
     /// The field view proper: colour field and range, the viewport (boundary surface and cut
@@ -6514,6 +6623,65 @@ pub(crate) mod fixtures {
 
 #[cfg(test)]
 mod tests {
+    /// F10 (full-app test): a body inside the domain is found in 3D, in a 2D case (walls
+    /// across the whole span) and in a half model on its symmetry plane; a channel whose walls
+    /// are the domain is not.
+    #[test]
+    fn test_f10_a_body_inside_the_domain_is_found() {
+        use post_processing::poly_mesh::{BoundaryFace, PatchFaces, PolyMesh};
+        // A domain box (as the points of one far-field face per corner) and one wall face
+        // whose corners are `wall`.
+        fn mesh(wall: [[f64; 3]; 2]) -> PolyMesh {
+            let mut points = vec![[-10.0, -10.0, -1.0], [10.0, 10.0, 1.0]];
+            let [a, b] = wall;
+            points.extend([a, [b[0], a[1], a[2]], b, [a[0], b[1], b[2]]]);
+            PolyMesh {
+                points,
+                boundary_faces: vec![
+                    BoundaryFace {
+                        vertices: vec![0, 1],
+                        owner_cell: 0,
+                    },
+                    BoundaryFace {
+                        vertices: vec![2, 3, 4, 5],
+                        owner_cell: 0,
+                    },
+                ],
+                patches: vec![
+                    PatchFaces {
+                        name: "farfield".into(),
+                        patch_type: "patch".into(),
+                        first: 0,
+                        count: 1,
+                    },
+                    PatchFaces {
+                        name: "body".into(),
+                        patch_type: "wall".into(),
+                        first: 1,
+                        count: 1,
+                    },
+                ],
+                ..Default::default()
+            }
+        }
+        let body = super::enclosed_wall_faces(&mesh([[-1.0, -1.0, -0.5], [1.0, 1.0, 0.5]]));
+        assert_eq!(body, Some(vec![false, true]));
+        // 2D: the cylinder spans the whole depth.
+        assert!(super::enclosed_wall_faces(&mesh([[-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]])).is_some());
+        // A half wing on the y = -10 symmetry plane.
+        assert!(
+            super::enclosed_wall_faces(&mesh([[-1.0, -10.0, -0.5], [1.0, 2.0, 0.5]])).is_some()
+        );
+        // A channel: the walls reach every side.
+        assert!(
+            super::enclosed_wall_faces(&mesh([[-10.0, -10.0, -1.0], [10.0, 10.0, 1.0]])).is_none()
+        );
+        // A wall in a corner, touching two sides, is not a body in the flow either.
+        assert!(
+            super::enclosed_wall_faces(&mesh([[-10.0, -10.0, -0.5], [1.0, 1.0, 0.5]])).is_none()
+        );
+    }
+
     /// NUM-04: the check's summary names the percentage and, when faces are out, the fix.
     #[test]
     fn test_num_04_wall_check_summary_names_percentage_and_fix() {
@@ -8150,7 +8318,10 @@ mod tests {
         assert_eq!(screen.state, ScreenState::Populated);
         assert_eq!(screen.field_names(), vec!["p", "U", "nut"]);
         let note = screen.unlisted_fields_note().unwrap();
-        assert!(note.contains("phi (a face field"), "{note}");
+        assert!(
+            note.contains("phi (the flux through the cell faces"),
+            "{note}"
+        );
         assert!(screen
             .field_summary_lines()
             .iter()

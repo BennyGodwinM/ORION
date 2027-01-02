@@ -214,9 +214,12 @@ pub fn primary_action(
 }
 
 /// A row of numbered steps for a wizard: the current one filled, finished ones marked "done" in
-/// words. It only shows where the user is (the steps are not controls). `steps` are the names;
-/// `current` is the index of the step being shown.
-pub fn stepper(ui: &mut egui::Ui, steps: &[&str], current: usize) {
+/// words. `steps` are the names; `current` is the index of the step being shown.
+///
+/// F26 (full-app test): a finished step is a control: clicking it (or Enter on it) goes back to
+/// it, and the index of that step is returned. Steps still to do only show where the user is.
+pub fn stepper(ui: &mut egui::Ui, steps: &[&str], current: usize) -> Option<usize> {
+    let mut chosen = None;
     let visuals = ui.visuals().clone();
     let t = theme::tokens_for(&visuals);
     let disabled_ui = !ui.is_enabled();
@@ -240,13 +243,20 @@ pub fn stepper(ui: &mut egui::Ui, steps: &[&str], current: usize) {
                 theme::color32(t.mid),
             );
             let width = 12.0 + galley.size().x + 8.0 + state_galley.size().x + 12.0;
-            let (rect, response) =
-                ui.allocate_exact_size(egui::vec2(width, 28.0), egui::Sense::hover());
+            let done = i < current;
+            let sense = if done {
+                egui::Sense::click()
+            } else {
+                egui::Sense::hover()
+            };
+            let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 28.0), sense);
             let selected = i == current;
             let fill = if disabled_ui {
                 egui::Color32::TRANSPARENT
             } else if selected {
                 theme::color32(t.accent)
+            } else if done && response.hovered() {
+                ui.visuals().widgets.hovered.weak_bg_fill
             } else {
                 theme::color32(t.control)
             };
@@ -258,7 +268,18 @@ pub fn stepper(ui: &mut egui::Ui, steps: &[&str], current: usize) {
                 (theme::color32(t.ink), theme::color32(t.mid))
             };
             let painter = ui.painter();
-            painter.rect_filled(rect, egui::Rounding::same(rect.height() / 2.0), fill);
+            // F26: a done step is a button back to it, so it has a button's border.
+            let border = if done && !disabled_ui {
+                ui.visuals().widgets.inactive.bg_stroke
+            } else {
+                egui::Stroke::NONE
+            };
+            painter.rect(
+                rect,
+                egui::Rounding::same(rect.height() / 2.0),
+                fill,
+                border,
+            );
             painter.text(
                 egui::pos2(rect.left() + 12.0, rect.center().y),
                 egui::Align2::LEFT_CENTER,
@@ -280,10 +301,33 @@ pub fn stepper(ui: &mut egui::Ui, steps: &[&str], current: usize) {
                 value = name,
                 state = state
             );
-            response
-                .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &name));
+            if done {
+                if response.has_focus() {
+                    ui.painter().rect_stroke(
+                        rect.expand(2.0),
+                        egui::Rounding::same(rect.height() / 2.0 + 2.0),
+                        ui.visuals().selection.stroke,
+                    );
+                }
+                // The button is named by its step; "Step 1 of 4 … done" stays on the pill.
+                let step = steps[i].to_string();
+                response.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &step)
+                });
+                let response = response
+                    .on_hover_text(ui_text::tr!("widgets.shell.go_back_to_this_step"))
+                    .on_hover_cursor(egui::CursorIcon::PointingHand);
+                if response.clicked() {
+                    chosen = Some(i);
+                }
+            } else {
+                response.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &name)
+                });
+            }
         }
     });
+    chosen
 }
 
 /// The command bar in the middle of the top bar: a field-shaped button that opens the palette.
